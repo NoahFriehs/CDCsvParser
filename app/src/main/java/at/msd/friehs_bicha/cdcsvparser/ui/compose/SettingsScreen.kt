@@ -43,12 +43,18 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.ScrollState
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.text.style.TextAlign
 import at.msd.friehs_bicha.cdcsvparser.R
 
 /**
- * Settings screen (Compose). Mirrors the old `activity_settings.xml`;
- * all persistence (PreferenceHelper) + the Firebase confirm dialogs stay in
- * the fragment.
+ * Settings screen (Compose) in four tabs: General, Portfolio, Alerts,
+ * Data & account. All persistence (PreferenceHelper) + the Firebase confirm
+ * dialogs stay in the destination.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -103,278 +109,307 @@ fun SettingsScreen(
     var showDeleteCachesDialog by remember { mutableStateOf(false) }
     var showDeleteAllDataDialog by remember { mutableStateOf(false) }
 
+    // Opens on General every time (the persistence UI tests toggle its
+    // switches right after opening); kept across rotation.
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    val tabLabels = listOf(
+        stringResource(R.string.settings_tab_general),
+        stringResource(R.string.settings_tab_portfolio),
+        stringResource(R.string.settings_tab_alerts),
+        stringResource(R.string.settings_tab_data),
+    )
+
     Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(padding),
         ) {
-            ExposedDropdownMenuBox(
-                expanded = appTypeExpanded,
-                onExpandedChange = { appTypeExpanded = it },
-            ) {
-                TextField(
-                    value = appTypeOptions.getOrElse(appTypeSelected) { "" },
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text(stringResource(R.string.app_type_label)) },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(appTypeExpanded) },
-                    modifier = Modifier
-                        .menuAnchor()
-                        .fillMaxWidth(),
-                )
-                ExposedDropdownMenu(
-                    expanded = appTypeExpanded,
-                    onDismissRequest = { appTypeExpanded = false },
-                ) {
-                    appTypeOptions.forEachIndexed { index, label ->
-                        DropdownMenuItem(
-                            text = { Text(label) },
-                            onClick = {
-                                onAppTypeSelected(index)
-                                appTypeExpanded = false
-                            },
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(24.dp))
-
-            SwitchRow(
-                label = stringResource(R.string.use_strict_wallet_type),
-                checked = useStrictType,
-                enabled = strictTypeEnabled,
-                onCheckedChange = onUseStrictTypeChange,
-            )
-            SwitchRow(
-                label = stringResource(R.string.store_data_local_needed_for_faststart),
-                checked = dataLocal,
-                enabled = true,
-                onCheckedChange = onDataLocalChange,
-            )
-            SwitchRow(
-                label = stringResource(R.string.enable_faststart),
-                checked = fastStart,
-                enabled = fastStartEnabled,
-                onCheckedChange = onFastStartChange,
-            )
-            SwitchRow(
-                label = stringResource(R.string.summary_delta_basis_30d_title),
-                checked = deltaBasis30d,
-                enabled = true,
-                onCheckedChange = onDeltaBasis30dChange,
-            )
-
-            Spacer(Modifier.height(24.dp))
-
-            // The user-owned balance sheet (liabilities): the core owns
-            // the state, the math and the persistence; the section owns
-            // its own UI state (the core's sheetList lines).
-            SettingsLiabilitiesSection()
-
-            Spacer(Modifier.height(24.dp))
-
-            // The user-owned balance sheet (non-financial assets): the
-            // same core section, the declared values are static (no
-            // schedule math) with the last-updated stamp as the honesty
-            // signal.
-            SettingsAssetsSection()
-
-            Spacer(Modifier.height(24.dp))
-
-            // The user-owned balance sheet (financial goals): the same
-            // core section; the progress is core-computed on the net
-            // worth snapshot (the two core metrics, never app-side math).
-            SettingsGoalsSection()
-
-            Spacer(Modifier.height(24.dp))
-
-            // The price & goal alerts: the CORE owns the state, the
-            // crossing math and the persistence (evaluated on the
-            // worker's price pass); the section owns its CRUD, the
-            // notification permission and the delivery.
-            SettingsAlertsSection()
-
-            Spacer(Modifier.height(24.dp))
-
-            // Runtime price API keys + the cache delete feature.
-            Text(
-                text = stringResource(R.string.api_keys_section),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = stringResource(R.string.api_keys_help),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(8.dp))
-            ApiKeyField(
-                label = stringResource(R.string.cg_key_label),
-                value = coingeckoKey,
-                onValueChange = onCoinGeckoKeyChange,
-                onClear = { onCoinGeckoKeyChange("") },
-            )
-            Spacer(Modifier.height(8.dp))
-            ApiKeyField(
-                label = stringResource(R.string.cc_key_label),
-                value = cryptocompareKey,
-                onValueChange = onCryptoCompareKeyChange,
-                onClear = { onCryptoCompareKeyChange("") },
-            )
-
-            Spacer(Modifier.height(16.dp))
-
-            OutlinedButton(
-                onClick = { showDeleteCachesDialog = true },
-                modifier = Modifier.fillMaxWidth().a11yTarget(),
-            ) {
-                Text(stringResource(R.string.delete_price_caches))
-            }
-
-            Spacer(Modifier.height(24.dp))
-
-            // The cloud backup encryption: the key model in force + the
-            // model switch. The password field exists only while the
-            // password model is selected.
-            Text(
-                text = stringResource(R.string.cloud_backup_section),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = stringResource(R.string.cloud_backup_help),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = stringResource(
-                    if (cloudKeyModelSelected == 1) {
-                        R.string.cloud_state_password
-                    } else {
-                        R.string.cloud_state_keystore
-                    },
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Spacer(Modifier.height(8.dp))
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                cloudKeyModelOptions.forEachIndexed { index, label ->
-                    SegmentedButton(
-                        selected = index == cloudKeyModelSelected,
-                        onClick = { onCloudKeyModelSelected(index) },
-                        shape = SegmentedButtonDefaults.itemShape(index, cloudKeyModelOptions.size),
+            PrimaryTabRow(selectedTabIndex = selectedTab) {
+                tabLabels.forEachIndexed { index, label ->
+                    Tab(
+                        selected = selectedTab == index,
+                        onClick = { selectedTab = index },
+                        text = { Text(label, textAlign = TextAlign.Center) },
+                        selectedContentColor = MaterialTheme.colorScheme.primary,
+                        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.a11yTarget(),
-                    ) { Text(label) }
+                    )
                 }
             }
-            if (cloudKeyModelSelected == 1) {
-                Spacer(Modifier.height(8.dp))
-                ApiKeyField(
-                    label = stringResource(R.string.cloud_password_label),
-                    value = cloudPassword,
-                    onValueChange = onCloudPasswordChange,
-                    onClear = { onCloudPasswordChange("") },
-                )
-                if (cloudPasswordApplyEnabled) {
-                    TextButton(onClick = onCloudPasswordApply) {
-                        Text(stringResource(R.string.cloud_password_apply))
+            // Each tab scrolls on its own and opens at its top.
+            val scroll = remember(selectedTab) { ScrollState(0) }
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scroll)
+                    .padding(16.dp),
+            ) {
+                when (selectedTab) {
+                    0 -> {
+                    ExposedDropdownMenuBox(
+                        expanded = appTypeExpanded,
+                        onExpandedChange = { appTypeExpanded = it },
+                    ) {
+                        TextField(
+                            value = appTypeOptions.getOrElse(appTypeSelected) { "" },
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text(stringResource(R.string.app_type_label)) },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(appTypeExpanded) },
+                            modifier = Modifier
+                                .menuAnchor()
+                                .fillMaxWidth(),
+                        )
+                        ExposedDropdownMenu(
+                            expanded = appTypeExpanded,
+                            onDismissRequest = { appTypeExpanded = false },
+                        ) {
+                            appTypeOptions.forEachIndexed { index, label ->
+                                DropdownMenuItem(
+                                    text = { Text(label) },
+                                    onClick = {
+                                        onAppTypeSelected(index)
+                                        appTypeExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(24.dp))
+
+                    SwitchRow(
+                        label = stringResource(R.string.use_strict_wallet_type),
+                        checked = useStrictType,
+                        enabled = strictTypeEnabled,
+                        onCheckedChange = onUseStrictTypeChange,
+                    )
+                    SwitchRow(
+                        label = stringResource(R.string.store_data_local_needed_for_faststart),
+                        checked = dataLocal,
+                        enabled = true,
+                        onCheckedChange = onDataLocalChange,
+                    )
+                    SwitchRow(
+                        label = stringResource(R.string.enable_faststart),
+                        checked = fastStart,
+                        enabled = fastStartEnabled,
+                        onCheckedChange = onFastStartChange,
+                    )
+                    SwitchRow(
+                        label = stringResource(R.string.summary_delta_basis_30d_title),
+                        checked = deltaBasis30d,
+                        enabled = true,
+                        onCheckedChange = onDeltaBasis30dChange,
+                    )
+
+                    Spacer(Modifier.height(24.dp))
+
+                    // Runtime price API keys.
+                    Text(
+                        text = stringResource(R.string.api_keys_section),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.api_keys_help),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    ApiKeyField(
+                        label = stringResource(R.string.cg_key_label),
+                        value = coingeckoKey,
+                        onValueChange = onCoinGeckoKeyChange,
+                        onClear = { onCoinGeckoKeyChange("") },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    ApiKeyField(
+                        label = stringResource(R.string.cc_key_label),
+                        value = cryptocompareKey,
+                        onValueChange = onCryptoCompareKeyChange,
+                        onClear = { onCryptoCompareKeyChange("") },
+                    )
+
+                    Spacer(Modifier.height(24.dp))
+
+                    // The two app logs (Kotlin app log + C++ core log).
+                    // Read/filter/copy from the app itself - no adb needed; the
+                    // crash entries show up here as ERROR lines.
+                    LogSection(
+                        visible = logVisible,
+                        onVisibleChange = onLogVisibleChange,
+                        fileLabels = logFileLabels,
+                        fileSelected = logFileSelected,
+                        onFileSelected = onLogFileSelected,
+                        filterLabels = logFilterLabels,
+                        filterSelected = logFilterSelected,
+                        onFilterSelected = onLogFilterSelected,
+                        lines = logLines,
+                        onCopy = onCopyLog,
+                        onClear = onClearLog,
+                    )
+
+                    Spacer(Modifier.height(24.dp))
+
+                    FilledTonalButton(
+                        onClick = onAbout,
+                        modifier = Modifier.fillMaxWidth().a11yTarget(),
+                    ) {
+                        Text(stringResource(R.string.about_us))
+                    }
+                    }
+
+                    1 -> {
+                    // The user-owned balance sheet (liabilities): the core owns
+                    // the state, the math and the persistence; the section owns
+                    // its own UI state (the core's sheetList lines).
+                    SettingsLiabilitiesSection()
+
+                    Spacer(Modifier.height(24.dp))
+
+                    // The user-owned balance sheet (non-financial assets): the
+                    // same core section, the declared values are static (no
+                    // schedule math) with the last-updated stamp as the honesty
+                    // signal.
+                    SettingsAssetsSection()
+
+                    Spacer(Modifier.height(24.dp))
+
+                    // The user-owned balance sheet (financial goals): the same
+                    // core section; the progress is core-computed on the net
+                    // worth snapshot (the two core metrics, never app-side math).
+                    SettingsGoalsSection()
+                    }
+
+                    2 -> {
+                    // The price & goal alerts: the CORE owns the state, the
+                    // crossing math and the persistence (evaluated on the
+                    // worker's price pass); the section owns its CRUD, the
+                    // notification permission and the delivery.
+                    SettingsAlertsSection()
+                    }
+
+                    else -> {
+                    // The cloud backup encryption: the key model in force + the
+                    // model switch. The password field exists only while the
+                    // password model is selected.
+                    Text(
+                        text = stringResource(R.string.cloud_backup_section),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.cloud_backup_help),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(
+                            if (cloudKeyModelSelected == 1) {
+                                R.string.cloud_state_password
+                            } else {
+                                R.string.cloud_state_keystore
+                            },
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        cloudKeyModelOptions.forEachIndexed { index, label ->
+                            SegmentedButton(
+                                selected = index == cloudKeyModelSelected,
+                                onClick = { onCloudKeyModelSelected(index) },
+                                shape = SegmentedButtonDefaults.itemShape(index, cloudKeyModelOptions.size),
+                                modifier = Modifier.a11yTarget(),
+                            ) { Text(label) }
+                        }
+                    }
+                    if (cloudKeyModelSelected == 1) {
+                        Spacer(Modifier.height(8.dp))
+                        ApiKeyField(
+                            label = stringResource(R.string.cloud_password_label),
+                            value = cloudPassword,
+                            onValueChange = onCloudPasswordChange,
+                            onClear = { onCloudPasswordChange("") },
+                        )
+                        if (cloudPasswordApplyEnabled) {
+                            TextButton(onClick = onCloudPasswordApply) {
+                                Text(stringResource(R.string.cloud_password_apply))
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(24.dp))
+
+                    // The data lifecycle: the CSV export (the copy the user keeps for
+                    // the re-import), the price-cache delete and the full wipe (the
+                    // in-app data-deletion entry point - one confirm dialog, the
+                    // localized wording states what goes and how to get it back).
+                    Text(
+                        text = stringResource(R.string.delete_all_data_section),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    // Data export: the core's own serializer builds the whole
+                    // file, the SAF picker (in the destination) picks the target -
+                    // the app keeps no copy.
+                    OutlinedButton(
+                        onClick = onExportData,
+                        modifier = Modifier.fillMaxWidth().a11yTarget(),
+                    ) {
+                        Text(stringResource(R.string.export_data))
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedButton(
+                        onClick = { showDeleteCachesDialog = true },
+                        modifier = Modifier.fillMaxWidth().a11yTarget(),
+                    ) {
+                        Text(stringResource(R.string.delete_price_caches))
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = stringResource(R.string.delete_all_data_help),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = { showDeleteAllDataDialog = true },
+                        modifier = Modifier.fillMaxWidth().a11yTarget(),
+                        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error,
+                        ),
+                    ) {
+                        Text(stringResource(R.string.delete_all_data))
+                    }
+
+                    Spacer(Modifier.height(24.dp))
+
+                    if (isSignedIn) {
+                        OutlinedButton(
+                            onClick = onLogout,
+                            modifier = Modifier.fillMaxWidth().a11yTarget(),
+                        ) { Text(stringResource(R.string.logout)) }
+                        Spacer(Modifier.height(8.dp))
+                        Button(
+                            onClick = onDeleteAccount,
+                            modifier = Modifier.fillMaxWidth().a11yTarget(),
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.error,
+                                contentColor = MaterialTheme.colorScheme.onError,
+                            ),
+                        ) { Text(stringResource(R.string.delete_account)) }
+                    } else {
+                        OutlinedButton(
+                            onClick = onLogin,
+                            modifier = Modifier.fillMaxWidth().a11yTarget(),
+                        ) { Text(stringResource(R.string.login)) }
+                    }
                     }
                 }
-            }
-
-            Spacer(Modifier.height(24.dp))
-
-            // The two app logs (Kotlin app log + C++ core log).
-            // Read/filter/copy from the app itself - no adb needed; the
-            // crash entries show up here as ERROR lines.
-            LogSection(
-                visible = logVisible,
-                onVisibleChange = onLogVisibleChange,
-                fileLabels = logFileLabels,
-                fileSelected = logFileSelected,
-                onFileSelected = onLogFileSelected,
-                filterLabels = logFilterLabels,
-                filterSelected = logFilterSelected,
-                onFilterSelected = onLogFilterSelected,
-                lines = logLines,
-                onCopy = onCopyLog,
-                onClear = onClearLog,
-            )
-
-            Spacer(Modifier.height(24.dp))
-
-            // The data lifecycle: the full wipe (the in-app data-deletion
-            // entry point - one confirm dialog, the localized wording
-            // states what goes and how to get it back) next to the CSV
-            // export (the copy the user keeps for the re-import).
-            Text(
-                text = stringResource(R.string.delete_all_data_section),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = stringResource(R.string.delete_all_data_help),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(8.dp))
-            OutlinedButton(
-                onClick = { showDeleteAllDataDialog = true },
-                modifier = Modifier.fillMaxWidth().a11yTarget(),
-                colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
-                    contentColor = MaterialTheme.colorScheme.error,
-                ),
-            ) {
-                Text(stringResource(R.string.delete_all_data))
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            // Data export: the core's own serializer builds the whole
-            // file, the SAF picker (in the fragment) picks the target -
-            // the app keeps no copy.
-            OutlinedButton(
-                onClick = onExportData,
-                modifier = Modifier.fillMaxWidth().a11yTarget(),
-            ) {
-                Text(stringResource(R.string.export_data))
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            FilledTonalButton(
-                onClick = onAbout,
-                modifier = Modifier.fillMaxWidth().a11yTarget(),
-            ) {
-                Text(stringResource(R.string.about_us))
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            if (isSignedIn) {
-                OutlinedButton(
-                    onClick = onLogout,
-                    modifier = Modifier.fillMaxWidth().a11yTarget(),
-                ) { Text(stringResource(R.string.logout)) }
-                Spacer(Modifier.height(8.dp))
-                Button(
-                    onClick = onDeleteAccount,
-                    modifier = Modifier.fillMaxWidth().a11yTarget(),
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
-                    ),
-                ) { Text(stringResource(R.string.delete_account)) }
-            } else {
-                OutlinedButton(
-                    onClick = onLogin,
-                    modifier = Modifier.fillMaxWidth().a11yTarget(),
-                ) { Text(stringResource(R.string.login)) }
             }
         }
     }
@@ -435,7 +470,7 @@ fun SettingsScreen(
  * segmented rows; the body is a self-scrolling monospace tail that stays
  * at the newest lines (the log grows in time, the user reads from the
  * bottom). Copy works on the filtered tail; Clear confirms in the
- * fragment. Reading happens in the fragment (IO) - this composable is
+ * destination. Reading happens in the destination (IO) - this composable is
  * pure presentation.
  */
 @Composable
