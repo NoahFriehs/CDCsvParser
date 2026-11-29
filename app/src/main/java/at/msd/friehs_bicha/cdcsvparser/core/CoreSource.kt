@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
-import androidx.lifecycle.MutableLiveData
 import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
@@ -30,13 +29,13 @@ interface CoreSource {
      */
     val lastDuplicateSkips: Long
 
-    val errorCounter: MutableLiveData<Int>
-    val parsedDataLiveData: MutableLiveData<ParseData>
-    val chartSeriesLiveData: MutableLiveData<ChartSeries>
-    val transactionsLiveData: MutableLiveData<ArrayList<Transaction>>
-    val cardTransactionsLiveData: MutableLiveData<ArrayList<CroCardTransaction>>
-    val walletsLiveData: MutableLiveData<ArrayList<Wallet>>
-    val allWalletsLiveData: MutableLiveData<ArrayList<Wallet>>
+    val errorCounter: CoreFeed<Int>
+    val parsedDataFeed: CoreFeed<ParseData>
+    val chartSeriesFeed: CoreFeed<ChartSeries>
+    val transactionsFeed: CoreFeed<ArrayList<Transaction>>
+    val cardTransactionsFeed: CoreFeed<ArrayList<CroCardTransaction>>
+    val walletsFeed: CoreFeed<ArrayList<Wallet>>
+    val allWalletsFeed: CoreFeed<ArrayList<Wallet>>
 
     /** The C++ core's own log file (settings screen target). */
     val logFilePath: String
@@ -84,26 +83,26 @@ object Core : CoreSource {
     override val lastDuplicateSkips: Long
         get() = CoreService.lastDuplicateSkips
 
-    override val errorCounter: MutableLiveData<Int>
+    override val errorCounter: CoreFeed<Int>
         get() = CoreService.errorCounter
 
-    override val parsedDataLiveData: MutableLiveData<ParseData>
-        get() = CoreService.parsedDataLiveData
+    override val parsedDataFeed: CoreFeed<ParseData>
+        get() = CoreService.parsedDataFeed
 
-    override val chartSeriesLiveData: MutableLiveData<ChartSeries>
-        get() = CoreService.chartSeriesLiveData
+    override val chartSeriesFeed: CoreFeed<ChartSeries>
+        get() = CoreService.chartSeriesFeed
 
-    override val transactionsLiveData: MutableLiveData<ArrayList<Transaction>>
-        get() = CoreService.transactionsLiveData
+    override val transactionsFeed: CoreFeed<ArrayList<Transaction>>
+        get() = CoreService.transactionsFeed
 
-    override val cardTransactionsLiveData: MutableLiveData<ArrayList<CroCardTransaction>>
-        get() = CoreService.cardTransactionsLiveData
+    override val cardTransactionsFeed: CoreFeed<ArrayList<CroCardTransaction>>
+        get() = CoreService.cardTransactionsFeed
 
-    override val walletsLiveData: MutableLiveData<ArrayList<Wallet>>
-        get() = CoreService.walletsLiveData
+    override val walletsFeed: CoreFeed<ArrayList<Wallet>>
+        get() = CoreService.walletsFeed
 
-    override val allWalletsLiveData: MutableLiveData<ArrayList<Wallet>>
-        get() = CoreService.allWalletsLiveData
+    override val allWalletsFeed: CoreFeed<ArrayList<Wallet>>
+        get() = CoreService.allWalletsFeed
 
     override val logFilePath: String
         get() = CoreService.logFilePath

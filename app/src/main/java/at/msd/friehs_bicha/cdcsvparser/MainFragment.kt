@@ -209,7 +209,7 @@ class MainFragment : Fragment() {
         // priced delta. The read is a fast JNI call on the cpp-core
         // thread; the core stays the source of the figure (the
         // buffer-inclusion semantic is pinned there).
-        core.chartSeriesLiveData.observe(viewLifecycleOwner) { series ->
+        core.chartSeriesFeed.observe(viewLifecycleOwner) { series ->
             _chartSeries.value = series
             _sheetLines.value = CoreService.netWorthSnapshot()
             attachSummaryHistoryPass(series)

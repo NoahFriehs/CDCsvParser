@@ -130,7 +130,7 @@ class NetWorthFragment : Fragment() {
         // priced, so a new price pass moves the net worth. The read on
         // the cpp-core thread is a fast JNI call (no state here of its
         // own to invalidate).
-        core.chartSeriesLiveData.observe(viewLifecycleOwner) { series ->
+        core.chartSeriesFeed.observe(viewLifecycleOwner) { series ->
             _chartSeries.value = series
             refreshSnapshot()
             // Join the process-wide deep-history pass (zero new work when

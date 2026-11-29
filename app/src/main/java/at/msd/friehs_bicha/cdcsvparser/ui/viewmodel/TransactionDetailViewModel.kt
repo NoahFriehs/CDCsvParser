@@ -2,7 +2,6 @@ package at.msd.friehs_bicha.cdcsvparser.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.asFlow
 import androidx.lifecycle.viewModelScope
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
@@ -31,8 +30,8 @@ class TransactionDetailViewModel(
 
     val state: StateFlow<TransactionDetailState> =
         combine(
-            core.transactionsLiveData.asFlow(),
-            core.cardTransactionsLiveData.asFlow()
+            core.transactionsFeed.values,
+            core.cardTransactionsFeed.values
         ) { crypto, card ->
             val all: List<Transaction> =
                 (crypto ?: emptyList()) + (card ?: emptyList())

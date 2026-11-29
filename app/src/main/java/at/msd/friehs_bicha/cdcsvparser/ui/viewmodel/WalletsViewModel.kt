@@ -1,7 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.asFlow
 import androidx.lifecycle.viewModelScope
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
@@ -34,8 +33,8 @@ class WalletsViewModel(
 
     private val walletSource: Flow<List<Wallet>> =
         combine(
-            core.allWalletsLiveData.asFlow(),
-            core.walletsLiveData.asFlow()
+            core.allWalletsFeed.values,
+            core.walletsFeed.values
         ) { all, plain ->
             if (all?.isNullOrEmpty() == true) (plain ?: emptyList()) else (all ?: emptyList())
         }

@@ -188,14 +188,14 @@ class ParseFragment : Fragment() {
         // One-shot note from the import side: this navigation was a
         // re-upload of a content-identical file (the history entry got
         // refreshed, not duplicated). It rides the navigation arguments
-        // - NOT a LiveData observer, whose replay/re-posts fire at
+        // - NOT a core-feed observer, whose replay/re-posts fire at
         // unpredictable moments relative to this screen. Consumed
         // exactly once (removed after read, like the "fastStart" extra):
         // a recreated view must never re-show it.
         // One-shot note from the import side: this navigation was a
         // re-upload of a content-identical file (the history entry got
         // refreshed, not duplicated). It rides the navigation arguments -
-        // NOT a LiveData value. Consumed exactly once (removed after read,
+        // NOT a core-feed value. Consumed exactly once (removed after read,
         // like the "fastStart" extra): a recreated view must never
         // re-show it. The ACTUAL showing is scheduled in the data observer
         // (snackbars replace whatever is showing - the replay post fires
@@ -311,11 +311,11 @@ class ParseFragment : Fragment() {
         // The counter is cumulative across runs; only a value newer than the
         // one already replayed to this observer counts as an error of this run.
         val initialErrors = core.errorCounter.value ?: 0
-        core.parsedDataLiveData.observe(viewLifecycleOwner) {
+        core.parsedDataFeed.observe(viewLifecycleOwner) {
             timeoutHandler.removeCallbacks(parseTimeout)  // data arrived: nothing left to watch
             Benchmarker.stop()
             fillFromData(it)
-            FileLog.d(TAG, "parsedDataLiveData changed")
+            FileLog.d(TAG, "parsedDataFeed changed")
             _isParsing.value = false
             // The pipeline updates the selection right before its post, so
             // this read is always the one the posted model describes.
@@ -351,12 +351,12 @@ class ParseFragment : Fragment() {
         // view recreation, exactly like the cards. The writes mirror the
         // post - the rows are the truth for the current file, so a
         // genuinely empty series hides the panel again on file switches.
-        core.chartSeriesLiveData.observe(viewLifecycleOwner) { series ->
+        core.chartSeriesFeed.observe(viewLifecycleOwner) { series ->
             _dailySeries.value = series.daily
             _walletSeries.value = series.wallet
             FileLog.d(
                 TAG,
-                "chartSeriesLiveData changed: ${series.daily.size} daily, " +
+                "chartSeriesFeed changed: ${series.daily.size} daily, " +
                     "${series.wallet.size} wallet rows"
             )
             // The dropped one-shot side query used to trigger this; it
@@ -370,7 +370,7 @@ class ParseFragment : Fragment() {
         core.errorCounter.observe(viewLifecycleOwner) { count ->
             if (count == null || count <= initialErrors) return@observe
             timeoutHandler.removeCallbacks(parseTimeout)  // the error signal ended the run: nothing left to watch
-            FileLog.w(TAG, "errorCounterLiveData changed: $count")
+            FileLog.w(TAG, "errorCounter changed: $count")
             Snackbar.make(view, R.string.error_while_parsing, Snackbar.LENGTH_LONG).show()
             _isParsing.value = false
             popBack()

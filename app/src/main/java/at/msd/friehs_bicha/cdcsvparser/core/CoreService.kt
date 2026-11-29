@@ -3,7 +3,6 @@ package at.msd.friehs_bicha.cdcsvparser.core
 import at.msd.friehs_bicha.cdcsvparser.App
 
 import android.widget.Toast
-import androidx.lifecycle.MutableLiveData
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.AppSettings
 import at.msd.friehs_bicha.cdcsvparser.app.AppStatus
@@ -126,7 +125,7 @@ class CoreService private constructor() {
             }
         } catch (e: TimeoutCancellationException) {
             FileLog.e(TAG, "Timed out waiting for walletNames to be set.")
-            errorCounter.postValue((errorCounter.value ?: 0) + 1)
+            errorCounter.post((errorCounter.value ?: 0) + 1)
             return
         }
 
@@ -147,7 +146,7 @@ class CoreService private constructor() {
             }
         } catch (e: TimeoutCancellationException) {
             FileLog.e(TAG, "Timed out waiting for Firebase load to finish.")
-            errorCounter.postValue((errorCounter.value ?: 0) + 1)
+            errorCounter.post((errorCounter.value ?: 0) + 1)
             return
         }
         replaceClearsCombinedState()
@@ -179,7 +178,7 @@ class CoreService private constructor() {
                     FileUtil.getFileContent(File(App.instance.filesDir, fileName))
                 } catch (e: IOException) {
                     FileLog.e(TAG, "Reading $fileName from storage failed: $e")
-                    errorCounter.postValue((errorCounter.value ?: 0) + 1)
+                    errorCounter.post((errorCounter.value ?: 0) + 1)
                     return
                 }
             }
@@ -198,12 +197,12 @@ class CoreService private constructor() {
         }
         if (appType == AppType.BlockPit && !isCoreInitialized) {
             FileLog.e(TAG, "BlockPit files can only be parsed with the C++ core.")
-            errorCounter.postValue((errorCounter.value ?: 0) + 1)
+            errorCounter.post((errorCounter.value ?: 0) + 1)
             return
         }
         if (appType == AppType.Kraken && !isCoreInitialized) {
             FileLog.e(TAG, "Kraken files can only be parsed with the C++ core.")
-            errorCounter.postValue((errorCounter.value ?: 0) + 1)
+            errorCounter.post((errorCounter.value ?: 0) + 1)
             return
         }
         // The standard family is core-enforced: the Kotlin island's escape
@@ -213,7 +212,7 @@ class CoreService private constructor() {
         // parse-screen note rides the error counter).
         if ((appType == AppType.CdCsvParser || appType == AppType.Default) && !isCoreInitialized) {
             FileLog.e(TAG, "Standard files can only be parsed with the C++ core.")
-            errorCounter.postValue((errorCounter.value ?: 0) + 1)
+            errorCounter.post((errorCounter.value ?: 0) + 1)
             return
         }
         when (isCoreInitialized) {
@@ -221,7 +220,7 @@ class CoreService private constructor() {
                 val coreMode = CoreModeMapper.toCoreMode(appType)
                 if (coreMode == null) {
                     FileLog.e(TAG, "AppType $appType is not supported by the C++ core.")
-                    errorCounter.postValue((errorCounter.value ?: 0) + 1)
+                    errorCounter.post((errorCounter.value ?: 0) + 1)
                     return
                 }
                 val dataArray = Array<String>(data.size) { i -> data[i] }
@@ -259,7 +258,7 @@ class CoreService private constructor() {
                     // The C++ side already logged the reason (e.g. "JNI
                     // initWithData failed: Transactions is empty") to core.log.
                     FileLog.w(TAG, "Initialization with data failed (${data.size} lines, mode $coreMode, type $appType).")
-                    errorCounter.postValue(errorCounter.value?.plus(1) ?: 1)
+                    errorCounter.post(errorCounter.value?.plus(1) ?: 1)
                     return
                 }
                 checkAndSetModes()
@@ -280,7 +279,7 @@ class CoreService private constructor() {
                 // above; this arm catches what they do not (card types on a
                 // broken install - never an uncaught throw).
                 FileLog.e(TAG, "The C++ core is unavailable; the import cannot be parsed.")
-                errorCounter.postValue((errorCounter.value ?: 0) + 1)
+                errorCounter.post((errorCounter.value ?: 0) + 1)
             }
         }
 
@@ -350,7 +349,7 @@ class CoreService private constructor() {
             provideDataToActivityFromCppCore()
         } else {
             FileLog.e(TAG, "The C++ core is unavailable; no model can be posted.")
-            errorCounter.postValue((errorCounter.value ?: 0) + 1)
+            errorCounter.post((errorCounter.value ?: 0) + 1)
         }
     }
     @OptIn(DelicateCoroutinesApi::class)
@@ -359,7 +358,7 @@ class CoreService private constructor() {
 
         // Wallets up front (before the card post below): the
         // incomplete-history note needs them with FINAL balances, and
-        // the LiveData posts further down reuse this very list
+        // the feed posts further down reuse this very list
         // (transactions attach there), so this is the ONLY core round
         // trip for wallets per post.
         val wallets = getWalletsAsString()
@@ -514,7 +513,7 @@ class CoreService private constructor() {
             totalMoneySpent = getTotalMoneySpentCard()
             ParseData.card(StringHelper.formatAmountToString(totalMoneySpent), parseBudgetNote)
         }
-        parsedDataLiveData.postValue(parseData)
+        parsedDataFeed.post(parseData)
 
         // The chart rows ride the SAME post as the cards: the parse
         // screen observes them instead of a one-shot side query, so a
@@ -525,9 +524,9 @@ class CoreService private constructor() {
         val dailyRows: List<String> = getDailySeries()?.toList() ?: emptyList()
         val walletRows: List<String> = getDailyWalletSeries()?.toList() ?: emptyList()
         FileLog.i(TAG, "chart series post: ${dailyRows.size} daily, ${walletRows.size} wallet rows")
-        chartSeriesLiveData.postValue(ChartSeries(dailyRows, walletRows))
+        chartSeriesFeed.post(ChartSeries(dailyRows, walletRows))
 
-        //get transactions from core and set it to the LiveData
+        //get transactions from core and post them
         val transactions = getTransactionsAsString()
         val cardTransactions = getCardTransactionsAsStrings()
         val transactions_ = ArrayList<Transaction>()
@@ -543,7 +542,7 @@ class CoreService private constructor() {
                 FileLog.e(TAG, "Exception: $e")
             }
         }
-        transactionsLiveData.postValue(transactions_)
+        transactionsFeed.post(transactions_)
         cardTransactions.forEach {
             val txData =
                 TransactionData()
@@ -555,7 +554,7 @@ class CoreService private constructor() {
                 FileLog.e(TAG, "Exception: $e")
             }
         }
-        cardTransactionsLiveData.postValue(cardTransactions_)
+        cardTransactionsFeed.post(cardTransactions_)
 
 
         // Standard wallets were fetched at the top of this function
@@ -575,13 +574,13 @@ class CoreService private constructor() {
             cardWallets_.find { it.walletId == tx.walletId }?.transactions?.add(tx)
         }
 
-        walletsLiveData.postValue(wallets_)
-        outsideWalletsLiveData.postValue(wallets_.filter { it.isOutsideWallet } as ArrayList<Wallet>)
-        cardWalletsLiveData.postValue(cardWallets_)
+        walletsFeed.post(wallets_)
+        outsideWalletsFeed.post(wallets_.filter { it.isOutsideWallet } as ArrayList<Wallet>)
+        cardWalletsFeed.post(cardWallets_)
         val allWalets = mutableListOf<Wallet>()
         allWalets.addAll(wallets_)
         allWalets.addAll(cardWallets_)
-        allWalletsLiveData.postValue(allWalets.toCollection(ArrayList()))
+        allWalletsFeed.post(allWalets.toCollection(ArrayList()))
 
         val walletNames_ = Array<String?>(wallets_.size + cardWallets_.size) { _ -> null }
         val indexAll = wallets_.size
@@ -591,7 +590,7 @@ class CoreService private constructor() {
         cardWallets_.forEachIndexed { index, wallet ->
             walletNames_[index + indexAll] = wallet.getTypeString()
         }
-        walletNames.postValue(walletNames_)
+        walletNames.post(walletNames_)
         val assetMaps_ = ArrayList<AssetEntry>()
         wallets_.forEach {
             assetMaps_.add(AssetEntry(it.walletId, getAssetMap(it.walletId)))
@@ -599,7 +598,7 @@ class CoreService private constructor() {
         cardWallets_.forEach {
             assetMaps_.add(AssetEntry(it.walletId, getCardAssetMap(it.walletId)))
         }
-        assetMaps.postValue(assetMaps_)
+        assetMaps.post(assetMaps_)
 
         // The fast-start marker: there is a parsed state to start from.
         // An empty post (e.g. an empty parse result) never sets it.
@@ -677,7 +676,7 @@ class CoreService private constructor() {
                     // any parse save, or a corrupt save): nothing to show -
                     // re-importing the last CSV rebuilds the state.
                     FileLog.w(TAG, "No saved C++ state; fast start has no values to show.")
-                    errorCounter.postValue((errorCounter.value ?: 0) + 1)
+                    errorCounter.post((errorCounter.value ?: 0) + 1)
                 }
             }
 
@@ -685,7 +684,7 @@ class CoreService private constructor() {
                 // The C++ core is the only parse and provide path: without
                 // the native library no model can be served.
                 FileLog.e(TAG, "The C++ core is unavailable; fast start needs it.")
-                errorCounter.postValue((errorCounter.value ?: 0) + 1)
+                errorCounter.post((errorCounter.value ?: 0) + 1)
             }
         }
     }
@@ -771,7 +770,7 @@ class CoreService private constructor() {
      * whole selection (without an init there is nothing to append). The
      * failed-line counts are accumulated per file, the duplicate count is
      * read once at the end (the manager is fresh after the init). On
-     * success the normal post-parse post (prices + LiveData) happens
+     * success the normal post-parse post (prices + feeds) happens
      * exactly ONCE over the union.
      *
      * [fileNames] are file names in [filesDir] (the history entries' stable
@@ -782,7 +781,7 @@ class CoreService private constructor() {
     fun parseCombinedSelection(fileNames: List<String>, settingsMode: Int) {
         if (!isCoreInitialized) {
             FileLog.w(TAG, "Combined selection needs the C++ core path; refusing ${fileNames.size} file(s).")
-            errorCounter.postValue(errorCounter.value?.plus(1) ?: 1)
+            errorCounter.post(errorCounter.value?.plus(1) ?: 1)
             return
         }
         if (fileNames.size < 2) {
@@ -798,7 +797,7 @@ class CoreService private constructor() {
                 FileUtil.getFileContent(File(App.instance.filesDir, name))
             } catch (e: IOException) {
                 FileLog.e(TAG, "Combined selection: reading $name from storage failed: $e")
-                errorCounter.postValue(errorCounter.value?.plus(1) ?: 1)
+                errorCounter.post(errorCounter.value?.plus(1) ?: 1)
                 return
             }
             contents.add(data)
@@ -808,13 +807,13 @@ class CoreService private constructor() {
         val firstMode = CoreModeMapper.toCoreMode(detectAppType(contents[0], appTypeFromSettings))
         if (firstMode == null) {
             FileLog.e(TAG, "Combined selection: the first file has no supported core mode.")
-            errorCounter.postValue(errorCounter.value?.plus(1) ?: 1)
+            errorCounter.post(errorCounter.value?.plus(1) ?: 1)
             return
         }
         val firstArray = Array(contents[0].size) { i -> contents[0][i] }
         if (!initWithData(firstArray, contents[0].size, firstMode, logFilePath, PARSE_BUDGET_MS)) {
             FileLog.w(TAG, "Combined selection: initialization with the first file failed; aborting.")
-            errorCounter.postValue(errorCounter.value?.plus(1) ?: 1)
+            errorCounter.post(errorCounter.value?.plus(1) ?: 1)
             return
         }
         var totalFailedLines = getFailedLines().coerceAtLeast(0)
@@ -901,7 +900,7 @@ class CoreService private constructor() {
         val uid = FirebaseAuth.getInstance().currentUser?.uid
         if (uid == null) {
             FileLog.e(TAG, "loadFromFirebase: user is null")
-            errorCounter.postValue((errorCounter.value ?: 0) + 1)
+            errorCounter.post((errorCounter.value ?: 0) + 1)
             return
         }
         val db = Firebase.firestore
@@ -922,12 +921,12 @@ class CoreService private constructor() {
             }
         } catch (e: TimeoutCancellationException) {
             FileLog.e(TAG, "Timed out waiting for the Firestore user document.")
-            errorCounter.postValue((errorCounter.value ?: 0) + 1)
+            errorCounter.post((errorCounter.value ?: 0) + 1)
             return
         }
         if (userMap == null) {
             FileLog.e(TAG, "Firebase user document missing or unreadable.")
-            errorCounter.postValue((errorCounter.value ?: 0) + 1)
+            errorCounter.post((errorCounter.value ?: 0) + 1)
             return
         }
         // The SDK byte fields (the cipher payload + salt) cross into the
@@ -944,7 +943,7 @@ class CoreService private constructor() {
             val appSettingsMap = it["appSettings"] as? HashMap<String, Any>
             if (appSettingsMap == null) {
                 FileLog.e(TAG, "loadFromMap: appSettings missing in user document")
-                errorCounter.postValue((errorCounter.value ?: 0) + 1)
+                errorCounter.post((errorCounter.value ?: 0) + 1)
                 return
             }
             val appSettings = AppSettings().fromHashMap(appSettingsMap)
@@ -976,7 +975,7 @@ class CoreService private constructor() {
                     }
                     FileLog.e(TAG, "loadFromMap: cloud document unreadable: ${resolved.reason}")
                     Toast.makeText(App.instance, text, Toast.LENGTH_LONG).show()
-                    errorCounter.postValue((errorCounter.value ?: 0) + 1)
+                    errorCounter.post((errorCounter.value ?: 0) + 1)
                     return
                 }
             }
@@ -1052,7 +1051,7 @@ class CoreService private constructor() {
                         // escape switch: without the native library the cloud
                         // document cannot be applied - the guarded refusal.
                         FileLog.e(TAG, "Cloud restore needs the C++ core, which is unavailable.")
-                        errorCounter.postValue((errorCounter.value ?: 0) + 1)
+                        errorCounter.post((errorCounter.value ?: 0) + 1)
                         return
                     }
                 }
@@ -1135,7 +1134,7 @@ class CoreService private constructor() {
                         // cloud document cannot be applied - the guarded
                         // refusal (the old island rehydrate is retired).
                         FileLog.e(TAG, "Cloud restore needs the C++ core, which is unavailable.")
-                        errorCounter.postValue((errorCounter.value ?: 0) + 1)
+                        errorCounter.post((errorCounter.value ?: 0) + 1)
                         return
                     }
                 }
@@ -1622,24 +1621,17 @@ class CoreService private constructor() {
         @Volatile var hasCardTx = false
         @Volatile var hasCryptoTx = false
 
-        var dataLiveData = MutableLiveData<List<String>>()
-
-        var parsedDataLiveData = MutableLiveData<ParseData>()
-        var chartSeriesLiveData = MutableLiveData<ChartSeries>()
-
-        var walletsLiveData = MutableLiveData<ArrayList<Wallet>>()
-        var outsideWalletsLiveData = MutableLiveData<ArrayList<Wallet>>()
-        var cardWalletsLiveData = MutableLiveData<ArrayList<Wallet>>()
-        var allWalletsLiveData = MutableLiveData<ArrayList<Wallet>>()
-        val walletNames = MutableLiveData<Array<String?>>()
-        val transactionsLiveData = MutableLiveData<ArrayList<Transaction>>()
-        val cardTransactionsLiveData = MutableLiveData<ArrayList<CroCardTransaction>>()
-
-        val assetMaps = MutableLiveData<ArrayList<AssetEntry>>()
-
-        val errorCounter = MutableLiveData<Int>()
-
-
+        val parsedDataFeed = CoreFeed<ParseData>()
+        val chartSeriesFeed = CoreFeed<ChartSeries>()
+        val walletsFeed = CoreFeed<ArrayList<Wallet>>()
+        val outsideWalletsFeed = CoreFeed<ArrayList<Wallet>>()
+        val cardWalletsFeed = CoreFeed<ArrayList<Wallet>>()
+        val allWalletsFeed = CoreFeed<ArrayList<Wallet>>()
+        val walletNames = CoreFeed<Array<String?>>()
+        val transactionsFeed = CoreFeed<ArrayList<Transaction>>()
+        val cardTransactionsFeed = CoreFeed<ArrayList<CroCardTransaction>>()
+        val assetMaps = CoreFeed<ArrayList<AssetEntry>>()
+        val errorCounter = CoreFeed<Int>()
         var priceProvider: AssetValue = AssetValue.getInstance()
         @Volatile var user = FirebaseAuth.getInstance().currentUser
 
@@ -1656,8 +1648,7 @@ class CoreService private constructor() {
             get() = "$path/log/core.log"
 
         init {
-            dataLiveData.value = ArrayList()
-            assetMaps.value = ArrayList()
+            assetMaps.post(ArrayList())
             //mkdir for save
             try {
                 System.loadLibrary("cdcsvparser")
@@ -1731,7 +1722,7 @@ class CoreService private constructor() {
             // The C++ core is the only save source: without the native
             // library there is nothing to save - the guarded refusal.
             FileLog.e(TAG, "Saving to Firebase needs the C++ core, which is unavailable.")
-            errorCounter.postValue((errorCounter.value ?: 0) + 1)
+            errorCounter.post((errorCounter.value ?: 0) + 1)
         }
 
         /**
@@ -1765,11 +1756,11 @@ class CoreService private constructor() {
                     val dbCardWallets = java.util.ArrayList<CCDBWallet>()
                     val dbTransactions = java.util.ArrayList<DBTransaction>()
                     val cardTransactions = java.util.ArrayList<CCDBTransaction>()
-                    walletsLiveData.value?.forEach { dbWallets.add(DBWallet(it)) }
-                    outsideWalletsLiveData.value?.forEach { dbOutsideWallets.add(DBWallet(it)) }
-                    cardWalletsLiveData.value?.forEach { dbCardWallets.add(CCDBWallet(it)) }
-                    transactionsLiveData.value?.forEach { dbTransactions.add(DBTransaction(it)) }
-                    cardTransactionsLiveData.value?.forEach {
+                    walletsFeed.value?.forEach { dbWallets.add(DBWallet(it)) }
+                    outsideWalletsFeed.value?.forEach { dbOutsideWallets.add(DBWallet(it)) }
+                    cardWalletsFeed.value?.forEach { dbCardWallets.add(CCDBWallet(it)) }
+                    transactionsFeed.value?.forEach { dbTransactions.add(DBTransaction(it)) }
+                    cardTransactionsFeed.value?.forEach {
                         cardTransactions.add(CCDBTransaction(it))
                     }
                     val collections = buildCollectionsMap(

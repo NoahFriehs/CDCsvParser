@@ -1,7 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.asFlow
 import androidx.lifecycle.viewModelScope
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
@@ -31,8 +30,8 @@ class TransactionsViewModel(
 
     private val allTransactions: StateFlow<List<Transaction>> =
         combine(
-            core.transactionsLiveData.asFlow(),
-            core.cardTransactionsLiveData.asFlow()
+            core.transactionsFeed.values,
+            core.cardTransactionsFeed.values
         ) { crypto, card ->
             val all = (crypto ?: emptyList<Transaction>()) +
                 (card ?: emptyList<Transaction>())
@@ -51,7 +50,7 @@ class TransactionsViewModel(
      * network, so it also orders offline.
      */
     val holdingValues: StateFlow<Map<String, Double>> =
-        core.allWalletsLiveData.asFlow()
+        core.allWalletsFeed.values
             .map { wallets ->
                 val list = wallets ?: emptyList()
                 val holdings = list.map {
