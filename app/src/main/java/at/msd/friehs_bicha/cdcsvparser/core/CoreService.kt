@@ -452,6 +452,9 @@ class CoreService : Service() {
         // thread 10-70 s). The whole post below then renders in
         // milliseconds, priced from the cache (stale entries included,
         // by design); the phase-2 fetch at the end re-posts fresh values.
+        // Read BEFORE the cache: a value landing in between makes the
+        // next resume re-post once more instead of being missed.
+        postedPriceGeneration = priceProvider.priceGeneration()
         val cachePrices = priceProvider.getPricesFromCache(currencies)
         val prices = Array<Double>(currencies.size) { i -> cachePrices[currencies[i]] ?: 0.0 }
         setPrice(prices)
@@ -1679,21 +1682,29 @@ class CoreService : Service() {
         /** The running service instance (set from [CoreService.onStartCommand]). */
         @Volatile private var service: CoreService? = null
 
+        /** The price-cache generation the last core post was priced with. */
+        @Volatile private var postedPriceGeneration = -1L
+
         /**
-         * Wallet/transaction rows read prices from the 5-minute-TTL cache on
-         * the main thread. Once that TTL gap starts, the rows fall back to
-         * stale values; this re-runs the cache-aware bulk price pass on the
-         * core thread so fresh values re-appear without the user re-parsing.
-         * (The provider-side cooldowns make this a fast-fail, not a storm.)
+         * Re-runs the core price pass (re-price + re-post) on a screen
+         * resume when the shown figures are outdated: the cache is past
+         * its 5-minute TTL (the pass fetches fresh values), or it already
+         * holds newer values than the last post (the background worker
+         * refreshes the cache but never posts — without this the
+         * core-pinned figures would wait for a re-parse or restart).
+         * The provider-side cooldowns make the fetch a fast-fail, not a storm.
          */
         fun refreshPricesIfStale() {
             val assetValues = AssetValue.getInstance()
-            if (assetValues.hasFreshPrices()) return
-            // An empty cache means nothing was parsed yet in this session;
-            // there is no core state to re-price.
-            if (assetValues.cacheKeys().isEmpty()) return
+            val repost = PriceRepost.shouldRepost(
+                cacheEmpty = assetValues.cacheKeys().isEmpty(),
+                hasFreshPrices = assetValues.hasFreshPrices(),
+                cacheGeneration = assetValues.priceGeneration(),
+                postedGeneration = postedPriceGeneration,
+            )
+            if (!repost) return
             val running = service ?: return
-            FileLog.d(TAG, "Price cache stale; re-running the bulk price pass.")
+            FileLog.d(TAG, "Shown prices outdated; re-running the price pass.")
             coreExecutor.submit { running.provideDataToActivityFromCppCore() }
         }
         @Volatile var isInitialized = false

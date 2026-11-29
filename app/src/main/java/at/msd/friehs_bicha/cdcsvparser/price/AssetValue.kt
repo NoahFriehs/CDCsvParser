@@ -206,6 +206,9 @@ class AssetValue private constructor() : Serializable {
      */
     fun hasFreshPrices(): Boolean = !cache.isStale()
 
+    /** @return the price cache's value generation (see [PriceCache.generation]) */
+    fun priceGeneration(): Long = cache.generation()
+
     /** @return the symbols currently in the price cache (may be stale) */
     fun cacheKeys(): List<String> = cache.keys()
 

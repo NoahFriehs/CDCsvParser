@@ -4,6 +4,7 @@ import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import java.io.Serializable
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Object to store prices for 5 mins
@@ -13,6 +14,17 @@ import java.util.concurrent.ConcurrentHashMap
  */
 class PriceCache : Serializable {
     private val cache: ConcurrentHashMap<String, Cache> = ConcurrentHashMap()
+
+    /**
+     * Bumped whenever a cached price VALUE changes (or the cache is
+     * cleared). Consumers that priced something from this cache compare
+     * it against the generation they used, to tell "the figures I show
+     * are outdated" apart from "the cache was merely refreshed with the
+     * same values".
+     */
+    private val generation = AtomicLong()
+
+    fun generation(): Long = generation.get()
 
     /**
      * Checks if the price of the symbol is stored
@@ -26,7 +38,7 @@ class PriceCache : Serializable {
         {
             if (cacheToCheck.isOlderThanFiveMinutes) {
                 FileLog.d("PriceCache", "removed cache for ${cacheToCheck.id}")
-                cache.remove(symbol)
+                if (cache.remove(symbol) != null) generation.incrementAndGet()
                 return -1.0
             }
             return cacheToCheck.price
@@ -41,6 +53,7 @@ class PriceCache : Serializable {
     /** Drops every entry (the Settings "delete cache" feature). */
     fun clear() {
         cache.clear()
+        generation.incrementAndGet()
     }
 
     /**
@@ -56,7 +69,8 @@ class PriceCache : Serializable {
     /** Test seam: adds an entry with an explicit creation time (aging). */
     internal fun addPrice(symbol: String, price: Double, creationTime: Instant) {
         val cacheToAdd = Cache(symbol, price, creationTime)
-        cache[symbol] = cacheToAdd
+        val previous = cache.put(symbol, cacheToAdd)
+        if (previous == null || previous.price != price) generation.incrementAndGet()
         FileLog.d("PriceCache", "added cache for ${cacheToAdd.id}")
     }
 

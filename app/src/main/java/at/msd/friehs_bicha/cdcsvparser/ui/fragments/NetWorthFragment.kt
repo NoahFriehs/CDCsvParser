@@ -149,6 +149,9 @@ class NetWorthFragment : Fragment() {
         // mutates the sheet without a core data post), so the rows are
         // re-read here - a fast JNI pair on the cpp-core thread.
         refreshSnapshot()
+        // Outdated prices (TTL lapsed, or newer values from the background
+        // worker): the re-post lands through the chart-series observer.
+        core.refreshPricesIfStale()
     }
 
     /**

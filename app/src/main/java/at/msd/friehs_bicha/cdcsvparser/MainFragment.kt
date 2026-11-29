@@ -233,8 +233,9 @@ class MainFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
-        // The parsed cards are strings from the last price pass; refresh them
-        // in the background once the 5-minute cache TTL started to expire.
+        // The parsed cards + the headline are from the last price pass;
+        // re-post in the background when the cache holds newer or no
+        // longer fresh prices.
         core.refreshPricesIfStale()
         _isSignedIn.value = FirebaseAuth.getInstance().currentUser != null
         updateFiles()
