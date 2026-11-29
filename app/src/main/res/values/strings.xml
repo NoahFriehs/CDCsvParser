@@ -123,21 +123,21 @@
     <string name="to_amount">to Amount:</string>
     <string name="transaction_hash">Transaction Hash:</string>
     <string name="about_us">About Us</string>
+    <string name="about_developer">Developer</string>
+    <string name="about_former_contributors">Former contributors</string>
+    <string name="about_support">Support</string>
+    <string name="about_contact">Contact</string>
+    <string name="developer_name" translatable="false">Noah Friehs</string>
+    <string name="developer_github" translatable="false">https://github.com/NoahFriehs</string>
+    <string name="former_contributor_names" translatable="false">Stefan Bicha, Rosa Dennig</string>
     <string name="title_activity_about_us">AboutUsActivity</string>
     <string name="cdcsvparser" translatable="false">CDCsvParser</string>
     <string name="please_wait">Please Wait…</string>
-    <string name="contributers">Contributors:</string>
-    <string name="names">Names:</string>
-    <string name="bicha_stefan_friehs_noah_dennig_rosa" translatable="false">Bicha Stefan, Friehs Noah, Dennig Rosa</string>
-    <string name="git">Git:</string>
-    <string name="git_bicha" translatable="false">https://git-iit.fh-joanneum.at/bichaste20</string>
-    <string name="git_noah" translatable="false">https://git-iit.fh-joanneum.at/d01m67</string>
-    <string name="git_rosa" translatable="false">https://git-iit.fh-joanneum.at/s63q65</string>
-    <string name="support_string">If you want to support us (the contributors) please use the BTC or ETH adresses provided below.</string>
+    <string name="support_string">If you want to support the development, please use the BTC or ETH addresses below.</string>
     <string name="btc_adress" translatable="false">BTC: bc1qcw8gyljlwhcndq62mhtsktg6n7j7mp83carnjc</string>
     <string name="eth_adress" translatable="false">ETH: 0xAF88D27efeF8a656a2ce7044847445467a8a9C7b</string>
-    <string name="hope_useful_string">We hope our app is userful and easy to use! :)</string>
-    <string name="problem_contact_string">If you found a bug or ran into a problem feel free to contact us under:</string>
+    <string name="hope_useful_string">We hope the app is useful and easy to use! :)</string>
+    <string name="problem_contact_string">If you found a bug or ran into a problem, feel free to contact us at:</string>
     <string name="cdcsvparser_gmail" translatable="false"><u>cdcsvparser@gmail.com</u></string>
     <string name="no_internet_connection">No Internet Connection</string>
     <string name="prices_loading">Prices are loading…</string>
