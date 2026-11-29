@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser
 
 import at.msd.friehs_bicha.cdcsvparser.work.PriceRefreshWorker
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -23,5 +24,23 @@ class PriceRefreshWorkerTest {
     fun noFreshValuesNeverRunsTheAlertCheck() {
         // The 429/no-op tick contract: nothing refreshed -> no check.
         assertFalse(PriceRefreshWorker.shouldRunAlertCheck(false))
+    }
+
+    @Test
+    fun warmProcessRefreshesItsCacheAndNeverLoadsTheStoredModel() {
+        var loaded = false
+        val symbols = PriceRefreshWorker.backgroundSymbols(listOf("BTC")) { loaded = true; listOf("ETH") }
+        assertEquals(listOf("BTC"), symbols)
+        assertFalse(loaded)
+    }
+
+    @Test
+    fun coldProcessPricesTheStoredModel() {
+        assertEquals(listOf("ETH"), PriceRefreshWorker.backgroundSymbols(emptyList()) { listOf("ETH") })
+    }
+
+    @Test
+    fun coldProcessWithoutAStoredModelIsANoOp() {
+        assertTrue(PriceRefreshWorker.backgroundSymbols(emptyList()) { emptyList() }.isEmpty())
     }
 }

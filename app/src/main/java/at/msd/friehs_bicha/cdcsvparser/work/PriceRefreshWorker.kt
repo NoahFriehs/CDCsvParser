@@ -23,12 +23,12 @@ import java.util.concurrent.TimeUnit
  * `refreshPricesIfStale`) already drive prices while the app is visible -
  * this job is the "still fresh on open" part.
  *
- * Runs through [AssetValue.reloadCacheSync], so it obeys exactly the same
+ * Runs through [AssetValue.refreshSync], so it obeys exactly the same
  * rate-limit state machine as everything else (429 escalation + blackout =
- * fast-fail; no sleeps ever). A cold cache (nothing parsed yet, or a fresh
- * install) is a no-op: there is nothing to refresh, and a file full of
- * unknown tickers must not turn the background job into a search storm -
- * the id-cache/search budget limits apply to the in-app flow, not here.
+ * fast-fail; no sleeps ever). With the app closed (a fresh process, empty
+ * cache) it prices what the persisted core holds — the core is loaded from
+ * its save files, only with "Store data local" on; with no stored model
+ * the tick is a no-op.
  *
  * The price pass is also the alert pass: after a pass that produced FRESH
  * values the core's alert state machine runs on the cpp-core thread (the
@@ -47,12 +47,14 @@ class PriceRefreshWorker(context: Context, params: WorkerParameters) :
 
     override suspend fun doWork(): Result {
         val assetValue = AssetValue.getInstance()
-        val symbols = assetValue.cacheKeys()
+        // A warm process refreshes what it already priced; a cold one (the
+        // app was closed) prices what the persisted core holds.
+        val symbols = backgroundSymbols(assetValue.cacheKeys()) { CoreService.symbolsForBackgroundPass() }
         if (symbols.isEmpty()) {
-            FileLog.d(TAG, "Price cache empty; nothing to refresh in the background.")
+            FileLog.d(TAG, "Nothing to refresh in the background (no prices cached, no stored model).")
             return Result.success()
         }
-        val ok = assetValue.reloadCacheSync()
+        val ok = assetValue.refreshSync(symbols)
         FileLog.d(TAG, "Background price refresh: ${symbols.size} symbol(s), ok=$ok")
         if (shouldRunAlertCheck(ok)) {
             runAlertPass()
@@ -94,6 +96,14 @@ class PriceRefreshWorker(context: Context, params: WorkerParameters) :
          */
         internal fun shouldRunAlertCheck(passProducedFreshValues: Boolean): Boolean =
             passProducedFreshValues
+
+        /**
+         * The symbols a background pass refreshes (pure, JVM-tested): the
+         * process's cached symbols when it has any, else the persisted
+         * core's held symbols ([fromStoredModel] is only consulted then).
+         */
+        internal fun backgroundSymbols(cached: List<String>, fromStoredModel: () -> List<String>): List<String> =
+            cached.ifEmpty { fromStoredModel() }
 
         /** Enqueues (or keeps) the unique periodic refresh job. */
         fun enqueue(applicationContext: Context) {

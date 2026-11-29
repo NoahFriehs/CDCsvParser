@@ -318,6 +318,21 @@ class CoreService private constructor() {
     /**
      * Checks which modes are available and sets the variables accordingly (cpp)
      */
+    /**
+     * Loads the persisted core state (the fast-start leg-1 load, no CSV
+     * re-parse) for a pass with no UI in this process. Checks the save
+     * first: a failed init still installs an empty core, which a later
+     * fast start in the same process would take as initialized.
+     */
+    private fun loadFromSaveForBackground(): Boolean {
+        if (!File(savePath, "state").exists()) return false
+        if (!init(logFilePath, savePath)) return false
+        isRunning = true
+        checkAndSetModes()
+        FileLog.i(TAG, "Core loaded from its save for a background pass.")
+        return true
+    }
+
     private fun checkAndSetModes() {
         when (getModes()) {
             1 -> {
@@ -1396,6 +1411,23 @@ class CoreService private constructor() {
          * Empty when the core is not live or nothing fired. Runs on the
          * cpp-core thread.
          */
+        /**
+         * The held symbols for a background price pass. With no model in
+         * this process (the app was closed: the worker started it), the
+         * core is loaded from its save files first — only when the user
+         * opted into an on-device model ("Store data local"). Empty when
+         * nothing is or can be loaded. Runs on the cpp-core thread.
+         */
+        fun symbolsForBackgroundPass(): List<String> = onCoreThread {
+            if (!isRunning) {
+                if (!isCoreInitialized || !PreferenceHelper.getIsDataLocal(App.instance)) {
+                    return@onCoreThread emptyList()
+                }
+                if (!instance.loadFromSaveForBackground()) return@onCoreThread emptyList()
+            }
+            instance.heldCurrencies().filter { it != "EUR" }
+        }
+
         fun alertPass(): List<String> = onCoreThread {
             if (!isRunning) return@onCoreThread emptyList()
             val currencies = instance.heldCurrencies()

@@ -378,8 +378,14 @@ class AssetValue private constructor() : Serializable {
      * result; [reloadCache]'s fire-and-forget executor would outlive the
      * worker's lifetime).
      */
-    fun reloadCacheSync(): Boolean {
-        val symbols = cache.keys()
+    fun reloadCacheSync(): Boolean = refreshSync(cache.keys())
+
+    /**
+     * The synchronous bulk refresh for [symbols] (the background worker
+     * path — never call it on the main or cpp-core thread): fetches and
+     * caches every non-zero price; false when nothing came back.
+     */
+    fun refreshSync(symbols: List<String>): Boolean {
         if (symbols.isEmpty()) return false
         if (!isConnected) {
             FileLog.e("AssetValue", "No internet connection")
