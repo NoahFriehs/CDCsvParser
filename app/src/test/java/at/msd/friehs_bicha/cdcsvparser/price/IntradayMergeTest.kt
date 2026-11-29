@@ -1,0 +1,30 @@
+package at.msd.friehs_bicha.cdcsvparser.price
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/** The intraday cache grows across refetches instead of being replaced. */
+class IntradayMergeTest {
+
+    @Test
+    fun olderPointsBeforeTheFetchedSpanStay() {
+        val older = listOf(100L to 1.0, 200L to 2.0, 300L to 3.0)
+        val fetched = listOf(250L to 2.5, 300L to 3.3, 400L to 4.0)
+        assertEquals(
+            listOf(100L to 1.0, 200L to 2.0, 250L to 2.5, 300L to 3.3, 400L to 4.0),
+            IntradayHistory.mergePoints(older, fetched),
+        )
+    }
+
+    @Test
+    fun emptyFetchKeepsTheCache() {
+        val older = listOf(1L to 1.0)
+        assertEquals(older, IntradayHistory.mergePoints(older, emptyList()))
+    }
+
+    @Test
+    fun noCacheIsTheFetchSortedAndDeduplicated() {
+        val fetched = listOf(30L to 3.0, 10L to 1.0, 10L to 1.5)
+        assertEquals(listOf(10L to 1.0, 30L to 3.0), IntradayHistory.mergePoints(emptyList(), fetched))
+    }
+}

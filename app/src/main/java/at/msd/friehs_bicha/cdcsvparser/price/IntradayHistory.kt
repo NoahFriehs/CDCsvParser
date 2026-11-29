@@ -103,10 +103,13 @@ class IntradayHistory(private val prices: CryptoPricesCryptoCompare) {
                     return cached
                 }
             }
-            val entry = IntradayData(anchorDay.toEpochDay(), refined.first)
+            // The refetch only covers the newest window per resolution: older
+            // cached points are KEPT, so the on-device intraday history grows
+            // by about one window per day (no extra network, no pruning).
+            val entry = IntradayData(anchorDay.toEpochDay(), mergePoints(cached?.points.orEmpty(), refined.first))
             memo[symbol] = entry
             saveCache()
-            FileLog.i(TAG, "Intraday for $symbol: ${entry.points.size} points (via ${refined.second}).")
+            FileLog.i(TAG, "Intraday for $symbol: ${entry.points.size} points (${refined.first.size} fetched via ${refined.second}).")
             return entry
         }
         // No refinement this call: a cache from another anchor still beats
@@ -288,6 +291,20 @@ class IntradayHistory(private val prices: CryptoPricesCryptoCompare) {
     }
 
     companion object {
+        /**
+         * The cache merge (pure, JVM-tested): every [older] point before the
+         * first [fetched] timestamp stays, the fetched set replaces everything
+         * from its first point on (a refetch is the newer truth for its span);
+         * ascending by timestamp, one point per timestamp.
+         */
+        internal fun mergePoints(older: List<Pair<Long, Double>>, fetched: List<Pair<Long, Double>>): List<Pair<Long, Double>> {
+            if (fetched.isEmpty()) return older
+            val fetchedSorted = fetched.sortedBy { it.first }.distinctBy { it.first }
+            val firstFetched = fetchedSorted.first().first
+            val kept = older.filter { it.first < firstFetched }.sortedBy { it.first }.distinctBy { it.first }
+            return kept + fetchedSorted
+        }
+
         private const val TAG = "IntradayHistory"
 
         /** Same courtesy spacing as the daily Kraken source. */
