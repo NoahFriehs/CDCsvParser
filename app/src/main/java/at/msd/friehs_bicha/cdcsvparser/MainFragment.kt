@@ -3,7 +3,6 @@ package at.msd.friehs_bicha.cdcsvparser
 import android.annotation.SuppressLint
 import android.app.Dialog
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -363,7 +362,7 @@ class MainFragment : Fragment() {
             // logcat/file then shows dispatched → start command → parsing.
             FileLog.d(TAG, "Import dispatched: ${selectedFile.name} (${selectedFile.length()} bytes, mode $mode)")
             Benchmarker.start()
-            core.startServiceWithData(null, mode, selectedFile.name)
+            core.importData(null, mode, selectedFile.name)
             callParseView()
         } catch (e: Exception) {
             hideProgressDialog()
@@ -392,7 +391,7 @@ class MainFragment : Fragment() {
                 "Import dispatched: combined ${selection.size} file(s) (mode $mode)"
             )
             Benchmarker.start()
-            core.startCombinedSelection(selection, mode)
+            core.importCombined(selection, mode)
             callParseView()
         } catch (e: Exception) {
             hideProgressDialog()
@@ -458,13 +457,13 @@ class MainFragment : Fragment() {
         val mode = PreferenceHelper.getSelectedType(requireContext()).ordinal
         FileLog.d(TAG, "Import dispatched: ${importFile.name} (${importFile.length()} bytes, mode $mode)")
         Benchmarker.start()
-        core.startServiceWithData(null, mode, importFile.name)
+        core.importData(null, mode, importFile.name)
         callParseView(showDedupNote = duplicate != null)
     }
 
     private fun callParseView(saveToDB: Boolean = true, showDedupNote: Boolean = false) {
         if (saveToDB && FirebaseAuth.getInstance().currentUser != null) {
-            core.saveDataToFirebase()
+            core.saveToCloud()
         }
         hideProgressDialog()
         findNavController().navigate(
@@ -480,9 +479,7 @@ class MainFragment : Fragment() {
 
     private fun loadFromFireBaseDB() {
         showProgressDialog()
-        val intent = Intent(requireContext(), CoreService::class.java)
-        intent.action = core.ACTION_START_SERVICE_WITH_FIREBASE_DATA
-        requireContext().startService(intent)
+        core.loadFromCloud()
         callParseView(saveToDB = false)
     }
 

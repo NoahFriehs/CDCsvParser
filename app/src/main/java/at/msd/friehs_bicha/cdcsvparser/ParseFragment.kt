@@ -73,7 +73,7 @@ class ParseFragment : Fragment() {
 
     /**
      * The counted-duplicate note of a COMBINED import: the core's skip
-     * counter is read once per combined run (latched in the service),
+     * counter is read once per combined run (latched in the core host),
      * shown debounced exactly like the dedup re-upload note - both notes
      * are one-shot and mutually exclusive (a single re-upload never
      * dedups, a combined import never arrives as a re-upload note).
@@ -301,7 +301,7 @@ class ParseFragment : Fragment() {
         val mode = PreferenceHelper.getSelectedType(requireContext()).ordinal
         FileLog.d(TAG, "Import dispatched: combined ${selection.size} file(s) from the badge (mode $mode)")
         Benchmarker.start()
-        core.startCombinedSelection(selection, mode)
+        core.importCombined(selection, mode)
         _isParsing.value = true
         timeoutHandler.removeCallbacks(parseTimeout)
         timeoutHandler.postDelayed(parseTimeout, PARSE_TIMEOUT_MS)

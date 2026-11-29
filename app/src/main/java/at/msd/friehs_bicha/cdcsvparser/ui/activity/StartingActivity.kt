@@ -68,7 +68,7 @@ class StartingActivity : ComponentActivity() {
             Benchmarker.start()
             // No settings writes: the C++ core is the only compute path
             // (the core-mode setting is retired).
-            core.startServiceFromLocal()
+            core.fastStart()
         }
 
         val intent = Intent(this, MainActivity::class.java)

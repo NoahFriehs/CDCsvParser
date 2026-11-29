@@ -9,7 +9,7 @@ import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
  * Read surface of the process-wide transaction core.
  * Consumers (fragments, view-models, screens, utilities) hold a
  * [CoreSource] — never the `CoreService.Companion` directly — so the
- * core's home (a bound `Service` today) can move without touching the
+ * core's host (the app-scoped [CoreService] instance) can change without touching the
  * UI layer. The surface is EXACTLY the members the consumers read
  * today; nothing else leaks through.
  *
@@ -17,14 +17,6 @@ import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
  * purpose: all writes stay on the core side.
  */
 interface CoreSource {
-
-    /**
-     * Broadcast action for a Firebase-data start. The literal itself
-     * lives on the service companion (the broadcast contract owner;
-     * the manifest references the same string); consumers read it
-     * through this surface instead of the companion.
-     */
-    val ACTION_START_SERVICE_WITH_FIREBASE_DATA: String
 
     /** The native library loaded (the C++ core is usable). */
     val isCoreInitialized: Boolean
@@ -61,16 +53,18 @@ interface CoreSource {
     /** One wallet's typed asset state (standard layout). */
     fun getAssetMap(walletId: Int): WalletAssets
 
-    fun startServiceWithData(data: ArrayList<String>?, mode: Int, fileName: String? = null)
+    /** Imports one CSV (a private-storage file name, or raw lines). */
+    fun importData(data: ArrayList<String>?, mode: Int, fileName: String? = null)
 
     /**
      * Dispatches a COMBINED multi-file import (union view) for the given
      * history file names; needs at least 2, runs on the cpp-core thread.
      */
-    fun startCombinedSelection(fileNames: List<String>, mode: Int)
+    fun importCombined(fileNames: List<String>, mode: Int)
 
-    fun startServiceFromLocal()
-    fun saveDataToFirebase()
+    fun fastStart()
+    fun loadFromCloud()
+    fun saveToCloud()
     fun refreshPricesIfStale()
 }
 
@@ -81,9 +75,6 @@ interface CoreSource {
  * byte-identical to the old direct reads.
  */
 object Core : CoreSource {
-    override val ACTION_START_SERVICE_WITH_FIREBASE_DATA: String
-        get() = CoreService.ACTION_START_SERVICE_WITH_FIREBASE_DATA
-
     override val isCoreInitialized: Boolean
         get() = CoreService.isCoreInitialized
 
@@ -133,18 +124,20 @@ object Core : CoreSource {
     override fun getAssetMap(walletId: Int): WalletAssets =
         CoreService.getAssetMap(walletId)
 
-    override fun startServiceWithData(
+    override fun importData(
         data: ArrayList<String>?,
         mode: Int,
         fileName: String?,
-    ) = CoreService.startServiceWithData(data, mode, fileName)
+    ) = CoreService.importData(data, mode, fileName)
 
-    override fun startCombinedSelection(fileNames: List<String>, mode: Int) =
-        CoreService.startCombinedSelection(fileNames.toList(), mode)
+    override fun importCombined(fileNames: List<String>, mode: Int) =
+        CoreService.importCombined(fileNames.toList(), mode)
 
-    override fun startServiceFromLocal() = CoreService.startServiceFromLocal()
+    override fun fastStart() = CoreService.fastStart()
 
-    override fun saveDataToFirebase() = CoreService.saveDataToFirebase()
+    override fun loadFromCloud() = CoreService.loadFromCloud()
+
+    override fun saveToCloud() = CoreService.saveToCloud()
 
     override fun refreshPricesIfStale() = CoreService.refreshPricesIfStale()
 }

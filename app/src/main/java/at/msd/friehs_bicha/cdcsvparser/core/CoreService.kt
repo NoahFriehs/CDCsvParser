@@ -2,9 +2,6 @@ package at.msd.friehs_bicha.cdcsvparser.core
 
 import at.msd.friehs_bicha.cdcsvparser.App
 
-import android.app.Service
-import android.content.Intent
-import android.os.IBinder
 import android.widget.Toast
 import androidx.lifecycle.MutableLiveData
 import at.msd.friehs_bicha.cdcsvparser.R
@@ -45,7 +42,6 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
@@ -76,88 +72,38 @@ data class ChartSeries(
     val wallet: List<String>,
 )
 
-class CoreService : Service() {
+/**
+ * The app-scoped host of the C++ core: one instance per process, created
+ * on first use and never torn down (the class name is the JNI contract —
+ * every native symbol is mangled from it). Each entry point queues its
+ * work on the single cpp-core thread; nothing depends on an Android
+ * component being alive.
+ */
+class CoreService private constructor() {
 
-    // Which incarnation of the service this is (gen 1, 2, …). Paired with
-    // the trigger-side "Import dispatched" line from the caller, the
-    // generation id adjudicates a parse stall from the log alone: intent
-    // never reached the service vs. service destroyed before the queued
-    // launch dispatched (the two suspects behind #54).
-    val generation: Int = nextServiceGeneration()
+    private val scope = CoroutineScope(SupervisorJob() + coreDispatcher)
 
-    private val serviceScope = CoroutineScope(SupervisorJob() + coreDispatcher)
-
-    override fun onBind(intent: Intent?): IBinder? {
-        return null
+    fun dispatchFastStart() {
+        scope.launch { handleStartService() }
     }
 
-    override fun onCreate() {
-        super.onCreate()
-        FileLog.i(TAG, "Service created (gen $generation)")
-        // Executor liveness per service generation: at gen n+1 (a service
-        // restart WITHIN one process) this line proves whether the shared
-        // cpp-core thread survived the previous service death -
-        // 'alive=false' would be the wedge signature (every later import
-        // queues forever, no error, no log).
-        val coreThreadAtGen = coreThread
-        FileLog.i(
-            TAG,
-            "Core executor liveness: ${coreThreadAtGen?.let { "'${it.name}' alive=${it.isAlive}" } ?: "not created yet"} (gen $generation)"
-        )
+    fun dispatchImport(data: ArrayList<String>?, fileName: String?, mode: Int) {
+        scope.launch { handleImport(data, fileName, mode) }
     }
 
-    override fun onDestroy() {
-        FileLog.i(TAG, "Service destroyed (gen $generation)")
-        CoreService.service = null
-        // The dead service's own scope is cancelled (its undelivered
-        // coroutines die with it), but the shared cpp-core executor is
-        // app-lifetime and deliberately survives the service (KDoc on
-        // coreExecutor).
-        serviceScope.cancel()
-        super.onDestroy()
-    }
-
-    @OptIn(DelicateCoroutinesApi::class)
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        CoreService.service = this
-        if (intent == null) {
-            FileLog.w(TAG, "Initialization failed. Intent is null.")
-            return super.onStartCommand(null, flags, startId)
+    fun dispatchCombined(fileNames: List<String>, mode: Int) {
+        scope.launch {
+            FileLog.i(TAG, "Parsing combined import: ${fileNames.size} file(s), mode $mode")
+            parseCombinedSelection(ArrayList(fileNames), mode)
         }
+    }
 
-        // BEFORE the launch: if this line is missing while "Import
-        // dispatched" is present, the intent never reached the component.
-        FileLog.i(TAG, "Service start command: ${intent.action} (gen $generation)")
-        serviceScope.launch {
-            when (intent.action) {
-                ACTION_START_SERVICE -> {
-                    handleStartService()
-                }
+    fun dispatchLoadFromCloud() {
+        scope.launch { handleLoadFromCloud() }
+    }
 
-                ACTION_START_SERVICE_WITH_DATA -> {
-                    handleStartServiceWithData(intent)
-                }
-
-                ACTION_START_SERVICE_WITH_FIREBASE_DATA -> {
-                    handleStartServiceWithFirebaseData(intent)
-                }
-
-                ACTION_SAVE_DATA_TO_FIREBASE -> {
-                    handleSaveDataToFirebase()
-                }
-
-                ACTION_STOP_SERVICE -> {
-                    FileLog.d(TAG, "Stopping service.")
-                    stopSelf()
-                }
-
-                else -> {
-                    FileLog.w(TAG, "Initialization failed. Unknown action: ${intent.action}")
-                }
-            }
-        }
-
-        return super.onStartCommand(intent, flags, startId)
+    fun dispatchSaveToCloud() {
+        scope.launch { handleSaveDataToFirebase() }
     }
 
     /**
@@ -190,7 +136,7 @@ class CoreService : Service() {
     /**
      * Loads the data from Firebase
      */
-    private suspend fun handleStartServiceWithFirebaseData(intent: Intent) {
+    private suspend fun handleLoadFromCloud() {
         loadFromFirebase()
         try {
             withTimeout(90_000) {
@@ -222,30 +168,15 @@ class CoreService : Service() {
     /**
      * Loads the data from Firebase
      */
-    private fun handleStartServiceWithData(intent: Intent) {
-        val mode = intent.getIntExtra("mode", 0)
-        // Large CSVs (e.g. BlockPit exports) do not fit into a binder parcel,
-        // so the caller passes the file name (the file always exists in
-        // private app storage) and we read the lines here.
-        // Combined (multi-file) import: the caller passes the history file
-        // names; the pipeline builds the union model HERE, on this thread
-        // (the init-then-append order is a cpp-core-thread invariant).
-        val combinedFileNames = intent.getStringArrayListExtra("combined")
-        if (combinedFileNames != null) {
-            FileLog.i(TAG, "Parsing combined import: ${combinedFileNames.size} file(s), mode $mode (gen $generation)")
-            parseCombinedSelection(combinedFileNames, mode)
-            return
-        }
-        // First statement: if "Service start command" is present but this
-        // line is not, the queued launch was cancelled before it dispatched.
-        val pendingFile = intent.getStringExtra("file")
-        val pendingLines = intent.getStringArrayListExtra("data")?.size ?: 0
-        FileLog.i(TAG, "Parsing import: ${pendingFile ?: "$pendingLines lines"}, mode $mode (gen $generation)")
+    private fun handleImport(lines: ArrayList<String>?, fileName: String?, mode: Int) {
+        // Large CSVs (e.g. BlockPit exports) are passed by file name (the
+        // file always exists in private app storage) and read here.
+        val pendingFile = fileName
+        FileLog.i(TAG, "Parsing import: ${pendingFile ?: "${lines?.size ?: 0} lines"}, mode $mode")
         val data = when {
-            intent.getStringExtra("file") != null -> {
-                val fileName = intent.getStringExtra("file")!!
+            fileName != null -> {
                 try {
-                    FileUtil.getFileContent(File(filesDir, fileName))
+                    FileUtil.getFileContent(File(App.instance.filesDir, fileName))
                 } catch (e: IOException) {
                     FileLog.e(TAG, "Reading $fileName from storage failed: $e")
                     errorCounter.postValue((errorCounter.value ?: 0) + 1)
@@ -253,8 +184,7 @@ class CoreService : Service() {
                 }
             }
 
-            intent.getStringArrayListExtra("data") != null ->
-                intent.getStringArrayListExtra("data")!!
+            lines != null -> lines
 
             else -> {
                 FileLog.e(TAG, "Initialization with data failed. Data is null.")
@@ -334,7 +264,7 @@ class CoreService : Service() {
                 }
                 checkAndSetModes()
                 // Persist the parsed C++ state for the next fast start
-                // - this runs on the core thread (serviceScope is
+                // - this runs on the core thread (the host scope is
                 // the cpp-core dispatcher). A failed save only degrades
                 // future fast starts; the parse itself succeeded.
                 if (!save(savePath)) {
@@ -551,7 +481,7 @@ class CoreService : Service() {
                     AssetValue.getInstance().check()
                     //check periodically if internet is back (on the cpp-core thread,
                     //because provideDataToActivityFromCppCore touches JNI)
-                    serviceScope.launch {
+                    scope.launch {
                         var checks = 0
                         while (!AssetValue.getInstance().isRunning) {
                             checks++
@@ -685,12 +615,7 @@ class CoreService : Service() {
         // own 5 s retry loop and skips this.
         if (hasCryptoTx && !offlinePlaceholder) {
             priceProvider.fetchPricesBulkAsync(currencies) {
-                // The service can be destroyed while the fetch runs; the
-                // re-post is pointless without it.
-                val running = CoreService.service
-                if (running != null) {
-                    coreExecutor.submit { running.provideDataToActivityFromCppCore() }
-                }
+                coreExecutor.submit { provideDataToActivityFromCppCore() }
             }
         }
     }
@@ -773,7 +698,7 @@ class CoreService : Service() {
      * per-transaction ledger series behind the daily chart.
      */
     private fun latestImportedCsv(): File? =
-        filesDir.listFiles { f -> f.isFile && f.name.endsWith(".csv") }
+        App.instance.filesDir.listFiles { f -> f.isFile && f.name.endsWith(".csv") }
             ?.filterNot { it.length() == 0L }
             ?.maxByOrNull { it.lastModified() }
 
@@ -785,7 +710,7 @@ class CoreService : Service() {
      * leg-1 values (the loaded state) in place - nothing is zeroed.
      */
     private fun rebuildCppStateFrom(csvFile: File) {
-        serviceScope.launch {
+        scope.launch {
             val data = try {
                 FileUtil.getFileContent(csvFile)
             } catch (e: IOException) {
@@ -870,7 +795,7 @@ class CoreService : Service() {
         val contents = ArrayList<List<String>>(fileNames.size)
         for (name in fileNames) {
             val data = try {
-                FileUtil.getFileContent(File(filesDir, name))
+                FileUtil.getFileContent(File(App.instance.filesDir, name))
             } catch (e: IOException) {
                 FileLog.e(TAG, "Combined selection: reading $name from storage failed: $e")
                 errorCounter.postValue(errorCounter.value?.plus(1) ?: 1)
@@ -1304,12 +1229,6 @@ class CoreService : Service() {
         private const val TAG = "CoreService"
         private const val CORE_THREAD_NAME = "cpp-core"
 
-        // Monotonic incarnation counter for the "gen n" log lines (#54
-        // stall adjudication); survives across service restarts.
-        @Volatile
-        private var serviceGeneration = 0
-        private fun nextServiceGeneration(): Int = ++serviceGeneration
-
         // Hard wall-clock budget for one full parse in the C++ core: comfortably
         // above a real parse (the 2444-line BlockPit export takes well under a
         // second) and far below the 5-minute UI watchdog.
@@ -1455,9 +1374,8 @@ class CoreService : Service() {
          * not live.
          */
         fun heldAlertSymbols(): List<String> = onCoreThread {
-            val running = service
-            if (running == null || !isRunning) return@onCoreThread emptyList()
-            running.heldCurrencies().filter { it != "EUR" }
+            if (!isRunning) return@onCoreThread emptyList()
+            instance.heldCurrencies().filter { it != "EUR" }
         }
 
         /**
@@ -1480,12 +1398,11 @@ class CoreService : Service() {
          * cpp-core thread.
          */
         fun alertPass(): List<String> = onCoreThread {
-            val running = service
-            if (running == null || !isRunning) return@onCoreThread emptyList()
-            val currencies = running.heldCurrencies()
+            if (!isRunning) return@onCoreThread emptyList()
+            val currencies = instance.heldCurrencies()
             if (currencies.isEmpty()) return@onCoreThread emptyList()
             val cachePrices = priceProvider.getPricesFromCache(currencies)
-            running.pushPricesToCore(currencies, cachePrices)
+            instance.pushPricesToCore(currencies, cachePrices)
             alertCheck()?.toList() ?: emptyList()
         }
 
@@ -1525,9 +1442,8 @@ class CoreService : Service() {
                 when (step) {
                     DataWipe.Step.CORE_STATE ->
                         coreStateCleared = onCoreThread {
-                            val running = service
-                            if (running != null && isCoreInitialized && isRunning) {
-                                running.clearAll()
+                            if (isCoreInitialized && isRunning) {
+                                instance.clearAll()
                                 // The mode flags mirror the core's
                                 // getModes(); the "no data at all" value
                                 // has no when-arm there, so after the
@@ -1549,7 +1465,7 @@ class CoreService : Service() {
                                 // state so the screens hold the
                                 // no-data state instead of the model
                                 // that was just wiped.
-                                running.provideDataToActivity()
+                                instance.provideDataToActivity()
                                 true
                             } else {
                                 FileLog.w(
@@ -1627,21 +1543,14 @@ class CoreService : Service() {
          * saves) uses it as well.
          *
          * APP-LIFETIME INVARIANT: created once per process and NEVER shut
-         * down - the service's onDestroy deliberately leaves it running.
-         * The C++ state lives for the process lifetime on this thread; a
-         * mid-process shutdown (as on a service death) would silently
-         * wedge every later import: tasks queue on the dead executor, are
-         * never dispatched, and leave no error and no log (the 2026-10-29
-         * on-device stall). The thread is a daemon, so it costs nothing
-         * at process exit.
+         * down. The C++ state lives for the process lifetime on this
+         * thread; a mid-process shutdown would silently wedge every later
+         * import (tasks queue on a dead executor, never dispatched, no
+         * error, no log). The thread is a daemon, so it costs nothing at
+         * process exit.
          */
-        @Volatile
-        private var coreThread: Thread? = null
         private val coreExecutor = Executors.newSingleThreadExecutor {
-            Thread(it, CORE_THREAD_NAME).apply {
-                isDaemon = true
-                coreThread = this
-            }
+            Thread(it, CORE_THREAD_NAME).apply { isDaemon = true }
         }
         internal val coreDispatcher: CoroutineDispatcher = coreExecutor.asCoroutineDispatcher()
 
@@ -1679,8 +1588,8 @@ class CoreService : Service() {
 
         @Volatile var isCoreInitialized = false
 
-        /** The running service instance (set from [CoreService.onStartCommand]). */
-        @Volatile private var service: CoreService? = null
+        /** The process-wide core host (created on first use, never torn down). */
+        private val instance: CoreService by lazy { CoreService() }
 
         /** The price-cache generation the last core post was priced with. */
         @Volatile private var postedPriceGeneration = -1L
@@ -1703,9 +1612,8 @@ class CoreService : Service() {
                 postedGeneration = postedPriceGeneration,
             )
             if (!repost) return
-            val running = service ?: return
             FileLog.d(TAG, "Shown prices outdated; re-running the price pass.")
-            coreExecutor.submit { running.provideDataToActivityFromCppCore() }
+            coreExecutor.submit { instance.provideDataToActivityFromCppCore() }
         }
         @Volatile var isInitialized = false
 
@@ -1762,56 +1670,45 @@ class CoreService : Service() {
         }
 
         /**
-         * Starts the CoreService for the fast-start path: plain
-         * `ACTION_START_SERVICE`, no settings writes - the C++ core is the
-         * only compute path (the core-mode choice is retired).
+         * Fast start: load the persisted core state, post it, then re-parse
+         * the newest imported CSV in the background (see handleStartService).
          */
-        fun startServiceFromLocal() {
-            val intent = Intent(App.instance, CoreService::class.java)
-            intent.action = ACTION_START_SERVICE
-            App.instance.startService(intent)
+        fun fastStart() {
+            FileLog.i(TAG, "Core dispatch: fast start")
+            instance.dispatchFastStart()
         }
 
         /**
-         * Starts the CoreService with the data.
-         *
-         * If [fileName] (a file in the app's private storage) is given it is
-         * passed instead of the lines: binder transactions are size-capped
-         * (~512 KB), which large CSV exports exceed.
+         * Imports one CSV: [fileName] (a file in the app's private storage)
+         * or the raw [data] lines. [mode] is the settings' AppType ordinal,
+         * the fallback when the content has no distinctive header.
          */
-        fun startServiceWithData(data: ArrayList<String>?, mode: Int, fileName: String? = null) {
+        fun importData(data: ArrayList<String>?, mode: Int, fileName: String? = null) {
             check(data != null || fileName != null) {
-                "startServiceWithData needs data or a file name"
+                "importData needs data or a file name"
             }
-            val intent = Intent(App.instance, CoreService::class.java)
-            intent.action = ACTION_START_SERVICE_WITH_DATA
-            val file = fileName
-            when {
-                file != null -> intent.putExtra("file", file)
-                else -> intent.putExtra("data", data!!)
-            }
-            intent.putExtra("mode", mode)
-            App.instance.startService(intent)
+            FileLog.i(TAG, "Core dispatch: import ${fileName ?: "${data?.size} lines"}")
+            instance.dispatchImport(data, fileName, mode)
         }
 
         /**
-         * Starts the CoreService with a COMBINED multi-file import: the
-         * history file names (private storage) go over the binder, the
-         * service builds the union model (init + dedup appends, on the
-         * cpp-core thread). [mode] is the settings' AppType ordinal,
-         * the per-file fallback for files without a distinctive header.
+         * A COMBINED multi-file import of history files (private storage):
+         * the union model (init + dedup appends) is built on the cpp-core
+         * thread. [mode] is the per-file fallback type.
          */
-        fun startCombinedSelection(fileNames: List<String>, mode: Int) {
+        fun importCombined(fileNames: List<String>, mode: Int) {
             check(fileNames.size >= 2) {
-                "startCombinedSelection needs at least 2 file names"
+                "importCombined needs at least 2 file names"
             }
-            val intent = Intent(App.instance, CoreService::class.java)
-            intent.action = ACTION_START_SERVICE_WITH_DATA
-            intent.putStringArrayListExtra("combined", ArrayList(fileNames))
-            intent.putExtra("mode", mode)
-            App.instance.startService(intent)
+            FileLog.i(TAG, "Core dispatch: combined import of ${fileNames.size} files")
+            instance.dispatchCombined(fileNames, mode)
         }
 
+        /** Restores the model from the signed-in user's encrypted cloud document. */
+        fun loadFromCloud() {
+            FileLog.i(TAG, "Core dispatch: cloud load")
+            instance.dispatchLoadFromCloud()
+        }
 
         /**
          * Returns the typed wallet display state of the wallet (all rows
@@ -1824,19 +1721,11 @@ class CoreService : Service() {
         }
 
 
-        /**
-         * Tell service to save the data to Firebase
-         */
-        fun saveDataToFirebase() {
+        /** Saves the current model to the signed-in user's encrypted cloud document. */
+        fun saveToCloud() {
             if (isCoreInitialized) {
-                FileLog.i("FirebaseUtil", "Saving data to Firebase")
-                App.instance.startService(
-                    Intent(
-                        App.instance,
-                        CoreService::class.java
-                    ).apply {
-                        action = ACTION_SAVE_DATA_TO_FIREBASE
-                    })
+                FileLog.i(TAG, "Core dispatch: cloud save")
+                instance.dispatchSaveToCloud()
                 return
             }
             // The C++ core is the only save source: without the native
@@ -1901,16 +1790,6 @@ class CoreService : Service() {
                 Toast.makeText(App.instance, R.string.error_saving_data, Toast.LENGTH_SHORT).show()
             }
         }
-
-
-        const val ACTION_START_SERVICE = "at.msd.friehs_bicha.cdcsvparser.core.action.START_SERVICE"
-        const val ACTION_STOP_SERVICE = "at.msd.friehs_bicha.cdcsvparser.core.action.STOP_SERVICE"
-        const val ACTION_START_SERVICE_WITH_DATA =
-            "at.msd.friehs_bicha.cdcsvparser.core.action.START_SERVICE_WITH_DATA"
-        const val ACTION_START_SERVICE_WITH_FIREBASE_DATA =
-            "at.msd.friehs_bicha.cdcsvparser.core.action.START_SERVICE_WITH_FIREBASE_DATA"
-        const val ACTION_SAVE_DATA_TO_FIREBASE =
-            "at.msd.friehs_bicha.cdcsvparser.core.action.SAVE_DATA_TO_FIREBASE"
 
     }
 }

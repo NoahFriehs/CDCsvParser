@@ -6,7 +6,7 @@ package at.msd.friehs_bicha.cdcsvparser.app
 /**
  * App type enum
  *
- * Ordinals are persisted and passed to the service intent: only append new
+ * Ordinals are persisted and passed to the core import: only append new
  * constants here, never reorder or insert.
  */
 enum class AppType {
