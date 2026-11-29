@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.ui.display.ChipOrder
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionIcon
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionRow
 
@@ -227,6 +228,7 @@ private const val TRANSACTIONS_MAX_CHIPS = 12
 @Composable
 fun TransactionsScreen(
     rows: List<TransactionRow>,
+    holdingValues: Map<String, Double>,
     onRowClick: (id: Int) -> Unit,
     onSearchChanged: (String) -> Unit,
     onAssetFilterChanged: (String?) -> Unit,
@@ -236,13 +238,10 @@ fun TransactionsScreen(
     var selectedAsset by remember { mutableStateOf<String?>(null) }
     var selectedTypes by remember { mutableStateOf<Set<TransactionIcon>>(emptySet()) }
 
-    // The chip options come from whatever is currently visible; anything
-    // beyond the top N is still reachable via search (as before).
-    val currencies = rows
-        .map { it.currency }
-        .distinct()
-        .sorted()
-        .take(TRANSACTIONS_MAX_CHIPS)
+    // The chip options come from whatever is currently visible, most
+    // valuable holding first; anything beyond the top N is still
+    // reachable via search.
+    val currencies = ChipOrder.order(rows.map { it.currency }, holdingValues, TRANSACTIONS_MAX_CHIPS)
 
     TransactionScreen(
         search = search,

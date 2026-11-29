@@ -5,10 +5,13 @@ import androidx.lifecycle.asFlow
 import androidx.lifecycle.viewModelScope
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
+import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
+import at.msd.friehs_bicha.cdcsvparser.ui.display.ChipOrder
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionIcon
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionRow
+import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -40,6 +43,24 @@ class TransactionsViewModel(
     val rows: StateFlow<List<TransactionRow>> =
         allTransactions.map { list -> list.map { transactionRow(it) } }
             .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    /**
+     * EUR value held per symbol, for the currency chip order. Re-derived
+     * on every wallet post (each price pass re-posts the wallets), priced
+     * from the cache only (any age, then the static baseline) — never the
+     * network, so it also orders offline.
+     */
+    val holdingValues: StateFlow<Map<String, Double>> =
+        core.allWalletsLiveData.asFlow()
+            .map { wallets ->
+                val list = wallets ?: emptyList()
+                val holdings = list.map {
+                    ChipOrder.Holding(it.currencyType, it.amount.toDouble(), eurDenominated = it is CroCardWallet)
+                }
+                val symbols = holdings.filterNot { it.eurDenominated }.map { it.symbol }.distinct()
+                ChipOrder.valueBySymbol(holdings, AssetValue.getInstance().getPricesFromCache(symbols))
+            }
+            .stateIn(viewModelScope, SharingStarted.Lazily, emptyMap())
 
     /** Free-text filter applied client-side over description and currency. */
     private val searchQuery = MutableStateFlow("")

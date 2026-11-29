@@ -32,6 +32,7 @@ class TransactionsFragment : Fragment() {
 
     private val viewModel: TransactionsViewModel by viewModels()
     private val _rows = mutableStateOf<List<TransactionRow>>(emptyList())
+    private val _holdingValues = mutableStateOf<Map<String, Double>>(emptyMap())
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -43,6 +44,7 @@ class TransactionsFragment : Fragment() {
                 CdcsvTheme {
                     TransactionsScreen(
                         rows = _rows.value,
+                        holdingValues = _holdingValues.value,
                         onRowClick = { id ->
                             findNavController().navigate(
                                 R.id.transactionDetailFragment,
@@ -57,6 +59,7 @@ class TransactionsFragment : Fragment() {
             }
             viewLifecycleOwner.lifecycleScope.launch {
                 viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    launch { viewModel.holdingValues.collect { _holdingValues.value = it } }
                     viewModel.visibleRows.collect { _rows.value = it }
                 }
             }
