@@ -188,14 +188,12 @@ class FileLog {
             if (!logFile.exists()) {
                 logFile.parentFile?.mkdirs()
                 logFile.createNewFile()
-            } else if (logFile.length() > 100_000) {
-                // Trim very large logs: keep the last half of the lines.
+            } else {
                 try {
-                    val lines = logFile.readLines()
-                    if (lines.size > 1000) {
-                        val newLines = lines.subList(500, lines.size)
-                        logFile.writeText(newLines.joinToString("\n"))
-                    }
+                    // The trim renames a new file over the old one: a live
+                    // writer must reopen, or it keeps appending to the
+                    // replaced file.
+                    if (LogTrim.trimIfNeeded(logFile)) logFileEpoch++
                 } catch (e: Exception) {
                     Log.w("FileLog", "Could not trim log file: ${e.message}")
                 }
