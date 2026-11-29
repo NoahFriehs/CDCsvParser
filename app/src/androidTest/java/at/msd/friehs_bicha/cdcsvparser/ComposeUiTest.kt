@@ -299,7 +299,9 @@ class ComposeUiTest {
         tap(waitText(str(R.string.all_transactions)))
         // Exactly the two rows of the test file (purchase + deposit) - a
         // pure CSV assertion, no price involved. The wallet name is CSV
-        // content, hence a literal, not an app string resource.
+        // content, hence a literal, not an app string resource. Wait for
+        // the first row: the list composes after the navigation.
+        waitText("UI Test Wallet")
         val rows = device.findObjects(By.text("UI Test Wallet"))
         assertEquals(2, rows.size)
     }
