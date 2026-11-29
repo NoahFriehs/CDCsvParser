@@ -69,10 +69,10 @@ adb -s "$SERIAL" shell am force-stop "$PKG"
 # 1: the plain suite (two invocations: the persistence legs must never
 #    run as part of it - the lane orchestrates their kills).
 instrument plain-compose "$PKG.ComposeUiTest" || { fail "plain suite (ComposeUiTest)"; exit 1; }
-instrument plain-legacy "$PKG.ExampleInstrumentedTest" || { fail "plain suite (ExampleInstrumentedTest)"; exit 1; }
+instrument plain-context "$PKG.AppContextCheck" || { fail "plain suite (AppContextCheck)"; exit 1; }
 
 # 2: persistence across a full process restart.
-#    Leg 1: the imported model (Room + the C++ state blob) survives.
+#    Leg 1: the imported model (the C++ state blob + fast-start marker) survives.
 adb -s "$SERIAL" shell am force-stop "$PKG"
 instrument persist-setup-model "$PKG.PersistenceRestartSetupTest#importFixtureAndArmFastStart" || { fail "persistence setup (model)"; exit 1; }
 adb -s "$SERIAL" shell am force-stop "$PKG"
