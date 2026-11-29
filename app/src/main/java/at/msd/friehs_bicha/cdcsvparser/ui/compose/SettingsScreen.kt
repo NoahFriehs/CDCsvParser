@@ -281,6 +281,12 @@ fun SettingsScreen(
                     // core section; the progress is core-computed on the net
                     // worth snapshot (the two core metrics, never app-side math).
                     SettingsGoalsSection()
+
+                    Spacer(Modifier.height(24.dp))
+
+                    // Stock / ETF holdings: the same core sheet, valued
+                    // from the live quotes the app pushes.
+                    SettingsStocksSection()
                     }
 
                     2 -> {

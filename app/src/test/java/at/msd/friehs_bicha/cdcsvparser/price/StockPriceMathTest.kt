@@ -1,0 +1,63 @@
+package at.msd.friehs_bicha.cdcsvparser.price
+
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The pure half of the stock pricing: the Yahoo reply parser and the EUR conversion. */
+class StockPriceMathTest {
+
+    private fun parse(text: String) = StockPriceMath.parseChart(Json.parseToJsonElement(text))
+
+    @Test
+    fun parsesTheChartReply() {
+        // Shape as served 2026-11-29 (trimmed): a null close on a halted day.
+        val chart = parse(
+            """{"chart":{"result":[{"meta":{"currency":"USD","regularMarketPrice":358.54},
+            "timestamp":[1795530600,1795617000,1795703400],
+            "indicators":{"quote":[{"close":[343.83,null,344.63]}],"adjclose":[{}]}}],"error":null}}""",
+        )
+        assertNotNull(chart)
+        assertEquals("USD", chart!!.currency)
+        assertEquals(358.54, chart.price, 0.0)
+        assertEquals(listOf(1795530600L / 86400 to 343.83, 1795703400L / 86400 to 344.63), chart.closes)
+    }
+
+    @Test
+    fun rejectsTheErrorReply() {
+        assertNull(parse("""{"chart":{"result":null,"error":{"code":"Not Found","description":"No data found"}}}"""))
+        assertNull(parse("""{"chart":{"result":[{"meta":{"currency":"EUR"}}]}}"""))
+    }
+
+    @Test
+    fun aReplyWithoutHistoryStillCarriesThePrice() {
+        val chart = parse("""{"chart":{"result":[{"meta":{"currency":"EUR","regularMarketPrice":165.46}}]}}""")
+        assertEquals(165.46, chart!!.price, 0.0)
+        assertTrue(chart.closes.isEmpty())
+    }
+
+    @Test
+    fun minorUnits() {
+        assertEquals("GBP" to 0.01, StockPriceMath.normalizeCurrency("GBp"))
+        assertEquals("GBP" to 0.01, StockPriceMath.normalizeCurrency("GBX"))
+        assertEquals("ZAR" to 0.01, StockPriceMath.normalizeCurrency("ZAc"))
+        assertEquals("GBP" to 1.0, StockPriceMath.normalizeCurrency("GBP"))
+        assertEquals("EUR" to 1.0, StockPriceMath.normalizeCurrency("EUR"))
+    }
+
+    @Test
+    fun convertsDayByDayWithTheRateValidThen() {
+        val closes = listOf(10L to 100.0, 11L to 110.0, 13L to 120.0)
+        // Rates from day 11 on; day 10 back-fills with the first rate, day 13 holds day 12's.
+        val fx = listOf(11L to 0.9, 12L to 0.8)
+        assertEquals(
+            listOf(10L to 90.0, 11L to 99.0, 13L to 96.0),
+            StockPriceMath.toEur(closes, 1.0, fx).map { it.first to Math.round(it.second * 1e9) / 1e9 },
+        )
+        assertEquals(listOf(10L to 1.0), StockPriceMath.toEur(listOf(10L to 100.0), 0.01, null))
+        assertTrue(StockPriceMath.toEur(closes, 1.0, emptyList()).isEmpty())
+    }
+}

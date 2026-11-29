@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser
 
 import at.msd.friehs_bicha.cdcsvparser.app.DeltaBasis
+import at.msd.friehs_bicha.cdcsvparser.app.StockHoldingLine
 import at.msd.friehs_bicha.cdcsvparser.app.SummaryDelta
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -44,7 +45,7 @@ class SummaryDeltaTest {
             livePrices = mapOf("BTC" to 1100.0),
             today = today,
             basis = DeltaBasis.DAY,
-            sheetLines = listOf("NW;760.0;0.0;0.0;760.0"),
+            sheetLines = listOf("NW;760.0;0.0;0.0;760.0;0;0"),
         )
         assertNotNull(d)
         assertEquals(60.0, d!!.deltaEur!!, 1e-9)
@@ -69,7 +70,7 @@ class SummaryDeltaTest {
             livePrices = mapOf("BTC" to 1100.0),
             today = today,
             basis = DeltaBasis.THIRTY_DAYS,
-            sheetLines = listOf("NW;270.0;0.0;0.0;270.0"),
+            sheetLines = listOf("NW;270.0;0.0;0.0;270.0;0;0"),
         )
         // V(10-23) = 50 + 0.2 * 500 = 150; V(11-22) = 50 + 0.2 * 1100 = 270.
         assertNotNull(d)
@@ -92,7 +93,7 @@ class SummaryDeltaTest {
             livePrices = mapOf("BTC" to 1000.0),
             today = today,
             basis = DeltaBasis.THIRTY_DAYS,
-            sheetLines = listOf("NW;500.0;0.0;0.0;500.0"),
+            sheetLines = listOf("NW;500.0;0.0;0.0;500.0;0;0"),
         )
         assertNotNull(d)
         assertNull(d!!.deltaEur)
@@ -110,7 +111,7 @@ class SummaryDeltaTest {
             livePrices = mapOf("BTC" to 1100.0),
             today = today,
             basis = DeltaBasis.DAY,
-            sheetLines = listOf("NW;550.0;0.0;0.0;550.0"),
+            sheetLines = listOf("NW;550.0;0.0;0.0;550.0;0;0"),
         )
         assertNotNull(d)
         assertNull(d!!.deltaEur)
@@ -127,7 +128,7 @@ class SummaryDeltaTest {
             livePrices = mapOf("BTC" to 1100.0),
             today = today,
             basis = DeltaBasis.DAY,
-            sheetLines = listOf("NW;760.0;0.0;0.0;760.0"),
+            sheetLines = listOf("NW;760.0;0.0;0.0;760.0;0;0"),
         )
         assertNotNull(d)
         assertEquals(760.0, d!!.headlineEur, 1e-9)
@@ -144,7 +145,7 @@ class SummaryDeltaTest {
             livePrices = mapOf("BTC" to 1100.0),
             today = today,
             basis = DeltaBasis.DAY,
-            sheetLines = listOf("NW;760.0;3000.0;500.0;3260.0"),
+            sheetLines = listOf("NW;760.0;3000.0;500.0;3260.0;0;0"),
         )
         assertNotNull(d)
         assertEquals(3260.0, d!!.headlineEur, 1e-9)
@@ -186,7 +187,7 @@ class SummaryDeltaTest {
             livePrices = mapOf("BTC" to 1100.0),
             today = today,
             basis = DeltaBasis.DAY,
-            sheetLines = listOf("NW;550.0;0.0;0.0;550.0"),
+            sheetLines = listOf("NW;550.0;0.0;0.0;550.0;0;0"),
         )
         assertNotNull(d)
         assertNull(d!!.deltaEur)
@@ -202,7 +203,7 @@ class SummaryDeltaTest {
             livePrices = emptyMap(),
             today = today,
             basis = DeltaBasis.DAY,
-            sheetLines = listOf("NW;0.0;0.0;0.0;0.0"),
+            sheetLines = listOf("NW;0.0;0.0;0.0;0.0;0;0"),
         )
         assertNotNull(d)
         assertNull(d!!.deltaEur)
@@ -229,7 +230,7 @@ class SummaryDeltaTest {
             livePrices = mapOf("BTC" to 1100.0),
             today = today,
             basis = DeltaBasis.DAY,
-            sheetLines = listOf("NW;550.0;0.0;0.0;550.0"),
+            sheetLines = listOf("NW;550.0;0.0;0.0;550.0;0;0"),
         )
         assertNotNull(d)
         assertEquals(550.0, d!!.deltaEur!!, 1e-9)
@@ -247,7 +248,7 @@ class SummaryDeltaTest {
             livePrices = mapOf("BTC" to 1100.0),
             today = today,
             basis = DeltaBasis.DAY,
-            sheetLines = listOf("NW;550.0;0.0;0.0;550.0"),
+            sheetLines = listOf("NW;550.0;0.0;0.0;550.0;0;0"),
         )
         assertNotNull(d)
         assertNull(d!!.deltaEur)
@@ -266,7 +267,7 @@ class SummaryDeltaTest {
             livePrices = emptyMap(),
             today = LocalDate.parse("2026-11-21"),
             basis = DeltaBasis.DAY,
-            sheetLines = listOf("NW;120.0;0.0;0.0;120.0"),
+            sheetLines = listOf("NW;120.0;0.0;0.0;120.0;0;0"),
         )
         assertNotNull(d)
         assertEquals(20.0, d!!.deltaEur!!, 1e-9)
@@ -290,7 +291,7 @@ class SummaryDeltaTest {
             livePrices = mapOf("BTC" to 1100.0),
             today = today,
             basis = DeltaBasis.DAY,
-            sheetLines = listOf("NW;550.0;0.0;0.0;550.0"),
+            sheetLines = listOf("NW;550.0;0.0;0.0;550.0;0;0"),
         )
         // V(11-21) = 0.5 * 1000 = 500; V(11-22) = 0.5 * 1100 = 550.
         assertNotNull(d)
@@ -315,10 +316,76 @@ class SummaryDeltaTest {
             livePrices = mapOf("BTC" to 500.0),
             today = today,
             basis = DeltaBasis.DAY,
-            sheetLines = listOf("NW;250.0;0.0;0.0;250.0"),
+            sheetLines = listOf("NW;250.0;0.0;0.0;250.0;0;0"),
         )
         assertNotNull(d)
         assertEquals(-250.0, d!!.deltaEur!!, 1e-9)
         assertEquals(-50.0, d.deltaPercent!!, 1e-9)
+    }
+
+    private val aapl = StockHoldingLine.parse("S;s1;AAPL;-;2;-;-")!!
+    private val aaplHistory = mapOf(
+        "AAPL" to listOf(
+            LocalDate.parse("2026-11-20").toEpochDay() to 200.0,
+            LocalDate.parse("2026-11-21").toEpochDay() to 210.0,
+        ),
+    )
+
+    @Test
+    fun stocksJoinTheDelta() {
+        // Crypto 700 -> 760 (normal24hDelta); AAPL 2 x 210 = 420 -> 2 x 220 (live) = 440.
+        val d = SummaryDelta.deltaChipSnapshot(
+            walletSeries = wallet,
+            history = btcHistory,
+            livePrices = mapOf("BTC" to 1100.0),
+            today = today,
+            basis = DeltaBasis.DAY,
+            sheetLines = listOf("NW;760;0;0;1200;440;0"),
+            stockHoldings = listOf(aapl),
+            stockHistory = aaplHistory,
+            stockPrices = mapOf("AAPL" to 220.0),
+        )
+        assertNotNull(d)
+        assertEquals(80.0, d!!.deltaEur!!, 1e-9)
+        assertEquals(80.0 / 1120.0 * 100.0, d.deltaPercent!!, 1e-9)
+        // Stocks alone make the sheet non-empty: the headline is the net worth.
+        assertTrue(d.isNetWorth)
+        assertEquals(1200.0, d.headlineEur, 0.0)
+    }
+
+    @Test
+    fun aHoldingCountsFromItsSinceDay() {
+        // Bought today: absent from the previous point, present at the pin day
+        // (the purchase shows as a delta, like a crypto buy does).
+        val boughtToday = StockHoldingLine.parse("S;s1;AAPL;-;2;-;2026-11-22")!!
+        val d = SummaryDelta.deltaChipSnapshot(
+            walletSeries = wallet,
+            history = btcHistory,
+            livePrices = mapOf("BTC" to 1100.0),
+            today = today,
+            basis = DeltaBasis.DAY,
+            sheetLines = listOf("NW;760;0;0;1200;440;0"),
+            stockHoldings = listOf(boughtToday),
+            stockHistory = aaplHistory,
+            stockPrices = mapOf("AAPL" to 220.0),
+        )
+        assertEquals(60.0 + 440.0, d!!.deltaEur!!, 1e-9)
+    }
+
+    @Test
+    fun anUnpricedHoldingHidesTheDelta() {
+        val d = SummaryDelta.deltaChipSnapshot(
+            walletSeries = wallet,
+            history = btcHistory,
+            livePrices = mapOf("BTC" to 1100.0),
+            today = today,
+            basis = DeltaBasis.DAY,
+            sheetLines = listOf("NW;760;0;0;760;0;1"),
+            stockHoldings = listOf(aapl),
+        )
+        assertNotNull(d)
+        assertNull(d!!.deltaEur)
+        assertNull(d.deltaPercent)
+        assertTrue(d.isNetWorth)
     }
 }

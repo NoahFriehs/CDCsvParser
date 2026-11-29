@@ -4,8 +4,11 @@ import at.msd.friehs_bicha.cdcsvparser.App
 
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
+import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
+import at.msd.friehs_bicha.cdcsvparser.app.StockHoldingLine
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
+import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
@@ -305,6 +308,52 @@ class CoreService private constructor() {
         }
 
         /**
+         * Replaces the core's current EUR stock prices (symbol -> price).
+         * Runtime state the core does not save: pushed at core start and
+         * after every stock price pass. Runs on the cpp-core thread;
+         * returns the number of prices the core took.
+         */
+        fun pushStockPrices(prices: Map<String, Double>): Int = onCoreThread {
+            if (!isCoreInitialized) return@onCoreThread 0
+            sheetSetStockPrices(
+                prices.map { (symbol, price) -> "$symbol;${LiabilityLine.formatDecimal(price)}" }
+                    .toTypedArray(),
+            )
+        }
+
+        /** The tickers of the sheet's stock holdings (empty when no live core). */
+        fun stockSymbols(): List<String> =
+            sheetLines(StockHoldingLine.KIND).mapNotNull { StockHoldingLine.parse(it)?.symbol }.distinct()
+
+        /**
+         * The stock price pass: refreshes the holdings' quotes (blocking
+         * network - call off the main and cpp-core threads) and pushes the
+         * cached prices into the core. Returns true when a price changed.
+         */
+        fun refreshStockPricesSync(): Boolean {
+            val symbols = stockSymbols()
+            if (symbols.isEmpty()) return false
+            val changed = StockPriceStore.refreshSync(symbols)
+            pushStockPrices(StockPriceStore.currentPrices())
+            return changed
+        }
+
+        private val stockPassRunning = java.util.concurrent.atomic.AtomicBoolean(false)
+        private val stockScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+        /** Runs [refreshStockPricesSync] in the background, at most one at a time. */
+        fun launchStockPricePass() {
+            if (!stockPassRunning.compareAndSet(false, true)) return
+            stockScope.launch {
+                try {
+                    refreshStockPricesSync()
+                } finally {
+                    stockPassRunning.set(false)
+                }
+            }
+        }
+
+        /**
          * The full CSV export of the core state as ONE file string (the
          * core owns the serializer and the WHOLE format: header, the
          * 9-column transaction table of every wallet, the balance-sheet
@@ -370,6 +419,7 @@ class CoreService private constructor() {
             if (currencies.isEmpty()) return@onCoreThread emptyList()
             val cachePrices = priceProvider.getPricesFromCache(currencies)
             instance.pushPricesToCore(currencies, cachePrices)
+            pushStockPrices(StockPriceStore.currentPrices())
             alertCheck()?.toList() ?: emptyList()
         }
 
@@ -477,7 +527,10 @@ class CoreService private constructor() {
 
                     DataWipe.Step.DATASTORE -> PreferenceHelper.clearAllStored(App.instance)
 
-                    DataWipe.Step.PRICE_CACHE_MEMORY -> AssetValue.clearPriceCache()
+                    DataWipe.Step.PRICE_CACHE_MEMORY -> {
+                        AssetValue.clearPriceCache()
+                        StockPriceStore.clear()
+                    }
                 }
             }
             FileLog.i(
@@ -495,6 +548,8 @@ class CoreService private constructor() {
         private external fun sheetList(kind: String): Array<String>
 
         private external fun sheetSnapshot(): Array<String>
+
+        private external fun sheetSetStockPrices(lines: Array<String>): Int
 
         private external fun exportCsv(): String?
 
@@ -578,6 +633,8 @@ class CoreService private constructor() {
                 cacheGeneration = assetValues.priceGeneration(),
                 postedGeneration = postedPriceGeneration,
             )
+            // The stock quotes have their own TTL inside the store.
+            launchStockPricePass()
             if (!repost) return
             FileLog.d(TAG, "Shown prices outdated; re-running the price pass.")
             coreExecutor.submit { instance.provideDataToActivityFromCppCore() }

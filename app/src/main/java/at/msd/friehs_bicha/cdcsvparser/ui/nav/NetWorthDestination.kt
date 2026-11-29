@@ -2,6 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -13,8 +14,10 @@ import at.msd.friehs_bicha.cdcsvparser.app.GoalLine
 import at.msd.friehs_bicha.cdcsvparser.app.GoalProgress
 import at.msd.friehs_bicha.cdcsvparser.app.GoalProgressRow
 import at.msd.friehs_bicha.cdcsvparser.app.NetWorthSnapshot
+import at.msd.friehs_bicha.cdcsvparser.app.StockHoldingLine
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnSeriesBuilder
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
+import at.msd.friehs_bicha.cdcsvparser.app.networth.StockValueSeries
 import at.msd.friehs_bicha.cdcsvparser.core.ChartSeries
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreFeed
@@ -23,10 +26,12 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
+import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.ChartPoint
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.NetWorthScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
-import kotlinx.coroutines.launch
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 
 /**
  * Net-worth screen state. The figures come from the core's snapshot
@@ -45,6 +50,9 @@ class NetWorthViewModel(private val core: CoreSource = Core) : ViewModel() {
     var goalRows by mutableStateOf<List<GoalProgressRow>>(emptyList())
         private set
     var returns by mutableStateOf<ReturnsState?>(null)
+        private set
+    /** The stock holdings' daily EUR value (the stocks chart). */
+    var stockPoints by mutableStateOf<List<ChartPoint>>(emptyList())
         private set
     /** The last chart-series post (the returns builder's input). */
     var chartSeries by mutableStateOf<ChartSeries?>(null)
@@ -76,6 +84,12 @@ class NetWorthViewModel(private val core: CoreSource = Core) : ViewModel() {
         val goals = CoreService.sheetLines(GoalLine.KIND).mapNotNull { GoalLine.parse(it) }
         val progress = lines.mapNotNull { GoalProgress.parse(it) }
         goalRows = GoalProgressRow.from(goals, progress)
+        stockPoints = StockValueSeries.build(
+            holdings = CoreService.sheetLines(StockHoldingLine.KIND).mapNotNull { StockHoldingLine.parse(it) },
+            history = StockPriceStore.history(),
+            livePrices = StockPriceStore.currentPrices(),
+            today = LocalDate.now(),
+        )
     }
 
     /**
@@ -142,6 +156,9 @@ fun NetWorthDestination(onTrackedAssetsClick: () -> Unit, onSettingsClick: () ->
     // publishes symbols - the same observation rhythm as the chart panel.
     val history = PriceHistoryPass.history.value
     val series = viewModel.chartSeries
+    // New stock quotes move the core's net worth and the stocks chart.
+    val stockVersion by StockPriceStore.version.collectAsState()
+    LaunchedEffect(stockVersion) { viewModel.refreshSnapshot() }
     LaunchedEffect(series, history) { viewModel.rebuildReturns(series, history) }
     NetWorthScreen(
         snapshot = viewModel.snapshot,
@@ -150,5 +167,6 @@ fun NetWorthDestination(onTrackedAssetsClick: () -> Unit, onSettingsClick: () ->
         returnsFirstDay = viewModel.returns?.firstDay,
         onTrackedAssetsClick = onTrackedAssetsClick,
         onSettingsClick = onSettingsClick,
+        stockPoints = viewModel.stockPoints,
     )
 }

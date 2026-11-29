@@ -74,6 +74,7 @@ object DataWipe {
         "history_prices.json",
         "symbol_id_cache.json",
         "history_prices_intraday.json",
+        "stock_prices.json",
     )
 
     /**

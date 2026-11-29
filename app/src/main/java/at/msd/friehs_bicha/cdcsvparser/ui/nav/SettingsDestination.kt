@@ -35,6 +35,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.DataWipe
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.logging.LogFilter
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
+import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SettingsScreen
 import at.msd.friehs_bicha.cdcsvparser.util.CloudMigration
 import at.msd.friehs_bicha.cdcsvparser.util.CoreCipher
@@ -152,6 +153,7 @@ class SettingsViewModel : ViewModel() {
             if (file.exists() && file.delete()) deleted++
         }
         AssetValue.clearPriceCache()
+        StockPriceStore.clear()
         deleted > 0
     }
 

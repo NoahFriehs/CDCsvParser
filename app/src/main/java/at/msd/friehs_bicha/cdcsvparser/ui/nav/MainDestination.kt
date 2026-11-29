@@ -9,6 +9,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -23,6 +24,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.DeltaBasis
+import at.msd.friehs_bicha.cdcsvparser.app.StockHoldingLine
 import at.msd.friehs_bicha.cdcsvparser.app.SummaryDelta
 import at.msd.friehs_bicha.cdcsvparser.core.ChartSeries
 import at.msd.friehs_bicha.cdcsvparser.core.Core
@@ -33,6 +35,7 @@ import at.msd.friehs_bicha.cdcsvparser.general.HistoryFileUtil
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
+import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.MainScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
 import at.msd.friehs_bicha.cdcsvparser.util.Benchmarker
@@ -73,6 +76,10 @@ class MainViewModel(private val core: CoreSource = Core) : ViewModel() {
     val seriesCursor = CoreFeed.Cursor()
 
     init {
+        sheetLines = CoreService.netWorthSnapshot()
+    }
+
+    fun refreshSheetLines() {
         sheetLines = CoreService.netWorthSnapshot()
     }
 
@@ -125,6 +132,9 @@ class MainViewModel(private val core: CoreSource = Core) : ViewModel() {
             today = LocalDate.now(),
             basis = basis,
             sheetLines = sheetLines,
+            stockHoldings = CoreService.sheetLines(StockHoldingLine.KIND).mapNotNull { StockHoldingLine.parse(it) },
+            stockHistory = StockPriceStore.history(),
+            stockPrices = StockPriceStore.currentPrices(),
         )
     }
 
@@ -256,6 +266,9 @@ fun MainDestination(
         onPauseOrDispose { }
     }
     val history = PriceHistoryPass.history.value
+    // New stock quotes move the core's net worth: re-read the snapshot lines.
+    val stockVersion by StockPriceStore.version.collectAsState()
+    LaunchedEffect(stockVersion) { viewModel.refreshSheetLines() }
     LaunchedEffect(viewModel.chartSeries, history, viewModel.basis, viewModel.sheetLines) {
         viewModel.rebuildSummary(history)
     }

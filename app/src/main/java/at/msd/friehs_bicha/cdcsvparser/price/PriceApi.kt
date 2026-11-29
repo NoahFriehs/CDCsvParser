@@ -13,6 +13,7 @@ import retrofit2.Call
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import retrofit2.http.GET
+import retrofit2.http.Header
 import retrofit2.http.Path
 import retrofit2.http.Query
 import java.util.concurrent.TimeUnit
@@ -38,6 +39,7 @@ object PriceApi {
     private const val CG_BASE = "https://api.coingecko.com/api/v3/"
     private const val BS_BASE = "https://www.bitstamp.net/"
     private const val KR_BASE = "https://api.kraken.com/"
+    private const val YH_BASE = "https://query1.finance.yahoo.com/"
 
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
@@ -84,6 +86,7 @@ object PriceApi {
         ccRetrofit.create(CryptoCompareDeepApi::class.java)
     val bitstamp: BitstampApi = retrofitOf(BS_BASE).create(BitstampApi::class.java)
     val kraken: KrakenApi = retrofitOf(KR_BASE).create(KrakenApi::class.java)
+    val yahoo: YahooApi = retrofitOf(YH_BASE).create(YahooApi::class.java)
 
     // ------------------------------------------------------------------
     // Endpoint interfaces + stable DTOs
@@ -216,6 +219,27 @@ object PriceApi {
      * from that instant forward, ascending) → `{"error":[],"result":{"<pair>":[[ts_s, o, h, l, c,
      * vwap, vol, count], …],"last":…}}`, max 720 candles per call.
      */
+    /**
+     * Yahoo Finance chart, keyless: `v8/finance/chart/{symbol}?period1&period2
+     * &interval=1d` (UNIX seconds) → `{"chart":{"result":[{"meta":{"currency",
+     * "regularMarketPrice",…},"timestamp":[…],"indicators":{"quote":[{"close":
+     * […]}]}}]}}`. `range=max` is down-sampled, hence the explicit period.
+     * A bare client User-Agent is answered with 429; an unknown symbol 404s.
+     */
+    interface YahooApi {
+        @GET("v8/finance/chart/{symbol}")
+        fun chart(
+            @Path("symbol") symbol: String,
+            @Query("period1") period1: Long,
+            @Query("period2") period2: Long,
+            @Query("interval") interval: String = "1d",
+            @Header("User-Agent") userAgent: String = YAHOO_USER_AGENT,
+        ): Call<JsonElement>
+    }
+
+    /** Yahoo throttles non-browser agents outright (verified 2026-11-29). */
+    const val YAHOO_USER_AGENT = "Mozilla/5.0 (Linux; Android 14) CDCsvParser"
+
     interface KrakenApi {
         @GET("0/public/OHLC")
         fun ohlc(

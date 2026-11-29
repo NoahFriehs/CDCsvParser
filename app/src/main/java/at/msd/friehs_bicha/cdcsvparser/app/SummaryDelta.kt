@@ -65,9 +65,9 @@ data class SummaryDelta(
          * point would silently drop symbols out of the value and fake a
          * delta (the chart may do this, a single number must not).
          *
-         * The delta is measured on the TRACKED series: the point-in-time
-         * EUR value of every wallet incl. the buffer - the only part of
-         * the net worth that moves with time. The headline itself (net
+         * The delta is measured on the parts of the net worth that move
+         * with the market: the point-in-time EUR value of every wallet
+         * incl. the buffer, plus the stock holdings. The headline itself (net
          * worth vs the degraded tracked figure) comes from the core's
          * snapshot line; the math is never re-computed here.
          *
@@ -81,6 +81,12 @@ data class SummaryDelta(
          * @param basis the active comparison basis
          * @param sheetLines the core's snapshot lines (the first line is
          *   the NW line; empty/malformed = no live state, null)
+         * @param stockHoldings the sheet's stock holdings: each counts from
+         *   its held-since day (always when it has none), priced like a
+         *   wallet symbol - the daily EUR close at or before the day, the
+         *   pin day at the live quote - under the same honesty rule
+         * @param stockHistory ticker -> ascending (utcEpochDay, EUR close)
+         * @param stockPrices ticker -> the live EUR quote (the pin day)
          *
          * @return the resolved hero state, or null when the snapshot line
          *   is absent/malformed (the caller hides the card).
@@ -92,6 +98,9 @@ data class SummaryDelta(
             today: LocalDate,
             basis: DeltaBasis,
             sheetLines: List<String>,
+            stockHoldings: List<StockHoldingLine> = emptyList(),
+            stockHistory: Map<String, List<Pair<Long, Double>>> = emptyMap(),
+            stockPrices: Map<String, Double> = emptyMap(),
         ): SummaryDelta? {
             val snap = sheetLines.firstOrNull()?.let { NetWorthSnapshot.parse(it) }
                 ?: return null
@@ -111,12 +120,16 @@ data class SummaryDelta(
             if (prevDay >= firstDate) {
                 val prevBalances = balancesAtEnd(walletDays, prevDay)
                 val lastBalances = balancesAtEnd(walletDays, pinDay)
+                val stockSeries = stockHistory.mapValues { PriceSeries(it.value) }
+                val stocksPrev = stocksValueAt(stockHoldings, prevDay, false, stockSeries, stockPrices)
+                val stocksLast = stocksValueAt(stockHoldings, pinDay, true, stockSeries, stockPrices)
                 if (
                     fullyPriced(prevBalances, prevDay, false, series, livePrices) &&
-                    fullyPriced(lastBalances, pinDay, true, series, livePrices)
+                    fullyPriced(lastBalances, pinDay, true, series, livePrices) &&
+                    stocksPrev != null && stocksLast != null
                 ) {
-                    val valuePrev = valueAt(prevBalances, prevDay, false, series, livePrices)
-                    val valueLast = valueAt(lastBalances, pinDay, true, series, livePrices)
+                    val valuePrev = valueAt(prevBalances, prevDay, false, series, livePrices) + stocksPrev
+                    val valueLast = valueAt(lastBalances, pinDay, true, series, livePrices) + stocksLast
                     deltaEur = valueLast - valuePrev
                     // A percent over an exactly zero previous value is
                     // undefined (not 0.0): the amount still stands, the
@@ -143,7 +156,8 @@ data class SummaryDelta(
             deltaEur: Double?,
             deltaPercent: Double?,
         ): SummaryDelta {
-            val sheetEmpty = snap.nonFinancialEur == 0.0 && snap.liabilitiesEur == 0.0
+            val sheetEmpty = snap.nonFinancialEur == 0.0 && snap.liabilitiesEur == 0.0 &&
+                snap.stocksEur == 0.0 && snap.unpricedStocks == 0
             return SummaryDelta(
                 headlineEur = if (sheetEmpty) snap.trackedAssetsEur else snap.netWorthEur,
                 isNetWorth = !sheetEmpty,
@@ -217,6 +231,30 @@ data class SummaryDelta(
                 }
             }
             return true
+        }
+
+        /**
+         * The holdings' EUR value at [day]: a holding counts from its
+         * held-since day; null = a counted holding has no price source for
+         * the day (history, or on the pin day the live quote) - the chip
+         * then shows "–" rather than a value with a holding left out.
+         */
+        private fun stocksValueAt(
+            holdings: List<StockHoldingLine>,
+            day: LocalDate,
+            isPinDay: Boolean,
+            series: Map<String, PriceSeries>,
+            livePrices: Map<String, Double>,
+        ): Double? {
+            var value = 0.0
+            for (h in holdings) {
+                if (h.since != null && h.since > day) continue
+                val price = (if (isPinDay) livePrices[h.symbol] else null)
+                    ?: series[h.symbol]?.priceAt(day.toEpochDay())
+                    ?: return null
+                value += h.quantity * price
+            }
+            return value
         }
 
         /**

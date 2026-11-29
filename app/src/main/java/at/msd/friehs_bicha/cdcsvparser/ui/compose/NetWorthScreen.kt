@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
@@ -55,12 +57,15 @@ fun NetWorthScreen(
     onTrackedAssetsClick: () -> Unit,
     /** Liabilities & assets row tap: the settings sections. */
     onSettingsClick: () -> Unit,
+    /** The stock holdings' daily EUR value (the stocks chart); empty = no chart. */
+    stockPoints: List<ChartPoint> = emptyList(),
 ) {
     val title = stringResource(R.string.networth_title)
     val trackedLabel = stringResource(R.string.networth_row_tracked)
     val assetsLabel = stringResource(R.string.networth_row_assets)
     val liabilitiesLabel = stringResource(R.string.networth_row_liabilities)
     val netLabel = stringResource(R.string.networth_row_net)
+    val stocksLabel = stringResource(R.string.networth_row_stocks)
     val emptyText = stringResource(R.string.networth_empty)
     val goalsTitle = stringResource(R.string.networth_goals_title)
     val returnsTitle = stringResource(R.string.networth_returns_title)
@@ -70,6 +75,7 @@ fun NetWorthScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
         ) {
             Text(
@@ -122,6 +128,13 @@ fun NetWorthScreen(
                         amount = StringHelper.formatAmountToString(snapshot.nonFinancialEur),
                         onClick = onSettingsClick,
                     )
+                    if (snapshot.stocksEur > 0.0 || snapshot.unpricedStocks > 0) {
+                        SnapshotRow(
+                            label = stocksLabel,
+                            amount = StringHelper.formatAmountToString(snapshot.stocksEur),
+                            onClick = onSettingsClick,
+                        )
+                    }
                     SnapshotRow(
                         // Shown as a negative (a liability reduces the net
                         // worth); the row label says which side it sits on.
@@ -136,6 +149,33 @@ fun NetWorthScreen(
                         onClick = null,
                     )
                 }
+            }
+            if (snapshot.unpricedStocks > 0) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.networth_stocks_unpriced, snapshot.unpricedStocks),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            // The stocks chart: each day valued at that day's close.
+            if (stockPoints.size >= 2) {
+                Spacer(Modifier.height(24.dp))
+                Text(
+                    text = stringResource(R.string.networth_stocks_chart_title),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Spacer(Modifier.height(8.dp))
+                ChartLine(
+                    points = stockPoints,
+                    timeFrame = TimeFrame.DAY,
+                    estimatedCount = 0,
+                    lineColor = toArgbInt(MaterialTheme.colorScheme.primary),
+                    labelColor = toArgbInt(MaterialTheme.colorScheme.onSurfaceVariant),
+                    gridColor = toArgbInt(MaterialTheme.colorScheme.surfaceVariant),
+                    a11yDescription = stringResource(R.string.networth_stocks_chart_desc),
+                    onPointSelected = {},
+                )
             }
             // The Returns block: hidden until the core has answered with
             // a metric result (same no-silent-figures rule - nothing to

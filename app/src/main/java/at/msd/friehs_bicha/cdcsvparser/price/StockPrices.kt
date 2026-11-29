@@ -1,0 +1,247 @@
+package at.msd.friehs_bicha.cdcsvparser.price
+
+import at.msd.friehs_bicha.cdcsvparser.App
+import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+import java.io.File
+
+/** One parsed Yahoo chart reply: the quote currency, the live price and the daily closes. */
+data class YahooChart(
+    val currency: String,
+    val price: Double,
+    /** (UTC epoch day, close) ascending, in [currency]. */
+    val closes: List<Pair<Long, Double>>,
+)
+
+/**
+ * The pure half of the stock pricing (JVM-tested): the Yahoo chart reply
+ * parser and the EUR conversion.
+ */
+object StockPriceMath {
+    private const val DAY_SECONDS = 86_400L
+
+    /**
+     * Parses a `v8/finance/chart` reply. null = no usable result (an error
+     * object, no price, or a malformed body). Null closes (halted days)
+     * are skipped; two timestamps on the same UTC day keep the later.
+     */
+    fun parseChart(json: JsonElement): YahooChart? = runCatching {
+        val result = json.jsonObject["chart"]!!.jsonObject["result"]!!.jsonArray.first().jsonObject
+        val meta = result["meta"]!!.jsonObject
+        val currency = meta["currency"]!!.jsonPrimitive.content
+        val price = meta["regularMarketPrice"]!!.jsonPrimitive.double
+        val stamps = result["timestamp"]?.jsonArray?.map { it.jsonPrimitive.long } ?: emptyList()
+        val closes = result["indicators"]?.jsonObject?.get("quote")?.jsonArray?.firstOrNull()
+            ?.jsonObject?.get("close")?.jsonArray?.map { it.jsonPrimitive.doubleOrNull }
+            ?: emptyList()
+        val byDay = sortedMapOf<Long, Double>()
+        for (i in 0 until minOf(stamps.size, closes.size)) {
+            val close = closes[i] ?: continue
+            if (close.isFinite() && close > 0.0) byDay[Math.floorDiv(stamps[i], DAY_SECONDS)] = close
+        }
+        if (!price.isFinite() || price <= 0.0 || currency.isEmpty()) return null
+        YahooChart(currency, price, byDay.map { it.key to it.value })
+    }.getOrNull()
+
+    /**
+     * Minor-unit quote currencies → (ISO currency, factor): London quotes
+     * in pence ("GBp"/"GBX"), Johannesburg in cents ("ZAc"), Tel Aviv in
+     * agorot ("ILA"). Everything else is taken as-is.
+     */
+    fun normalizeCurrency(code: String): Pair<String, Double> = when (code) {
+        "GBp", "GBX" -> "GBP" to 0.01
+        "ZAc" -> "ZAR" to 0.01
+        "ILA" -> "ILS" to 0.01
+        else -> code.uppercase() to 1.0
+    }
+
+    /**
+     * Converts [closes] (quote currency × [unit]) to EUR day by day with
+     * [fx] (EUR per one unit of the currency, ascending; null = already
+     * EUR): each day uses the rate valid then — the last rate at or before
+     * it, the first rate before the rate history starts. Without any rate
+     * nothing can be converted (empty).
+     */
+    fun toEur(
+        closes: List<Pair<Long, Double>>,
+        unit: Double,
+        fx: List<Pair<Long, Double>>?,
+    ): List<Pair<Long, Double>> {
+        if (fx == null) return closes.map { it.first to it.second * unit }
+        if (fx.isEmpty()) return emptyList()
+        val rates = at.msd.friehs_bicha.cdcsvparser.ui.compose.PriceSeries(fx)
+        return closes.mapNotNull { (day, close) ->
+            rates.priceAt(day)?.let { day to close * unit * it }
+        }
+    }
+}
+
+/**
+ * The stock / ETF price cache: the current EUR price and the full daily
+ * EUR history per ticker, from Yahoo's keyless chart endpoint. Persisted
+ * as JSON in `files/stock_prices.json`; a refetch MERGES into the stored
+ * history (nothing is ever pruned). Network only via [refreshSync] (call
+ * off the main and cpp-core threads); a 429 or network failure sets a
+ * cooldown so the following passes fast-fail.
+ */
+object StockPriceStore {
+    private const val TAG = "StockPrices"
+    private const val DAY_SECONDS = 86_400L
+    /** A quote younger than this is not refetched. */
+    private const val TTL_SECONDS = 15 * 60L
+    /** The re-fetch overlap: the last days settle (late closes, splits). */
+    private const val OVERLAP_DAYS = 7L
+    private const val COOLDOWN_MS = 15 * 60_000L
+
+    @Serializable
+    data class Entry(
+        val currentEur: Double,
+        val fetchedAtSec: Long,
+        /** UTC epoch day → EUR close. */
+        val daily: Map<Long, Double> = emptyMap(),
+    )
+
+    @Serializable
+    private data class FileModel(
+        val stocks: Map<String, Entry> = emptyMap(),
+        /** Currency → EUR per unit (the `<CUR>EUR=X` chart). */
+        val fx: Map<String, Entry> = emptyMap(),
+    )
+
+    private val json = Json { ignoreUnknownKeys = true }
+    private val lock = Any()
+    private var model: FileModel? = null
+    @Volatile private var cooldownUntilMs = 0L
+
+    private val _version = MutableStateFlow(0L)
+
+    /** Bumped whenever a price or the history changed (screens re-read on it). */
+    val version: StateFlow<Long> = _version
+
+    private val file: File
+        get() = File(App.instance.filesDir, "stock_prices.json")
+
+    private fun loaded(): FileModel = synchronized(lock) {
+        model ?: runCatching { json.decodeFromString<FileModel>(file.readText()) }
+            .getOrElse { FileModel() }
+            .also { model = it }
+    }
+
+    /** The current EUR price per ticker (any age; empty before the first pass). */
+    fun currentPrices(): Map<String, Double> = loaded().stocks.mapValues { it.value.currentEur }
+
+    /** The daily EUR history per ticker, ascending. */
+    fun history(): Map<String, List<Pair<Long, Double>>> =
+        loaded().stocks.mapValues { (_, e) -> e.daily.entries.sortedBy { it.key }.map { it.key to it.value } }
+
+    /** Drops every stored price (the settings cache-delete and the full wipe). */
+    fun clear() {
+        synchronized(lock) {
+            model = FileModel()
+            file.delete()
+        }
+        _version.value++
+    }
+
+    /**
+     * Refreshes the quotes of [symbols] that are older than the TTL.
+     * Blocking network. Returns true when anything changed.
+     */
+    fun refreshSync(symbols: Collection<String>): Boolean {
+        if (symbols.isEmpty()) return false
+        if (System.currentTimeMillis() < cooldownUntilMs) {
+            FileLog.d(TAG, "Stock price pass skipped (cooldown after a throttle/network failure).")
+            return false
+        }
+        val nowSec = System.currentTimeMillis() / 1000
+        var current = loaded()
+        var changed = false
+        for (symbol in symbols.distinct()) {
+            val old = current.stocks[symbol]
+            if (old != null && nowSec - old.fetchedAtSec < TTL_SECONDS) continue
+            val chart = fetch(symbol, period1(old, nowSec), nowSec) ?: continue
+            val (currency, unit) = StockPriceMath.normalizeCurrency(chart.currency)
+            val fxRate: Double
+            val fxDaily: List<Pair<Long, Double>>?
+            if (currency == "EUR") {
+                fxRate = 1.0
+                fxDaily = null
+            } else {
+                val fx = fxEntry(current, currency, nowSec) ?: continue
+                current = current.copy(fx = current.fx + (currency to fx))
+                fxRate = fx.currentEur
+                fxDaily = fx.daily.entries.sortedBy { it.key }.map { it.key to it.value }
+            }
+            val eur = StockPriceMath.toEur(chart.closes, unit, fxDaily)
+            val entry = Entry(
+                currentEur = chart.price * unit * fxRate,
+                fetchedAtSec = nowSec,
+                daily = (old?.daily ?: emptyMap()) + eur,
+            )
+            current = current.copy(stocks = current.stocks + (symbol to entry))
+            changed = true
+            FileLog.d(TAG, "$symbol: ${chart.currency} ${chart.price} -> ${entry.currentEur} EUR, ${entry.daily.size} days")
+            if (System.currentTimeMillis() < cooldownUntilMs) break
+        }
+        if (changed) {
+            synchronized(lock) {
+                model = current
+                runCatching { file.writeText(json.encodeToString(FileModel.serializer(), current)) }
+                    .onFailure { FileLog.e(TAG, "Writing the stock price cache failed: $it") }
+            }
+            _version.value++
+        }
+        return changed
+    }
+
+    /** The FX entry for [currency], refetched when older than the TTL; null = unavailable. */
+    private fun fxEntry(model: FileModel, currency: String, nowSec: Long): Entry? {
+        val old = model.fx[currency]
+        if (old != null && nowSec - old.fetchedAtSec < TTL_SECONDS) return old
+        val chart = fetch("${currency}EUR=X", period1(old, nowSec), nowSec) ?: return old
+        return Entry(chart.price, nowSec, (old?.daily ?: emptyMap()) + chart.closes)
+    }
+
+    /** Full history on the first fetch, else the last stored days again. */
+    private fun period1(old: Entry?, nowSec: Long): Long {
+        val lastDay = old?.daily?.keys?.maxOrNull() ?: return 0L
+        return ((lastDay - OVERLAP_DAYS) * DAY_SECONDS).coerceIn(0L, nowSec)
+    }
+
+    private fun fetch(symbol: String, period1: Long, period2: Long): YahooChart? {
+        return try {
+            val response = PriceApi.yahoo.chart(symbol, period1, period2).execute()
+            try {
+                when (response.code()) {
+                    200 -> response.body()?.let { StockPriceMath.parseChart(it) }
+                        .also { if (it == null) FileLog.w(TAG, "$symbol: unusable chart reply") }
+                    429 -> {
+                        cooldownUntilMs = System.currentTimeMillis() + COOLDOWN_MS
+                        FileLog.w(TAG, "Yahoo throttled (HTTP 429); stock prices cool down.")
+                        null
+                    }
+                    else -> {
+                        FileLog.w(TAG, "$symbol: no quote (HTTP ${response.code()})")
+                        null
+                    }
+                }
+            } finally {
+                response.errorBody()?.close()
+            }
+        } catch (e: Exception) {
+            cooldownUntilMs = System.currentTimeMillis() + COOLDOWN_MS
+            FileLog.w(TAG, "$symbol: Yahoo fetch failed: $e")
+            null
+        }
+    }
+}

@@ -50,11 +50,16 @@ class PriceRefreshWorker(context: Context, params: WorkerParameters) :
         // A warm process refreshes what it already priced; a cold one (the
         // app was closed) prices what the persisted core holds.
         val symbols = backgroundSymbols(assetValue.cacheKeys()) { CoreService.symbolsForBackgroundPass() }
+        // Stock quotes ride every tick (they have their own TTL + cooldown);
+        // empty without a live core (the stored model loads above).
+        val stocksChanged = runCatching { CoreService.refreshStockPricesSync() }
+            .onFailure { FileLog.e(TAG, "Stock price pass failed: $it") }
+            .getOrDefault(false)
         if (symbols.isEmpty()) {
             FileLog.d(TAG, "Nothing to refresh in the background (no prices cached, no stored model).")
             return Result.success()
         }
-        val ok = assetValue.refreshSync(symbols)
+        val ok = assetValue.refreshSync(symbols) || stocksChanged
         FileLog.d(TAG, "Background price refresh: ${symbols.size} symbol(s), ok=$ok")
         if (shouldRunAlertCheck(ok)) {
             runAlertPass()

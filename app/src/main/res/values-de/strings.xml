@@ -355,4 +355,22 @@
     <string name="alert_price_body">%1$s liegt jetzt bei %2$s (%3$s %4$s)</string>
     <string name="alert_goal_title">Ziel erreicht</string>
     <string name="alert_goal_body">%1$s erreicht bei %2$s (Ziel %3$s)</string>
+    <string name="stocks_section">Aktien &amp; ETFs</string>
+    <string name="stocks_help">Positionen, die Sie hier pflegen, live in EUR bewertet über Yahoo Finance - verwenden Sie das Kürzel, wie es Yahoo führt (z. B. VWCE.DE, AAPL). Der App-Kern speichert sie in seiner eigenen Sicherung und rechnet ihren Wert in Ihr Nettovermögen ein.</string>
+    <string name="stocks_empty">Noch keine Positionen.</string>
+    <string name="stocks_dialog_title">Aktien-/ETF-Position</string>
+    <string name="stocks_field_symbol">Kürzel (z. B. VWCE.DE)</string>
+    <string name="stocks_field_label">Name (optional)</string>
+    <string name="stocks_field_quantity">Stückzahl</string>
+    <string name="stocks_field_cost">Kaufkosten in € (optional)</string>
+    <string name="stocks_field_since">Gehalten seit, JJJJ-MM-TT (optional)</string>
+    <string name="stocks_invalid">Bitte prüfen Sie die Eingaben: ein Kürzel in Großbuchstaben, eine Stückzahl über 0, ein Datum als JJJJ-MM-TT.</string>
+    <string name="stocks_no_price">noch kein Preis</string>
+    <string name="stocks_quantity">%1$s Stück</string>
+    <string name="stocks_cost">Kosten %1$s</string>
+    <string name="stocks_since">seit %1$s</string>
+    <string name="networth_row_stocks">Aktien &amp; ETFs</string>
+    <string name="networth_stocks_unpriced">Positionen noch ohne Preis (als 0 gezählt): %1$d</string>
+    <string name="networth_stocks_chart_title">Aktien &amp; ETFs im Zeitverlauf</string>
+    <string name="networth_stocks_chart_desc">Liniendiagramm des Werts der Aktien- und ETF-Positionen in Euro, jeder Tag zum Schlusskurs dieses Tages bewertet.</string>
 </resources>
