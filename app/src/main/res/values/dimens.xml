@@ -78,7 +78,6 @@
     <dimen name="icon_container_indent">54dp</dimen>
 
     <!--progress_icon dimensions -->
-    <dimen name="progress_icon_text_margin_left">5dp</dimen>
     <!-- Default screen margins, per the Android Design guidelines. -->
     <dimen name="appbar_padding">16dp</dimen>
     <dimen name="appbar_padding_top">8dp</dimen>

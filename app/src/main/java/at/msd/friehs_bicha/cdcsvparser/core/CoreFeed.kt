@@ -1,14 +1,9 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -41,22 +36,21 @@ class CoreFeed<T : Any> {
         shared.tryEmit(Post(nextSeq.incrementAndGet(), value))
     }
 
+    /** Remembers the last post one consumer saw (it outlives the consumer's collection). */
+    class Cursor {
+        internal var seq = 0L
+    }
+
     /**
-     * Calls [block] for the latest post and every later one while [owner]
-     * is at least STARTED; a post already delivered to this observer is
-     * not delivered again after a stop/start (the LiveData contract the
-     * screens' one-shot side effects rely on).
+     * Delivers every post newer than [cursor] (the latest one first), then
+     * keeps delivering — a consumer that stops and resumes collecting sees
+     * only what it missed, never the same post twice.
      */
-    fun observe(owner: LifecycleOwner, block: (T) -> Unit) {
-        var lastSeen = 0L
-        owner.lifecycleScope.launch {
-            owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                shared.collect { post ->
-                    if (post.seq > lastSeen) {
-                        lastSeen = post.seq
-                        block(post.value)
-                    }
-                }
+    suspend fun collectSince(cursor: Cursor, block: suspend (T) -> Unit) {
+        shared.collect { post ->
+            if (post.seq > cursor.seq) {
+                cursor.seq = post.seq
+                block(post.value)
             }
         }
     }

@@ -38,7 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
-import at.msd.friehs_bicha.cdcsvparser.MainFragment
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.HISTORY_FILE_PATTERN
 import at.msd.friehs_bicha.cdcsvparser.general.HistoryFileUtil
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -88,7 +88,7 @@ fun HistoryDialogContent(
     // imports - a row TAP still does a plain single-file re-import.
     var selectedNames by remember { mutableStateOf(initialSelected) }
 
-    val sdf = remember { SimpleDateFormat(MainFragment.HISTORY_FILE_PATTERN, Locale.getDefault()) }
+    val sdf = remember { SimpleDateFormat(HISTORY_FILE_PATTERN, Locale.getDefault()) }
     val display = remember { SimpleDateFormat("d.M. HH:mm", Locale.getDefault()) }
 
     val confirmFile = fileToConfirmDelete

@@ -1,0 +1,154 @@
+package at.msd.friehs_bicha.cdcsvparser.ui.nav
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import at.msd.friehs_bicha.cdcsvparser.app.GoalLine
+import at.msd.friehs_bicha.cdcsvparser.app.GoalProgress
+import at.msd.friehs_bicha.cdcsvparser.app.GoalProgressRow
+import at.msd.friehs_bicha.cdcsvparser.app.NetWorthSnapshot
+import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnSeriesBuilder
+import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
+import at.msd.friehs_bicha.cdcsvparser.core.ChartSeries
+import at.msd.friehs_bicha.cdcsvparser.core.Core
+import at.msd.friehs_bicha.cdcsvparser.core.CoreFeed
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
+import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
+import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.NetWorthScreen
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+/**
+ * Net-worth screen state. The figures come from the core's snapshot
+ * contract (cpp-core thread) and are re-read on every core data post (the
+ * fast-start readiness + the price-refresh rhythm) and on every resume (a
+ * goal edit in settings mutates the sheet without a post) — the screen
+ * holds only the remembered values, the core stays the source.
+ */
+class NetWorthViewModel(private val core: CoreSource = Core) : ViewModel() {
+
+    /** The returns block: the core metric lines parsed + the priced series' first day. */
+    data class ReturnsState(val metrics: ReturnsMetrics, val firstDay: LocalDate)
+
+    var snapshot by mutableStateOf<NetWorthSnapshot?>(null)
+        private set
+    var goalRows by mutableStateOf<List<GoalProgressRow>>(emptyList())
+        private set
+    var returns by mutableStateOf<ReturnsState?>(null)
+        private set
+    /** The last chart-series post (the returns builder's input). */
+    var chartSeries by mutableStateOf<ChartSeries?>(null)
+        private set
+
+    val seriesCursor = CoreFeed.Cursor()
+
+    init {
+        refreshSnapshot()
+    }
+
+    fun onChartSeries(series: ChartSeries) {
+        chartSeries = series
+        refreshSnapshot()
+        attachReturnsPass(series)
+    }
+
+    fun onResume() {
+        refreshSnapshot()
+        // Outdated prices (TTL lapsed, or newer values from the background
+        // worker): the re-post lands through the chart-series collector.
+        core.refreshPricesIfStale()
+    }
+
+    /** The snapshot lines off the core (cpp-core thread), parsed thin; goals joined with the GP lines. */
+    fun refreshSnapshot() {
+        val lines = CoreService.netWorthSnapshot()
+        snapshot = lines.firstOrNull()?.let { NetWorthSnapshot.parse(it) }
+        val goals = CoreService.sheetLines(GoalLine.KIND).mapNotNull { GoalLine.parse(it) }
+        val progress = lines.mapNotNull { GoalProgress.parse(it) }
+        goalRows = GoalProgressRow.from(goals, progress)
+    }
+
+    /**
+     * Joins the process-wide deep-history pass for the held currencies (the
+     * EUR buffer is fiat-skipped by the pass; daily granularity, no intraday).
+     */
+    private fun attachReturnsPass(series: ChartSeries) {
+        val walletDays = parseWalletSeries(series.wallet)
+        val currencies = walletDays.keys.toList()
+        if (currencies.isEmpty()) return
+        val startDay = walletDays.values.flatten().minOf { it.date }
+        val rangeDays = ((LocalDate.now().toEpochDay() - startDay.toEpochDay()).coerceAtLeast(0) + 1).toInt()
+        PriceHistoryPass.ensureAll(currencies, rangeDays, null)
+    }
+
+    /**
+     * Rebuilds the returns block: the builder prices the core's unpriced
+     * per-wallet series with the pass's published cache (no network), the
+     * core computes the metric lines on the cpp-core thread.
+     */
+    fun rebuildReturns(series: ChartSeries?, history: Map<String, at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider.DailyPrices>) {
+        if (series == null) {
+            returns = null
+            return
+        }
+        val currencies = parseWalletSeries(series.wallet).keys.toList()
+        if (currencies.isEmpty()) {
+            returns = null
+            return
+        }
+        // The same source the core's price push uses, so the last V equals the tracked-assets figure.
+        val livePrices = AssetValue.getInstance().getPricesFromCache(currencies)
+        val priced = ReturnSeriesBuilder.build(
+            walletSeries = series.wallet,
+            dailyRows = series.daily,
+            history = history.mapValues { it.value.points },
+            livePrices = livePrices,
+            today = LocalDate.now(),
+        )
+        val lines = priced.lines
+        val firstDay = priced.firstDay
+        // The exact lines sent to the core metric (host re-verification); DEBUG so it never floods the log.
+        if (lines.isNotEmpty()) {
+            FileLog.d("NetWorthReturns", "Returns series ${lines.size} lines:\n" + lines.joinToString("\n"))
+        }
+        returns = firstDay?.let {
+            lines.takeIf { l -> l.isNotEmpty() }
+                ?.let { CoreService.returnMetrics(it) }
+                ?.let { ReturnsMetrics.fromLines(it) }
+                ?.let { ReturnsState(it, firstDay) }
+        }
+    }
+}
+
+@Composable
+fun NetWorthDestination(onTrackedAssetsClick: () -> Unit, onSettingsClick: () -> Unit) {
+    val viewModel: NetWorthViewModel = viewModel()
+    CollectWhileStarted(Core.chartSeriesFeed, viewModel.seriesCursor, viewModel::onChartSeries)
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onResume()
+        onPauseOrDispose { }
+    }
+    // Reading the shared pass state here re-runs the rebuild as the pass
+    // publishes symbols - the same observation rhythm as the chart panel.
+    val history = PriceHistoryPass.history.value
+    val series = viewModel.chartSeries
+    LaunchedEffect(series, history) { viewModel.rebuildReturns(series, history) }
+    NetWorthScreen(
+        snapshot = viewModel.snapshot,
+        goalRows = viewModel.goalRows,
+        returns = viewModel.returns?.metrics,
+        returnsFirstDay = viewModel.returns?.firstDay,
+        onTrackedAssetsClick = onTrackedAssetsClick,
+        onSettingsClick = onSettingsClick,
+    )
+}

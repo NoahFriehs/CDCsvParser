@@ -68,15 +68,6 @@ private val CHART_COLOR_RES = listOf(
     R.color.on_surface_variant,
 )
 
-/** Compose Color -> ARGB int for the legacy (non-Compose) chart API. */
-private fun toArgbInt(c: Color): Int {
-    fun channel(v: Float) = (v * 255f + 0.5f).toInt() and 0xFF
-    return (-1 shl 24) or
-        (channel(c.red) shl 16) or
-        (channel(c.green) shl 8) or
-        channel(c.blue)
-}
-
 /**
  * The allocation donut. Empty state is plain text, not the chart library
  * default (as before).

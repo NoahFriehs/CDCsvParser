@@ -37,7 +37,8 @@
         <!-- Single-activity host; the other screens are nav destinations -->
         <activity
             android:name=".MainActivity"
-            android:exported="false">
+            android:exported="false"
+            android:theme="@style/Theme.CDCsvParser.NoActionBar">
             <meta-data
                 android:name="android.app.lib_name"
                 android:value="" />

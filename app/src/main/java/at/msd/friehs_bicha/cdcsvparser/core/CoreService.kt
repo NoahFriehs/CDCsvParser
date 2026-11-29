@@ -2,54 +2,25 @@ package at.msd.friehs_bicha.cdcsvparser.core
 
 import at.msd.friehs_bicha.cdcsvparser.App
 
-import android.widget.Toast
 import at.msd.friehs_bicha.cdcsvparser.R
-import at.msd.friehs_bicha.cdcsvparser.app.AppSettings
-import at.msd.friehs_bicha.cdcsvparser.app.AppStatus
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
-import at.msd.friehs_bicha.cdcsvparser.app.AppTypeIdentifier
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
-import at.msd.friehs_bicha.cdcsvparser.transactions.CCDBTransaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
-import at.msd.friehs_bicha.cdcsvparser.transactions.DBTransaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
-import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionData
-import at.msd.friehs_bicha.cdcsvparser.ui.display.incompleteHistoryNotes
-import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
-import at.msd.friehs_bicha.cdcsvparser.util.FirebaseUtil
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
-import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
-import at.msd.friehs_bicha.cdcsvparser.wallet.CCDBWallet
-import at.msd.friehs_bicha.cdcsvparser.wallet.CDCWallet
-import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
-import at.msd.friehs_bicha.cdcsvparser.wallet.DBWallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
-import at.msd.friehs_bicha.cdcsvparser.wallet.WalletData
-import at.msd.friehs_bicha.cdcsvparser.wallet.WalletXmlSerializer
-import at.msd.friehs_bicha.cdcsvparser.util.CoreCipher
-import at.msd.friehs_bicha.cdcsvparser.util.buildCollectionsMap
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.ktx.firestore
 import com.google.firebase.ktx.Firebase
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeout
 import java.io.File
-import java.io.IOException
-import java.text.SimpleDateFormat
-import java.util.Locale
 import java.util.concurrent.Executors
-import java.util.function.Consumer
 
 /**
  * The two unpriced chart series of the C++ core, posted next to the card
@@ -80,7 +51,7 @@ data class ChartSeries(
  */
 class CoreService private constructor() {
 
-    private val scope = CoroutineScope(SupervisorJob() + coreDispatcher)
+    internal val scope = CoroutineScope(SupervisorJob() + coreDispatcher)
 
     fun dispatchFastStart() {
         scope.launch { handleStartService() }
@@ -105,235 +76,7 @@ class CoreService private constructor() {
         scope.launch { handleSaveDataToFirebase() }
     }
 
-    /**
-     * Saves the data to Firebase
-     */
-    private suspend fun handleSaveDataToFirebase() {
-        user = FirebaseAuth.getInstance().currentUser
-        if (user == null) {
-            FileLog.e(TAG, "User is null")
-            return
-        }
-
-        //wait until walletNames is set (bounded, so we can never spin forever)
-        try {
-            withTimeout(30_000) {
-                while (walletNames.value == null) {
-                    FileLog.v(TAG, "Waiting for walletNames to be set.")
-                    delay(500)
-                }
-            }
-        } catch (e: TimeoutCancellationException) {
-            FileLog.e(TAG, "Timed out waiting for walletNames to be set.")
-            errorCounter.post((errorCounter.value ?: 0) + 1)
-            return
-        }
-
-        saveToFireBase()
-    }
-
-    /**
-     * Loads the data from Firebase
-     */
-    private suspend fun handleLoadFromCloud() {
-        loadFromFirebase()
-        try {
-            withTimeout(90_000) {
-                while (!isRunning) {
-                    FileLog.d(TAG, "Waiting for FB initialization to finish.")
-                    delay(500)
-                }
-            }
-        } catch (e: TimeoutCancellationException) {
-            FileLog.e(TAG, "Timed out waiting for Firebase load to finish.")
-            errorCounter.post((errorCounter.value ?: 0) + 1)
-            return
-        }
-        replaceClearsCombinedState()
-        provideDataToActivity()
-    }
-
-    /**
-     * A plain single import or a cloud restore REPLACES the live model:
-     * the persisted combined-view selection and the duplicate-skip count
-     * of the last combined run no longer describe what is loaded.
-     * Runs on the cpp-core thread (like every model-replacing path).
-     */
-    private fun replaceClearsCombinedState() {
-        lastDuplicateSkips = 0L
-        PreferenceHelper.setCombinedSelection(App.instance, emptyList())
-    }
-
-    /**
-     * Loads the data from Firebase
-     */
-    private fun handleImport(lines: ArrayList<String>?, fileName: String?, mode: Int) {
-        // Large CSVs (e.g. BlockPit exports) are passed by file name (the
-        // file always exists in private app storage) and read here.
-        val pendingFile = fileName
-        FileLog.i(TAG, "Parsing import: ${pendingFile ?: "${lines?.size ?: 0} lines"}, mode $mode")
-        val data = when {
-            fileName != null -> {
-                try {
-                    FileUtil.getFileContent(File(App.instance.filesDir, fileName))
-                } catch (e: IOException) {
-                    FileLog.e(TAG, "Reading $fileName from storage failed: $e")
-                    errorCounter.post((errorCounter.value ?: 0) + 1)
-                    return
-                }
-            }
-
-            lines != null -> lines
-
-            else -> {
-                FileLog.e(TAG, "Initialization with data failed. Data is null.")
-                return
-            }
-        }
-        val appTypeFromSettings = AppType.safeFromOrdinal(mode)
-        val appType = detectAppType(data, appTypeFromSettings)
-        if (appType != appTypeFromSettings) {
-            FileLog.i(TAG, "File content indicates $appType; using it instead of the selected type $appTypeFromSettings.")
-        }
-        if (appType == AppType.BlockPit && !isCoreInitialized) {
-            FileLog.e(TAG, "BlockPit files can only be parsed with the C++ core.")
-            errorCounter.post((errorCounter.value ?: 0) + 1)
-            return
-        }
-        if (appType == AppType.Kraken && !isCoreInitialized) {
-            FileLog.e(TAG, "Kraken files can only be parsed with the C++ core.")
-            errorCounter.post((errorCounter.value ?: 0) + 1)
-            return
-        }
-        // The standard family is core-enforced: the Kotlin island's escape
-        // parse is retired from the live paths, so a standard-family file
-        // without an initialized core is a guarded refusal (the BlockPit /
-        // Kraken twin - no partial parse, no empty model; the localized
-        // parse-screen note rides the error counter).
-        if ((appType == AppType.CdCsvParser || appType == AppType.Default) && !isCoreInitialized) {
-            FileLog.e(TAG, "Standard files can only be parsed with the C++ core.")
-            errorCounter.post((errorCounter.value ?: 0) + 1)
-            return
-        }
-        when (isCoreInitialized) {
-            true -> {
-                val coreMode = CoreModeMapper.toCoreMode(appType)
-                if (coreMode == null) {
-                    FileLog.e(TAG, "AppType $appType is not supported by the C++ core.")
-                    errorCounter.post((errorCounter.value ?: 0) + 1)
-                    return
-                }
-                val dataArray = Array<String>(data.size) { i -> data[i] }
-                if (initWithData(dataArray, data.size, coreMode, logFilePath, PARSE_BUDGET_MS)) {
-                    FileLog.d(TAG, "Initialization with data successful.")
-                    isRunning = true
-                    lastFailedLines = getFailedLines().coerceAtLeast(0)
-                    // Read right after the parse, still on the core thread:
-                    // the cut state is per-thread and must be consumed
-                    // before any other core work (same discipline as the
-                    // failed-line count above).
-                    lastParseBudgetCut = wasLastParseBudgetCut()
-                    lastParseUnprocessedRows = getLastParseUnprocessedRows().coerceAtLeast(0)
-                    if (lastParseBudgetCut) {
-                        FileLog.w(TAG, "C++ core parse cut by the budget: $lastParseUnprocessedRows row(s) unprocessed.")
-                        // Persist the cut for the history list marker: the
-                        // note above only lives on the parse screen, the
-                        // chip must survive leaving it. A file-name import
-                        // has a name to mark; a data-array import (restore)
-                        // has none and stays unmarked.
-                        if (pendingFile != null) {
-                            PreferenceHelper.recordPartialImport(App.instance, setOf(pendingFile))
-                        }
-                    } else if (pendingFile != null) {
-                        // This file completed: a same-name upload that was
-                        // cut before is now whole, so its marker goes with
-                        // the re-import (otherwise the chip would mark a
-                        // complete file as partial).
-                        PreferenceHelper.clearPartialImport(App.instance, setOf(pendingFile))
-                    }
-                    if (lastFailedLines > 0) {
-                        FileLog.w(TAG, "C++ core skipped $lastFailedLines unparsable CSV line(s).")
-                    }
-                } else {
-                    // The C++ side already logged the reason (e.g. "JNI
-                    // initWithData failed: Transactions is empty") to core.log.
-                    FileLog.w(TAG, "Initialization with data failed (${data.size} lines, mode $coreMode, type $appType).")
-                    errorCounter.post(errorCounter.value?.plus(1) ?: 1)
-                    return
-                }
-                checkAndSetModes()
-                // Persist the parsed C++ state for the next fast start
-                // - this runs on the core thread (the host scope is
-                // the cpp-core dispatcher). A failed save only degrades
-                // future fast starts; the parse itself succeeded.
-                if (!save(savePath)) {
-                    FileLog.w(TAG, "Saving the C++ state for fast start failed; the next fast start will fall back to the local model.")
-                }
-                replaceClearsCombinedState()
-            }
-
-            false -> {
-                // The C++ core is the only parse path: without the native
-                // library nothing can be parsed - the guarded refusal. The
-                // standard / BlockPit / Kraken families already refused
-                // above; this arm catches what they do not (card types on a
-                // broken install - never an uncaught throw).
-                FileLog.e(TAG, "The C++ core is unavailable; the import cannot be parsed.")
-                errorCounter.post((errorCounter.value ?: 0) + 1)
-            }
-        }
-
-        provideDataToActivity()
-
-    }
-
-    /**
-     * Resolves the AppType a file's content asks for: a distinctive header
-     * decides, independent of the (possibly stale) app type selected in the
-     * settings. For the shared CDC/Card header the first data line decides
-     * (card rows carry kind 0), so a stale or mismatched selection can no
-     * longer turn a card file into an all-line-failed crypto parse (or
-     * vice versa). Unknown headers: the settings decide.
-     */
-    private fun detectAppType(data: List<String>, appTypeFromSettings: AppType): AppType {
-        val firstLine = data.firstOrNull()
-        val headerType = AppTypeIdentifier.getAppType(firstLine)
-        return when {
-            headerType != null -> headerType
-            // Shared CDC/Card header: the content decides. Card transactions
-            // carry the plain kind 0, crypto rows a known kind label - a
-            // content-based pick works for any selection (stale ones
-            // included) and for card-family types the core cannot parse
-            // (CurveCard).
-            AppTypeIdentifier.isCdCardFamily(firstLine) ->
-                if (AppTypeIdentifier.looksLikeCardData(
-                        data.drop(1).firstOrNull { it.isNotBlank() }
-                    )
-                ) AppType.CroCard else AppType.CdCsvParser
-
-            else -> appTypeFromSettings
-        }
-    }
-
-    /**
-     * Checks which modes are available and sets the variables accordingly (cpp)
-     */
-    /**
-     * Loads the persisted core state (the fast-start leg-1 load, no CSV
-     * re-parse) for a pass with no UI in this process. Checks the save
-     * first: a failed init still installs an empty core, which a later
-     * fast start in the same process would take as initialized.
-     */
-    private fun loadFromSaveForBackground(): Boolean {
-        if (!File(savePath, "state").exists()) return false
-        if (!init(logFilePath, savePath)) return false
-        isRunning = true
-        checkAndSetModes()
-        FileLog.i(TAG, "Core loaded from its save for a background pass.")
-        return true
-    }
-
-    private fun checkAndSetModes() {
+    internal fun checkAndSetModes() {
         when (getModes()) {
             1 -> {
                 hasCryptoTx = true
@@ -349,813 +92,6 @@ class CoreService private constructor() {
                 hasCryptoTx = true
                 hasCardTx = true
             }
-        }
-    }
-
-    /**
-     * Provides the data to the activity
-     *
-     * The C++ core is the only post path: with the native library loaded
-     * the core's state is posted; without it there is no model to post -
-     * the guarded refusal, the same surface as the parse guards.
-     */
-    private fun provideDataToActivity() {
-        if (isCoreInitialized) {
-            provideDataToActivityFromCppCore()
-        } else {
-            FileLog.e(TAG, "The C++ core is unavailable; no model can be posted.")
-            errorCounter.post((errorCounter.value ?: 0) + 1)
-        }
-    }
-    @OptIn(DelicateCoroutinesApi::class)
-    private fun provideDataToActivityFromCppCore() {
-        calculateWalletBalances()
-
-        // Wallets up front (before the card post below): the
-        // incomplete-history note needs them with FINAL balances, and
-        // the feed posts further down reuse this very list
-        // (transactions attach there), so this is the ONLY core round
-        // trip for wallets per post.
-        val wallets = getWalletsAsString()
-        val wallets_ = ArrayList<Wallet>()
-        wallets.forEach {
-            val data = WalletXmlSerializer().deserializeFromXml(it)
-            wallets_.add(Wallet(data))
-        }
-        // Incomplete history: token wallets with a negative FINAL
-        // balance - the partial-export signal (the early rows, e.g. the
-        // first purchase, are missing). The detector excludes the
-        // never-flagged families itself (card / fiat / outside);
-        // empty list = the parse-screen note row stays off, which a
-        // complete export always is for token wallets.
-        val incompleteHistory = incompleteHistoryNotes(wallets_)
-
-        val currencies = getCurrencies().toList()
-        // Price pass, phase 1: a pure cache read - NO network on the
-        // cpp-core thread (a cold 163-symbol cache used to block this
-        // thread 10-70 s). The whole post below then renders in
-        // milliseconds, priced from the cache (stale entries included,
-        // by design); the phase-2 fetch at the end re-posts fresh values.
-        // Read BEFORE the cache: a value landing in between makes the
-        // next resume re-post once more instead of being missed.
-        postedPriceGeneration = priceProvider.priceGeneration()
-        val cachePrices = priceProvider.getPricesFromCache(currencies)
-        val prices = Array<Double>(currencies.size) { i -> cachePrices[currencies[i]] ?: 0.0 }
-        setPrice(prices)
-
-        // Offline valuation note: while the connection flag says offline,
-        // which era the numbers below carry - last cached prices (any age)
-        // and/or the static baseline table. Online or fresh-only: the
-        // helper returns null and the screen shows no note.
-        val offlinePriceNote = priceProvider.offlinePriceNote(currencies)
-
-        // Partial-import note: the per-parse cut state read on this thread
-        // after the import. It survives the price re-posts of the SAME
-        // import and resets with the next one (the core resets it at the
-        // start of every parse), so a completed import posts no note.
-        val parseBudgetNote = if (lastParseBudgetCut) {
-            ParseBudgetNote(
-                unprocessedRows = lastParseUnprocessedRows,
-                budgetSeconds = (PARSE_BUDGET_MS / 1000).toInt(),
-            )
-        } else null
-
-        var totalMoneySpent = getTotalMoneySpent()
-        val totalMoneySpentString =
-            StringHelper.formatAmountToString(totalMoneySpent)
-        // Mixed model (both scopes live at once): the 2x2 money-spent
-        // card disambiguates scope with a chip. The card-scope and the
-        // combined (both-scopes) totals ride the SAME post as the wallet
-        // scope; null in every single-scope model, which is what hides
-        // the chip. Spend is a ledger fact - no price involved, so all
-        // three price states below carry identical scope texts.
-        val cardMoneySpentText: String?
-        val blendedMoneySpentText: String?
-        if (hasCryptoTx && hasCardTx) {
-            val cardSpent = getTotalMoneySpentCard()
-            cardMoneySpentText = StringHelper.formatAmountToString(cardSpent)
-            blendedMoneySpentText =
-                StringHelper.formatAmountToString(totalMoneySpent + cardSpent)
-        } else {
-            cardMoneySpentText = null
-            blendedMoneySpentText = null
-        }
-        // Set in the offline branch below: there the 5 s retry loop owns
-        // the recovery, so the phase-2 fetch must not stack on top of it.
-        var offlinePlaceholder = false
-
-        val parseData = if (hasCryptoTx) {
-            // A symbol is "known" when the cache holds ANY entry for it
-            // (fresh, stale, or a 0.0 "no value" answer); EUR is pinned.
-            // Known prices mean the cards can show real numbers right now
-            // (even a previous provider failure never blanks a cached
-            // model - stale beats "no internet").
-            val allPricesKnown =
-                currencies.all { it == "EUR" || cachePrices.containsKey(it) }
-
-            when {
-                allPricesKnown -> {
-                    val amountOfAsset = getValueOfAssets()
-                    ParseData.standard(
-                        moneySpentText = totalMoneySpentString,
-                        assetsText = StringHelper.formatAmountToString(amountOfAsset),
-                        rewardsText = StringHelper.formatAmountToString(getTotalBonus()),
-                        profitLossText = StringHelper.formatAmountToString(
-                            amountOfAsset - totalMoneySpent
-                        ),
-                        offlinePriceNote = offlinePriceNote,
-                        parseBudgetNote = parseBudgetNote,
-                        incompleteHistory = incompleteHistory,
-                        cardMoneySpent = cardMoneySpentText,
-                        blendedMoneySpent = blendedMoneySpentText,
-                    )
-                }
-
-                AssetValue.getInstance().isRunning -> {
-                    // The provider is healthy but some prices are not
-                    // cached yet: transient placeholder; the phase-2
-                    // fetch re-posts the real values.
-                    FileLog.d(TAG, "Some prices are still loading; posting the placeholder.")
-                    ParseData.standard(
-                        moneySpentText = totalMoneySpentString,
-                        assetsText = "prices loading",
-                        rewardsText = "prices loading",
-                        profitLossText = "prices loading",
-                        offlinePriceNote = offlinePriceNote,
-                        parseBudgetNote = parseBudgetNote,
-                        incompleteHistory = incompleteHistory,
-                        cardMoneySpent = cardMoneySpentText,
-                        blendedMoneySpent = blendedMoneySpentText,
-                    )
-                }
-
-                else -> {
-                    offlinePlaceholder = true
-                    FileLog.e(TAG, "AssetValue is not running")
-                    AssetValue.getInstance().check()
-                    //check periodically if internet is back (on the cpp-core thread,
-                    //because provideDataToActivityFromCppCore touches JNI)
-                    scope.launch {
-                        var checks = 0
-                        while (!AssetValue.getInstance().isRunning) {
-                            checks++
-                            if (checks > 36) { // ~3 minutes: give up and keep the placeholder
-                                FileLog.w(TAG, "Waiting for internet connection gave up.")
-                                return@launch
-                            }
-                            FileLog.d(TAG, "Waiting for internet connection.")
-                            delay(5000)
-                            AssetValue.getInstance().check()
-                        }
-                        provideDataToActivityFromCppCore()
-                    }
-                    ParseData.standard(
-                        moneySpentText = totalMoneySpentString,
-                        assetsText = WalletAssets.NO_INTERNET,
-                        rewardsText = WalletAssets.NO_INTERNET,
-                        profitLossText = WalletAssets.NO_INTERNET,
-                        offlinePriceNote = offlinePriceNote,
-                        parseBudgetNote = parseBudgetNote,
-                        incompleteHistory = incompleteHistory,
-                        cardMoneySpent = cardMoneySpentText,
-                        blendedMoneySpent = blendedMoneySpentText,
-                    )
-                }
-            }
-        } else {
-            // Files without crypto (card/fiat scope): only "money spent"
-            // exists, the attribution footer is hidden (ParseData.card).
-            totalMoneySpent = getTotalMoneySpentCard()
-            ParseData.card(StringHelper.formatAmountToString(totalMoneySpent), parseBudgetNote)
-        }
-        parsedDataFeed.post(parseData)
-
-        // The chart rows ride the SAME post as the cards: the parse
-        // screen observes them instead of a one-shot side query, so a
-        // recreated fragment can never miss data the cards already got.
-        // This function always runs on the cpp-core thread with the core
-        // settled (parse completion, phase-2 price re-post, stale-price
-        // refresh), so the rows are always fresh.
-        val dailyRows: List<String> = getDailySeries()?.toList() ?: emptyList()
-        val walletRows: List<String> = getDailyWalletSeries()?.toList() ?: emptyList()
-        FileLog.i(TAG, "chart series post: ${dailyRows.size} daily, ${walletRows.size} wallet rows")
-        chartSeriesFeed.post(ChartSeries(dailyRows, walletRows))
-
-        //get transactions from core and post them
-        val transactions = getTransactionsAsString()
-        val cardTransactions = getCardTransactionsAsStrings()
-        val transactions_ = ArrayList<Transaction>()
-        val cardTransactions_ = ArrayList<CroCardTransaction>()
-        transactions.forEach {
-            val txData =
-                TransactionData()
-            val dataString = it.replace("\n\t", "")
-            try {
-                txData.fromXml(dataString)
-                transactions_.add(Transaction(txData))
-            } catch (e: Exception) {
-                FileLog.e(TAG, "Exception: $e")
-            }
-        }
-        transactionsFeed.post(transactions_)
-        cardTransactions.forEach {
-            val txData =
-                TransactionData()
-            val dataString = it.replace("\n\t", "")
-            try {
-                txData.fromXml(dataString)
-                cardTransactions_.add(CroCardTransaction(txData))
-            } catch (e: Exception) {
-                FileLog.e(TAG, "Exception: $e")
-            }
-        }
-        cardTransactionsFeed.post(cardTransactions_)
-
-
-        // Standard wallets were fetched at the top of this function
-        // (the note needs them before the card post); only the card
-        // wallets come in here, and the transactions attach to the
-        // SAME wallet objects as before.
-        val cardWallets = getCardWalletsAsStrings()
-        val cardWallets_ = ArrayList<Wallet>()
-        transactions_.forEach { tx ->
-            wallets_.find { it.walletId == tx.walletId }?.transactions?.add(tx)
-        }
-        cardWallets.forEach {
-            val data = WalletXmlSerializer().deserializeFromXml(it)
-            cardWallets_.add(CroCardWallet(data))
-        }
-        cardTransactions_.forEach { tx ->
-            cardWallets_.find { it.walletId == tx.walletId }?.transactions?.add(tx)
-        }
-
-        walletsFeed.post(wallets_)
-        outsideWalletsFeed.post(wallets_.filter { it.isOutsideWallet } as ArrayList<Wallet>)
-        cardWalletsFeed.post(cardWallets_)
-        val allWalets = mutableListOf<Wallet>()
-        allWalets.addAll(wallets_)
-        allWalets.addAll(cardWallets_)
-        allWalletsFeed.post(allWalets.toCollection(ArrayList()))
-
-        val walletNames_ = Array<String?>(wallets_.size + cardWallets_.size) { _ -> null }
-        val indexAll = wallets_.size
-        wallets_.forEachIndexed { index, wallet ->
-            walletNames_[index] = wallet.getTypeString()
-        }
-        cardWallets_.forEachIndexed { index, wallet ->
-            walletNames_[index + indexAll] = wallet.getTypeString()
-        }
-        walletNames.post(walletNames_)
-        val assetMaps_ = ArrayList<AssetEntry>()
-        wallets_.forEach {
-            assetMaps_.add(AssetEntry(it.walletId, getAssetMap(it.walletId)))
-        }
-        cardWallets_.forEach {
-            assetMaps_.add(AssetEntry(it.walletId, getCardAssetMap(it.walletId)))
-        }
-        assetMaps.post(assetMaps_)
-
-        // The fast-start marker: there is a parsed state to start from.
-        // An empty post (e.g. an empty parse result) never sets it.
-        if (transactions_.isNotEmpty() || cardTransactions_.isNotEmpty()) {
-            PreferenceHelper.setIsAppModelSavedLocal(App.instance, true)
-            FileLog.d(TAG, "Fast-start state marked")
-        }
-
-        // Price pass, phase 2: fetch what the cache is missing on the
-        // price-check thread (network never on the cpp-core thread) and
-        // re-run this function for the re-post. A warm pass fetches
-        // nothing (no callback, no re-run); the offline branch keeps its
-        // own 5 s retry loop and skips this.
-        if (hasCryptoTx && !offlinePlaceholder) {
-            priceProvider.fetchPricesBulkAsync(currencies) {
-                coreExecutor.submit { provideDataToActivityFromCppCore() }
-            }
-        }
-    }
-
-    private fun getCardAssetMap(walletId: Int): WalletAssets {
-        // Card buckets are fiat: the C++ path only carries "money
-        // spent"; the other three rows are hidden (null) - the same shape
-        // the old map posted (explicit nulls).
-        return WalletAssets.card(StringHelper.formatAmountToString(getMoneySpentByWID(walletId)))
-    }
-
-    /**
-     * Returns the amounts of the asset in the wallet
-     *
-     * @return the amount of the asset in the wallet
-     */
-    private fun getAssetMap(walletId: Int): WalletAssets {
-        val moneySpent = getMoneySpentByWID(walletId)
-        return WalletAssets.standard(
-            moneySpentText = StringHelper.formatAmountToString(moneySpent),
-            assetsText = StringHelper.formatAmountToString(getValueOfAssetsByWID(walletId)),
-            rewardsText = StringHelper.formatAmountToString(getTotalBonusByWID(walletId)),
-            profitLossText = StringHelper.formatAmountToString(
-                getValueOfAssetsByWID(walletId) - moneySpent
-            ),
-            pricesRunning = AssetValue.getInstance().isRunning,
-        )
-    }
-
-    /**
-     * Initializes the Core
-     */
-    private fun handleStartService() {
-        when (isCoreInitialized) {
-            true -> {
-                if (init(logFilePath, savePath)) {
-                    // Fast start (C++ mode): init() loaded the persisted
-                    // C++ state - the wallet balances and the per-wallet
-                    // transaction lists, but NOT the applied
-                    // per-transaction ledger series, so the daily series
-                    // are still empty here. Post the loaded state from the
-                    // core first (cash-priced from the cache, no series),
-                    // then re-parse the last imported CSV in the background
-                    // and re-post from the C++ core: the daily series and
-                    // the chart appear when the rebuild finishes (a few
-                    // seconds for normal exports). Both posts queue on the
-                    // single cpp-core thread, so the order is guaranteed.
-                    FileLog.d(TAG, "Initialization successful.")
-                    isRunning = true
-                    provideDataToActivity()
-                    val csvFile = latestImportedCsv()
-                    if (csvFile == null) {
-                        FileLog.w(TAG, "Fast start (C++): no imported CSV to rebuild from; showing the loaded values only.")
-                    } else {
-                        rebuildCppStateFrom(csvFile)
-                    }
-                } else {
-                    // No usable saved C++ state (a first fast start before
-                    // any parse save, or a corrupt save): nothing to show -
-                    // re-importing the last CSV rebuilds the state.
-                    FileLog.w(TAG, "No saved C++ state; fast start has no values to show.")
-                    errorCounter.post((errorCounter.value ?: 0) + 1)
-                }
-            }
-
-            false -> {
-                // The C++ core is the only parse and provide path: without
-                // the native library no model can be served.
-                FileLog.e(TAG, "The C++ core is unavailable; fast start needs it.")
-                errorCounter.post((errorCounter.value ?: 0) + 1)
-            }
-        }
-    }
-
-    /**
-     * The newest CSV in private storage (the last uploaded /
-     * imported file - the history dialog lists exactly these). The fast-
-     * start C++ rebuild reparses it, because the persisted C++ state
-     * restores the transaction lists but not the applied
-     * per-transaction ledger series behind the daily chart.
-     */
-    private fun latestImportedCsv(): File? =
-        App.instance.filesDir.listFiles { f -> f.isFile && f.name.endsWith(".csv") }
-            ?.filterNot { it.length() == 0L }
-            ?.maxByOrNull { it.lastModified() }
-
-    /**
-     * Reparses [csvFile] into the C++ core (background rebuild
-     * behind the fast start), persists the resulting state and re-posts
-     * the overview from the C++ core: the daily chart rows only exist
-     * after this re-parse. Any failure keeps the previously posted
-     * leg-1 values (the loaded state) in place - nothing is zeroed.
-     */
-    private fun rebuildCppStateFrom(csvFile: File) {
-        scope.launch {
-            val data = try {
-                FileUtil.getFileContent(csvFile)
-            } catch (e: IOException) {
-                FileLog.e(TAG, "Fast-start rebuild: reading ${csvFile.name} failed: $e")
-                return@launch
-            }
-            // Same header resolution as a single import: a distinctive header
-            // decides; for the shared CDC/card header the first data line
-            // decides (the plain sniffer is deliberately non-decisive for it,
-            // and the saved-model fast start must still re-parse the standard
-            // family, whose summary cards read the core post).
-            val appTypeFromSettings = PreferenceHelper.getSelectedType(App.instance)
-            val appType = detectAppType(data, appTypeFromSettings)
-            if (appType == null) {
-                FileLog.w(TAG, "Fast-start rebuild: header unknown, keeping the posted values.")
-                return@launch
-            }
-            val coreMode = CoreModeMapper.toCoreMode(appType)
-            if (coreMode == null) {
-                FileLog.w(TAG, "Fast-start rebuild: $appType unsupported by the C++ core, keeping the local values.")
-                return@launch
-            }
-            val dataArray = Array<String>(data.size) { i -> data[i] }
-            if (initWithData(dataArray, data.size, coreMode, logFilePath, PARSE_BUDGET_MS)) {
-                // Consume the cut state of THIS re-parse: the fast-start leg
-                // re-derives everything from the CSV, so the note must
-                // describe this parse, not the pre-restart import.
-                lastParseBudgetCut = wasLastParseBudgetCut()
-                lastParseUnprocessedRows = getLastParseUnprocessedRows().coerceAtLeast(0)
-                if (lastParseBudgetCut) {
-                    FileLog.w(TAG, "Fast-start rebuild cut by the budget: $lastParseUnprocessedRows row(s) unprocessed.")
-                }
-                checkAndSetModes()
-                if (!save(savePath)) {
-                    FileLog.w(TAG, "Saving the rebuilt C++ state failed.")
-                }
-                FileLog.d(TAG, "Fast start (C++): background rebuild finished; re-posting from the C++ core.")
-                provideDataToActivity()
-            } else {
-                FileLog.w(TAG, "Fast start (C++): background rebuild failed, keeping the posted leg-1 values.")
-            }
-        }
-    }
-
-    /**
-     * Combined import of a multi-file selection (the union view): file 1
-     * goes through the normal init path (REPLACE, the C++ side), files
-     * 2..N are appended to the live core - the core skips and COUNTS
-     * rows that are exact-tuple duplicates of rows already present (date,
-     * description, amount, currency), so overlapping selections never
-     * double-account. Each file's parse mode is detected from its content
-     * as for a single import, so a mixed card + crypto selection lands in
-     * the right buckets.
-     *
-     * Runs on the cpp-core thread. A file whose type the core cannot
-     * parse (or that yields zero rows) is counted in the error counter
-     * and the remaining files still land; a first-file failure aborts the
-     * whole selection (without an init there is nothing to append). The
-     * failed-line counts are accumulated per file, the duplicate count is
-     * read once at the end (the manager is fresh after the init). On
-     * success the normal post-parse post (prices + feeds) happens
-     * exactly ONCE over the union.
-     *
-     * [fileNames] are file names in [filesDir] (the history entries' stable
-     * names); [settingsMode] is the AppType ordinal the settings currently
-     * carry - the fallback for files without a distinctive header, exactly
-     * as for a single import.
-     */
-    fun parseCombinedSelection(fileNames: List<String>, settingsMode: Int) {
-        if (!isCoreInitialized) {
-            FileLog.w(TAG, "Combined selection needs the C++ core path; refusing ${fileNames.size} file(s).")
-            errorCounter.post(errorCounter.value?.plus(1) ?: 1)
-            return
-        }
-        if (fileNames.size < 2) {
-            FileLog.w(TAG, "Combined selection needs at least 2 files, got ${fileNames.size}.")
-            return
-        }
-        FileLog.i(TAG, "Parsing combined selection: ${fileNames.size} file(s) -> one union model")
-        val appTypeFromSettings = AppType.safeFromOrdinal(settingsMode)
-
-        val contents = ArrayList<List<String>>(fileNames.size)
-        for (name in fileNames) {
-            val data = try {
-                FileUtil.getFileContent(File(App.instance.filesDir, name))
-            } catch (e: IOException) {
-                FileLog.e(TAG, "Combined selection: reading $name from storage failed: $e")
-                errorCounter.post(errorCounter.value?.plus(1) ?: 1)
-                return
-            }
-            contents.add(data)
-        }
-
-        // File 1: the normal init path (REPLACE semantics).
-        val firstMode = CoreModeMapper.toCoreMode(detectAppType(contents[0], appTypeFromSettings))
-        if (firstMode == null) {
-            FileLog.e(TAG, "Combined selection: the first file has no supported core mode.")
-            errorCounter.post(errorCounter.value?.plus(1) ?: 1)
-            return
-        }
-        val firstArray = Array(contents[0].size) { i -> contents[0][i] }
-        if (!initWithData(firstArray, contents[0].size, firstMode, logFilePath, PARSE_BUDGET_MS)) {
-            FileLog.w(TAG, "Combined selection: initialization with the first file failed; aborting.")
-            errorCounter.post(errorCounter.value?.plus(1) ?: 1)
-            return
-        }
-        var totalFailedLines = getFailedLines().coerceAtLeast(0)
-        // Per-file budget units: every entry point gets the full budget, so
-        // more than one file of the selection can be cut - accumulate. The
-        // CUT NAMES feed the history marker: the chip is per file, and a
-        // combined cut can hit any subset of the selection.
-        var cutAny = wasLastParseBudgetCut()
-        var totalUnprocessed =
-            if (cutAny) getLastParseUnprocessedRows().coerceAtLeast(0) else 0
-        val cutFileNames = mutableSetOf<String>()
-        if (cutAny) cutFileNames += fileNames[0]
-        // Every file that actually parsed (replace or append): the ones
-        // of these that were NOT cut are whole in the model now, so any
-        // earlier same-name marker is obsolete after this selection.
-        val parsedFileNames = mutableSetOf(fileNames[0])
-
-        // Files 2..N: the dedup append. The TM carries each file's own
-        // failed-line count after the call, so accumulate per success.
-        var skippedFiles = 0
-        for (i in 1 until fileNames.size) {
-            val data = contents[i]
-            val coreMode = CoreModeMapper.toCoreMode(detectAppType(data, appTypeFromSettings))
-            if (coreMode == null) {
-                FileLog.e(TAG, "Combined selection: ${fileNames[i]} has no supported core mode, skipped.")
-                skippedFiles++
-                continue
-            }
-            val array = Array(data.size) { j -> data[j] }
-            if (appendWithData(array, data.size, coreMode, logFilePath, PARSE_BUDGET_MS)) {
-                totalFailedLines += getFailedLines().coerceAtLeast(0)
-                parsedFileNames += fileNames[i]
-                if (wasLastParseBudgetCut()) {
-                    cutAny = true
-                    totalUnprocessed += getLastParseUnprocessedRows().coerceAtLeast(0)
-                    cutFileNames += fileNames[i]
-                }
-            } else {
-                FileLog.w(TAG, "Combined selection: ${fileNames[i]} added no rows, skipped.")
-                skippedFiles++
-            }
-        }
-
-        val duplicateSkips = getDuplicateSkips()
-        if (totalFailedLines > 0) {
-            FileLog.w(TAG, "Combined selection skipped $totalFailedLines unparsable line(s) altogether.")
-        }
-        FileLog.i(TAG,
-            "Combined selection done: ${fileNames.size} file(s), $skippedFiles skipped, " +
-                "$totalFailedLines failed line(s), $duplicateSkips duplicate row(s) skipped.")
-
-        // The success state, readable by the UI: the skip count for the
-        // one-shot parse-screen note, and the selection for the badge +
-        // the pre-checked re-open after a restart.
-        lastDuplicateSkips = duplicateSkips
-        lastParseBudgetCut = cutAny
-        lastParseUnprocessedRows = totalUnprocessed
-        if (cutAny) {
-            FileLog.w(TAG, "Combined selection cut by the budget: $totalUnprocessed row(s) unprocessed in total.")
-        }
-        PreferenceHelper.setCombinedSelection(App.instance, fileNames)
-        if (cutFileNames.isNotEmpty()) {
-            PreferenceHelper.recordPartialImport(App.instance, cutFileNames)
-        }
-        val completeNames = parsedFileNames - cutFileNames
-        if (completeNames.isNotEmpty()) {
-            PreferenceHelper.clearPartialImport(App.instance, completeNames)
-        }
-
-        isRunning = true
-        checkAndSetModes()
-        if (!save(savePath)) {
-            FileLog.w(TAG, "Saving the combined C++ state for fast start failed; the next fast start will fall back to the local model.")
-        }
-        provideDataToActivity()
-    }
-
-    /**
-     * Loads the data from Firebase.
-     * Runs the (JNI-touching) loadFromMap on the cpp-core thread by
-     * suspending here instead of hopping to the Firestore callback thread.
-     */
-    private suspend fun loadFromFirebase() {
-        val uid = FirebaseAuth.getInstance().currentUser?.uid
-        if (uid == null) {
-            FileLog.e(TAG, "loadFromFirebase: user is null")
-            errorCounter.post((errorCounter.value ?: 0) + 1)
-            return
-        }
-        val db = Firebase.firestore
-
-        val userMapDeferred = CompletableDeferred<HashMap<String, Any>?>()
-        FirebaseUtil.getUserDataFromFirestore(
-            uid,
-            db
-        ) { result ->
-            userMapDeferred.complete(result.getOrNull())
-        }
-
-        // Bounded wait: a missing document / network failure must not
-        // block the core thread forever.
-        val userMap: HashMap<String, Any>? = try {
-            withTimeout(60_000) {
-                userMapDeferred.await()
-            }
-        } catch (e: TimeoutCancellationException) {
-            FileLog.e(TAG, "Timed out waiting for the Firestore user document.")
-            errorCounter.post((errorCounter.value ?: 0) + 1)
-            return
-        }
-        if (userMap == null) {
-            FileLog.e(TAG, "Firebase user document missing or unreadable.")
-            errorCounter.post((errorCounter.value ?: 0) + 1)
-            return
-        }
-        // The SDK byte fields (the cipher payload + salt) cross into the
-        // cipher layer as plain byte arrays.
-        loadFromMap(FirebaseUtil.toPlainByteDoc(userMap))
-        FileLog.i("FirebaseUtil", "User data loaded successfully")
-    }
-
-    /**
-     * Loads the data from the fetched user document (the HashMap).
-     */
-    private suspend fun loadFromMap(userMap: HashMap<String, Any>) {
-        userMap.let {
-            val appSettingsMap = it["appSettings"] as? HashMap<String, Any>
-            if (appSettingsMap == null) {
-                FileLog.e(TAG, "loadFromMap: appSettings missing in user document")
-                errorCounter.post((errorCounter.value ?: 0) + 1)
-                return
-            }
-            val appSettings = AppSettings().fromHashMap(appSettingsMap)
-            // The dbVersion gate runs on the CLEAR settings, before any
-            // decrypt attempt.
-            if (!appSettings.compareVersionsWithDefault()) {
-                FileLog.e(TAG, "Version mismatch")
-                return
-            }
-            // The cipher layer, next to the version gate: a document with
-            // the current cipher version is decrypted on the IO pool
-            // (KDF/GCM must not run on the core thread); a document
-            // WITHOUT cipher metadata is a legacy plaintext document and
-            // reads through exactly as before. Anything unreadable is an
-            // explicit error state - never a partial load.
-            val effective: Map<String, Any> = when (
-                val resolved = withContext(Dispatchers.IO) {
-                    CoreCipher.resolveDocPayload(it) { keyModel, salt, iterations ->
-                        FirebaseUtil.keyForDocMetadata(keyModel, salt, iterations)
-                    }
-                }
-            ) {
-                is CoreCipher.DocPayloadResult.Ready -> resolved.payload
-                is CoreCipher.DocPayloadResult.Unreadable -> {
-                    val text = if (resolved.reason == CoreCipher.UnreadableReason.CIPHER_TOO_NEW) {
-                        App.instance.getString(R.string.cloud_cipher_too_new)
-                    } else {
-                        App.instance.getString(R.string.cloud_cannot_decrypt)
-                    }
-                    FileLog.e(TAG, "loadFromMap: cloud document unreadable: ${resolved.reason}")
-                    Toast.makeText(App.instance, text, Toast.LENGTH_LONG).show()
-                    errorCounter.post((errorCounter.value ?: 0) + 1)
-                    return
-                }
-            }
-            hasCryptoTx = appSettings.hasCryptoTx == "true"
-            hasCardTx = appSettings.hasCardTx == "true"
-            val dbWallets = effective["wallets"] as? ArrayList<HashMap<String, *>>
-            val dbOutsideWallets = effective["outsideWallets"] as? ArrayList<HashMap<String, *>>
-            val dbTransactions = effective["transactions"] as? ArrayList<HashMap<String, *>>
-            val dbCardWallets = effective["cardWallets"] as? ArrayList<HashMap<String, *>>
-            val dbCardTransactions =
-                effective["cardTransactions"] as? ArrayList<HashMap<String, *>>?
-
-            PreferenceHelper.setUseStrictType(
-                App.instance,
-                appSettings.useStrictType
-            )
-
-            if (dbCardWallets.isNullOrEmpty() && dbCardTransactions.isNullOrEmpty()) {
-                hasCardTx = false
-            }
-            if (dbWallets.isNullOrEmpty() && dbOutsideWallets.isNullOrEmpty() && dbTransactions.isNullOrEmpty()) {
-                hasCryptoTx = false
-            }
-
-            if (hasCryptoTx) {
-                when (isCoreInitialized) {
-                    true -> {
-                        val txXMl = mutableListOf<String>()
-                        val walletXml = mutableListOf<String>()
-
-                        dbTransactions?.forEach(Consumer { hashMap: java.util.HashMap<String, *> ->
-                            txXMl.add(
-                                TransactionData.fromTransaction(Transaction.fromDb(hashMap)).toXml()
-                            )
-                        })
-                        dbWallets?.forEach(Consumer { hashMap: java.util.HashMap<String, *> ->
-                            walletXml.add(
-                                WalletXmlSerializer().serializeToXml(
-                                    WalletData.fromWallet(
-                                        CDCWallet.fromDb(hashMap)
-                                    )
-                                )
-                            )
-                        })
-                        dbOutsideWallets?.forEach(Consumer { hashMap: java.util.HashMap<String, *> ->
-                            walletXml.add(
-                                WalletXmlSerializer().serializeToXml(
-                                    WalletData.fromWallet(
-                                        CDCWallet.fromDb(hashMap)
-                                    )
-                                )
-                            )
-                        })
-
-                        val dataArray = Array<String>(txXMl.size) { i -> txXMl[i] }
-                        val walletArray = Array<String>(walletXml.size) { i -> walletXml[i] }
-
-                        init(logFilePath, "")
-                        // The set*Data calls below are pure appenders: clear first, so
-                        // the restore REPLACES the live core state. The order is
-                        // load-bearing: clearAll() throws (DataHolder has no
-                        // TransactionManager yet) when no TM exists, so init() must
-                        // run first - on an initialized core it is a no-op.
-                        clearAll()
-
-                        setTransactionData(dataArray)
-                        setWalletData(walletArray)
-
-                    }
-
-                    false -> {
-                        // The island rehydrate is retired with the standard
-                        // escape switch: without the native library the cloud
-                        // document cannot be applied - the guarded refusal.
-                        FileLog.e(TAG, "Cloud restore needs the C++ core, which is unavailable.")
-                        errorCounter.post((errorCounter.value ?: 0) + 1)
-                        return
-                    }
-                }
-            }
-            if (hasCardTx && hasCryptoTx) {
-                when (isCoreInitialized) {
-                    true -> {
-                        dbCardWallets?.forEach(Consumer { hashMap: java.util.HashMap<String, *> ->
-                            setCardWalletData(
-                                arrayOf(
-                                    WalletXmlSerializer().serializeToXml(
-                                        WalletData.fromWallet(
-                                            CroCardWallet.fromDb(
-                                                hashMap
-                                            )
-                                        )
-                                    )
-                                )
-                            )
-                        })
-                        dbCardTransactions?.forEach(Consumer { hashMap: java.util.HashMap<String, *> ->
-                            setCardTransactionData(
-                                arrayOf(
-                                    TransactionData.fromTransaction(
-                                        CroCardTransaction.fromDb(
-                                            hashMap
-                                        )
-                                    ).toXml()
-                                )
-                            )
-                        })
-                    }
-
-                    // Unreachable: the crypto half above already refused
-                    // the restore when the core is unavailable.
-                    false -> {}
-                }
-            }
-            if (hasCardTx) {
-                when (isCoreInitialized) {
-                    true -> {
-
-                        // "" on purpose: a live Firebase import must start
-                        // from an empty core, never from the fast-start
-                        // save state. clearAll() enforces it - the set*Data
-                        // calls below are pure appenders, and it must come
-                        // AFTER init() (it throws when no TM exists; init on
-                        // an initialized core is a no-op).
-                        init(logFilePath, "")
-                        clearAll()
-
-                        dbCardWallets?.forEach(Consumer { hashMap: java.util.HashMap<String, *> ->
-                            setCardWalletData(
-                                arrayOf(
-                                    WalletXmlSerializer().serializeToXml(
-                                        WalletData.fromWallet(
-                                            CroCardWallet.fromDb(
-                                                hashMap
-                                            )
-                                        )
-                                    )
-                                )
-                            )
-                        })
-                        dbCardTransactions?.forEach(Consumer { hashMap: java.util.HashMap<String, *> ->
-                            setCardTransactionData(
-                                arrayOf(
-                                    TransactionData.fromTransaction(
-                                        CroCardTransaction.fromDb(
-                                            hashMap
-                                        )
-                                    ).toXml()
-                                )
-                            )
-                        })
-                    }
-
-                    false -> {
-                        // The C++ core is the only card path: without it the
-                        // cloud document cannot be applied - the guarded
-                        // refusal (the old island rehydrate is retired).
-                        FileLog.e(TAG, "Cloud restore needs the C++ core, which is unavailable.")
-                        errorCounter.post((errorCounter.value ?: 0) + 1)
-                        return
-                    }
-                }
-            }
-            isInitialized = true
-            isRunning = true
         }
     }
 
@@ -1178,12 +114,12 @@ class CoreService private constructor() {
         setPrice(Array<Double>(currencies.size) { index -> prices[currencies[index]] ?: 0.0 })
     }
 
-    private external fun init(logFilePath: String, savePath: String): Boolean
-    private external fun getFailedLines(): Int
-    private external fun wasLastParseBudgetCut(): Boolean
-    private external fun getLastParseUnprocessedRows(): Int
+    external fun init(logFilePath: String, savePath: String): Boolean
+    external fun getFailedLines(): Int
+    external fun wasLastParseBudgetCut(): Boolean
+    external fun getLastParseUnprocessedRows(): Int
 
-    private external fun initWithData(
+    external fun initWithData(
         data: Array<String>,
         dataSize: Int,
         mode: Int,
@@ -1191,7 +127,7 @@ class CoreService private constructor() {
         parseBudgetMs: Long
     ): Boolean
 
-    private external fun appendWithData(
+    external fun appendWithData(
         data: Array<String>,
         dataSize: Int,
         mode: Int,
@@ -1199,43 +135,43 @@ class CoreService private constructor() {
         parseBudgetMs: Long
     ): Boolean
 
-    private external fun getDuplicateSkips(): Long
+    external fun getDuplicateSkips(): Long
 
-    private external fun save(savePath: String): Boolean
-    private external fun load(savePath: String)
+    external fun save(savePath: String): Boolean
+    external fun load(savePath: String)
 
-    private external fun getModes(): Int
+    external fun getModes(): Int
 
-    private external fun setWalletData(walletData: Array<String>)
-    private external fun setTransactionData(transactionData: Array<String>)
-    private external fun setCardWalletData(cardWalletData: Array<String>)
-    private external fun setCardTransactionData(cardTransactionData: Array<String>)
-    private external fun clearAll()
+    external fun setWalletData(walletData: Array<String>)
+    external fun setTransactionData(transactionData: Array<String>)
+    external fun setCardWalletData(cardWalletData: Array<String>)
+    external fun setCardTransactionData(cardTransactionData: Array<String>)
+    external fun clearAll()
 
-    private external fun calculateWalletBalances()
+    external fun calculateWalletBalances()
 
-    private external fun getCurrencies(): Array<String>
+    external fun getCurrencies(): Array<String>
 
-    private external fun setPrice(prices: Array<Double>)
+    external fun setPrice(prices: Array<Double>)
 
-    private external fun getTotalMoneySpent(): Double
-    private external fun getValueOfAssets(): Double
-    private external fun getTotalBonus(): Double
+    external fun getTotalMoneySpent(): Double
+    external fun getValueOfAssets(): Double
+    external fun getTotalBonus(): Double
 
     /**
      * getTotalValueOfAssetsCard
      */
-    private external fun getTotalMoneySpentCard(): Double
+    external fun getTotalMoneySpentCard(): Double
 
-    private external fun getTransactionsAsString(): Array<String>
-    private external fun getWalletsAsString(): Array<String>
+    external fun getTransactionsAsString(): Array<String>
+    external fun getWalletsAsString(): Array<String>
 
-    private external fun getCardTransactionsAsStrings(): Array<String>
-    private external fun getCardWalletsAsStrings(): Array<String>
+    external fun getCardTransactionsAsStrings(): Array<String>
+    external fun getCardWalletsAsStrings(): Array<String>
 
-    private external fun getValueOfAssetsByWID(walletID: Int): Double
-    private external fun getTotalBonusByWID(walletID: Int): Double
-    private external fun getMoneySpentByWID(walletId: Int): Double
+    external fun getValueOfAssetsByWID(walletID: Int): Double
+    external fun getTotalBonusByWID(walletID: Int): Double
+    external fun getMoneySpentByWID(walletId: Int): Double
 
 
     companion object {
@@ -1246,7 +182,7 @@ class CoreService private constructor() {
         // Hard wall-clock budget for one full parse in the C++ core: comfortably
         // above a real parse (the 2444-line BlockPit export takes well under a
         // second) and far below the 5-minute UI watchdog.
-        private const val PARSE_BUDGET_MS = 120_000L
+        internal const val PARSE_BUDGET_MS = 120_000L
 
         /**
          * Money spent (same accounting as the "Geld ausgegeben" card, EUR inner
@@ -1260,9 +196,9 @@ class CoreService private constructor() {
 
         private external fun getMoneySpentSeries(): Array<String>
 
-        private external fun getDailySeries(): Array<String>
+        external fun getDailySeries(): Array<String>
 
-        private external fun getDailyWalletSeries(): Array<String>
+        external fun getDailyWalletSeries(): Array<String>
 
         /**
          * Money spent bucketed into fixed [windowSeconds] slots from the
@@ -1580,7 +516,7 @@ class CoreService private constructor() {
          * error, no log). The thread is a daemon, so it costs nothing at
          * process exit.
          */
-        private val coreExecutor = Executors.newSingleThreadExecutor {
+        internal val coreExecutor = Executors.newSingleThreadExecutor {
             Thread(it, CORE_THREAD_NAME).apply { isDaemon = true }
         }
         internal val coreDispatcher: CoroutineDispatcher = coreExecutor.asCoroutineDispatcher()
@@ -1623,7 +559,7 @@ class CoreService private constructor() {
         private val instance: CoreService by lazy { CoreService() }
 
         /** The price-cache generation the last core post was priced with. */
-        @Volatile private var postedPriceGeneration = -1L
+        @Volatile internal var postedPriceGeneration = -1L
 
         /**
          * Re-runs the core price pass (re-price + re-post) on a screen
@@ -1755,63 +691,6 @@ class CoreService private constructor() {
             // library there is nothing to save - the guarded refusal.
             FileLog.e(TAG, "Saving to Firebase needs the C++ core, which is unavailable.")
             errorCounter.post((errorCounter.value ?: 0) + 1)
-        }
-
-        /**
-         * Saves the data to Firebase as the canonical ENCRYPTED document:
-         * `appSettings` (incl. `dbVersion`) in the clear so the version
-         * gate can run before any decrypt attempt, plus the
-         * wallet/transaction collections as one AES-256-GCM blob with
-         * the cipher metadata (version / key model / KDF salt). The
-         * mapping + the encryption (incl. the password-model KDF) run on
-         * the IO pool - never on the core thread.
-         */
-        private suspend fun saveToFireBase() {
-            val uid = FirebaseAuth.getInstance().currentUser?.uid
-            if (uid == null) {
-                FileLog.e(TAG, "saveToFireBase: user is null")
-                Toast.makeText(App.instance, R.string.error_saving_data, Toast.LENGTH_SHORT).show()
-                return
-            }
-            val appSettings = AppSettings(
-                uid,
-                PreferenceHelper.getSelectedType(App.instance),
-                PreferenceHelper.getUseStrictType(App.instance)
-            )
-            if (hasCardTx) appSettings.hasCardTx = "true"
-            if (hasCryptoTx) appSettings.hasCryptoTx = "true"
-
-            try {
-                val docFields = withContext(Dispatchers.IO) {
-                    val dbWallets = java.util.ArrayList<DBWallet>()
-                    val dbOutsideWallets = java.util.ArrayList<DBWallet>()
-                    val dbCardWallets = java.util.ArrayList<CCDBWallet>()
-                    val dbTransactions = java.util.ArrayList<DBTransaction>()
-                    val cardTransactions = java.util.ArrayList<CCDBTransaction>()
-                    walletsFeed.value?.forEach { dbWallets.add(DBWallet(it)) }
-                    outsideWalletsFeed.value?.forEach { dbOutsideWallets.add(DBWallet(it)) }
-                    cardWalletsFeed.value?.forEach { dbCardWallets.add(CCDBWallet(it)) }
-                    transactionsFeed.value?.forEach { dbTransactions.add(DBTransaction(it)) }
-                    cardTransactionsFeed.value?.forEach {
-                        cardTransactions.add(CCDBTransaction(it))
-                    }
-                    val collections = buildCollectionsMap(
-                        dbWallets, dbOutsideWallets, dbTransactions, dbCardWallets, cardTransactions
-                    )
-                    FirebaseUtil.buildEncryptedUserDoc(appSettings.toHashMap(), collections)
-                }
-                FirebaseUtil.writeUserDoc(
-                    uid,
-                    Firebase.firestore,
-                    docFields,
-                    App.instance,
-                    App.instance.getString(R.string.data_saved_successfully),
-                    App.instance.getString(R.string.error_saving_data),
-                )
-            } catch (e: Exception) {
-                FileLog.e(TAG, "saveToFireBase: failed to build the encrypted document: ${e.message}")
-                Toast.makeText(App.instance, R.string.error_saving_data, Toast.LENGTH_SHORT).show()
-            }
         }
 
     }
