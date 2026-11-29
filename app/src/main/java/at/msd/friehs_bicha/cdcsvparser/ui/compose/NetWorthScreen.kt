@@ -139,7 +139,8 @@ fun NetWorthScreen(
                         // Shown as a negative (a liability reduces the net
                         // worth); the row label says which side it sits on.
                         label = liabilitiesLabel,
-                        amount = StringHelper.formatAmountToString(-snapshot.liabilitiesEur),
+                        // 0.0 - x, not -x: no liabilities must not render as "-0 €".
+                        amount = StringHelper.formatAmountToString(0.0 - snapshot.liabilitiesEur),
                         onClick = onSettingsClick,
                     )
                     SnapshotRow(

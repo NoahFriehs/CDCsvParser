@@ -266,7 +266,7 @@ private fun AssetDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(labelPlaceholder) },
+        title = { Text(stringResource(R.string.asset_dialog_title)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 AssetLabeledField(

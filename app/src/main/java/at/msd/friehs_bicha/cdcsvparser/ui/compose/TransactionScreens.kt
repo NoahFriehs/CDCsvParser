@@ -410,7 +410,7 @@ fun TransactionDetailScreen(
                 )
                 Text(toAmount, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
             }
-            if (txHash != null) {
+            if (!txHash.isNullOrBlank()) {
                 Text(
                     stringResource(R.string.transaction_hash),
                     style = MaterialTheme.typography.titleMedium,

@@ -135,17 +135,21 @@ fun ParseScreen(
                 enter = Motion.sectionEnter(),
                 exit = Motion.sectionExit(),
             ) {
-                LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    text = stringResource(R.string.parsing_text),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-                Spacer(Modifier.height(8.dp))
+                // AnimatedVisibility stacks like a Box: the Column keeps
+                // the rows (and the spacers) in sequence.
+                Column {
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = stringResource(R.string.parsing_text),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
             }
 
             // The combined-view badge: the one live model is a union of N
@@ -157,17 +161,19 @@ fun ParseScreen(
                 enter = Motion.sectionEnter(),
                 exit = Motion.sectionExit(),
             ) {
-                val combinedCount = combinedFileCount ?: 0
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.combined_view_badge, combinedCount),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(onClick = onCombinedBadgeClick)
-                        .padding(vertical = 4.dp),
-                )
+                Column {
+                    val combinedCount = combinedFileCount ?: 0
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(R.string.combined_view_badge, combinedCount),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onCombinedBadgeClick)
+                            .padding(vertical = 4.dp),
+                    )
+                }
             }
 
             // The money-spent card's scope chips (MIXED model only: both
@@ -374,19 +380,21 @@ fun ParseScreen(
                 enter = Motion.sectionEnter(),
                 exit = Motion.sectionExit(),
             ) {
-                Spacer(Modifier.height(16.dp))
-                ChartPanel(
-                    dailySeries = dailySeries,
-                    walletSeries = walletSeries,
-                    history = history,
-                    intraday = intraday,
-                    historyProgress = historyProgress,
-                    currentPrices = currentPrices,
-                    noInternet = noInternet,
-                    walletScope = chartWalletScope,
-                    onWalletScopeChanged = onChartWalletScopeChanged,
-                    core = core,
-                )
+                Column {
+                    Spacer(Modifier.height(16.dp))
+                    ChartPanel(
+                        dailySeries = dailySeries,
+                        walletSeries = walletSeries,
+                        history = history,
+                        intraday = intraday,
+                        historyProgress = historyProgress,
+                        currentPrices = currentPrices,
+                        noInternet = noInternet,
+                        walletScope = chartWalletScope,
+                        onWalletScopeChanged = onChartWalletScopeChanged,
+                        core = core,
+                    )
+                }
             }
 
             if (attributionVisible) {

@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">CDCsvParser</string>
-    <string name="welcome_message">Willkommen zu CDCsvParser</string>
+    <string name="welcome_message">Willkommen bei CDCsvParser</string>
     <string name="upload_file">Datei einlesen</string>
     <string name="history_text">oder wähle einen Upload aus dem Verlauf:</string>
     <string name="history">Upload Verlauf</string>
-    <string name="assets_value_label">Wert der Assets:</string>
+    <string name="assets_value_label">Wert der Assets</string>
     <string name="money_spent_label">Geld ausgegeben</string>
     <string name="profit_loss">Gewinn/Verlust</string>
     <string name="rewards_earned">Erhaltene Belohnungen</string>
@@ -70,8 +70,8 @@
     <string name="api_keys_help">Optional. Wird nur an die Preis-APIs (CoinGecko / CryptoCompare) gesendet. Leer lassen für den schlüssellosen Standard.</string>
     <string name="cg_key_label">CoinGecko-API-Schlüssel</string>
     <string name="cc_key_label">CryptoCompare-API-Schlüssel</string>
-    <string name="show_key">Schlüssel anzeigen</string>
-    <string name="hide_key">Schlüssel verbergen</string>
+    <string name="show_key">Anzeigen</string>
+    <string name="hide_key">Verbergen</string>
     <string name="clear_key">Leeren</string>
     <string name="delete_price_caches">Preis-Caches löschen</string>
     <string name="delete_price_caches_question">Löscht den heruntergeladenen Preisverlauf und den Symbol-Cache. Der nächste Parse lädt den Verlauf neu; die CSV-Importe bleiben erhalten.</string>
@@ -97,10 +97,10 @@
     <string name="settings_tab_portfolio">Portfolio</string>
     <string name="settings_tab_alerts">Alarme</string>
     <string name="settings_tab_data">Daten &amp; Konto</string>
-    <string name="use_strict_wallet_type">Verwende strikten Wallet-Typ (Nur für Karten)</string>
+    <string name="use_strict_wallet_type">Strikten Wallet-Typ verwenden (nur für Karten)</string>
     <string name="wallet_incomplete_history">Negativ durch unvollständigen Export – die frühesten Transaktionen fehlen</string>
-    <string name="email">E-Mail:</string>
-    <string name="password">Passwort:</string>
+    <string name="email">E-Mail</string>
+    <string name="password">Passwort</string>
     <string name="login">Anmelden</string>
     <string name="signup">Registrieren</string>
     <string name="error_login_failed">Anmeldung fehlgeschlagen</string>
@@ -112,7 +112,7 @@
     <string name="use_app_without_login">App ohne Anmeldung verwenden</string>
     <string name="logout">Abmelden</string>
     <string name="delete_account">Konto löschen</string>
-    <string name="password_forgotten">Passwort vergessen</string>
+    <string name="password_forgotten">Passwort vergessen?</string>
     <string name="error_noEmail">Bitte geben Sie Ihre E-Mail-Adresse ein</string>
     <string name="title_activity_starting">StartingActivity</string>
     <string name="title_activity_transaction">TransactionActivity</string>
@@ -145,15 +145,15 @@
     <string name="permission_needed">Erlaubnis erforderlich</string>
     <string name="permission_needed_text">Erlaubnis erforderlich, um eine Datei in die App zu laden</string>
     <string name="permission_denied">Erlaubnis abgelehnt, wird aber für die Verwendung der App benötigt</string>
-    <string name="filter_coin_list">Filter Liste</string>
-    <string name="sort_by">sortieren nach:</string>
-    <string name="sort_amount">Anzahl €</string>
-    <string name="sort_amount_asset">Anzahl Coins</string>
+    <string name="filter_coin_list">Liste filtern</string>
+    <string name="sort_by">Sortieren nach:</string>
+    <string name="sort_amount">Wert €</string>
+    <string name="sort_amount_asset">Menge (Coins)</string>
     <string name="sort_percent">Prozent</string>
     <string name="sort_transactions">Transaktionen</string>
     <string name="sort_asc">Aufsteigend</string>
     <string name="sort_desc">Absteigend</string>
-    <string name="transaction_s">transaktion(en)</string>
+    <string name="transaction_s">Transaktion(en)</string>
     <string name="amounttransactions_placeholder">amountTransactions</string>
     <string name="in">in</string>
     <string name="percentprofit_placerholder">percentProfit</string>
@@ -280,11 +280,11 @@
     <string name="asset_category_collectible">Sammlung</string>
     <string name="asset_category_commodity">Rohstoff</string>
     <string name="asset_category_other">Sonstiges</string>
-    <string name="networth_title">Vermögen</string>
+    <string name="networth_title">Nettovermögen</string>
     <string name="networth_row_tracked">Erfasste Vermögenswerte</string>
     <string name="networth_row_assets">Vermögenswerte (nicht finanziell)</string>
     <string name="networth_row_liabilities">Schulden</string>
-    <string name="networth_row_net">Vermögen</string>
+    <string name="networth_row_net">Nettovermögen</string>
     <string name="networth_empty">Noch keine Daten - der Kern hat keinen aktuellen Zustand.</string>
     <!-- Vermögen (Rendite-Block: vom Kern berechnete Portfolio-Renditen) -->
     <string name="networth_returns_title">Renditen</string>
@@ -321,7 +321,7 @@
     <string name="goals_cancel">Abbrechen</string>
     <string name="goals_invalid">Bitte prüfen Sie die Eingaben: Zahlen mit mindestens einer Ziffer, Daten als JJJJ-MM-TT.</string>
     <string name="goals_save_failed">Speichern fehlgeschlagen: Der Kern war nicht bereit oder hat den Eintrag verworfen. Es wurde nichts gespeichert.</string>
-    <string name="goal_metric_net_worth">Vermögen</string>
+    <string name="goal_metric_net_worth">Nettovermögen</string>
     <string name="goal_metric_assets">Erfasste Vermögenswerte</string>
     <string name="networth_goals_title">Ziele</string>
     <string name="networth_goal_reached">Erreicht</string>
@@ -373,4 +373,8 @@
     <string name="networth_stocks_unpriced">Positionen noch ohne Preis (als 0 gezählt): %1$d</string>
     <string name="networth_stocks_chart_title">Aktien &amp; ETFs im Zeitverlauf</string>
     <string name="networth_stocks_chart_desc">Liniendiagramm des Werts der Aktien- und ETF-Positionen in Euro, jeder Tag zum Schlusskurs dieses Tages bewertet.</string>
+    <string name="wallet_outside_name">%1$s (extern)</string>
+    <string name="liability_dialog_title">Schuld</string>
+    <string name="asset_dialog_title">Vermögenswert</string>
+    <string name="goal_dialog_title">Finanzielles Ziel</string>
 </resources>

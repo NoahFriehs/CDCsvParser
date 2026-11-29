@@ -204,11 +204,18 @@ fun WalletList(
 @Composable
 private fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
     val context = LocalContext.current
+    // The outside wallet (coins moved out of the app) shares the
+    // currency name with the app wallet: mark it, or two rows read alike.
+    val displayName = if (row.isOutside) {
+        stringResource(R.string.wallet_outside_name, row.name)
+    } else {
+        row.name
+    }
     // One a11y node per row: merge all the sub-labels into a single clean
     // description instead of a stream of fragments.
     val rowA11y = stringResource(
         R.string.a11y_wallet_row,
-        row.name, row.amountText, row.assetValueText,
+        displayName, row.amountText, row.assetValueText,
         row.percentText, row.transactionCount,
     ) + if (row.incompleteHistory) {
         " (" + stringResource(R.string.wallet_incomplete_history) + ")"
@@ -229,7 +236,7 @@ private fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
                     .background(Color.hsv(hue.toFloat(), 0.35f, 0.55f), CircleShape),
             )
             Text(
-                text = row.name,
+                text = displayName,
                 fontWeight = FontWeight.Bold,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(start = 8.dp),

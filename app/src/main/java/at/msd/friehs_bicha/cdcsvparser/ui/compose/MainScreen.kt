@@ -149,19 +149,23 @@ fun MainScreen(
                 enter = Motion.sectionEnter(),
                 exit = Motion.sectionExit(),
             ) {
-                val historyFile = newestHistoryFile.orEmpty()
-                Spacer(Modifier.height(16.dp))
-                Text(
-                    text = stringResource(R.string.history_text),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = onHistoryClick,
-                    modifier = Modifier.fillMaxWidth().a11yTarget(),
-                ) {
-                    Text(historyFile)
+                // AnimatedVisibility lays its children out like a Box: the
+                // Column keeps the caption above the button, not on it.
+                Column {
+                    val historyFile = newestHistoryFile.orEmpty()
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        text = stringResource(R.string.history_text),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = onHistoryClick,
+                        modifier = Modifier.fillMaxWidth().a11yTarget(),
+                    ) {
+                        Text(historyFile)
+                    }
                 }
             }
 
@@ -170,12 +174,14 @@ fun MainScreen(
                 enter = Motion.sectionEnter(),
                 exit = Motion.sectionExit(),
             ) {
-                Spacer(Modifier.height(12.dp))
-                OutlinedButton(
-                    onClick = onLoadFromDbClick,
-                    modifier = Modifier.fillMaxWidth().a11yTarget(),
-                ) {
-                    Text(stringResource(R.string.load_latest_from_database))
+                Column {
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedButton(
+                        onClick = onLoadFromDbClick,
+                        modifier = Modifier.fillMaxWidth().a11yTarget(),
+                    ) {
+                        Text(stringResource(R.string.load_latest_from_database))
+                    }
                 }
             }
 
@@ -208,11 +214,7 @@ private fun DeltaChip(summary: SummaryDelta) {
     // The direction is carried by the arrow + the tint: the amount stays
     // a magnitude (no sign doubling), the percent an absolute value.
     val deltaEur = summary.deltaEur ?: 0.0
-    val amountText = when {
-        down -> StringHelper.formatAmountToString(-deltaEur)
-        up -> StringHelper.formatAmountToString(deltaEur, 2, "€", writePlusIfPositive = true)
-        else -> StringHelper.formatAmountToString(deltaEur)
-    }
+    val amountText = StringHelper.formatAmountToString(kotlin.math.abs(deltaEur))
     // Locale captured once per composition (a per-app locale switch
     // recreates the activity, so the captured value stays truthful).
     val locale = remember { Locale.getDefault() }

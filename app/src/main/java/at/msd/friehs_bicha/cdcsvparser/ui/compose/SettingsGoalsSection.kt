@@ -255,7 +255,7 @@ private fun GoalDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(labelPlaceholder) },
+        title = { Text(stringResource(R.string.goal_dialog_title)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 LabeledField(

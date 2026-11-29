@@ -7,8 +7,10 @@ import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 
+import java.text.DateFormat
 import java.text.DecimalFormat
 import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 /** Row icon family, resolved by the adapter to a drawable + tint. */
@@ -49,13 +51,16 @@ fun transactionIcon(typeName: String?): TransactionIcon {
     }
 }
 
+/** A transaction's timestamp in the device locale ("8 Feb 2024, 18:19" / "08.02.2024, 18:19"). */
+fun formatTransactionDate(date: Date): String =
+    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Locale.getDefault()).format(date)
+
 fun transactionRow(transaction: Transaction): TransactionRow {
-    val dateFormat = SimpleDateFormat("EEE MMM dd HH:mm:ss zzz yyyy", Locale.getDefault())
     val monthFormat = SimpleDateFormat("MMMM yyyy", Locale.getDefault())
     val native = transaction.nativeAmount.toDouble()
     return TransactionRow(
         id = transaction.transactionId,
-        date = transaction.date?.let { dateFormat.format(it) } ?: "",
+        date = transaction.date?.let { formatTransactionDate(it) } ?: "",
         monthKey = transaction.date?.let { monthFormat.format(it) } ?: "",
         description = transaction.description,
         currency = transaction.currencyType,

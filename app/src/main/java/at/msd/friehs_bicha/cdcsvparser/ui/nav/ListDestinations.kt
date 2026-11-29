@@ -22,6 +22,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.TransactionsScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.WalletViewScreen
 import at.msd.friehs_bicha.cdcsvparser.core.WalletAssets
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletSortKey
+import at.msd.friehs_bicha.cdcsvparser.ui.display.formatTransactionDate
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionDetailState
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionDetailViewModel
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionsViewModel
@@ -78,7 +79,7 @@ fun TransactionDetailDestination(transactionId: Int, onGone: () -> Unit) {
     val tx = found.transaction
     TransactionDetailScreen(
         type = tx.getTxTypeString()?.toString().orEmpty(),
-        date = tx.date.toString(),
+        date = tx.date?.let { formatTransactionDate(it) }.orEmpty(),
         description = tx.description,
         amount = StringHelper.formatAmountToString(tx.amount, 6, tx.currencyType),
         toAmount = if (tx.toAmount != null && tx.toCurrency != null &&

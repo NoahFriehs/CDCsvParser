@@ -263,7 +263,7 @@ private fun LiabilityDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(labelPlaceholder) },
+        title = { Text(stringResource(R.string.liability_dialog_title)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 LabeledField(
