@@ -21,7 +21,7 @@ package at.msd.friehs_bicha.cdcsvparser.core
  *    core state in this same step, so the screens converge to the
  *    no-data state instead of holding the pre-wipe model.
  * 2. The derivative stores follow: the core's own save files (fast
- *    start), the legacy Room copy, all stored settings, the
+ *    start), the retired Room database file, all stored settings, the
  *    refetchable price caches and the uploaded CSV history. None of
  *    them is a source of truth any more once step 1 settled.
  * 3. The in-memory price cache is cleared AFTER its on-disk files, so
@@ -41,8 +41,8 @@ object DataWipe {
         CORE_STATE,
         /** The core's persisted save files (the fast-start state). */
         CORE_SAVE_FILES,
-        /** The legacy Room copy (wallets + transactions, card wallets + card transactions). */
-        ROOM,
+        /** The retired Room database file an older install may have left behind. */
+        LEGACY_DB,
         /** All stored app settings (the DataStore store + the in-process cache). */
         DATASTORE,
         /** The on-disk price caches (deep history, symbol map, intraday refinement). */
@@ -57,7 +57,7 @@ object DataWipe {
     val STEPS: List<Step> = listOf(
         Step.CORE_STATE,
         Step.CORE_SAVE_FILES,
-        Step.ROOM,
+        Step.LEGACY_DB,
         Step.DATASTORE,
         Step.PRICE_CACHE_FILES,
         Step.PRICE_CACHE_MEMORY,

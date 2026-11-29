@@ -19,7 +19,7 @@ class DataWipeTest {
         val expected = setOf(
             DataWipe.Step.CORE_STATE,
             DataWipe.Step.CORE_SAVE_FILES,
-            DataWipe.Step.ROOM,
+            DataWipe.Step.LEGACY_DB,
             DataWipe.Step.DATASTORE,
             DataWipe.Step.PRICE_CACHE_FILES,
             DataWipe.Step.PRICE_CACHE_MEMORY,

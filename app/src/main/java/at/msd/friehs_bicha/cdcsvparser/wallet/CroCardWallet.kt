@@ -1,22 +1,16 @@
 package at.msd.friehs_bicha.cdcsvparser.wallet
 
-import androidx.room.Entity
-import androidx.room.Ignore
-import androidx.room.TypeConverters
 import at.msd.friehs_bicha.cdcsvparser.app.BaseApp
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.CurveCardTx
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
-import at.msd.friehs_bicha.cdcsvparser.util.Converter
 import java.io.Serializable
 import java.math.BigDecimal
 
 /**
  * Represents a CroCardWallet object
  */
-@Entity(tableName = "card_wallets")
-@TypeConverters(Converter::class, Converter.BigDecimalConverter::class)
 class CroCardWallet(
     currencyType: String,
     amount: BigDecimal?,
@@ -48,7 +42,7 @@ class CroCardWallet(
         this.isOutsideWallet = outsideWallet
     }
 
-    /** Constructor matching all persisted properties (required by Room). */
+    /** Constructor taking every stored property. */
     constructor(
         walletId: Int,
         currencyType: String,
@@ -67,7 +61,6 @@ class CroCardWallet(
         this.isOutsideWallet = isOutsideWallet
     }
 
-    @Ignore
     lateinit var txApp: BaseApp
 
     init {

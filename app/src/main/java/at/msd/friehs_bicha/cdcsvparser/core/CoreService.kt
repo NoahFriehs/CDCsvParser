@@ -668,12 +668,12 @@ class CoreService : Service() {
         }
         assetMaps.postValue(assetMaps_)
 
-        // Same data the LiveData posts above (explicit: the `.value` of a
-        // postValue is not visible on the core thread yet).
-        saveToRoomsDB(
-            wallets_, transactions_,
-            cardWallets_ as ArrayList<CroCardWallet>, cardTransactions_
-        )
+        // The fast-start marker: there is a parsed state to start from.
+        // An empty post (e.g. an empty parse result) never sets it.
+        if (transactions_.isNotEmpty() || cardTransactions_.isNotEmpty()) {
+            PreferenceHelper.setIsAppModelSavedLocal(App.instance, true)
+            FileLog.d(TAG, "Fast-start state marked")
+        }
 
         // Price pass, phase 2: fetch what the cache is missing on the
         // price-check thread (network never on the cpp-core thread) and
@@ -697,65 +697,6 @@ class CoreService : Service() {
         // spent"; the other three rows are hidden (null) - the same shape
         // the old map posted (explicit nulls).
         return WalletAssets.card(StringHelper.formatAmountToString(getMoneySpentByWID(walletId)))
-    }
-
-    /**
-     * Persists the just-posted model data to Room.
-     *
-     * The collections are passed explicitly (the same ones the caller
-     * [postValue]'d): reading the LiveData `.value` back on the core thread
-     * would race the main-thread delivery of `postValue` and could observe
-     * a null/stale state - that is what made the empty-state guard
-     * below misfire and skipped real saves).
-     */
-    private fun saveToRoomsDB(
-        wallets: List<Wallet>?,
-        transactions: List<Transaction>?,
-        cardWallets: List<CroCardWallet>?,
-        cardTransactions: List<CroCardTransaction>?,
-    ) {
-        // A constraint conflict here must never kill the app: the in-memory
-        // (C++ core + LiveData) state stays the source of truth and the next
-        // parse retries the save.
-        // Never wipe a stored model with an empty re-import. An empty
-        // state here (e.g. an empty parse result) carries no transactions,
-        // and the delete-before-insert would destroy the previously parsed
-        // rows (the fast-start local fallback reads exactly from Room), so
-        // the old model is kept.
-        if ((transactions ?: emptyList()).isEmpty() && (cardTransactions ?: emptyList()).isEmpty()) {
-            FileLog.w(TAG, "saveToRoomsDB: no transactions in the current state; keeping the stored model.")
-            return
-        }
-        try {
-            val walletDao = App.instance.db.walletDao()
-            val txDao = App.instance.db.transactionDao()
-            val cardWalletDao = App.instance.db.cardWalletDao()
-            val cardTransactionDao = App.instance.db.cardTransactionDao()
-
-            // Delete before re-insert (children first, FK constraint): rows
-            // whose ids were never re-imported must not survive as stale data.
-            txDao.deleteAll()
-            walletDao.deleteAll()
-            cardTransactionDao.deleteAll()
-            cardWalletDao.deleteAll()
-
-            wallets?.let {
-                walletDao.insertAll(it)
-            }
-            transactions?.let {
-                txDao.insertAll(it)
-            }
-            cardWallets?.let {
-                cardWalletDao.insertAll(it)
-            }
-            cardTransactions?.let {
-                cardTransactionDao.insertAll(it)
-            }
-            PreferenceHelper.setIsAppModelSavedLocal(App.instance, true)
-            FileLog.d(TAG, "Data saved to RoomsDB")
-        } catch (e: Exception) {
-            FileLog.e(TAG, "Failed to save data to Room DB: $e")
-        }
     }
 
     /**
@@ -814,9 +755,7 @@ class CoreService : Service() {
 
             false -> {
                 // The C++ core is the only parse and provide path: without
-                // the native library no model can be served (a saved Room
-                // model is legacy persistence - re-importing the CSV
-                // rebuilds it through the core).
+                // the native library no model can be served.
                 FileLog.e(TAG, "The C++ core is unavailable; fast start needs it.")
                 errorCounter.postValue((errorCounter.value ?: 0) + 1)
             }
@@ -1647,16 +1586,8 @@ class CoreService : Service() {
                             }
                         }
 
-                    DataWipe.Step.ROOM ->
-                        withContext(Dispatchers.IO) {
-                            // The same children-first order as the Room
-                            // save (the FK constraints).
-                            val db = App.instance.db
-                            db.transactionDao().deleteAll()
-                            db.walletDao().deleteAll()
-                            db.cardTransactionDao().deleteAll()
-                            db.cardWalletDao().deleteAll()
-                        }
+                    DataWipe.Step.LEGACY_DB ->
+                        withContext(Dispatchers.IO) { App.deleteLegacyDatabase(App.instance) }
 
                     DataWipe.Step.DATASTORE -> PreferenceHelper.clearAllStored(App.instance)
 

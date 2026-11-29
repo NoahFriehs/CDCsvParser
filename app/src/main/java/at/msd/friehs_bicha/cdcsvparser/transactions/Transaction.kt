@@ -1,10 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.transactions
 
-import androidx.room.Entity
-import androidx.room.ForeignKey
-import androidx.room.Ignore
-import androidx.room.PrimaryKey
-import androidx.room.TypeConverters
 import at.msd.friehs_bicha.cdcsvparser.util.Converter
 import at.msd.friehs_bicha.cdcsvparser.util.CurrencyType
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
@@ -17,18 +12,8 @@ import java.util.Date
 /**
  * Represents a Transaction object
  */
-@Entity(tableName = "transactions",
-    foreignKeys = [ForeignKey(
-        entity = Wallet::class,
-        parentColumns = ["walletId"],
-        childColumns = ["walletId"],
-        onDelete = ForeignKey.CASCADE
-    )]
-)
-@TypeConverters(Converter::class, Converter.BigDecimalConverter::class)
 open class Transaction : Serializable {
 
-    @PrimaryKey
     var transactionId: Int
 
     var description: String
@@ -82,7 +67,6 @@ open class Transaction : Serializable {
         transactionId = ++uidCounter
     }
 
-    @Ignore
     constructor(
         transactionId: Int,
         date: Date?,
@@ -167,7 +151,7 @@ open class Transaction : Serializable {
         this.isOutsideTransaction = outsideTransaction
     }
 
-    /** Constructor matching all persisted properties (required by Room). */
+    /** Constructor taking every stored property. */
     constructor(
         transactionId: Int,
         description: String,

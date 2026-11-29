@@ -33,8 +33,8 @@ internal class PersistenceRestartSetupTest : PersistenceRestartSupport(wipesAtSt
     }
 
     /**
-     * Leg 1 setup: an imported fixture (the guarded Room save + the C++
-     * state save both run during the parse) and the two fast-start
+     * Leg 1 setup: an imported fixture (the C++ state save and the
+     * fast-start marker both happen during the parse) and the two fast-start
      * toggles flipped through the settings screen, so the settings
      * store is written by the app process itself - the only writer the
      * restarted process will read.
@@ -44,12 +44,12 @@ internal class PersistenceRestartSetupTest : PersistenceRestartSupport(wipesAtSt
         ensureOnMain()
         importFixture()
 
-        // The guarded save runs right after the first posted overview:
-        // wait on its own log marker instead of assuming it happened.
-        val saveLines = waitForLogMarker(appLog, appLogAtLaunch, ROOM_SAVE_MARKER)
+        // The marker is set right after the first posted overview:
+        // wait on its own log line instead of assuming it happened.
+        val saveLines = waitForLogMarker(appLog, appLogAtLaunch, FAST_START_MARKER)
         assertTrue(
-            "guarded Room save never logged; app log tail: ${saveLines.takeLast(15)}",
-            saveLines.any { it.contains(ROOM_SAVE_MARKER) },
+            "fast-start marker never logged; app log tail: ${saveLines.takeLast(15)}",
+            saveLines.any { it.contains(FAST_START_MARKER) },
         )
 
         openSettings()

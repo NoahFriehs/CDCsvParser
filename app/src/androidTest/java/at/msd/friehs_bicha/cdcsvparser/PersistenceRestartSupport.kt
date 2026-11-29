@@ -343,8 +343,8 @@ internal abstract class PersistenceRestartSupport(private val wipesAtStart: Bool
                 "20.03.2026 11:00:00;$WALLET_NAME;Deposit;;;ETH;0.1;;;" +
                 "persist deposit;persist-2;Manual;CITest\n"
 
-        /** Guarded Room save marker (Kotlin app log). */
-        const val ROOM_SAVE_MARKER = "Data saved to RoomsDB"
+        /** Fast-start marker set after a non-empty post (Kotlin app log). */
+        const val FAST_START_MARKER = "Fast-start state marked"
         /** C++ fast start found + loaded the persisted state blob (core log). */
         const val CORE_STATE_LOAD_MARKER = "Saved data found, loading..."
         /** The fast start found NOTHING to load (the failure shape; Kotlin app log). */

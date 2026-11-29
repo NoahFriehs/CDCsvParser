@@ -1,10 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.transactions
 
-import androidx.room.Entity
-import androidx.room.ForeignKey
-import androidx.room.Ignore
-import androidx.room.TypeConverters
-import at.msd.friehs_bicha.cdcsvparser.util.Converter
 import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
 import com.google.firebase.Timestamp
 import java.io.Serializable
@@ -16,15 +11,6 @@ import java.util.Date
  * Cro card transaction
  *
  */
-@Entity(tableName = "card_transactions",
-    foreignKeys = [ForeignKey(
-        entity = CroCardWallet::class,
-        parentColumns = ["walletId"],
-        childColumns = ["walletId"],
-        onDelete = ForeignKey.CASCADE
-    )]
-)
-@TypeConverters(Converter::class, Converter.BigDecimalConverter::class)
 open class CroCardTransaction(
     date: String?,
     description: String,
@@ -84,7 +70,6 @@ open class CroCardTransaction(
         this.transactionTypeString = transactionType ?: ""
     }
 
-    @Ignore
     //constructor for all members:
     constructor(
         transactionId: Int,
@@ -125,7 +110,7 @@ open class CroCardTransaction(
         this.transactionTypeString = transactionType.toString()
     }
 
-    /** Constructor matching all persisted properties (required by Room). */
+    /** Constructor taking every stored property. */
     constructor(
         transactionId: Int,
         description: String,

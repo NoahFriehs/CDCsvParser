@@ -1,7 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.util
 
 import android.annotation.SuppressLint
-import androidx.room.TypeConverter
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionType
 import java.math.BigDecimal
@@ -93,31 +92,6 @@ object Converter {
         }
     }
 
-
-    class BigDecimalConverter {
-        @TypeConverter
-        fun fromBigDecimal(value: BigDecimal?): String? {
-            return value?.toString()
-        }
-
-        @TypeConverter
-        fun toBigDecimal(value: String?): BigDecimal? {
-            return value?.let { BigDecimal(it) }
-        }
-    }
-
-
-    @JvmStatic
-    @TypeConverter
-    fun fromTimestamp(value: Long?): Date? {
-        return if (value == null) null else Date(value)
-    }
-
-    @JvmStatic
-    @TypeConverter
-    fun dateToTimestamp(date: Date?): Long? {
-        return date?.time
-    }
 
     fun amountConverter(s: String): BigDecimal? {
         return try {

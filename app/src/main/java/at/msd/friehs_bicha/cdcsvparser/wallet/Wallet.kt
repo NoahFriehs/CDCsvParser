@@ -1,25 +1,16 @@
 package at.msd.friehs_bicha.cdcsvparser.wallet
 
-import androidx.room.Entity
-import androidx.room.Ignore
-import androidx.room.PrimaryKey
-import androidx.room.TypeConverters
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
-import at.msd.friehs_bicha.cdcsvparser.util.Converter
 import java.io.Serializable
 import java.math.BigDecimal
 
 /**
  * Represents a basic Wallet
  */
-@Entity(tableName = "wallets")
-@TypeConverters(Converter::class, Converter.BigDecimalConverter::class)
 open class Wallet : Serializable {
 
-    @PrimaryKey
     var walletId: Int
 
-    @Ignore
     var transactions: MutableList<Transaction?> = mutableListOf()
 
     var currencyType: String
@@ -32,7 +23,6 @@ open class Wallet : Serializable {
 
     var isOutsideWallet = false
 
-    @Ignore
     constructor(currencyType: String, amount: BigDecimal?, nativeAmount: BigDecimal?) {
         this.currencyType = currencyType
         this.amount = this.amount.add(amount)
@@ -42,7 +32,6 @@ open class Wallet : Serializable {
         walletId = ++uidCounter
     }
 
-    @Ignore
     constructor(
         currencyType: String,
         amount: BigDecimal,
@@ -57,7 +46,6 @@ open class Wallet : Serializable {
         walletId = ++uidCounter
     }
 
-    @Ignore
     constructor(
         currencyType: String,
         amount: BigDecimal,
@@ -93,7 +81,6 @@ open class Wallet : Serializable {
         }
     }
 
-    @Ignore
     constructor(
         walletId: Int,
         currencyType: String,
@@ -108,7 +95,7 @@ open class Wallet : Serializable {
         this.moneySpent = moneySpent
     }
 
-    /** Constructor matching all persisted properties (required by Room). */
+    /** Constructor taking every stored property. */
     constructor(
         walletId: Int,
         currencyType: String,

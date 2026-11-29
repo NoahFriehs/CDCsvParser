@@ -1,8 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser
 
 import android.app.Application
+import android.content.Context
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
-import at.msd.friehs_bicha.cdcsvparser.db.AppDatabase
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.CloudMigration
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
@@ -16,16 +16,12 @@ import kotlinx.coroutines.launch
 
 /**
  * Application entry point: boots the crash hook, then the app
- * instances (logging + Room DB + the core library probe: this class is
+ * instances (logging + the core library probe: this class is
  * their single owner — the old `InstanceVars` holder is gone),
  * the [PreferenceHelper] (DataStore) cache and the periodic
  * price-refresh [PriceRefreshWorker] before any activity runs.
  */
 class App : Application() {
-
-    /** The Room database (owned here; single source for all DAO access). */
-    lateinit var db: AppDatabase
-        private set
 
     /** Fire-and-forget cloud maintenance (never core-touching). */
     private val cloudScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -42,11 +38,12 @@ class App : Application() {
         // silent no-op on a signed-out start and retries on the next
         // launch until the document was seen or is handled.
         cloudScope.launch { CloudMigration.runFirstLaunchMigration() }
+        cloudScope.launch { deleteLegacyDatabase(this@App) }
     }
 
     /**
      * The app-wide instances, in the old `InstanceVars.init` order
-     * (logging, DB, core-library probe). Runs in `onCreate`, i.e. before
+     * (logging, core-library probe). Runs in `onCreate`, i.e. before
      * the first activity — strictly earlier than the old
      * activity-driven init, which is what every consumer already
      * assumed.
@@ -54,11 +51,6 @@ class App : Application() {
     private fun initAppInstances() {
         instance = this
         FileLog.init()
-        val db = AppDatabase.getInstance(applicationContext)
-        if (db == null) {
-            throw Exception("Database not initialized")
-        }
-        this.db = db
         CoreService.isInitialized // init core service companion to check for .so
     }
 
@@ -93,5 +85,15 @@ class App : Application() {
         /** The process-wide application instance (the `App.instance` context). */
         lateinit var instance: App
             private set
+
+        /** File name of the retired Room database (never read since the core became the only model). */
+        private const val LEGACY_DB_NAME = "my-database-name"
+
+        /**
+         * Removes the retired Room database, if an older install left it
+         * behind: it is an unencrypted copy of the parsed financial data
+         * that nothing reads any more. Idempotent (a missing file is a no-op).
+         */
+        fun deleteLegacyDatabase(context: Context): Boolean = context.deleteDatabase(LEGACY_DB_NAME)
     }
 }
