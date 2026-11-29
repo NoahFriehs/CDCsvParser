@@ -42,7 +42,9 @@ import at.msd.friehs_bicha.cdcsvparser.util.Benchmarker
 import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.text.SimpleDateFormat
@@ -75,18 +77,33 @@ class MainViewModel(private val core: CoreSource = Core) : ViewModel() {
 
     val seriesCursor = CoreFeed.Cursor()
 
+    /** The sheet's stock holdings, read together with [sheetLines]. */
+    private var stockHoldings: List<StockHoldingLine> = emptyList()
+
     init {
-        sheetLines = CoreService.netWorthSnapshot()
+        refreshSheetLines()
     }
 
+    /**
+     * Re-reads the snapshot lines + the holdings. The reads join the
+     * cpp-core thread, which an import keeps busy for seconds: never on
+     * the main thread.
+     */
     fun refreshSheetLines() {
-        sheetLines = CoreService.netWorthSnapshot()
+        viewModelScope.launch {
+            val (lines, holdings) = withContext(Dispatchers.IO) {
+                CoreService.netWorthSnapshot() to
+                    CoreService.sheetLines(StockHoldingLine.KIND).mapNotNull { StockHoldingLine.parse(it) }
+            }
+            stockHoldings = holdings
+            sheetLines = lines
+        }
     }
 
     /** Every core post (fast-start readiness, a new import, a price pass) re-reads the snapshot lines. */
     fun onChartSeries(series: ChartSeries) {
         chartSeries = series
-        sheetLines = CoreService.netWorthSnapshot()
+        refreshSheetLines()
         attachSummaryHistoryPass(series)
     }
 
@@ -132,7 +149,7 @@ class MainViewModel(private val core: CoreSource = Core) : ViewModel() {
             today = LocalDate.now(),
             basis = basis,
             sheetLines = sheetLines,
-            stockHoldings = CoreService.sheetLines(StockHoldingLine.KIND).mapNotNull { StockHoldingLine.parse(it) },
+            stockHoldings = stockHoldings,
             stockHistory = StockPriceStore.history(),
             stockPrices = StockPriceStore.currentPrices(),
         )

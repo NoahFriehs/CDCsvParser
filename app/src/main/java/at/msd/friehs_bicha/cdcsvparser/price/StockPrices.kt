@@ -120,13 +120,24 @@ object StockPriceStore {
 
     private val json = Json { ignoreUnknownKeys = true }
     private val lock = Any()
+    /** Serializes whole passes (the worker and a resume can overlap): no lost merge. */
+    private val passLock = Any()
     private var model: FileModel? = null
     @Volatile private var cooldownUntilMs = 0L
 
     private val _version = MutableStateFlow(0L)
 
-    /** Bumped whenever a price or the history changed (screens re-read on it). */
+    /**
+     * Bumped when new prices are ready to read - after [refreshSync] the
+     * caller pushes them into the core first, then calls [publish], so a
+     * screen that re-reads on the bump sees the core already priced.
+     */
     val version: StateFlow<Long> = _version
+
+    /** Tells the observers that new prices are in place (see [version]). */
+    fun publish() {
+        _version.value++
+    }
 
     private val file: File
         get() = File(App.instance.filesDir, "stock_prices.json")
@@ -155,9 +166,14 @@ object StockPriceStore {
 
     /**
      * Refreshes the quotes of [symbols] that are older than the TTL.
-     * Blocking network. Returns true when anything changed.
+     * Blocking network. Returns true when anything changed (the caller
+     * then pushes and [publish]es).
      */
-    fun refreshSync(symbols: Collection<String>): Boolean {
+    fun refreshSync(symbols: Collection<String>): Boolean = synchronized(passLock) {
+        refreshLocked(symbols)
+    }
+
+    private fun refreshLocked(symbols: Collection<String>): Boolean {
         if (symbols.isEmpty()) return false
         if (System.currentTimeMillis() < cooldownUntilMs) {
             FileLog.d(TAG, "Stock price pass skipped (cooldown after a throttle/network failure).")
@@ -167,6 +183,8 @@ object StockPriceStore {
         var current = loaded()
         var changed = false
         for (symbol in symbols.distinct()) {
+            // A throttle or network failure mid-pass ends the pass.
+            if (System.currentTimeMillis() < cooldownUntilMs) break
             val old = current.stocks[symbol]
             if (old != null && nowSec - old.fetchedAtSec < TTL_SECONDS) continue
             val chart = fetch(symbol, period1(old, nowSec), nowSec) ?: continue
@@ -191,7 +209,6 @@ object StockPriceStore {
             current = current.copy(stocks = current.stocks + (symbol to entry))
             changed = true
             FileLog.d(TAG, "$symbol: ${chart.currency} ${chart.price} -> ${entry.currentEur} EUR, ${entry.daily.size} days")
-            if (System.currentTimeMillis() < cooldownUntilMs) break
         }
         if (changed) {
             synchronized(lock) {
@@ -199,7 +216,6 @@ object StockPriceStore {
                 runCatching { file.writeText(json.encodeToString(FileModel.serializer(), current)) }
                     .onFailure { FileLog.e(TAG, "Writing the stock price cache failed: $it") }
             }
-            _version.value++
         }
         return changed
     }

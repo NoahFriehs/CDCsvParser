@@ -31,7 +31,9 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.ChartPoint
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.NetWorthScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Net-worth screen state. The figures come from the core's snapshot
@@ -77,19 +79,29 @@ class NetWorthViewModel(private val core: CoreSource = Core) : ViewModel() {
         core.refreshPricesIfStale()
     }
 
-    /** The snapshot lines off the core (cpp-core thread), parsed thin; goals joined with the GP lines. */
+    /**
+     * The snapshot lines off the core, parsed thin; goals joined with the
+     * GP lines; the stocks chart. The reads join the cpp-core thread
+     * (busy for seconds during an import): IO, never the main thread.
+     */
     fun refreshSnapshot() {
-        val lines = CoreService.netWorthSnapshot()
-        snapshot = lines.firstOrNull()?.let { NetWorthSnapshot.parse(it) }
-        val goals = CoreService.sheetLines(GoalLine.KIND).mapNotNull { GoalLine.parse(it) }
-        val progress = lines.mapNotNull { GoalProgress.parse(it) }
-        goalRows = GoalProgressRow.from(goals, progress)
-        stockPoints = StockValueSeries.build(
-            holdings = CoreService.sheetLines(StockHoldingLine.KIND).mapNotNull { StockHoldingLine.parse(it) },
-            history = StockPriceStore.history(),
-            livePrices = StockPriceStore.currentPrices(),
-            today = LocalDate.now(),
-        )
+        viewModelScope.launch {
+            val lines = withContext(Dispatchers.IO) { CoreService.netWorthSnapshot() }
+            val goals = withContext(Dispatchers.IO) {
+                CoreService.sheetLines(GoalLine.KIND).mapNotNull { GoalLine.parse(it) }
+            }
+            val points = withContext(Dispatchers.IO) {
+                StockValueSeries.build(
+                    holdings = CoreService.sheetLines(StockHoldingLine.KIND).mapNotNull { StockHoldingLine.parse(it) },
+                    history = StockPriceStore.history(),
+                    livePrices = StockPriceStore.currentPrices(),
+                    today = LocalDate.now(),
+                )
+            }
+            snapshot = lines.firstOrNull()?.let { NetWorthSnapshot.parse(it) }
+            goalRows = GoalProgressRow.from(goals, lines.mapNotNull { GoalProgress.parse(it) })
+            stockPoints = points
+        }
     }
 
     /**
@@ -110,7 +122,7 @@ class NetWorthViewModel(private val core: CoreSource = Core) : ViewModel() {
      * per-wallet series with the pass's published cache (no network), the
      * core computes the metric lines on the cpp-core thread.
      */
-    fun rebuildReturns(series: ChartSeries?, history: Map<String, at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider.DailyPrices>) {
+    suspend fun rebuildReturns(series: ChartSeries?, history: Map<String, at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider.DailyPrices>) {
         if (series == null) {
             returns = null
             return
@@ -137,7 +149,7 @@ class NetWorthViewModel(private val core: CoreSource = Core) : ViewModel() {
         }
         returns = firstDay?.let {
             lines.takeIf { l -> l.isNotEmpty() }
-                ?.let { CoreService.returnMetrics(it) }
+                ?.let { withContext(Dispatchers.IO) { CoreService.returnMetrics(it) } }
                 ?.let { ReturnsMetrics.fromLines(it) }
                 ?.let { ReturnsState(it, firstDay) }
         }

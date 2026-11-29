@@ -300,10 +300,15 @@ class ComposeUiTest {
         // Exactly the two rows of the test file (purchase + deposit) - a
         // pure CSV assertion, no price involved. The wallet name is CSV
         // content, hence a literal, not an app string resource. Wait for
-        // the first row: the list composes after the navigation.
-        waitText("UI Test Wallet")
-        val rows = device.findObjects(By.text("UI Test Wallet"))
-        assertEquals(2, rows.size)
+        // until both rows are in the a11y tree: the list (and its merged
+        // row nodes) can reach the tree later than the chips above it.
+        val deadline = System.currentTimeMillis() + 30_000
+        var rows = device.findObjects(By.text("UI Test Wallet"))
+        while (rows.size < 2 && System.currentTimeMillis() < deadline) {
+            sleep(500)
+            rows = device.findObjects(By.text("UI Test Wallet"))
+        }
+        assertEquals("rows - screen had: ${visibleTexts()}", 2, rows.size)
     }
 
     @Test

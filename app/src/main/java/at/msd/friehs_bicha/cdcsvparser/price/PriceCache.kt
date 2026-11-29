@@ -47,7 +47,8 @@ class PriceCache : Serializable {
     }
 
     fun testCache(symbol: String): Boolean {
-        return cache.containsKey(symbol) && !cache[symbol]!!.isOlderThanFiveMinutes
+        // One read: checkCache may remove the entry between two lookups.
+        return cache[symbol]?.let { !it.isOlderThanFiveMinutes } ?: false
     }
 
     /** Drops every entry (the Settings "delete cache" feature). */

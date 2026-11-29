@@ -14,13 +14,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import at.msd.friehs_bicha.cdcsvparser.core.Core
+import at.msd.friehs_bicha.cdcsvparser.core.WalletAssets
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.AboutScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.AssetsFilterScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TransactionDetailScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TransactionsScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.WalletViewScreen
-import at.msd.friehs_bicha.cdcsvparser.core.WalletAssets
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletSortKey
 import at.msd.friehs_bicha.cdcsvparser.ui.display.formatTransactionDate
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionDetailState
@@ -28,7 +28,9 @@ import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionDetailViewModel
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionsViewModel
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.WalletsViewModel
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.withContext
 import java.math.BigDecimal
 
 private const val EMAIL_ADDRESS = "cdcsvparser@gmail.com"
@@ -143,7 +145,8 @@ fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> U
     LaunchedEffect(selected?.walletId, wallets) {
         val id = selected?.walletId ?: return@LaunchedEffect
         selectedFlow.value = id
-        assets = Core.onCoreThread { Core.getAssetMap(id) }
+        // The read joins the cpp-core thread (busy during an import): off the main thread.
+        assets = withContext(Dispatchers.IO) { Core.onCoreThread { Core.getAssetMap(id) } }
         FileLog.d("AssetsFilter", "showing aggregates for wallet $id (${selected.name})")
     }
     AssetsFilterScreen(

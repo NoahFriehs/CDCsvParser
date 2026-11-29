@@ -335,6 +335,8 @@ class CoreService private constructor() {
             if (symbols.isEmpty()) return false
             val changed = StockPriceStore.refreshSync(symbols)
             pushStockPrices(StockPriceStore.currentPrices())
+            // After the push: a screen re-reading on the bump sees the new value.
+            if (changed) StockPriceStore.publish()
             return changed
         }
 
