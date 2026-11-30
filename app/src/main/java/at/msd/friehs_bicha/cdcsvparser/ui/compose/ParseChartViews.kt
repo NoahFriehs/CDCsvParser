@@ -11,7 +11,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import android.graphics.drawable.GradientDrawable
 import com.github.mikephil.charting.charts.LineChart
+import com.github.mikephil.charting.components.XAxis
 import com.github.mikephil.charting.data.Entry
 import com.github.mikephil.charting.data.LineData
 import com.github.mikephil.charting.data.LineDataSet
@@ -19,6 +21,7 @@ import com.github.mikephil.charting.highlight.Highlight
 import com.github.mikephil.charting.listener.OnChartValueSelectedListener
 import com.github.mikephil.charting.utils.ColorTemplate
 import com.github.mikephil.charting.formatter.ValueFormatter
+import java.util.Locale
 
 /** At most this many buckets draw a per-point circle: on a
  *  dense series the circles are pure clutter - the line and the selection
@@ -143,27 +146,8 @@ internal fun LineChart.applyMultiState(
     gridColor: Int,
     onPointSelected: (Pair<ChartSeries, ChartPoint>?) -> Unit,
 ) {
-    description.isEnabled = false
-    axisRight.isEnabled = false
-    setNoDataTextColor(labelColor)
-    xAxis.setDrawGridLines(false)
-    xAxis.granularity = 1f
-    xAxis.labelCount = when (timeFrame) {
-        TimeFrame.DAY -> 4
-        TimeFrame.HOURS_6 -> 3
-        TimeFrame.MINUTES_15 -> 4
-        else -> 8
-    }
-    xAxis.axisLineColor = gridColor
-    xAxis.textColor = labelColor
-    axisLeft.axisLineColor = gridColor
-    axisLeft.gridColor = gridColor
-    axisLeft.textColor = labelColor
-    xAxis.valueFormatter = object : ValueFormatter() {
-        override fun getFormattedValue(value: Float): String {
-            val key = grid.getOrNull(value.toInt()) ?: return ""
-            return bucketLabel(key, timeFrame)
-        }
+    applyAxesStyle(timeFrame, labelColor, gridColor) { value ->
+        grid.getOrNull(value.toInt())?.let { bucketLabel(it, timeFrame) } ?: ""
     }
 
     val sets = ArrayList<LineDataSet>()
@@ -197,11 +181,13 @@ internal fun LineChart.applyMultiState(
                 if (grid.size <= MAX_CIRCLE_BUCKETS) {
                     circleRadius = 3f
                     setCircleColor(color)
+                    setDrawCircleHole(false)
                     setDrawCircles(true)
                 } else {
                     setDrawCircles(false)
                 }
                 this.color = color
+                styleHighlight(color)
             })
             setSource.add(index)
         }
@@ -273,30 +259,9 @@ internal fun LineChart.applyChartState(
     onPointSelected: (ChartPoint?) -> Unit,
 ) {
     legend.isEnabled = false
-    description.isEnabled = false
-    axisRight.isEnabled = false
-    setNoDataTextColor(labelColor)
-    xAxis.setDrawGridLines(false)
-    xAxis.granularity = 1f
-    // The day/intraday labels are long enough ("20.01.26",
-    // "26.10 06:00", "14:00") that 8 per axis run into each other.
-    xAxis.labelCount = when (timeFrame) {
-        TimeFrame.DAY -> 4
-        TimeFrame.HOURS_6 -> 3
-        TimeFrame.MINUTES_15 -> 4
-        else -> 8
-    }
-    xAxis.axisLineColor = gridColor
-    xAxis.textColor = labelColor
-    axisLeft.axisLineColor = gridColor
-    axisLeft.gridColor = gridColor
-    axisLeft.textColor = labelColor
-    xAxis.valueFormatter = object : ValueFormatter() {
-        override fun getFormattedValue(value: Float): String {
-            // The chart may ask beyond the data range when zoomed.
-            val point = points.getOrNull(value.toInt()) ?: return ""
-            return bucketLabel(point.key, timeFrame)
-        }
+    // The chart may ask beyond the data range when zoomed.
+    applyAxesStyle(timeFrame, labelColor, gridColor) { value ->
+        points.getOrNull(value.toInt())?.let { bucketLabel(it.key, timeFrame) } ?: ""
     }
 
     val estimated = points.take(estimatedCount)
@@ -314,15 +279,26 @@ internal fun LineChart.applyChartState(
     if (real.isNotEmpty()) {
         sets.add(LineDataSet(entriesOf(real, offset = estimated.size), "").apply {
             setDrawValues(false)
-            lineWidth = 2f
+            lineWidth = 2.5f
             if (real.size <= MAX_CIRCLE_BUCKETS) {
                 circleRadius = 3f
                 setCircleColor(lineColor)
+                setDrawCircleHole(false)
                 setDrawCircles(true)
             } else {
                 setDrawCircles(false)
             }
             this.color = lineColor
+            // A single series gets a soft fill that fades toward the axis.
+            setDrawFilled(true)
+            fillDrawable = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(
+                    ColorTemplate.colorWithAlpha(lineColor, 90),
+                    ColorTemplate.colorWithAlpha(lineColor, 0),
+                ),
+            )
+            styleHighlight(lineColor)
         })
     }
     // Drop the chart's internal highlight on every (re)apply.
@@ -354,4 +330,53 @@ internal fun LineChart.applyChartState(
     // Re-fit as above (the retained viewport of the previous frame).
     fitScreen()
     invalidate()
+}
+
+/**
+ * The axes shared by both charts: x labels along the bottom, no vertical
+ * grid, a dashed horizontal grid without the y axis line, compact € y
+ * labels, and no right axis. [xLabel] maps an x index to its bucket label.
+ */
+private fun LineChart.applyAxesStyle(
+    timeFrame: TimeFrame,
+    labelColor: Int,
+    gridColor: Int,
+    xLabel: (Float) -> String,
+) {
+    description.isEnabled = false
+    axisRight.isEnabled = false
+    setNoDataTextColor(labelColor)
+    xAxis.position = XAxis.XAxisPosition.BOTTOM
+    xAxis.setDrawGridLines(false)
+    xAxis.setDrawAxisLine(false)
+    xAxis.granularity = 1f
+    // The day/intraday labels are long enough ("20.01.26",
+    // "26.10 06:00", "14:00") that 8 per axis run into each other.
+    xAxis.labelCount = when (timeFrame) {
+        TimeFrame.DAY -> 4
+        TimeFrame.HOURS_6 -> 3
+        TimeFrame.MINUTES_15 -> 4
+        else -> 6
+    }
+    xAxis.textColor = labelColor
+    xAxis.valueFormatter = object : ValueFormatter() {
+        override fun getFormattedValue(value: Float): String = xLabel(value)
+    }
+    axisLeft.setDrawAxisLine(false)
+    axisLeft.gridColor = gridColor
+    axisLeft.enableGridDashedLine(8f, 6f, 0f)
+    axisLeft.setLabelCount(5, false)
+    axisLeft.textColor = labelColor
+    val locale = Locale.getDefault()
+    axisLeft.valueFormatter = object : ValueFormatter() {
+        override fun getFormattedValue(value: Float): String = compactEuro(value.toDouble(), locale)
+    }
+    extraBottomOffset = 4f
+}
+
+/** The tap highlight: one thin vertical line in the series color. */
+private fun LineDataSet.styleHighlight(color: Int) {
+    highLightColor = ColorTemplate.colorWithAlpha(color, 160)
+    highlightLineWidth = 1f
+    setDrawHorizontalHighlightIndicator(false)
 }

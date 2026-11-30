@@ -391,7 +391,7 @@ internal fun ChartPanel(
     // dark surface.
     val lineColor = toArgbInt(MaterialTheme.colorScheme.primary)
     val labelColor = toArgbInt(MaterialTheme.colorScheme.onSurfaceVariant)
-    val gridColor = toArgbInt(MaterialTheme.colorScheme.surfaceVariant)
+    val gridColor = toArgbInt(MaterialTheme.colorScheme.outlineVariant)
     // One clearly distinct color per series for the overlay
     // (brand primary/secondary/tertiary + a green for P/L).
     val seriesColors: Map<ChartSeries, Int> = linkedMapOf(

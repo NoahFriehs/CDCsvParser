@@ -170,7 +170,7 @@ fun NetWorthScreen(
                     estimatedCount = 0,
                     lineColor = toArgbInt(MaterialTheme.colorScheme.primary),
                     labelColor = toArgbInt(MaterialTheme.colorScheme.onSurfaceVariant),
-                    gridColor = toArgbInt(MaterialTheme.colorScheme.surfaceVariant),
+                    gridColor = toArgbInt(MaterialTheme.colorScheme.outlineVariant),
                     a11yDescription = stringResource(R.string.networth_stocks_chart_desc),
                     onPointSelected = {},
                 )

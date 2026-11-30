@@ -11,6 +11,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.bucketLabel
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.bucketStartDate
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.bucketKey
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.bucketize
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.compactEuro
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.cumulative
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.defaultFrameForSpan
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.historicalStockSeries
@@ -1337,5 +1338,20 @@ class ChartDataTest {
         assertEquals(TimeFrame.MONTH, defaultFrameForSpan(3 * 366))
         // 5Y preset
         assertEquals(TimeFrame.QUARTER, defaultFrameForSpan(1826))
+    }
+
+    @Test
+    fun compactEuroAxisLabels() {
+        val en = java.util.Locale.ENGLISH
+        val de = java.util.Locale.GERMAN
+        assertEquals("0 €", compactEuro(0.0, en))
+        assertEquals("950 €", compactEuro(950.4, en))
+        assertEquals("-300 €", compactEuro(-300.0, en))
+        assertEquals("1k €", compactEuro(1_000.0, en))
+        assertEquals("1.2k €", compactEuro(1_234.0, en))
+        assertEquals("1,2k €", compactEuro(1_234.0, de))
+        assertEquals("-2.5k €", compactEuro(-2_500.0, en))
+        assertEquals("3M €", compactEuro(3_000_000.0, en))
+        assertEquals("1,5M €", compactEuro(1_520_000.0, de))
     }
 }

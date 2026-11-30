@@ -2,6 +2,8 @@ package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 import java.time.LocalDate
 import java.time.YearMonth
+import java.util.Locale
+import kotlin.math.abs
 
 
 /**
@@ -124,6 +126,27 @@ fun defaultFrameForSpan(spanDays: Long): TimeFrame = when {
     spanDays <= 190 -> TimeFrame.WEEK
     spanDays <= 3 * 366 -> TimeFrame.MONTH
     else -> TimeFrame.QUARTER
+}
+
+/**
+ * A short EUR axis label: whole euros below 1 000, then one decimal with a
+ * k / M suffix ("950 €", "1.2k €", "3M €"); a trailing ",0"/".0" is
+ * dropped. [locale] picks the decimal separator.
+ */
+fun compactEuro(value: Double, locale: Locale): String {
+    val magnitude = abs(value)
+    val (scaled, suffix) = when {
+        magnitude >= 1_000_000 -> value / 1_000_000 to "M"
+        magnitude >= 1_000 -> value / 1_000 to "k"
+        else -> return String.format(locale, "%.0f €", value)
+    }
+    val text = String.format(locale, "%.1f", scaled)
+    val trimmed = if (text.length > 2 && text.endsWith("0") && !text[text.length - 2].isDigit()) {
+        text.dropLast(2)
+    } else {
+        text
+    }
+    return "$trimmed$suffix €"
 }
 
 /** One daily point of a series (already EUR-valued where applicable). */
