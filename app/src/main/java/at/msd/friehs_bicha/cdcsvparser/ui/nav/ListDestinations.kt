@@ -198,6 +198,8 @@ fun WalletViewDestination(onWalletClick: (Int) -> Unit) {
     val viewModel: WalletsViewModel = viewModel()
     val rows by viewModel.rows.collectAsStateWithLifecycle()
     val allRows by viewModel.allRows.collectAsStateWithLifecycle()
+    val hasBothParts by viewModel.hasBothParts.collectAsStateWithLifecycle()
+    val cardPart by viewModel.cardPartShown.collectAsStateWithLifecycle()
     // 0..3 (see sortKeyFor) and 0 = desc / 1 = asc; survive the back stack.
     var sortKey by rememberSaveable { mutableIntStateOf(0) }
     var sortDirection by rememberSaveable { mutableIntStateOf(0) }
@@ -216,6 +218,8 @@ fun WalletViewDestination(onWalletClick: (Int) -> Unit) {
             sortDirection = direction
             viewModel.onSortChanged(sortKeyFor(sortKey), direction == 1)
         },
+        cardPart = if (hasBothParts) cardPart else null,
+        onPartChanged = viewModel::onPartChanged,
     )
 }
 

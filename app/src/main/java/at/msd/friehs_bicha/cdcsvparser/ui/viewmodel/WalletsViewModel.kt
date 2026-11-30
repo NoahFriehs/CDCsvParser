@@ -30,6 +30,8 @@ class WalletsViewModel(
     private val searchQuery = MutableStateFlow("")
     private val sortKey = MutableStateFlow(WalletSortKey.AMOUNT)
     private val sortAscending = MutableStateFlow(false)
+    /** With crypto AND card wallets loaded, the list shows one part: true = the card part. */
+    private val showCard = MutableStateFlow(false)
 
     private val walletSource: Flow<List<Wallet>> =
         combine(
@@ -40,12 +42,26 @@ class WalletsViewModel(
         }
 
     val rows: StateFlow<List<WalletRow>> =
-        combine(walletSource, searchQuery, sortKey, sortAscending) { source, query, key, ascending ->
-            val filtered = if (query.isEmpty()) source else filterBySearch(source, query)
+        combine(walletSource, searchQuery, sortKey, sortAscending, showCard) { source, query, key, ascending, card ->
+            val parted = if (hasBoth(source)) source.filter { (it is CroCardWallet) == card } else source
+            val filtered = if (query.isEmpty()) parted else filterBySearch(parted, query)
             filtered.map { walletRow(it) }
                 .let { sortWalletRows(it, key, ascending) }
         }
             .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    /** True when crypto and card wallets are both loaded (the part chips show). */
+    val hasBothParts: StateFlow<Boolean> =
+        walletSource.map { hasBoth(it) }.stateIn(viewModelScope, SharingStarted.Lazily, false)
+
+    val cardPartShown: StateFlow<Boolean> = showCard
+
+    fun onPartChanged(card: Boolean) {
+        showCard.value = card
+    }
+
+    private fun hasBoth(wallets: List<Wallet>): Boolean =
+        wallets.any { it is CroCardWallet } && wallets.any { it !is CroCardWallet }
 
     /** Unfiltered, unsorted rows — feeds the allocation overview. */
     val allRows: StateFlow<List<WalletRow>> =

@@ -25,6 +25,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -334,6 +335,9 @@ fun WalletViewScreen(
     onSearchChanged: (String) -> Unit,
     onSortKeySelected: (Int) -> Unit,
     onSortDirectionSelected: (Int) -> Unit,
+    /** Crypto and card wallets both loaded: true = the card part shows; null = one part only (no chips). */
+    cardPart: Boolean? = null,
+    onPartChanged: (Boolean) -> Unit = {},
 ) {
     var search by remember { mutableStateOf("") }
     var sortKeyExpanded by remember { mutableStateOf(false) }
@@ -362,6 +366,23 @@ fun WalletViewScreen(
             // allocation donut) springs in with the spatial reveal; the
             // list below stays put (static under reduce motion).
             SpatialReveal {
+                if (cardPart != null) {
+                    Row(
+                        modifier = Modifier.padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FilterChip(
+                            selected = !cardPart,
+                            onClick = { onPartChanged(false) },
+                            label = { Text(stringResource(R.string.sankey_crypto)) },
+                        )
+                        FilterChip(
+                            selected = cardPart,
+                            onClick = { onPartChanged(true) },
+                            label = { Text(stringResource(R.string.spend_scope_card)) },
+                        )
+                    }
+                }
                 // Filter, sort key and direction share one row, so the list
                 // starts high on the screen.
                 Row(

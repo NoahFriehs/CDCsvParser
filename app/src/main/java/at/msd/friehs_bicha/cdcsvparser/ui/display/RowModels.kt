@@ -124,6 +124,8 @@ data class WalletRow(
     val assetValue: Double,
     val percentProfit: Double,
     val isOutside: Boolean,
+    // A card "wallet" (a merchant of a card export), not a crypto holding.
+    val isCard: Boolean = false,
 )
 
 fun walletRow(wallet: Wallet): WalletRow {
@@ -154,6 +156,7 @@ fun walletRow(wallet: Wallet): WalletRow {
         assetValue = assetValue,
         percentProfit = percentProfit,
         isOutside = wallet.isOutsideWallet,
+        isCard = wallet is CroCardWallet,
     )
 }
 
@@ -221,7 +224,7 @@ fun walletValueInEur(wallet: Wallet): Double {
  * Excluded rows stay visible in the wallet list; this only feeds the donut.
  */
 fun donutSlices(rows: List<WalletRow>): List<WalletRow> =
-    rows.filter { !it.isOutside && it.assetValue > 0 && !it.isFiatBuffer }
+    rows.filter { !it.isOutside && it.assetValue > 0 && !it.isFiatBuffer && !it.isCard }
 
 enum class WalletSortKey { AMOUNT, ASSET_VALUE, PERCENT, TRANSACTIONS }
 
