@@ -75,8 +75,16 @@ internal class PersistenceRestartAssertTest : PersistenceRestartSupport(wipesAtS
         waitText(str(R.string.overview_charts), 180_000)
         tap(waitText(str(R.string.tab_activity)))
         waitFor(By.text(WALLET_NAME), "no restored '$WALLET_NAME' row")
-        val rows = device.findObjects(By.text(WALLET_NAME))
-        assertEquals("restored transaction rows", 2, rows.size)
+        // The second row can reach the accessibility tree a moment after
+        // the first: poll (with fresh queries) before counting.
+        val deadline = System.currentTimeMillis() + 30_000
+        var rowCount = device.findObjects(By.text(WALLET_NAME)).size
+        while (rowCount < 2 && System.currentTimeMillis() < deadline) {
+            sleep(500)
+            clearA11yCache()
+            rowCount = device.findObjects(By.text(WALLET_NAME)).size
+        }
+        assertEquals("restored transaction rows", 2, rowCount)
 
         // The history entry: back on the overview, then the imported file
         // is still listed (More -> History shows the fixture row).
