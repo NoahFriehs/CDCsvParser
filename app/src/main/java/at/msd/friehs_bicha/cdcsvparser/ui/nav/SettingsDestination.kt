@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -61,7 +62,7 @@ class SettingsViewModel : ViewModel() {
 
     private val context: Context get() = App.instance
 
-    var appTypeIndex by mutableStateOf(0); private set
+    var appTypeIndex by mutableIntStateOf(0); private set
     var useStrictType by mutableStateOf(false); private set
     var dataLocal by mutableStateOf(false); private set
     var fastStart by mutableStateOf(false); private set
@@ -69,7 +70,7 @@ class SettingsViewModel : ViewModel() {
     var signedIn by mutableStateOf(FirebaseAuth.getInstance().currentUser != null); private set
     var cgKey by mutableStateOf(""); private set
     var ccKey by mutableStateOf(""); private set
-    var cloudKeyModelIndex by mutableStateOf(0); private set
+    var cloudKeyModelIndex by mutableIntStateOf(0); private set
     var cloudPassword by mutableStateOf(""); private set
     /** The password the cloud document is encrypted under (null = none stored). */
     private var cloudPasswordLastCommitted by mutableStateOf<String?>(null)
@@ -77,8 +78,8 @@ class SettingsViewModel : ViewModel() {
         get() = cloudPasswordLastCommitted != null && cloudPasswordLastCommitted != cloudPassword
 
     var logVisible by mutableStateOf(false); private set
-    var logFileIndex by mutableStateOf(0); private set
-    var logFilterIndex by mutableStateOf(0); private set
+    var logFileIndex by mutableIntStateOf(0); private set
+    var logFilterIndex by mutableIntStateOf(0); private set
     var logLines by mutableStateOf<List<String>>(emptyList()); private set
 
     /** Re-encryptions run one at a time, off the main thread, and outlive the screen. */

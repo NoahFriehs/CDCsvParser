@@ -132,7 +132,7 @@ internal fun ChartRangeDialog(
                     onClick = { pickingStart = true },
                     modifier = Modifier.fillMaxWidth().a11yTarget(),
                 ) {
-                    Text(stringResource(R.string.range_start))
+                    Text(stringResource(R.string.chart_range_start))
                     Spacer(Modifier.width(8.dp))
                     Text(shortDate(start))
                 }
@@ -140,7 +140,7 @@ internal fun ChartRangeDialog(
                     onClick = { pickingEnd = true },
                     modifier = Modifier.fillMaxWidth().a11yTarget(),
                 ) {
-                    Text(stringResource(R.string.range_end))
+                    Text(stringResource(R.string.chart_range_end))
                     Spacer(Modifier.width(8.dp))
                     Text(shortDate(end))
                 }

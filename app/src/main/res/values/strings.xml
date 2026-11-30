@@ -23,8 +23,14 @@
     <string name="history_deleted">File deleted</string>
     <string name="history_purge_all_old">Delete all older than 30 days</string>
     <string name="history_purge_confirm_title">Delete old uploads?</string>
-    <string name="history_purge_confirm_message">This deletes %1$d uploads older than 30 days. They are removed from this device and cannot be restored.</string>
-    <string name="history_purged_count">%1$d files deleted</string>
+    <plurals name="history_purge_confirm_message">
+        <item quantity="one">This deletes %1$d upload older than 30 days. It is removed from this device and cannot be restored.</item>
+        <item quantity="other">This deletes %1$d uploads older than 30 days. They are removed from this device and cannot be restored.</item>
+    </plurals>
+    <plurals name="history_purged_count">
+        <item quantity="one">%1$d file deleted</item>
+        <item quantity="other">%1$d files deleted</item>
+    </plurals>
     <string name="history_updated_existing">Same file as an existing upload - entry updated</string>
     <string name="history_file_missing">The file for this upload no longer exists</string>
     <string name="history_partial_imported">Partially imported</string>
@@ -49,7 +55,10 @@
     <string name="chart_interval">Interval: %1$s</string>
     <string name="timeframe_15m">15 minutes</string>
     <string name="series_all">All</string>
-    <string name="chart_intraday_note">Last %1$d days · data until %2$s</string>
+    <plurals name="chart_intraday_note">
+        <item quantity="one">Last %1$d day · data until %2$s</item>
+        <item quantity="other">Last %1$d days · data until %2$s</item>
+    </plurals>
     <string name="chart_intraday_note_window">Range %1$s – %2$s · data until %3$s</string>
     <string name="chart_no_data">No data for this selection.</string>
     <string name="chart_history_loading">Price history: %1$d of %2$d …</string>
@@ -63,8 +72,6 @@
     <string name="range_five_years">5Y</string>
     <string name="range_custom">Custom range</string>
     <string name="range_active">%1$s – %2$s</string>
-    <string name="range_start">Start</string>
-    <string name="range_end">End</string>
     <string name="range_apply">Apply</string>
     <string name="range_cancel">Cancel</string>
     <string name="ok">OK</string>
@@ -213,11 +220,20 @@
     <string name="chart_series_summary">%1$s: from %2$s to %3$s, min %4$s, max %5$s, latest %6$s</string>
     <string name="a11y_donut_label">Allocation donut</string>
     <string name="a11y_donut_slice">%1$s %2$s</string>
-    <string name="a11y_donut_more">and %1$d more</string>
+    <plurals name="a11y_donut_more">
+        <item quantity="one">and %1$d more</item>
+        <item quantity="other">and %1$d more</item>
+    </plurals>
     <string name="a11y_donut_total">, total %1$s</string>
     <string name="a11y_delete_file">Delete %1$s</string>
-    <string name="a11y_wallet_row">%1$s: %2$s, about %3$s, %4$s, %5$d transactions</string>
-    <string name="a11y_wallet_row_fiat">%1$s: %2$s, about %3$s, %4$d transactions</string>
+    <plurals name="a11y_wallet_row">
+        <item quantity="one">%1$s: %2$s, about %3$s, %4$s, %5$d transaction</item>
+        <item quantity="other">%1$s: %2$s, about %3$s, %4$s, %5$d transactions</item>
+    </plurals>
+    <plurals name="a11y_wallet_row_fiat">
+        <item quantity="one">%1$s: %2$s, about %3$s, %4$d transaction</item>
+        <item quantity="other">%1$s: %2$s, about %3$s, %4$d transactions</item>
+    </plurals>
     <string name="a11y_transaction_row">%1$s on %2$s: %3$s</string>
 
     <!-- Balance sheet (liabilities) -->
@@ -284,8 +300,14 @@
     <string name="networth_returns_twr_explain">How well your investments performed, independent of when and how much you paid in or took out. Each period\'s gain is chained together, so a large deposit right before a drop does not distort it. Use it to compare with an index or a fund.</string>
     <string name="networth_returns_irr_explain">The return your actual money earned, taking the timing and size of every deposit and withdrawal into account: the yearly interest rate a savings account would have needed to end at the same value. Buying more just before a rise lifts it; buying just before a fall lowers it.</string>
     <string name="networth_returns_annualized">p.a.</string>
-    <string name="networth_returns_since">since %1$s (%2$d days)</string>
-    <string name="networth_returns_no_valuation">(%1$d days without valuation)</string>
+    <plurals name="networth_returns_since">
+        <item quantity="one">since %1$s (%2$d day)</item>
+        <item quantity="other">since %1$s (%2$d days)</item>
+    </plurals>
+    <plurals name="networth_returns_no_valuation">
+        <item quantity="one">(%1$d day without valuation)</item>
+        <item quantity="other">(%1$d days without valuation)</item>
+    </plurals>
     <string name="networth_returns_insufficient">Return figures need at least 30 days of history.</string>
     <string name="networth_returns_valuation_gap">Not enough valued history for return figures: prices are missing for much of the period, or the export is incomplete (negative balances).</string>
     <!-- Main summary: headline + delta chip on the point-in-time tracked series -->
@@ -408,4 +430,7 @@
     <string name="holdings_tab_stocks">Stocks</string>
     <string name="holdings_tab_assets">Assets</string>
     <string name="holdings_tab_liabilities">Liabilities</string>
+    <string name="chart_range_start">Start</string>
+    <string name="chart_range_end">End</string>
+    <string name="navigate_up">Navigate up</string>
 </resources>

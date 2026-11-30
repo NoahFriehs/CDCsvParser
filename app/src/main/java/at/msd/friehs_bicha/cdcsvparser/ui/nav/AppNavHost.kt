@@ -149,7 +149,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                             IconButton(onClick = { navController.navigateUp() }) {
                                 Icon(
                                     Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = stringResource(androidx.appcompat.R.string.abc_action_bar_up_description),
+                                    contentDescription = stringResource(R.string.navigate_up),
                                 )
                             }
                         }

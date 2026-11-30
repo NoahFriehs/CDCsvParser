@@ -34,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -602,8 +603,9 @@ internal fun ChartPanel(
                                 shortDate(date),
                             )
                         } else {
-                            stringResource(
-                                R.string.chart_intraday_note,
+                            pluralStringResource(
+                                R.plurals.chart_intraday_note,
+                                frame.windowDays,
                                 frame.windowDays,
                                 shortDate(date),
                             )

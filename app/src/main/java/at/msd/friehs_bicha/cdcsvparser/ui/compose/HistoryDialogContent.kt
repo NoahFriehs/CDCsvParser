@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
@@ -129,7 +130,7 @@ fun HistoryDialogContent(
             // The count is the one stated up front (candidates computed by
             // the fragment at dialog creation), not a live re-count.
             text = {
-                Text(stringResource(R.string.history_purge_confirm_message, purgeCandidates.size))
+                Text(pluralStringResource(R.plurals.history_purge_confirm_message, purgeCandidates.size, purgeCandidates.size))
             },
             confirmButton = {
                 TextButton(

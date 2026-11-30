@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -110,7 +111,7 @@ fun AllocationDonut(rows: List<WalletRow>, modifier: Modifier = Modifier) {
     val donutA11y = stringResource(R.string.a11y_donut_label) + ": " +
         sliceTexts.joinToString(", ") +
         (if (donutStatsLocal.moreCount > 0) {
-            " " + stringResource(R.string.a11y_donut_more, donutStatsLocal.moreCount)
+            " " + pluralStringResource(R.plurals.a11y_donut_more, donutStatsLocal.moreCount, donutStatsLocal.moreCount)
         } else "") +
         stringResource(R.string.a11y_donut_total, formatAmountToString(total))
     // Entries (and the legend that follows their order) go by allocation:
@@ -220,14 +221,16 @@ private fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
     // One a11y node per row: merge all the sub-labels into a single clean
     // description instead of a stream of fragments.
     val rowA11y = if (row.percentText != null) {
-        stringResource(
-            R.string.a11y_wallet_row,
+        pluralStringResource(
+            R.plurals.a11y_wallet_row,
+            row.transactionCount,
             displayName, row.amountText, row.assetValueText,
             row.percentText, row.transactionCount,
         )
     } else {
-        stringResource(
-            R.string.a11y_wallet_row_fiat,
+        pluralStringResource(
+            R.plurals.a11y_wallet_row_fiat,
+            row.transactionCount,
             displayName, row.amountText, row.assetValueText, row.transactionCount,
         )
     } + if (row.incompleteHistory) {

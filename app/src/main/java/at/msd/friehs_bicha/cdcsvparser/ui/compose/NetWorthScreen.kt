@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -281,8 +282,12 @@ private fun otherFormat(): (Int) -> String {
 private fun ReturnsBlock(returns: ReturnsMetrics, firstDay: LocalDate) {
     val twrLabel = stringResource(R.string.networth_returns_twr)
     val irrLabel = stringResource(R.string.networth_returns_irr)
-    val sinceFormat = stringResource(R.string.networth_returns_since)
-    val noValuationFormat = stringResource(R.string.networth_returns_no_valuation)
+    val since = pluralStringResource(
+        R.plurals.networth_returns_since, returns.spanDays, firstDay.toString(), returns.spanDays,
+    )
+    val noValuation = pluralStringResource(
+        R.plurals.networth_returns_no_valuation, returns.twrSkipped, returns.twrSkipped,
+    )
     val insuffHint = stringResource(
         if (returns.valuationGap) R.string.networth_returns_valuation_gap else R.string.networth_returns_insufficient,
     )
@@ -303,10 +308,8 @@ private fun ReturnsBlock(returns: ReturnsMetrics, firstDay: LocalDate) {
         return percent(abs) + " (" + percent(annualized) + " " + annSuffix + ")"
     }
 
-    val caption = String.format(
-        sinceFormat, firstDay.toString(), returns.spanDays,
-    ) + if (returns.twrSkipped > 0) {
-        " " + String.format(noValuationFormat, returns.twrSkipped)
+    val caption = since + if (returns.twrSkipped > 0) {
+        " " + noValuation
     } else {
         ""
     }

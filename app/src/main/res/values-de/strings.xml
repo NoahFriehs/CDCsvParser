@@ -24,8 +24,14 @@
     <string name="history_deleted">Datei gelöscht</string>
     <string name="history_purge_all_old">Alle älter als 30 Tage löschen</string>
     <string name="history_purge_confirm_title">Ältere Uploads löschen?</string>
-    <string name="history_purge_confirm_message">Dies löscht %1$d Uploads älter als 30 Tage. Sie werden von diesem Gerät entfernt und können nicht wiederhergestellt werden.</string>
-    <string name="history_purged_count">%1$d Dateien gelöscht</string>
+    <plurals name="history_purge_confirm_message">
+        <item quantity="one">Dies löscht %1$d Upload älter als 30 Tage. Er wird von diesem Gerät entfernt und kann nicht wiederhergestellt werden.</item>
+        <item quantity="other">Dies löscht %1$d Uploads älter als 30 Tage. Sie werden von diesem Gerät entfernt und können nicht wiederhergestellt werden.</item>
+    </plurals>
+    <plurals name="history_purged_count">
+        <item quantity="one">%1$d Datei gelöscht</item>
+        <item quantity="other">%1$d Dateien gelöscht</item>
+    </plurals>
     <string name="history_updated_existing">Gleicher Upload wie bereits vorhanden - Eintrag aktualisiert</string>
     <string name="history_file_missing">Die Datei dieses Uploads existiert nicht mehr</string>
     <string name="history_partial_imported">Teilweise importiert</string>
@@ -48,7 +54,10 @@
     <string name="chart_interval">Intervall: %1$s</string>
     <string name="timeframe_15m">15 Minuten</string>
     <string name="series_all">Alle</string>
-    <string name="chart_intraday_note">Letzte %1$d Tage · Daten bis %2$s</string>
+    <plurals name="chart_intraday_note">
+        <item quantity="one">Letzter %1$d Tag · Daten bis %2$s</item>
+        <item quantity="other">Letzte %1$d Tage · Daten bis %2$s</item>
+    </plurals>
     <string name="chart_intraday_note_window">Zeitraum %1$s – %2$s · Daten bis %3$s</string>
     <string name="chart_no_data">Keine Daten für diese Auswahl.</string>
     <string name="chart_history_loading">Preisverlauf: %1$d von %2$d …</string>
@@ -62,8 +71,6 @@
     <string name="range_five_years">5 J</string>
     <string name="range_custom">Eigener Zeitraum</string>
     <string name="range_active">%1$s – %2$s</string>
-    <string name="range_start">Start</string>
-    <string name="range_end">Ende</string>
     <string name="range_apply">Anwenden</string>
     <string name="range_cancel">Abbrechen</string>
     <string name="ok">OK</string>
@@ -207,11 +214,20 @@
     <string name="chart_series_summary">%1$s: von %2$s bis %3$s, min. %4$s, max. %5$s, zuletzt %6$s</string>
     <string name="a11y_donut_label">Zuteilungsdiagramm</string>
     <string name="a11y_donut_slice">%1$s %2$s</string>
-    <string name="a11y_donut_more">und %1$d weitere</string>
+    <plurals name="a11y_donut_more">
+        <item quantity="one">und %1$d weiteres</item>
+        <item quantity="other">und %1$d weitere</item>
+    </plurals>
     <string name="a11y_donut_total">, Gesamt %1$s</string>
     <string name="a11y_delete_file">%1$s löschen</string>
-    <string name="a11y_wallet_row">%1$s: %2$s, ca. %3$s, %4$s, %5$d Transaktionen</string>
-    <string name="a11y_wallet_row_fiat">%1$s: %2$s, ca. %3$s, %4$d Transaktionen</string>
+    <plurals name="a11y_wallet_row">
+        <item quantity="one">%1$s: %2$s, ca. %3$s, %4$s, %5$d Transaktion</item>
+        <item quantity="other">%1$s: %2$s, ca. %3$s, %4$s, %5$d Transaktionen</item>
+    </plurals>
+    <plurals name="a11y_wallet_row_fiat">
+        <item quantity="one">%1$s: %2$s, ca. %3$s, %4$d Transaktion</item>
+        <item quantity="other">%1$s: %2$s, ca. %3$s, %4$d Transaktionen</item>
+    </plurals>
     <string name="a11y_transaction_row">%1$s am %2$s: %3$s</string>
 
     <!-- Balance sheet (liabilities) -->
@@ -278,8 +294,14 @@
     <string name="networth_returns_twr_explain">Wie gut sich Ihre Anlagen entwickelt haben, unabhängig davon, wann und wie viel Sie ein- oder ausgezahlt haben. Die Ergebnisse der einzelnen Zeitabschnitte werden verkettet, sodass eine große Einzahlung kurz vor einem Kursrückgang das Ergebnis nicht verzerrt. Gut für den Vergleich mit einem Index oder Fonds.</string>
     <string name="networth_returns_irr_explain">Die Rendite Ihres tatsächlich eingesetzten Geldes, unter Berücksichtigung von Zeitpunkt und Höhe jeder Ein- und Auszahlung: der Jahreszins, den ein Sparkonto gebraucht hätte, um beim gleichen Wert zu landen. Nachkaufen kurz vor einem Anstieg hebt sie, kurz vor einem Rückgang senkt sie.</string>
     <string name="networth_returns_annualized">p. a.</string>
-    <string name="networth_returns_since">seit %1$s (%2$d Tage)</string>
-    <string name="networth_returns_no_valuation">(%1$d Tage ohne Bewertung)</string>
+    <plurals name="networth_returns_since">
+        <item quantity="one">seit %1$s (%2$d Tag)</item>
+        <item quantity="other">seit %1$s (%2$d Tage)</item>
+    </plurals>
+    <plurals name="networth_returns_no_valuation">
+        <item quantity="one">(%1$d Tag ohne Bewertung)</item>
+        <item quantity="other">(%1$d Tage ohne Bewertung)</item>
+    </plurals>
     <string name="networth_returns_insufficient">Für Rendite-Zahlen sind mindestens 30 Tage Historie nötig.</string>
     <string name="networth_returns_valuation_gap">Zu wenig bewertete Historie für Renditezahlen: Für einen Großteil des Zeitraums fehlen Kurse oder der Export ist unvollständig (negative Bestände).</string>
     <!-- Übersicht: Headline + Delta-Chip auf der Zeitpunkt-Reihe der erfassten Assets -->
@@ -402,4 +424,7 @@
     <string name="holdings_tab_stocks">Aktien</string>
     <string name="holdings_tab_assets">Sachwerte</string>
     <string name="holdings_tab_liabilities">Schulden</string>
+    <string name="chart_range_start">Start</string>
+    <string name="chart_range_end">Ende</string>
+    <string name="navigate_up">Nach oben</string>
 </resources>

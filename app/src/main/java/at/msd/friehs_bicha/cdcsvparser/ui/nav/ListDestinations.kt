@@ -56,9 +56,9 @@ private fun sendMail(context: Context) {
         type = "message/rfc822"
         putExtra(Intent.EXTRA_EMAIL, arrayOf(EMAIL_ADDRESS))
     }
-    emailIntent.resolveActivity(context.packageManager)?.let {
-        context.startActivity(Intent.createChooser(emailIntent, null))
-    }
+    // No resolveActivity() gate: without a <queries> entry it returns null on
+    // API 30+ even when a mail app exists; the chooser itself always resolves.
+    context.startActivity(Intent.createChooser(emailIntent, null))
 }
 
 /** True once the core posted a model in this process. */

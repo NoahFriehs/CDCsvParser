@@ -7,6 +7,7 @@ import java.math.BigDecimal
 import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Locale
 
 /**
  * Helper-class to convert types
@@ -20,7 +21,7 @@ object Converter {
      */
     fun ttConverter(s: String): TransactionType {
         var s = s
-        s = s.trim { it <= ' ' }.lowercase()
+        s = s.trim().lowercase()
         return try {
             TransactionType.valueOf(s)
         } catch (e: Exception) {
@@ -72,7 +73,7 @@ object Converter {
      */
     fun stringToDateConverter(s: Date?): String? {
         return try {
-            val dateFormat: DateFormat = SimpleDateFormat("yyyy-MM-dd")
+            val dateFormat: DateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT)
             dateFormat.format(s)
         } catch (e: Exception) {
             FileLog.w("Converter", "stringToDateConverter: $s | ${e.message}")

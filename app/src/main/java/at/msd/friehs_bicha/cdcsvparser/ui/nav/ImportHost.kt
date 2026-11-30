@@ -91,7 +91,7 @@ fun ImportHost(
             },
             onPurged = { count ->
                 ImportDispatch.refreshHistory(context)
-                snack(resources.getString(R.string.history_purged_count, count))
+                snack(resources.getQuantityString(R.plurals.history_purged_count, count, count))
             },
         )
     }
