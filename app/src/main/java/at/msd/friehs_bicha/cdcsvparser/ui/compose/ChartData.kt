@@ -65,26 +65,34 @@ fun intradayGridStart(nowTsSec: Long, frame: IntradayFrame): Long {
 }
 
 /**
- * The VISIBLE intraday window of a frame at [nowTsSec]: the frame's full
- * default span ([intradayGridStart] until [nowTsSec]) NARROWED by the
- * active range - never widened (the frame span is the floor), so a wider
- * range (all presets) is a no-op and keeps the default window. The custom
- * range bounds are UTC day keys and land exactly on the slot grid (86 400
- * is a multiple of both frames' slots); the end is EXCLUSIVE and covers the
- * whole end day ([rangeEnd] = today -> up to [nowTsSec], today's partial
- * day as usual).
+ * The VISIBLE intraday window of a frame at [nowTsSec]: the frame's
+ * default span ([intradayGridStart] until [nowTsSec]) shaped by the active
+ * range. A range start inside the span narrows it; a range start before it
+ * widens the window back to [cachedDepthStart] (the oldest cached intraday
+ * point, floored to the slot grid) - never further, since older slots have
+ * no intraday prices. Without a range start (the "All" preset) the default
+ * span stays. The custom range bounds are UTC day keys and land exactly on
+ * the slot grid (86 400 is a multiple of both frames' slots); the end is
+ * EXCLUSIVE and covers the whole end day ([rangeEnd] = today -> up to
+ * [nowTsSec], today's partial day as usual).
  *
  * @return the window [start, end) in UTC epoch seconds, or null when the
- *         narrowing leaves no slot.
+ *         range leaves no slot.
  */
 fun intradayWindow(
     nowTsSec: Long,
     frame: IntradayFrame,
     rangeStart: LocalDate?,
     rangeEnd: LocalDate?,
+    cachedDepthStart: Long? = null,
 ): LongRange? {
     val defaultStart = intradayGridStart(nowTsSec, frame)
-    val start = rangeStart?.toEpochDay()?.times(86_400L)?.coerceAtLeast(defaultStart)
+    val ws = frame.windowSeconds.toLong()
+    val floor = cachedDepthStart
+        ?.let { it - Math.floorMod(it, ws) }
+        ?.coerceAtMost(defaultStart)
+        ?: defaultStart
+    val start = rangeStart?.toEpochDay()?.times(86_400L)?.coerceAtLeast(floor)
         ?: defaultStart
     val end = rangeEnd?.toEpochDay()?.plus(1L)?.times(86_400L)?.coerceAtMost(nowTsSec)
         ?: nowTsSec

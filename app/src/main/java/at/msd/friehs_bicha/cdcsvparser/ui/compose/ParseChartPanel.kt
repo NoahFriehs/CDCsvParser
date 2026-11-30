@@ -165,9 +165,9 @@ internal fun ChartPanel(
     // for every export - fresh or stale. An export can be older than the
     // frame window: the core's opening line for the carried position +
     // the flat-carry re-pricing cover that gap - the price axis is
-    // independent of ledger activity. The CUSTOM range narrows this span
-    // (never widens it: the frame span is the floor, so the presets - all
-    // wider - keep it untouched); the note below explains the window.
+    // independent of ledger activity. A range start narrows this span, or
+    // widens it back to the cached intraday depth ([intradayWindow]); the
+    // note below explains the window.
     // The core sub-daily rows are fetched lazily here - the core replay is
     // in-memory and fast - keyed on the frame and a re-parse.
     // [nowTsSec] is re-keyed on the data flowing into the chart (a
@@ -181,8 +181,15 @@ internal fun ChartPanel(
     // The visible intraday window: the frame's default span narrowed by
     // the active range. Null on the daily frames, OR when the narrowing
     // leaves no slot - the panel then shows the empty state and no note.
-    val window = remember(nowTsSec, intradayFrame, rangeStart, rangeEnd) {
-        intradayFrame?.let { intradayWindow(nowTsSec, it, rangeStart, rangeEnd) }
+    // The oldest cached intraday point of the held symbols: how far a
+    // range may widen the window back.
+    val cachedDepthStart = remember(intraday, walletDataCryptoOnly) {
+        walletDataCryptoOnly.keys
+            .mapNotNull { intraday[it]?.points?.firstOrNull()?.first }
+            .minOrNull()
+    }
+    val window = remember(nowTsSec, intradayFrame, rangeStart, rangeEnd, cachedDepthStart) {
+        intradayFrame?.let { intradayWindow(nowTsSec, it, rangeStart, rangeEnd, cachedDepthStart) }
     }
     val fromEpoch = window?.first
     var subDaily by remember { mutableStateOf<Pair<List<String>, List<String>>?>(null) }

@@ -708,6 +708,43 @@ class ChartDataTest {
     }
 
     @Test
+    fun intradayWindowWidensToTheCachedDepth() {
+        val now = 1_700_000_401L
+        val frame = TimeFrame.MINUTES_15.intradayFrame!! // 7 d
+        val today = LocalDate.ofEpochDay(now / 86_400L)
+        val depth = now - 30L * 86_400L + 123L // off-grid: floored to the slot
+        val floored = depth - depth % 900L
+        // A range reaching past the cache stops at the cached depth...
+        assertEquals(
+            floored..now,
+            intradayWindow(now, frame, today.minusMonths(3), today, depth),
+        )
+        // ...a range inside the cache starts at its own start...
+        val rangeStart = today.minusDays(20)
+        assertEquals(
+            rangeStart.toEpochDay() * 86_400L..now,
+            intradayWindow(now, frame, rangeStart, today, depth),
+        )
+        // ...and "All" (no range start) keeps the default span.
+        assertEquals(
+            intradayGridStart(now, frame)..now,
+            intradayWindow(now, frame, null, null, depth),
+        )
+    }
+
+    @Test
+    fun intradayWindowNeverWidensPastAShallowCache() {
+        val now = 1_700_000_401L
+        val frame = TimeFrame.MINUTES_15.intradayFrame!!
+        val today = LocalDate.ofEpochDay(now / 86_400L)
+        // The cache starts inside the default span: the span is the floor.
+        assertEquals(
+            intradayGridStart(now, frame)..now,
+            intradayWindow(now, frame, today.minusMonths(3), today, now - 86_400L),
+        )
+    }
+
+    @Test
     fun intradayWindowNarrowsTheStartToTheRangeStart() {
         val now = 1_700_000_401L
         val frame = TimeFrame.HOURS_6.intradayFrame!!
