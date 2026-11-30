@@ -76,7 +76,7 @@ object PriceApi {
         .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
         .build()
 
-    /** CryptoCompare keyless price endpoint. */
+    /** CryptoCompare (current price keyless or keyed, the deep history keyed). */
     private val ccRetrofit: Retrofit = retrofitOf(CC_BASE)
     private val cgRetrofit: Retrofit = retrofitOf(CG_BASE)
 
@@ -103,6 +103,8 @@ object PriceApi {
         fun price(
             @Query("fsym") fsym: String,
             @Query("tsyms") tsyms: String,
+            // null = keyless (Retrofit omits the parameter)
+            @Query("api_key") apiKey: String? = null,
         ): Call<CcPriceResponse>
     }
 

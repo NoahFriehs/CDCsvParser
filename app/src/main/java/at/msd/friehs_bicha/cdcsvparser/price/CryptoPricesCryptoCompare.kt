@@ -17,10 +17,11 @@ import java.util.concurrent.atomic.AtomicInteger
 /**
  * Crypto prices with a two-layer strategy:
  *
- * 1. CryptoCompare (keyless public API).
+ * 1. CryptoCompare, with the user's / the debug build's key when one is
+ *    set ([PriceApiKey]), keyless otherwise.
  * 2. CoinGecko (key-free) fallback, used when CryptoCompare fails or is
  *    rate limited. Once CryptoCompare answers with an auth error it is
- *    skipped for the rest of the session (circuit break).
+ *    skipped until the key changes (circuit break).
  *
  * Bulk lookups prefer a single CoinGecko `simple/price` call per batch of
  * ids (mirrors the core tester's CoinGeckoPriceProvider) instead of one
@@ -55,7 +56,9 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
         }
     }
 
-    private var ccBroken = false
+    // The key CryptoCompare last rejected; a different key reopens the circuit.
+    @Volatile
+    private var ccRejectedKey: String? = null
     private val symbolToId = ConcurrentHashMap<String, String>()
     private val unknownSymbols = ConcurrentHashMap<String, Long>() // symbol -> first-seen ts
     private var nextCoinGeckoCallMs = 0L
@@ -114,7 +117,7 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
     }
 
     override fun getPrice(symbol: String): Double? {
-        val ccPrice = if (ccBroken) null else fetchCryptoCompare(symbol)
+        val ccPrice = fetchCryptoCompare(symbol, cryptoCompareKey())
         if (ccPrice != null) return ccPrice
         return fetchCoinGecko(symbol)
     }
@@ -124,8 +127,9 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
         // Pass 1: CryptoCompare, one call per symbol, while the circuit is closed.
         val prices = LinkedHashMap<String, Double>()
         val remaining = linkedSetOf<String>()
+        val ccKey = cryptoCompareKey()
         for (symbol in symbols) {
-            val ccPrice = if (ccBroken) null else fetchCryptoCompare(symbol)
+            val ccPrice = fetchCryptoCompare(symbol, ccKey)
             if (ccPrice == null) remaining.add(symbol) else prices[symbol] = ccPrice
         }
         if (remaining.isEmpty()) return prices
@@ -138,12 +142,25 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
         return prices
     }
 
-    private fun fetchCryptoCompare(symbol: String): Double? {
+    /** The effective CryptoCompare key ("" = keyless, also before the app context exists). */
+    private fun cryptoCompareKey(): String =
+        try {
+            PriceApiKey.cryptoCompareKey(App.instance)
+        } catch (e: Exception) {
+            ""
+        }
+
+    private fun fetchCryptoCompare(symbol: String, apiKey: String): Double? {
+        if (ccRejectedKey == apiKey) return null
         return try {
-            executeClosed(ccApi.price(symbol, "EUR")) { response ->
+            executeClosed(ccApi.price(symbol, "EUR", apiKey.ifBlank { null })) { response ->
                 if (response.code() == 401 || response.code() == 403) {
-                    ccBroken = true
-                    FileLog.w(TAG_CC, "CryptoCompare requires an API key now; falling back to CoinGecko.")
+                    ccRejectedKey = apiKey
+                    if (apiKey.isBlank()) {
+                        FileLog.w(TAG_CC, "CryptoCompare requires an API key now; falling back to CoinGecko.")
+                    } else {
+                        FileLog.w(TAG_CC, "CryptoCompare rejected the API key; falling back to CoinGecko.")
+                    }
                     return null
                 }
                 val body = response.body()
