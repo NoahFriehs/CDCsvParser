@@ -86,6 +86,31 @@ object StockPriceMath {
         }
     }
 
+    /** Yahoo exchange codes of EUR venues, in order of preference (Xetra first). */
+    private val EUR_EXCHANGES = listOf("GER", "FRA", "MIL", "PAR", "AMS", "BRU", "VIE", "MCE", "STU", "MUN", "HAM", "DUS", "BER", "HAN")
+    private val SEARCH_TYPES = setOf("ETF", "EQUITY", "MUTUALFUND")
+
+    /**
+     * The Yahoo symbol a bare ticker trades under, from a `v1/finance/search`
+     * reply: only listings of the same base ([bare] itself or `[bare].<venue>`)
+     * of a stock / ETF / fund count — a search also returns look-alikes
+     * (WEBN → WEBNF, a different company). A EUR venue wins (Xetra first),
+     * else the first listing. null = no listing of that base.
+     */
+    fun yahooSymbolFor(json: JsonElement, bare: String): String? = runCatching {
+        val listings = json.jsonObject["quotes"]!!.jsonArray.mapNotNull { q ->
+            val o = q.jsonObject
+            val symbol = o["symbol"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            val type = o["quoteType"]?.jsonPrimitive?.contentOrNull
+            val sameBase = symbol.equals(bare, ignoreCase = true) ||
+                symbol.substringBefore('.').equals(bare, ignoreCase = true) && symbol.contains('.')
+            if (!sameBase || type !in SEARCH_TYPES) return@mapNotNull null
+            symbol to o["exchange"]?.jsonPrimitive?.contentOrNull
+        }
+        EUR_EXCHANGES.firstNotNullOfOrNull { ex -> listings.firstOrNull { it.second == ex }?.first }
+            ?: listings.firstOrNull()?.first
+    }.getOrNull()
+
     /** The onvista search term for a Yahoo ticker: the base without the exchange suffix. */
     fun onvistaSearchTerm(ticker: String): String = ticker.substringBefore('.')
 
@@ -164,6 +189,8 @@ object StockPriceStore {
         val stocks: Map<String, Entry> = emptyMap(),
         /** Currency → EUR per unit (the `<CUR>EUR=X` chart). */
         val fx: Map<String, Entry> = emptyMap(),
+        /** Entered ticker → the Yahoo symbol it resolved to (WEBN → WEBN.DE). */
+        val resolved: Map<String, String> = emptyMap(),
     )
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -232,7 +259,21 @@ object StockPriceStore {
             // A Yahoo throttle or network failure skips Yahoo for the rest
             // of the pass; the fallback still refreshes the current price.
             val yahooCooling = System.currentTimeMillis() < cooldownUntilMs
-            val chart = if (yahooCooling) null else fetch(symbol, period1(old, nowSec), nowSec)
+            var chart = if (yahooCooling) null else fetch(current.resolved[symbol] ?: symbol, period1(old, nowSec), nowSec)
+            // A ticker entered without its venue (WEBN for Xetra's WEBN.DE)
+            // is unknown to the chart endpoint: resolve it once by search.
+            if (chart == null && old == null && symbol !in current.resolved && !symbol.contains('.') &&
+                System.currentTimeMillis() >= cooldownUntilMs
+            ) {
+                val yahooSymbol = resolve(symbol)
+                if (yahooSymbol != null && yahooSymbol != symbol) {
+                    chart = fetch(yahooSymbol, 0L, nowSec)
+                    if (chart != null) {
+                        current = current.copy(resolved = current.resolved + (symbol to yahooSymbol))
+                        FileLog.d(TAG, "$symbol resolved to $yahooSymbol")
+                    }
+                }
+            }
             if (chart == null) {
                 if (old == null) continue
                 val eur = fallbackEur(symbol, old.currentEur) ?: continue
@@ -303,6 +344,15 @@ object StockPriceStore {
             FileLog.w(TAG, "$symbol: onvista fetch failed: $e")
             null
         }
+    }
+
+    /** The Yahoo symbol of a bare ticker via the search endpoint; null = none / failed. */
+    private fun resolve(symbol: String): String? = try {
+        bodyOf(PriceApi.yahoo.search(symbol))?.let { StockPriceMath.yahooSymbolFor(it, symbol) }
+            .also { if (it == null) FileLog.w(TAG, "$symbol: no Yahoo listing found") }
+    } catch (e: Exception) {
+        FileLog.w(TAG, "$symbol: Yahoo search failed: $e")
+        null
     }
 
     /** The body of a 200 reply, else null (an error body is released). */

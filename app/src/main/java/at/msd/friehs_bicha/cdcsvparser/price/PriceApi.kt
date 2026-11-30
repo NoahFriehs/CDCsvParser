@@ -259,6 +259,15 @@ object PriceApi {
             @Query("interval") interval: String = "1d",
             @Header("User-Agent") userAgent: String = YAHOO_USER_AGENT,
         ): Call<JsonElement>
+
+        /** Symbol search: `{"quotes":[{"symbol":"WEBN.DE","exchange":"GER","quoteType":"ETF",…}]}`. */
+        @GET("v1/finance/search")
+        fun search(
+            @Query("q") query: String,
+            @Query("quotesCount") count: Int = 10,
+            @Query("newsCount") newsCount: Int = 0,
+            @Header("User-Agent") userAgent: String = YAHOO_USER_AGENT,
+        ): Call<JsonElement>
     }
 
     /** Yahoo throttles non-browser agents outright (verified 2026-11-29). */

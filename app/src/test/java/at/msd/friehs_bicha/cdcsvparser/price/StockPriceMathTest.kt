@@ -112,4 +112,35 @@ class StockPriceMathTest {
         assertTrue(!StockPriceMath.plausible(70.0, 100.0))
         assertTrue(!StockPriceMath.plausible(100.0, 0.0))
     }
+
+    private fun search(vararg quotes: Triple<String, String, String>): kotlinx.serialization.json.JsonElement =
+        Json.parseToJsonElement(
+            quotes.joinToString(",", """{"quotes":[""", "]}") { (sym, ex, type) ->
+                """{"symbol":"$sym","exchange":"$ex","quoteType":"$type"}"""
+            },
+        )
+
+    @Test
+    fun yahooSymbolForPrefersXetraAndSkipsLookAlikes() {
+        val reply = search(
+            Triple("WEBNF", "PNK", "EQUITY"),
+            Triple("WEBN.MI", "MIL", "ETF"),
+            Triple("WEBN.DE", "GER", "ETF"),
+            Triple("WEBND.XD", "DXE", "ETF"),
+        )
+        assertEquals("WEBN.DE", StockPriceMath.yahooSymbolFor(reply, "WEBN"))
+    }
+
+    @Test
+    fun yahooSymbolForFallsBackToAnotherEurVenueThenAnyListing() {
+        assertEquals("WEBN.MI", StockPriceMath.yahooSymbolFor(search(Triple("WEBN.L", "LSE", "ETF"), Triple("WEBN.MI", "MIL", "ETF")), "WEBN"))
+        assertEquals("XYZ.L", StockPriceMath.yahooSymbolFor(search(Triple("XYZ.L", "LSE", "ETF")), "XYZ"))
+    }
+
+    @Test
+    fun yahooSymbolForIgnoresOtherTypesAndBadReplies() {
+        assertNull(StockPriceMath.yahooSymbolFor(search(Triple("WEBNF", "PNK", "EQUITY")), "WEBN"))
+        assertNull(StockPriceMath.yahooSymbolFor(search(Triple("WEBN.X", "CCC", "CRYPTOCURRENCY")), "WEBN"))
+        assertNull(StockPriceMath.yahooSymbolFor(Json.parseToJsonElement("""{"error":1}"""), "WEBN"))
+    }
 }
