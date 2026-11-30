@@ -12,11 +12,12 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -33,23 +34,31 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.Motion
 
 /**
- * The single-activity shell: one top bar (title, up, the settings action on
- * Main and Parse only), one snackbar host, the import progress dialog and
- * the NavHost of every destination.
+ * The single-activity shell: one top bar (the destination's title, up), the
+ * bottom bar of the four tabs, one snackbar host, the import progress dialog
+ * and the NavHost of every destination.
+ *
+ * Each tab is a nested graph. The Overview stack always stays at the bottom
+ * of the back stack; switching tabs pops (and saves) only the tab being
+ * left, so back from any tab root lands on the open overview.
  *
  * [showLoginFirst] = the very first start on this device (the sign-in screen
  * opens over Main); [openParse] = the fast-start launch, consumed once by the
@@ -63,8 +72,15 @@ fun AppNavHost(showLoginFirst: Boolean, openParse: Boolean) {
     var progressVisible by rememberSaveable { mutableStateOf(false) }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
-    val canGoUp = navController.previousBackStackEntry != null && backStackEntry != null
-    val showSettingsAction = destination?.hasRoute<MainRoute>() == true || destination?.hasRoute<ParseRoute>() == true
+    val routeClass = destination?.let { d -> NavChrome.titles.keys.firstOrNull { d.hasRoute(it) } }
+    // Destinations outside the tab graphs (the transaction detail) keep the
+    // tab they were opened from.
+    var lastTab by rememberSaveable { mutableStateOf(TopTab.OVERVIEW) }
+    val destinationTab = tabOf(destination)
+    LaunchedEffect(destinationTab) { if (destinationTab != null) lastTab = destinationTab }
+    val currentTab = destinationTab ?: lastTab
+    val isTabRoot = TopTab.entries.any { routeClass == it.root::class }
+    val canGoUp = !isTabRoot && navController.previousBackStackEntry != null && backStackEntry != null
 
     LaunchedEffect(Unit) {
         if (showLoginFirst) navController.navigate(LoginRoute)
@@ -85,6 +101,23 @@ fun AppNavHost(showLoginFirst: Boolean, openParse: Boolean) {
         navController.popBackStack(MainRoute, inclusive = false)
     }
 
+    fun selectTab(tab: TopTab) {
+        val from = tabOf(navController.currentDestination) ?: lastTab
+        if (tab == from) {
+            navController.popBackStack(tab.root, inclusive = false)
+            return
+        }
+        if (from != TopTab.OVERVIEW) {
+            navController.popBackStack(from.graph, inclusive = true, saveState = true)
+        }
+        if (tab != TopTab.OVERVIEW) {
+            navController.navigate(tab.graph) {
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+    }
+
     Scaffold(
         // The activity root already pads for the system bars.
         contentWindowInsets = WindowInsets(0),
@@ -92,7 +125,7 @@ fun AppNavHost(showLoginFirst: Boolean, openParse: Boolean) {
         topBar = {
             TopAppBar(
                 windowInsets = WindowInsets(0),
-                title = { Text(stringResource(R.string.cdcsvparser)) },
+                title = { Text(stringResource(NavChrome.titleFor(routeClass))) },
                 navigationIcon = {
                     if (canGoUp) {
                         IconButton(onClick = { navController.navigateUp() }) {
@@ -103,70 +136,95 @@ fun AppNavHost(showLoginFirst: Boolean, openParse: Boolean) {
                         }
                     }
                 },
-                actions = {
-                    if (showSettingsAction) {
-                        IconButton(onClick = { navController.navigate(SettingsRoute) }) {
-                            Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings))
-                        }
-                    }
-                },
             )
+        },
+        bottomBar = {
+            if (NavChrome.showsBottomBar(routeClass)) {
+                NavigationBar(windowInsets = WindowInsets(0)) {
+                    TopTab.entries.forEach { tab ->
+                        NavigationBarItem(
+                            selected = tab == currentTab,
+                            onClick = { selectTab(tab) },
+                            icon = { Icon(painterResource(tab.icon), contentDescription = null) },
+                            label = { Text(stringResource(tab.label)) },
+                        )
+                    }
+                }
+            }
         },
     ) { padding ->
         NavHost(
             navController = navController,
-            startDestination = MainRoute,
+            startDestination = OverviewTab,
             modifier = Modifier.padding(padding),
             enterTransition = { enter },
             exitTransition = { ExitTransition.None },
             popEnterTransition = { enter },
             popExitTransition = { ExitTransition.None },
         ) {
-            composable<MainRoute> {
-                MainDestination(
-                    snackbarHostState = snackbarHostState,
-                    showProgress = { progressVisible = it },
-                    onParse = { dedup -> navController.navigate(ParseRoute(dedupNote = dedup)) },
-                    onNetWorth = { navController.navigate(NetWorthRoute) },
-                )
+            navigation<OverviewTab>(startDestination = MainRoute) {
+                composable<MainRoute> {
+                    MainDestination(
+                        snackbarHostState = snackbarHostState,
+                        showProgress = { progressVisible = it },
+                        onParse = { dedup -> navController.navigate(ParseRoute(dedupNote = dedup)) },
+                        onNetWorth = { navController.navigate(NetWorthRoute) },
+                    )
+                }
+                composable<ParseRoute> {
+                    ParseDestination(
+                        snackbarHostState = snackbarHostState,
+                        onBack = { navController.popBackStack() },
+                        onWalletView = { selectTab(TopTab.HOLDINGS) },
+                        onAllTransactions = { selectTab(TopTab.ACTIVITY) },
+                    )
+                }
+                composable<NetWorthRoute> {
+                    NetWorthDestination(
+                        onTrackedAssetsClick = { selectTab(TopTab.HOLDINGS) },
+                        onSettingsClick = {
+                            selectTab(TopTab.MORE)
+                            navController.navigate(SettingsRoute) { launchSingleTop = true }
+                        },
+                    )
+                }
             }
-            composable<ParseRoute> {
-                ParseDestination(
-                    snackbarHostState = snackbarHostState,
-                    onBack = { navController.popBackStack() },
-                    onWalletView = { navController.navigate(WalletViewRoute) },
-                    onAllTransactions = { navController.navigate(TransactionsRoute) },
-                )
+            navigation<HoldingsTab>(startDestination = WalletViewRoute) {
+                composable<WalletViewRoute> {
+                    WalletViewDestination(onWalletClick = { navController.navigate(AssetsFilterRoute(it)) })
+                }
+                composable<AssetsFilterRoute> { entry ->
+                    val route = entry.toRoute<AssetsFilterRoute>()
+                    AssetsFilterDestination(route.walletId, onTransactionClick = { navController.navigate(TransactionDetailRoute(it)) })
+                }
             }
-            composable<TransactionsRoute> {
-                TransactionsDestination(onTransactionClick = { navController.navigate(TransactionDetailRoute(it)) })
+            navigation<ActivityTab>(startDestination = TransactionsRoute) {
+                composable<TransactionsRoute> {
+                    TransactionsDestination(onTransactionClick = { navController.navigate(TransactionDetailRoute(it)) })
+                }
             }
+            navigation<MoreTab>(startDestination = MoreRoute) {
+                composable<MoreRoute> {
+                    MoreDestination(
+                        onSettings = { navController.navigate(SettingsRoute) },
+                        onAbout = { navController.navigate(AboutRoute) },
+                    )
+                }
+                composable<SettingsRoute> {
+                    SettingsDestination(
+                        snackbarHostState = snackbarHostState,
+                        onAbout = { navController.navigate(AboutRoute) },
+                        onLogin = { navController.navigate(LoginRoute) },
+                        onSignedOut = ::backToMain,
+                    )
+                }
+                composable<AboutRoute> { AboutDestination() }
+            }
+            // Shared by the Holdings and Activity stacks.
             composable<TransactionDetailRoute> { entry ->
                 val route = entry.toRoute<TransactionDetailRoute>()
                 TransactionDetailDestination(route.transactionId, onGone = { navController.popBackStack() })
             }
-            composable<WalletViewRoute> {
-                WalletViewDestination(onWalletClick = { navController.navigate(AssetsFilterRoute(it)) })
-            }
-            composable<AssetsFilterRoute> { entry ->
-                val route = entry.toRoute<AssetsFilterRoute>()
-                AssetsFilterDestination(route.walletId, onTransactionClick = { navController.navigate(TransactionDetailRoute(it)) })
-            }
-            composable<NetWorthRoute> {
-                NetWorthDestination(
-                    onTrackedAssetsClick = { navController.navigate(WalletViewRoute) },
-                    onSettingsClick = { navController.navigate(SettingsRoute) },
-                )
-            }
-            composable<SettingsRoute> {
-                SettingsDestination(
-                    snackbarHostState = snackbarHostState,
-                    onAbout = { navController.navigate(AboutRoute) },
-                    onLogin = { navController.navigate(LoginRoute) },
-                    onSignedOut = ::backToMain,
-                )
-            }
-            composable<AboutRoute> { AboutDestination() }
             composable<LoginRoute> {
                 LoginDestination(
                     snackbarHostState = snackbarHostState,
@@ -179,6 +237,12 @@ fun AppNavHost(showLoginFirst: Boolean, openParse: Boolean) {
     }
 
     if (progressVisible) ProgressDialog()
+}
+
+/** The tab whose graph holds [destination]; null outside the tab graphs. */
+private fun tabOf(destination: NavDestination?): TopTab? {
+    val hierarchy = destination?.hierarchy ?: return null
+    return TopTab.entries.firstOrNull { tab -> hierarchy.any { it.hasRoute(tab.graph::class) } }
 }
 
 /** The blocking "Please wait" dialog while the file picker / import dispatch runs. */

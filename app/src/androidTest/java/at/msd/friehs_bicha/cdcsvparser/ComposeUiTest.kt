@@ -350,10 +350,49 @@ class ComposeUiTest {
     @Test
     fun settingsScreenShowsControls() {
         ensureOnMain()
-        // Gear icon: contentDescription from the settings string resource.
-        tap(waitFor(By.desc(str(R.string.settings)), "settings icon not visible"))
+        tap(waitText(str(R.string.tab_more)))
+        tap(waitText(str(R.string.settings)))
         waitText(str(R.string.app_type_label))
         waitText(str(R.string.use_strict_wallet_type))
+    }
+
+    @Test
+    fun bottomBarShowsTheFourTabsAndEachTabItsTitle() {
+        ensureOnMain()
+        listOf(R.string.tab_overview, R.string.tab_holdings, R.string.tab_activity, R.string.tab_more)
+            .forEach { waitText(str(it)) }
+        // A tab root shows its label twice: the bottom-bar item and the app-bar title.
+        listOf(R.string.tab_activity, R.string.tab_holdings, R.string.tab_more).forEach { tab ->
+            tap(waitText(str(tab)))
+            val deadline = System.currentTimeMillis() + 10_000
+            while (device.findObjects(By.text(str(tab))).size < 2 && System.currentTimeMillis() < deadline) {
+                sleep(300)
+            }
+            assertEquals("title of ${str(tab)} - screen had: ${visibleTexts()}", 2, device.findObjects(By.text(str(tab))).size)
+        }
+    }
+
+    @Test
+    fun backFromAnotherTabReturnsToTheOpenOverview() {
+        ensureOnMain()
+        parseTestUpload()
+        tap(waitText(str(R.string.tab_activity)))
+        waitFor(transactionRow("UI Test Wallet"), "no 'UI Test Wallet' row")
+        // Activity -> Holdings replaces the Activity stack; back still lands on the overview.
+        tap(waitText(str(R.string.tab_holdings)))
+        sleep(500)
+        device.pressBack()
+        waitText(str(R.string.overview_charts))
+    }
+
+    @Test
+    fun moreTabReachesAboutAndBack() {
+        ensureOnMain()
+        tap(waitText(str(R.string.tab_more)))
+        tap(waitText(str(R.string.about_us)))
+        waitText(str(R.string.about_developer))
+        device.pressBack()
+        waitText(str(R.string.settings))
     }
 
     @Test

@@ -1,0 +1,53 @@
+package at.msd.friehs_bicha.cdcsvparser
+
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.LoginRoute
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.MainRoute
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.NavChrome
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.SettingsRoute
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.SignUpRoute
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.TopTab
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.TransactionDetailRoute
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class NavChromeTest {
+
+    @Test
+    fun everyTabRootHasTheTabLabelAsTitle() {
+        TopTab.entries.forEach { tab ->
+            assertEquals(tab.name, tab.label, NavChrome.titleFor(tab.root::class))
+        }
+    }
+
+    @Test
+    fun noDestinationFallsBackToTheAppName() {
+        NavChrome.titles.forEach { (route, title) ->
+            assertNotEquals(route.simpleName, R.string.cdcsvparser, title)
+        }
+        assertEquals(R.string.settings, NavChrome.titleFor(SettingsRoute::class))
+        assertEquals(R.string.title_transaction, NavChrome.titleFor(TransactionDetailRoute::class))
+    }
+
+    @Test
+    fun unknownRouteFallsBackToTheAppName() {
+        assertEquals(R.string.cdcsvparser, NavChrome.titleFor(null))
+        assertEquals(R.string.cdcsvparser, NavChrome.titleFor(String::class))
+    }
+
+    @Test
+    fun bottomBarHiddenOnlyOnTheSignInFlows() {
+        assertFalse(NavChrome.showsBottomBar(LoginRoute::class))
+        assertFalse(NavChrome.showsBottomBar(SignUpRoute::class))
+        assertTrue(NavChrome.showsBottomBar(MainRoute::class))
+        assertTrue(NavChrome.showsBottomBar(TransactionDetailRoute::class))
+    }
+
+    @Test
+    fun tabsAreDistinctGraphsAndRoots() {
+        assertEquals(4, TopTab.entries.map { it.graph }.toSet().size)
+        assertEquals(4, TopTab.entries.map { it.root }.toSet().size)
+    }
+}

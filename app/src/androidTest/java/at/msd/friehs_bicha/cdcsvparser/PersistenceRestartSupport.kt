@@ -172,9 +172,10 @@ internal abstract class PersistenceRestartSupport(private val wipesAtStart: Bool
         )
     }
 
-    /** The settings gear (action bar) from the current screen; waits for the first row. */
+    /** Settings via the More tab from the current screen; waits for the first row. */
     protected fun openSettings() {
-        tap(waitFor(By.desc(str(R.string.settings)), "settings icon not visible"))
+        tap(waitText(str(R.string.tab_more)))
+        tap(waitText(str(R.string.settings)))
         waitText(str(R.string.app_type_label))
     }
 

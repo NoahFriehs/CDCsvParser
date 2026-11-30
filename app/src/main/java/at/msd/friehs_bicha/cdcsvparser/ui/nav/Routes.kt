@@ -37,3 +37,19 @@ object LoginRoute
 
 @Serializable
 object SignUpRoute
+
+@Serializable
+object MoreRoute
+
+/** The bottom-bar tab graphs; each nests its own back stack. */
+@Serializable
+object OverviewTab
+
+@Serializable
+object HoldingsTab
+
+@Serializable
+object ActivityTab
+
+@Serializable
+object MoreTab

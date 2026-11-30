@@ -405,4 +405,11 @@
     <string name="tx_kind_crypto_bounty_credited">Prämie</string>
     <string name="tx_kind_crypto_gift_received">Geschenk erhalten</string>
     <string name="signup_heading">Konto erstellen</string>
+    <!-- Navigation: bottom-bar tabs and per-screen titles -->
+    <string name="tab_overview">Übersicht</string>
+    <string name="tab_holdings">Bestände</string>
+    <string name="tab_activity">Aktivität</string>
+    <string name="tab_more">Mehr</string>
+    <string name="title_transaction">Transaktion</string>
+    <string name="no_data_yet">Noch keine Daten. Lesen Sie im Tab Übersicht eine Datei ein.</string>
 </resources>

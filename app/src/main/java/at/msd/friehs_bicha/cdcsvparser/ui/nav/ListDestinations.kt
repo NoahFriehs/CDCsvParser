@@ -19,6 +19,8 @@ import at.msd.friehs_bicha.cdcsvparser.core.WalletAssets
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.AboutScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.AssetsFilterScreen
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.MoreScreen
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.NoDataHint
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TransactionDetailScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TransactionsScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.WalletViewScreen
@@ -54,8 +56,24 @@ private fun sendMail(context: Context) {
     }
 }
 
+/** True once the core posted a model in this process. */
+@Composable
+private fun modelLoaded(): Boolean {
+    val posted by Core.parsedDataFeed.values.collectAsStateWithLifecycle(initialValue = null)
+    return posted != null || Core.parsedDataFeed.value != null
+}
+
+@Composable
+fun MoreDestination(onSettings: () -> Unit, onAbout: () -> Unit) {
+    MoreScreen(onSettingsClick = onSettings, onAboutClick = onAbout)
+}
+
 @Composable
 fun TransactionsDestination(onTransactionClick: (Int) -> Unit) {
+    if (!modelLoaded()) {
+        NoDataHint()
+        return
+    }
     val viewModel: TransactionsViewModel = viewModel()
     val rows by viewModel.visibleRows.collectAsStateWithLifecycle()
     val holdingValues by viewModel.holdingValues.collectAsStateWithLifecycle()
@@ -110,6 +128,10 @@ private fun sortKeyFor(index: Int): WalletSortKey = when (index) {
 
 @Composable
 fun WalletViewDestination(onWalletClick: (Int) -> Unit) {
+    if (!modelLoaded()) {
+        NoDataHint()
+        return
+    }
     LaunchedEffect(Unit) { Core.refreshPricesIfStale() }
     val viewModel: WalletsViewModel = viewModel()
     val rows by viewModel.rows.collectAsStateWithLifecycle()
