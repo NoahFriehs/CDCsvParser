@@ -10,6 +10,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -30,6 +31,7 @@ fun MoreScreen(
     onLoadFromDbClick: () -> Unit,
     onAlertsClick: () -> Unit,
     onManualClick: () -> Unit,
+    onSpendingClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onAboutClick: () -> Unit,
 ) {
@@ -51,6 +53,8 @@ fun MoreScreen(
         MoreEntry(rememberVectorPainter(Icons.Filled.Notifications), stringResource(R.string.title_alerts), onAlertsClick)
         HorizontalDivider()
         MoreEntry(rememberVectorPainter(Icons.Filled.Edit), stringResource(R.string.manual_title), onManualClick)
+        HorizontalDivider()
+        MoreEntry(rememberVectorPainter(Icons.Filled.ShoppingCart), stringResource(R.string.spending_title), onSpendingClick)
         HorizontalDivider()
         MoreEntry(painterResource(R.drawable.ic_settings_24), stringResource(R.string.settings), onSettingsClick)
         HorizontalDivider()

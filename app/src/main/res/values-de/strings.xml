@@ -444,4 +444,44 @@
     <string name="manual_field_eur">Wert in €</string>
     <string name="manual_field_note">Notiz (optional)</string>
     <string name="manual_invalid">Bitte prüfen Sie die Eingaben: ein Datum als JJJJ-MM-TT HH:MM, eine Währung aus Buchstaben und Ziffern, eine Menge über 0 und ein Wert ab 0 (eine Zahlung über 0).</string>
+    <string name="spending_title">Ausgaben &amp; Budgets</string>
+    <string name="spending_older_month">Vorheriger Monat</string>
+    <string name="spending_newer_month">Nächster Monat</string>
+    <string name="spending_categories">Nach Kategorie</string>
+    <string name="spending_empty_month">Keine Kartenausgaben in diesem Monat.</string>
+    <string name="spending_add_budget">Budget festlegen</string>
+    <string name="spending_budget_progress">%1$s von %2$s (%3$d %%)</string>
+    <string name="spending_merchants">Händler</string>
+    <string name="spending_merchants_help">Tippen Sie auf einen Händler, um ihn einer anderen Kategorie zuzuordnen; das gilt für alle seine Zahlungen.</string>
+    <string name="spending_category_set_by_you">%1$s (von Ihnen gewählt)</string>
+    <string name="spending_recurring">Wiederkehrende Zahlungen</string>
+    <string name="spending_recurring_empty">Noch keine wiederkehrenden Zahlungen erkannt - sie erscheinen nach drei Zahlungen in gleichem Abstand und gleicher Höhe.</string>
+    <string name="spending_recurring_total">Insgesamt etwa %1$s pro Monat</string>
+    <string name="spending_recurring_next">nächste am %1$s</string>
+    <string name="spending_per_week">/ Woche</string>
+    <string name="spending_per_month">/ Monat</string>
+    <string name="spending_per_year">/ Jahr</string>
+    <string name="spending_budget_title">Monatsbudget</string>
+    <string name="spending_budget_limit">Limit pro Monat in €</string>
+    <string name="spending_budget_help" formatted="false">Sie werden benachrichtigt, wenn ein Monat 80 % und 100 % des Limits erreicht.</string>
+    <string name="spending_budget_invalid">Bitte wählen Sie eine Kategorie und geben Sie einen Betrag über 0 ein.</string>
+    <string name="spending_pick_category">Zuordnen zu:</string>
+    <string name="category_groceries">Lebensmittel</string>
+    <string name="category_dining">Essen &amp; Trinken</string>
+    <string name="category_transport">Mobilität</string>
+    <string name="category_shopping">Einkäufe</string>
+    <string name="category_subscriptions">Abos</string>
+    <string name="category_utilities">Energie &amp; Telefon</string>
+    <string name="category_entertainment">Freizeit</string>
+    <string name="category_travel">Reisen</string>
+    <string name="category_health">Gesundheit &amp; Fitness</string>
+    <string name="category_cash">Bargeld</string>
+    <string name="category_other">Sonstiges</string>
+    <string name="alert_budget_near_title">%1$s: 80 %% des Budgets verbraucht</string>
+    <string name="alert_budget_over_title">%1$s: Budget überschritten</string>
+    <string name="alert_budget_body">%1$s von %2$s diesen Monat für %3$s ausgegeben.</string>
+    <plurals name="spending_payments">
+        <item quantity="one">%1$d Zahlung</item>
+        <item quantity="other">%1$d Zahlungen</item>
+    </plurals>
 </resources>

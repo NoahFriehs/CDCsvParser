@@ -1,0 +1,124 @@
+package at.msd.friehs_bicha.cdcsvparser.app
+
+import java.time.LocalDate
+import java.time.format.DateTimeParseException
+
+/**
+ * The JVM mirror of the core's spending views (`coreQuery`) and of the two
+ * user-editable sheet kinds behind them: the merchant category override
+ * (`CM`) and the monthly budget (`BG`). The core owns the vocabulary, the
+ * categorization and every figure; this file only builds and parses lines.
+ */
+object SpendingLines {
+    const val KIND_OVERRIDE = "CM"
+    const val KIND_BUDGET = "BG"
+
+    /** The core's category tokens, display order (the core's `CATEGORIES` query returns the same). */
+    val CATEGORIES = listOf(
+        "GROCERIES", "DINING", "TRANSPORT", "SHOPPING", "SUBSCRIPTIONS", "UTILITIES",
+        "ENTERTAINMENT", "TRAVEL", "HEALTH", "CASH", "OTHER",
+    )
+
+    data class CategorySpend(val category: String, val eur: Double, val payments: Int)
+
+    data class MerchantSpend(
+        val merchant: String,
+        val category: String,
+        val eur: Double,
+        val payments: Int,
+        val overridden: Boolean,
+    )
+
+    enum class Cadence { WEEKLY, MONTHLY, YEARLY }
+
+    data class Recurring(
+        val merchant: String,
+        val category: String,
+        val typicalEur: Double,
+        val cadence: Cadence,
+        val last: LocalDate,
+        val next: LocalDate,
+        val payments: Int,
+    ) {
+        /** The cost per month (weekly x 52/12, yearly / 12). */
+        val monthlyEur: Double
+            get() = when (cadence) {
+                Cadence.WEEKLY -> typicalEur * 52.0 / 12.0
+                Cadence.MONTHLY -> typicalEur
+                Cadence.YEARLY -> typicalEur / 12.0
+            }
+    }
+
+    data class BudgetStatus(
+        val id: String,
+        val category: String,
+        val limitEur: Double,
+        val spentEur: Double,
+        val percent: Double,
+    )
+
+    fun parseCategory(line: String): CategorySpend? {
+        val f = LiabilityLine.splitLine(line)
+        if (f.size != 4 || f[0] != "CAT" || f[1] !in CATEGORIES) return null
+        return CategorySpend(f[1], f[2].finite() ?: return null, f[3].toIntOrNull() ?: return null)
+    }
+
+    fun parseMerchant(line: String): MerchantSpend? {
+        val f = LiabilityLine.splitLine(line)
+        if (f.size != 6 || f[0] != "MER" || f[2] !in CATEGORIES) return null
+        return MerchantSpend(
+            merchant = f[1],
+            category = f[2],
+            eur = f[3].finite() ?: return null,
+            payments = f[4].toIntOrNull() ?: return null,
+            overridden = f[5] == "1",
+        )
+    }
+
+    fun parseRecurring(line: String): Recurring? {
+        val f = LiabilityLine.splitLine(line)
+        if (f.size != 8 || f[0] != "REC" || f[2] !in CATEGORIES) return null
+        val cadence = Cadence.entries.firstOrNull { it.name == f[4] } ?: return null
+        return try {
+            Recurring(
+                merchant = f[1],
+                category = f[2],
+                typicalEur = f[3].finite() ?: return null,
+                cadence = cadence,
+                last = LocalDate.parse(f[5]),
+                next = LocalDate.parse(f[6]),
+                payments = f[7].toIntOrNull() ?: return null,
+            )
+        } catch (e: DateTimeParseException) {
+            null
+        }
+    }
+
+    fun parseBudget(line: String): BudgetStatus? {
+        val f = LiabilityLine.splitLine(line)
+        if (f.size != 6 || f[0] != "BUD" || f[2] !in CATEGORIES) return null
+        return BudgetStatus(
+            id = f[1],
+            category = f[2],
+            limitEur = f[3].finite() ?: return null,
+            spentEur = f[4].finite() ?: return null,
+            percent = f[5].finite() ?: return null,
+        )
+    }
+
+    /** `CM;<id>;<merchant>;<category>` - one override per merchant (the core replaces an older one). */
+    fun overrideLine(id: String, merchant: String, category: String): String =
+        "$KIND_OVERRIDE;$id;${LiabilityLine.escapeField(merchant)};$category"
+
+    /**
+     * `BG;<id>;<category>;<limitEur>` from the dialog input; null = not a
+     * positive amount (decimal comma accepted).
+     */
+    fun budgetLine(id: String, category: String, limit: String): String? {
+        val value = limit.replace(',', '.').trim().toDoubleOrNull() ?: return null
+        if (!value.isFinite() || value <= 0.0 || category !in CATEGORIES) return null
+        return "$KIND_BUDGET;$id;$category;${LiabilityLine.formatDecimal(value)}"
+    }
+
+    private fun String.finite(): Double? = toDoubleOrNull()?.takeIf { it.isFinite() }
+}

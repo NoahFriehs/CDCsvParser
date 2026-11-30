@@ -8,6 +8,7 @@ package at.msd.friehs_bicha.cdcsvparser.app
  *
  * `FIRED;PRICE;<id>;<symbol>;<ABOVE|BELOW>;<thresholdEur>;<priceEur>`
  * `FIRED;GOAL;<id>;<label>;<metric>;<currentEur>;<targetEur>`
+ * `FIRED;BUDGET;<id>;<category>;<80|100>;<spentEur>;<limitEur>`
  * (the goal [Goal.label] is `;;`-escaped, the single shared escape
  * rule of the line format; both kinds carry exactly 7 fields.)
  */
@@ -31,10 +32,21 @@ sealed interface FiredLine {
         val targetEur: Double,
     ) : FiredLine
 
+    data class Budget(
+        override val id: String,
+        /** A [SpendingLines.CATEGORIES] token. */
+        val category: String,
+        /** 80 or 100 (percent of the limit reached). */
+        val level: Int,
+        val spentEur: Double,
+        val limitEur: Double,
+    ) : FiredLine
+
     companion object {
         const val PREFIX = "FIRED"
         private const val KIND_PRICE = "PRICE"
         private const val KIND_GOAL = "GOAL"
+        private const val KIND_BUDGET = "BUDGET"
         private const val MAX_ID_LENGTH = 64
         private const val MAX_SYMBOL_LENGTH = 16
         private const val MAX_LABEL_LENGTH = 512
@@ -48,9 +60,16 @@ sealed interface FiredLine {
             val f = LiabilityLine.splitLine(line)
             if (f.size != 7 || f[0] != PREFIX) return null
             val kind = f[1]
-            if (kind != KIND_PRICE && kind != KIND_GOAL) return null
+            if (kind != KIND_PRICE && kind != KIND_GOAL && kind != KIND_BUDGET) return null
             val id = f[2]
             if (id.isEmpty() || id.length > MAX_ID_LENGTH || id.any { !it.isLetterOrDigit() && it != '-' }) return null
+            if (kind == KIND_BUDGET) {
+                if (f[3] !in SpendingLines.CATEGORIES) return null
+                val level = f[4].toIntOrNull()?.takeIf { it == 80 || it == 100 } ?: return null
+                val spent = parseFinite(f[5]) ?: return null
+                val limit = parseFinite(f[6]) ?: return null
+                return Budget(id, f[3], level, spent, limit)
+            }
             if (kind == KIND_PRICE) {
                 val symbol = f[3]
                 if (symbol.isEmpty() || symbol.length > MAX_SYMBOL_LENGTH || symbol.any { !it.isLetterOrDigit() }) return null

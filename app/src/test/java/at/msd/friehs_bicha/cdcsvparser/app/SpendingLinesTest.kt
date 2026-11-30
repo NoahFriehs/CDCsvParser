@@ -1,0 +1,54 @@
+package at.msd.friehs_bicha.cdcsvparser.app
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+class SpendingLinesTest {
+
+    @Test
+    fun parsesTheCoreViews() {
+        assertEquals(SpendingLines.CategorySpend("GROCERIES", 57.75, 2), SpendingLines.parseCategory("CAT;GROCERIES;57.75;2"))
+        assertEquals(
+            SpendingLines.MerchantSpend("Café;Bar", "DINING", 15.0, 1, true),
+            SpendingLines.parseMerchant("MER;Café;;Bar;DINING;15;1;1"),
+        )
+        val rec = SpendingLines.parseRecurring("REC;Gym Club;HEALTH;9.9;WEEKLY;2026-05-22;2026-05-29;4")!!
+        assertEquals(SpendingLines.Cadence.WEEKLY, rec.cadence)
+        assertEquals(LocalDate.of(2026, 5, 29), rec.next)
+        assertEquals(9.9 * 52 / 12, rec.monthlyEur, 1e-9)
+        assertEquals(
+            SpendingLines.BudgetStatus("b1", "GROCERIES", 100.0, 105.0, 105.0),
+            SpendingLines.parseBudget("BUD;b1;GROCERIES;100;105;105"),
+        )
+    }
+
+    @Test
+    fun rejectsDrift() {
+        assertNull(SpendingLines.parseCategory("CAT;FOOD;1;1"))
+        assertNull(SpendingLines.parseMerchant("MER;x;DINING;1;1"))
+        assertNull(SpendingLines.parseRecurring("REC;x;DINING;1;DAILY;2026-05-22;2026-05-29;4"))
+        assertNull(SpendingLines.parseRecurring("REC;x;DINING;1;WEEKLY;2026-02-30;2026-05-29;4"))
+        assertNull(SpendingLines.parseBudget("BUD;b1;GROCERIES;x;1;1"))
+    }
+
+    @Test
+    fun buildsTheSheetLines() {
+        assertEquals("CM;o1;A;;B;DINING", SpendingLines.overrideLine("o1", "A;B", "DINING"))
+        assertEquals("BG;b1;GROCERIES;250.5", SpendingLines.budgetLine("b1", "GROCERIES", "250,50"))
+        assertNull(SpendingLines.budgetLine("b1", "GROCERIES", "0"))
+        assertNull(SpendingLines.budgetLine("b1", "FOOD", "10"))
+        assertTrue(SpendingLines.CATEGORIES.size == 11)
+    }
+
+    @Test
+    fun parsesTheBudgetAlert() {
+        val fired = FiredLine.parse("FIRED;BUDGET;b1;GROCERIES;80;85;100") as FiredLine.Budget
+        assertEquals(80, fired.level)
+        assertEquals(85.0, fired.spentEur, 0.0)
+        assertNull(FiredLine.parse("FIRED;BUDGET;b1;GROCERIES;90;85;100"))
+        assertNull(FiredLine.parse("FIRED;BUDGET;b1;FOOD;80;85;100"))
+    }
+}

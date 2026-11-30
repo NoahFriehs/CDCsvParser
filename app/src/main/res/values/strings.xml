@@ -450,4 +450,44 @@
     <string name="manual_field_eur">Value in €</string>
     <string name="manual_field_note">Note (optional)</string>
     <string name="manual_invalid">Please check the inputs: a date as YYYY-MM-DD HH:MM, a currency of letters and digits, an amount above 0 and a value of at least 0 (a payment above 0).</string>
+    <string name="spending_title">Spending &amp; budgets</string>
+    <string name="spending_older_month">Previous month</string>
+    <string name="spending_newer_month">Next month</string>
+    <string name="spending_categories">By category</string>
+    <string name="spending_empty_month">No card spending in this month.</string>
+    <string name="spending_add_budget">Set a budget</string>
+    <string name="spending_budget_progress">%1$s of %2$s (%3$d %%)</string>
+    <string name="spending_merchants">Merchants</string>
+    <string name="spending_merchants_help">Tap a merchant to file it under another category; the choice applies to all its payments.</string>
+    <string name="spending_category_set_by_you">%1$s (set by you)</string>
+    <string name="spending_recurring">Recurring payments</string>
+    <string name="spending_recurring_empty">No recurring payments found yet - they show after three payments at a steady interval and amount.</string>
+    <string name="spending_recurring_total">About %1$s per month in total</string>
+    <string name="spending_recurring_next">next on %1$s</string>
+    <string name="spending_per_week">/ week</string>
+    <string name="spending_per_month">/ month</string>
+    <string name="spending_per_year">/ year</string>
+    <string name="spending_budget_title">Monthly budget</string>
+    <string name="spending_budget_limit">Limit per month in €</string>
+    <string name="spending_budget_help" formatted="false">You get a notification when a month reaches 80 % and 100 % of the limit.</string>
+    <string name="spending_budget_invalid">Please pick a category and enter an amount above 0.</string>
+    <string name="spending_pick_category">File under:</string>
+    <string name="category_groceries">Groceries</string>
+    <string name="category_dining">Dining out</string>
+    <string name="category_transport">Transport</string>
+    <string name="category_shopping">Shopping</string>
+    <string name="category_subscriptions">Subscriptions</string>
+    <string name="category_utilities">Utilities &amp; phone</string>
+    <string name="category_entertainment">Leisure</string>
+    <string name="category_travel">Travel</string>
+    <string name="category_health">Health &amp; fitness</string>
+    <string name="category_cash">Cash</string>
+    <string name="category_other">Other</string>
+    <string name="alert_budget_near_title">%1$s: 80 %% of the budget used</string>
+    <string name="alert_budget_over_title">%1$s: budget exceeded</string>
+    <string name="alert_budget_body">%1$s of %2$s spent on %3$s this month.</string>
+    <plurals name="spending_payments">
+        <item quantity="one">%1$d payment</item>
+        <item quantity="other">%1$d payments</item>
+    </plurals>
 </resources>

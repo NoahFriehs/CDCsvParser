@@ -101,6 +101,7 @@ fun MoreDestination(
     onLoadFromDb: () -> Unit,
     onAlerts: () -> Unit,
     onManual: () -> Unit,
+    onSpending: () -> Unit,
     onSettings: () -> Unit,
     onAbout: () -> Unit,
 ) {
@@ -115,6 +116,7 @@ fun MoreDestination(
         onLoadFromDbClick = onLoadFromDb,
         onAlertsClick = onAlerts,
         onManualClick = onManual,
+        onSpendingClick = onSpending,
         onSettingsClick = onSettings,
         onAboutClick = onAbout,
     )

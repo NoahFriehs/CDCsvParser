@@ -342,6 +342,20 @@ class CoreService private constructor() {
             sheetDelete(ManualTxLine.KIND + id).also { if (it) instance.afterManualChange() }
         }
 
+        /**
+         * A computed read view of the core ("SPEND;2026-11", "RECURRING",
+         * see the core's DataHolder::query) - the stored core is loaded
+         * first when not live, so the spending screen works after a cold
+         * start too. Empty when nothing is available.
+         */
+        fun query(q: String): List<String> = onCoreThread {
+            if (!isCoreInitialized) return@onCoreThread emptyList()
+            instance.ensureLiveCore()
+            coreQuery(q)?.toList() ?: emptyList()
+        }
+
+        private external fun coreQuery(query: String): Array<String>?
+
         /** The manual transaction lines (the stored core is loaded first when not live). */
         fun manualLines(): List<String> = onCoreThread {
             if (!isCoreInitialized) return@onCoreThread emptyList()

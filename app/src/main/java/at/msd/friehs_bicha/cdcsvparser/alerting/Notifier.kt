@@ -11,6 +11,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.AlertDirection
 import at.msd.friehs_bicha.cdcsvparser.app.FiredLine
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.ui.activity.StartingActivity
+import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 
 /**
@@ -113,6 +114,21 @@ object Notifier {
                         StringHelper.formatAmountToString(fired.targetEur),
                     )
                     id = notificationId("G", fired.id)
+                }
+                is FiredLine.Budget -> {
+                    val category = appContext.getString(categoryLabelRes(fired.category))
+                    title = appContext.getString(
+                        if (fired.level >= 100) R.string.alert_budget_over_title else R.string.alert_budget_near_title,
+                        category,
+                    )
+                    body = appContext.getString(
+                        R.string.alert_budget_body,
+                        StringHelper.formatAmountToString(fired.spentEur),
+                        StringHelper.formatAmountToString(fired.limitEur),
+                        category,
+                    )
+                    // One notification per budget: the 100 % one replaces the 80 % one.
+                    id = notificationId("B", fired.id)
                 }
             }
             val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
