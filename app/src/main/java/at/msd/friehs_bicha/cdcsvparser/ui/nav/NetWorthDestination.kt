@@ -21,8 +21,10 @@ import at.msd.friehs_bicha.cdcsvparser.app.networth.StockValueSeries
 import at.msd.friehs_bicha.cdcsvparser.core.ChartSeries
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreFeed
-import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
+import kotlinx.coroutines.CoroutineDispatcher
+import at.msd.friehs_bicha.cdcsvparser.core.SheetSource
+import at.msd.friehs_bicha.cdcsvparser.core.CoreSheet
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
@@ -43,7 +45,11 @@ import java.time.LocalDate
  * goal edit in settings mutates the sheet without a post) — the screen
  * holds only the remembered values, the core stays the source.
  */
-class NetWorthViewModel(private val core: CoreSource = Core) : ViewModel() {
+class NetWorthViewModel(
+    private val core: CoreSource = Core,
+    private val sheet: SheetSource = CoreSheet,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+) : ViewModel() {
 
     /** The returns block: the core metric lines parsed + the priced series' first day. */
     data class ReturnsState(val metrics: ReturnsMetrics, val firstDay: LocalDate)
@@ -87,13 +93,13 @@ class NetWorthViewModel(private val core: CoreSource = Core) : ViewModel() {
      */
     fun refreshSnapshot() {
         viewModelScope.launch {
-            val lines = withContext(Dispatchers.IO) { CoreService.netWorthSnapshot() }
-            val goals = withContext(Dispatchers.IO) {
-                CoreService.sheetLines(GoalLine.KIND).mapNotNull { GoalLine.parse(it) }
+            val lines = withContext(io) { sheet.netWorthSnapshot() }
+            val goals = withContext(io) {
+                sheet.sheetLines(GoalLine.KIND).mapNotNull { GoalLine.parse(it) }
             }
-            val points = withContext(Dispatchers.IO) {
+            val points = withContext(io) {
                 StockValueSeries.build(
-                    holdings = CoreService.sheetLines(StockHoldingLine.KIND).mapNotNull { StockHoldingLine.parse(it) },
+                    holdings = sheet.sheetLines(StockHoldingLine.KIND).mapNotNull { StockHoldingLine.parse(it) },
                     history = StockPriceStore.history(),
                     livePrices = StockPriceStore.currentPrices(),
                     today = LocalDate.now(),
@@ -150,7 +156,7 @@ class NetWorthViewModel(private val core: CoreSource = Core) : ViewModel() {
         }
         returns = firstDay?.let {
             lines.takeIf { l -> l.isNotEmpty() }
-                ?.let { withContext(Dispatchers.IO) { CoreService.returnMetrics(it) } }
+                ?.let { withContext(io) { sheet.returnMetrics(it) } }
                 ?.let { ReturnsMetrics.fromLines(it) }
                 ?.let { ReturnsState(it, firstDay) }
         }

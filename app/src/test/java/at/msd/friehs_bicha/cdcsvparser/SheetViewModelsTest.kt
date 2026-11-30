@@ -1,0 +1,84 @@
+package at.msd.friehs_bicha.cdcsvparser
+
+import at.msd.friehs_bicha.cdcsvparser.core.SheetSource
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.HeroViewModel
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.NetWorthViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+/** The net-worth and hero view models over a fake balance sheet (no core). */
+@OptIn(ExperimentalCoroutinesApi::class)
+class SheetViewModelsTest {
+
+    private val dispatcher = UnconfinedTestDispatcher()
+
+    private class FakeSheet(
+        val snapshot: List<String> = emptyList(),
+        val lines: Map<String, List<String>> = emptyMap(),
+    ) : SheetSource {
+        var snapshotReads = 0
+        override fun netWorthSnapshot(): List<String> = snapshot.also { snapshotReads++ }
+        override fun sheetLines(kind: String): List<String> = lines[kind].orEmpty()
+        override fun returnMetrics(series: List<String>): List<String> = emptyList()
+    }
+
+    @Before
+    fun setUp() = Dispatchers.setMain(dispatcher)
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    @Test
+    fun netWorthReadsTheSnapshotAndJoinsGoalsWithTheirProgress() = runTest(dispatcher) {
+        val sheet = FakeSheet(
+            snapshot = listOf(
+                "NW;1234.56;355000;104092.9792;252141.5808;0;0",
+                "GP;u1;1234.56;1000;1.23456;reached",
+            ),
+            lines = mapOf("G" to listOf("G;u1;Bike;1000;-;ASSETS")),
+        )
+        val vm = NetWorthViewModel(sheet = sheet, io = dispatcher)
+        assertEquals(252141.5808, vm.snapshot!!.netWorthEur, 1e-6)
+        assertEquals(1, vm.goalRows.size)
+        assertEquals("Bike", vm.goalRows.single().label)
+        assertTrue(vm.goalRows.single().reached)
+        assertTrue(vm.stockPoints.isEmpty())
+    }
+
+    @Test
+    fun netWorthWithoutASnapshotLineStaysEmpty() = runTest(dispatcher) {
+        val vm = NetWorthViewModel(sheet = FakeSheet(), io = dispatcher)
+        assertNull(vm.snapshot)
+        assertTrue(vm.goalRows.isEmpty())
+    }
+
+    @Test
+    fun netWorthReturnsAreClearedWithoutASeries() = runTest(dispatcher) {
+        val vm = NetWorthViewModel(sheet = FakeSheet(), io = dispatcher)
+        vm.rebuildReturns(null, emptyMap())
+        assertNull(vm.returns)
+    }
+
+    @Test
+    fun heroReadsTheSnapshotLinesAndTheSignInSeam() = runTest(dispatcher) {
+        val sheet = FakeSheet(snapshot = listOf("NW;10;0;0;10;0;0"))
+        val vm = HeroViewModel(sheet = sheet, io = dispatcher, signedIn = { false })
+        assertEquals(listOf("NW;10;0;0;10;0;0"), vm.sheetLines)
+        assertFalse(vm.isSignedIn)
+        vm.refreshSheetLines()
+        assertEquals(2, sheet.snapshotReads)
+        vm.rebuildSummary(emptyMap())
+        assertNull("no chart series yet: no hero delta", vm.summary)
+    }
+}
