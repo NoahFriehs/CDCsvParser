@@ -13,8 +13,12 @@ object TransactionsRoute
 @Serializable
 data class TransactionDetailRoute(val transactionId: Int)
 
+/** The Holdings tab's root: the wallets + the balance-sheet sections. */
 @Serializable
-object WalletViewRoute
+object HoldingsRoute
+
+@Serializable
+object AlertsRoute
 
 /** One wallet's aggregates + transactions; -1 = the first wallet. */
 @Serializable

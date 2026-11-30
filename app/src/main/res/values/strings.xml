@@ -95,8 +95,7 @@
     <string name="priceAttribution">Prices provided by \n<a href="https://www.bitstamp.net/">Bitstamp</a>, <a href="https://min-api.cryptocompare.com/">CryptoCompare API</a>, <a href="https://www.kraken.com/">Kraken</a> &amp; <a href="https://www.coingecko.com/">CoinGecko</a></string>
     <string name="settings">Settings</string>
     <string name="settings_tab_general">General</string>
-    <string name="settings_tab_portfolio">Portfolio</string>
-    <string name="settings_tab_alerts">Alerts</string>
+    <string name="title_alerts">Alerts</string>
     <string name="settings_tab_data">Data &amp; account</string>
     <string name="use_strict_wallet_type">Use strict wallet type (card only)</string>
     <string name="wallet_incomplete_history">Negative from a partial export — the earliest transactions are missing</string>
@@ -418,4 +417,8 @@
     <string name="tab_more">More</string>
     <string name="title_transaction">Transaction</string>
     <string name="no_data_yet">No data yet. Import a file on the Overview tab.</string>
+    <string name="holdings_tab_wallets">Wallets</string>
+    <string name="holdings_tab_stocks">Stocks</string>
+    <string name="holdings_tab_assets">Assets</string>
+    <string name="holdings_tab_liabilities">Liabilities</string>
 </resources>

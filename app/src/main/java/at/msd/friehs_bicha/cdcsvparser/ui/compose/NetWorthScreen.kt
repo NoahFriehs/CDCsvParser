@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -19,10 +20,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.GoalMetric
@@ -55,12 +55,13 @@ fun NetWorthScreen(
     returnsFirstDay: LocalDate?,
     /** Tracked assets row tap: the existing per-wallet screen. */
     onTrackedAssetsClick: () -> Unit,
-    /** Liabilities & assets row tap: the settings sections. */
-    onSettingsClick: () -> Unit,
+    /** Liabilities, assets & stocks row tap: that section of the Holdings tab. */
+    onHoldingsClick: (HoldingsSection) -> Unit,
+    /** A goal was added, edited or deleted (the progress card re-reads). */
+    onGoalsChanged: () -> Unit = {},
     /** The stock holdings' daily EUR value (the stocks chart); empty = no chart. */
     stockPoints: List<ChartPoint> = emptyList(),
 ) {
-    val title = stringResource(R.string.networth_title)
     val trackedLabel = stringResource(R.string.networth_row_tracked)
     val assetsLabel = stringResource(R.string.networth_row_assets)
     val liabilitiesLabel = stringResource(R.string.networth_row_liabilities)
@@ -78,11 +79,7 @@ fun NetWorthScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.padding(top = 32.dp),
-            )
+            // The app bar carries the screen title.
             Spacer(Modifier.height(16.dp))
             if (snapshot == null) {
                 // The core has no live state yet (the not-ready window):
@@ -126,13 +123,13 @@ fun NetWorthScreen(
                     SnapshotRow(
                         label = assetsLabel,
                         amount = StringHelper.formatAmountToString(snapshot.nonFinancialEur),
-                        onClick = onSettingsClick,
+                        onClick = { onHoldingsClick(HoldingsSection.ASSETS) },
                     )
                     if (snapshot.stocksEur > 0.0 || snapshot.unpricedStocks > 0) {
                         SnapshotRow(
                             label = stocksLabel,
                             amount = StringHelper.formatAmountToString(snapshot.stocksEur),
-                            onClick = onSettingsClick,
+                            onClick = { onHoldingsClick(HoldingsSection.STOCKS) },
                         )
                     }
                     SnapshotRow(
@@ -141,7 +138,7 @@ fun NetWorthScreen(
                         label = liabilitiesLabel,
                         // 0.0 - x, not -x: no liabilities must not render as "-0 €".
                         amount = StringHelper.formatAmountToString(0.0 - snapshot.liabilitiesEur),
-                        onClick = onSettingsClick,
+                        onClick = { onHoldingsClick(HoldingsSection.LIABILITIES) },
                     )
                     SnapshotRow(
                         label = netLabel,
@@ -217,6 +214,10 @@ fun NetWorthScreen(
                     }
                 }
             }
+            // Goal editing sits under the progress it drives.
+            Spacer(Modifier.height(24.dp))
+            GoalsSection(onChanged = onGoalsChanged)
+            Spacer(Modifier.height(24.dp))
         }
     }
 }

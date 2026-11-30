@@ -49,6 +49,7 @@ import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.HoldingsSection
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.Motion
 
 /**
@@ -69,6 +70,8 @@ fun AppNavHost(showLoginFirst: Boolean) {
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
     var progressVisible by rememberSaveable { mutableStateOf(false) }
+    // A Holdings section another tab asked for, applied once by the Holdings root.
+    var holdingsRequest by remember { mutableStateOf<HoldingsSection?>(null) }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
     val routeClass = destination?.let { d -> NavChrome.titles.keys.firstOrNull { d.hasRoute(it) } }
@@ -114,6 +117,12 @@ fun AppNavHost(showLoginFirst: Boolean) {
                 restoreState = true
             }
         }
+    }
+
+    /** The Holdings tab's root on [section] (the stack's drill-downs closed). */
+    fun showHoldings(section: HoldingsSection) {
+        holdingsRequest = section
+        selectTab(TopTab.HOLDINGS)
     }
 
     /** After an import started: the overview's root, where the run shows. */
@@ -184,23 +193,24 @@ fun AppNavHost(showLoginFirst: Boolean) {
                             snackbarHostState = snackbarHostState,
                             imports = imports,
                             onNetWorth = { navController.navigate(NetWorthRoute) },
-                            onWalletView = { selectTab(TopTab.HOLDINGS) },
+                            onWalletView = { showHoldings(HoldingsSection.WALLETS) },
                             onAllTransactions = { selectTab(TopTab.ACTIVITY) },
                         )
                     }
                     composable<NetWorthRoute> {
                         NetWorthDestination(
-                            onTrackedAssetsClick = { selectTab(TopTab.HOLDINGS) },
-                            onSettingsClick = {
-                                selectTab(TopTab.MORE)
-                                navController.navigate(SettingsRoute) { launchSingleTop = true }
-                            },
+                            onTrackedAssetsClick = { showHoldings(HoldingsSection.WALLETS) },
+                            onHoldingsClick = ::showHoldings,
                         )
                     }
                 }
-                navigation<HoldingsTab>(startDestination = WalletViewRoute) {
-                    composable<WalletViewRoute> {
-                        WalletViewDestination(onWalletClick = { navController.navigate(AssetsFilterRoute(it)) })
+                navigation<HoldingsTab>(startDestination = HoldingsRoute) {
+                    composable<HoldingsRoute> {
+                        HoldingsDestination(
+                            request = holdingsRequest,
+                            onRequestHandled = { holdingsRequest = null },
+                            onWalletClick = { navController.navigate(AssetsFilterRoute(it)) },
+                        )
                     }
                     composable<AssetsFilterRoute> { entry ->
                         val route = entry.toRoute<AssetsFilterRoute>()
@@ -220,6 +230,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                                 ImportDispatch.loadFromCloud()
                                 showOverview()
                             },
+                            onAlerts = { navController.navigate(AlertsRoute) },
                             onSettings = { navController.navigate(SettingsRoute) },
                             onAbout = { navController.navigate(AboutRoute) },
                         )
@@ -232,6 +243,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                             onSignedOut = ::backToOverview,
                         )
                     }
+                    composable<AlertsRoute> { AlertsDestination() }
                     composable<AboutRoute> { AboutDestination() }
                 }
                 // Shared by the Holdings and Activity stacks.

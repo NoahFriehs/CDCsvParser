@@ -54,7 +54,7 @@ data class StockDialogState(val initial: StockHoldingLine?)
  * pass, and the rows re-read whenever the quote store changes.
  */
 @Composable
-fun SettingsStocksSection() {
+fun StocksSection() {
     val scope = rememberCoroutineScope()
 
     val title = stringResource(R.string.stocks_section)

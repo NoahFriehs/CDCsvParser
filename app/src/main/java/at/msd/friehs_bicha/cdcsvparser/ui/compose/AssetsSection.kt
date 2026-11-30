@@ -10,6 +10,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -27,55 +31,57 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.app.AssetCategory
 import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
+import at.msd.friehs_bicha.cdcsvparser.app.NonFinancialAssetLine
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
-import java.time.format.DateTimeParseException
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import java.util.UUID
 
 /** The dialog state: [initial] = null is an add, a parsed row is an edit. */
-data class LiabilityDialogState(val initial: LiabilityLine?)
+data class AssetDialogState(val initial: NonFinancialAssetLine?)
 
 /**
- * The balance-sheet LIABILITIES section of the settings screen: the
- * user-maintained debt entries are CORE-owned (the serde line is the
- * contract, the core computes the current balance and persists the
- * sheet in its own save - the app builds and renders lines only).
+ * The balance-sheet ASSETS section of the settings screen: the
+ * user-maintained non-financial asset entries are CORE-owned (the serde
+ * line is the contract, the core persists the sheet in its own save -
+ * the app builds and renders lines only). The declared value is a PURE
+ * STATIC number (the user updates it when it changes), so the section
+ * shows the "last updated" stamp as the honesty signal and the total
+ * (the sum of the declared values) as a read-only row.
  */
 @Composable
-fun SettingsLiabilitiesSection() {
+fun AssetsSection() {
     val scope = rememberCoroutineScope()
 
     // Hoisted before any coroutine lambda (stringResource is
     // composable-only).
-    val title = stringResource(R.string.liabilities_section)
-    val help = stringResource(R.string.liabilities_help)
-    val addLabel = stringResource(R.string.liabilities_add)
-    val emptyText = stringResource(R.string.liabilities_empty)
-    val editLabel = stringResource(R.string.liabilities_edit)
-    val deleteLabel = stringResource(R.string.liabilities_delete)
-    val perMonth = stringResource(R.string.liabilities_per_month)
+    val title = stringResource(R.string.assets_section)
+    val help = stringResource(R.string.assets_help)
+    val addLabel = stringResource(R.string.assets_add)
+    val emptyText = stringResource(R.string.assets_empty)
     val totalLabel = stringResource(R.string.assets_total)
 
     var lines by remember { mutableStateOf<List<String>>(emptyList()) }
-    var dialog by remember { mutableStateOf<LiabilityDialogState?>(null) }
+    var dialog by remember { mutableStateOf<AssetDialogState?>(null) }
     var coreRejected by remember { mutableStateOf(false) }
 
-    val rows = remember(lines) { lines.mapNotNull { LiabilityLine.parse(it) } }
-    val total = remember(rows) { rows.sumOf { it.balanceEur ?: 0.0 } }
+    val rows = remember(lines) { lines.mapNotNull { NonFinancialAssetLine.parse(it) } }
+    val total = remember(rows) { rows.sumOf { it.valueEur } }
 
     LaunchedEffect(Unit) {
         // The sheet read hops the cpp-core thread (a blocking join):
         // keep it off the UI thread.
-        lines = withContext(Dispatchers.IO) { CoreService.sheetLines(LiabilityLine.KIND) }
+        lines = withContext(Dispatchers.IO) { CoreService.sheetLines(NonFinancialAssetLine.KIND) }
     }
 
     suspend fun reload() {
-        lines = withContext(Dispatchers.IO) { CoreService.sheetLines(LiabilityLine.KIND) }
+        lines = withContext(Dispatchers.IO) { CoreService.sheetLines(NonFinancialAssetLine.KIND) }
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -88,7 +94,7 @@ fun SettingsLiabilitiesSection() {
                 style = MaterialTheme.typography.titleMedium,
             )
             OutlinedButton(
-                onClick = { dialog = LiabilityDialogState(null) },
+                onClick = { dialog = AssetDialogState(null) },
                 modifier = Modifier.a11yTarget(),
             ) {
                 Text(addLabel)
@@ -109,18 +115,15 @@ fun SettingsLiabilitiesSection() {
             )
         } else {
             rows.forEach { row ->
-                LiabilityEntryRow(
+                AssetEntryRow(
                     row = row,
-                    perMonth = perMonth,
-                    editLabel = editLabel,
-                    deleteLabel = deleteLabel,
-                    onEdit = { dialog = LiabilityDialogState(row) },
+                    onEdit = { dialog = AssetDialogState(row) },
                     onDelete = {
                         scope.launch {
                             // Delete = core upsert + auto-save (a full state
                             // file write): the blocking hop stays off the UI.
                             val ok = withContext(Dispatchers.IO) {
-                                CoreService.sheetDeleteEntry(LiabilityLine.KIND + row.id)
+                                CoreService.sheetDeleteEntry(NonFinancialAssetLine.KIND + row.id)
                             }
                             if (ok) reload()
                         }
@@ -128,7 +131,8 @@ fun SettingsLiabilitiesSection() {
                 )
                 Spacer(Modifier.height(8.dp))
             }
-            // The total outstanding balance, like the assets and stocks sections.
+            // The total (the sum of the declared values) - the
+            // non-financial part of the later net-worth snapshot.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -146,7 +150,7 @@ fun SettingsLiabilitiesSection() {
     }
 
     val openDialog = dialog ?: return
-    LiabilityDialog(
+    AssetDialog(
         state = openDialog,
         coreRejected = coreRejected,
         onCoreRejectedChange = { coreRejected = it },
@@ -174,14 +178,14 @@ fun SettingsLiabilitiesSection() {
 }
 
 @Composable
-private fun LiabilityEntryRow(
-    row: LiabilityLine,
-    perMonth: String,
-    editLabel: String,
-    deleteLabel: String,
+private fun AssetEntryRow(
+    row: NonFinancialAssetLine,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    val editLabel = stringResource(R.string.assets_edit)
+    val deleteLabel = stringResource(R.string.assets_delete)
+    val categoryLabel = stringResource(categoryLabelRes(row.category))
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -193,19 +197,14 @@ private fun LiabilityEntryRow(
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = StringHelper.formatAmountToString(row.balanceEur ?: 0.0),
+                text = StringHelper.formatAmountToString(row.valueEur),
                 style = MaterialTheme.typography.bodyLarge,
             )
         }
         val detail = buildString {
-            append(LiabilityLine.formatDecimal(row.annualRatePct)).append(" % p.a.")
-            append(" \u00B7 ").append(row.start)
-            row.end?.let { append(" \u00B7 ").append(it) }
-            row.monthlyPaymentEur?.let {
-                append(" \u00B7 ")
-                append(StringHelper.formatAmountToString(it))
-                append(' ').append(perMonth)
-            }
+            append(categoryLabel)
+            append(" \u00B7 ").append(row.updated.format(UPDATED_DISPLAY))
+            row.note?.let { append(" \u00B7 ").append(it) }
         }
         Text(
             text = detail,
@@ -233,44 +232,32 @@ private fun LiabilityEntryRow(
  * truth: a line the pre-check passes but the core rejects is reported
  * without losing the input).
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LiabilityDialog(
-    state: LiabilityDialogState,
+private fun AssetDialog(
+    state: AssetDialogState,
     coreRejected: Boolean,
     onCoreRejectedChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
     onSave: (String) -> Unit,
 ) {
-    val labelPlaceholder = stringResource(R.string.liabilities_field_label)
-    val principalPlaceholder = stringResource(R.string.liabilities_field_principal)
-    val ratePlaceholder = stringResource(R.string.liabilities_field_rate)
-    val startPlaceholder = stringResource(R.string.liabilities_field_start)
-    val endPlaceholder = stringResource(R.string.liabilities_field_end)
-    val paymentPlaceholder = stringResource(R.string.liabilities_field_payment)
-    val saveLabel = stringResource(R.string.liabilities_save)
-    val cancelLabel = stringResource(R.string.liabilities_cancel)
-    val invalidHint = stringResource(R.string.liabilities_invalid)
+    val labelPlaceholder = stringResource(R.string.assets_field_label)
+    val categoryPlaceholder = stringResource(R.string.assets_field_category)
+    val valuePlaceholder = stringResource(R.string.assets_field_value)
+    val notePlaceholder = stringResource(R.string.assets_field_note)
+    val saveLabel = stringResource(R.string.assets_save)
+    val cancelLabel = stringResource(R.string.assets_cancel)
+    val invalidHint = stringResource(R.string.assets_invalid)
 
     val initial = state.initial
     var label by remember(initial) { mutableStateOf(initial?.label ?: "") }
-    var principal by remember(initial) {
-        mutableStateOf(initial?.principalEur?.let { LiabilityLine.formatDecimal(it) } ?: "")
+    var category by remember(initial) { mutableStateOf(initial?.category ?: AssetCategory.Other) }
+    var categoryExpanded by remember { mutableStateOf(false) }
+    var value by remember(initial) {
+        mutableStateOf(initial?.valueEur?.let { LiabilityLine.formatDecimal(it) } ?: "")
     }
-    var rate by remember(initial) {
-        mutableStateOf(initial?.annualRatePct?.let { LiabilityLine.formatDecimal(it) } ?: "")
-    }
-    var start by remember(initial) { mutableStateOf(initial?.start?.toString() ?: "") }
-    var end by remember(initial) { mutableStateOf(initial?.end?.toString() ?: "") }
-    var payment by remember(initial) {
-        mutableStateOf(
-            if (initial?.monthlyPaymentEur != null) {
-                LiabilityLine.formatDecimal(initial.monthlyPaymentEur)
-            } else {
-                ""
-            },
-        )
-    }
-    var error by remember { mutableStateOf<InvalidField?>(null) }
+    var note by remember(initial) { mutableStateOf(initial?.note ?: "") }
+    var error by remember { mutableStateOf<AssetInvalidField?>(null) }
 
     fun clearFlag() {
         error = null
@@ -279,10 +266,10 @@ private fun LiabilityDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.liability_dialog_title)) },
+        title = { Text(stringResource(R.string.asset_dialog_title)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                LabeledField(
+                AssetLabeledField(
                     label = labelPlaceholder,
                     value = label,
                     onValueChange = {
@@ -291,50 +278,57 @@ private fun LiabilityDialog(
                     },
                     singleLine = true,
                 )
-                LabeledField(
-                    label = principalPlaceholder,
-                    value = principal,
+                // The category picker: the six core tokens, rendered from
+                // the (en+de) string resources - the core is the
+                // vocabulary owner, this is the display channel.
+                val categoryLabel = stringResource(categoryLabelRes(category))
+                ExposedDropdownMenuBox(
+                    expanded = categoryExpanded,
+                    onExpandedChange = { categoryExpanded = it },
+                ) {
+                    TextField(
+                        value = categoryLabel,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text(categoryPlaceholder) },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(categoryExpanded) },
+                        modifier = Modifier
+                            .menuAnchor()
+                            .fillMaxWidth(),
+                    )
+                    ExposedDropdownMenu(
+                        expanded = categoryExpanded,
+                        onDismissRequest = { categoryExpanded = false },
+                    ) {
+                        AssetCategory.entries.forEach { entry ->
+                            DropdownMenuItem(
+                                text = { Text(stringResource(categoryLabelRes(entry))) },
+                                onClick = {
+                                    category = entry
+                                    categoryExpanded = false
+                                    clearFlag()
+                                },
+                            )
+                        }
+                    }
+                }
+                AssetLabeledField(
+                    label = valuePlaceholder,
+                    value = value,
                     onValueChange = {
-                        principal = it
+                        value = it
                         clearFlag()
                     },
                     numeric = true,
                 )
-                LabeledField(
-                    label = ratePlaceholder,
-                    value = rate,
+                AssetLabeledField(
+                    label = notePlaceholder,
+                    value = note,
                     onValueChange = {
-                        rate = it
-                        clearFlag()
-                    },
-                    numeric = true,
-                )
-                LabeledField(
-                    label = startPlaceholder,
-                    value = start,
-                    onValueChange = {
-                        start = it
+                        note = it
                         clearFlag()
                     },
                     singleLine = true,
-                )
-                LabeledField(
-                    label = endPlaceholder,
-                    value = end,
-                    onValueChange = {
-                        end = it
-                        clearFlag()
-                    },
-                    singleLine = true,
-                )
-                LabeledField(
-                    label = paymentPlaceholder,
-                    value = payment,
-                    onValueChange = {
-                        payment = it
-                        clearFlag()
-                    },
-                    numeric = true,
                 )
                 if (error != null) {
                     Spacer(Modifier.height(8.dp))
@@ -346,7 +340,7 @@ private fun LiabilityDialog(
                 } else if (coreRejected) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = stringResource(R.string.liabilities_save_failed),
+                        text = stringResource(R.string.assets_save_failed),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -358,22 +352,22 @@ private fun LiabilityDialog(
                 onClick = {
                     // The thin app-side pre-check of the core's contract
                     // (which field to point at), then the exact line the
-                    // core parses.
-                    val fieldError = errorOf(label, principal, rate, start, end, payment)
+                    // core parses. The "updated" stamp is the user's
+                    // action just now (local wall clock).
+                    val fieldError = errorOf(label, value)
                     if (fieldError != null) {
                         error = fieldError
                     } else {
-                        val line = LiabilityLine.buildLine(
+                        val line = NonFinancialAssetLine.buildLine(
                             id = initial?.id ?: UUID.randomUUID().toString(),
                             label = label.trim(),
-                            principalEur = principal.toDouble(),
-                            annualRatePct = rate.toDouble(),
-                            start = LocalDate.parse(start),
-                            end = if (end.isBlank()) null else LocalDate.parse(end),
-                            monthlyPaymentEur = if (payment.isBlank()) {
+                            category = category,
+                            valueEur = value.toDouble(),
+                            updated = LocalDateTime.now(),
+                            note = if (note.isBlank()) {
                                 null
                             } else {
-                                payment.toDouble()
+                                note.trim()
                             },
                         )
                         onSave(line)
@@ -395,41 +389,33 @@ private fun LiabilityDialog(
 /** Which dialog field fails the pre-check (null = all valid). */
 private fun errorOf(
     label: String,
-    principal: String,
-    rate: String,
-    start: String,
-    end: String,
-    payment: String,
-): InvalidField? {
-    if (label.isBlank()) return InvalidField.Label
-    for (v in listOf(principal, rate)) {
-        val d = v.toDoubleOrNull() ?: return InvalidField.Number
-        if (!d.isFinite() || d < 0.0) return InvalidField.Number
-    }
-    try {
-        LocalDate.parse(start)
-    } catch (e: DateTimeParseException) {
-        return InvalidField.Date
-    }
-    if (end.isNotBlank()) {
-        try {
-            LocalDate.parse(end)
-        } catch (e: DateTimeParseException) {
-            return InvalidField.Date
-        }
-    }
-    if (payment.isNotBlank()) {
-        val d = payment.toDoubleOrNull() ?: return InvalidField.Number
-        if (!d.isFinite() || d < 0.0) return InvalidField.Number
-    }
+    value: String,
+): AssetInvalidField? {
+    if (label.isBlank()) return AssetInvalidField.Label
+    val d = value.toDoubleOrNull() ?: return AssetInvalidField.Number
+    if (!d.isFinite() || d < 0.0) return AssetInvalidField.Number
     return null
 }
 
 /** The failing dialog field (the hint text points at the input as a whole). */
-private enum class InvalidField { Label, Number, Date }
+private enum class AssetInvalidField { Label, Number }
+
+/**
+ * The (en+de) string resource of a category token - the display channel
+ * of the core-owned vocabulary (the serde tokens stay the tokens).
+ */
+private fun categoryLabelRes(category: AssetCategory): Int =
+    when (category) {
+        AssetCategory.RealEstate -> R.string.asset_category_real_estate
+        AssetCategory.Vehicle -> R.string.asset_category_vehicle
+        AssetCategory.Art -> R.string.asset_category_art
+        AssetCategory.Collectible -> R.string.asset_category_collectible
+        AssetCategory.Commodity -> R.string.asset_category_commodity
+        AssetCategory.Other -> R.string.asset_category_other
+    }
 
 @Composable
-private fun LabeledField(
+private fun AssetLabeledField(
     label: String,
     value: String,
     onValueChange: (String) -> Unit,
@@ -445,3 +431,7 @@ private fun LabeledField(
         modifier = Modifier.fillMaxWidth(),
     )
 }
+
+/** The list-row rendering of the "last updated" stamp. */
+private val UPDATED_DISPLAY: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")

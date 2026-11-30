@@ -284,6 +284,9 @@ class ComposeUiTest {
             "parse overview not posted",
             180_000,
         )
+        // The overview stays up across imports: an earlier model satisfies
+        // the wait above, so also wait for this run to settle.
+        waitTextGone(str(R.string.parsing_text), 180_000)
     }
 
     @Test
@@ -390,6 +393,25 @@ class ComposeUiTest {
     }
 
     @Test
+    fun holdingsTabCarriesTheWalletsAndTheBalanceSheet() {
+        ensureOnOverview()
+        tap(waitText(str(R.string.tab_holdings)))
+        listOf(R.string.holdings_tab_wallets, R.string.holdings_tab_stocks, R.string.holdings_tab_assets)
+            .forEach { waitText(str(it)) }
+        // The liabilities editor moved here from the settings screen.
+        tap(waitText(str(R.string.holdings_tab_liabilities)))
+        waitText(str(R.string.liabilities_help))
+    }
+
+    @Test
+    fun moreTabReachesTheAlerts() {
+        ensureOnOverview()
+        tap(waitText(str(R.string.tab_more)))
+        tap(waitText(str(R.string.title_alerts)))
+        waitText(str(R.string.alerts_section))
+    }
+
+    @Test
     fun moreTabReachesAboutAndBack() {
         ensureOnOverview()
         tap(waitText(str(R.string.tab_more)))
@@ -425,6 +447,7 @@ class ComposeUiTest {
             ),
         )
         waitFor(By.text(str(R.string.overview_charts)), "parse overview not posted", 180_000)
+        waitTextGone(str(R.string.parsing_text), 180_000)
 
         // Let the history pass start and run a bit, then LEAVE the screen
         // (the pass keeps running in its process scope) and return: the

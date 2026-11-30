@@ -13,8 +13,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -73,7 +75,7 @@ data class AlertDialogState(val initial: PriceAlertLine?)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsAlertsSection() {
+fun AlertsSection() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -519,3 +521,16 @@ private fun alertDirectionLabelRes(direction: AlertDirection): Int =
         AlertDirection.Above -> R.string.alert_direction_above
         AlertDirection.Below -> R.string.alert_direction_below
     }
+
+/** More -> Alerts: the section on its own scrolling page. */
+@Composable
+fun AlertsScreen() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+    ) {
+        AlertsSection()
+    }
+}

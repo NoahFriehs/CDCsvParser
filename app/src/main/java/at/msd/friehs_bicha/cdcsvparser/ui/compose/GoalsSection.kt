@@ -47,14 +47,14 @@ import java.util.UUID
 data class GoalDialogState(val initial: GoalLine?)
 
 /**
- * The balance-sheet GOALS section of the settings screen: the
+ * The balance-sheet GOALS section of the net-worth screen: the
  * user-maintained targets are CORE-owned (the serde line is the
  * contract, the core computes the progress on the net-worth snapshot
  * and persists the sheet in its own save - the app builds and renders
  * lines only).
  */
 @Composable
-fun SettingsGoalsSection() {
+fun GoalsSection(onChanged: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
 
     // Hoisted before any coroutine lambda (stringResource is
@@ -80,6 +80,7 @@ fun SettingsGoalsSection() {
 
     suspend fun reload() {
         lines = withContext(Dispatchers.IO) { CoreService.sheetLines(GoalLine.KIND) }
+        onChanged()
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {

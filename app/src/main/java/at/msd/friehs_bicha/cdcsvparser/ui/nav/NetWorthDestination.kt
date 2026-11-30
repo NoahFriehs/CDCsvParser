@@ -28,12 +28,13 @@ import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ChartPoint
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.HoldingsSection
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.NetWorthScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
-import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 
 /**
  * Net-worth screen state. The figures come from the core's snapshot
@@ -157,7 +158,7 @@ class NetWorthViewModel(private val core: CoreSource = Core) : ViewModel() {
 }
 
 @Composable
-fun NetWorthDestination(onTrackedAssetsClick: () -> Unit, onSettingsClick: () -> Unit) {
+fun NetWorthDestination(onTrackedAssetsClick: () -> Unit, onHoldingsClick: (HoldingsSection) -> Unit) {
     val viewModel: NetWorthViewModel = viewModel()
     CollectWhileStarted(Core.chartSeriesFeed, viewModel.seriesCursor, viewModel::onChartSeries)
     LifecycleResumeEffect(viewModel) {
@@ -178,7 +179,8 @@ fun NetWorthDestination(onTrackedAssetsClick: () -> Unit, onSettingsClick: () ->
         returns = viewModel.returns?.metrics,
         returnsFirstDay = viewModel.returns?.firstDay,
         onTrackedAssetsClick = onTrackedAssetsClick,
-        onSettingsClick = onSettingsClick,
+        onHoldingsClick = onHoldingsClick,
+        onGoalsChanged = viewModel::refreshSnapshot,
         stockPoints = viewModel.stockPoints,
     )
 }

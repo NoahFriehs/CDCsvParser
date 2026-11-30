@@ -52,9 +52,9 @@ import androidx.compose.ui.text.style.TextAlign
 import at.msd.friehs_bicha.cdcsvparser.R
 
 /**
- * Settings screen (Compose) in four tabs: General, Portfolio, Alerts,
- * Data & account. All persistence (PreferenceHelper) + the Firebase confirm
- * dialogs stay in the destination.
+ * Settings screen (Compose) in two tabs: General, Data & account. All
+ * persistence (PreferenceHelper) + the Firebase confirm dialogs stay in the
+ * destination.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -114,8 +114,6 @@ fun SettingsScreen(
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     val tabLabels = listOf(
         stringResource(R.string.settings_tab_general),
-        stringResource(R.string.settings_tab_portfolio),
-        stringResource(R.string.settings_tab_alerts),
         stringResource(R.string.settings_tab_data),
     )
 
@@ -259,42 +257,6 @@ fun SettingsScreen(
                     ) {
                         Text(stringResource(R.string.about_us))
                     }
-                    }
-
-                    1 -> {
-                    // The user-owned balance sheet (liabilities): the core owns
-                    // the state, the math and the persistence; the section owns
-                    // its own UI state (the core's sheetList lines).
-                    SettingsLiabilitiesSection()
-
-                    Spacer(Modifier.height(24.dp))
-
-                    // The user-owned balance sheet (non-financial assets): the
-                    // same core section, the declared values are static (no
-                    // schedule math) with the last-updated stamp as the honesty
-                    // signal.
-                    SettingsAssetsSection()
-
-                    Spacer(Modifier.height(24.dp))
-
-                    // The user-owned balance sheet (financial goals): the same
-                    // core section; the progress is core-computed on the net
-                    // worth snapshot (the two core metrics, never app-side math).
-                    SettingsGoalsSection()
-
-                    Spacer(Modifier.height(24.dp))
-
-                    // Stock / ETF holdings: the same core sheet, valued
-                    // from the live quotes the app pushes.
-                    SettingsStocksSection()
-                    }
-
-                    2 -> {
-                    // The price & goal alerts: the CORE owns the state, the
-                    // crossing math and the persistence (evaluated on the
-                    // worker's price pass); the section owns its CRUD, the
-                    // notification permission and the delivery.
-                    SettingsAlertsSection()
                     }
 
                     else -> {

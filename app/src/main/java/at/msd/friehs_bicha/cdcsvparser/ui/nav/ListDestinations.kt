@@ -19,7 +19,10 @@ import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.WalletAssets
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.AboutScreen
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.AlertsScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.AssetsFilterScreen
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.HoldingsScreen
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.HoldingsSection
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.MoreScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.NoDataHint
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TransactionDetailScreen
@@ -65,8 +68,41 @@ private fun modelLoaded(): Boolean {
     return posted != null || Core.parsedDataFeed.value != null
 }
 
+/**
+ * The Holdings tab root. [request] = a section another screen asked for
+ * (the net-worth rows); it is applied once, then the user's choice rules.
+ */
 @Composable
-fun MoreDestination(onHistory: () -> Unit, onLoadFromDb: () -> Unit, onSettings: () -> Unit, onAbout: () -> Unit) {
+fun HoldingsDestination(
+    request: HoldingsSection?,
+    onRequestHandled: () -> Unit,
+    onWalletClick: (Int) -> Unit,
+) {
+    var section by rememberSaveable { mutableStateOf(HoldingsSection.WALLETS) }
+    LaunchedEffect(request) {
+        if (request != null) {
+            section = request
+            onRequestHandled()
+        }
+    }
+    HoldingsScreen(selected = section, onSelected = { section = it }) {
+        WalletViewDestination(onWalletClick)
+    }
+}
+
+@Composable
+fun AlertsDestination() {
+    AlertsScreen()
+}
+
+@Composable
+fun MoreDestination(
+    onHistory: () -> Unit,
+    onLoadFromDb: () -> Unit,
+    onAlerts: () -> Unit,
+    onSettings: () -> Unit,
+    onAbout: () -> Unit,
+) {
     var isSignedIn by remember { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
         isSignedIn = FirebaseAuth.getInstance().currentUser != null
@@ -76,6 +112,7 @@ fun MoreDestination(onHistory: () -> Unit, onLoadFromDb: () -> Unit, onSettings:
         isSignedIn = isSignedIn,
         onHistoryClick = onHistory,
         onLoadFromDbClick = onLoadFromDb,
+        onAlertsClick = onAlerts,
         onSettingsClick = onSettings,
         onAboutClick = onAbout,
     )

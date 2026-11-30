@@ -7,6 +7,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -26,6 +27,7 @@ fun MoreScreen(
     isSignedIn: Boolean,
     onHistoryClick: () -> Unit,
     onLoadFromDbClick: () -> Unit,
+    onAlertsClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onAboutClick: () -> Unit,
 ) {
@@ -43,6 +45,8 @@ fun MoreScreen(
                 onLoadFromDbClick,
             )
         }
+        HorizontalDivider()
+        MoreEntry(rememberVectorPainter(Icons.Filled.Notifications), stringResource(R.string.title_alerts), onAlertsClick)
         HorizontalDivider()
         MoreEntry(painterResource(R.drawable.ic_settings_24), stringResource(R.string.settings), onSettingsClick)
         HorizontalDivider()

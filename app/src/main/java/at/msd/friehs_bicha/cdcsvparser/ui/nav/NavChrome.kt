@@ -8,7 +8,7 @@ import kotlin.reflect.KClass
 /** The four bottom-bar destinations: [graph] is the tab's nested graph, [root] its first screen. */
 enum class TopTab(@StringRes val label: Int, @DrawableRes val icon: Int, val graph: Any, val root: Any) {
     OVERVIEW(R.string.tab_overview, R.drawable.ic_overview_24, OverviewTab, OverviewRoute),
-    HOLDINGS(R.string.tab_holdings, R.drawable.ic_holdings_24, HoldingsTab, WalletViewRoute),
+    HOLDINGS(R.string.tab_holdings, R.drawable.ic_holdings_24, HoldingsTab, HoldingsRoute),
     ACTIVITY(R.string.tab_activity, R.drawable.ic_activity_24, ActivityTab, TransactionsRoute),
     MORE(R.string.tab_more, R.drawable.ic_more_24, MoreTab, MoreRoute),
 }
@@ -20,12 +20,13 @@ object NavChrome {
     val titles: Map<KClass<*>, Int> = mapOf(
         OverviewRoute::class to R.string.tab_overview,
         NetWorthRoute::class to R.string.networth_title,
-        WalletViewRoute::class to R.string.tab_holdings,
+        HoldingsRoute::class to R.string.tab_holdings,
         AssetsFilterRoute::class to R.string.filter_by_asset,
         TransactionsRoute::class to R.string.tab_activity,
         TransactionDetailRoute::class to R.string.title_transaction,
         MoreRoute::class to R.string.tab_more,
         SettingsRoute::class to R.string.settings,
+        AlertsRoute::class to R.string.title_alerts,
         AboutRoute::class to R.string.about_us,
         LoginRoute::class to R.string.login,
         SignUpRoute::class to R.string.signup,
