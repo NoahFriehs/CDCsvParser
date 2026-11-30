@@ -94,6 +94,7 @@ internal fun CoreService.handleImport(lines: ArrayList<String>?, fileName: Strin
                 errorCounter.post((errorCounter.value ?: 0) + 1)
                 return
             }
+            keepStoredSheet()
             val dataArray = Array<String>(data.size) { i -> data[i] }
             if (initWithData(dataArray, data.size, coreMode, logFilePath, PARSE_BUDGET_MS)) {
                 FileLog.d(TAG, "Initialization with data successful.")
@@ -202,6 +203,19 @@ internal fun CoreService.loadFromSaveForBackground(): Boolean {
     checkAndSetModes()
     FileLog.i(TAG, "Core loaded from its save for a background pass.")
     return true
+}
+
+/**
+ * Loads the stored state into a core that is not live in this process,
+ * so the balance sheet of the last session rides the import: an import
+ * replaces wallets and transactions only, and its save would otherwise
+ * write an empty sheet over the stored one. init() is a no-op on a live
+ * core.
+ */
+internal fun CoreService.keepStoredSheet() {
+    if (!isRunning && File(savePath, "state").exists() && init(logFilePath, savePath)) {
+        FileLog.d(TAG, "Stored state loaded before the import; its balance sheet is kept.")
+    }
 }
 
 /**
@@ -370,6 +384,7 @@ internal fun CoreService.parseCombinedSelection(fileNames: List<String>, setting
         errorCounter.post(errorCounter.value?.plus(1) ?: 1)
         return
     }
+    keepStoredSheet()
     val firstArray = Array(contents[0].size) { i -> contents[0][i] }
     if (!initWithData(firstArray, contents[0].size, firstMode, logFilePath, PARSE_BUDGET_MS)) {
         FileLog.w(TAG, "Combined selection: initialization with the first file failed; aborting.")

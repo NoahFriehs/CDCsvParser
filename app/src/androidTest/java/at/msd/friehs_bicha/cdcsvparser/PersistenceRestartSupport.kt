@@ -353,6 +353,10 @@ internal abstract class PersistenceRestartSupport(private val wipesAtStart: Bool
         const val DATASTORE_FLUSH_MS = 2_000L
 
         const val FIXTURE_NAME = "2026-03-05-08-00-00.csv"
+
+        // One balance-sheet liability in the core's line form (see LiabilityLine).
+        const val LIABILITY_PREFIX = "L;persist-loan;"
+        const val LIABILITY_LINE = "${LIABILITY_PREFIX}Persist loan;1000;0;2026-01-01;-;-"
         const val WALLET_NAME = "Persist Wallet"
 
         /** The two-row deterministic BlockPit fixture (one wallet). */

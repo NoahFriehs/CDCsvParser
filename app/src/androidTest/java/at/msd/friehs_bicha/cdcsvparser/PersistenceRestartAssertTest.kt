@@ -2,6 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser
 
 import androidx.test.uiautomator.By
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -103,6 +104,22 @@ internal class PersistenceRestartAssertTest : PersistenceRestartSupport(wipesAtS
         assertTrue(
             "'enable fast start' toggle lost across the restart - screen had: ${visibleTexts()}",
             switchIsChecked(str(R.string.enable_faststart)),
+        )
+    }
+
+    /**
+     * Leg 3 assertion: with fast start off the restarted process starts
+     * without a core; the first import there must keep the stored
+     * balance sheet instead of saving an empty one over it.
+     */
+    @Test
+    fun liabilitySurvivesAnImportAfterRestart() {
+        ensureOnOverview()
+        importFixture()
+        val lines = CoreService.sheetLines("L")
+        assertTrue(
+            "liability lost by the import after the restart; sheet: $lines",
+            lines.any { it.startsWith(LIABILITY_PREFIX) },
         )
     }
 }

@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser
 
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -73,5 +74,25 @@ internal class PersistenceRestartSetupTest : PersistenceRestartSupport(wipesAtSt
         toggleSwitch(str(R.string.store_data_local_needed_for_faststart))
         toggleSwitch(str(R.string.enable_faststart))
         sleep(DATASTORE_FLUSH_MS)
+    }
+
+    /**
+     * Leg 3 setup: an import, then one liability on the balance sheet
+     * (the core auto-saves it into the store). Fast start stays OFF (the
+     * seeded baseline), so the restarted process does not load the store
+     * on launch - the import there must keep the sheet on its own.
+     */
+    @Test
+    fun importFixtureAndAddLiability() {
+        ensureOnOverview()
+        importFixture()
+        assertTrue(
+            "the core rejected the liability line",
+            CoreService.sheetUpsert(LIABILITY_LINE),
+        )
+        assertTrue(
+            "liability missing right after the upsert",
+            CoreService.sheetLines("L").any { it.startsWith(LIABILITY_PREFIX) },
+        )
     }
 }

@@ -83,4 +83,10 @@ instrument persist-setup-settings "$PKG.PersistenceRestartSetupTest#flipFastStar
 adb -s "$SERIAL" shell am force-stop "$PKG"
 instrument persist-assert-settings "$PKG.PersistenceRestartAssertTest#fastStartTogglesSurviveProcessRestart" || { fail "persistence assertion (settings)"; exit 1; }
 
-echo "UI lane green: plain suite + persistence across a full process restart (both legs)"
+#    Leg 3: the balance sheet survives an import after a restart with fast start off.
+adb -s "$SERIAL" shell am force-stop "$PKG"
+instrument persist-setup-sheet "$PKG.PersistenceRestartSetupTest#importFixtureAndAddLiability" || { fail "persistence setup (sheet)"; exit 1; }
+adb -s "$SERIAL" shell am force-stop "$PKG"
+instrument persist-assert-sheet "$PKG.PersistenceRestartAssertTest#liabilitySurvivesAnImportAfterRestart" || { fail "persistence assertion (sheet)"; exit 1; }
+
+echo "UI lane green: plain suite + persistence across a full process restart (three legs)"
