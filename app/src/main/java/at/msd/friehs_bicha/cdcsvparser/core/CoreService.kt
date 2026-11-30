@@ -257,14 +257,15 @@ class CoreService private constructor() {
         /**
          * The static baseline EUR price for [symbol] (the C++ canon -
          * the single source of the 144-symbol offline table); 0.0 for
-         * unknown symbols. Runs on the cpp-core thread (the JNI rule);
-         * the C++ side is a stateless table read, and the caller
-         * ([AssetValue]) memoizes per symbol (the table is read-only for
-         * the process lifetime).
+         * unknown symbols. The one native that does NOT go through the
+         * cpp-core thread: the C++ side is a stateless table read (no
+         * DataHolder, no logging), so calling it directly keeps main-thread
+         * callers from waiting behind an import. The caller ([AssetValue])
+         * memoizes per symbol (the table is read-only for the process
+         * lifetime).
          */
-        fun staticBaselinePrice(symbol: String): Double = onCoreThread {
-            getStaticPrice(symbol)
-        }
+        fun staticBaselinePrice(symbol: String): Double =
+            if (isCoreInitialized) getStaticPrice(symbol) else 0.0
 
         private external fun getStaticPrice(symbol: String): Double
 

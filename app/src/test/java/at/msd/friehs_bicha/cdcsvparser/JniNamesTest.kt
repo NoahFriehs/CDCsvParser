@@ -4,6 +4,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.lang.reflect.Modifier
 
 /**
@@ -20,5 +21,23 @@ class JniNamesTest {
         val mangled = all.filter { '$' in it.name }.map { it.name }
         assertTrue("mangled native names (make them private or public): $mangled", mangled.isEmpty())
         assertEquals(43, all.size)
+    }
+
+    /**
+     * `getStaticPrice` is the one native called off the cpp-core thread
+     * (stateless C++ table read). Pinned at the source level: the Kotlin
+     * helper must call it directly, and the C++ entry must not log (the
+     * log file is not synchronized).
+     */
+    @Test
+    fun staticPriceIsTheOnlyNativeOffTheCoreThread() {
+        val kotlin = File("src/main/java/at/msd/friehs_bicha/cdcsvparser/core/CoreService.kt").readText()
+        val helper = kotlin.substringAfter("fun staticBaselinePrice(").substringBefore("private external fun")
+        assertTrue("staticBaselinePrice must call the native directly", "getStaticPrice(symbol)" in helper)
+        assertTrue("staticBaselinePrice must not hop the core thread", "onCoreThread" !in helper)
+
+        val cpp = File("src/main/cpp/library.cpp").readText()
+        val entry = cpp.substringAfter("CoreService_00024Companion_getStaticPrice(").substringBefore("extern \"C\"")
+        assertTrue("the getStaticPrice JNI entry must not use FileLog", "FileLog" !in entry)
     }
 }
