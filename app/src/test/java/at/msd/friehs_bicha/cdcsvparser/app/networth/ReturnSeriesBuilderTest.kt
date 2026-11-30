@@ -74,6 +74,30 @@ class ReturnSeriesBuilderTest {
     }
 
     @Test
+    fun negativeEurBufferCountsAsZero() {
+        // EUR spent but never deposited in this export: the buffer counts
+        // as 0 (the tracked figure's rule), so no day goes negative.
+        val history = mapOf("BTC" to listOf(d0.toEpochDay() to 100.0, d1.toEpochDay() to 80.0))
+        val priced = ReturnSeriesBuilder.build(
+            walletSeries = listOf(
+                "BTC;$d0;1.0;0.0",
+                "EUR;$d0;-100.0;0.0",
+            ),
+            dailyRows = emptyList(),
+            history = history,
+            livePrices = emptyMap(),
+            today = d1,
+        )
+        assertEquals(
+            listOf(
+                "R;$d0;100.000000;100.000000",   // 1 BTC x 100; buffer 0, no flow
+                "R;$d1;80.000000;0.000000",
+            ),
+            priced.lines,
+        )
+    }
+
+    @Test
     fun cashFlowSignsFollowMoneyNotTokens() {
         // Pure-fiat series: the deposit is a positive external inflow,
         // the withdrawal a negative one (fiat exact, no pricing), quiet

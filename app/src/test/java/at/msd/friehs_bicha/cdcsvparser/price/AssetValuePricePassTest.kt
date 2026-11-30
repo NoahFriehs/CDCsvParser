@@ -138,6 +138,18 @@ class AssetValuePricePassTest {
     }
 
     @Test
+    fun `a failure while already offline skips the callback (no re-post loop)`() {
+        assetValue.cache.addPrice("BTC", 100_000.0, Instant.now().minusSeconds(301))
+        assetValue.isConnected = false
+        assetValue.isRunning = false
+        provider.result = emptyMap()
+        val done = CountDownLatch(1)
+        assetValue.fetchPricesBulkAsync(listOf("BTC")) { done.countDown() }
+        assertFalse("nothing changed: no re-post", done.await(1, TimeUnit.SECONDS))
+        assertEquals(1, provider.bulkCalls.get())
+    }
+
+    @Test
     fun `a provider answer of zero is cached as a known zero`() {
         provider.result = mapOf("ZED" to 0.0)
         val done = CountDownLatch(1)

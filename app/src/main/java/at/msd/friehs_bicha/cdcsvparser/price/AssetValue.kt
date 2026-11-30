@@ -55,7 +55,12 @@ class AssetValue private constructor() : Serializable {
         }
     }
 
-    /** Writes the cache to [cacheFile] (tmp + rename); a failure only costs the next cold start. */
+    /**
+     * Writes the cache to [cacheFile] (tmp + rename); a failure only costs the
+     * next cold start. Synchronized: the bulk fetch and the worker refresh
+     * share the one tmp file.
+     */
+    @Synchronized
     private fun persistCache() {
         val file = cacheFile ?: return
         runCatching {
@@ -324,7 +329,9 @@ class AssetValue private constructor() : Serializable {
      *
      * @param symbols the symbols to check ("EUR" is never fetched)
      * @param onCompleted invoked on the price-check thread AFTER the
-     * fetch finished, success or failure
+     * fetch cached new prices, or after a failure that flipped
+     * [isConnected] or [isRunning]. A failure that changes nothing skips it: the
+     * re-post would fetch the same stale symbols again and loop.
      */
     fun fetchPricesBulkAsync(symbols: List<String>, onCompleted: () -> Unit) {
         val missing = symbols.filter { it != "EUR" && !cache.testCache(it) }.distinct()
@@ -342,6 +349,8 @@ class AssetValue private constructor() : Serializable {
         }
         fetchInFlight = true
         executor.execute {
+            val flagsBefore = isConnected to isRunning
+            var cached = false
             try {
                 val bulk = priceProvider.getPricesBulk(missing)
                 if (bulk.isEmpty()) {
@@ -362,6 +371,7 @@ class AssetValue private constructor() : Serializable {
                     persistCache()
                     isConnected = true
                     isRunning = true
+                    cached = true
                 }
             } catch (e: Exception) {
                 FileLog.e("AssetValue", "Bulk price fetch failed: $e")
@@ -370,7 +380,7 @@ class AssetValue private constructor() : Serializable {
             } finally {
                 fetchInFlight = false
             }
-            onCompleted()
+            if (cached || flagsBefore != (isConnected to isRunning)) onCompleted()
         }
     }
 

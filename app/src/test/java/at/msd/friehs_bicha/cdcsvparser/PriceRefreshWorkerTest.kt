@@ -28,11 +28,16 @@ class PriceRefreshWorkerTest {
     }
 
     @Test
-    fun warmProcessRefreshesItsCacheAndNeverLoadsTheStoredModel() {
+    fun restoredPriceCacheStillLoadsTheStoredModel() {
         var loaded = false
         val symbols = QuoteStores.backgroundSymbols(listOf("BTC")) { loaded = true; listOf("ETH") }
-        assertEquals(listOf("BTC"), symbols)
-        assertFalse(loaded)
+        assertEquals(listOf("ETH"), symbols)
+        assertTrue(loaded)
+    }
+
+    @Test
+    fun withoutAStoredModelTheCachedSymbolsAreRefreshed() {
+        assertEquals(listOf("BTC"), QuoteStores.backgroundSymbols(listOf("BTC")) { emptyList() })
     }
 
     @Test

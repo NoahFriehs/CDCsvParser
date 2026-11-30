@@ -114,11 +114,13 @@ internal object QuoteStores {
 
     /**
      * The crypto symbols a background pass refreshes (pure, JVM-tested): the
-     * process's cached symbols when it has any, else the persisted core's
-     * held symbols ([fromStoredModel] is only consulted then).
+     * core's held symbols ([fromCore] loads the stored model in a cold
+     * process - the alert pass needs it live), else the cached symbols. The
+     * persisted price cache is filled in every process, so it cannot tell a
+     * cold process from a warm one.
      */
-    fun backgroundSymbols(cached: List<String>, fromStoredModel: () -> List<String>): List<String> =
-        cached.ifEmpty { fromStoredModel() }
+    fun backgroundSymbols(cached: List<String>, fromCore: () -> List<String>): List<String> =
+        fromCore().ifEmpty { cached }
 
     private fun pushOne(store: QuoteStore) {
         CoreService.pushQuotes(store)

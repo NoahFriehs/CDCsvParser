@@ -1417,4 +1417,14 @@ class ChartDataTest {
         assertEquals("3M €", compactEuro(3_000_000.0, en))
         assertEquals("1,5M €", compactEuro(1_520_000.0, de))
     }
+
+    @Test
+    fun compactEuroPicksTheUnitAfterRounding() {
+        val en = java.util.Locale.ENGLISH
+        assertEquals("1k €", compactEuro(999.6, en))
+        assertEquals("999 €", compactEuro(999.4, en))
+        assertEquals("1M €", compactEuro(999_960.0, en))
+        assertEquals("-1M €", compactEuro(-999_960.0, en))
+        assertEquals("999.9k €", compactEuro(999_940.0, en))
+    }
 }

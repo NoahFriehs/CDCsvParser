@@ -151,9 +151,10 @@ fun defaultFrameForSpan(spanDays: Long): TimeFrame = when {
  */
 fun compactEuro(value: Double, locale: Locale): String {
     val magnitude = abs(value)
+    // The unit is picked on the ROUNDED value: 999.6 is "1k €", not "1000 €".
     val (scaled, suffix) = when {
-        magnitude >= 1_000_000 -> value / 1_000_000 to "M"
-        magnitude >= 1_000 -> value / 1_000 to "k"
+        magnitude >= 999_950 -> value / 1_000_000 to "M"
+        magnitude >= 999.5 -> value / 1_000 to "k"
         else -> return String.format(locale, "%.0f €", value)
     }
     val text = String.format(locale, "%.1f", scaled)

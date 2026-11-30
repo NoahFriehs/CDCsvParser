@@ -15,7 +15,6 @@ import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.app.NonFinancialAssetLine
 import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyInputs
 import at.msd.friehs_bicha.cdcsvparser.ui.display.cashOnExchange
-import at.msd.friehs_bicha.cdcsvparser.ui.display.walletValueInEur
 import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import at.msd.friehs_bicha.cdcsvparser.app.GoalProgress
@@ -113,11 +112,15 @@ class NetWorthViewModel(
             }
             val inputs = withContext(io) {
                 val wallets = wallets()
+                val crypto = wallets
+                    .filter { it !is CroCardWallet && !it.isOutsideWallet && it.currencyType != "EUR" }
+                    .groupBy { it.currencyType }
+                // Cache only (fresh, stale or static): a resume must not fetch per coin.
+                val prices = AssetValue.getInstance().getPricesFromCache(crypto.keys.toList())
                 SankeyInputs(
-                    cryptoValues = wallets
-                        .filter { it !is CroCardWallet && !it.isOutsideWallet && it.currencyType != "EUR" }
-                        .groupBy { it.currencyType }
-                        .mapValues { (_, ws) -> ws.sumOf { walletValueInEur(it) } },
+                    cryptoValues = crypto.mapValues { (cur, ws) ->
+                        (prices[cur] ?: 0.0) * ws.sumOf { it.amount.toDouble() }
+                    },
                     cashEur = cashOnExchange(wallets),
                     stocks = stockHoldings.mapNotNull { h -> h.valueEur?.let { (h.label ?: h.symbol) to it } },
                     otherAssets = sheet.sheetLines(NonFinancialAssetLine.KIND)

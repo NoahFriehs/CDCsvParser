@@ -221,13 +221,6 @@ object PriceApi {
     }
 
     /**
-     * Kraken daily OHLC, keyless: `0/public/OHLC?pair=XXBTZEUR&interval=1440`
-     * with optional `since` (UNIX **SECONDS** — a ms value is a far-future
-     * date and Kraken silently answers with its default newest-720 page;
-     * from that instant forward, ascending) → `{"error":[],"result":{"<pair>":[[ts_s, o, h, l, c,
-     * vwap, vol, count], …],"last":…}}`, max 720 candles per call.
-     */
-    /**
      * onvista, keyless (the stock fallback while Yahoo fails):
      * `api/v1/instruments/query?searchValue=` → `{"list":[{"entityType":
      * "STOCK"|"FUND",…,"isin"}]}`; `api/v1/{stocks|funds}/ISIN:{isin}/snapshot`
@@ -271,6 +264,13 @@ object PriceApi {
     /** Yahoo throttles non-browser agents outright (verified 2026-11-29). */
     const val YAHOO_USER_AGENT = "Mozilla/5.0 (Linux; Android 14) CDCsvParser"
 
+    /**
+     * Kraken daily OHLC, keyless: `0/public/OHLC?pair=XXBTZEUR&interval=1440`
+     * with optional `since` (UNIX **SECONDS** — a ms value is a far-future
+     * date and Kraken silently answers with its default newest-720 page;
+     * from that instant forward, ascending) → `{"error":[],"result":{"<pair>":[[ts_s, o, h, l, c,
+     * vwap, vol, count], …],"last":…}}`, max 720 candles per call.
+     */
     interface KrakenApi {
         @GET("0/public/OHLC")
         fun ohlc(

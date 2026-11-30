@@ -163,13 +163,24 @@ class SettingsViewModel : ViewModel() {
     /**
      * True when the core has something to export. Checked before the
      * document picker opens: the picker creates the file on confirm, so a
-     * later "nothing to export" would leave an empty file behind.
+     * later "nothing to export" would leave an empty file behind. The
+     * export is kept for [exportTo], so the core serializes it once.
      */
-    suspend fun exportReady(): Boolean = withContext(Dispatchers.IO) { CoreService.csvExport() } != null
+    suspend fun exportReady(): Boolean {
+        pendingExport = withContext(Dispatchers.IO) { CoreService.csvExport() }
+        return pendingExport != null
+    }
+
+    private var pendingExport: String? = null
+
+    /** The picker was cancelled: the kept export is not needed. */
+    fun dropPendingExport() { pendingExport = null }
 
     /** Writes the core's CSV export; the result string resource for the snackbar. */
     suspend fun exportTo(uri: Uri): Int {
-        val csv = withContext(Dispatchers.IO) { CoreService.csvExport() } ?: return R.string.export_not_ready
+        val csv = pendingExport.also { pendingExport = null }
+            ?: withContext(Dispatchers.IO) { CoreService.csvExport() }
+            ?: return R.string.export_not_ready
         return try {
             withContext(Dispatchers.IO) {
                 context.contentResolver.openOutputStream(uri)
@@ -279,7 +290,7 @@ fun SettingsDestination(
         }
     }
     val exportDocument = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri: Uri? ->
-        if (uri != null) scope.launch { snack(viewModel.exportTo(uri)) }
+        if (uri != null) scope.launch { snack(viewModel.exportTo(uri)) } else viewModel.dropPendingExport()
     }
     LifecycleStartEffect(viewModel) {
         viewModel.onStart()

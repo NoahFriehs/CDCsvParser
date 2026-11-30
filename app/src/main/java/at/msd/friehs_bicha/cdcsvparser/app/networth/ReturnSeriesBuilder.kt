@@ -6,6 +6,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseDailySeries
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
 import java.time.LocalDate
 import java.util.Locale
+import kotlin.math.max
 
 /**
  * The pricing step of the return metric: values the core's UNPRICED
@@ -17,7 +18,8 @@ import java.util.Locale
  * the live pin of the last day from the pass's prices) - so the last V
  * equals the net-worth screen's live tracked-assets figure by
  * construction: same asset basis (every inner wallet INCLUDING the EUR
- * cash buffer, which is fiat and valued at face - no history, no fetch;
+ * cash buffer, which is fiat and valued at face - no history, no fetch -
+ * and, like the tracked figure, a negative buffer counts as 0;
  * the bonus balance, which the tracked figure excludes, is excluded
  * here, too).
  *
@@ -102,7 +104,10 @@ object ReturnSeriesBuilder {
                     // contributes nothing - to the value AND to the flow
                     // (the measured basis excludes it, the chart's
                     // "contributes 0" rule).
-                    val balance = days[i].balance
+                    // A negative buffer is EUR spent but never deposited in
+                    // this export: 0, like the tracked figure (a negative
+                    // value would void both metrics).
+                    val balance = if (cur == "EUR") max(0.0, days[i].balance) else days[i].balance
                     val previous = lastBalance[cur] ?: 0.0
                     priceAt(cur, days[i].date)?.let { p ->
                         if (balance != previous) cf += (balance - previous) * p
