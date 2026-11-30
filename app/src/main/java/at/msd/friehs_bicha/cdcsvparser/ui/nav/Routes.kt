@@ -3,12 +3,9 @@ package at.msd.friehs_bicha.cdcsvparser.ui.nav
 import kotlinx.serialization.Serializable
 
 /** The app's navigation destinations (type-safe routes for the one NavHost). */
+/** The Overview tab's root: the import-first empty state, then the live model's overview. */
 @Serializable
-object MainRoute
-
-/** The overview of the live model; [dedupNote] = this import refreshed an identical history entry. */
-@Serializable
-data class ParseRoute(val dedupNote: Boolean = false)
+object OverviewRoute
 
 @Serializable
 object TransactionsRoute

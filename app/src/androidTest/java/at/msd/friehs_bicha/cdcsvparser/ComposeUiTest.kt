@@ -244,14 +244,20 @@ class ComposeUiTest {
         throw AssertionError("None of $texts became visible within 60 s")
     }
 
-    /** Lands on the main screen from either the login screen or a warm start. */
-    private fun ensureOnMain() {
-        waitAny(str(R.string.use_app_without_login), str(R.string.welcome_message))
+    /** Lands on the Overview tab from either the login screen or a warm start. */
+    private fun ensureOnOverview() {
+        waitAny(str(R.string.use_app_without_login), str(R.string.tab_more))
         val loginSkip = device.findObject(By.text(str(R.string.use_app_without_login)))
         if (loginSkip != null) {
             tap(loginSkip)
         }
-        waitText(str(R.string.welcome_message))
+        waitText(str(R.string.tab_more))
+    }
+
+    /** More -> History: the upload history dialog, reachable whatever the overview shows. */
+    private fun openHistoryDialog() {
+        tap(waitText(str(R.string.tab_more)))
+        tap(waitText(str(R.string.history)))
     }
 
     /**
@@ -259,9 +265,7 @@ class ComposeUiTest {
      * parse screen posted its overview ("Parsing your file…" is gone).
      */
     private fun parseTestUpload() {
-        // The button carries the file stamp re-formatted with a locale-fixed
-        // "d.M. HH:mm" (variable month width - match, don't hardcode).
-        tap(waitFor(By.text(HISTORY_STAMP_PATTERN), "history button not visible"))
+        openHistoryDialog()
 
         // The row's meta line carries the raw file name.
         tap(
@@ -283,15 +287,15 @@ class ComposeUiTest {
     }
 
     @Test
-    fun mainScreenShowsWelcomeAndUpload() {
-        ensureOnMain()
-        waitText(str(R.string.welcome_message))
-        waitText(str(R.string.upload_file))
+    fun overviewOffersTheUploadAction() {
+        ensureOnOverview()
+        // The app-bar action: there whether the overview is empty or loaded.
+        waitFor(By.desc(str(R.string.upload_file)), "upload action not visible")
     }
 
     @Test
     fun historySelectionCompletesParseAndPostsOverview() {
-        ensureOnMain()
+        ensureOnOverview()
         parseTestUpload()
         // Posted overview structure (independent of live prices):
         waitText(str(R.string.money_spent_label))
@@ -308,7 +312,7 @@ class ComposeUiTest {
 
     @Test
     fun parsedTransactionListShowsExactlyTheTwoTestRows() {
-        ensureOnMain()
+        ensureOnOverview()
         parseTestUpload()
         tap(waitText(str(R.string.all_transactions)))
         // Exactly the two rows of the test file (purchase + deposit) - a
@@ -325,7 +329,7 @@ class ComposeUiTest {
 
     @Test
     fun emojiLabelCrossesTheJniBoundaryIntact() {
-        ensureOnMain()
+        ensureOnOverview()
         parseTestUpload()
         // A 4-byte character is not Modified UTF-8: it must reach the core
         // and come back as the same Kotlin string.
@@ -349,7 +353,7 @@ class ComposeUiTest {
 
     @Test
     fun settingsScreenShowsControls() {
-        ensureOnMain()
+        ensureOnOverview()
         tap(waitText(str(R.string.tab_more)))
         tap(waitText(str(R.string.settings)))
         waitText(str(R.string.app_type_label))
@@ -358,7 +362,7 @@ class ComposeUiTest {
 
     @Test
     fun bottomBarShowsTheFourTabsAndEachTabItsTitle() {
-        ensureOnMain()
+        ensureOnOverview()
         listOf(R.string.tab_overview, R.string.tab_holdings, R.string.tab_activity, R.string.tab_more)
             .forEach { waitText(str(it)) }
         // A tab root shows its label twice: the bottom-bar item and the app-bar title.
@@ -374,7 +378,7 @@ class ComposeUiTest {
 
     @Test
     fun backFromAnotherTabReturnsToTheOpenOverview() {
-        ensureOnMain()
+        ensureOnOverview()
         parseTestUpload()
         tap(waitText(str(R.string.tab_activity)))
         waitFor(transactionRow("UI Test Wallet"), "no 'UI Test Wallet' row")
@@ -387,7 +391,7 @@ class ComposeUiTest {
 
     @Test
     fun moreTabReachesAboutAndBack() {
-        ensureOnMain()
+        ensureOnOverview()
         tap(waitText(str(R.string.tab_more)))
         tap(waitText(str(R.string.about_us)))
         waitText(str(R.string.about_developer))
@@ -399,7 +403,7 @@ class ComposeUiTest {
     fun loginScreenStructure() {
         // First run only: after the login-skip the flag is set and this path
         // is never shown again. Skip the assertions when already past it.
-        waitAny(str(R.string.use_app_without_login), str(R.string.welcome_message))
+        waitAny(str(R.string.use_app_without_login), str(R.string.tab_more))
         if (device.findObject(By.text(str(R.string.login))) == null) {
             return
         }
@@ -411,9 +415,9 @@ class ComposeUiTest {
     fun revisitingTheParseScreenAttachesToTheSameHistoryPass() {
         val logFile = File(target.filesDir, "log/CDCsvParser.log")
 
-        ensureOnMain()
-        // Parse the 8-coin upload (its later stamp is the history button's).
-        tap(waitFor(By.text(HISTORY_STAMP_PATTERN), "history button not visible"))
+        ensureOnOverview()
+        // Parse the 8-coin upload.
+        openHistoryDialog()
         tap(
             waitFor(
                 By.textContains("2026-02-10-09-00-00.csv"),
@@ -483,7 +487,7 @@ class ComposeUiTest {
      */
     @Test
     fun rapidChartChipSwitchingKeepsTheAppAlive() {
-        ensureOnMain()
+        ensureOnOverview()
         parseTestUpload()
         val series = listOf(
             str(R.string.series_spent),
@@ -578,7 +582,7 @@ class ComposeUiTest {
      */
     @Test
     fun chartWalletScopeRowSwitchesAndRestores() {
-        ensureOnMain()
+        ensureOnOverview()
         parseTestUpload()
         // The scope row sits at the bottom of the panel (under the chart)
         // - the same scroll target band as the attribution footer.
@@ -632,9 +636,5 @@ class ComposeUiTest {
 
     private companion object {
         const val TIMEOUT_MS = 10_000L
-
-        /** Locale-fixed "d.M. HH:mm" display of the test file's stamp. */
-        val HISTORY_STAMP_PATTERN =
-            Pattern.compile("\\d{1,2}\\.\\d{1,2}\\. \\d{2}:\\d{2}")
     }
 }

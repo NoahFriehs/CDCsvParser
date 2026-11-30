@@ -12,6 +12,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import at.msd.friehs_bicha.cdcsvparser.core.Core
@@ -33,6 +34,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionDetailViewModel
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionsViewModel
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.WalletsViewModel
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
+import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
@@ -64,8 +66,19 @@ private fun modelLoaded(): Boolean {
 }
 
 @Composable
-fun MoreDestination(onSettings: () -> Unit, onAbout: () -> Unit) {
-    MoreScreen(onSettingsClick = onSettings, onAboutClick = onAbout)
+fun MoreDestination(onHistory: () -> Unit, onLoadFromDb: () -> Unit, onSettings: () -> Unit, onAbout: () -> Unit) {
+    var isSignedIn by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        isSignedIn = FirebaseAuth.getInstance().currentUser != null
+        onPauseOrDispose { }
+    }
+    MoreScreen(
+        isSignedIn = isSignedIn,
+        onHistoryClick = onHistory,
+        onLoadFromDbClick = onLoadFromDb,
+        onSettingsClick = onSettings,
+        onAboutClick = onAbout,
+    )
 }
 
 @Composable

@@ -41,7 +41,7 @@ internal class PersistenceRestartSetupTest : PersistenceRestartSupport(wipesAtSt
      */
     @Test
     fun importFixtureAndArmFastStart() {
-        ensureOnMain()
+        ensureOnOverview()
         importFixture()
 
         // The marker is set right after the first posted overview:
@@ -68,7 +68,7 @@ internal class PersistenceRestartSetupTest : PersistenceRestartSupport(wipesAtSt
      */
     @Test
     fun flipFastStartToggles() {
-        ensureOnMain()
+        ensureOnOverview()
         openSettings()
         toggleSwitch(str(R.string.store_data_local_needed_for_faststart))
         toggleSwitch(str(R.string.enable_faststart))

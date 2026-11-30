@@ -5,6 +5,7 @@ import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.CdcsvTheme
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.AppNavHost
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.ImportDispatch
 import at.msd.friehs_bicha.cdcsvparser.util.EdgeToEdge
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 
@@ -24,11 +25,14 @@ class MainActivity : AppCompatActivity() {
         // login"), and the fast-start extra from the launcher, consumed once.
         val fresh = savedInstanceState == null
         val showLoginFirst = fresh && PreferenceHelper.getIsFirstStart(applicationContext)
-        val openParse = fresh && intent.hasExtra("fastStart")
-        if (openParse) intent.removeExtra("fastStart")
+        if (fresh && intent.hasExtra("fastStart")) {
+            intent.removeExtra("fastStart")
+            // The overview shows the reload's progress like an import's.
+            ImportDispatch.restoreStarted()
+        }
         setContent {
             CdcsvTheme {
-                AppNavHost(showLoginFirst = showLoginFirst, openParse = openParse)
+                AppNavHost(showLoginFirst = showLoginFirst)
             }
         }
         EdgeToEdge.enable(this, findViewById(android.R.id.content))

@@ -110,6 +110,8 @@ fun ParseScreen(
      */
     combinedFileCount: Int? = null,
     onCombinedBadgeClick: () -> Unit = {},
+    /** Content above the cards (the overview's net-worth hero). */
+    header: @Composable () -> Unit = {},
     /** The core surface the chart frames read. */
     core: CoreSource = Core,
 ) {
@@ -151,6 +153,8 @@ fun ParseScreen(
                     Spacer(Modifier.height(8.dp))
                 }
             }
+
+            header()
 
             // The combined-view badge: the one live model is a union of N
             // persisted history files - explainable after EVERY restart

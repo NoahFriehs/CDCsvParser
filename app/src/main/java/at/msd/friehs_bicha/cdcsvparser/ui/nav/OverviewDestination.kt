@@ -2,24 +2,28 @@ package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
 import android.content.Context
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.colorResource
-import androidx.lifecycle.SavedStateHandle
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.toRoute
 import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.core.Core
@@ -28,6 +32,9 @@ import at.msd.friehs_bicha.cdcsvparser.core.ParseData
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
+import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.HeroCard
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.OverviewEmptyScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ParseScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SpendScope
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
@@ -38,29 +45,24 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
-import java.io.File
 import java.time.LocalDate
 
-/** A one-shot UI effect of the parse screen. */
-sealed interface ParseEvent {
-    class Snack(@StringRes val text: Int, val arg: Any? = null, val long: Boolean = false) : ParseEvent
-    object PopBack : ParseEvent
-}
+/** A one-shot UI note of the overview. */
+class OverviewNote(@StringRes val text: Int, val arg: Any? = null, val long: Boolean = false)
 
 /**
- * Parse (overview) screen state for one visit of the destination: the typed
- * cards, the chart rows, the scope selections (they survive deep navigation
- * and returning, like the old fragment-instance state) and the one-shot
- * notes. The core feeds are collected for the ViewModel's lifetime, so a
- * return from a child screen does not re-fire the notes.
+ * Overview state: the typed cards, the chart rows, the scope selections
+ * and the one-shot notes. The overview is the Overview tab's root and
+ * outlives single imports, so the parsing state and the notes key on the
+ * [ImportRun]s of [ImportDispatch] (each claimed once), not on a visit.
  */
-class ParseViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
+class OverviewViewModel : ViewModel() {
 
     private val core = Core
-    private val events = Channel<ParseEvent>(Channel.BUFFERED)
+    private val events = Channel<OverviewNote>(Channel.BUFFERED)
     val eventFlow = events.receiveAsFlow()
 
-    var isParsing by mutableStateOf(true)
+    var isParsing by mutableStateOf(false)
         private set
     var data by mutableStateOf<ParseData?>(null)
         private set
@@ -75,7 +77,7 @@ class ParseViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
         private set
     var currentPrices by mutableStateOf<Map<String, Double>>(emptyMap())
         private set
-    /** Set once per visit: a no-internet card keeps the flag (a new import = a new visit). */
+    /** Set once per import: a no-internet card keeps the flag until the next run. */
     var noInternet by mutableStateOf(false)
         private set
     /** The combined-view badge (file count, null = hidden); source of truth = the persisted selection. */
@@ -86,24 +88,43 @@ class ParseViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
     /** The money-spent card's scope chip (a mixed model only); null = the model's default scope. */
     var spendScope by mutableStateOf<SpendScope?>(null)
 
-    /** Consumed once: this visit was a re-upload of a content-identical file. */
-    private var pendingDedupNote = savedStateHandle.toRoute<ParseRoute>().dedupNote
+    /** Consumed once: the current run re-uploaded a content-identical file. */
+    private var pendingDedupNote = false
     private var pendingDuplicateSkips = 0L
+    /** The run's notes are collected from its posts until they are shown. */
+    private var notesArmed = false
+    private var firstPostOfRun = false
     private var noteJob: Job? = null
     private var watchdog: Job? = null
 
+    // The counter is cumulative across runs: only a value newer than the
+    // one at the run's start counts as an error of this run.
+    private var initialErrors = core.errorCounter.value ?: 0
+
     init {
-        armWatchdog()
         refreshCombinedBadge()
+        viewModelScope.launch {
+            ImportDispatch.runs.collect { run ->
+                if (run != null && ImportDispatch.claim(run)) onRunStarted(run)
+            }
+        }
+    }
+
+    private fun onRunStarted(run: ImportRun) {
+        FileLog.d(TAG, "Import run ${run.seq} started (dedup ${run.dedupNote})")
+        initialErrors = core.errorCounter.value ?: 0
+        noInternet = false
+        pendingDedupNote = run.dedupNote
+        pendingDuplicateSkips = 0L
+        notesArmed = true
+        firstPostOfRun = true
+        isParsing = true
+        armWatchdog()
     }
 
     val dataCursor = CoreFeed.Cursor()
     val seriesCursor = CoreFeed.Cursor()
     val errorCursor = CoreFeed.Cursor()
-
-    // The counter is cumulative across runs: only a value newer than the
-    // one at this visit's start counts as an error of this run.
-    private val initialErrors = core.errorCounter.value ?: 0
 
     fun onSeries(series: at.msd.friehs_bicha.cdcsvparser.core.ChartSeries) {
         // The rows are the truth for the current file: a genuinely empty
@@ -119,8 +140,9 @@ class ParseViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
         watchdog?.cancel()
         FileLog.w(TAG, "errorCounter changed: $count")
         isParsing = false
-        events.trySend(ParseEvent.Snack(R.string.error_while_parsing, long = true))
-        events.trySend(ParseEvent.PopBack)
+        notesArmed = false
+        // The feeds keep the last posted model: every tab keeps showing it.
+        events.trySend(OverviewNote(R.string.error_while_parsing, long = true))
     }
 
     private fun armWatchdog() {
@@ -131,7 +153,7 @@ class ParseViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
             if (!isParsing) return@launch
             FileLog.w(TAG, "Parsing did not finish within $PARSE_TIMEOUT_MS ms; staying on the screen with the data we have.")
             isParsing = false
-            events.send(ParseEvent.Snack(R.string.parsing_timeout, long = true))
+            events.send(OverviewNote(R.string.parsing_timeout, long = true))
         }
     }
 
@@ -146,10 +168,13 @@ class ParseViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
         isParsing = false
         // The pipeline updates the selection right before its post.
         refreshCombinedBadge()
+        // Price passes re-post the same model: only a run's posts carry notes.
+        if (!notesArmed) return
         val failed = core.lastFailedLines
-        if (failed > 0) {
-            events.trySend(ParseEvent.Snack(R.string.unparsable_lines_skipped, failed, long = true))
+        if (firstPostOfRun && failed > 0) {
+            events.trySend(OverviewNote(R.string.unparsable_lines_skipped, failed, long = true))
         }
+        firstPostOfRun = false
         val duplicateSkips = core.lastDuplicateSkips
         if (duplicateSkips > 0L) pendingDuplicateSkips = duplicateSkips
         // Snackbars replace, they don't queue, and the skip note holds the
@@ -159,16 +184,19 @@ class ParseViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
             noteJob?.cancel()
             noteJob = viewModelScope.launch {
                 delay(NOTE_DELAY_MS)
+                notesArmed = false
                 if (pendingDedupNote) {
                     pendingDedupNote = false
-                    events.send(ParseEvent.Snack(R.string.history_updated_existing))
+                    events.send(OverviewNote(R.string.history_updated_existing))
                 }
                 if (pendingDuplicateSkips > 0L) {
                     val count = pendingDuplicateSkips
                     pendingDuplicateSkips = 0L
-                    events.send(ParseEvent.Snack(R.string.duplicates_skipped, count, long = true))
+                    events.send(OverviewNote(R.string.duplicates_skipped, count, long = true))
                 }
             }
+        } else {
+            notesArmed = false
         }
     }
 
@@ -178,36 +206,18 @@ class ParseViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
     }
 
     /**
-     * Combined import from the badge: this screen stays up and the data post
-     * settles it, so the watchdog re-arms for the run. False = fewer than 2
-     * of the files still exist.
+     * Combined import from the badge; badge re-imports skip the cloud copy.
+     * False = fewer than 2 of the files still exist.
      */
     fun importCombinedFromBadge(context: Context, fileNames: List<String>): Boolean {
-        val selection = fileNames.filter { File(context.filesDir, it).isFile }
-        if (selection.size < 2) {
-            refreshCombinedBadge()
-            return false
-        }
-        val mode = PreferenceHelper.getSelectedType(context).ordinal
-        FileLog.d(TAG, "Import dispatched: combined ${selection.size} file(s) from the badge (mode $mode)")
-        Benchmarker.start()
-        core.importCombined(selection, mode)
-        isParsing = true
-        armWatchdog()
-        return true
+        if (ImportDispatch.importCombined(context, fileNames, cloudSync = false)) return true
+        refreshCombinedBadge()
+        return false
     }
 
     /** A plain single re-import from the badge's dialog (row tap). */
-    fun importSingleFromBadge(context: Context, fileName: String): Boolean {
-        if (!File(context.filesDir, fileName).isFile) return false
-        val mode = PreferenceHelper.getSelectedType(context).ordinal
-        FileLog.d(TAG, "Import dispatched: $fileName from the badge (mode $mode)")
-        Benchmarker.start()
-        core.importData(null, mode, fileName)
-        isParsing = true
-        armWatchdog()
-        return true
-    }
+    fun importSingleFromBadge(context: Context, fileName: String): Boolean =
+        ImportDispatch.importHistoryFile(context, fileName, cloudSync = false)
 
     /**
      * Attaches to the single process-wide price-history pass (zero new work
@@ -238,7 +248,7 @@ class ParseViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
     }
 
     private companion object {
-        const val TAG = "ParseFragment"
+        const val TAG = "Overview"
         // Parsing takes well under a second; the budget covers the price
         // fetch, which can wait out CoinGecko's first (worst case 300 s)
         // rate-limit cooldown on a throttled egress IP.
@@ -249,36 +259,62 @@ class ParseViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
 }
 
 @Composable
-fun ParseDestination(
+fun OverviewDestination(
     snackbarHostState: SnackbarHostState,
-    onBack: () -> Unit,
+    imports: ImportActions,
+    onNetWorth: () -> Unit,
     onWalletView: () -> Unit,
     onAllTransactions: () -> Unit,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
-    val viewModel: ParseViewModel = viewModel()
+    val viewModel: OverviewViewModel = viewModel()
+    val hero: HeroViewModel = viewModel()
     val scope = rememberCoroutineScope()
     var badgeDialogOpen by rememberSaveable { mutableStateOf(false) }
     CollectWhileStarted(Core.parsedDataFeed, viewModel.dataCursor, viewModel::onData)
     CollectWhileStarted(Core.chartSeriesFeed, viewModel.seriesCursor, viewModel::onSeries)
     CollectWhileStarted(Core.errorCounter, viewModel.errorCursor, viewModel::onErrorCount)
+    CollectWhileStarted(Core.chartSeriesFeed, hero.seriesCursor, hero::onChartSeries)
+    LifecycleResumeEffect(hero) {
+        hero.onResume(context)
+        onPauseOrDispose { }
+    }
     LaunchedEffect(viewModel) {
-        viewModel.eventFlow.collect { event ->
-            when (event) {
-                is ParseEvent.Snack -> {
-                    val text = if (event.arg != null) resources.getString(event.text, event.arg) else resources.getString(event.text)
-                    launch {
-                        snackbarHostState.showSnackbar(
-                            text,
-                            duration = if (event.long) SnackbarDuration.Long else SnackbarDuration.Short,
-                        )
-                    }
-                }
-                ParseEvent.PopBack -> onBack()
+        viewModel.eventFlow.collect { note ->
+            val text = if (note.arg != null) resources.getString(note.text, note.arg) else resources.getString(note.text)
+            launch {
+                snackbarHostState.showSnackbar(
+                    text,
+                    duration = if (note.long) SnackbarDuration.Long else SnackbarDuration.Short,
+                )
             }
         }
     }
+    // One process-wide pass publishes these shared states; every visit
+    // observes the same objects (no second pass, no jumping counts).
+    val history = PriceHistoryPass.history.value
+    // New stock quotes move the core's net worth: re-read the snapshot lines.
+    val stockVersion by StockPriceStore.version.collectAsState()
+    LaunchedEffect(stockVersion) { hero.refreshSheetLines() }
+    LaunchedEffect(hero.chartSeries, history, hero.basis, hero.sheetLines) {
+        hero.rebuildSummary(history)
+    }
+    val newestHistoryFile by ImportDispatch.newestHistoryFile.collectAsState()
+
+    if (viewModel.data == null && !viewModel.isParsing) {
+        OverviewEmptyScreen(
+            summary = hero.summary,
+            isSignedIn = hero.isSignedIn,
+            newestHistoryFile = newestHistoryFile,
+            onUploadClick = imports.pickFile,
+            onHistoryClick = imports.openHistory,
+            onLoadFromDbClick = ImportDispatch::loadFromCloud,
+            onNetWorthClick = onNetWorth,
+        )
+        return
+    }
+
     val positive = colorResource(R.color.trend_positive)
     val negative = colorResource(R.color.trend_negative)
     val neutral = colorResource(R.color.on_surface)
@@ -297,9 +333,7 @@ fun ParseDestination(
         attributionVisible = viewModel.attributionVisible,
         dailySeries = viewModel.dailySeries,
         walletSeries = viewModel.walletSeries,
-        // One process-wide pass publishes these shared states; every visit
-        // observes the same objects (no second pass, no jumping counts).
-        history = PriceHistoryPass.history.value,
+        history = history,
         intraday = PriceHistoryPass.intraday.value,
         historyProgress = PriceHistoryPass.progress.value,
         currentPrices = viewModel.currentPrices,
@@ -312,6 +346,11 @@ fun ParseDestination(
         onAllTransactionsClick = onAllTransactions,
         combinedFileCount = viewModel.combinedFileCount,
         onCombinedBadgeClick = { badgeDialogOpen = true },
+        header = {
+            hero.summary?.let { summary ->
+                HeroCard(summary, onNetWorth, Modifier.fillMaxWidth().padding(bottom = 8.dp))
+            }
+        },
         core = Core,
     )
     if (badgeDialogOpen) {

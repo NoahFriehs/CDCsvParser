@@ -60,13 +60,12 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.Motion
  * of the back stack; switching tabs pops (and saves) only the tab being
  * left, so back from any tab root lands on the open overview.
  *
- * [showLoginFirst] = the very first start on this device (the sign-in screen
- * opens over Main); [openParse] = the fast-start launch, consumed once by the
- * activity before it gets here.
+ * [showLoginFirst] = the very first start on this device (the sign-in
+ * screen opens over the overview).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppNavHost(showLoginFirst: Boolean, openParse: Boolean) {
+fun AppNavHost(showLoginFirst: Boolean) {
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
     var progressVisible by rememberSaveable { mutableStateOf(false) }
@@ -84,7 +83,6 @@ fun AppNavHost(showLoginFirst: Boolean, openParse: Boolean) {
 
     LaunchedEffect(Unit) {
         if (showLoginFirst) navController.navigate(LoginRoute)
-        if (openParse) navController.navigate(ParseRoute())
     }
 
     // Motion: fade each destination in, direction-neutral (the text-based
@@ -97,8 +95,8 @@ fun AppNavHost(showLoginFirst: Boolean, openParse: Boolean) {
     val enter: EnterTransition = if (reduceMotion) EnterTransition.None else
         fadeIn(tween(Motion.DESTINATION_FADE_MS, easing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)))
 
-    fun backToMain() {
-        navController.popBackStack(MainRoute, inclusive = false)
+    fun backToOverview() {
+        navController.popBackStack(OverviewRoute, inclusive = false)
     }
 
     fun selectTab(tab: TopTab) {
@@ -118,122 +116,140 @@ fun AppNavHost(showLoginFirst: Boolean, openParse: Boolean) {
         }
     }
 
-    Scaffold(
-        // The activity root already pads for the system bars.
-        contentWindowInsets = WindowInsets(0),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                windowInsets = WindowInsets(0),
-                title = { Text(stringResource(NavChrome.titleFor(routeClass))) },
-                navigationIcon = {
-                    if (canGoUp) {
-                        IconButton(onClick = { navController.navigateUp() }) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(androidx.appcompat.R.string.abc_action_bar_up_description),
+    /** After an import started: the overview's root, where the run shows. */
+    fun showOverview() {
+        selectTab(TopTab.OVERVIEW)
+        backToOverview()
+    }
+
+    ImportHost(
+        snackbarHostState = snackbarHostState,
+        showProgress = { progressVisible = it },
+        onDispatched = ::showOverview,
+    ) { imports ->
+        Scaffold(
+            // The activity root already pads for the system bars.
+            contentWindowInsets = WindowInsets(0),
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            topBar = {
+                TopAppBar(
+                    windowInsets = WindowInsets(0),
+                    title = { Text(stringResource(NavChrome.titleFor(routeClass))) },
+                    navigationIcon = {
+                        if (canGoUp) {
+                            IconButton(onClick = { navController.navigateUp() }) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = stringResource(androidx.appcompat.R.string.abc_action_bar_up_description),
+                                )
+                            }
+                        }
+                    },
+                    actions = {
+                        if (routeClass == OverviewRoute::class) {
+                            IconButton(onClick = imports.pickFile) {
+                                Icon(painterResource(R.drawable.ic_upload_24), contentDescription = stringResource(R.string.upload_file))
+                            }
+                        }
+                    },
+                )
+            },
+            bottomBar = {
+                if (NavChrome.showsBottomBar(routeClass)) {
+                    NavigationBar(windowInsets = WindowInsets(0)) {
+                        TopTab.entries.forEach { tab ->
+                            NavigationBarItem(
+                                selected = tab == currentTab,
+                                onClick = { selectTab(tab) },
+                                icon = { Icon(painterResource(tab.icon), contentDescription = null) },
+                                label = { Text(stringResource(tab.label)) },
                             )
                         }
                     }
-                },
-            )
-        },
-        bottomBar = {
-            if (NavChrome.showsBottomBar(routeClass)) {
-                NavigationBar(windowInsets = WindowInsets(0)) {
-                    TopTab.entries.forEach { tab ->
-                        NavigationBarItem(
-                            selected = tab == currentTab,
-                            onClick = { selectTab(tab) },
-                            icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-                            label = { Text(stringResource(tab.label)) },
+                }
+            },
+        ) { padding ->
+            NavHost(
+                navController = navController,
+                startDestination = OverviewTab,
+                modifier = Modifier.padding(padding),
+                enterTransition = { enter },
+                exitTransition = { ExitTransition.None },
+                popEnterTransition = { enter },
+                popExitTransition = { ExitTransition.None },
+            ) {
+                navigation<OverviewTab>(startDestination = OverviewRoute) {
+                    composable<OverviewRoute> {
+                        OverviewDestination(
+                            snackbarHostState = snackbarHostState,
+                            imports = imports,
+                            onNetWorth = { navController.navigate(NetWorthRoute) },
+                            onWalletView = { selectTab(TopTab.HOLDINGS) },
+                            onAllTransactions = { selectTab(TopTab.ACTIVITY) },
+                        )
+                    }
+                    composable<NetWorthRoute> {
+                        NetWorthDestination(
+                            onTrackedAssetsClick = { selectTab(TopTab.HOLDINGS) },
+                            onSettingsClick = {
+                                selectTab(TopTab.MORE)
+                                navController.navigate(SettingsRoute) { launchSingleTop = true }
+                            },
                         )
                     }
                 }
-            }
-        },
-    ) { padding ->
-        NavHost(
-            navController = navController,
-            startDestination = OverviewTab,
-            modifier = Modifier.padding(padding),
-            enterTransition = { enter },
-            exitTransition = { ExitTransition.None },
-            popEnterTransition = { enter },
-            popExitTransition = { ExitTransition.None },
-        ) {
-            navigation<OverviewTab>(startDestination = MainRoute) {
-                composable<MainRoute> {
-                    MainDestination(
+                navigation<HoldingsTab>(startDestination = WalletViewRoute) {
+                    composable<WalletViewRoute> {
+                        WalletViewDestination(onWalletClick = { navController.navigate(AssetsFilterRoute(it)) })
+                    }
+                    composable<AssetsFilterRoute> { entry ->
+                        val route = entry.toRoute<AssetsFilterRoute>()
+                        AssetsFilterDestination(route.walletId, onTransactionClick = { navController.navigate(TransactionDetailRoute(it)) })
+                    }
+                }
+                navigation<ActivityTab>(startDestination = TransactionsRoute) {
+                    composable<TransactionsRoute> {
+                        TransactionsDestination(onTransactionClick = { navController.navigate(TransactionDetailRoute(it)) })
+                    }
+                }
+                navigation<MoreTab>(startDestination = MoreRoute) {
+                    composable<MoreRoute> {
+                        MoreDestination(
+                            onHistory = imports.openHistory,
+                            onLoadFromDb = {
+                                ImportDispatch.loadFromCloud()
+                                showOverview()
+                            },
+                            onSettings = { navController.navigate(SettingsRoute) },
+                            onAbout = { navController.navigate(AboutRoute) },
+                        )
+                    }
+                    composable<SettingsRoute> {
+                        SettingsDestination(
+                            snackbarHostState = snackbarHostState,
+                            onAbout = { navController.navigate(AboutRoute) },
+                            onLogin = { navController.navigate(LoginRoute) },
+                            onSignedOut = ::backToOverview,
+                        )
+                    }
+                    composable<AboutRoute> { AboutDestination() }
+                }
+                // Shared by the Holdings and Activity stacks.
+                composable<TransactionDetailRoute> { entry ->
+                    val route = entry.toRoute<TransactionDetailRoute>()
+                    TransactionDetailDestination(route.transactionId, onGone = { navController.popBackStack() })
+                }
+                composable<LoginRoute> {
+                    LoginDestination(
                         snackbarHostState = snackbarHostState,
-                        showProgress = { progressVisible = it },
-                        onParse = { dedup -> navController.navigate(ParseRoute(dedupNote = dedup)) },
-                        onNetWorth = { navController.navigate(NetWorthRoute) },
+                        onSignUp = { navController.navigate(SignUpRoute) },
+                        onDone = ::backToOverview,
                     )
                 }
-                composable<ParseRoute> {
-                    ParseDestination(
-                        snackbarHostState = snackbarHostState,
-                        onBack = { navController.popBackStack() },
-                        onWalletView = { selectTab(TopTab.HOLDINGS) },
-                        onAllTransactions = { selectTab(TopTab.ACTIVITY) },
-                    )
-                }
-                composable<NetWorthRoute> {
-                    NetWorthDestination(
-                        onTrackedAssetsClick = { selectTab(TopTab.HOLDINGS) },
-                        onSettingsClick = {
-                            selectTab(TopTab.MORE)
-                            navController.navigate(SettingsRoute) { launchSingleTop = true }
-                        },
-                    )
-                }
+                composable<SignUpRoute> { SignUpDestination(onDone = ::backToOverview) }
             }
-            navigation<HoldingsTab>(startDestination = WalletViewRoute) {
-                composable<WalletViewRoute> {
-                    WalletViewDestination(onWalletClick = { navController.navigate(AssetsFilterRoute(it)) })
-                }
-                composable<AssetsFilterRoute> { entry ->
-                    val route = entry.toRoute<AssetsFilterRoute>()
-                    AssetsFilterDestination(route.walletId, onTransactionClick = { navController.navigate(TransactionDetailRoute(it)) })
-                }
-            }
-            navigation<ActivityTab>(startDestination = TransactionsRoute) {
-                composable<TransactionsRoute> {
-                    TransactionsDestination(onTransactionClick = { navController.navigate(TransactionDetailRoute(it)) })
-                }
-            }
-            navigation<MoreTab>(startDestination = MoreRoute) {
-                composable<MoreRoute> {
-                    MoreDestination(
-                        onSettings = { navController.navigate(SettingsRoute) },
-                        onAbout = { navController.navigate(AboutRoute) },
-                    )
-                }
-                composable<SettingsRoute> {
-                    SettingsDestination(
-                        snackbarHostState = snackbarHostState,
-                        onAbout = { navController.navigate(AboutRoute) },
-                        onLogin = { navController.navigate(LoginRoute) },
-                        onSignedOut = ::backToMain,
-                    )
-                }
-                composable<AboutRoute> { AboutDestination() }
-            }
-            // Shared by the Holdings and Activity stacks.
-            composable<TransactionDetailRoute> { entry ->
-                val route = entry.toRoute<TransactionDetailRoute>()
-                TransactionDetailDestination(route.transactionId, onGone = { navController.popBackStack() })
-            }
-            composable<LoginRoute> {
-                LoginDestination(
-                    snackbarHostState = snackbarHostState,
-                    onSignUp = { navController.navigate(SignUpRoute) },
-                    onDone = ::backToMain,
-                )
-            }
-            composable<SignUpRoute> { SignUpDestination(onDone = ::backToMain) }
         }
+
     }
 
     if (progressVisible) ProgressDialog()

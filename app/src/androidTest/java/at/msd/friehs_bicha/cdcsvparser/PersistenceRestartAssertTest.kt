@@ -75,13 +75,11 @@ internal class PersistenceRestartAssertTest : PersistenceRestartSupport(wipesAtS
         val rows = device.findObjects(By.text(WALLET_NAME))
         assertEquals("restored transaction rows", 2, rows.size)
 
-        // The history entry: back on the main screen the imported file
-        // is still there (the history dialog lists the fixture row).
+        // The history entry: back on the overview, then the imported file
+        // is still listed (More -> History shows the fixture row).
         device.pressBack()
         waitText(str(R.string.overview_charts), 60_000)
-        device.pressBack()
-        waitText(str(R.string.welcome_message))
-        tap(waitFor(By.text(HISTORY_STAMP_PATTERN), "history button not visible"))
+        openHistoryDialog()
         waitFor(By.textContains(FIXTURE_NAME), "fixture history row not found")
         device.pressBack()
     }
@@ -94,7 +92,7 @@ internal class PersistenceRestartAssertTest : PersistenceRestartSupport(wipesAtS
      */
     @Test
     fun fastStartTogglesSurviveProcessRestart() {
-        ensureOnMain()
+        ensureOnOverview()
         openSettings()
         assertTrue(
             "'store data local' toggle lost across the restart - screen had: ${visibleTexts()}",

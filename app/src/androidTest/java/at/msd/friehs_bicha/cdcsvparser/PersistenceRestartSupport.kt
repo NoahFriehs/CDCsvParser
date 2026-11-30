@@ -14,7 +14,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Before
 import java.io.File
-import java.util.regex.Pattern
 
 /**
  * Shared base for the persistence-across-restart legs.
@@ -163,7 +162,7 @@ internal abstract class PersistenceRestartSupport(private val wipesAtStart: Bool
 
     /** Opens the history dialog, taps the fixture row, waits for the posted overview. */
     protected fun importFixture() {
-        tap(waitFor(By.text(HISTORY_STAMP_PATTERN), "history button not visible"))
+        openHistoryDialog()
         tap(waitFor(By.textContains(FIXTURE_NAME), "fixture history row not found"))
         waitFor(
             By.text(str(R.string.overview_charts)),
@@ -304,13 +303,19 @@ internal abstract class PersistenceRestartSupport(private val wipesAtStart: Bool
     }
 
     /** Lands on the main screen from either the login screen or a warm start. */
-    protected fun ensureOnMain() {
-        waitAny(str(R.string.use_app_without_login), str(R.string.welcome_message))
+    protected fun ensureOnOverview() {
+        waitAny(str(R.string.use_app_without_login), str(R.string.tab_more))
         val loginSkip = device.findObject(By.text(str(R.string.use_app_without_login)))
         if (loginSkip != null) {
             tap(loginSkip)
         }
-        waitText(str(R.string.welcome_message))
+        waitText(str(R.string.tab_more))
+    }
+
+    /** More -> History: the upload history dialog, reachable whatever the overview shows. */
+    protected fun openHistoryDialog() {
+        tap(waitText(str(R.string.tab_more)))
+        tap(waitText(str(R.string.history)))
     }
 
     /** Lines of [logFile] from byte [fromByte] on (ASCII markers only). */
@@ -352,12 +357,5 @@ internal abstract class PersistenceRestartSupport(private val wipesAtStart: Bool
         const val CORE_STATE_MISSING_MARKER = "No saved C++ state; fast start has no values to show."
         /** The background re-parse of the last import re-posted (Kotlin app log). */
         const val CORE_REBUILD_DONE_MARKER = "Fast start (C++): background rebuild finished; re-posting from the C++ core."
-
-        /**
-         * Locale-fixed "d.M. HH:mm" display of the test file's stamp -
-         * the history button hardcodes this format (locale-independent).
-         */
-        val HISTORY_STAMP_PATTERN =
-            Pattern.compile("\\d{1,2}\\.\\d{1,2}\\. \\d{2}:\\d{2}")
     }
 }

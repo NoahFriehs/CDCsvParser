@@ -34,12 +34,12 @@ import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import java.util.Locale
 
 /**
- * Main screen (Compose). Import a CSV (new or from history) and jump
- * into the overview. The SAF upload flow, the history dialog and the
- * progress dialog stay in the fragment.
+ * The Overview tab before any model is posted: the import-first layout
+ * (upload, the newest history entry, the cloud load). The SAF flow, the
+ * history dialog and the progress dialog live in the shell's import host.
  */
 @Composable
-fun MainScreen(
+fun OverviewEmptyScreen(
     /**
      * The resolved summary hero state (headline + delta chip), built by
      * the pure point-in-time builder (null = no live core state yet:
@@ -54,10 +54,6 @@ fun MainScreen(
     onLoadFromDbClick: () -> Unit,
     onNetWorthClick: () -> Unit,
 ) {
-    // #47: single header bar — the settings action lives in the
-    // activity's action bar (view-scoped menu provider in MainFragment),
-    // like on every other screen; the old Compose gear row doubled the
-    // header.
     Scaffold { padding ->
         Column(
             modifier = Modifier
@@ -71,61 +67,9 @@ fun MainScreen(
                 modifier = Modifier.padding(top = 32.dp),
             )
 
-            // The summary card: the ONE core-computed headline on this
-            // screen (the full breakdown lives on its destination) +
-            // the point-in-time delta chip of the tracked series.
             if (summary != null) {
-                val headline = summary.headlineEur
                 Spacer(Modifier.height(16.dp))
-                Card(
-                    shape = HeroCardCorners,
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    ),
-                    onClick = onNetWorthClick,
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                    ) {
-                        // The empty sheet cannot claim a net worth: the
-                        // headline degrades to the tracked figure and the
-                        // hint row offers the sheet's entry point.
-                        Text(
-                            text = stringResource(
-                                if (summary.isNetWorth) {
-                                    R.string.networth_title
-                                } else {
-                                    R.string.networth_row_tracked
-                                },
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        // The hero number: the emphasized (hero) type layer.
-                        Text(
-                            text = StringHelper.formatAmountToString(headline),
-                            style = HeroValueStyle,
-                            color = if (headline < 0) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            },
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        DeltaChip(summary)
-                        if (!summary.isNetWorth) {
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                text = stringResource(R.string.summary_hint_networth),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.tertiary,
-                            )
-                        }
-                    }
-                }
+                HeroCard(summary, onNetWorthClick)
             }
 
             Spacer(Modifier.weight(1f))
@@ -186,6 +130,66 @@ fun MainScreen(
             }
 
             Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+/**
+ * The net-worth hero: the ONE core-computed headline of the overview (the
+ * full breakdown lives on the net-worth drill-down) + the point-in-time
+ * delta chip of the tracked series. Tap = the net-worth screen.
+ */
+@Composable
+fun HeroCard(summary: SummaryDelta, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val headline = summary.headlineEur
+    Card(
+        modifier = modifier,
+        shape = HeroCardCorners,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        ),
+        onClick = onClick,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+        ) {
+            // The empty sheet cannot claim a net worth: the
+            // headline degrades to the tracked figure and the
+            // hint row offers the sheet's entry point.
+            Text(
+                text = stringResource(
+                    if (summary.isNetWorth) {
+                        R.string.networth_title
+                    } else {
+                        R.string.networth_row_tracked
+                    },
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            // The hero number: the emphasized (hero) type layer.
+            Text(
+                text = StringHelper.formatAmountToString(headline),
+                style = HeroValueStyle,
+                color = if (headline < 0) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+            )
+            Spacer(Modifier.height(8.dp))
+            DeltaChip(summary)
+            if (!summary.isNetWorth) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.summary_hint_networth),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.tertiary,
+                )
+            }
         }
     }
 }

@@ -1,8 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser
 
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.LoginRoute
-import at.msd.friehs_bicha.cdcsvparser.ui.nav.MainRoute
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.NavChrome
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.OverviewRoute
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.SettingsRoute
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.SignUpRoute
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.TopTab
@@ -41,7 +41,7 @@ class NavChromeTest {
     fun bottomBarHiddenOnlyOnTheSignInFlows() {
         assertFalse(NavChrome.showsBottomBar(LoginRoute::class))
         assertFalse(NavChrome.showsBottomBar(SignUpRoute::class))
-        assertTrue(NavChrome.showsBottomBar(MainRoute::class))
+        assertTrue(NavChrome.showsBottomBar(OverviewRoute::class))
         assertTrue(NavChrome.showsBottomBar(TransactionDetailRoute::class))
     }
 
