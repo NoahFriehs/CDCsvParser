@@ -12,21 +12,22 @@ import at.msd.friehs_bicha.cdcsvparser.R
 import org.junit.Rule
 import org.junit.Test
 import java.util.Locale
-import java.util.regex.Pattern
 
 /**
- * Baseline Profile journeys (three routes, run on the device budget):
- * 1. cold start to the main screen (also marked as startup profile),
- * 2. the parse-screen route (history re-import of the seeded fixture),
- * 3. the wallet-detail route (per-wallet chart scope in the parse overview).
+ * Baseline Profile journeys (four routes, run on the device budget):
+ * 1. cold start to the overview (also marked as startup profile),
+ * 2. the import route (More -> History -> the seeded upload),
+ * 3. the tab-switch route through all four tabs and the net-worth screen,
+ * 4. the wallet-scope route (per-wallet chart scope on the overview).
+ * Routes 3 and 4 import first when no model is loaded yet, so they do
+ * not depend on the run order.
  *
- * Seeding is done by the host before the run (root adb on the device
- * budget): the fixture CSV lands in the app's filesDir (which the main
- * screen snapshots at composition time, before first launch) and the
- * core-mode prefs are pre-written into the app's DataStore. The test
- * process runs under its own uid (this is a com.android.test module,
- * not a uid-shared androidTest), so it cannot touch the app's data
- * dir - that is why no test code writes into it.
+ * Seeding is done by the host before the run (run-as on the debug app):
+ * the fixture CSV lands in the app's filesDir, which the history dialog
+ * lists. The core detects BlockPit from the header. The test process
+ * runs under its own uid (this is a com.android.test module, not a
+ * uid-shared androidTest), so it cannot touch the app's data dir -
+ * that is why no test code writes into it.
  *
  * UI strings are resolved from the app package's resources (with the
  * app's per-app German locale forced) because the embedded app R IDs
@@ -59,32 +60,46 @@ class BaselineProfileGenerator {
     }
 
     @Test
-    fun parseScreenRoute() {
+    fun importRoute() {
         rule.collect(APP_PACKAGE, maxIterations = 10) {
             startActivityAndWait()
             landOnMain(device)
-            openParseScreen(device)
+            importSeed(device)
         }
     }
 
     @Test
-    fun walletDetailRoute() {
+    fun tabSwitchRoute() {
         rule.collect(APP_PACKAGE, maxIterations = 10) {
             startActivityAndWait()
             landOnMain(device)
-            openParseScreen(device)
+            ensureModel(device)
+            listOf(R.string.tab_holdings, R.string.tab_activity, R.string.tab_more, R.string.tab_overview)
+                .forEach { openTab(device, it) }
+            openNetWorth(device)
+            device.pressBack()
+            device.waitForIdle()
+        }
+    }
+
+    @Test
+    fun walletScopeRoute() {
+        rule.collect(APP_PACKAGE, maxIterations = 10) {
+            startActivityAndWait()
+            landOnMain(device)
+            ensureModel(device)
             openWalletScope(device)
         }
     }
 
     /**
      * Waits through splash (and the signed-out login screen, skipped
-     * when present) until the main screen is on screen and at rest.
+     * when present) until the bottom bar is on screen and at rest.
      */
     private fun landOnMain(device: UiDevice, timeoutMs: Long = 90_000) {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
-            if (device.findObject(By.text(str(R.string.welcome_message))) != null) {
+            if (device.findObject(By.text(str(R.string.tab_more))) != null) {
                 device.waitForIdle()
                 return
             }
@@ -96,16 +111,34 @@ class BaselineProfileGenerator {
     }
 
     /**
-     * History dialog -> seeded upload row -> posted parse overview.
-     * The overview only posts once the (optional) price fetch settles,
-     * so the final wait carries the documented worst-case budget.
+     * Taps a bottom-bar tab. The open tab's label also shows as the
+     * app-bar title, so the lowest match is the bar item.
      */
-    private fun openParseScreen(device: UiDevice) {
-        val historyButton: UiObject2 = device.wait(
-            Until.findObject(By.text(HISTORY_STAMP_PATTERN)),
-            60_000,
-        ) ?: throw IllegalStateException("history upload button not visible on main screen")
-        historyButton.click()
+    private fun openTab(device: UiDevice, label: Int) {
+        val text = str(label)
+        device.wait(Until.findObject(By.text(text)), 30_000)
+            ?: throw IllegalStateException("tab '$text' not visible")
+        device.findObjects(By.text(text)).maxBy { it.visibleBounds.top }.click()
+        device.waitForIdle()
+    }
+
+    /** Imports the seed when the overview shows no posted model yet. */
+    private fun ensureModel(device: UiDevice) {
+        if (device.wait(Until.findObject(By.text(str(R.string.overview_charts))), 30_000) == null) {
+            importSeed(device)
+        }
+    }
+
+    /**
+     * More -> History -> seeded upload row -> posted overview. The
+     * overview only posts once the (optional) price fetch settles, so
+     * the final wait carries the documented worst-case budget.
+     */
+    private fun importSeed(device: UiDevice) {
+        openTab(device, R.string.tab_more)
+        val history: UiObject2 = device.wait(Until.findObject(By.text(str(R.string.history))), 30_000)
+            ?: throw IllegalStateException("history entry not visible on the More tab")
+        history.click()
 
         val row: UiObject2 = device.wait(
             Until.findObject(By.textContains(SEED_FILE_NAME)),
@@ -120,12 +153,23 @@ class BaselineProfileGenerator {
         device.waitForIdle()
     }
 
+    /** The hero card (titled net worth, or tracked assets on an empty sheet) opens the net-worth screen. */
+    private fun openNetWorth(device: UiDevice) {
+        val hero = device.wait(
+            Until.findObject(By.text(str(R.string.networth_title))),
+            5_000,
+        ) ?: device.wait(Until.findObject(By.text(str(R.string.networth_row_tracked))), 20_000)
+            ?: throw IllegalStateException("hero card not visible on the overview")
+        hero.click()
+        device.waitForIdle()
+    }
+
     /**
      * The wallet-detail surface: the per-wallet chart scope row under
-     * the parse chart. The fixture's deposit row books an ETH wallet,
+     * the overview chart. The fixture's deposit row books an ETH wallet,
      * so the ETH chip is present once the row has posted. If the row
      * cannot be reached within its budget, the route degrades to the
-     * parse overview instead of failing the whole collection.
+     * overview instead of failing the whole collection.
      */
     private fun openWalletScope(device: UiDevice) {
         val w = device.displayWidth
@@ -169,8 +213,5 @@ class BaselineProfileGenerator {
          * price fetch of the re-import stays short: 2 symbols).
          */
         const val SEED_FILE_NAME = "2026-01-15-12-00-00.csv"
-
-        /** The history button's stamp, locale-fixed "d.M. HH:mm". */
-        val HISTORY_STAMP_PATTERN = Pattern.compile("\\d{1,2}\\.\\d{1,2}\\. \\d{2}:\\d{2}")
     }
 }

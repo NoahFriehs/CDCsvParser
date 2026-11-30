@@ -69,7 +69,7 @@ class StartupBenchmark {
     private fun landOnMain(device: UiDevice, timeoutMs: Long = 120_000) {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
-            if (findAny(device, WELCOME_TEXTS) != null) {
+            if (findAny(device, MORE_TAB_TEXTS) != null) {
                 device.waitForIdle()
                 return
             }
@@ -98,13 +98,11 @@ class StartupBenchmark {
         const val SLEEP_MARKER_UNUSED = "sleep_marker_unused"
         const val ITERATIONS = 10
 
-        // en + de of string/welcome_message and string/use_app_without_login.
-        val WELCOME_TEXTS = arrayOf(
-            "Welcome to CDCsvParser",
-            "Willkommen zu CDCsvParser",
-        )
+        // en + de of string/tab_more (the bottom bar shows with or without
+        // data) and string/use_app_without_login.
+        val MORE_TAB_TEXTS = arrayOf("More", "Mehr")
         val SKIP_TEXTS = arrayOf(
-            "Use App without Login",
+            "Use the app without logging in",
             "App ohne Anmeldung verwenden",
         )
     }
