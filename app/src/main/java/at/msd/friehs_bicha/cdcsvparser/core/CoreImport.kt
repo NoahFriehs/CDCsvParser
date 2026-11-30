@@ -15,7 +15,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
-import com.google.firebase.ktx.Firebase
+import com.google.firebase.Firebase
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.IOException

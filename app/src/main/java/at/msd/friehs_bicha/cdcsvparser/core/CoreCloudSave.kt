@@ -13,8 +13,8 @@ import at.msd.friehs_bicha.cdcsvparser.wallet.CCDBWallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.DBWallet
 import at.msd.friehs_bicha.cdcsvparser.util.buildCollectionsMap
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.ktx.firestore
-import com.google.firebase.ktx.Firebase
+import com.google.firebase.firestore.firestore
+import com.google.firebase.Firebase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
