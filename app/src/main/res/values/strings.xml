@@ -433,4 +433,21 @@
     <string name="chart_range_start">Start</string>
     <string name="chart_range_end">End</string>
     <string name="navigate_up">Navigate up</string>
+    <string name="manual_title">Manual transactions</string>
+    <string name="manual_help">Transactions you enter by hand - purchases, sales, rewards, transfers and card-style payments. The app core keeps them in its own save and counts them like imported rows; they stay when you import a file again.</string>
+    <string name="manual_empty">No manual transactions yet.</string>
+    <string name="manual_dialog_title">Manual transaction</string>
+    <string name="manual_type_buy">Buy</string>
+    <string name="manual_type_sell">Sell</string>
+    <string name="manual_type_reward">Reward</string>
+    <string name="manual_type_transfer_in">Transfer in</string>
+    <string name="manual_type_transfer_out">Transfer out</string>
+    <string name="manual_type_spend">Payment</string>
+    <string name="manual_field_time">Date and time (YYYY-MM-DD HH:MM)</string>
+    <string name="manual_field_symbol">Currency (e.g. BTC)</string>
+    <string name="manual_field_merchant">Merchant</string>
+    <string name="manual_field_amount">Amount</string>
+    <string name="manual_field_eur">Value in €</string>
+    <string name="manual_field_note">Note (optional)</string>
+    <string name="manual_invalid">Please check the inputs: a date as YYYY-MM-DD HH:MM, a currency of letters and digits, an amount above 0 and a value of at least 0 (a payment above 0).</string>
 </resources>

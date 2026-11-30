@@ -427,4 +427,21 @@
     <string name="chart_range_start">Start</string>
     <string name="chart_range_end">Ende</string>
     <string name="navigate_up">Nach oben</string>
+    <string name="manual_title">Manuelle Buchungen</string>
+    <string name="manual_help">Buchungen, die Sie von Hand erfassen - Käufe, Verkäufe, Belohnungen, Transfers und Kartenzahlungen. Der App-Kern speichert sie in seiner eigenen Sicherung und zählt sie wie importierte Zeilen; sie bleiben erhalten, wenn Sie eine Datei erneut einlesen.</string>
+    <string name="manual_empty">Noch keine manuellen Buchungen.</string>
+    <string name="manual_dialog_title">Manuelle Buchung</string>
+    <string name="manual_type_buy">Kauf</string>
+    <string name="manual_type_sell">Verkauf</string>
+    <string name="manual_type_reward">Belohnung</string>
+    <string name="manual_type_transfer_in">Eingang</string>
+    <string name="manual_type_transfer_out">Ausgang</string>
+    <string name="manual_type_spend">Zahlung</string>
+    <string name="manual_field_time">Datum und Uhrzeit (JJJJ-MM-TT HH:MM)</string>
+    <string name="manual_field_symbol">Währung (z. B. BTC)</string>
+    <string name="manual_field_merchant">Händler</string>
+    <string name="manual_field_amount">Menge</string>
+    <string name="manual_field_eur">Wert in €</string>
+    <string name="manual_field_note">Notiz (optional)</string>
+    <string name="manual_invalid">Bitte prüfen Sie die Eingaben: ein Datum als JJJJ-MM-TT HH:MM, eine Währung aus Buchstaben und Ziffern, eine Menge über 0 und ein Wert ab 0 (eine Zahlung über 0).</string>
 </resources>

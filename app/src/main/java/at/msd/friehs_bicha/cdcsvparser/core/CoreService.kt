@@ -5,6 +5,7 @@ import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
+import at.msd.friehs_bicha.cdcsvparser.app.ManualTxLine
 import at.msd.friehs_bicha.cdcsvparser.app.StockHoldingLine
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
@@ -76,6 +77,33 @@ class CoreService private constructor() {
 
     fun dispatchSaveToCloud() {
         scope.launch { handleSaveDataToFirebase() }
+    }
+
+    /**
+     * A live core for a manual entry outside an import - a cold start
+     * without fast start, or a user with no import at all: the stored
+     * state is loaded (its sheet holds the entries), else an empty core is
+     * installed for the first entry to build on. Core thread.
+     */
+    private fun ensureLiveCore() {
+        if (isRunning) return
+        if (File(savePath, "state").exists()) {
+            if (init(logFilePath, savePath)) {
+                isRunning = true
+                checkAndSetModes()
+            }
+        } else {
+            init(logFilePath, "")
+        }
+    }
+
+    /** After a manual entry changed the ledger: modes, store, post (core thread). */
+    private fun afterManualChange() {
+        // The first entry of a manual-only user makes the ledger live.
+        if (getModes() > 0) isRunning = true
+        checkAndSetModes()
+        if (!save(savePath)) FileLog.w(TAG, "Saving the C++ state after a manual entry failed.")
+        provideDataToActivity()
     }
 
     internal fun checkAndSetModes() {
@@ -293,6 +321,32 @@ class CoreService private constructor() {
 
         fun sheetLines(kind: String): List<String> = onCoreThread {
             sheetList(kind)?.toList() ?: emptyList()
+        }
+
+        /**
+         * Adds or replaces a manual transaction ([ManualTxLine]). The core
+         * re-mirrors the entry into its ledger, so the whole model is
+         * stored and re-posted afterwards like after an import. false = the
+         * core rejected the line (nothing changed).
+         */
+        fun manualUpsert(line: String): Boolean = onCoreThread {
+            if (!isCoreInitialized) return@onCoreThread false
+            instance.ensureLiveCore()
+            sheetSet(line).also { if (it) instance.afterManualChange() }
+        }
+
+        /** Deletes the manual transaction [id]; see [manualUpsert]. */
+        fun manualDelete(id: String): Boolean = onCoreThread {
+            if (!isCoreInitialized) return@onCoreThread false
+            instance.ensureLiveCore()
+            sheetDelete(ManualTxLine.KIND + id).also { if (it) instance.afterManualChange() }
+        }
+
+        /** The manual transaction lines (the stored core is loaded first when not live). */
+        fun manualLines(): List<String> = onCoreThread {
+            if (!isCoreInitialized) return@onCoreThread emptyList()
+            instance.ensureLiveCore()
+            sheetList(ManualTxLine.KIND)?.toList() ?: emptyList()
         }
 
         /**

@@ -50,6 +50,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.HoldingsSection
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.ManualScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.Motion
 
 /**
@@ -229,6 +230,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                                 showOverview()
                             },
                             onAlerts = { navController.navigate(AlertsRoute) },
+                            onManual = { navController.navigate(ManualRoute) },
                             onSettings = { navController.navigate(SettingsRoute) },
                             onAbout = { navController.navigate(AboutRoute) },
                         )
@@ -242,6 +244,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                         )
                     }
                     composable<AlertsRoute> { AlertsDestination() }
+                    composable<ManualRoute> { ManualScreen() }
                     composable<AboutRoute> { AboutDestination() }
                 }
                 // Shared by the Holdings and Activity stacks.
