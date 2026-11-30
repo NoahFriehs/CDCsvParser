@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import at.msd.friehs_bicha.cdcsvparser.core.Core
@@ -23,6 +24,8 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.TransactionsScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.WalletViewScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletSortKey
 import at.msd.friehs_bicha.cdcsvparser.ui.display.formatTransactionDate
+import at.msd.friehs_bicha.cdcsvparser.ui.display.titleCaseKind
+import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionKindLabel
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionDetailState
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionDetailViewModel
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionsViewModel
@@ -79,8 +82,11 @@ fun TransactionDetailDestination(transactionId: Int, onGone: () -> Unit) {
     }
     val found = state as? TransactionDetailState.Found ?: return
     val tx = found.transaction
+    // A known CDC kind gets its label; card rows carry their own type text.
+    val rawType = tx.getTxTypeString()?.toString().orEmpty()
+    val kindLabel = if (rawType == tx.transactionType?.name) transactionKindLabel(tx.transactionType) else null
     TransactionDetailScreen(
-        type = tx.getTxTypeString()?.toString().orEmpty(),
+        type = kindLabel?.let { stringResource(it) } ?: titleCaseKind(rawType),
         date = tx.date?.let { formatTransactionDate(it) }.orEmpty(),
         description = tx.description,
         amount = StringHelper.formatAmountToString(tx.amount, 6, tx.currencyType),

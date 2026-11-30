@@ -238,6 +238,7 @@
     <string name="a11y_donut_total">, Gesamt %1$s</string>
     <string name="a11y_delete_file">%1$s löschen</string>
     <string name="a11y_wallet_row">%1$s: %2$s, ca. %3$s, %4$s, %5$d Transaktionen</string>
+    <string name="a11y_wallet_row_fiat">%1$s: %2$s, ca. %3$s, %4$d Transaktionen</string>
     <string name="a11y_transaction_row">%1$s am %2$s: %3$s</string>
 
     <!-- Balance sheet (liabilities) -->
@@ -378,4 +379,30 @@
     <string name="liability_dialog_title">Schuld</string>
     <string name="asset_dialog_title">Vermögenswert</string>
     <string name="goal_dialog_title">Finanzielles Ziel</string>
+    <string name="tx_kind_crypto_purchase">Krypto-Kauf</string>
+    <string name="tx_kind_supercharger_deposit">Supercharger-Einzahlung</string>
+    <string name="tx_kind_rewards_platform_deposit_credited">Missionsbelohnung</string>
+    <string name="tx_kind_supercharger_reward_to_app_credited">Supercharger-Belohnung</string>
+    <string name="tx_kind_viban_purchase">Kauf vom Fiat-Konto</string>
+    <string name="tx_kind_crypto_earn_program_created">Earn-Einzahlung</string>
+    <string name="tx_kind_crypto_earn_interest_paid">Earn-Zinsen</string>
+    <string name="tx_kind_supercharger_withdrawal">Supercharger-Auszahlung</string>
+    <string name="tx_kind_lockup_lock">Stake-Sperre</string>
+    <string name="tx_kind_crypto_withdrawal">Auszahlung</string>
+    <string name="tx_kind_crypto_deposit">Einzahlung</string>
+    <string name="tx_kind_crypto_transfer">Übertrag</string>
+    <string name="tx_kind_referral_card_cashback">Karten-Cashback</string>
+    <string name="tx_kind_reimbursement">Rückerstattung</string>
+    <string name="tx_kind_card_cashback_reverted">Karten-Cashback storniert</string>
+    <string name="tx_kind_crypto_earn_program_withdrawn">Earn-Auszahlung</string>
+    <string name="tx_kind_admin_wallet_credited">Admin-Gutschrift</string>
+    <string name="tx_kind_crypto_wallet_swap_credited">Wallet-Tausch (Gutschrift)</string>
+    <string name="tx_kind_crypto_wallet_swap_debited">Wallet-Tausch (Belastung)</string>
+    <string name="tx_kind_dust_conversion_credited">Kleinstbetrag-Umwandlung (Gutschrift)</string>
+    <string name="tx_kind_dust_conversion_debited">Kleinstbetrag-Umwandlung (Belastung)</string>
+    <string name="tx_kind_crypto_viban_exchange">Verkauf aufs Fiat-Konto</string>
+    <string name="tx_kind_crypto_airdrop_credited">Airdrop</string>
+    <string name="tx_kind_crypto_bounty_credited">Prämie</string>
+    <string name="tx_kind_crypto_gift_received">Geschenk erhalten</string>
+    <string name="signup_heading">Konto erstellen</string>
 </resources>

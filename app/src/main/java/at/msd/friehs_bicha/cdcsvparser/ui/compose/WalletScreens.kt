@@ -213,11 +213,18 @@ private fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
     }
     // One a11y node per row: merge all the sub-labels into a single clean
     // description instead of a stream of fragments.
-    val rowA11y = stringResource(
-        R.string.a11y_wallet_row,
-        displayName, row.amountText, row.assetValueText,
-        row.percentText, row.transactionCount,
-    ) + if (row.incompleteHistory) {
+    val rowA11y = if (row.percentText != null) {
+        stringResource(
+            R.string.a11y_wallet_row,
+            displayName, row.amountText, row.assetValueText,
+            row.percentText, row.transactionCount,
+        )
+    } else {
+        stringResource(
+            R.string.a11y_wallet_row_fiat,
+            displayName, row.amountText, row.assetValueText, row.transactionCount,
+        )
+    } + if (row.incompleteHistory) {
         " (" + stringResource(R.string.wallet_incomplete_history) + ")"
     } else ""
     Column(
@@ -258,17 +265,19 @@ private fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
                 .padding(top = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                text = row.percentText,
-                color = when (row.trend) {
-                    ProfitTrend.POSITIVE ->
-                        Color(ContextCompat.getColor(context, R.color.trend_positive))
-                    ProfitTrend.NEUTRAL -> MaterialTheme.colorScheme.onSurface
-                    ProfitTrend.NEGATIVE ->
-                        Color(ContextCompat.getColor(context, R.color.trend_negative))
-                },
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            if (row.percentText != null) {
+                Text(
+                    text = row.percentText,
+                    color = when (row.trend) {
+                        ProfitTrend.POSITIVE ->
+                            Color(ContextCompat.getColor(context, R.color.trend_positive))
+                        ProfitTrend.NEUTRAL -> MaterialTheme.colorScheme.onSurface
+                        ProfitTrend.NEGATIVE ->
+                            Color(ContextCompat.getColor(context, R.color.trend_negative))
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
             Text(
                 text = row.transactionCount.toString() + " " + stringResource(R.string.transaction_s),
                 style = MaterialTheme.typography.bodyMedium,

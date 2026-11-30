@@ -162,9 +162,10 @@ class ComposeUiTest {
     private fun visibleTexts(max: Int = 25): String {
         val out = java.io.ByteArrayOutputStream()
         device.dumpWindowHierarchy(out)
-        val texts = Regex("text=\"([^\"]+)\"")
+        // Texts plus content descriptions (merged rows carry theirs there).
+        val texts = Regex("(text|content-desc)=\"([^\"]+)\"")
             .findAll(out.toString(Charsets.UTF_8))
-            .map { it.groupValues[1] }
+            .map { it.groupValues[2] }
             .filter { it.isNotBlank() }
             .distinct()
             .toList()
@@ -180,6 +181,18 @@ class ComposeUiTest {
         obj.click()
         device.waitForIdle()
     }
+
+    /**
+     * A transaction row by its description. Rows are merged a11y nodes with
+     * an explicit content description (description, date, amount); under
+     * host load their merged `text` can lag behind while the description is
+     * already set, so the description is the stable handle.
+     */
+    private fun transactionRow(description: String): BySelector =
+        By.desc(Pattern.compile(Pattern.quote(description) + " .*"))
+
+    private fun transactionRows(description: String): List<UiObject2> =
+        device.findObjects(transactionRow(description))
 
     private fun waitText(text: String, timeout: Long = TIMEOUT_MS): UiObject2 =
         waitFor(By.text(text), "expected text '$text'", timeout)
@@ -300,14 +313,12 @@ class ComposeUiTest {
         tap(waitText(str(R.string.all_transactions)))
         // Exactly the two rows of the test file (purchase + deposit) - a
         // pure CSV assertion, no price involved. The wallet name is CSV
-        // content, hence a literal, not an app string resource. Wait for
-        // until both rows are in the a11y tree: the list (and its merged
-        // row nodes) can reach the tree later than the chips above it.
+        // content, hence a literal, not an app string resource.
         val deadline = System.currentTimeMillis() + 30_000
-        var rows = device.findObjects(By.text("UI Test Wallet"))
+        var rows = transactionRows("UI Test Wallet")
         while (rows.size < 2 && System.currentTimeMillis() < deadline) {
             sleep(500)
-            rows = device.findObjects(By.text("UI Test Wallet"))
+            rows = transactionRows("UI Test Wallet")
         }
         assertEquals("rows - screen had: ${visibleTexts()}", 2, rows.size)
     }
@@ -385,7 +396,8 @@ class ComposeUiTest {
         // by this pass start).
         val logStart = logFile.length()
         tap(waitText(str(R.string.all_transactions)))
-        waitText("UI Pass Wallet")   // transactions screen is up
+        // The transactions screen is up.
+        waitFor(transactionRow("UI Pass Wallet"), "no 'UI Pass Wallet' row")
         sleep(3_000)
         device.pressBack()
         waitText(str(R.string.overview_charts))

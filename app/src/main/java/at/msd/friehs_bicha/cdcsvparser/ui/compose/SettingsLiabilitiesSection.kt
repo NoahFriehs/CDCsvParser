@@ -59,12 +59,14 @@ fun SettingsLiabilitiesSection() {
     val editLabel = stringResource(R.string.liabilities_edit)
     val deleteLabel = stringResource(R.string.liabilities_delete)
     val perMonth = stringResource(R.string.liabilities_per_month)
+    val totalLabel = stringResource(R.string.assets_total)
 
     var lines by remember { mutableStateOf<List<String>>(emptyList()) }
     var dialog by remember { mutableStateOf<LiabilityDialogState?>(null) }
     var coreRejected by remember { mutableStateOf(false) }
 
     val rows = remember(lines) { lines.mapNotNull { LiabilityLine.parse(it) } }
+    val total = remember(rows) { rows.sumOf { it.balanceEur ?: 0.0 } }
 
     LaunchedEffect(Unit) {
         // The sheet read hops the cpp-core thread (a blocking join):
@@ -125,6 +127,20 @@ fun SettingsLiabilitiesSection() {
                     },
                 )
                 Spacer(Modifier.height(8.dp))
+            }
+            // The total outstanding balance, like the assets and stocks sections.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = totalLabel,
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Text(
+                    text = StringHelper.formatAmountToString(total),
+                    style = MaterialTheme.typography.titleSmall,
+                )
             }
         }
     }

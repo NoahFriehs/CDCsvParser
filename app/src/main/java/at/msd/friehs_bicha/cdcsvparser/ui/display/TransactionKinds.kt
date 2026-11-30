@@ -1,0 +1,40 @@
+package at.msd.friehs_bicha.cdcsvparser.ui.display
+
+import androidx.annotation.StringRes
+import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionType
+
+/** The localized label of a known CDC transaction kind; null for the card/unknown catch-all. */
+@StringRes
+fun transactionKindLabel(type: TransactionType?): Int? = when (type) {
+    TransactionType.crypto_purchase -> R.string.tx_kind_crypto_purchase
+    TransactionType.supercharger_deposit -> R.string.tx_kind_supercharger_deposit
+    TransactionType.rewards_platform_deposit_credited -> R.string.tx_kind_rewards_platform_deposit_credited
+    TransactionType.supercharger_reward_to_app_credited -> R.string.tx_kind_supercharger_reward_to_app_credited
+    TransactionType.viban_purchase -> R.string.tx_kind_viban_purchase
+    TransactionType.crypto_earn_program_created -> R.string.tx_kind_crypto_earn_program_created
+    TransactionType.crypto_earn_interest_paid -> R.string.tx_kind_crypto_earn_interest_paid
+    TransactionType.supercharger_withdrawal -> R.string.tx_kind_supercharger_withdrawal
+    TransactionType.lockup_lock -> R.string.tx_kind_lockup_lock
+    TransactionType.crypto_withdrawal -> R.string.tx_kind_crypto_withdrawal
+    TransactionType.crypto_deposit -> R.string.tx_kind_crypto_deposit
+    TransactionType.crypto_transfer -> R.string.tx_kind_crypto_transfer
+    TransactionType.referral_card_cashback -> R.string.tx_kind_referral_card_cashback
+    TransactionType.reimbursement -> R.string.tx_kind_reimbursement
+    TransactionType.card_cashback_reverted -> R.string.tx_kind_card_cashback_reverted
+    TransactionType.crypto_earn_program_withdrawn -> R.string.tx_kind_crypto_earn_program_withdrawn
+    TransactionType.admin_wallet_credited -> R.string.tx_kind_admin_wallet_credited
+    TransactionType.crypto_wallet_swap_credited -> R.string.tx_kind_crypto_wallet_swap_credited
+    TransactionType.crypto_wallet_swap_debited -> R.string.tx_kind_crypto_wallet_swap_debited
+    TransactionType.dust_conversion_credited -> R.string.tx_kind_dust_conversion_credited
+    TransactionType.dust_conversion_debited -> R.string.tx_kind_dust_conversion_debited
+    TransactionType.crypto_viban_exchange -> R.string.tx_kind_crypto_viban_exchange
+    TransactionType.crypto_airdrop_credited -> R.string.tx_kind_crypto_airdrop_credited
+    TransactionType.crypto_bounty_credited -> R.string.tx_kind_crypto_bounty_credited
+    TransactionType.crypto_gift_received -> R.string.tx_kind_crypto_gift_received
+    TransactionType.STRING, null -> null
+}
+
+/** Fallback for a kind without a label: "crypto_earn_thing" -> "Crypto earn thing". */
+fun titleCaseKind(raw: String): String =
+    raw.replace('_', ' ').trim().replaceFirstChar { it.uppercaseChar() }

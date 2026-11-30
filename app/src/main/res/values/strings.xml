@@ -244,6 +244,7 @@
     <string name="a11y_donut_total">, total %1$s</string>
     <string name="a11y_delete_file">Delete %1$s</string>
     <string name="a11y_wallet_row">%1$s: %2$s, about %3$s, %4$s, %5$d transactions</string>
+    <string name="a11y_wallet_row_fiat">%1$s: %2$s, about %3$s, %4$d transactions</string>
     <string name="a11y_transaction_row">%1$s on %2$s: %3$s</string>
 
     <!-- Balance sheet (liabilities) -->
@@ -384,4 +385,30 @@
     <string name="liability_dialog_title">Liability</string>
     <string name="asset_dialog_title">Asset</string>
     <string name="goal_dialog_title">Financial goal</string>
+    <string name="tx_kind_crypto_purchase">Crypto purchase</string>
+    <string name="tx_kind_supercharger_deposit">Supercharger deposit</string>
+    <string name="tx_kind_rewards_platform_deposit_credited">Mission reward</string>
+    <string name="tx_kind_supercharger_reward_to_app_credited">Supercharger reward</string>
+    <string name="tx_kind_viban_purchase">Purchase from fiat account</string>
+    <string name="tx_kind_crypto_earn_program_created">Earn deposit</string>
+    <string name="tx_kind_crypto_earn_interest_paid">Earn interest</string>
+    <string name="tx_kind_supercharger_withdrawal">Supercharger withdrawal</string>
+    <string name="tx_kind_lockup_lock">Stake lock</string>
+    <string name="tx_kind_crypto_withdrawal">Withdrawal</string>
+    <string name="tx_kind_crypto_deposit">Deposit</string>
+    <string name="tx_kind_crypto_transfer">Transfer</string>
+    <string name="tx_kind_referral_card_cashback">Card cashback</string>
+    <string name="tx_kind_reimbursement">Reimbursement</string>
+    <string name="tx_kind_card_cashback_reverted">Card cashback reverted</string>
+    <string name="tx_kind_crypto_earn_program_withdrawn">Earn withdrawal</string>
+    <string name="tx_kind_admin_wallet_credited">Admin credit</string>
+    <string name="tx_kind_crypto_wallet_swap_credited">Wallet swap (credit)</string>
+    <string name="tx_kind_crypto_wallet_swap_debited">Wallet swap (debit)</string>
+    <string name="tx_kind_dust_conversion_credited">Dust conversion (credit)</string>
+    <string name="tx_kind_dust_conversion_debited">Dust conversion (debit)</string>
+    <string name="tx_kind_crypto_viban_exchange">Sale to fiat account</string>
+    <string name="tx_kind_crypto_airdrop_credited">Airdrop</string>
+    <string name="tx_kind_crypto_bounty_credited">Bounty</string>
+    <string name="tx_kind_crypto_gift_received">Gift received</string>
+    <string name="signup_heading">Create account</string>
 </resources>

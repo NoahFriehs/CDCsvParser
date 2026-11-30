@@ -57,7 +57,17 @@ fun formatTransactionDate(date: Date): String =
 
 fun transactionRow(transaction: Transaction): TransactionRow {
     val monthFormat = SimpleDateFormat("MMMM yyyy", Locale.getDefault())
-    val native = transaction.nativeAmount.toDouble()
+    // The export's EUR column is unsigned; the EUR amount takes the sign of
+    // the token amount, so an outflow reads red in both columns.
+    val tokenAmount = transaction.amount.toDouble()
+    // Below a cent the row shows a neutral 0 (no "-0 €", no colour).
+    val native = transaction.nativeAmount.toDouble().let { eur ->
+        when {
+            Math.abs(eur) < 0.005 -> 0.0
+            tokenAmount != 0.0 -> Math.copySign(eur, tokenAmount)
+            else -> eur
+        }
+    }
     return TransactionRow(
         id = transaction.transactionId,
         date = transaction.date?.let { formatTransactionDate(it) } ?: "",
@@ -67,7 +77,7 @@ fun transactionRow(transaction: Transaction): TransactionRow {
         nativeAmount = StringHelper.formatAmountToString(native),
         nativeSigned = native,
         assetAmount = StringHelper.formatAmountToString(
-            transaction.amount.toDouble(),
+            tokenAmount,
             6,
             transaction.currencyType
         ),
@@ -97,7 +107,9 @@ data class WalletRow(
     val incompleteHistory: Boolean = false,
     val amountText: String,
     val assetValueText: String,
-    val percentText: String,
+    // Null for fiat wallets: a profit percent on a currency valued at face
+    // has no meaning.
+    val percentText: String?,
     val trend: ProfitTrend,
     val transactionCount: Int,
     val amountValue: Double,
@@ -123,7 +135,11 @@ fun walletRow(wallet: Wallet): WalletRow {
         incompleteHistory = isIncompleteHistory(wallet),
         amountText = StringHelper.formatAmountToString(wallet.amount.toDouble(), 5, wallet.currencyType),
         assetValueText = StringHelper.formatAmountToString(assetValue, 5),
-        percentText = StringHelper.formatAmountToString(percentProfit - 100, 2, "%", true),
+        percentText = if (wallet.currencyType == "EUR") {
+            null
+        } else {
+            StringHelper.formatAmountToString(percentProfit - 100, 2, "%", true)
+        },
         trend = trend,
         transactionCount = wallet.transactions.count(),
         amountValue = wallet.amount.toDouble(),

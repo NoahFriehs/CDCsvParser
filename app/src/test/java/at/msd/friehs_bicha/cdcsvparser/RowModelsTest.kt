@@ -18,6 +18,8 @@ import at.msd.friehs_bicha.cdcsvparser.wallet.CDCWallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -35,7 +37,7 @@ class RowModelsTest {
         AssetValue.getInstance().isRunning = true
     }
 
-    private fun tx(desc: String, amount: Double, currency: String): Transaction =
+    private fun tx(desc: String, amount: Double, currency: String, native: Double = amount): Transaction =
         Transaction(
             1L,
             desc,
@@ -44,7 +46,7 @@ class RowModelsTest {
             Converter.dateConverter("Wed Jul 20 18:19:24 GMT+02:00 2022"),
             currency,
             amount,
-            amount,
+            native,
             0.0,
             TransactionType.crypto_deposit,
             null,
@@ -68,11 +70,34 @@ class RowModelsTest {
     }
 
     @Test
+    fun eurAmountTakesTheSignOfTheTokenAmount() {
+        // The export's EUR column is unsigned: a stake of 993 CRO reads
+        // "-350.07 €" next to "-993 CRO", an inflow stays positive.
+        val out = transactionRow(tx("CRO Stake", -993.0, "CRO", native = 350.07))
+        assertEquals(-350.07, out.nativeSigned, 1e-9)
+        assertTrue(out.nativeAmount.startsWith("-350"))
+        val inflow = transactionRow(tx("Reward", 2.0, "CRO", native = 0.7))
+        assertEquals(0.7, inflow.nativeSigned, 1e-9)
+        // Below a cent: a neutral zero, never "-0 €".
+        val dust = transactionRow(tx("Balance Conversion", -0.01323, "LUNA", native = 0.0001))
+        assertEquals(0.0, dust.nativeSigned, 0.0)
+        assertEquals("0 €", dust.nativeAmount)
+        // No token amount: the EUR value keeps its own sign.
+        assertEquals(-5.0, transactionRow(tx("Fee", 0.0, "EUR", native = -5.0)).nativeSigned, 1e-9)
+    }
+
+    @Test
     fun cardWalletRowUsesFiatValue() {
         val row = walletRow(cardWallet("CASHBACK", 100.0, 1))
         assertEquals("CASHBACK", row.name)
         assertEquals(100.0, row.assetValue, 0.0001)
         assertEquals(1, row.transactionCount)
+    }
+
+    @Test
+    fun fiatWalletRowsCarryNoPercent() {
+        assertNull(walletRow(Wallet("EUR", BigDecimal(-200.0), BigDecimal(100.0), BigDecimal.ZERO)).percentText)
+        assertNotNull(walletRow(Wallet("BTC", BigDecimal(1.0), BigDecimal(100.0), BigDecimal.ZERO)).percentText)
     }
 
     @Test
