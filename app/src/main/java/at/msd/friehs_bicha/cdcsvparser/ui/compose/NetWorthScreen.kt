@@ -235,7 +235,9 @@ private fun ReturnsBlock(returns: ReturnsMetrics, firstDay: LocalDate) {
     val irrLabel = stringResource(R.string.networth_returns_irr)
     val sinceFormat = stringResource(R.string.networth_returns_since)
     val noValuationFormat = stringResource(R.string.networth_returns_no_valuation)
-    val insuffHint = stringResource(R.string.networth_returns_insufficient)
+    val insuffHint = stringResource(
+        if (returns.valuationGap) R.string.networth_returns_valuation_gap else R.string.networth_returns_insufficient,
+    )
     val annSuffix = stringResource(R.string.networth_returns_annualized)
 
     // Fraction -> "21.00 %" (the house's amount format with the percent
@@ -275,8 +277,9 @@ private fun ReturnsBlock(returns: ReturnsMetrics, firstDay: LocalDate) {
             MetricRow(label = twrLabel, value = metricText(returns.twrAbsolute, returns.twrAnnualized))
             MetricRow(label = irrLabel, value = metricText(returns.mwrAbsolute, returns.mwrAnnualized))
             // The honesty rule's display side: a marked metric (span < 30
-            // days / no computable period / IRR without a root) gets the
-            // hint instead of a number - the core never numbered it.
+            // days / no computable period / IRR without a root / a
+            // valuation gap) gets the hint instead of a number - the core
+            // never numbered it.
             if (returns.twrAbsolute == null || returns.mwrAbsolute == null) {
                 Text(
                     text = insuffHint,

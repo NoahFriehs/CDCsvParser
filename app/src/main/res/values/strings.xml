@@ -300,6 +300,7 @@
     <string name="networth_returns_since">since %1$s (%2$d days)</string>
     <string name="networth_returns_no_valuation">(%1$d days without valuation)</string>
     <string name="networth_returns_insufficient">Return figures need at least 30 days of history.</string>
+    <string name="networth_returns_valuation_gap">Not enough valued history for return figures: prices are missing for much of the period, or the export is incomplete (negative balances).</string>
     <!-- Main summary: headline + delta chip on the point-in-time tracked series -->
     <string name="summary_delta_basis_day">vs yesterday</string>
     <string name="summary_delta_basis_30d">vs 30 days ago</string>

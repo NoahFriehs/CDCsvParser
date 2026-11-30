@@ -9,15 +9,17 @@ package at.msd.friehs_bicha.cdcsvparser.app.networth
  * marker, the display renders the hint instead of inventing a number:
  *
  *   `TWR;<abs>;<ann>;<periods>;<skipped>`
- *   `TWR;INSUFFICIENT;<periods>;<skipped>`
+ *   `TWR;INSUFFICIENT;<periods>;<skipped>[;VALUATION]`
  *   `MWR;<abs>;<ann>;<spandays>`
- *   `MWR;INSUFFICIENT;<spandays>`
+ *   `MWR;INSUFFICIENT;<spandays>[;VALUATION]`
  *
  * [twrAbsolute] / [mwrAbsolute] are FRACTIONS (0.21 = 21 %). A null
  * value = the metric is marked. [twrAnnualized] is additionally null for
  * the "-" marker (a negative TWR product has no real 365-geometric - the
  * absolute figure stays). [spanDays] / [twrSkipped] are the raw core
  * counts (the window label + the "days without valuation" caption).
+ * [valuationGap] = a marker carried the VALUATION reason (a negative day
+ * value or a mostly unvalued window), which needs its own hint.
  */
 data class ReturnsMetrics(
     val twrAbsolute: Double?,
@@ -27,6 +29,7 @@ data class ReturnsMetrics(
     val mwrAbsolute: Double?,
     val mwrAnnualized: Double?,
     val spanDays: Int,
+    val valuationGap: Boolean = false,
 ) {
     companion object {
         /** Parses the core's two metric lines; null when nothing valid
@@ -39,6 +42,7 @@ data class ReturnsMetrics(
             var mwrAbs: Double? = null
             var mwrAnn: Double? = null
             var spanDays = 0
+            var valuationGap = false
             var any = false
             for (line in lines) {
                 val p = line.split(';', limit = 5)
@@ -49,6 +53,7 @@ data class ReturnsMetrics(
                             // Marker form: the counts move one field left.
                             periods = p.getOrNull(2)?.toIntOrNull() ?: 0
                             skipped = p.getOrNull(3)?.toIntOrNull() ?: 0
+                            if (p.getOrNull(4) == VALUATION) valuationGap = true
                         } else {
                             twrAbs = p.getOrNull(1)?.toDoubleOrNull()
                             // The "-" marker (negative product) parses to
@@ -63,6 +68,7 @@ data class ReturnsMetrics(
                         any = true
                         if (p.getOrNull(1) == "INSUFFICIENT") {
                             spanDays = p.getOrNull(2)?.toIntOrNull() ?: 0
+                            if (p.getOrNull(3) == VALUATION) valuationGap = true
                         } else {
                             mwrAbs = p.getOrNull(1)?.toDoubleOrNull()
                             mwrAnn = p.getOrNull(2)?.toDoubleOrNull()
@@ -72,7 +78,9 @@ data class ReturnsMetrics(
                 }
             }
             if (!any) return null
-            return ReturnsMetrics(twrAbs, twrAnn, periods, skipped, mwrAbs, mwrAnn, spanDays)
+            return ReturnsMetrics(twrAbs, twrAnn, periods, skipped, mwrAbs, mwrAnn, spanDays, valuationGap)
         }
+
+        private const val VALUATION = "VALUATION"
     }
 }

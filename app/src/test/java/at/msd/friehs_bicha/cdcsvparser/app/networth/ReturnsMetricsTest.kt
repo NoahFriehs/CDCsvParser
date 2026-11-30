@@ -68,6 +68,26 @@ class ReturnsMetricsTest {
     }
 
     @Test
+    fun valuationReasonIsCarriedSeparately() {
+        // The VALUATION reason trails the marker counts; the plain marker
+        // (span < 30 days etc.) keeps the flag off.
+        val gap = ReturnsMetrics.fromLines(
+            listOf(
+                "TWR;INSUFFICIENT;12;633;VALUATION",
+                "MWR;INSUFFICIENT;900;VALUATION",
+            ),
+        )!!
+        assertTrue(gap.valuationGap)
+        assertNull(gap.twrAbsolute)
+        assertEquals(12, gap.twrPeriods)
+        assertEquals(633, gap.twrSkipped)
+        assertEquals(900, gap.spanDays)
+
+        val plain = ReturnsMetrics.fromLines(listOf("TWR;INSUFFICIENT;0;3", "MWR;INSUFFICIENT;12"))!!
+        assertFalse(plain.valuationGap)
+    }
+
+    @Test
     fun emptyOrGarbageYieldsNull() {
         assertNull(ReturnsMetrics.fromLines(emptyList()))
         assertNull(ReturnsMetrics.fromLines(listOf("garbage;1;2")))

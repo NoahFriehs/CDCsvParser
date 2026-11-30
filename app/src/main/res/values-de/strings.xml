@@ -294,6 +294,7 @@
     <string name="networth_returns_since">seit %1$s (%2$d Tage)</string>
     <string name="networth_returns_no_valuation">(%1$d Tage ohne Bewertung)</string>
     <string name="networth_returns_insufficient">Für Rendite-Zahlen sind mindestens 30 Tage Historie nötig.</string>
+    <string name="networth_returns_valuation_gap">Zu wenig bewertete Historie für Renditezahlen: Für einen Großteil des Zeitraums fehlen Kurse oder der Export ist unvollständig (negative Bestände).</string>
     <!-- Übersicht: Headline + Delta-Chip auf der Zeitpunkt-Reihe der erfassten Assets -->
     <string name="summary_delta_basis_day">seit gestern</string>
     <string name="summary_delta_basis_30d">seit 30 Tagen</string>
