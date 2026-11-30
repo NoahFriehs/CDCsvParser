@@ -52,4 +52,24 @@ class ConverterTest {
             // expected - and no crash on the happy contract
         }
     }
+
+    @Test
+    fun dateToStringFormParsesOnAGermanDevice() {
+        val previous = Locale.getDefault()
+        Locale.setDefault(Locale.GERMANY)
+        try {
+            val parsed = Converter.dateConverter("Tue Sep 29 03:43:11 GMT+02:00 2026")
+            val cal = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("GMT+02:00"))
+            cal.time = parsed ?: return fail("not parsed")
+            assertEquals(2026, cal.get(java.util.Calendar.YEAR))
+            assertEquals(java.util.Calendar.SEPTEMBER, cal.get(java.util.Calendar.MONTH))
+            assertEquals(3, cal.get(java.util.Calendar.HOUR_OF_DAY))
+            val dateOnly = Converter.dateConverter("2026-09-29")!!
+            cal.timeZone = java.util.TimeZone.getDefault()
+            cal.time = dateOnly
+            assertEquals(java.util.Calendar.SEPTEMBER, cal.get(java.util.Calendar.MONTH))
+        } finally {
+            Locale.setDefault(previous)
+        }
+    }
 }

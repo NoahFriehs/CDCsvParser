@@ -19,6 +19,11 @@ class SpendingLinesTest {
         assertEquals(SpendingLines.Cadence.WEEKLY, rec.cadence)
         assertEquals(LocalDate.of(2026, 5, 29), rec.next)
         assertEquals(9.9 * 52 / 12, rec.monthlyEur, 1e-9)
+        val orders = SpendingLines.parseRecurring("REC;yfood.eu;OTHER;64.2;DAYS;2026-03-06;2026-04-17;11;42;1")!!
+        assertEquals(SpendingLines.Cadence.DAYS, orders.cadence)
+        assertEquals(42, orders.intervalDays)
+        assertTrue(orders.variable)
+        assertEquals(64.2 * 30.4375 / 42, orders.monthlyEur, 1e-9)
         assertEquals(
             SpendingLines.BudgetStatus("b1", "GROCERIES", 100.0, 105.0, 105.0),
             SpendingLines.parseBudget("BUD;b1;GROCERIES;100;105;105"),

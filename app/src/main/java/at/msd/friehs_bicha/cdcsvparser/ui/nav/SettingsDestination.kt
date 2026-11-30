@@ -205,12 +205,21 @@ class SettingsViewModel : ViewModel() {
     }
 
     /** Copies the shown log lines; false = nothing to copy. */
+    /** Copies the shown log lines; false = nothing to copy or the system refused the clip. */
     fun copyLog(): Boolean {
         val lines = logLines
         if (lines.isEmpty()) return false
-        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("CDCsvParser log", lines.joinToString("\n")))
-        return true
+        // A clip travels through one binder transaction (~1 MB): keep the
+        // newest part of a long log instead of failing silently.
+        val text = lines.joinToString("\n").takeLast(MAX_CLIP_CHARS)
+        return try {
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText("CDCsvParser log", text))
+            true
+        } catch (e: Exception) {
+            FileLog.w("Settings", "Copying the log failed: $e")
+            false
+        }
     }
 
     suspend fun clearLog() {
@@ -336,7 +345,7 @@ fun SettingsDestination(
         logFilterSelected = viewModel.logFilterIndex,
         onLogFilterSelected = viewModel::changeLogFilter,
         logLines = viewModel.logLines,
-        onCopyLog = { if (viewModel.copyLog()) snack(R.string.log_copied) },
+        onCopyLog = { snack(if (viewModel.copyLog()) R.string.log_copied else R.string.log_copy_failed) },
         onClearLog = { confirm = SettingsConfirm.CLEAR_LOG },
         onExportData = {
             scope.launch {
@@ -386,3 +395,6 @@ fun SettingsDestination(
         )
     }
 }
+
+/** The newest characters of the log a copy takes (a clip is one binder transaction). */
+private const val MAX_CLIP_CHARS = 100_000

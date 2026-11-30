@@ -44,15 +44,17 @@ object Converter {
             return null
         }
         return try {
-            val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm:ss")
+            val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
             sdf.parse(s)
         } catch (e: Exception) {
             return try {
-                val sdf = SimpleDateFormat("EEE MMM dd HH:mm:ss zzz yyyy")
+                // Date.toString() form ("Tue Sep 29 03:43:11 GMT+02:00 2026"):
+                // always English, whatever the device language.
+                val sdf = SimpleDateFormat("EEE MMM dd HH:mm:ss zzz yyyy", Locale.US)
                 sdf.parse(s)
             } catch (e1: Exception) {
                 return try {
-                    val sdf = SimpleDateFormat("yyyy-mm-dd")
+                    val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT)
                     sdf.parse(s)
                 } catch (e2: Exception) {
                     FileLog.w(

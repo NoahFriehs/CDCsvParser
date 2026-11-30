@@ -500,4 +500,9 @@
     <string name="import_type_kraken">Kraken</string>
     <string name="import_type_blockpit">BlockPit</string>
     <string name="wallet_returns_line">TWR %1$s · IRR %2$s</string>
+    <string name="log_copy_failed">Kopieren fehlgeschlagen - auf Xiaomi-Geräten den Zwischenablage-Zugriff für diese App in den Datenschutzeinstellungen erlauben.</string>
+    <plurals name="spending_per_days">
+        <item quantity="one">/ %1$d Tag</item>
+        <item quantity="other">/ %1$d Tage</item>
+    </plurals>
 </resources>

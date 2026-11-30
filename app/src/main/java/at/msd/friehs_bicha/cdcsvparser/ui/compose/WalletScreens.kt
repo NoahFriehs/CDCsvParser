@@ -440,7 +440,9 @@ fun WalletViewScreen(
                 }
 
                 // The donut folds away (remembered): the list is the point here.
-                Row(
+                // It is the crypto allocation: the card view has none (its
+                // breakdown is the spending screen).
+                if (cardPart != true) Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 8.dp)
@@ -461,7 +463,7 @@ fun WalletViewScreen(
                         modifier = Modifier.padding(start = 4.dp),
                     )
                 }
-                if (allocationOpen) {
+                if (allocationOpen && cardPart != true) {
                     AllocationDonut(rows = allRows)
                 }
             }

@@ -506,4 +506,9 @@
     <string name="import_type_kraken">Kraken</string>
     <string name="import_type_blockpit">BlockPit</string>
     <string name="wallet_returns_line">TWR %1$s · IRR %2$s</string>
+    <string name="log_copy_failed">Copying failed - on Xiaomi phones allow clipboard access for this app in the privacy settings.</string>
+    <plurals name="spending_per_days">
+        <item quantity="one">/ %1$d day</item>
+        <item quantity="other">/ %1$d days</item>
+    </plurals>
 </resources>

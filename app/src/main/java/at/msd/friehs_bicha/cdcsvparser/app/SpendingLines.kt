@@ -29,7 +29,7 @@ object SpendingLines {
         val overridden: Boolean,
     )
 
-    enum class Cadence { WEEKLY, MONTHLY, YEARLY }
+    enum class Cadence { WEEKLY, MONTHLY, YEARLY, DAYS }
 
     data class Recurring(
         val merchant: String,
@@ -39,13 +39,18 @@ object SpendingLines {
         val last: LocalDate,
         val next: LocalDate,
         val payments: Int,
+        /** The rhythm in days (7 / 30 / 365 for the named cadences). */
+        val intervalDays: Int = 30,
+        /** The amount varies between payments ([typicalEur] = the median). */
+        val variable: Boolean = false,
     ) {
-        /** The cost per month (weekly x 52/12, yearly / 12). */
+        /** The cost per month (weekly x 52/12, yearly / 12, DAYS by its interval). */
         val monthlyEur: Double
             get() = when (cadence) {
                 Cadence.WEEKLY -> typicalEur * 52.0 / 12.0
                 Cadence.MONTHLY -> typicalEur
                 Cadence.YEARLY -> typicalEur / 12.0
+                Cadence.DAYS -> typicalEur * 30.4375 / intervalDays.coerceAtLeast(1)
             }
     }
 
@@ -77,7 +82,7 @@ object SpendingLines {
 
     fun parseRecurring(line: String): Recurring? {
         val f = LiabilityLine.splitLine(line)
-        if (f.size != 8 || f[0] != "REC" || f[2] !in CATEGORIES) return null
+        if ((f.size != 8 && f.size != 10) || f[0] != "REC" || f[2] !in CATEGORIES) return null
         val cadence = Cadence.entries.firstOrNull { it.name == f[4] } ?: return null
         return try {
             Recurring(
@@ -88,6 +93,8 @@ object SpendingLines {
                 last = LocalDate.parse(f[5]),
                 next = LocalDate.parse(f[6]),
                 payments = f[7].toIntOrNull() ?: return null,
+                intervalDays = if (f.size == 10) f[8].toIntOrNull() ?: return null else 30,
+                variable = f.size == 10 && f[9] == "1",
             )
         } catch (e: DateTimeParseException) {
             null

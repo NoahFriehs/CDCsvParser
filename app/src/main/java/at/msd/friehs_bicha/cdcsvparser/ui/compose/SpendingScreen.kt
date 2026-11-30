@@ -321,14 +321,14 @@ private fun RecurringCard(recurring: List<SpendingLines.Recurring>) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                val per = when (r.cadence) {
+                    SpendingLines.Cadence.WEEKLY -> stringResource(R.string.spending_per_week)
+                    SpendingLines.Cadence.MONTHLY -> stringResource(R.string.spending_per_month)
+                    SpendingLines.Cadence.YEARLY -> stringResource(R.string.spending_per_year)
+                    SpendingLines.Cadence.DAYS -> pluralStringResource(R.plurals.spending_per_days, r.intervalDays, r.intervalDays)
+                }
                 Text(
-                    text = StringHelper.formatAmountToString(r.typicalEur) + " " + stringResource(
-                        when (r.cadence) {
-                            SpendingLines.Cadence.WEEKLY -> R.string.spending_per_week
-                            SpendingLines.Cadence.MONTHLY -> R.string.spending_per_month
-                            SpendingLines.Cadence.YEARLY -> R.string.spending_per_year
-                        },
-                    ),
+                    text = (if (r.variable) "~" else "") + StringHelper.formatAmountToString(r.typicalEur) + " " + per,
                     style = MaterialTheme.typography.bodyLarge,
                 )
             }
