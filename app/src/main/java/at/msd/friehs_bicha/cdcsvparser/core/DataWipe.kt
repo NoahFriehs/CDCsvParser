@@ -1,5 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
+import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
+
 /**
  * The "delete all data" action (the in-app data-deletion entry point):
  * which stores the action wipes, in which order, and what it reports
@@ -75,6 +77,7 @@ object DataWipe {
         "symbol_id_cache.json",
         "history_prices_intraday.json",
         "stock_prices.json",
+        AssetValue.CACHE_FILE_NAME,
     )
 
     /**

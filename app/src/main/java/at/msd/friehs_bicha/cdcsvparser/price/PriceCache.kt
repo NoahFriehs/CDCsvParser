@@ -1,6 +1,15 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.longOrNull
 import java.io.Serializable
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
@@ -104,6 +113,43 @@ class PriceCache : Serializable {
      * @return all symbols that currently have a cache entry (may be stale)
      */
     fun keys(): List<String> = cache.keys.toList()
+
+    /**
+     * The entries as JSON (`{"BTC":[price, epochMillis], …}`) - the creation
+     * time travels along, so a restored price stays as old as it was.
+     */
+    fun toJson(): String = buildJsonObject {
+        cache.forEach { (symbol, c) ->
+            put(symbol, buildJsonArray {
+                add(c.price)
+                add(c.creationTime.toEpochMilli())
+            })
+        }
+    }.toString()
+
+    /**
+     * Restores entries from [toJson] output without replacing newer ones
+     * already in memory; malformed entries are skipped.
+     *
+     * @return how many entries were restored
+     */
+    fun restoreJson(text: String): Int {
+        val json = Json.parseToJsonElement(text).jsonObject
+        var restored = 0
+        for ((symbol, value) in json) {
+            val entry = value as? JsonArray ?: continue
+            val price = (entry.getOrNull(0) as? JsonPrimitive)?.doubleOrNull ?: continue
+            val time = (entry.getOrNull(1) as? JsonPrimitive)?.longOrNull ?: continue
+            if (!price.isFinite() || price < 0.0 || time < 0L) continue
+            val created = Instant.ofEpochMilli(time)
+            val previous = cache[symbol]
+            if (previous != null && !previous.creationTime.isBefore(created)) continue
+            cache[symbol] = Cache(symbol, price, created)
+            restored++
+        }
+        if (restored > 0) generation.incrementAndGet()
+        return restored
+    }
 
     fun reloadCache(assetValue: AssetValue) {
         cache.forEach {

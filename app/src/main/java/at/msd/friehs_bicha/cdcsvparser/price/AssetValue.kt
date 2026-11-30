@@ -1,9 +1,11 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
 import android.os.Looper
+import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.OfflinePriceNote
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import java.io.File
 import java.io.Serializable
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
@@ -37,6 +39,34 @@ internal fun priceFallback(
  */
 class AssetValue private constructor() : Serializable {
     internal val cache = PriceCache()
+
+    /**
+     * Where the last crypto prices survive the process (null before the app
+     * context exists, e.g. in JVM tests): a cold start values the cards from
+     * them at once, the first fetch refreshes them.
+     */
+    internal var cacheFile: File? = runCatching { File(App.instance.filesDir, CACHE_FILE_NAME) }.getOrNull()
+
+    init {
+        cacheFile?.takeIf { it.exists() }?.let { file ->
+            runCatching { cache.restoreJson(file.readText()) }
+                .onSuccess { FileLog.d("AssetValue", "Restored $it cached price(s) from the last session.") }
+                .onFailure { FileLog.w("AssetValue", "Reading the price cache file failed: $it") }
+        }
+    }
+
+    /** Writes the cache to [cacheFile] (tmp + rename); a failure only costs the next cold start. */
+    private fun persistCache() {
+        val file = cacheFile ?: return
+        runCatching {
+            val tmp = File(file.parentFile, file.name + ".tmp")
+            tmp.writeText(cache.toJson())
+            if (!tmp.renameTo(file)) {
+                tmp.copyTo(file, overwrite = true)
+                tmp.delete()
+            }
+        }.onFailure { FileLog.w("AssetValue", "Writing the price cache file failed: $it") }
+    }
 
     /**
      * The newest known (possibly stale) price for [symbol] WITHOUT any
@@ -92,6 +122,9 @@ class AssetValue private constructor() : Serializable {
     }
 
     companion object {
+        /** The persisted crypto price cache (deleted with the other price caches). */
+        const val CACHE_FILE_NAME = "crypto_prices.json"
+
         @Volatile
         private var instance: AssetValue? = null
 
@@ -326,6 +359,7 @@ class AssetValue private constructor() : Serializable {
                     // the next pass; a known-priceless symbol arrives as
                     // an explicit 0.0.
                     bulk.forEach { (symbol, price) -> cache.addPrice(symbol, price) }
+                    persistCache()
                     isConnected = true
                     isRunning = true
                 }
@@ -394,6 +428,7 @@ class AssetValue private constructor() : Serializable {
         bulk.forEach { (symbol, price) ->
             if (price != 0.0) cache.addPrice(symbol, price)
         }
+        if (bulk.isNotEmpty()) persistCache()
         if (bulk.isEmpty()) markOfflineUnlessRateLimited() else isConnected = true
         isRunning = bulk.isNotEmpty()
         return bulk.isNotEmpty()

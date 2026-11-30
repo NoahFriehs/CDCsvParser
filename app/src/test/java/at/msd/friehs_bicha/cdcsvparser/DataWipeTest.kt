@@ -57,13 +57,14 @@ class DataWipeTest {
     }
 
     @Test
-    fun `the price cache file list covers all four cache files`() {
+    fun `the price cache file list covers all five cache files`() {
         assertEquals(
             setOf(
                 "history_prices.json",
                 "symbol_id_cache.json",
                 "history_prices_intraday.json",
                 "stock_prices.json",
+                "crypto_prices.json",
             ),
             DataWipe.PRICE_CACHE_FILE_NAMES.toSet(),
         )
