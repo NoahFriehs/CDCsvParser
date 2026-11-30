@@ -252,7 +252,9 @@ internal fun ChartPanel(
                     parseSubDailySpent(sub.first), nowTsSec, frame, win.first, win.last,
                 ) to 0
             } else {
-                windowedSpentFlow(parseSubDailySpent(sub.first), win.first) to 0
+                windowedSpentFlow(
+                    parseSubDailySpent(sub.first), win.first, win.last, frame.windowSeconds.toLong(),
+                ) to 0
             }
             val rs = intradayStock
             if (rs != null) {

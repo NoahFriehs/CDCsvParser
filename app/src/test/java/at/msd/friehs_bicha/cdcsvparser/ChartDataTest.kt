@@ -1021,6 +1021,18 @@ class ChartDataTest {
         assertTrue(windowedSpentFlow(emptyList(), gridStart).isEmpty())
     }
 
+    @Test
+    fun windowedSpentFlowWithoutInWindowSpendIsAFlatZeroLine() {
+        val gridStart = 86_400L // 1970-01-02 00:00
+        val windowEnd = gridStart + 86_400L + 300L // mid-slot "now" on day 3
+        val pre = listOf(ChartPoint("1970-01-01 12:00", 7.0))
+        val line = windowedSpentFlow(pre, gridStart, windowEnd, 900L)
+        assertEquals(listOf("1970-01-02 00:00", "1970-01-03 00:00"), line.map { it.key })
+        assertTrue(line.all { it.value == 0.0 })
+        // A window shorter than one slot stays empty.
+        assertTrue(windowedSpentFlow(pre, gridStart, gridStart + 100L, 900L).isEmpty())
+    }
+
     // --------------------------------------------------------------------
     // The cumulative "Ausgaben" view (running total from the export's start).
 

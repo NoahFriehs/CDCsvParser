@@ -331,7 +331,7 @@
     <string name="alert_goal_title">Ziel erreicht</string>
     <string name="alert_goal_body">%1$s erreicht bei %2$s (Ziel %3$s)</string>
     <string name="stocks_section">Aktien &amp; ETFs</string>
-    <string name="stocks_help">Positionen, die Sie hier pflegen, live in EUR bewertet über Yahoo Finance - verwenden Sie das Kürzel, wie es Yahoo führt (z. B. VWCE.DE, AAPL). Der App-Kern speichert sie in seiner eigenen Sicherung und rechnet ihren Wert in Ihr Nettovermögen ein.</string>
+    <string name="stocks_help">Positionen, die Sie hier pflegen, live in EUR bewertet über Yahoo Finance (onvista als Ersatz für den aktuellen Kurs, wenn Yahoo ausfällt) - verwenden Sie das Kürzel, wie es Yahoo führt (z. B. VWCE.DE, AAPL). Der App-Kern speichert sie in seiner eigenen Sicherung und rechnet ihren Wert in Ihr Nettovermögen ein.</string>
     <string name="stocks_empty">Noch keine Positionen.</string>
     <string name="stocks_dialog_title">Aktien-/ETF-Position</string>
     <string name="stocks_field_symbol">Kürzel (z. B. VWCE.DE)</string>

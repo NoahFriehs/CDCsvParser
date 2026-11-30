@@ -183,12 +183,26 @@ fun intradaySpentCumulative(
  * at or after [gridStart] (the frame window). Rows before it are pre-
  * window spend - they belong to the P/L / Σ inception reference, not to
  * the visible flow line, which keeps showing only the frame's span.
+ * Nothing spent inside the window draws a flat 0 line from the first to
+ * the last slot before [windowEnd] (when given) instead of an empty chart.
  */
-fun windowedSpentFlow(spent: List<ChartPoint>, gridStart: Long): List<ChartPoint> {
+fun windowedSpentFlow(
+    spent: List<ChartPoint>,
+    gridStart: Long,
+    windowEnd: Long? = null,
+    slotSeconds: Long = 1L,
+): List<ChartPoint> {
     val out = mutableListOf<ChartPoint>()
     for (p in spent) {
         val ts = toEpochSecond(p.key)
         if (ts >= gridStart) out.add(p)
+    }
+    if (out.isEmpty() && windowEnd != null) {
+        val lastSlot = windowEnd - 1L - Math.floorMod(windowEnd - 1L - gridStart, slotSeconds)
+        if (lastSlot > gridStart) {
+            out.add(ChartPoint(windowKeyOf(gridStart), 0.0))
+            out.add(ChartPoint(windowKeyOf(lastSlot), 0.0))
+        }
     }
     return out
 }
