@@ -8,6 +8,7 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.ui.activity.StartingActivity
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import org.junit.After
@@ -309,6 +310,30 @@ class ComposeUiTest {
             rows = device.findObjects(By.text("UI Test Wallet"))
         }
         assertEquals("rows - screen had: ${visibleTexts()}", 2, rows.size)
+    }
+
+    @Test
+    fun emojiLabelCrossesTheJniBoundaryIntact() {
+        ensureOnMain()
+        parseTestUpload()
+        // A 4-byte character is not Modified UTF-8: it must reach the core
+        // and come back as the same Kotlin string.
+        val label = "Car \uD83D\uDE97 \u00E4"
+        val line = "A;ui-emoji;$label;VEHICLE;5000;2020-01-01T12:00:00;-"
+        val deadline = System.currentTimeMillis() + 30_000
+        var stored = CoreService.sheetUpsert(line)
+        while (!stored && System.currentTimeMillis() < deadline) {
+            sleep(500)
+            stored = CoreService.sheetUpsert(line)
+        }
+        try {
+            assertTrue("sheet upsert refused (no live core?)", stored)
+            val lines = CoreService.sheetLines("A").filter { it.startsWith("A;ui-emoji;") }
+            assertEquals(1, lines.size)
+            assertEquals(label, lines[0].split(";")[2])
+        } finally {
+            CoreService.sheetDeleteEntry("Aui-emoji")
+        }
     }
 
     @Test
