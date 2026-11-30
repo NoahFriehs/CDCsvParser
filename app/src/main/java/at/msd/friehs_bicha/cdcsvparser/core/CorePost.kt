@@ -25,7 +25,6 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.walletsFeed
 import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
-import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionData
@@ -90,11 +89,9 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     // Read BEFORE the cache: a value landing in between makes the
     // next resume re-post once more instead of being missed.
     postedPriceGeneration = priceProvider.priceGeneration()
-    val cachePrices = priceProvider.getPricesFromCache(currencies)
-    val prices = Array<Double>(currencies.size) { i -> cachePrices[currencies[i]] ?: 0.0 }
-    setPrice(prices)
-    // The stock holdings' cached quotes (the core does not save them).
-    CoreService.pushStockPrices(StockPriceStore.currentPrices())
+    // Every quote store (crypto + the stock holdings, which the core does
+    // not save) pushes its cached quotes.
+    val cachePrices = QuoteStores.pushAll(this)
 
     // Offline valuation note: while the connection flag says offline,
     // which era the numbers below carry - last cached prices (any age)

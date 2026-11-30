@@ -1,0 +1,126 @@
+package at.msd.friehs_bicha.cdcsvparser.core
+
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.priceProvider
+import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
+import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
+
+/**
+ * One store of current quotes. The background pass, every core post and
+ * the wipes walk [QuoteStores.all] instead of naming each store; each store
+ * keeps its own TTL, cooldown and persistence.
+ */
+internal interface QuoteStore {
+    val name: String
+
+    /** The symbols a background pass refreshes (may load the stored model); blocking. */
+    fun passSymbols(): List<String>
+
+    /** Refreshes [symbols] past this store's TTL; blocking network. True = new values. */
+    fun refreshSync(symbols: List<String>): Boolean
+
+    /**
+     * Pushes the cached quotes (any age) into the core and returns them.
+     * Runs on the cpp-core thread.
+     */
+    fun pushToCore(core: CoreService): Map<String, Double>
+
+    /** Tells observers that new values are in the core (after the push). */
+    fun publish()
+
+    /** Drops every cached quote (the settings cache delete and the full wipe). */
+    fun clear()
+}
+
+/** Crypto: the process [AssetValue] cache (5-minute TTL, re-fetched per process). */
+internal object CryptoQuotes : QuoteStore {
+    override val name = "crypto"
+
+    override fun passSymbols(): List<String> =
+        QuoteStores.backgroundSymbols(priceProvider.cacheKeys()) { CoreService.symbolsForBackgroundPass() }
+
+    override fun refreshSync(symbols: List<String>): Boolean = priceProvider.refreshSync(symbols)
+
+    override fun pushToCore(core: CoreService): Map<String, Double> {
+        val held = core.heldCurrencies()
+        val prices = priceProvider.getPricesFromCache(held)
+        core.pushPricesToCore(held, prices)
+        return prices
+    }
+
+    // Screens notice new crypto values through the cache generation.
+    override fun publish() = Unit
+
+    override fun clear() = AssetValue.clearPriceCache()
+}
+
+/** Stocks and ETFs: [StockPriceStore] (15-minute TTL, persisted JSON). */
+internal object StockQuotes : QuoteStore {
+    override val name = "stocks"
+
+    override fun passSymbols(): List<String> = CoreService.stockSymbols()
+
+    override fun refreshSync(symbols: List<String>): Boolean = StockPriceStore.refreshSync(symbols)
+
+    override fun pushToCore(core: CoreService): Map<String, Double> {
+        val prices = StockPriceStore.currentPrices()
+        CoreService.pushStockPrices(prices)
+        return prices
+    }
+
+    override fun publish() = StockPriceStore.publish()
+
+    override fun clear() = StockPriceStore.clear()
+}
+
+internal object QuoteStores {
+    private const val TAG = "QuoteStores"
+
+    /** Crypto first: its symbol lookup is what loads a stored model in a cold process. */
+    val all: List<QuoteStore> = listOf(CryptoQuotes, StockQuotes)
+
+    /**
+     * The background pass over every store: refresh, push into the core,
+     * publish. Blocking network - call off the main and cpp-core threads.
+     * Returns true when any store got new values; a failing store is
+     * logged and does not stop the others.
+     */
+    fun refreshAll(stores: List<QuoteStore> = all, push: (QuoteStore) -> Unit = ::pushOne): Boolean {
+        var changed = false
+        for (store in stores) {
+            val symbols = runCatching { store.passSymbols() }
+                .onFailure { FileLog.e(TAG, "${store.name}: symbol lookup failed: $it") }
+                .getOrDefault(emptyList())
+            if (symbols.isEmpty()) continue
+            val storeChanged = runCatching { store.refreshSync(symbols) }
+                .onFailure { FileLog.e(TAG, "${store.name}: price pass failed: $it") }
+                .getOrDefault(false)
+            FileLog.d(TAG, "${store.name}: ${symbols.size} symbol(s), changed=$storeChanged")
+            if (!storeChanged) continue
+            push(store)
+            // After the push: a screen re-reading on the bump sees the new value.
+            store.publish()
+            changed = true
+        }
+        return changed
+    }
+
+    /** Pushes every store into [core]; the merged quotes. Runs on the cpp-core thread. */
+    fun pushAll(core: CoreService): Map<String, Double> =
+        all.fold(emptyMap()) { acc, store -> acc + store.pushToCore(core) }
+
+    /** Drops every store's cached quotes. */
+    fun clearAll() = all.forEach { it.clear() }
+
+    /**
+     * The crypto symbols a background pass refreshes (pure, JVM-tested): the
+     * process's cached symbols when it has any, else the persisted core's
+     * held symbols ([fromStoredModel] is only consulted then).
+     */
+    fun backgroundSymbols(cached: List<String>, fromStoredModel: () -> List<String>): List<String> =
+        cached.ifEmpty { fromStoredModel() }
+
+    private fun pushOne(store: QuoteStore) {
+        CoreService.pushQuotes(store)
+    }
+}

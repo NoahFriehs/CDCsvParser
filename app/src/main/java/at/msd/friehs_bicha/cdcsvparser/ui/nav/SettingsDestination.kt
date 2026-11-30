@@ -32,10 +32,9 @@ import at.msd.friehs_bicha.cdcsvparser.util.ExportFileNaming
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.DataWipe
+import at.msd.friehs_bicha.cdcsvparser.core.QuoteStores
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.logging.LogFilter
-import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
-import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SettingsScreen
 import at.msd.friehs_bicha.cdcsvparser.util.CloudMigration
 import at.msd.friehs_bicha.cdcsvparser.util.CoreCipher
@@ -152,8 +151,7 @@ class SettingsViewModel : ViewModel() {
             val file = File(context.filesDir, name)
             if (file.exists() && file.delete()) deleted++
         }
-        AssetValue.clearPriceCache()
-        StockPriceStore.clear()
+        QuoteStores.clearAll()
         deleted > 0
     }
 

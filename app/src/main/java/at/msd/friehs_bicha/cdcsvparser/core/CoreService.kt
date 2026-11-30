@@ -8,7 +8,6 @@ import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.app.StockHoldingLine
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
-import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
@@ -331,14 +330,13 @@ class CoreService private constructor() {
          * network - call off the main and cpp-core threads) and pushes the
          * cached prices into the core. Returns true when a price changed.
          */
-        fun refreshStockPricesSync(): Boolean {
-            val symbols = stockSymbols()
-            if (symbols.isEmpty()) return false
-            val changed = StockPriceStore.refreshSync(symbols)
-            pushStockPrices(StockPriceStore.currentPrices())
-            // After the push: a screen re-reading on the bump sees the new value.
-            if (changed) StockPriceStore.publish()
-            return changed
+        fun refreshStockPricesSync(): Boolean = QuoteStores.refreshAll(listOf(StockQuotes))
+
+        /** Pushes one store's cached quotes into the core (the cpp-core thread). */
+        internal fun pushQuotes(store: QuoteStore) {
+            onCoreThread {
+                if (isCoreInitialized) store.pushToCore(instance)
+            }
         }
 
         private val stockPassRunning = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -418,11 +416,8 @@ class CoreService private constructor() {
 
         fun alertPass(): List<String> = onCoreThread {
             if (!isRunning) return@onCoreThread emptyList()
-            val currencies = instance.heldCurrencies()
-            if (currencies.isEmpty()) return@onCoreThread emptyList()
-            val cachePrices = priceProvider.getPricesFromCache(currencies)
-            instance.pushPricesToCore(currencies, cachePrices)
-            pushStockPrices(StockPriceStore.currentPrices())
+            if (instance.heldCurrencies().isEmpty()) return@onCoreThread emptyList()
+            QuoteStores.pushAll(instance)
             alertCheck()?.toList() ?: emptyList()
         }
 
@@ -530,10 +525,7 @@ class CoreService private constructor() {
 
                     DataWipe.Step.DATASTORE -> PreferenceHelper.clearAllStored(App.instance)
 
-                    DataWipe.Step.PRICE_CACHE_MEMORY -> {
-                        AssetValue.clearPriceCache()
-                        StockPriceStore.clear()
-                    }
+                    DataWipe.Step.PRICE_CACHE_MEMORY -> QuoteStores.clearAll()
                 }
             }
             FileLog.i(

@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser
 
+import at.msd.friehs_bicha.cdcsvparser.core.QuoteStores
 import at.msd.friehs_bicha.cdcsvparser.work.PriceRefreshWorker
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -29,18 +30,18 @@ class PriceRefreshWorkerTest {
     @Test
     fun warmProcessRefreshesItsCacheAndNeverLoadsTheStoredModel() {
         var loaded = false
-        val symbols = PriceRefreshWorker.backgroundSymbols(listOf("BTC")) { loaded = true; listOf("ETH") }
+        val symbols = QuoteStores.backgroundSymbols(listOf("BTC")) { loaded = true; listOf("ETH") }
         assertEquals(listOf("BTC"), symbols)
         assertFalse(loaded)
     }
 
     @Test
     fun coldProcessPricesTheStoredModel() {
-        assertEquals(listOf("ETH"), PriceRefreshWorker.backgroundSymbols(emptyList()) { listOf("ETH") })
+        assertEquals(listOf("ETH"), QuoteStores.backgroundSymbols(emptyList()) { listOf("ETH") })
     }
 
     @Test
     fun coldProcessWithoutAStoredModelIsANoOp() {
-        assertTrue(PriceRefreshWorker.backgroundSymbols(emptyList()) { emptyList() }.isEmpty())
+        assertTrue(QuoteStores.backgroundSymbols(emptyList()) { emptyList() }.isEmpty())
     }
 }

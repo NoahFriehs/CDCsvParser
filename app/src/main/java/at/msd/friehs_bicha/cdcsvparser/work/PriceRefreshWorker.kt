@@ -11,8 +11,8 @@ import androidx.work.WorkerParameters
 import at.msd.friehs_bicha.cdcsvparser.BuildConfig
 import at.msd.friehs_bicha.cdcsvparser.alerting.Notifier
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.QuoteStores
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
-import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import java.util.concurrent.TimeUnit
 
 /**
@@ -23,12 +23,12 @@ import java.util.concurrent.TimeUnit
  * `refreshPricesIfStale`) already drive prices while the app is visible -
  * this job is the "still fresh on open" part.
  *
- * Runs through [AssetValue.refreshSync], so it obeys exactly the same
- * rate-limit state machine as everything else (429 escalation + blackout =
- * fast-fail; no sleeps ever). With the app closed (a fresh process, empty
- * cache) it prices what the persisted core holds — the core is loaded from
- * its save files, only with "Store data local" on; with no stored model
- * the tick is a no-op.
+ * Runs through [QuoteStores.refreshAll], so every store obeys exactly the
+ * same rate-limit state machine as the in-app passes (429 escalation +
+ * blackout = fast-fail; no sleeps ever). With the app closed (a fresh
+ * process, empty cache) it prices what the persisted core holds — the core
+ * is loaded from its save files, only with "Store data local" on; with no
+ * stored model the tick is a no-op.
  *
  * The price pass is also the alert pass: after a pass that produced FRESH
  * values the core's alert state machine runs on the cpp-core thread (the
@@ -46,21 +46,11 @@ class PriceRefreshWorker(context: Context, params: WorkerParameters) :
     CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        val assetValue = AssetValue.getInstance()
-        // A warm process refreshes what it already priced; a cold one (the
-        // app was closed) prices what the persisted core holds.
-        val symbols = backgroundSymbols(assetValue.cacheKeys()) { CoreService.symbolsForBackgroundPass() }
-        // Stock quotes ride every tick (they have their own TTL + cooldown);
-        // empty without a live core (the stored model loads above).
-        val stocksChanged = runCatching { CoreService.refreshStockPricesSync() }
-            .onFailure { FileLog.e(TAG, "Stock price pass failed: $it") }
-            .getOrDefault(false)
-        if (symbols.isEmpty()) {
-            FileLog.d(TAG, "Nothing to refresh in the background (no prices cached, no stored model).")
-            return Result.success()
-        }
-        val ok = assetValue.refreshSync(symbols) || stocksChanged
-        FileLog.d(TAG, "Background price refresh: ${symbols.size} symbol(s), ok=$ok")
+        // Every quote store (crypto, stocks): a warm process refreshes what
+        // it already priced, a cold one (the app was closed) what the
+        // persisted core holds; each store keeps its own TTL + cooldown.
+        val ok = QuoteStores.refreshAll()
+        FileLog.d(TAG, "Background price refresh done, ok=$ok")
         if (shouldRunAlertCheck(ok)) {
             runAlertPass()
         }
@@ -101,14 +91,6 @@ class PriceRefreshWorker(context: Context, params: WorkerParameters) :
          */
         internal fun shouldRunAlertCheck(passProducedFreshValues: Boolean): Boolean =
             passProducedFreshValues
-
-        /**
-         * The symbols a background pass refreshes (pure, JVM-tested): the
-         * process's cached symbols when it has any, else the persisted
-         * core's held symbols ([fromStoredModel] is only consulted then).
-         */
-        internal fun backgroundSymbols(cached: List<String>, fromStoredModel: () -> List<String>): List<String> =
-            cached.ifEmpty { fromStoredModel() }
 
         /** Enqueues (or keeps) the unique periodic refresh job. */
         fun enqueue(applicationContext: Context) {
