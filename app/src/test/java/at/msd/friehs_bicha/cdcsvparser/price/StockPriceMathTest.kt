@@ -60,4 +60,56 @@ class StockPriceMathTest {
         assertEquals(listOf(10L to 1.0), StockPriceMath.toEur(listOf(10L to 100.0), 0.01, null))
         assertTrue(StockPriceMath.toEur(closes, 1.0, emptyList()).isEmpty())
     }
+
+    private fun json(text: String) = Json.parseToJsonElement(text)
+
+    @Test
+    fun onvistaSearchTermDropsTheExchangeSuffix() {
+        assertEquals("VWCE", StockPriceMath.onvistaSearchTerm("VWCE.DE"))
+        assertEquals("AAPL", StockPriceMath.onvistaSearchTerm("AAPL"))
+    }
+
+    @Test
+    fun onvistaCandidatesKeepStocksAndFundsInOrder() {
+        // Shape as served 2026-11-30 (trimmed).
+        val reply = json(
+            """{"list":[{"entityType":"STOCK","isin":"US0378331005","symbol":"APC"},
+            {"entityType":"INDEX","isin":"CH0506678488"},
+            {"entityType":"FUND","isin":"IE00BK5BQT80"},
+            {"entityType":"STOCK"}]}""",
+        )
+        assertEquals(
+            listOf("stocks" to "US0378331005", "funds" to "IE00BK5BQT80"),
+            StockPriceMath.onvistaCandidates(reply),
+        )
+        assertTrue(StockPriceMath.onvistaCandidates(json("""{"error":1}""")).isEmpty())
+    }
+
+    @Test
+    fun onvistaEurQuotePrefersXetraThenTradegateThenAnyEurVenue() {
+        val usdHome = """{"last":355.92,"isoCurrency":"USD","market":{"name":"Nasdaq"}}"""
+        val all = json(
+            """{"quote":$usdHome,"quoteList":{"list":[
+            {"last":325.6,"isoCurrency":"EUR","market":{"name":"Tradegate BSX"}},
+            {"last":327.35,"isoCurrency":"EUR","market":{"name":"Xetra"}},
+            $usdHome]}}""",
+        )
+        assertEquals(327.35, StockPriceMath.onvistaEurQuote(all)!!, 0.0)
+        val noXetra = json(
+            """{"quoteList":{"list":[{"last":326.5,"isoCurrency":"EUR","market":{"name":"Frankfurt"}},
+            {"last":325.6,"isoCurrency":"EUR","market":{"name":"Tradegate BSX"}}]}}""",
+        )
+        assertEquals(325.6, StockPriceMath.onvistaEurQuote(noXetra)!!, 0.0)
+        val other = json("""{"quote":{"last":167.62,"isoCurrency":"EUR","market":{"name":"gettex"}}}""")
+        assertEquals(167.62, StockPriceMath.onvistaEurQuote(other)!!, 0.0)
+        assertNull(StockPriceMath.onvistaEurQuote(json("""{"quote":$usdHome}""")))
+    }
+
+    @Test
+    fun aFallbackPriceMustBeNearTheLastKnownOne() {
+        assertTrue(StockPriceMath.plausible(110.0, 100.0))
+        assertTrue(!StockPriceMath.plausible(130.0, 100.0))
+        assertTrue(!StockPriceMath.plausible(70.0, 100.0))
+        assertTrue(!StockPriceMath.plausible(100.0, 0.0))
+    }
 }

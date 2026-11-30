@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonArray
@@ -84,11 +85,58 @@ object StockPriceMath {
             rates.priceAt(day)?.let { day to close * unit * it }
         }
     }
+
+    /** The onvista search term for a Yahoo ticker: the base without the exchange suffix. */
+    fun onvistaSearchTerm(ticker: String): String = ticker.substringBefore('.')
+
+    /** (snapshot path kind, ISIN) of the stock / ETF hits of an onvista search, in order. */
+    fun onvistaCandidates(json: JsonElement): List<Pair<String, String>> = runCatching {
+        json.jsonObject["list"]!!.jsonArray.mapNotNull { hit ->
+            val o = hit.jsonObject
+            val kind = when (o["entityType"]?.jsonPrimitive?.contentOrNull) {
+                "STOCK" -> "stocks"
+                "FUND" -> "funds"
+                else -> null
+            }
+            val isin = o["isin"]?.jsonPrimitive?.contentOrNull
+            if (kind != null && !isin.isNullOrEmpty()) kind to isin else null
+        }
+    }.getOrElse { emptyList() }
+
+    /** Venues in order of preference for the EUR quote (else any EUR venue). */
+    private val EUR_VENUES = listOf("Xetra", "Tradegate BSX")
+
+    /** The EUR price of an onvista snapshot: a preferred venue, else any EUR quote; null = none. */
+    fun onvistaEurQuote(json: JsonElement): Double? = runCatching {
+        val root = json.jsonObject
+        val quotes = (root["quoteList"]?.jsonObject?.get("list")?.jsonArray.orEmpty() +
+            listOfNotNull(root["quote"]))
+            .map { it.jsonObject }
+            .filter { it["isoCurrency"]?.jsonPrimitive?.contentOrNull == "EUR" }
+            .mapNotNull { q ->
+                val last = q["last"]?.jsonPrimitive?.doubleOrNull
+                    ?.takeIf { it.isFinite() && it > 0.0 } ?: return@mapNotNull null
+                val venue = q["market"]?.jsonObject?.get("name")?.jsonPrimitive?.contentOrNull
+                venue to last
+            }
+        val preferred = EUR_VENUES.firstNotNullOfOrNull { v -> quotes.firstOrNull { it.first == v } }
+        (preferred ?: quotes.firstOrNull())?.second
+    }.getOrNull()
+
+    /**
+     * A fallback price is only trusted near the last known one: a search
+     * hit can be a different instrument, and a wrong value is worse than
+     * a stale one.
+     */
+    fun plausible(price: Double, reference: Double): Boolean =
+        reference > 0.0 && price in reference * 0.75..reference * 1.25
 }
 
 /**
  * The stock / ETF price cache: the current EUR price and the full daily
- * EUR history per ticker, from Yahoo's keyless chart endpoint. Persisted
+ * EUR history per ticker, from Yahoo's keyless chart endpoint; while Yahoo
+ * fails, onvista refreshes the current price of tickers Yahoo priced
+ * before (history stays Yahoo-only). Persisted
  * as JSON in `files/stock_prices.json`; a refetch MERGES into the stored
  * history (nothing is ever pruned). Network only via [refreshSync] (call
  * off the main and cpp-core threads); a 429 or network failure sets a
@@ -175,19 +223,24 @@ object StockPriceStore {
 
     private fun refreshLocked(symbols: Collection<String>): Boolean {
         if (symbols.isEmpty()) return false
-        if (System.currentTimeMillis() < cooldownUntilMs) {
-            FileLog.d(TAG, "Stock price pass skipped (cooldown after a throttle/network failure).")
-            return false
-        }
         val nowSec = System.currentTimeMillis() / 1000
         var current = loaded()
         var changed = false
         for (symbol in symbols.distinct()) {
-            // A throttle or network failure mid-pass ends the pass.
-            if (System.currentTimeMillis() < cooldownUntilMs) break
             val old = current.stocks[symbol]
             if (old != null && nowSec - old.fetchedAtSec < TTL_SECONDS) continue
-            val chart = fetch(symbol, period1(old, nowSec), nowSec) ?: continue
+            // A Yahoo throttle or network failure skips Yahoo for the rest
+            // of the pass; the fallback still refreshes the current price.
+            val yahooCooling = System.currentTimeMillis() < cooldownUntilMs
+            val chart = if (yahooCooling) null else fetch(symbol, period1(old, nowSec), nowSec)
+            if (chart == null) {
+                if (old == null) continue
+                val eur = fallbackEur(symbol, old.currentEur) ?: continue
+                current = current.copy(stocks = current.stocks + (symbol to old.copy(currentEur = eur, fetchedAtSec = nowSec)))
+                changed = true
+                FileLog.d(TAG, "$symbol: Yahoo unavailable, onvista -> $eur EUR")
+                continue
+            }
             val (currency, unit) = StockPriceMath.normalizeCurrency(chart.currency)
             val fxRate: Double
             val fxDaily: List<Pair<Long, Double>>?
@@ -218,6 +271,48 @@ object StockPriceStore {
             }
         }
         return changed
+    }
+
+    /** Ticker → the onvista (kind, ISIN) that passed the plausibility check once. */
+    private val onvistaIds = HashMap<String, Pair<String, String>>()
+    @Volatile private var onvistaCooldownUntilMs = 0L
+
+    /**
+     * The current EUR price from onvista for a ticker Yahoo priced before
+     * ([reference] = that price): the first stock / ETF hit whose EUR quote
+     * is [StockPriceMath.plausible]. null = no trusted price.
+     */
+    private fun fallbackEur(symbol: String, reference: Double): Double? {
+        if (System.currentTimeMillis() < onvistaCooldownUntilMs) return null
+        return try {
+            val known = onvistaIds[symbol]
+            val candidates = if (known != null) {
+                listOf(known)
+            } else {
+                bodyOf(PriceApi.onvista.search(StockPriceMath.onvistaSearchTerm(symbol)))
+                    ?.let { StockPriceMath.onvistaCandidates(it) }.orEmpty().take(3)
+            }
+            candidates.firstNotNullOfOrNull { id ->
+                val quote = bodyOf(PriceApi.onvista.snapshot(id.first, id.second))
+                    ?.let { StockPriceMath.onvistaEurQuote(it) }
+                quote?.takeIf { StockPriceMath.plausible(it, reference) }
+                    ?.also { onvistaIds[symbol] = id }
+            }.also { if (it == null) FileLog.w(TAG, "$symbol: no plausible onvista quote") }
+        } catch (e: Exception) {
+            onvistaCooldownUntilMs = System.currentTimeMillis() + COOLDOWN_MS
+            FileLog.w(TAG, "$symbol: onvista fetch failed: $e")
+            null
+        }
+    }
+
+    /** The body of a 200 reply, else null (an error body is released). */
+    private fun bodyOf(call: retrofit2.Call<JsonElement>): JsonElement? {
+        val response = call.execute()
+        return try {
+            if (response.code() == 200) response.body() else null
+        } finally {
+            response.errorBody()?.close()
+        }
     }
 
     /** The FX entry for [currency], refetched when older than the TTL; null = unavailable. */

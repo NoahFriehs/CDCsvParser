@@ -40,6 +40,7 @@ object PriceApi {
     private const val BS_BASE = "https://www.bitstamp.net/"
     private const val KR_BASE = "https://api.kraken.com/"
     private const val YH_BASE = "https://query1.finance.yahoo.com/"
+    private const val OV_BASE = "https://api.onvista.de/"
 
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
@@ -87,6 +88,7 @@ object PriceApi {
     val bitstamp: BitstampApi = retrofitOf(BS_BASE).create(BitstampApi::class.java)
     val kraken: KrakenApi = retrofitOf(KR_BASE).create(KrakenApi::class.java)
     val yahoo: YahooApi = retrofitOf(YH_BASE).create(YahooApi::class.java)
+    val onvista: OnvistaApi = retrofitOf(OV_BASE).create(OnvistaApi::class.java)
 
     // ------------------------------------------------------------------
     // Endpoint interfaces + stable DTOs
@@ -225,6 +227,29 @@ object PriceApi {
      * from that instant forward, ascending) → `{"error":[],"result":{"<pair>":[[ts_s, o, h, l, c,
      * vwap, vol, count], …],"last":…}}`, max 720 candles per call.
      */
+    /**
+     * onvista, keyless (the stock fallback while Yahoo fails):
+     * `api/v1/instruments/query?searchValue=` → `{"list":[{"entityType":
+     * "STOCK"|"FUND",…,"isin"}]}`; `api/v1/{stocks|funds}/ISIN:{isin}/snapshot`
+     * → `{"quote":{…},"quoteList":{"list":[{"last","isoCurrency","market":
+     * {"name"}}]}}` (one quote per venue, several in EUR).
+     */
+    interface OnvistaApi {
+        @GET("api/v1/instruments/query")
+        fun search(
+            @Query("searchValue") value: String,
+            @Query("limit") limit: Int = 5,
+            @Header("User-Agent") userAgent: String = YAHOO_USER_AGENT,
+        ): Call<JsonElement>
+
+        @GET("api/v1/{kind}/ISIN:{isin}/snapshot")
+        fun snapshot(
+            @Path("kind") kind: String,
+            @Path("isin") isin: String,
+            @Header("User-Agent") userAgent: String = YAHOO_USER_AGENT,
+        ): Call<JsonElement>
+    }
+
     /**
      * Yahoo Finance chart, keyless: `v8/finance/chart/{symbol}?period1&period2
      * &interval=1d` (UNIX seconds) → `{"chart":{"result":[{"meta":{"currency",
