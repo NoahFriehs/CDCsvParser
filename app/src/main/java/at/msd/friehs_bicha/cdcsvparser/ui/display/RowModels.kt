@@ -142,7 +142,7 @@ fun walletRow(wallet: Wallet): WalletRow {
         isFiatBuffer = wallet !is CroCardWallet && wallet.currencyType == "EUR",
         incompleteHistory = isIncompleteHistory(wallet),
         amountText = StringHelper.formatAmountToString(wallet.amount.toDouble(), 5, wallet.currencyType),
-        assetValueText = StringHelper.formatAmountToString(assetValue, 5),
+        assetValueText = StringHelper.formatAmountToString(assetValue),
         percentText = if (wallet.currencyType == "EUR") {
             null
         } else {

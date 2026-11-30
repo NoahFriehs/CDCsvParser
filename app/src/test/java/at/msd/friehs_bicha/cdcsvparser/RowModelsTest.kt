@@ -96,6 +96,14 @@ class RowModelsTest {
     }
 
     @Test
+    fun walletRowEurValueHasAtMostTwoDecimals() {
+        // Like the cards: cents, never "1011.59294 €".
+        val row = walletRow(cardWallet("CASHBACK", 1011.59294, 0))
+        assertEquals(1011.59294, row.assetValue, 1e-9)
+        assertTrue(row.assetValueText, row.assetValueText.matches(Regex("1011[.,]59 €")))
+    }
+
+    @Test
     fun fiatWalletRowsCarryNoPercent() {
         assertNull(walletRow(Wallet("EUR", BigDecimal(-200.0), BigDecimal(100.0), BigDecimal.ZERO)).percentText)
         assertNotNull(walletRow(Wallet("BTC", BigDecimal(1.0), BigDecimal(100.0), BigDecimal.ZERO)).percentText)
