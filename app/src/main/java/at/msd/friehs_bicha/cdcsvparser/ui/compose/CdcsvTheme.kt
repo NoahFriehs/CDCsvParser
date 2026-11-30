@@ -108,6 +108,9 @@ val CardValueStyle = TextStyle(
     letterSpacing = (-0.2).sp,
 )
 
+/** Tabular (equal-width) figures, so amounts line up down a list. */
+fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = "tnum")
+
 /**
  * App theme for Compose screens. Follows the system dark setting exactly
  * like the XML `Theme.Material3.DayNight` base. Colors are the locked brand

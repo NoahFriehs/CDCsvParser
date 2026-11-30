@@ -5,24 +5,20 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -36,7 +32,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -92,12 +87,16 @@ fun TransactionList(
         modifier = modifier,
         state = rememberLazyListState(),
     ) {
-        itemsIndexed(items) { index, item ->
-            StaggeredListAppear(index, settleStartedAt) {
-                when (item) {
-                    is TransactionListItem.MonthHeader -> MonthHeaderRow(item.month)
-                    is TransactionListItem.RowItem ->
+        // Month headers stick to the top while their rows scroll under them.
+        items.forEachIndexed { index, item ->
+            when (item) {
+                is TransactionListItem.MonthHeader -> stickyHeader {
+                    MonthHeaderRow(item.month)
+                }
+                is TransactionListItem.RowItem -> item {
+                    StaggeredListAppear(index, settleStartedAt) {
                         TransactionRowView(item.row) { onRowClick(item.row.id) }
+                    }
                 }
             }
         }
@@ -106,12 +105,16 @@ fun TransactionList(
 
 @Composable
 private fun MonthHeaderRow(month: String) {
+    // Opaque: rows scroll under the stuck header.
     Text(
         text = month,
         color = MaterialTheme.colorScheme.primary,
         fontWeight = FontWeight.Bold,
         style = MaterialTheme.typography.bodyMedium,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 8.dp),
     )
 }
 
@@ -139,30 +142,16 @@ private fun TransactionRowView(row: TransactionRow, onClick: () -> Unit) {
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Tonal circular icon container, like the old drawable background.
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                val (iconRes, tint) = when (row.icon) {
-                    TransactionIcon.CREDIT ->
-                        R.drawable.ic_savings_24 to MaterialTheme.colorScheme.primary
-                    TransactionIcon.DEBIT ->
-                        R.drawable.ic_upload_24 to MaterialTheme.colorScheme.error
-                    TransactionIcon.PURCHASE ->
-                        R.drawable.ic_spending_24 to MaterialTheme.colorScheme.secondary
-                    TransactionIcon.OTHER ->
-                        R.drawable.ic_trending_24 to MaterialTheme.colorScheme.tertiary
-                }
-                Icon(
-                    painter = painterResource(iconRes),
-                    contentDescription = stringResource(R.string.transaction_type),
-                    tint = tint,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
+            // The asset's symbol, tinted by the transaction kind.
+            AssetAvatar(
+                symbol = row.currency,
+                tint = when (row.icon) {
+                    TransactionIcon.CREDIT -> MaterialTheme.colorScheme.primary
+                    TransactionIcon.DEBIT -> MaterialTheme.colorScheme.error
+                    TransactionIcon.PURCHASE -> MaterialTheme.colorScheme.secondary
+                    TransactionIcon.OTHER -> MaterialTheme.colorScheme.tertiary
+                },
+            )
 
             Column(
                 modifier = Modifier
@@ -187,7 +176,7 @@ private fun TransactionRowView(row: TransactionRow, onClick: () -> Unit) {
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     text = row.nativeAmount,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.tabular(),
                     color = when {
                         row.nativeSigned > 0 ->
                             Color(ContextCompat.getColor(context, R.color.trend_positive))
@@ -198,7 +187,7 @@ private fun TransactionRowView(row: TransactionRow, onClick: () -> Unit) {
                 )
                 Text(
                     text = row.assetAmount,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.tabular(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

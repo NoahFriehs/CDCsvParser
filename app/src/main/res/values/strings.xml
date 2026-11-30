@@ -114,7 +114,6 @@
     <string name="delete_account">Delete Account</string>
     <string name="password_forgotten">Forgot password?</string>
     <string name="error_noEmail">Please enter your email address</string>
-    <string name="transaction_type">Type</string>
     <string name="amount">Amount:</string>
     <string name="to_amount">to Amount:</string>
     <string name="transaction_hash">Transaction Hash:</string>
@@ -154,7 +153,6 @@
     <string name="sort_asc">Ascending</string>
     <string name="sort_desc">Descending</string>
     <string name="transaction_s">transaction(s)</string>
-    <string name="eg">~</string>
     <string name="store_data_local_needed_for_faststart">Store data locally (needed for fast start)</string>
     <string name="enable_faststart">Enable fast start</string>
     <string name="user_deleted">Account has been deleted</string>

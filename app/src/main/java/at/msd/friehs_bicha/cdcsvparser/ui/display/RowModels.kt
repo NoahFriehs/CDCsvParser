@@ -88,6 +88,14 @@ fun transactionRow(transaction: Transaction): TransactionRow {
 /** Wallet result trend, mapped to a color by the view (not the model). */
 enum class ProfitTrend { POSITIVE, NEUTRAL, NEGATIVE }
 
+/**
+ * The list avatar text for an asset symbol: its letters and digits,
+ * upper-cased, at most three ("BTC", "USDC" -> "USD"); "?" when nothing
+ * is left.
+ */
+fun avatarLabel(symbol: String): String =
+    symbol.filter { it.isLetterOrDigit() }.uppercase().take(3).ifEmpty { "?" }
+
 /** One pre-formatted row for the wallet list, plus raw values for sorting. */
 data class WalletRow(
     val walletId: Int,

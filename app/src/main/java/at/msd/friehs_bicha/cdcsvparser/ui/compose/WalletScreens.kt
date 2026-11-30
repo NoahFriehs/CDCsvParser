@@ -2,8 +2,8 @@ package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,11 +13,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -35,9 +34,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ProfitTrend
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow
@@ -49,7 +49,6 @@ import com.github.mikephil.charting.data.PieDataSet
 import com.github.mikephil.charting.data.PieEntry
 import com.github.mikephil.charting.formatter.PercentFormatter
 import com.github.mikephil.charting.formatter.ValueFormatter
-import androidx.core.content.ContextCompat
 import kotlin.math.roundToInt
 
 /**
@@ -234,54 +233,63 @@ private fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
             .padding(vertical = 6.dp)
             .semantics(mergeDescendants = true) { contentDescription = rowA11y },
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // Stable per-currency hue so a dot keeps its color across re-sorts.
-            val hue = (Math.abs(row.name.hashCode().toLong()).toDouble() / Int.MAX_VALUE) * 360.0
-            Box(
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Stable per-currency hue so an avatar keeps its color across
+            // re-sorts. Short symbols have small, close hash codes: stepping
+            // by the golden angle spreads neighbours around the wheel.
+            val hue = (Math.floorMod(row.currencyType.hashCode(), 997) * 137.508f) % 360f
+            AssetAvatar(
+                symbol = row.currencyType,
+                tint = Color.hsv(hue, 0.55f, if (isSystemInDarkTheme()) 0.85f else 0.55f),
+            )
+            Column(
                 modifier = Modifier
-                    .size(10.dp)
-                    .background(Color.hsv(hue.toFloat(), 0.35f, 0.55f), CircleShape),
-            )
-            Text(
-                text = displayName,
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(start = 8.dp),
-            )
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(row.amountText, style = MaterialTheme.typography.bodyMedium)
-            Text(stringResource(R.string.eg), style = MaterialTheme.typography.bodyMedium)
-            Text(row.assetValueText, style = MaterialTheme.typography.bodyMedium)
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (row.percentText != null) {
+                    .weight(1f)
+                    .padding(horizontal = 12.dp),
+            ) {
                 Text(
-                    text = row.percentText,
-                    color = when (row.trend) {
-                        ProfitTrend.POSITIVE ->
-                            Color(ContextCompat.getColor(context, R.color.trend_positive))
-                        ProfitTrend.NEUTRAL -> MaterialTheme.colorScheme.onSurface
-                        ProfitTrend.NEGATIVE ->
-                            Color(ContextCompat.getColor(context, R.color.trend_negative))
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = displayName,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = row.transactionCount.toString() + " " + stringResource(R.string.transaction_s),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Text(
-                text = row.transactionCount.toString() + " " + stringResource(R.string.transaction_s),
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = row.assetValueText,
+                    style = MaterialTheme.typography.titleMedium.tabular(),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = row.amountText,
+                        style = MaterialTheme.typography.bodySmall.tabular(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (row.percentText != null) {
+                        Text(
+                            text = row.percentText,
+                            color = when (row.trend) {
+                                ProfitTrend.POSITIVE ->
+                                    Color(ContextCompat.getColor(context, R.color.trend_positive))
+                                ProfitTrend.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
+                                ProfitTrend.NEGATIVE ->
+                                    Color(ContextCompat.getColor(context, R.color.trend_negative))
+                            },
+                            style = MaterialTheme.typography.bodySmall.tabular(),
+                        )
+                    }
+                }
+            }
         }
         // Incomplete history: the negative balance comes from a partial
         // export (missing early rows), not from a loss - the footnote says
@@ -291,12 +299,12 @@ private fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
                 text = stringResource(R.string.wallet_incomplete_history),
                 style = MaterialTheme.typography.bodySmall,
                 color = Color(ContextCompat.getColor(context, R.color.trend_negative)),
-                modifier = Modifier.padding(top = 2.dp),
+                modifier = Modifier.padding(start = 64.dp, end = 12.dp, top = 2.dp),
             )
         }
         HorizontalDivider(
             color = MaterialTheme.colorScheme.outlineVariant,
-            modifier = Modifier.padding(top = 10.dp),
+            modifier = Modifier.padding(start = 64.dp, top = 10.dp),
         )
     }
 }

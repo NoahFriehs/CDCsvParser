@@ -7,6 +7,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.ProfitTrend
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionIcon
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletSortKey
+import at.msd.friehs_bicha.cdcsvparser.ui.display.avatarLabel
 import at.msd.friehs_bicha.cdcsvparser.ui.display.donutSlices
 import at.msd.friehs_bicha.cdcsvparser.ui.display.sortWalletRows
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionIcon
@@ -194,5 +195,16 @@ class RowModelsTest {
             desc.map { it.transactionCount })
         val asc = sortWalletRows(listOf(a, b, c), WalletSortKey.TRANSACTIONS, true)
         assertEquals(listOf(1, 3, 7), asc.map { it.transactionCount })
+    }
+
+    @Test
+    fun avatarLabelIsAtMostThreeUpperCaseSymbolCharacters() {
+        assertEquals("BTC", avatarLabel("BTC"))
+        assertEquals("USD", avatarLabel("USDC"))
+        assertEquals("ETH", avatarLabel("eth"))
+        assertEquals("EUR", avatarLabel("EUR -> EUR"))
+        assertEquals("1IN", avatarLabel("1INCH"))
+        assertEquals("?", avatarLabel(""))
+        assertEquals("?", avatarLabel(" -> "))
     }
 }

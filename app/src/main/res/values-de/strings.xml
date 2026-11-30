@@ -112,7 +112,6 @@
     <string name="delete_account">Konto löschen</string>
     <string name="password_forgotten">Passwort vergessen?</string>
     <string name="error_noEmail">Bitte geben Sie Ihre E-Mail-Adresse ein</string>
-    <string name="transaction_type">Typ</string>
     <string name="amount">Menge:</string>
     <string name="to_amount">zu Menge:</string>
     <string name="transaction_hash">Transaktions-Hash:</string>
@@ -146,7 +145,6 @@
     <string name="sort_asc">Aufsteigend</string>
     <string name="sort_desc">Absteigend</string>
     <string name="transaction_s">Transaktion(en)</string>
-    <string name="eg">~</string>
     <string name="user_needs_to_autheticate">Der Benutzer muss sich neu authentifizieren.</string>
     <string name="store_data_local_needed_for_faststart">Daten lokal speichern (erforderlich für FastStart)</string>
     <string name="enable_faststart">FastStart einschalten</string>
