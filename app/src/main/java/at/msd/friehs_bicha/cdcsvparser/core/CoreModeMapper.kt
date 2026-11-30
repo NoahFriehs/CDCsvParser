@@ -23,4 +23,14 @@ object CoreModeMapper {
         AppType.Default -> null
         AppType.Custom -> null
     }
+
+    /** The inverse for a detected core mode; null = undecided or not an import type. */
+    fun fromCoreMode(mode: Int): AppType? = when (mode) {
+        0 -> AppType.CdCsvParser
+        1 -> AppType.CroCard
+        4 -> AppType.Kraken
+        5 -> AppType.BlockPit
+        6 -> AppType.CurveCard
+        else -> null
+    }
 }

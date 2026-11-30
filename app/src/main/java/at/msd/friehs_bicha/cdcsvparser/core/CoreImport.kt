@@ -12,7 +12,6 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.logFilePath
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.savePath
 import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
-import at.msd.friehs_bicha.cdcsvparser.app.AppTypeIdentifier
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
@@ -160,31 +159,18 @@ internal fun CoreService.handleImport(lines: ArrayList<String>?, fileName: Strin
 }
 
 /**
- * Resolves the AppType a file's content asks for: a distinctive header
- * decides, independent of the (possibly stale) app type selected in the
- * settings. For the shared CDC/Card header the first data line decides
- * (card rows carry kind 0), so a stale or mismatched selection can no
- * longer turn a card file into an all-line-failed crypto parse (or
- * vice versa). Unknown headers: the settings decide.
+ * Resolves the AppType a file's content asks for: the core reads the header
+ * (and, for the header Crypto.com shares between its crypto and card
+ * exports, the first data row), independent of the possibly stale type
+ * selected in the settings. Undecided content: the settings decide.
  */
 internal fun CoreService.detectAppType(data: List<String>, appTypeFromSettings: AppType): AppType {
-    val firstLine = data.firstOrNull()
-    val headerType = AppTypeIdentifier.getAppType(firstLine)
-    return when {
-        headerType != null -> headerType
-        // Shared CDC/Card header: the content decides. Card transactions
-        // carry the plain kind 0, crypto rows a known kind label - a
-        // content-based pick works for any selection (stale ones
-        // included) and for card-family types the core cannot parse
-        // (CurveCard).
-        AppTypeIdentifier.isCdCardFamily(firstLine) ->
-            if (AppTypeIdentifier.looksLikeCardData(
-                    data.drop(1).firstOrNull { it.isNotBlank() }
-                )
-            ) AppType.CroCard else AppType.CdCsvParser
-
-        else -> appTypeFromSettings
-    }
+    if (!isCoreInitialized) return appTypeFromSettings
+    val head = listOfNotNull(
+        data.firstOrNull(),
+        data.asSequence().drop(1).firstOrNull { it.isNotBlank() },
+    )
+    return CoreModeMapper.fromCoreMode(detectMode(head.toTypedArray())) ?: appTypeFromSettings
 }
 
 /**

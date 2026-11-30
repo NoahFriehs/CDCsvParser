@@ -117,6 +117,8 @@ class CoreService private constructor() {
     }
 
     external fun init(logFilePath: String, savePath: String): Boolean
+    /** The core parse mode [lines] (header + first data row) ask for; -1 = undecided. */
+    external fun detectMode(lines: Array<String>): Int
     external fun getFailedLines(): Int
     external fun wasLastParseBudgetCut(): Boolean
     external fun getLastParseUnprocessedRows(): Int

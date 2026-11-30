@@ -25,6 +25,19 @@ class CoreModeMapperTest {
         assertNull(CoreModeMapper.toCoreMode(AppType.Default))
         assertNull(CoreModeMapper.toCoreMode(AppType.Custom))
     }
+
+    @Test
+    fun detectedModesRoundTripToTheirTypes() {
+        for (type in listOf(AppType.CdCsvParser, AppType.CroCard, AppType.Kraken, AppType.BlockPit, AppType.CurveCard)) {
+            assertEquals(type, CoreModeMapper.fromCoreMode(CoreModeMapper.toCoreMode(type)!!))
+        }
+    }
+
+    @Test
+    fun undecidedAndNonImportModesFallBackToTheSettings() {
+        // -1 = the core's "undecided"; 2/3 = Default/Custom are no parse modes.
+        for (mode in listOf(-1, 2, 3, 7)) assertNull(CoreModeMapper.fromCoreMode(mode))
+    }
 }
 
 class AppTypeTest {
