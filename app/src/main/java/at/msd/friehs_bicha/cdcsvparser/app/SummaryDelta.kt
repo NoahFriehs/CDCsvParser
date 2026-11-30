@@ -261,7 +261,9 @@ data class SummaryDelta(
          * The point's EUR value: sum over the held balances at [day] with
          * the day's price (a symbol without a price contributes 0 - the
          * chart's "contributes 0" rule; [fullyPriced] is the guard that
-         * keeps a partial value from ever reaching the chip).
+         * keeps a partial value from ever reaching the chip). A negative
+         * EUR buffer counts as 0, like the core's tracked figure: it is
+         * money from outside the export, not a debt.
          */
         private fun valueAt(
             balances: Map<String, Double>,
@@ -272,7 +274,7 @@ data class SummaryDelta(
         ): Double {
             var value = 0.0
             for ((cur, balance) in balances) {
-                if (balance == 0.0) continue
+                if (balance == 0.0 || (cur == "EUR" && balance < 0.0)) continue
                 priceAt(cur, day, isPinDay, series, livePrices)?.let { value += balance * it }
             }
             return value

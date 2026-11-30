@@ -275,6 +275,27 @@ class SummaryDeltaTest {
     }
 
     @Test
+    fun negativeEurBufferCountsAsZero() {
+        // EUR spent but never deposited: the -600 buffer is not a debt, so
+        // the base is the BTC alone. V(11-21) = 0.6 * 1000 = 600;
+        // V(11-22, live 1100) = 0.6 * 1100 = 660.
+        val d = SummaryDelta.deltaChipSnapshot(
+            walletSeries = listOf(
+                "EUR;2026-11-20;-600.0;0.0",
+                "BTC;2026-11-20;0.6;0.0",
+            ),
+            history = btcHistory,
+            livePrices = mapOf("BTC" to 1100.0),
+            today = today,
+            basis = DeltaBasis.DAY,
+            sheetLines = listOf("NW;660.0;0.0;0.0;660.0;0;0"),
+        )
+        assertNotNull(d)
+        assertEquals(60.0, d!!.deltaEur!!, 1e-9)
+        assertEquals(10.0, d.deltaPercent!!, 1e-9)
+    }
+
+    @Test
     fun quietDayCarriesTheRunningBalanceForward() {
         // No point on 11-21 (quiet day): the 11-20 balance stands at
         // the 11-21 close for the previous point.
