@@ -160,6 +160,13 @@ class SettingsViewModel : ViewModel() {
         readPreferences()
     }
 
+    /**
+     * True when the core has something to export. Checked before the
+     * document picker opens: the picker creates the file on confirm, so a
+     * later "nothing to export" would leave an empty file behind.
+     */
+    suspend fun exportReady(): Boolean = withContext(Dispatchers.IO) { CoreService.csvExport() } != null
+
     /** Writes the core's CSV export; the result string resource for the snackbar. */
     suspend fun exportTo(uri: Uri): Int {
         val csv = withContext(Dispatchers.IO) { CoreService.csvExport() } ?: return R.string.export_not_ready
@@ -336,7 +343,15 @@ fun SettingsDestination(
         logLines = viewModel.logLines,
         onCopyLog = { if (viewModel.copyLog()) snack(R.string.log_copied) },
         onClearLog = { confirm = SettingsConfirm.CLEAR_LOG },
-        onExportData = { exportDocument.launch(ExportFileNaming.suggestedName(LocalDateTime.now())) },
+        onExportData = {
+            scope.launch {
+                if (viewModel.exportReady()) {
+                    exportDocument.launch(ExportFileNaming.suggestedName(LocalDateTime.now()))
+                } else {
+                    snack(R.string.export_not_ready)
+                }
+            }
+        },
         onAbout = onAbout,
         onLogin = onLogin,
         onLogout = { confirm = SettingsConfirm.LOGOUT },
