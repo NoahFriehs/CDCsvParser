@@ -75,6 +75,7 @@ object PreferenceHelper {
     // The Main summary delta chip: which previous point the headline is
     // compared against (true = 30 days ago, default false = 24 hours).
     const val DELTA_BASIS_30D = "delta_basis_30d"
+    const val ALLOCATION_EXPANDED = "allocation_expanded"
 
     private const val LOAD_TIMEOUT_MS = 500L
     private const val DATASTORE_FILE = "settings.preferences_pb"
@@ -346,6 +347,18 @@ object PreferenceHelper {
     fun getDeltaBasis30d(context: Context): Boolean {
         awaitLoaded()
         return cachedBoolean(DELTA_BASIS_30D) ?: false
+    }
+
+    /** The wallet tab's allocation donut is unfolded (default: folded). */
+    fun setAllocationExpanded(context: Context, expanded: Boolean) {
+        awaitLoaded()
+        put(ALLOCATION_EXPANDED, expanded)
+        persist(ALLOCATION_EXPANDED, expanded)
+    }
+
+    fun getAllocationExpanded(context: Context): Boolean {
+        awaitLoaded()
+        return cachedBoolean(ALLOCATION_EXPANDED) ?: false
     }
 
     /**

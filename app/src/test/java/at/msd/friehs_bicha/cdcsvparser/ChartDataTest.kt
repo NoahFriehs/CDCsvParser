@@ -708,6 +708,20 @@ class ChartDataTest {
     }
 
     @Test
+    fun theUiOrdersRunFinestFirstAndValueFirst() {
+        assertEquals(
+            listOf(
+                TimeFrame.MINUTES_15, TimeFrame.HOURS_6, TimeFrame.DAY, TimeFrame.WEEK,
+                TimeFrame.MONTH, TimeFrame.QUARTER, TimeFrame.YEAR,
+            ),
+            TimeFrame.menuOrder,
+        )
+        assertEquals(TimeFrame.entries.toSet(), TimeFrame.menuOrder.toSet())
+        assertEquals(ChartSeries.VALUE, ChartSeries.chipOrder.first())
+        assertEquals(ChartSeries.entries.toSet(), ChartSeries.chipOrder.toSet())
+    }
+
+    @Test
     fun intradayWindowWidensToTheCachedDepth() {
         val now = 1_700_000_401L
         val frame = TimeFrame.MINUTES_15.intradayFrame!! // 7 d

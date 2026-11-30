@@ -156,9 +156,16 @@ object NetWorthSankey {
      * Places the nodes in four columns of [width] × [height] px: every
      * column shares one value→px scale (so a band is as thick at both ends),
      * nodes stack top-down with [gap] px between them; holdings start at
-     * the top of their class node.
+     * the top of their class node, [holdingGap] px apart.
      */
-    fun layout(model: SankeyModel, width: Float, height: Float, nodeWidth: Float, gap: Float): SankeyLayout {
+    fun layout(
+        model: SankeyModel,
+        width: Float,
+        height: Float,
+        nodeWidth: Float,
+        gap: Float,
+        holdingGap: Float = 2f,
+    ): SankeyLayout {
         val byColumn = model.nodes.groupBy { it.column }
         val scale = (0..3).mapNotNull { col ->
             val nodes = byColumn[col].orEmpty()
@@ -175,16 +182,23 @@ object NetWorthSankey {
                 y += h + gap
             }
         }
-        // Holdings sit next to their class, with a hairline between them.
-        val holdingGap = 2f
+        // Holdings sit next to their class, [holdingGap] apart, shrunk so
+        // the group (gaps included) spans exactly the class node.
+        val holdingLinks = model.links.filter { link -> model.nodes.first { it.id == link.from }.column == 0 }
+        val groupShrink = holdingLinks.groupBy { it.to }.mapValues { (classId, links) ->
+            val classRect = rects[classId] ?: return@mapValues 1f
+            val classH = classRect.bottom - classRect.top
+            val sum = links.sumOf { it.value * scale }.toFloat()
+            if (sum <= 0f) 1f else ((classH - holdingGap * (links.size - 1)).coerceAtLeast(0f) / sum).coerceAtMost(1f)
+        }
         val nextY = HashMap<String, Float>()
-        for (link in model.links) {
-            val from = model.nodes.first { it.id == link.from }
-            if (from.column != 0) continue
+        val holdingThickness = HashMap<String, Float>()
+        for (link in holdingLinks) {
             val classRect = rects[link.to] ?: continue
             val y = nextY[link.to] ?: classRect.top
-            val h = (from.value * scale).toFloat()
-            rects[from.id] = SankeyRect(0f, y, nodeWidth, y + h)
+            val h = (link.value * scale).toFloat() * (groupShrink[link.to] ?: 1f)
+            rects[link.from] = SankeyRect(0f, y, nodeWidth, y + h)
+            holdingThickness[link.from] = h
             nextY[link.to] = y + h + holdingGap
         }
         val outOffset = HashMap<String, Float>()
@@ -192,7 +206,7 @@ object NetWorthSankey {
         val bands = model.links.mapNotNull { link ->
             val a = rects[link.from] ?: return@mapNotNull null
             val b = rects[link.to] ?: return@mapNotNull null
-            val t = (link.value * scale).toFloat()
+            val t = holdingThickness[link.from] ?: (link.value * scale).toFloat()
             val y0 = a.top + (outOffset[link.from] ?: 0f) + t / 2f
             val y1 = b.top + (inOffset[link.to] ?: 0f) + t / 2f
             outOffset[link.from] = (outOffset[link.from] ?: 0f) + t

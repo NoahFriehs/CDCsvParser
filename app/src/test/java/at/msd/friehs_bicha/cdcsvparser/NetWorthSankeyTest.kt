@@ -92,6 +92,15 @@ class NetWorthSankeyTest {
     }
 
     @Test
+    fun holdingsWithGapsStayInsideTheirClass() {
+        val m = build(tracked = 100.0, crypto = mapOf("BTC" to 90.0, "ETH" to 10.0))!!
+        val layout = NetWorthSankey.layout(m, 300f, 200f, 10f, gap = 12f, holdingGap = 8f)
+        val cls = layout.rects.getValue("class:CRYPTO")
+        val last = layout.rects.values.filter { it.left == 0f }.maxOf { it.bottom }
+        assertTrue("holdings overflow the class: $last > ${cls.bottom}", last <= cls.bottom + 0.01f)
+    }
+
+    @Test
     fun bandHitTestFollowsTheCurve() {
         val m = build(stocks = listOf("VWCE" to 100.0))!!
         val layout = NetWorthSankey.layout(m, 300f, 100f, 10f, 8f)

@@ -281,6 +281,8 @@
     <string name="networth_returns_title">Returns</string>
     <string name="networth_returns_twr">Time-weighted return (TWR)</string>
     <string name="networth_returns_irr">Money-weighted return (IRR)</string>
+    <string name="networth_returns_twr_explain">How well your investments performed, independent of when and how much you paid in or took out. Each period\'s gain is chained together, so a large deposit right before a drop does not distort it. Use it to compare with an index or a fund.</string>
+    <string name="networth_returns_irr_explain">The return your actual money earned, taking the timing and size of every deposit and withdrawal into account: the yearly interest rate a savings account would have needed to end at the same value. Buying more just before a rise lifts it; buying just before a fall lowers it.</string>
     <string name="networth_returns_annualized">p.a.</string>
     <string name="networth_returns_since">since %1$s (%2$d days)</string>
     <string name="networth_returns_no_valuation">(%1$d days without valuation)</string>

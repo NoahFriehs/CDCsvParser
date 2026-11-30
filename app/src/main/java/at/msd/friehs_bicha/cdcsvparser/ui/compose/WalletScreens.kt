@@ -13,6 +13,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.Icons
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -327,7 +334,8 @@ fun WalletViewScreen(
 ) {
     var search by remember { mutableStateOf("") }
     var sortKeyExpanded by remember { mutableStateOf(false) }
-    var sortDirExpanded by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    var allocationOpen by remember { mutableStateOf(PreferenceHelper.getAllocationExpanded(context)) }
 
     val sortValues = listOf(
         stringResource(R.string.sort_amount),
@@ -351,27 +359,22 @@ fun WalletViewScreen(
             // allocation donut) springs in with the spatial reveal; the
             // list below stays put (static under reduce motion).
             SpatialReveal {
-                TextField(
-                    value = search,
-                    onValueChange = { search = it; onSearchChanged(it) },
-                    placeholder = { Text(stringResource(R.string.filter_coin_list)) },
-                    singleLine = true,
+                // Filter, sort key and direction share one row, so the list
+                // starts high on the screen.
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 8.dp),
-                )
-
-                Text(
-                    text = stringResource(R.string.sort_by),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    TextField(
+                        value = search,
+                        onValueChange = { search = it; onSearchChanged(it) },
+                        placeholder = { Text(stringResource(R.string.filter_coin_list)) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1.3f),
+                    )
                     ExposedDropdownMenuBox(
                         expanded = sortKeyExpanded,
                         onExpandedChange = { sortKeyExpanded = it },
@@ -381,6 +384,8 @@ fun WalletViewScreen(
                             value = sortValues[sortKey],
                             onValueChange = {},
                             readOnly = true,
+                            singleLine = true,
+                            label = { Text(stringResource(R.string.sort_by)) },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(sortKeyExpanded) },
                             modifier = Modifier
                                 .menuAnchor()
@@ -401,46 +406,40 @@ fun WalletViewScreen(
                             }
                         }
                     }
-                    ExposedDropdownMenuBox(
-                        expanded = sortDirExpanded,
-                        onExpandedChange = { sortDirExpanded = it },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        TextField(
-                            value = directions[sortDirection],
-                            onValueChange = {},
-                            readOnly = true,
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(sortDirExpanded) },
-                            modifier = Modifier
-                                .menuAnchor()
-                                .fillMaxWidth(),
+                    // 0 = descending, 1 = ascending (the view model's index).
+                    IconButton(onClick = { onSortDirectionSelected(1 - sortDirection) }) {
+                        Icon(
+                            if (sortDirection == 0) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
+                            contentDescription = directions[sortDirection],
                         )
-                        ExposedDropdownMenu(
-                            expanded = sortDirExpanded,
-                            onDismissRequest = { sortDirExpanded = false },
-                        ) {
-                            directions.forEachIndexed { index, label ->
-                                DropdownMenuItem(
-                                    text = { Text(label) },
-                                    onClick = {
-                                        if (index != sortDirection) onSortDirectionSelected(index)
-                                        sortDirExpanded = false
-                                    },
-                                )
-                            }
-                        }
                     }
                 }
 
-                Text(
-                    text = stringResource(R.string.allocation_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(top = 16.dp),
-                )
-                AllocationDonut(
-                    rows = allRows,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
+                // The donut folds away (remembered): the list is the point here.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp)
+                        .clickable {
+                            allocationOpen = !allocationOpen
+                            PreferenceHelper.setAllocationExpanded(context, allocationOpen)
+                        }
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        if (allocationOpen) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                    )
+                    Text(
+                        text = stringResource(R.string.allocation_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
+                }
+                if (allocationOpen) {
+                    AllocationDonut(rows = allRows)
+                }
             }
 
             WalletList(

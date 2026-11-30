@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -62,6 +63,10 @@ fun NetWorthSankeyChart(model: SankeyModel, modifier: Modifier = Modifier) {
     fun rightSide(id: String) = nodeById[id]?.let { it.column == 3 || it.kind == SankeyKind.SHORTFALL } == true
     // Room on the right for the last column's labels.
     val labelRoom = 96.dp
+    val nodeGap = 12.dp
+    val holdingGap = 4.dp
+    // A dark surface swallows thin tints: the bands need more body there.
+    val bandAlpha = if (isSystemInDarkTheme()) 0.55f else 0.3f
     val description = stringResource(
         R.string.networth_sankey_desc,
         model.nodes.filter { it.column == 1 || it.column == 3 }
@@ -72,12 +77,13 @@ fun NetWorthSankeyChart(model: SankeyModel, modifier: Modifier = Modifier) {
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(260.dp)
+                .height(300.dp)
                 .semantics { contentDescription = description }
                 .pointerInput(model) {
                     detectTapGestures { tap ->
                         val layout = NetWorthSankey.layout(
-                            model, size.width - labelRoom.toPx(), size.height.toFloat(), 10.dp.toPx(), 8.dp.toPx(),
+                            model, size.width - labelRoom.toPx(), size.height.toFloat(), 10.dp.toPx(),
+                            nodeGap.toPx(), holdingGap.toPx(),
                         )
                         val node = layout.rects.entries.firstOrNull { (_, r) ->
                             tap.x in r.left - 8f..r.right + 8f && tap.y in r.top..r.bottom
@@ -96,7 +102,9 @@ fun NetWorthSankeyChart(model: SankeyModel, modifier: Modifier = Modifier) {
                 },
         ) {
             val nodeWidth = 10.dp.toPx()
-            val layout = NetWorthSankey.layout(model, size.width - labelRoom.toPx(), size.height, nodeWidth, 8.dp.toPx())
+            val layout = NetWorthSankey.layout(
+                model, size.width - labelRoom.toPx(), size.height, nodeWidth, nodeGap.toPx(), holdingGap.toPx(),
+            )
             for (band in layout.bands) {
                 val tint = when (kindOf[band.link.to]) {
                     SankeyKind.LIABILITY -> colors.error
@@ -112,7 +120,7 @@ fun NetWorthSankeyChart(model: SankeyModel, modifier: Modifier = Modifier) {
                     cubicTo(mid, band.y1 + half, mid, band.y0 + half, band.x0, band.y0 + half)
                     close()
                 }
-                drawPath(path, tint.copy(alpha = 0.3f))
+                drawPath(path, tint.copy(alpha = bandAlpha))
             }
             val step = (size.width - labelRoom.toPx() - nodeWidth) / 3f
             // A label is skipped only where it would overlap the one above it.

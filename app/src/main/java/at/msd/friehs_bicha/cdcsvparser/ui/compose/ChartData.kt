@@ -31,13 +31,21 @@ enum class ChartSeries(
         val fromRaw: (String) -> ChartSeries? = { key ->
             entries.firstOrNull { it.rawKey == key }
         }
+
+        /** Chip order: the portfolio value first (the default selection). */
+        val chipOrder: List<ChartSeries> = listOf(VALUE, SPENT, PL, BONUS)
     }
 }
 
-/** User-selectable time frames for the overview charts. */
-// Order = chip order in the UI row (W/M/Q/J + T;
-// + 6 h / 15 m, the window-limited intraday frames).
-enum class TimeFrame { WEEK, MONTH, QUARTER, YEAR, DAY, HOURS_6, MINUTES_15 }
+/** User-selectable time frames for the overview charts (UI order: [TimeFrame.menuOrder]). */
+enum class TimeFrame {
+    WEEK, MONTH, QUARTER, YEAR, DAY, HOURS_6, MINUTES_15;
+
+    companion object {
+        /** The interval menu's order: finest to coarsest. */
+        val menuOrder: List<TimeFrame> = listOf(MINUTES_15, HOURS_6, DAY, WEEK, MONTH, QUARTER, YEAR)
+    }
+}
 
 /** An intraday frame's data window. */
 data class IntradayFrame(val windowSeconds: Int, val windowDays: Int)

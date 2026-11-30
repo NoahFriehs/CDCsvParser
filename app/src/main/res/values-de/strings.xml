@@ -275,6 +275,8 @@
     <string name="networth_returns_title">Renditen</string>
     <string name="networth_returns_twr">Zeitgewichtete Rendite (TWR)</string>
     <string name="networth_returns_irr">Geldgewichtete Rendite (IRR)</string>
+    <string name="networth_returns_twr_explain">Wie gut sich Ihre Anlagen entwickelt haben, unabhängig davon, wann und wie viel Sie ein- oder ausgezahlt haben. Die Ergebnisse der einzelnen Zeitabschnitte werden verkettet, sodass eine große Einzahlung kurz vor einem Kursrückgang das Ergebnis nicht verzerrt. Gut für den Vergleich mit einem Index oder Fonds.</string>
+    <string name="networth_returns_irr_explain">Die Rendite Ihres tatsächlich eingesetzten Geldes, unter Berücksichtigung von Zeitpunkt und Höhe jeder Ein- und Auszahlung: der Jahreszins, den ein Sparkonto gebraucht hätte, um beim gleichen Wert zu landen. Nachkaufen kurz vor einem Anstieg hebt sie, kurz vor einem Rückgang senkt sie.</string>
     <string name="networth_returns_annualized">p. a.</string>
     <string name="networth_returns_since">seit %1$s (%2$d Tage)</string>
     <string name="networth_returns_no_valuation">(%1$d Tage ohne Bewertung)</string>

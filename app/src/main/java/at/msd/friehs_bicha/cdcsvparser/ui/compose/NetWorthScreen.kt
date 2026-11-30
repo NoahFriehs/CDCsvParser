@@ -18,6 +18,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -318,8 +322,16 @@ private fun ReturnsBlock(returns: ReturnsMetrics, firstDay: LocalDate) {
                 .fillMaxWidth()
                 .padding(vertical = 8.dp),
         ) {
-            MetricRow(label = twrLabel, value = metricText(returns.twrAbsolute, returns.twrAnnualized))
-            MetricRow(label = irrLabel, value = metricText(returns.mwrAbsolute, returns.mwrAnnualized))
+            MetricRow(
+                label = twrLabel,
+                value = metricText(returns.twrAbsolute, returns.twrAnnualized),
+                explanation = stringResource(R.string.networth_returns_twr_explain),
+            )
+            MetricRow(
+                label = irrLabel,
+                value = metricText(returns.mwrAbsolute, returns.mwrAnnualized),
+                explanation = stringResource(R.string.networth_returns_irr_explain),
+            )
             // The honesty rule's display side: a marked metric (span < 30
             // days / no computable period / IRR without a root / a
             // valuation gap) gets the hint instead of a number - the core
@@ -347,20 +359,32 @@ private fun ReturnsBlock(returns: ReturnsMetrics, firstDay: LocalDate) {
 /** One metric line: label left, value right. A null value (a marked
  * metric) leaves the side empty - the hint above the caption explains. */
 @Composable
-private fun MetricRow(label: String, value: String?) {
-    Row(
+private fun MetricRow(label: String, value: String?, explanation: String) {
+    // Tap: what the metric means, under the row (tap again to hide).
+    var open by rememberSaveable { mutableStateOf(false) }
+    Column(
         modifier = Modifier
             .fillMaxWidth()
+            .clickable { open = !open }
             .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f),
-        )
-        if (value != null) {
-            Text(text = value, style = MaterialTheme.typography.bodyLarge)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f),
+            )
+            if (value != null) {
+                Text(text = value, style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+        if (open) {
+            Text(
+                text = explanation,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp),
+            )
         }
     }
 }

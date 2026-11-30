@@ -89,7 +89,7 @@ internal fun ChartPanel(
     LaunchedEffect(walletData) {
         if (activeScope == null && walletScope != null) onWalletScopeChanged(null)
     }
-    var selectedSeries by remember { mutableStateOf(ChartSeries.SPENT) }
+    var selectedSeries by remember { mutableStateOf(ChartSeries.VALUE) }
     // The Σ toggle (series row): the SPENT series as the running total
     // from the export's start, instead of the per-bucket flow. Local UI
     // state like the selection (resets on rotation); it only ever affects
@@ -446,7 +446,7 @@ internal fun ChartPanel(
                 },
                 label = stringResource(R.string.series_all),
             )
-            ChartSeries.entries.forEach { series ->
+            ChartSeries.chipOrder.forEach { series ->
                 PanelChip(
                     selected = if (seriesRowEnabled)
                         if (isAll) series in allVisible else selectedSeries == series
@@ -538,7 +538,7 @@ internal fun ChartPanel(
                     expanded = frameMenuOpen,
                     onDismissRequest = { frameMenuOpen = false },
                 ) {
-                    TimeFrame.entries.forEach { frame ->
+                    TimeFrame.menuOrder.forEach { frame ->
                         DropdownMenuItem(
                             text = { Text(stringResource(frame.labelRes)) },
                             onClick = {
