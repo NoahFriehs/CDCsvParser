@@ -1,5 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
@@ -88,12 +90,12 @@ object ImportDispatch {
     }
 
     /**
-     * Copies a SAF pick into private storage and imports it. A
-     * content-identical re-upload refreshes the existing entry instead of
-     * duplicating it (the run's dedup note).
+     * Copies a SAF pick into private storage (then [importStored] imports
+     * it). A content-identical re-upload refreshes the existing entry
+     * instead of duplicating it (the second value: the run's dedup note).
      */
     @SuppressLint("SimpleDateFormat")
-    fun importPicked(context: Context, uri: Uri) {
+    fun storePicked(context: Context, uri: Uri): Pair<File, Boolean> {
         val lines = FileUtil.getFileContentFromUri(context, uri)
         val incomingBytes = (lines.joinToString("\n") + "\n").toByteArray()
         val duplicate = HistoryFileUtil.findIdentical(historyFiles(context), incomingBytes)
@@ -115,8 +117,17 @@ object ImportDispatch {
             }
             File(context.filesDir, filename)
         }
-        dispatchImport(context, importFile, dedupNote = duplicate != null, cloudSync = true)
         refreshHistory(context)
+        return importFile to (duplicate != null)
+    }
+
+    /** True when the picked file's type must be asked (content and earlier picks undecided). Blocking: off the main thread. */
+    fun typeUndecided(file: File): Boolean = CoreService.fileTypeUndecided(file.name)
+
+    /** Imports a stored pick, with [type] when the user had to choose it. */
+    fun importStored(context: Context, file: File, dedupNote: Boolean, type: AppType? = null) {
+        if (type != null) PreferenceHelper.setFileType(context, file.name, type)
+        dispatchImport(context, file, dedupNote = dedupNote, cloudSync = true)
     }
 
     fun loadFromCloud() {
@@ -133,7 +144,7 @@ object ImportDispatch {
         FileLog.d(TAG, "Import dispatched: ${file.name} (${file.length()} bytes, mode $mode)")
         publish(dedupNote)
         Benchmarker.start()
-        core.importData(null, mode, file.name)
+        core.importFile(file.name, mode)
         if (cloudSync) saveToCloudIfSignedIn()
     }
 

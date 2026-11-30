@@ -103,7 +103,6 @@
     <string name="settings_tab_general">Allgemein</string>
     <string name="title_alerts">Alarme</string>
     <string name="settings_tab_data">Daten &amp; Konto</string>
-    <string name="use_strict_wallet_type">Strikten Wallet-Typ verwenden (nur für Karten)</string>
     <string name="wallet_incomplete_history">Negativ durch unvollständigen Export – die frühesten Transaktionen fehlen</string>
     <string name="email">E-Mail</string>
     <string name="password">Passwort</string>
@@ -172,7 +171,6 @@
     <string name="filter_all">Alle</string>
     <string name="allocation_title">Portfolio-Allokation</string>
     <string name="no_allocation_data">Noch keine Werte zum Darstellen</string>
-    <string name="app_type_label">App-Typ</string>
     <string name="log_section">Protokoll</string>
     <string name="log_help">Die eigenen Protokolle der App (Kotlin-App-Log + C++-Kern-Log): hier filtern, ansehen und kopieren — ohne adb.</string>
     <string name="log_file_app">App</string>
@@ -494,5 +492,12 @@
     <string name="benchmark_custom_title">Vergleichen mit</string>
     <string name="benchmark_custom_field">Krypto-Symbol oder Yahoo-Kürzel (z. B. SOL, VWCE.DE, ^GSPC)</string>
     <string name="benchmark_custom_invalid">Nur Buchstaben, Ziffern und . ^ = -, höchstens 16 Zeichen.</string>
-    <string name="wallet_returns_title">Rendite dieser Wallet</string>
+    <string name="import_type_title">Welcher Export ist das?</string>
+    <string name="import_type_help">Der Inhalt der Datei verrät ihren Typ nicht. Wählen Sie ihn einmal - die App merkt ihn sich für diese Datei.</string>
+    <string name="import_type_cdc">Crypto.com App (Krypto)</string>
+    <string name="import_type_cdc_card">Crypto.com Karte</string>
+    <string name="import_type_curve">Curve</string>
+    <string name="import_type_kraken">Kraken</string>
+    <string name="import_type_blockpit">BlockPit</string>
+    <string name="wallet_returns_line">TWR %1$s · IRR %2$s</string>
 </resources>

@@ -20,7 +20,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -28,7 +27,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.R
-import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.util.ExportFileNaming
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
@@ -62,8 +60,6 @@ class SettingsViewModel : ViewModel() {
 
     private val context: Context get() = App.instance
 
-    var appTypeIndex by mutableIntStateOf(0); private set
-    var useStrictType by mutableStateOf(false); private set
     var dataLocal by mutableStateOf(false); private set
     var fastStart by mutableStateOf(false); private set
     var deltaBasis30d by mutableStateOf(false); private set
@@ -90,8 +86,6 @@ class SettingsViewModel : ViewModel() {
     }
 
     fun readPreferences() {
-        appTypeIndex = PreferenceHelper.getSelectedType(context).ordinal
-        useStrictType = PreferenceHelper.getUseStrictType(context)
         dataLocal = PreferenceHelper.getIsDataLocal(context)
         fastStart = PreferenceHelper.getFastStartEnabled(context)
         deltaBasis30d = PreferenceHelper.getDeltaBasis30d(context)
@@ -107,11 +101,6 @@ class SettingsViewModel : ViewModel() {
         signedIn = FirebaseAuth.getInstance().currentUser != null
     }
 
-    fun changeAppType(index: Int) {
-        appTypeIndex = index
-        PreferenceHelper.setSelectedType(context, AppType.values()[index])
-    }
-    fun changeStrictType(value: Boolean) { useStrictType = value; PreferenceHelper.setUseStrictType(context, value) }
     fun changeDataLocal(value: Boolean) { dataLocal = value; PreferenceHelper.setIsDataLocal(context, value) }
     fun changeFastStart(value: Boolean) { fastStart = value; PreferenceHelper.setFastStartEnabled(context, value) }
     fun changeDeltaBasis30d(value: Boolean) { deltaBasis30d = value; PreferenceHelper.setDeltaBasis30d(context, value) }
@@ -303,12 +292,6 @@ fun SettingsDestination(
     }
 
     SettingsScreen(
-        appTypeOptions = stringArrayResource(R.array.appTypes).toList(),
-        appTypeSelected = viewModel.appTypeIndex,
-        onAppTypeSelected = viewModel::changeAppType,
-        useStrictType = viewModel.useStrictType,
-        strictTypeEnabled = viewModel.appTypeIndex != AppType.CroCard.ordinal,
-        onUseStrictTypeChange = viewModel::changeStrictType,
         dataLocal = viewModel.dataLocal,
         onDataLocalChange = viewModel::changeDataLocal,
         fastStart = viewModel.fastStart,

@@ -1,12 +1,3 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string-array name="appTypes">
-        <item>CdCsvParser</item>
-        <item>CroCard</item>
-        <item>CurveCard</item>
-        <item>Default</item>
-        <item>Custom</item>
-        <item>Kraken</item>
-        <item>BlockPit</item>
-    </string-array>
 </resources>

@@ -175,7 +175,7 @@ internal abstract class PersistenceRestartSupport(private val wipesAtStart: Bool
     protected fun openSettings() {
         tap(waitText(str(R.string.tab_more)))
         tap(waitText(str(R.string.settings)))
-        waitText(str(R.string.app_type_label))
+        waitText(str(R.string.store_data_local_needed_for_faststart))
     }
 
     /**

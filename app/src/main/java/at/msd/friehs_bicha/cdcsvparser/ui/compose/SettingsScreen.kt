@@ -13,10 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -59,12 +56,6 @@ import at.msd.friehs_bicha.cdcsvparser.R
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
-    appTypeOptions: List<String>,
-    appTypeSelected: Int,
-    onAppTypeSelected: (Int) -> Unit,
-    useStrictType: Boolean,
-    strictTypeEnabled: Boolean,
-    onUseStrictTypeChange: (Boolean) -> Unit,
     dataLocal: Boolean,
     onDataLocalChange: (Boolean) -> Unit,
     fastStart: Boolean,
@@ -105,7 +96,6 @@ fun SettingsScreen(
     onDeleteAccount: () -> Unit,
     snackbarHostState: SnackbarHostState,
 ) {
-    var appTypeExpanded by remember { mutableStateOf(false) }
     var showDeleteCachesDialog by remember { mutableStateOf(false) }
     var showDeleteAllDataDialog by remember { mutableStateOf(false) }
 
@@ -145,44 +135,6 @@ fun SettingsScreen(
             ) {
                 when (selectedTab) {
                     0 -> {
-                    ExposedDropdownMenuBox(
-                        expanded = appTypeExpanded,
-                        onExpandedChange = { appTypeExpanded = it },
-                    ) {
-                        TextField(
-                            value = appTypeOptions.getOrElse(appTypeSelected) { "" },
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text(stringResource(R.string.app_type_label)) },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(appTypeExpanded) },
-                            modifier = Modifier
-                                .menuAnchor()
-                                .fillMaxWidth(),
-                        )
-                        ExposedDropdownMenu(
-                            expanded = appTypeExpanded,
-                            onDismissRequest = { appTypeExpanded = false },
-                        ) {
-                            appTypeOptions.forEachIndexed { index, label ->
-                                DropdownMenuItem(
-                                    text = { Text(label) },
-                                    onClick = {
-                                        onAppTypeSelected(index)
-                                        appTypeExpanded = false
-                                    },
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.height(24.dp))
-
-                    SwitchRow(
-                        label = stringResource(R.string.use_strict_wallet_type),
-                        checked = useStrictType,
-                        enabled = strictTypeEnabled,
-                        onCheckedChange = onUseStrictTypeChange,
-                    )
                     SwitchRow(
                         label = stringResource(R.string.store_data_local_needed_for_faststart),
                         checked = dataLocal,

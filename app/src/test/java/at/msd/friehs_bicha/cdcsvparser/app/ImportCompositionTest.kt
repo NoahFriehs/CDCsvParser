@@ -1,0 +1,37 @@
+package at.msd.friehs_bicha.cdcsvparser.app
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class ImportCompositionTest {
+
+    private val types = mapOf(
+        "blockpit.csv" to AppType.BlockPit,
+        "kraken.csv" to AppType.Kraken,
+        "curve.csv" to AppType.CurveCard,
+        "card.csv" to AppType.CroCard,
+        "cdc.csv" to AppType.CdCsvParser,
+    )
+    private fun compose(model: List<String>, file: String) =
+        ImportComposition.compose(model, file) { types[it]?.let { t -> ImportComposition.partOf(t) } }
+
+    @Test
+    fun aCardFileJoinsTheCryptoPart() {
+        assertEquals(listOf("blockpit.csv", "curve.csv"), compose(listOf("blockpit.csv"), "curve.csv"))
+        assertEquals(listOf("curve.csv", "blockpit.csv"), compose(listOf("curve.csv"), "blockpit.csv"))
+    }
+
+    @Test
+    fun aFileReplacesItsOwnPart() {
+        // A new crypto export replaces BOTH old crypto files, the card part stays.
+        assertEquals(listOf("curve.csv", "cdc.csv"), compose(listOf("blockpit.csv", "kraken.csv", "curve.csv"), "cdc.csv"))
+        assertEquals(listOf("blockpit.csv", "card.csv"), compose(listOf("blockpit.csv", "curve.csv"), "card.csv"))
+    }
+
+    @Test
+    fun reopeningAModelFileOrAnUnknownFile() {
+        assertEquals(listOf("curve.csv", "blockpit.csv"), compose(listOf("blockpit.csv", "curve.csv"), "blockpit.csv"))
+        assertEquals(listOf("mystery.csv"), compose(listOf("blockpit.csv"), "mystery.csv"))
+        assertEquals(listOf("blockpit.csv"), compose(listOf("mystery.csv"), "blockpit.csv"))
+    }
+}

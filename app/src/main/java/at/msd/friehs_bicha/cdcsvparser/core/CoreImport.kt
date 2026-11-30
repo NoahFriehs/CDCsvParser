@@ -12,6 +12,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.logFilePath
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.savePath
 import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
+import at.msd.friehs_bicha.cdcsvparser.app.ImportComposition
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
@@ -23,6 +24,9 @@ import java.io.IOException
 
 private const val TAG = "CoreService"
 
+/** Lines read to decide a file's type (header + the first data rows). */
+private const val HEAD_LINES = 5
+
 /**
  * A plain single import or a cloud restore REPLACES the live model:
  * the persisted combined-view selection and the duplicate-skip count
@@ -32,6 +36,50 @@ private const val TAG = "CoreService"
 internal fun CoreService.replaceClearsCombinedState() {
     lastDuplicateSkips = 0L
     PreferenceHelper.setCombinedSelection(App.instance, emptyList())
+    PreferenceHelper.setModelFiles(App.instance, emptyList())
+}
+
+/**
+ * The type of a history file: what its content says (the core reads the
+ * header), else what the user picked for it at upload; null = neither.
+ */
+internal fun CoreService.typeOfFile(fileName: String): AppType? {
+    val head = try {
+        File(App.instance.filesDir, fileName).useLines { lines -> lines.take(HEAD_LINES).toList() }
+    } catch (e: IOException) {
+        return null
+    }
+    return detectedType(head) ?: PreferenceHelper.getFileType(App.instance, fileName)
+}
+
+/** The type the content decides (header + first data row); null = undecided. */
+internal fun CoreService.detectedType(data: List<String>): AppType? {
+    if (!isCoreInitialized) return null
+    val head = listOfNotNull(
+        data.firstOrNull(),
+        data.asSequence().drop(1).firstOrNull { it.isNotBlank() },
+    )
+    return CoreModeMapper.fromCoreMode(detectMode(head.toTypedArray()))
+}
+
+/**
+ * Imports one history file INTO the model: the files of the other part
+ * (crypto vs card, [ImportComposition]) stay, so a card export next to a
+ * crypto export shows both. [mode] = the fallback type for a file neither
+ * its content nor the user decided.
+ */
+internal fun CoreService.handleFileImport(fileName: String, mode: Int) {
+    val dir = App.instance.filesDir
+    val model = PreferenceHelper.getModelFiles(App.instance).filter { File(dir, it).exists() }
+    val files = ImportComposition.compose(model, fileName) { name ->
+        typeOfFile(name)?.let { ImportComposition.partOf(it) }
+    }
+    if (files.size >= 2) {
+        FileLog.i(TAG, "Import of $fileName keeps ${files.size - 1} file(s) of the other part: combined model")
+        parseCombinedSelection(files, mode)
+    } else {
+        handleImport(null, fileName, mode)
+    }
 }
 
 /**
@@ -60,7 +108,8 @@ internal fun CoreService.handleImport(lines: ArrayList<String>?, fileName: Strin
             return
         }
     }
-    val appTypeFromSettings = AppType.safeFromOrdinal(mode)
+    val appTypeFromSettings = fileName?.let { PreferenceHelper.getFileType(App.instance, it) }
+        ?: AppType.safeFromOrdinal(mode)
     val appType = detectAppType(data, appTypeFromSettings)
     if (appType != appTypeFromSettings) {
         FileLog.i(TAG, "File content indicates $appType; using it instead of the selected type $appTypeFromSettings.")
@@ -141,6 +190,7 @@ internal fun CoreService.handleImport(lines: ArrayList<String>?, fileName: Strin
                 FileLog.w(TAG, "Saving the C++ state for fast start failed; the next fast start will fall back to the local model.")
             }
             replaceClearsCombinedState()
+            PreferenceHelper.setModelFiles(App.instance, listOfNotNull(pendingFile))
         }
 
         false -> {
@@ -225,11 +275,19 @@ internal fun CoreService.handleStartService() {
                 FileLog.d(TAG, "Initialization successful.")
                 isRunning = true
                 provideDataToActivity()
-                val csvFile = latestImportedCsv()
-                if (csvFile == null) {
-                    FileLog.w(TAG, "Fast start (C++): no imported CSV to rebuild from; showing the loaded values only.")
-                } else {
-                    rebuildCppStateFrom(csvFile)
+                // A combined model rebuilds from ALL its files: the newest
+                // file alone would drop the other part (card vs crypto).
+                val dir = App.instance.filesDir
+                val modelFiles = PreferenceHelper.getModelFiles(App.instance).filter { File(dir, it).exists() }
+                val csvFile = modelFiles.singleOrNull()?.let { File(dir, it) } ?: latestImportedCsv()
+                when {
+                    modelFiles.size >= 2 -> scope.launch {
+                        parseCombinedSelection(modelFiles, PreferenceHelper.getSelectedType(App.instance).ordinal)
+                        FileLog.d(TAG, "Fast start (C++): background rebuild finished; re-posting from the C++ core.")
+                    }
+                    csvFile == null ->
+                        FileLog.w(TAG, "Fast start (C++): no imported CSV to rebuild from; showing the loaded values only.")
+                    else -> rebuildCppStateFrom(csvFile)
                 }
             } else {
                 // No usable saved C++ state (a first fast start before
@@ -281,7 +339,8 @@ internal fun CoreService.rebuildCppStateFrom(csvFile: File) {
         // decides (the plain sniffer is deliberately non-decisive for it,
         // and the saved-model fast start must still re-parse the standard
         // family, whose summary cards read the core post).
-        val appTypeFromSettings = PreferenceHelper.getSelectedType(App.instance)
+        val appTypeFromSettings = PreferenceHelper.getFileType(App.instance, csvFile.name)
+            ?: PreferenceHelper.getSelectedType(App.instance)
         val appType = detectAppType(data, appTypeFromSettings)
         if (appType == null) {
             FileLog.w(TAG, "Fast-start rebuild: header unknown, keeping the posted values.")
@@ -364,7 +423,8 @@ internal fun CoreService.parseCombinedSelection(fileNames: List<String>, setting
     }
 
     // File 1: the normal init path (REPLACE semantics).
-    val firstMode = CoreModeMapper.toCoreMode(detectAppType(contents[0], appTypeFromSettings))
+    fun fallbackFor(name: String) = PreferenceHelper.getFileType(App.instance, name) ?: appTypeFromSettings
+    val firstMode = CoreModeMapper.toCoreMode(detectAppType(contents[0], fallbackFor(fileNames[0])))
     if (firstMode == null) {
         FileLog.e(TAG, "Combined selection: the first file has no supported core mode.")
         errorCounter.post(errorCounter.value?.plus(1) ?: 1)
@@ -397,7 +457,7 @@ internal fun CoreService.parseCombinedSelection(fileNames: List<String>, setting
     var skippedFiles = 0
     for (i in 1 until fileNames.size) {
         val data = contents[i]
-        val coreMode = CoreModeMapper.toCoreMode(detectAppType(data, appTypeFromSettings))
+        val coreMode = CoreModeMapper.toCoreMode(detectAppType(data, fallbackFor(fileNames[i])))
         if (coreMode == null) {
             FileLog.e(TAG, "Combined selection: ${fileNames[i]} has no supported core mode, skipped.")
             skippedFiles++
@@ -436,6 +496,7 @@ internal fun CoreService.parseCombinedSelection(fileNames: List<String>, setting
         FileLog.w(TAG, "Combined selection cut by the budget: $totalUnprocessed row(s) unprocessed in total.")
     }
     PreferenceHelper.setCombinedSelection(App.instance, fileNames)
+    PreferenceHelper.setModelFiles(App.instance, fileNames.filter { it in parsedFileNames })
     if (cutFileNames.isNotEmpty()) {
         PreferenceHelper.recordPartialImport(App.instance, cutFileNames)
     }

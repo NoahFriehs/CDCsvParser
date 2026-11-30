@@ -773,6 +773,20 @@ class CoreService private constructor() {
         }
 
         /**
+         * Imports one history file INTO the model (the other part's files
+         * stay - see [handleFileImport]); [mode] = the fallback type.
+         */
+        fun importFile(fileName: String, mode: Int) {
+            FileLog.i(TAG, "Core dispatch: file import $fileName")
+            instance.scope.launch { instance.handleFileImport(fileName, mode) }
+        }
+
+        /** True when neither [fileName]'s content nor an earlier pick decides its type (core thread). */
+        fun fileTypeUndecided(fileName: String): Boolean = onCoreThread {
+            isCoreInitialized && instance.typeOfFile(fileName) == null
+        }
+
+        /**
          * A COMBINED multi-file import of history files (private storage):
          * the union model (init + dedup appends) is built on the cpp-core
          * thread. [mode] is the per-file fallback type.

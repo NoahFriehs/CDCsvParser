@@ -1,6 +1,9 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 import androidx.compose.foundation.layout.Column
+import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -9,7 +12,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
@@ -54,98 +56,122 @@ fun AssetsFilterScreen(
     val context = LocalContext.current
     var expanded by remember { mutableStateOf(false) }
 
-    Scaffold { padding ->
-        Column(
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp),
+    ) {
+        ExposedDropdownMenuBox(
+            expanded = expanded,
+            onExpandedChange = { expanded = it },
             modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = 16.dp),
+                .fillMaxWidth()
+                .padding(top = 8.dp),
         ) {
-            Text(
-                text = stringResource(R.string.choose_asset),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-
-            ExposedDropdownMenuBox(
-                expanded = expanded,
-                onExpandedChange = { expanded = it },
+            TextField(
+                value = selectedWallet?.name.orEmpty(),
+                onValueChange = {},
+                readOnly = true,
+                label = { Text(stringResource(R.string.choose_asset)) },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp),
+                    .menuAnchor()
+                    .fillMaxWidth(),
+            )
+            ExposedDropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
             ) {
-                TextField(
-                    value = selectedWallet?.name.orEmpty(),
-                    onValueChange = {},
-                    readOnly = true,
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
-                    modifier = Modifier
-                        .menuAnchor()
-                        .fillMaxWidth(),
-                )
-                ExposedDropdownMenu(
-                    expanded = expanded,
-                    onDismissRequest = { expanded = false },
-                ) {
-                    wallets.forEach { wallet ->
-                        DropdownMenuItem(
-                            text = { Text(wallet.name) },
-                            onClick = {
-                                onWalletSelected(wallet.walletId)
-                                expanded = false
-                            },
+                wallets.forEach { wallet ->
+                    DropdownMenuItem(
+                        text = { Text(wallet.name) },
+                        onClick = {
+                            onWalletSelected(wallet.walletId)
+                            expanded = false
+                        },
+                    )
+                }
+            }
+        }
+
+        // The summary scrolls away with the rows: the list always gets the screen.
+        TransactionList(
+            rows = walletTransactions,
+            onRowClick = onRowClick,
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            header = {
+                item {
+                    Column(modifier = Modifier.padding(top = 8.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            ValueBlock(
+                                stringResource(R.string.amount_of_asset),
+                                displayAssetValue(context, assets.assets),
+                                Modifier.weight(1f),
+                            )
+                            ValueBlock(
+                                stringResource(R.string.money_spent_label),
+                                displayAssetValue(context, assets.moneySpent),
+                                Modifier.weight(1f),
+                            )
+                        }
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            ValueBlock(
+                                stringResource(R.string.profit_loss),
+                                displayAssetValue(context, assets.profitLoss),
+                                Modifier.weight(1f),
+                                valueColor = plValueColor(context, assets.profitLoss),
+                            )
+                            ValueBlock(
+                                stringResource(R.string.rewards_earned),
+                                displayAssetValue(context, assets.rewards),
+                                Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+                returns?.let { (metrics, firstDay) ->
+                    item { ReturnsLine(metrics, firstDay) }
+                }
+                selectedWallet?.let { wallet ->
+                    item {
+                        Text(
+                            text = stringResource(R.string.all_transactions_regarding, wallet.name),
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
                         )
                     }
                 }
-            }
+            },
+        )
+    }
+}
 
-            ValueBlock(stringResource(R.string.amount_of_asset), displayAssetValue(context, assets.assets))
-            ValueBlock(stringResource(R.string.money_spent_label), displayAssetValue(context, assets.moneySpent))
-            ValueBlock(
-                stringResource(R.string.profit_loss),
-                displayAssetValue(context, assets.profitLoss),
-                valueColor = plValueColor(context, assets.profitLoss),
-            )
-            ValueBlock(stringResource(R.string.rewards_earned), displayAssetValue(context, assets.rewards))
-            returns?.let { (metrics, firstDay) ->
-                Text(
-                    text = stringResource(R.string.wallet_returns_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
-                )
-                ReturnsBlock(metrics, firstDay)
-            }
-
-            selectedWallet?.let { wallet ->
-                Text(
-                    text = stringResource(R.string.all_transactions_regarding, wallet.name),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 16.dp),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
-            }
-
-            TransactionList(
-                rows = walletTransactions,
-                onRowClick = onRowClick,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .padding(top = 4.dp),
-            )
-        }
+/** The wallet's TWR and IRR in one compact line (the net-worth screen explains them). */
+@Composable
+private fun ReturnsLine(metrics: ReturnsMetrics, firstDay: LocalDate) {
+    fun percent(v: Double?): String =
+        v?.let { StringHelper.formatAmountToString(it * 100.0, 2, "%", true) } ?: "–"
+    Column(modifier = Modifier.padding(top = 4.dp)) {
+        Text(
+            text = stringResource(R.string.wallet_returns_line, percent(metrics.twrAbsolute), percent(metrics.mwrAbsolute)),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Text(
+            text = pluralStringResource(
+                R.plurals.networth_returns_since, metrics.spanDays, firstDay.toString(), metrics.spanDays,
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
 @Composable
-private fun ValueBlock(label: String, value: String?, valueColor: Color? = null) {
+private fun ValueBlock(label: String, value: String?, modifier: Modifier = Modifier, valueColor: Color? = null) {
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 6.dp),
+        modifier = modifier.padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
@@ -156,8 +182,7 @@ private fun ValueBlock(label: String, value: String?, valueColor: Color? = null)
         if (value != null) {
             Text(
                 text = value,
-                style = MaterialTheme.typography.headlineSmall,
-                fontFamily = MaterialTheme.typography.headlineSmall.fontFamily,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = valueColor ?: MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(top = 2.dp),

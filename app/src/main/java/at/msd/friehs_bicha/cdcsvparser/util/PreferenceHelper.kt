@@ -69,6 +69,8 @@ object PreferenceHelper {
     // The combined (multi-file) view: the history file names the live core
     // model was built from (comma-joined, "" = no combined view).
     const val COMBINED_SELECTION = "combined_selection"
+    const val MODEL_FILES = "model_files"
+    const val FILE_TYPES = "file_types"
     // The "partially imported" history marker: file names whose IMPORT
     // PARSE was cut by the hard parse budget (JSON array of names; see
     // ImportNotes). Additive per-file signal - deleting a file just
@@ -547,6 +549,44 @@ object PreferenceHelper {
      * so a stale or corrupted value degrades to a smaller selection,
      * never a pipeline error.
      */
+    /**
+     * The history files the live model was built from (one for a plain
+     * import, several for a combined one; empty = not from history files,
+     * e.g. a cloud restore). The next import keeps the files of the other
+     * part (see ImportComposition) and the fast-start rebuild re-parses them.
+     */
+    fun getModelFiles(context: Context): List<String> {
+        awaitLoaded()
+        return cachedString(MODEL_FILES).orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
+    }
+
+    fun setModelFiles(context: Context, fileNames: List<String>) {
+        awaitLoaded()
+        val value = fileNames.distinct().joinToString(",")
+        put(MODEL_FILES, value)
+        persist(MODEL_FILES, value)
+    }
+
+    /** The type the user picked for a file whose content did not decide it; null = none picked. */
+    fun getFileType(context: Context, fileName: String): AppType? {
+        awaitLoaded()
+        return fileTypes()[fileName]
+    }
+
+    fun setFileType(context: Context, fileName: String, type: AppType) {
+        awaitLoaded()
+        val value = (fileTypes() + (fileName to type)).entries.joinToString(",") { "${it.key}=${it.value.name}" }
+        put(FILE_TYPES, value)
+        persist(FILE_TYPES, value)
+    }
+
+    private fun fileTypes(): Map<String, AppType> =
+        cachedString(FILE_TYPES).orEmpty().split(',').mapNotNull { entry ->
+            val name = entry.substringBefore('=', "")
+            val type = AppType.safeFromName(entry.substringAfter('=', ""))
+            if (name.isEmpty() || type == null) null else name to type
+        }.toMap()
+
     fun getCombinedSelection(context: Context): List<String> {
         awaitLoaded()
         return HistoryFileUtil.normalizeCombinedSelection(

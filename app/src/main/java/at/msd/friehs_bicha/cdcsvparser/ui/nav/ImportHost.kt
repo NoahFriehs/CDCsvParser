@@ -3,20 +3,35 @@ package at.msd.friehs_bicha.cdcsvparser.ui.nav
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Modifier
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.clickable
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
 /** The import entry points the shell hands to its destinations. */
 class ImportActions(val pickFile: () -> Unit, val openHistory: () -> Unit)
@@ -38,6 +53,8 @@ fun ImportHost(
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var historyOpen by rememberSaveable { mutableStateOf(false) }
+    /** A picked file whose type neither its content nor an earlier pick decides. */
+    var typeQuestion by remember { mutableStateOf<Pair<File, Boolean>?>(null) }
     val fileMissing = stringResource(R.string.history_file_missing)
     val parseError = stringResource(R.string.error_while_parsing)
     val historyDeleted = stringResource(R.string.history_deleted)
@@ -53,9 +70,19 @@ fun ImportHost(
             return@rememberLauncherForActivityResult
         }
         try {
-            ImportDispatch.importPicked(context, uri)
-            showProgress(false)
-            onDispatched()
+            val (file, dedup) = ImportDispatch.storePicked(context, uri)
+            scope.launch {
+                // The type check joins the core thread (busy during an
+                // import): off the main thread.
+                val undecided = withContext(Dispatchers.IO) { ImportDispatch.typeUndecided(file) }
+                showProgress(false)
+                if (undecided) {
+                    typeQuestion = file to dedup
+                } else {
+                    ImportDispatch.importStored(context, file, dedup)
+                    onDispatched()
+                }
+            }
         } catch (e: Exception) {
             showProgress(false)
             FileLog.e("ImportHost", "Error handling selected file: $e")
@@ -72,6 +99,17 @@ fun ImportHost(
             openHistory = { historyOpen = true },
         ),
     )
+
+    typeQuestion?.let { (file, dedup) ->
+        ImportTypeDialog(
+            onDismiss = { typeQuestion = null },
+            onPick = { type ->
+                typeQuestion = null
+                ImportDispatch.importStored(context, file, dedup, type)
+                onDispatched()
+            },
+        )
+    }
 
     if (historyOpen) {
         HistoryDialog(
@@ -95,4 +133,44 @@ fun ImportHost(
             },
         )
     }
+}
+
+/** The import types a user can pick for a file the content does not decide. */
+private val PICKABLE_TYPES = listOf(
+    AppType.CdCsvParser to R.string.import_type_cdc,
+    AppType.CroCard to R.string.import_type_cdc_card,
+    AppType.CurveCard to R.string.import_type_curve,
+    AppType.Kraken to R.string.import_type_kraken,
+    AppType.BlockPit to R.string.import_type_blockpit,
+)
+
+@Composable
+private fun ImportTypeDialog(onDismiss: () -> Unit, onPick: (AppType) -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.import_type_title)) },
+        text = {
+            Column {
+                Text(
+                    stringResource(R.string.import_type_help),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+                PICKABLE_TYPES.forEach { (type, label) ->
+                    Text(
+                        text = stringResource(label),
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onPick(type) }
+                            .padding(vertical = 12.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.assets_cancel)) }
+        },
+    )
 }

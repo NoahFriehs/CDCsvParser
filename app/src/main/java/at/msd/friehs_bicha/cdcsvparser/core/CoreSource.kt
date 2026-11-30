@@ -55,6 +55,9 @@ interface CoreSource {
     /** Imports one CSV (a private-storage file name, or raw lines). */
     fun importData(data: ArrayList<String>?, mode: Int, fileName: String? = null)
 
+    /** Imports one history file into the model (the other part's files stay). */
+    fun importFile(fileName: String, mode: Int)
+
     /**
      * Dispatches a COMBINED multi-file import (union view) for the given
      * history file names; needs at least 2, runs on the cpp-core thread.
@@ -128,6 +131,8 @@ object Core : CoreSource {
         mode: Int,
         fileName: String?,
     ) = CoreService.importData(data, mode, fileName)
+
+    override fun importFile(fileName: String, mode: Int) = CoreService.importFile(fileName, mode)
 
     override fun importCombined(fileNames: List<String>, mode: Int) =
         CoreService.importCombined(fileNames.toList(), mode)
