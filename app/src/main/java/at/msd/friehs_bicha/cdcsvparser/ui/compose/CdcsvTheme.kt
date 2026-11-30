@@ -70,9 +70,7 @@ private val DarkColors = darkColorScheme(
  * surface where the expressive tokens are internal-only. It carries the two
  * raised tiers of the expressive scale - large 20 dp (was the 16 dp M3
  * default) and extraLarge 32 dp (was 28 dp) - on the standard slots, with
- * the small tiers unchanged. The top expressive tier (xxlarge 48 dp) has no
- * 1.4 API slot; it is [HeroCardCorners], applied to the overview's metric
- * cards - the app's single dominant surface.
+ * the small tiers unchanged. The content cards share [CardCorners].
  */
 private val ExpressiveShapes = Shapes(
     // The small tiers keep the 1.4 baseline (4/8/12 dp); only the two
@@ -81,22 +79,26 @@ private val ExpressiveShapes = Shapes(
     extraLarge = RoundedCornerShape(32.dp),
 )
 
-/** The xxlarge (48 dp) tier: the overview metric cards only. */
-val HeroCardCorners = RoundedCornerShape(48.dp)
+/**
+ * The content cards (hero, metrics, net-worth sheets): 24 dp - rounded
+ * enough to read as cards, flat enough that text near an edge stays clear
+ * of the curve.
+ */
+val CardCorners = RoundedCornerShape(24.dp)
 
 /**
  * Hand-rolled emphasized type layer (2026 look): the expressive type scale's
  * emphasized styles are 1.5-line internal symbols, so on the stable 1.4
  * surface they are plain [TextStyle] values. Applied ONLY to the hero
- * numbers (the overview metric cards); body and list text stay on the
+ * numbers (the overview hero, the card-only spend card); body and list text stay on the
  * baseline [MaterialTheme.typography]. Weight-based emphasis per the locked
  * type ruling (Roboto, no bundled variable font).
  */
 val HeroValueStyle = TextStyle(
     fontWeight = FontWeight.SemiBold,
-    fontSize = 28.sp,
-    lineHeight = 34.sp,
-    letterSpacing = (-0.3).sp,
+    fontSize = 32.sp,
+    lineHeight = 38.sp,
+    letterSpacing = (-0.4).sp,
 )
 
 val CardValueStyle = TextStyle(

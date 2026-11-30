@@ -105,9 +105,9 @@ fun NetWorthScreen(
             )
             Spacer(Modifier.height(12.dp))
             Card(
-                shape = HeroCardCorners,
+                shape = CardCorners,
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
                 ),
             ) {
                 Column(
@@ -198,9 +198,9 @@ fun NetWorthScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 Card(
-                    shape = HeroCardCorners,
+                    shape = CardCorners,
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
                     ),
                 ) {
                     Column(
@@ -265,9 +265,9 @@ private fun ReturnsBlock(returns: ReturnsMetrics, firstDay: LocalDate) {
     }
 
     Card(
-        shape = HeroCardCorners,
+        shape = CardCorners,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
         ),
     ) {
         Column(

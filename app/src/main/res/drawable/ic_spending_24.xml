@@ -5,8 +5,8 @@
     android:viewportWidth="24"
     android:viewportHeight="24"
     android:tint="?attr/colorControlNormal">
-    <!-- card body -->
+    <!-- payment card: outline, magnetic stripe, open body -->
     <path
         android:fillColor="@android:color/white"
-        android:pathData="M3,6 L21,6 L21,18 L3,18 Z M3,8 L21,8 L21,11 L3,11 Z M3,14 L21,14 L21,16 L13,16 L13,18 L3,18 Z" />
+        android:pathData="M20,4H4c-1.11,0 -1.99,0.89 -1.99,2L2,18c0,1.11 0.89,2 2,2h16c1.11,0 2,-0.89 2,-2V6c0,-1.11 -0.89,-2 -2,-2zM20,18H4v-6h16v6zM20,8H4V6h16v2z" />
 </vector>

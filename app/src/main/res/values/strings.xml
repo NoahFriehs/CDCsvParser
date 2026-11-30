@@ -14,7 +14,6 @@
     <string name="spend_scope_card">Card</string>
     <string name="spend_scope_both">Both</string>
     <string name="filter_by_asset">Filter by asset</string>
-    <string name="all_transactions">All transactions</string>
     <string name="choose_asset">choose asset</string>
     <string name="amount_of_asset">Amount of asset</string>
     <string name="all_transactions_regarding">"All transactions regarding %s"</string>

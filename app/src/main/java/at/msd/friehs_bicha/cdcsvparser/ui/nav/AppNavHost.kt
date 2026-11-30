@@ -193,8 +193,6 @@ fun AppNavHost(showLoginFirst: Boolean) {
                             snackbarHostState = snackbarHostState,
                             imports = imports,
                             onNetWorth = { navController.navigate(NetWorthRoute) },
-                            onWalletView = { showHoldings(HoldingsSection.WALLETS) },
-                            onAllTransactions = { selectTab(TopTab.ACTIVITY) },
                         )
                     }
                     composable<NetWorthRoute> {

@@ -144,16 +144,17 @@ fun HeroCard(summary: SummaryDelta, onClick: () -> Unit, modifier: Modifier = Mo
     val headline = summary.headlineEur
     Card(
         modifier = modifier,
-        shape = HeroCardCorners,
+        shape = CardCorners,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         ),
         onClick = onClick,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(16.dp),
         ) {
             // The empty sheet cannot claim a net worth: the
             // headline degrades to the tracked figure and the
@@ -166,8 +167,8 @@ fun HeroCard(summary: SummaryDelta, onClick: () -> Unit, modifier: Modifier = Mo
                         R.string.networth_row_tracked
                     },
                 ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
             Spacer(Modifier.height(8.dp))
             // The hero number: the emphasized (hero) type layer.
@@ -177,7 +178,7 @@ fun HeroCard(summary: SummaryDelta, onClick: () -> Unit, modifier: Modifier = Mo
                 color = if (headline < 0) {
                     MaterialTheme.colorScheme.error
                 } else {
-                    MaterialTheme.colorScheme.onSurface
+                    MaterialTheme.colorScheme.onPrimaryContainer
                 },
             )
             Spacer(Modifier.height(8.dp))
@@ -187,7 +188,7 @@ fun HeroCard(summary: SummaryDelta, onClick: () -> Unit, modifier: Modifier = Mo
                 Text(
                     text = stringResource(R.string.summary_hint_networth),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.tertiary,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
             }
         }

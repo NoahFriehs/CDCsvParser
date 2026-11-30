@@ -71,7 +71,9 @@ internal class PersistenceRestartAssertTest : PersistenceRestartSupport(wipesAtS
 
         // The restored rows: exactly the two fixture rows, by text
         // (wallet name = CSV content, never a price value).
-        tap(waitText(str(R.string.all_transactions), 180_000))
+        waitText(str(R.string.overview_charts), 180_000)
+        tap(waitText(str(R.string.tab_activity)))
+        waitFor(By.text(WALLET_NAME), "no restored '$WALLET_NAME' row")
         val rows = device.findObjects(By.text(WALLET_NAME))
         assertEquals("restored transaction rows", 2, rows.size)
 

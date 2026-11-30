@@ -317,7 +317,7 @@ class ComposeUiTest {
     fun parsedTransactionListShowsExactlyTheTwoTestRows() {
         ensureOnOverview()
         parseTestUpload()
-        tap(waitText(str(R.string.all_transactions)))
+        tap(waitText(str(R.string.tab_activity)))
         // Exactly the two rows of the test file (purchase + deposit) - a
         // pure CSV assertion, no price involved. The wallet name is CSV
         // content, hence a literal, not an app string resource.
@@ -461,7 +461,7 @@ class ComposeUiTest {
         // this file's, so a still-live one was superseded, not completed,
         // by this pass start).
         val logStart = logFile.length()
-        tap(waitText(str(R.string.all_transactions)))
+        tap(waitText(str(R.string.tab_activity)))
         // The transactions screen is up.
         waitFor(transactionRow("UI Pass Wallet"), "no 'UI Pass Wallet' row")
         sleep(3_000)

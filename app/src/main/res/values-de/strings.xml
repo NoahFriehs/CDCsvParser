@@ -15,7 +15,6 @@
     <string name="spend_scope_card">Karte</string>
     <string name="spend_scope_both">Beide</string>
     <string name="filter_by_asset">Nach Asset filtern</string>
-    <string name="all_transactions">Alle Transaktionen</string>
     <string name="choose_asset">Asset auswählen</string>
     <string name="amount_of_asset">Menge des Assets</string>
     <string name="all_transactions_regarding">Alle Transaktionen zu %s</string>

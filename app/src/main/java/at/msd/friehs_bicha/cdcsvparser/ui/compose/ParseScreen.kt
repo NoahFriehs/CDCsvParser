@@ -1,8 +1,10 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,11 +16,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -101,8 +102,6 @@ fun ParseScreen(
      *  selection survives navigation round-trips and theme toggles. */
     chartWalletScope: String? = null,
     onChartWalletScopeChanged: (String?) -> Unit = {},
-    onFilterClick: () -> Unit,
-    onAllTransactionsClick: () -> Unit,
     /**
      * How many history files the live model was built from (null = a
      * plain single import, the badge is hidden). Tap = the pre-checked
@@ -243,14 +242,14 @@ fun ParseScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    // The portfolio total is the view's hero number.
+                    // The hero card above carries the headline; the
+                    // portfolio total sits level with its neighbours.
                     MetricCard(
                         modifier = Modifier.weight(1f),
                         iconRes = R.drawable.ic_savings_24,
                         tint = MaterialTheme.colorScheme.primary,
                         label = stringResource(R.string.assets_value_label),
                         value = displayValue(context, data?.assets),
-                        valueStyle = HeroValueStyle,
                     )
                     // The scope chips (above) pick which ledger this
                     // number covers - the resolver resolved it to the
@@ -362,21 +361,8 @@ fun ParseScreen(
                 )
             }
 
-            Spacer(Modifier.height(24.dp))
-
-            FilledTonalButton(
-                onClick = onFilterClick,
-                modifier = Modifier.fillMaxWidth().a11yTarget(),
-            ) {
-                Text(stringResource(R.string.filter_by_asset))
-            }
-            Spacer(Modifier.height(8.dp))
-            Button(
-                onClick = onAllTransactionsClick,
-                modifier = Modifier.fillMaxWidth().a11yTarget(),
-            ) {
-                Text(stringResource(R.string.all_transactions))
-            }
+            // The wallets and the transaction list are the Holdings and
+            // Activity tabs - no duplicate buttons here.
 
             // MOD 2.6: the panel reveals after the data posts.
             AnimatedVisibility(
@@ -436,26 +422,36 @@ internal fun MetricCard(
 ) {
     Card(
         modifier = modifier,
-        shape = HeroCardCorners,
+        shape = CardCorners,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
         ),
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    painter = painterResource(iconRes),
-                    // The label text sits right next to the icon: a second
-                    // description would double-announce it.
-                    contentDescription = null,
-                    tint = tint,
-                    modifier = Modifier.size(22.dp),
-                )
+                // The icon sits in a faint disc of its own tint: the color
+                // codes the metric without a saturated block on the card.
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .background(tint.copy(alpha = 0.14f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(iconRes),
+                        // The label text sits right next to the icon: a second
+                        // description would double-announce it.
+                        contentDescription = null,
+                        tint = tint,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
                 )
             }
             if (value != null) {
@@ -463,7 +459,7 @@ internal fun MetricCard(
                     text = value,
                     style = valueStyle,
                     color = valueColor ?: MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(top = 8.dp),
+                    modifier = Modifier.padding(top = 12.dp),
                 )
             }
         }

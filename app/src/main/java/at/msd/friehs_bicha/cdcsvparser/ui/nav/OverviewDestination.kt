@@ -263,8 +263,6 @@ fun OverviewDestination(
     snackbarHostState: SnackbarHostState,
     imports: ImportActions,
     onNetWorth: () -> Unit,
-    onWalletView: () -> Unit,
-    onAllTransactions: () -> Unit,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -342,8 +340,6 @@ fun OverviewDestination(
         onSpendScopeChanged = { viewModel.spendScope = it },
         chartWalletScope = viewModel.chartWalletScope,
         onChartWalletScopeChanged = { viewModel.chartWalletScope = it },
-        onFilterClick = onWalletView,
-        onAllTransactionsClick = onAllTransactions,
         combinedFileCount = viewModel.combinedFileCount,
         onCombinedBadgeClick = { badgeDialogOpen = true },
         header = {
