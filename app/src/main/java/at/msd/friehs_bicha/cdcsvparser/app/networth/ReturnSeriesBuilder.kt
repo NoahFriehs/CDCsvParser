@@ -130,6 +130,54 @@ object ReturnSeriesBuilder {
         return PricedSeries(lines, firstDate)
     }
 
+    /**
+     * The same priced `R;<day>;<V>;<CF>` lines for ONE wallet ([currency]):
+     * V = its balance x the day's price; CF = the balance change that is
+     * not a reward, at the flow-day price - a buy or a transfer in is
+     * money put in, a sale or a transfer out money taken out, while a
+     * reward grows the value without a flow (it IS the wallet's return).
+     * Same price rule as [build] (last close at or before the day, the live
+     * pin on [today]). Empty for the EUR buffer (fiat has no return) or a
+     * currency without lines or prices.
+     */
+    fun buildWallet(
+        walletSeries: List<String>,
+        currency: String,
+        history: Map<String, List<Pair<Long, Double>>>,
+        livePrice: Double?,
+        today: LocalDate,
+    ): PricedSeries {
+        if (currency == "EUR") return PricedSeries(emptyList(), null)
+        val days = parseWalletSeries(walletSeries)[currency].orEmpty()
+        val prices = history[currency]?.let { PriceSeries(it) }
+        if (days.isEmpty() || (prices == null && livePrice == null)) return PricedSeries(emptyList(), null)
+        val firstDate = days.first().date
+        val pinDay = if (today >= firstDate) today else days.last().date
+        fun priceAt(day: LocalDate): Double? =
+            if (day == pinDay) livePrice ?: prices?.priceAt(day.toEpochDay()) else prices?.priceAt(day.toEpochDay())
+
+        val lines = ArrayList<String>()
+        var balance = 0.0
+        var bonus = 0.0
+        var i = 0
+        var day = firstDate
+        while (day <= pinDay) {
+            var cf = 0.0
+            while (i < days.size && days[i].date <= day) {
+                val point = days[i]
+                val inflow = (point.balance - balance) - (point.bonus - bonus)
+                priceAt(point.date)?.let { p -> if (inflow != 0.0) cf += inflow * p }
+                balance = point.balance
+                bonus = point.bonus
+                i++
+            }
+            val p = priceAt(day)
+            if (p != null) lines.add("R;" + day + ";" + format(balance * p) + ";" + format(cf))
+            day = day.plusDays(1)
+        }
+        return PricedSeries(lines, firstDate)
+    }
+
     /** Six decimals - the house's std::to_string convention; the core's
      * strict double parser reads it back verbatim. */
     private fun format(v: Double): String = String.format(Locale.US, "%.6f", v)

@@ -279,7 +279,7 @@ private fun otherFormat(): (Int) -> String {
  * core output - the block never computes a figure of its own.
  */
 @Composable
-private fun ReturnsBlock(returns: ReturnsMetrics, firstDay: LocalDate) {
+internal fun ReturnsBlock(returns: ReturnsMetrics, firstDay: LocalDate) {
     val twrLabel = stringResource(R.string.networth_returns_twr)
     val irrLabel = stringResource(R.string.networth_returns_irr)
     val since = pluralStringResource(

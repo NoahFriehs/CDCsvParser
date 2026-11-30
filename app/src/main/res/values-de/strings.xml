@@ -494,4 +494,5 @@
     <string name="benchmark_custom_title">Vergleichen mit</string>
     <string name="benchmark_custom_field">Krypto-Symbol oder Yahoo-Kürzel (z. B. SOL, VWCE.DE, ^GSPC)</string>
     <string name="benchmark_custom_invalid">Nur Buchstaben, Ziffern und . ^ = -, höchstens 16 Zeichen.</string>
+    <string name="wallet_returns_title">Rendite dieser Wallet</string>
 </resources>

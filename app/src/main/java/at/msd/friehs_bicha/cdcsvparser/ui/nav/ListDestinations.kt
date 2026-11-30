@@ -42,6 +42,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import java.math.BigDecimal
+import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnSeriesBuilder
+import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
+import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
+import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
+import java.time.LocalDate
 
 private const val EMAIL_ADDRESS = "cdcsvparser@gmail.com"
 
@@ -224,6 +232,13 @@ fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> U
     val walletTransactions by remember { transactionsViewModel.rowsForWallet(selectedFlow) }
         .collectAsStateWithLifecycle(emptyList())
     var assets by remember { mutableStateOf(WalletAssets()) }
+    var returns by remember { mutableStateOf<Pair<ReturnsMetrics, LocalDate>?>(null) }
+    // Read here so a publish of the shared pass re-runs the metric.
+    val history = PriceHistoryPass.history.value
+    LaunchedEffect(selected?.currencyType, history) {
+        val currency = selected?.currencyType
+        returns = if (currency == null) null else withContext(Dispatchers.IO) { walletReturns(currency, history) }
+    }
     LaunchedEffect(selected?.walletId, wallets) {
         val id = selected?.walletId ?: return@LaunchedEffect
         selectedFlow.value = id
@@ -238,5 +253,35 @@ fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> U
         assets = assets,
         walletTransactions = walletTransactions,
         onRowClick = onTransactionClick,
+        returns = returns,
     )
+}
+
+/**
+ * One wallet's TWR / IRR: the builder prices the wallet's own daily series
+ * with the shared history pass (a missing history joins the pass and the
+ * metric follows with its next publish); the core computes the metrics.
+ * null = nothing to show (fiat buffer, card wallet, no prices yet).
+ */
+private fun walletReturns(
+    currency: String,
+    history: Map<String, PriceHistoryProvider.DailyPrices>,
+): Pair<ReturnsMetrics, LocalDate>? {
+    val walletSeries = Core.chartSeriesFeed.value?.wallet ?: return null
+    val today = LocalDate.now()
+    if (currency != "EUR" && history[currency] == null) {
+        val first = parseWalletSeries(walletSeries)[currency]?.firstOrNull()?.date ?: return null
+        PriceHistoryPass.ensureAlso(currency, (today.toEpochDay() - first.toEpochDay() + 1).toInt())
+    }
+    val priced = ReturnSeriesBuilder.buildWallet(
+        walletSeries = walletSeries,
+        currency = currency,
+        history = history.mapValues { it.value.points },
+        livePrice = AssetValue.getInstance().cachedPrice(currency),
+        today = today,
+    )
+    val firstDay = priced.firstDay ?: return null
+    if (priced.lines.isEmpty()) return null
+    val metrics = ReturnsMetrics.fromLines(CoreService.returnMetrics(priced.lines)) ?: return null
+    return metrics to firstDay
 }

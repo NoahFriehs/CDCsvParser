@@ -161,4 +161,34 @@ class ReturnSeriesBuilderTest {
         assertEquals(emptyList<String>(), priced.lines)
         assertNull(priced.firstDay)
     }
+
+    @Test
+    fun walletSeriesCountsBuysAsFlowsAndRewardsAsReturn() {
+        val start = LocalDate.of(2026, 1, 1)
+        val wallet = listOf(
+            "BTC;2026-01-01;1.000000;0.000000",     // bought 1 BTC
+            "BTC;2026-01-03;1.100000;0.100000",     // +0.1 reward: no flow
+            "ETH;2026-01-02;5.000000;0.000000",     // another wallet: ignored
+        )
+        val history = mapOf("BTC" to listOf(start.toEpochDay() to 100.0, start.plusDays(2).toEpochDay() to 120.0))
+        val priced = ReturnSeriesBuilder.buildWallet(wallet, "BTC", history, livePrice = 130.0, today = start.plusDays(3))
+        assertEquals(start, priced.firstDay)
+        assertEquals(
+            listOf(
+                "R;2026-01-01;100.000000;100.000000",
+                "R;2026-01-02;100.000000;0.000000",
+                "R;2026-01-03;132.000000;0.000000",
+                "R;2026-01-04;143.000000;0.000000",
+            ),
+            priced.lines,
+        )
+    }
+
+    @Test
+    fun walletSeriesSkipsTheFiatBufferAndUnpricedWallets() {
+        val wallet = listOf("EUR;2026-01-01;50.000000;0.000000", "XYZ;2026-01-01;1.000000;0.000000")
+        val today = LocalDate.of(2026, 1, 2)
+        assertEquals(emptyList<String>(), ReturnSeriesBuilder.buildWallet(wallet, "EUR", emptyMap(), 1.0, today).lines)
+        assertEquals(emptyList<String>(), ReturnSeriesBuilder.buildWallet(wallet, "XYZ", emptyMap(), null, today).lines)
+    }
 }

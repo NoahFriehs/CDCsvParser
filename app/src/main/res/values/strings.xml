@@ -500,4 +500,5 @@
     <string name="benchmark_custom_title">Compare with</string>
     <string name="benchmark_custom_field">Crypto symbol or Yahoo ticker (e.g. SOL, VWCE.DE, ^GSPC)</string>
     <string name="benchmark_custom_invalid">Letters, digits and . ^ = - only, at most 16 characters.</string>
+    <string name="wallet_returns_title">Returns of this wallet</string>
 </resources>

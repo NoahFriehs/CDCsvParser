@@ -29,6 +29,8 @@ import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.core.WalletAssets
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow
+import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
+import java.time.LocalDate
 
 /**
  * Asset filter screen (Compose): per-wallet aggregates above the
@@ -46,6 +48,8 @@ fun AssetsFilterScreen(
     assets: WalletAssets,
     walletTransactions: List<TransactionRow>,
     onRowClick: (id: Int) -> Unit,
+    /** The selected wallet's TWR / IRR and the first day they cover; null = none (fiat, card, no prices). */
+    returns: Pair<ReturnsMetrics, LocalDate>? = null,
 ) {
     val context = LocalContext.current
     var expanded by remember { mutableStateOf(false) }
@@ -104,6 +108,14 @@ fun AssetsFilterScreen(
                 valueColor = plValueColor(context, assets.profitLoss),
             )
             ValueBlock(stringResource(R.string.rewards_earned), displayAssetValue(context, assets.rewards))
+            returns?.let { (metrics, firstDay) ->
+                Text(
+                    text = stringResource(R.string.wallet_returns_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+                )
+                ReturnsBlock(metrics, firstDay)
+            }
 
             selectedWallet?.let { wallet ->
                 Text(
