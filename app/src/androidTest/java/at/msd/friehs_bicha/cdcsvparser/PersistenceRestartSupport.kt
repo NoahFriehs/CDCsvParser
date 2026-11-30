@@ -273,6 +273,24 @@ internal abstract class PersistenceRestartSupport(private val wipesAtStart: Bool
         return if (texts.isEmpty()) "(none)" else texts.take(max).joinToString(" | ")
     }
 
+    /**
+     * Waits until the settings store has COMMITTED both fast-start toggles
+     * (a fixed sleep can lose the write under host load; the restart
+     * would then read fast start off).
+     */
+    protected fun awaitFastStartCommitted() {
+        val deadline = System.currentTimeMillis() + DATASTORE_COMMIT_TIMEOUT_MS
+        while (System.currentTimeMillis() < deadline) {
+            if (PreferenceHelper.committedBoolean(PreferenceHelper.IS_DATA_LOCAL) == true &&
+                PreferenceHelper.committedBoolean(PreferenceHelper.FAST_START_ENABLED) == true
+            ) {
+                return
+            }
+            sleep(200)
+        }
+        throw AssertionError("the fast-start toggles were not committed within ${DATASTORE_COMMIT_TIMEOUT_MS} ms")
+    }
+
     /** Condition-based sleep (UiAutomator 2.3.x has no raw wait). */
     protected fun sleep(millis: Long) {
         device.wait(Until.findObject(By.text("sleep_marker_unused")), millis)
@@ -337,8 +355,17 @@ internal abstract class PersistenceRestartSupport(private val wipesAtStart: Bool
 
     /** Lines of [logFile] from byte [fromByte] on (ASCII markers only). */
     protected fun readLogTail(logFile: File, fromByte: Long): List<String> {
-        if (!logFile.exists() || logFile.length() <= fromByte) return emptyList()
+        if (!logFile.exists()) return emptyList()
         val bytes = logFile.readBytes()
+        if (bytes.size < fromByte) {
+            // Shrunk since the offset was taken: the core's log init keeps
+            // only the newest CORE_LOG_TRIM_KEEP lines of a long log, and
+            // everything after those was written since. (The app log trims
+            // by size at process start, before any offset is taken.)
+            val lines = bytes.decodeToString().lineSequence().toList()
+            val fresh = if (logFile.name == "core.log") lines.drop(CORE_LOG_TRIM_KEEP) else lines
+            return fresh.filter { it.isNotBlank() }
+        }
         val from = fromByte.toInt().coerceIn(0, bytes.size)
         return bytes.copyOfRange(from, bytes.size).decodeToString()
             .lineSequence()
@@ -350,7 +377,9 @@ internal abstract class PersistenceRestartSupport(private val wipesAtStart: Bool
         const val TIMEOUT_MS = 10_000L
 
         /** The DataStore write settle before the host kills the process. */
-        const val DATASTORE_FLUSH_MS = 2_000L
+        const val DATASTORE_COMMIT_TIMEOUT_MS = 15_000L
+        /** The core's FileLog init trims a log of more than 1000 lines to its newest 500. */
+        const val CORE_LOG_TRIM_KEEP = 500
 
         const val FIXTURE_NAME = "2026-03-05-08-00-00.csv"
 

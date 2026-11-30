@@ -17,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -313,6 +314,15 @@ object PreferenceHelper {
         awaitLoaded()
         put(FAST_START_ENABLED, fastStartEnabled)
         persist(FAST_START_ENABLED, fastStartEnabled)
+    }
+
+    /**
+     * The boolean the store has COMMITTED for [key] (not the in-memory
+     * cache, which a write updates first): the restart tests wait on it
+     * before the process is killed. null = not written yet. Blocking.
+     */
+    fun committedBoolean(key: String): Boolean? = runBlocking {
+        dataStore?.data?.first()?.get(booleanPreferencesKey(key))
     }
 
     /**

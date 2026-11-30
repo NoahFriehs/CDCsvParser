@@ -674,8 +674,17 @@ class ComposeUiTest {
 
     /** Lines of [logFile] from byte [fromByte] on (ASCII markers only). */
     private fun readLogTail(logFile: File, fromByte: Long): List<String> {
-        if (!logFile.exists() || logFile.length() <= fromByte) return emptyList()
+        if (!logFile.exists()) return emptyList()
         val bytes = logFile.readBytes()
+        if (bytes.size < fromByte) {
+            // Shrunk since the offset was taken: the core's log init keeps
+            // only the newest CORE_LOG_TRIM_KEEP lines of a long log, and
+            // everything after those was written since. (The app log trims
+            // by size at process start, before any offset is taken.)
+            val lines = bytes.decodeToString().lineSequence().toList()
+            val fresh = if (logFile.name == "core.log") lines.drop(CORE_LOG_TRIM_KEEP) else lines
+            return fresh.filter { it.isNotBlank() }
+        }
         val from = fromByte.toInt().coerceIn(0, bytes.size)
         return bytes.copyOfRange(from, bytes.size).decodeToString()
             .lineSequence()
@@ -684,6 +693,8 @@ class ComposeUiTest {
     }
 
     private companion object {
+        /** The core's FileLog init trims a log of more than 1000 lines to its newest 500. */
+        const val CORE_LOG_TRIM_KEEP = 500
         const val TIMEOUT_MS = 10_000L
     }
 }

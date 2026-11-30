@@ -56,10 +56,10 @@ internal class PersistenceRestartSetupTest : PersistenceRestartSupport(wipesAtSt
         openSettings()
         toggleSwitch(str(R.string.store_data_local_needed_for_faststart))
         toggleSwitch(str(R.string.enable_faststart))
-        // Let the settings store flush its writes before the host kills
-        // the process: an un-flushed toggle would make the restart land
-        // on the main screen and the assertion fail for the wrong reason.
-        sleep(DATASTORE_FLUSH_MS)
+        // The host kills the process right after this leg: an uncommitted
+        // toggle would make the restart land on the main screen and the
+        // assertion fail for the wrong reason.
+        awaitFastStartCommitted()
     }
 
     /**
@@ -73,7 +73,7 @@ internal class PersistenceRestartSetupTest : PersistenceRestartSupport(wipesAtSt
         openSettings()
         toggleSwitch(str(R.string.store_data_local_needed_for_faststart))
         toggleSwitch(str(R.string.enable_faststart))
-        sleep(DATASTORE_FLUSH_MS)
+        awaitFastStartCommitted()
     }
 
     /**
