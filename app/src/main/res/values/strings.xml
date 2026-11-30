@@ -91,7 +91,6 @@
     <string name="type_income">Income</string>
     <string name="type_debit">Withdrawal</string>
     <string name="type_other">Other</string>
-    <string name="delete">Delete</string>
     <string name="priceAttribution">Prices provided by \n<a href="https://www.bitstamp.net/">Bitstamp</a>, <a href="https://min-api.cryptocompare.com/">CryptoCompare API</a>, <a href="https://www.kraken.com/">Kraken</a> &amp; <a href="https://www.coingecko.com/">CoinGecko</a></string>
     <string name="settings">Settings</string>
     <string name="settings_tab_general">General</string>
@@ -115,8 +114,6 @@
     <string name="delete_account">Delete Account</string>
     <string name="password_forgotten">Forgot password?</string>
     <string name="error_noEmail">Please enter your email address</string>
-    <string name="title_activity_starting">StartingActivity</string>
-    <string name="title_activity_transaction">TransactionActivity</string>
     <string name="transaction_type">Type</string>
     <string name="amount">Amount:</string>
     <string name="to_amount">to Amount:</string>
@@ -129,7 +126,6 @@
     <string name="developer_name" translatable="false">Noah Friehs</string>
     <string name="developer_github" translatable="false">https://github.com/NoahFriehs</string>
     <string name="former_contributor_names" translatable="false">Stefan Bicha, Rosa Dennig</string>
-    <string name="title_activity_about_us">AboutUsActivity</string>
     <string name="cdcsvparser" translatable="false">CDCsvParser</string>
     <string name="please_wait">Please Wait…</string>
     <string name="support_string">If you want to support the development, please use the BTC or ETH addresses below.</string>
@@ -149,9 +145,6 @@
     <string name="deleteQuestion">"Are you sure you want to delete your account?"</string>
     <string name="user_needs_to_autheticate">User needs to reauthenticate.</string>
 
-    <string name="permission_needed">Permission needed</string>
-    <string name="permission_needed_text">Permission needed to read files to be able to load the file into the app.</string>
-    <string name="permission_denied">Permission denied, you can\'t use the App without it.</string>
     <string name="filter_coin_list">Filter coin list</string>
     <string name="sort_by">Sort by:</string>
     <string name="sort_amount">Amount €</string>
@@ -161,22 +154,9 @@
     <string name="sort_asc">Ascending</string>
     <string name="sort_desc">Descending</string>
     <string name="transaction_s">transaction(s)</string>
-    <string name="amounttransactions_placeholder">amountTransactions</string>
-    <string name="in">in</string>
-    <string name="percentprofit_placerholder">percentProfit</string>
-    <string name="amountvalue_placeholder">amountValue</string>
     <string name="eg">~</string>
-    <string name="currency_type_placeholder">Currency Type</string>
-    <string name="btc_placeholder">BTC</string>
-    <string name="date_placeholder">Date</string>
-    <string name="descriptionvalue_placeholder">descriptionValue</string>
-    <string name="assetvalue_placeholder">assetValue</string>
-    <string name="asset_amount">Asset Amount:</string>
-    <string name="description">Description:</string>
     <string name="store_data_local_needed_for_faststart">Store data locally (needed for fast start)</string>
     <string name="enable_faststart">Enable fast start</string>
-    <string name="overview_tab_crypto_text">Crypto</string>
-    <string name="overview_tab_card_text">Card</string>
     <string name="user_deleted">Account has been deleted</string>
 
     <string name="parsing_timeout">Parsing did not finish in time</string>
@@ -188,13 +168,11 @@
     <string name="parse_incomplete_aggregation" formatted="false">Incomplete import: the %1$d s time limit was reached — the aggregation was interrupted</string>
     <string name="incomplete_history_note">Incomplete history: %1$s</string>
     <string name="parsing_text">Parsing your file…</string>
-    <string name="metric_value_placeholder">0 €</string>
     <string name="search_hint">Search transactions</string>
     <string name="filter_all">All</string>
     <string name="allocation_title">Portfolio allocation</string>
     <string name="no_allocation_data">No values to chart yet</string>
     <string name="app_type_label">App type</string>
-    <string name="file_history_placeholder">No files yet</string>
     <string name="log_section">Log</string>
     <string name="log_help">The app\u0027s own logs (Kotlin app log + C++ core log): filter, read and copy them here — no adb needed.</string>
     <string name="log_file_app">App</string>
@@ -216,13 +194,10 @@
     <string name="transaction_type_debit">Debit</string>
     <string name="transaction_type_purchase">Purchase</string>
     <string name="transaction_type_generic">Transaction</string>
-    <string name="db_nothing_saved">Your database has nothing saved.</string>
-    <string name="db_incompatible_version">Your database is not compatible with this version of the app. Please downgrade the app or override the database with a new upload.</string>
     <string name="data_saved_successfully">Data saved successfully</string>
     <string name="error_loading_data">Error loading data</string>
     <string name="cloud_backup_section">Cloud backup</string>
     <string name="cloud_backup_help">Your cloud documents are encrypted on this device before upload (AES-256-GCM). Only this device - or your password, in password mode - can read them back.</string>
-    <string name="cloud_key_model_label">Encryption key model</string>
     <string name="cloud_key_model_device">Device-bound</string>
     <string name="cloud_key_model_password">Password</string>
     <string name="cloud_state_keystore">In force: device-bound key</string>

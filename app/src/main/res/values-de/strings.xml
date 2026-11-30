@@ -90,7 +90,6 @@
     <string name="type_income">Einnahme</string>
     <string name="type_debit">Auszahlung</string>
     <string name="type_other">Sonstiges</string>
-    <string name="delete">Löschen</string>
     <string name="priceAttribution">Preise bereitgestellt von \n<a href="https://www.bitstamp.net/">Bitstamp</a>, <a href="https://min-api.cryptocompare.com/">CryptoCompare API</a>, <a href="https://www.kraken.com/">Kraken</a> &amp; <a href="https://www.coingecko.com/">CoinGecko</a></string>
     <string name="settings">Einstellungen</string>
     <string name="settings_tab_general">Allgemein</string>
@@ -113,8 +112,6 @@
     <string name="delete_account">Konto löschen</string>
     <string name="password_forgotten">Passwort vergessen?</string>
     <string name="error_noEmail">Bitte geben Sie Ihre E-Mail-Adresse ein</string>
-    <string name="title_activity_starting">StartingActivity</string>
-    <string name="title_activity_transaction">TransactionActivity</string>
     <string name="transaction_type">Typ</string>
     <string name="amount">Menge:</string>
     <string name="to_amount">zu Menge:</string>
@@ -124,7 +121,6 @@
     <string name="about_former_contributors">Ehemalige Mitwirkende</string>
     <string name="about_support">Unterstützung</string>
     <string name="about_contact">Kontakt</string>
-    <string name="title_activity_about_us">AboutUsActivity</string>
     <string name="please_wait">Bitte warten…</string>
     <string name="hope_useful_string">Wir hoffen, dass die App nützlich und einfach zu bedienen ist! :)</string>
     <string name="problem_contact_string">Wenn Sie einen Fehler gefunden haben oder auf ein Problem gestoßen sind, kontaktieren Sie uns bitte unter:</string>
@@ -141,9 +137,6 @@
     <string name="deleteQuestion">Sind Sie sicher, dass Sie Ihr Konto löschen möchten?</string>
     <string name="load_latest_from_database">Letzten Stand laden</string>
 
-    <string name="permission_needed">Erlaubnis erforderlich</string>
-    <string name="permission_needed_text">Erlaubnis erforderlich, um eine Datei in die App zu laden</string>
-    <string name="permission_denied">Erlaubnis abgelehnt, wird aber für die Verwendung der App benötigt</string>
     <string name="filter_coin_list">Liste filtern</string>
     <string name="sort_by">Sortieren nach:</string>
     <string name="sort_amount">Wert €</string>
@@ -153,23 +146,10 @@
     <string name="sort_asc">Aufsteigend</string>
     <string name="sort_desc">Absteigend</string>
     <string name="transaction_s">Transaktion(en)</string>
-    <string name="amounttransactions_placeholder">amountTransactions</string>
-    <string name="in">in</string>
-    <string name="percentprofit_placerholder">percentProfit</string>
-    <string name="amountvalue_placeholder">amountValue</string>
     <string name="eg">~</string>
-    <string name="currency_type_placeholder">Currency Type</string>
-    <string name="btc_placeholder">BTC</string>
-    <string name="date_placeholder">Date</string>
-    <string name="descriptionvalue_placeholder">descriptionValue</string>
-    <string name="assetvalue_placeholder">assetValue</string>
-    <string name="asset_amount">Anzahl Coins:</string>
-    <string name="description">Beschreibung:</string>
     <string name="user_needs_to_autheticate">Der Benutzer muss sich neu authentifizieren.</string>
     <string name="store_data_local_needed_for_faststart">Daten lokal speichern (erforderlich für FastStart)</string>
     <string name="enable_faststart">FastStart einschalten</string>
-    <string name="overview_tab_crypto_text">Krypto</string>
-    <string name="overview_tab_card_text">Karte</string>
     <string name="user_deleted">Account wurde gelöscht</string>
 
 
@@ -182,13 +162,11 @@
     <string name="parse_incomplete_aggregation" formatted="false">Import unvollständig: die %1$d-s-Zeitgrenze wurde erreicht — die Aggregation wurde abgebrochen</string>
     <string name="incomplete_history_note">Unvollständiger Export: %1$s</string>
     <string name="parsing_text">Ihre Datei wird analysiert…</string>
-    <string name="metric_value_placeholder">0 €</string>
     <string name="search_hint">Transaktionen durchsuchen</string>
     <string name="filter_all">Alle</string>
     <string name="allocation_title">Portfolio-Allokation</string>
     <string name="no_allocation_data">Noch keine Werte zum Darstellen</string>
     <string name="app_type_label">App-Typ</string>
-    <string name="file_history_placeholder">Noch keine Dateien</string>
     <string name="log_section">Protokoll</string>
     <string name="log_help">Die eigenen Protokolle der App (Kotlin-App-Log + C++-Kern-Log): hier filtern, ansehen und kopieren — ohne adb.</string>
     <string name="log_file_app">App</string>
@@ -210,13 +188,10 @@
     <string name="transaction_type_debit">Belastung</string>
     <string name="transaction_type_purchase">Einkauf</string>
     <string name="transaction_type_generic">Transaktion</string>
-    <string name="db_nothing_saved">In der Datenbank ist nichts gespeichert.</string>
-    <string name="db_incompatible_version">Ihre Datenbank ist mit dieser Version der App nicht kompatibel. Bitte die App herunterstufen oder die Datenbank mit einem neuen Upload überschreiben.</string>
     <string name="data_saved_successfully">Daten erfolgreich gespeichert</string>
     <string name="error_loading_data">Fehler beim Laden der Daten</string>
     <string name="cloud_backup_section">Cloud-Backup</string>
     <string name="cloud_backup_help">Ihre Cloud-Dokumente werden auf diesem Gerät vor dem Upload verschlüsselt (AES-256-GCM). Nur dieses Gerät – oder im Passwort-Modus Ihr Passwort – kann sie wieder entschlüsseln.</string>
-    <string name="cloud_key_model_label">Verschlüsselungsschlüssel</string>
     <string name="cloud_key_model_device">Gerätegebunden</string>
     <string name="cloud_key_model_password">Passwort</string>
     <string name="cloud_state_keystore">Aktiv: gerätegebundener Schlüssel</string>
