@@ -53,6 +53,7 @@ object PriceHistoryPass {
 
     private var job: Job? = null
     private var passSymbols: List<String> = emptyList()
+    private var passIntradaySymbols: List<String>? = null
     private var passDays: Int = 0
     private var passAnchorDay: Long = Long.MIN_VALUE
     private var passCompletedDay: Long = -1L
@@ -76,6 +77,23 @@ object PriceHistoryPass {
      * gets a synthetic face-value daily series published into
      * [history], so a buffer-scoped consumer can price every day.
      */
+    /**
+     * Adds [symbol] (the chart's benchmark, not held) to the current
+     * request, so the one pass - and its one cache writer - fetches it too;
+     * a pass that already covers it attaches. With no request yet it runs
+     * alone over [days].
+     */
+    fun ensureAlso(symbol: String, days: Int) {
+        if (symbol in passSymbols) return
+        if (passSymbols.isEmpty()) {
+            ensureAll(listOf(symbol), days, null, intradaySymbols = emptyList())
+            return
+        }
+        val anchor = if (passAnchorDay == Long.MIN_VALUE) null else LocalDate.ofEpochDay(passAnchorDay)
+        // The benchmark needs no intraday refinement: the previous set stays.
+        ensureAll(passSymbols + symbol, maxOf(passDays, days), anchor, intradaySymbols = passIntradaySymbols ?: passSymbols)
+    }
+
     fun ensureAll(
         symbols: List<String>,
         days: Int,
@@ -119,6 +137,7 @@ object PriceHistoryPass {
             intraday.value = emptyMap()
         }
         passSymbols = symbols
+        passIntradaySymbols = intradaySymbols
         passDays = days
         passAnchorDay = anchorDay?.toEpochDay() ?: Long.MIN_VALUE
         publishFaceSeries(symbols - fetchSymbols, days)

@@ -51,6 +51,7 @@ object PreferenceHelper {
     const val IS_APPMODEL_SAVED_LOCAL = "is_appmodel_saved_local"
     const val FAST_START_ENABLED = "fast_start_enabled"
     const val LOG_FILENAME = "LOG_FILENAME"
+    const val CHART_BENCHMARK = "chart_benchmark"
     const val MAX_LOG_LEVEL = "MAX_LOG_LEVEL"
     const val IS_FIRST_START = "IS_FIRST_START"
     // User-supplied price API keys (Settings -> API keys).
@@ -377,6 +378,18 @@ object PreferenceHelper {
      * @param context the context
      * @param logFilename the log filename
      */
+    /** The value chart's benchmark symbol ("" = none). */
+    fun getChartBenchmark(context: Context): String {
+        awaitLoaded()
+        return cachedString(CHART_BENCHMARK) ?: ""
+    }
+
+    fun setChartBenchmark(context: Context, symbol: String) {
+        awaitLoaded()
+        put(CHART_BENCHMARK, symbol)
+        persist(CHART_BENCHMARK, symbol)
+    }
+
     fun setLogFilename(context: Context, logFilename: String) {
         awaitLoaded()
         put(LOG_FILENAME, logFilename)

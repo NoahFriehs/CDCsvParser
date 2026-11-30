@@ -490,4 +490,14 @@
         <item quantity="one">%1$d payment</item>
         <item quantity="other">%1$d payments</item>
     </plurals>
+    <string name="benchmark_label">Compare with</string>
+    <string name="benchmark_off">Off</string>
+    <string name="benchmark_msci_world">MSCI World</string>
+    <string name="benchmark_custom">Other…</string>
+    <string name="benchmark_caption">Dashed: your starting value held in %1$s: %2$s over this span</string>
+    <string name="benchmark_loading">Loading prices for %1$s…</string>
+    <string name="benchmark_no_prices">No prices for %1$s in this span.</string>
+    <string name="benchmark_custom_title">Compare with</string>
+    <string name="benchmark_custom_field">Crypto symbol or Yahoo ticker (e.g. SOL, VWCE.DE, ^GSPC)</string>
+    <string name="benchmark_custom_invalid">Letters, digits and . ^ = - only, at most 16 characters.</string>
 </resources>

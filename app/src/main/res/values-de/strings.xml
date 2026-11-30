@@ -484,4 +484,14 @@
         <item quantity="one">%1$d Zahlung</item>
         <item quantity="other">%1$d Zahlungen</item>
     </plurals>
+    <string name="benchmark_label">Vergleichen mit</string>
+    <string name="benchmark_off">Aus</string>
+    <string name="benchmark_msci_world">MSCI World</string>
+    <string name="benchmark_custom">Andere…</string>
+    <string name="benchmark_caption">Gestrichelt: Ihr Startwert, gehalten in %1$s: %2$s in diesem Zeitraum</string>
+    <string name="benchmark_loading">Kurse für %1$s werden geladen…</string>
+    <string name="benchmark_no_prices">Keine Kurse für %1$s in diesem Zeitraum.</string>
+    <string name="benchmark_custom_title">Vergleichen mit</string>
+    <string name="benchmark_custom_field">Krypto-Symbol oder Yahoo-Kürzel (z. B. SOL, VWCE.DE, ^GSPC)</string>
+    <string name="benchmark_custom_invalid">Nur Buchstaben, Ziffern und . ^ = -, höchstens 16 Zeichen.</string>
 </resources>

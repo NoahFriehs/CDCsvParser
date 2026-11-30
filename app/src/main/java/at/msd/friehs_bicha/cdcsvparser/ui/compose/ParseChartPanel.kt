@@ -17,6 +17,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -26,14 +27,17 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -41,10 +45,16 @@ import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.price.IntradayHistory
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
+import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
+import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * The chart panel (point-in-time historical pricing): series picker +
@@ -110,6 +120,14 @@ internal fun ChartPanel(
     /** The touched bucket in "All" mode (which series + which bucket). */
     var overlaySelection by remember { mutableStateOf<Pair<ChartSeries, ChartPoint>?>(null) }
     var showRangeDialog by remember { mutableStateOf(false) }
+    val appContext = LocalContext.current.applicationContext
+    /** The benchmark symbol ("" = off), persisted across launches. */
+    var benchmark by remember { mutableStateOf(PreferenceHelper.getChartBenchmark(appContext)) }
+    var showBenchmarkDialog by remember { mutableStateOf(false) }
+    fun pickBenchmark(symbol: String) {
+        benchmark = symbol
+        PreferenceHelper.setChartBenchmark(appContext, symbol)
+    }
     var showValuesDialog by remember { mutableStateOf(false) }
     val today = remember { LocalDate.now() }
     // The custom range never goes before the first activity day.
@@ -349,6 +367,16 @@ internal fun ChartPanel(
         isAll -> allVisible.any { !it.isFlow }
         else -> !selectedSeries.isFlow
     }
+    // ---- Benchmark (the VALUE line on the daily frames only) ----
+    val benchmarkAllowed = !inWalletMode && !isAll && selectedSeries == ChartSeries.VALUE && intradayFrame == null
+    val benchmarkDays = (today.toEpochDay() - firstActivity.toEpochDay() + 1).toInt().coerceAtLeast(1)
+    val benchmarkDaily by produceState<List<Pair<Long, Double>>?>(null, benchmark, history, benchmarkAllowed) {
+        value = if (benchmark.isEmpty() || !benchmarkAllowed) null else benchmarkPrices(benchmark, history, benchmarkDays)
+    }
+    val benchmarkLine: List<Double?>? = remember(points, benchmarkDaily, timeFrame, benchmarkAllowed) {
+        val daily = benchmarkDaily
+        if (!benchmarkAllowed || daily == null) null else ChartBenchmark.line(points, daily, timeFrame)
+    }
     val historyIncomplete = visibleStock &&
         historyProgress != null &&
         historyProgress.first < historyProgress.second
@@ -400,6 +428,7 @@ internal fun ChartPanel(
     // hard-code light-mode colors (black axis labels), unreadable on the
     // dark surface.
     val lineColor = toArgbInt(MaterialTheme.colorScheme.primary)
+    val benchmarkColor = toArgbInt(MaterialTheme.colorScheme.tertiary)
     val labelColor = toArgbInt(MaterialTheme.colorScheme.onSurfaceVariant)
     val gridColor = toArgbInt(MaterialTheme.colorScheme.outlineVariant)
     // One clearly distinct color per series for the overlay
@@ -698,7 +727,18 @@ internal fun ChartPanel(
                         gridColor = gridColor,
                         a11yDescription = chartSummary,
                         onPointSelected = { selectedPoint = it },
+                        benchmark = benchmarkLine,
+                        benchmarkColor = benchmarkColor,
                     )
+                    if (benchmarkAllowed) {
+                        BenchmarkRow(
+                            selected = benchmark,
+                            line = benchmarkLine,
+                            loading = benchmark.isNotEmpty() && benchmarkDaily == null,
+                            onPick = ::pickBenchmark,
+                            onCustom = { showBenchmarkDialog = true },
+                        )
+                    }
                     if (estimatedCount > 0) {
                         Spacer(Modifier.height(6.dp))
                         Text(
@@ -745,6 +785,17 @@ internal fun ChartPanel(
                 }
             }
         }
+    }
+
+    if (showBenchmarkDialog) {
+        BenchmarkDialog(
+            initial = benchmark.takeIf { it !in ChartBenchmark.PRESETS }.orEmpty(),
+            onDismiss = { showBenchmarkDialog = false },
+            onApply = { symbol ->
+                pickBenchmark(symbol)
+                showBenchmarkDialog = false
+            },
+        )
     }
 
     if (showRangeDialog) {
@@ -817,3 +868,119 @@ internal fun shortDate(date: LocalDate): String =
             java.time.format.FormatStyle.SHORT,
         ),
     )
+
+/**
+ * The benchmark picker under the value chart (off / BTC / ETH / MSCI World /
+ * a custom symbol) and the caption with the benchmark's change over the
+ * drawn span.
+ */
+@Composable
+private fun BenchmarkRow(
+    selected: String,
+    line: List<Double?>?,
+    loading: Boolean,
+    onPick: (String) -> Unit,
+    onCustom: () -> Unit,
+) {
+    Spacer(Modifier.height(8.dp))
+    Text(
+        text = stringResource(R.string.benchmark_label),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Row(
+        modifier = Modifier.selectableGroup().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        PanelChip(selected = selected.isEmpty(), onClick = { onPick("") }, label = stringResource(R.string.benchmark_off))
+        ChartBenchmark.PRESETS.forEach { symbol ->
+            PanelChip(
+                selected = selected == symbol,
+                onClick = { onPick(symbol) },
+                label = if (symbol == ChartBenchmark.MSCI_WORLD) stringResource(R.string.benchmark_msci_world) else symbol,
+            )
+        }
+        val custom = selected.takeIf { it.isNotEmpty() && it !in ChartBenchmark.PRESETS }
+        PanelChip(
+            selected = custom != null,
+            onClick = onCustom,
+            label = custom ?: stringResource(R.string.benchmark_custom),
+        )
+    }
+    if (selected.isEmpty()) return
+    val change = line?.let { ChartBenchmark.change(it) }
+    val name = if (selected == ChartBenchmark.MSCI_WORLD) stringResource(R.string.benchmark_msci_world) else selected
+    Text(
+        text = when {
+            loading -> stringResource(R.string.benchmark_loading, name)
+            change == null -> stringResource(R.string.benchmark_no_prices, name)
+            else -> stringResource(
+                R.string.benchmark_caption,
+                name,
+                formatAmountToString(change * 100.0, 1, "%", true),
+            )
+        },
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+private fun BenchmarkDialog(initial: String, onDismiss: () -> Unit, onApply: (String) -> Unit) {
+    var text by remember { mutableStateOf(initial) }
+    var invalid by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.benchmark_custom_title)) },
+        text = {
+            Column {
+                TextField(
+                    value = text,
+                    onValueChange = { text = it; invalid = false },
+                    label = { Text(stringResource(R.string.benchmark_custom_field)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (invalid) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(R.string.benchmark_custom_invalid),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val symbol = ChartBenchmark.normalize(text)
+                if (symbol == null) invalid = true else onApply(symbol)
+            }) { Text(stringResource(R.string.assets_save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.assets_cancel)) }
+        },
+    )
+}
+
+/**
+ * The benchmark's daily EUR closes: from the shared history pass when it
+ * has them; a crypto symbol joins that pass (the closes then arrive with the
+ * next [history] update - null until then); a Yahoo ticker comes from the
+ * stock store. null = nothing (yet).
+ */
+private suspend fun benchmarkPrices(
+    symbol: String,
+    history: Map<String, PriceHistoryProvider.DailyPrices>,
+    days: Int,
+): List<Pair<Long, Double>>? {
+    history[symbol]?.points?.takeIf { it.isNotEmpty() }?.let { return it }
+    if (!ChartBenchmark.looksLikeStock(symbol) && CoreService.staticBaselinePrice(symbol) > 0.0) {
+        PriceHistoryPass.ensureAlso(symbol, days)
+        return null
+    }
+    return withContext(Dispatchers.IO) {
+        runCatching { StockPriceStore.refreshSync(listOf(symbol)) }
+        StockPriceStore.history()[symbol]?.takeIf { it.isNotEmpty() }
+    }
+}

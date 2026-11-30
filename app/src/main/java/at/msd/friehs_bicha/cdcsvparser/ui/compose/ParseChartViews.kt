@@ -48,6 +48,9 @@ internal fun ChartLine(
     /** Localized summary of the drawn series (non-graphical data path). */
     a11yDescription: String,
     onPointSelected: (ChartPoint?) -> Unit,
+    /** The benchmark value per point (null = no line there); null = no benchmark. */
+    benchmark: List<Double?>? = null,
+    benchmarkColor: Int = 0,
 ) {
     // Rendering signature: the apply happens (re)only when the data or the
     // theme actually changed. A selection-only change (the tooltip state)
@@ -57,13 +60,15 @@ internal fun ChartLine(
     // chart re-apply below.
     val dataSignature = System.identityHashCode(points).toString() +
         "|" + estimatedCount + "|" + timeFrame +
-        "|" + lineColor + "|" + labelColor + "|" + gridColor + "|" + a11yDescription
+        "|" + lineColor + "|" + labelColor + "|" + gridColor + "|" + a11yDescription +
+        "|" + System.identityHashCode(benchmark) + "|" + benchmarkColor
 
     AndroidView(
         factory = { context ->
             LineChart(context).apply {
                 applyChartState(
                     points, timeFrame, estimatedCount, lineColor, labelColor, gridColor, onPointSelected,
+                    benchmark, benchmarkColor,
                 )
                 // The summary rides the VIEW itself (TalkBack reads the
                 // chart node on focus; a wrapper-level semantics node would
@@ -76,6 +81,7 @@ internal fun ChartLine(
             if (chart.getTag() != dataSignature) {
                 chart.applyChartState(
                     points, timeFrame, estimatedCount, lineColor, labelColor, gridColor, onPointSelected,
+                    benchmark, benchmarkColor,
                 )
                 chart.contentDescription = a11yDescription
                 chart.setTag(dataSignature)
@@ -257,6 +263,8 @@ internal fun LineChart.applyChartState(
     labelColor: Int,
     gridColor: Int,
     onPointSelected: (ChartPoint?) -> Unit,
+    benchmark: List<Double?>? = null,
+    benchmarkColor: Int = 0,
 ) {
     legend.isEnabled = false
     // The chart may ask beyond the data range when zoomed.
@@ -299,6 +307,19 @@ internal fun LineChart.applyChartState(
                 ),
             )
             styleHighlight(lineColor)
+        })
+    }
+    // The benchmark: a thin dashed line on the same x indices, never
+    // selectable (the tooltip stays the portfolio's).
+    val benchmarkEntries = benchmark.orEmpty().mapIndexedNotNull { i, v -> v?.let { Entry(i.toFloat(), it.toFloat()) } }
+    if (benchmarkEntries.isNotEmpty()) {
+        sets.add(LineDataSet(benchmarkEntries, "").apply {
+            enableDashedLine(10f, 6f, 0f)
+            lineWidth = 1.8f
+            setDrawValues(false)
+            setDrawCircles(false)
+            color = benchmarkColor
+            isHighlightEnabled = false
         })
     }
     // Drop the chart's internal highlight on every (re)apply.
