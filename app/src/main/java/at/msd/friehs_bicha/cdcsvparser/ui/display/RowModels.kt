@@ -194,6 +194,16 @@ fun incompleteHistoryNotes(wallets: List<Wallet>): List<IncompleteWalletNote> =
             )
         }
 
+/**
+ * The EUR cash on the exchange: the plain (non-card, non-outside) EUR
+ * wallet's balance, 0.0 when it is negative (EUR spent that the export
+ * never shows arriving is no cash).
+ */
+fun cashOnExchange(wallets: List<Wallet>): Double =
+    wallets.filter { it !is CroCardWallet && !it.isOutsideWallet && it.currencyType == "EUR" }
+        .sumOf { it.amount.toDouble() }
+        .coerceAtLeast(0.0)
+
 /** EUR value of a wallet; card wallets are already denominated in fiat. */
 fun walletValueInEur(wallet: Wallet): Double {
     if (wallet is CroCardWallet) return wallet.amount.toDouble()

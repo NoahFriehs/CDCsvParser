@@ -6,6 +6,7 @@
     <string name="history_text">oder wähle einen Upload aus dem Verlauf:</string>
     <string name="history">Upload Verlauf</string>
     <string name="assets_value_label">Wert der Assets</string>
+    <string name="assets_value_cash">+ %1$s Guthaben</string>
     <string name="money_spent_label">Geld ausgegeben</string>
     <string name="profit_loss">Gewinn/Verlust</string>
     <string name="rewards_earned">Erhaltene Belohnungen</string>

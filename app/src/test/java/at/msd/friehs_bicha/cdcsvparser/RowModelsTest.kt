@@ -8,6 +8,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionIcon
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletSortKey
 import at.msd.friehs_bicha.cdcsvparser.ui.display.avatarLabel
+import at.msd.friehs_bicha.cdcsvparser.ui.display.cashOnExchange
 import at.msd.friehs_bicha.cdcsvparser.ui.display.donutSlices
 import at.msd.friehs_bicha.cdcsvparser.ui.display.sortWalletRows
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionIcon
@@ -93,6 +94,16 @@ class RowModelsTest {
         assertEquals("CASHBACK", row.name)
         assertEquals(100.0, row.assetValue, 0.0001)
         assertEquals(1, row.transactionCount)
+    }
+
+    @Test
+    fun cashOnExchangeIsThePlainEurWalletAndNeverNegative() {
+        val eur = Wallet("EUR", BigDecimal(123.45), BigDecimal.ZERO, BigDecimal.ZERO)
+        val btc = Wallet("BTC", BigDecimal(1.0), BigDecimal.ZERO, BigDecimal.ZERO)
+        assertEquals(123.45, cashOnExchange(listOf(eur, btc, cardWallet("CASHBACK", 50.0, 0))), 1e-9)
+        val overdrawn = Wallet("EUR", BigDecimal(-50.0), BigDecimal.ZERO, BigDecimal.ZERO)
+        assertEquals(0.0, cashOnExchange(listOf(overdrawn)), 0.0)
+        assertEquals(0.0, cashOnExchange(listOf(btc)), 0.0)
     }
 
     @Test

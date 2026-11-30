@@ -5,6 +5,7 @@
     <string name="history_text">Or select one of your old uploads:</string>
     <string name="history">History</string>
     <string name="assets_value_label">Value of assets</string>
+    <string name="assets_value_cash">+ %1$s cash</string>
     <string name="money_spent_label">Money spent</string>
     <string name="profit_loss">Profit/Loss</string>
     <string name="rewards_earned">Rewards earned</string>

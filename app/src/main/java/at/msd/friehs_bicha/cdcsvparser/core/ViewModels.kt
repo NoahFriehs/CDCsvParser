@@ -95,6 +95,8 @@ data class ParseData(
     val blendedMoneySpent: String? = null,
     val rewards: String? = null,
     val profitLoss: String? = null,
+    /** The EUR cash on the exchange (formatted), shown under the asset value; null when none. */
+    val cash: String? = null,
     val attributionVisible: Boolean = true,
     val offlinePriceNote: OfflinePriceNote? = null,
     val parseBudgetNote: ParseBudgetNote? = null,
@@ -136,9 +138,11 @@ data class ParseData(
             incompleteHistory: List<IncompleteWalletNote> = emptyList(),
             cardMoneySpent: String? = null,
             blendedMoneySpent: String? = null,
+            cashText: String? = null,
         ): ParseData = ParseData(
             moneySpent = moneySpentText,
             assets = assetsText,
+            cash = cashText,
             rewards = rewardsText,
             profitLoss = profitLossText,
             cardMoneySpent = cardMoneySpent,

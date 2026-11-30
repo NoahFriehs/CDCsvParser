@@ -243,6 +243,7 @@ fun ParseScreen(
                         tint = MaterialTheme.colorScheme.primary,
                         label = stringResource(R.string.assets_value_label),
                         value = displayValue(context, data?.assets),
+                        subline = data?.cash?.let { stringResource(R.string.assets_value_cash, it) },
                     )
                     // The scope chips (above) pick which ledger this
                     // number covers - the resolver resolved it to the
@@ -412,6 +413,8 @@ internal fun MetricCard(
     valueColor: Color? = null,
     /** Emphasized (hero) layer; the other metric cards keep the card one. */
     valueStyle: TextStyle = CardValueStyle,
+    /** A small line under the value (e.g. the cash beside the asset value). */
+    subline: String? = null,
 ) {
     Card(
         modifier = modifier,
@@ -453,6 +456,14 @@ internal fun MetricCard(
                     style = valueStyle,
                     color = valueColor ?: MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(top = 12.dp),
+                )
+            }
+            if (subline != null) {
+                Text(
+                    text = subline,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp),
                 )
             }
         }

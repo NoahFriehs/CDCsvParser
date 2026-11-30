@@ -28,6 +28,7 @@ import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionData
+import at.msd.friehs_bicha.cdcsvparser.ui.display.cashOnExchange
 import at.msd.friehs_bicha.cdcsvparser.ui.display.incompleteHistoryNotes
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
@@ -133,6 +134,9 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     // Set in the offline branch below: there the 5 s retry loop owns
     // the recovery, so the phase-2 fetch must not stack on top of it.
     var offlinePlaceholder = false
+    // Cash is a ledger fact (EUR at 1.0): every price state shows it.
+    val cashText = cashOnExchange(wallets_).takeIf { it >= 0.005 }
+        ?.let { StringHelper.formatAmountToString(it) }
 
     val parseData = if (hasCryptoTx) {
         // A symbol is "known" when the cache holds ANY entry for it
@@ -158,6 +162,7 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
                     incompleteHistory = incompleteHistory,
                     cardMoneySpent = cardMoneySpentText,
                     blendedMoneySpent = blendedMoneySpentText,
+                    cashText = cashText,
                 )
             }
 
@@ -176,6 +181,7 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
                     incompleteHistory = incompleteHistory,
                     cardMoneySpent = cardMoneySpentText,
                     blendedMoneySpent = blendedMoneySpentText,
+                    cashText = cashText,
                 )
             }
 
@@ -209,6 +215,7 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
                     incompleteHistory = incompleteHistory,
                     cardMoneySpent = cardMoneySpentText,
                     blendedMoneySpent = blendedMoneySpentText,
+                    cashText = cashText,
                 )
             }
         }
