@@ -46,26 +46,30 @@ class SheetViewModelsTest {
                 "NW;1234.56;355000;104092.9792;252141.5808;0;0",
                 "GP;u1;1234.56;1000;1.23456;reached",
             ),
-            lines = mapOf("G" to listOf("G;u1;Bike;1000;-;ASSETS")),
+            lines = mapOf(
+                "G" to listOf("G;u1;Bike;1000;-;ASSETS"),
+                "L" to listOf("L;l1;Loan;1000;0;2026-01-01;-;-;bal;800"),
+            ),
         )
-        val vm = NetWorthViewModel(sheet = sheet, io = dispatcher)
+        val vm = NetWorthViewModel(sheet = sheet, io = dispatcher, wallets = { emptyList() })
         assertEquals(252141.5808, vm.snapshot!!.netWorthEur, 1e-6)
         assertEquals(1, vm.goalRows.size)
         assertEquals("Bike", vm.goalRows.single().label)
         assertTrue(vm.goalRows.single().reached)
         assertTrue(vm.stockPoints.isEmpty())
+        assertEquals(listOf("Loan" to 800.0), vm.sankeyInputs!!.liabilities)
     }
 
     @Test
     fun netWorthWithoutASnapshotLineStaysEmpty() = runTest(dispatcher) {
-        val vm = NetWorthViewModel(sheet = FakeSheet(), io = dispatcher)
+        val vm = NetWorthViewModel(sheet = FakeSheet(), io = dispatcher, wallets = { emptyList() })
         assertNull(vm.snapshot)
         assertTrue(vm.goalRows.isEmpty())
     }
 
     @Test
     fun netWorthReturnsAreClearedWithoutASeries() = runTest(dispatcher) {
-        val vm = NetWorthViewModel(sheet = FakeSheet(), io = dispatcher)
+        val vm = NetWorthViewModel(sheet = FakeSheet(), io = dispatcher, wallets = { emptyList() })
         vm.rebuildReturns(null, emptyMap())
         assertNull(vm.returns)
     }

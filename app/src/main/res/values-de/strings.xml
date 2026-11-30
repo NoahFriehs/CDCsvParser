@@ -259,6 +259,17 @@
     <string name="networth_row_assets">Vermögenswerte (nicht finanziell)</string>
     <string name="networth_row_liabilities">Schulden</string>
     <string name="networth_row_net">Nettovermögen</string>
+    <string name="networth_sankey_title">Zusammensetzung</string>
+    <string name="networth_sankey_hint">Tippen Sie auf einen Teil, um seinen Wert zu sehen.</string>
+    <string name="networth_sankey_selected">%1$s: %2$s · %3$s des Vermögens</string>
+    <string name="networth_sankey_selected_debt">%1$s: %2$s · %3$s von Schulden + Nettovermögen</string>
+    <string name="networth_sankey_desc">Zusammensetzung des Nettovermögens: %1$s</string>
+    <string name="sankey_crypto">Krypto</string>
+    <string name="sankey_cash">Guthaben</string>
+    <string name="sankey_other_assets">Sachwerte</string>
+    <string name="sankey_assets">Vermögen</string>
+    <string name="sankey_shortfall">Fehlbetrag</string>
+    <string name="sankey_other">Sonstige (%1$d)</string>
     <string name="networth_empty">Noch keine Daten - der Kern hat keinen aktuellen Zustand.</string>
     <!-- Vermögen (Rendite-Block: vom Kern berechnete Portfolio-Renditen) -->
     <string name="networth_returns_title">Renditen</string>

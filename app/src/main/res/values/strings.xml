@@ -265,6 +265,17 @@
     <string name="networth_row_assets">Assets (non-financial)</string>
     <string name="networth_row_liabilities">Liabilities</string>
     <string name="networth_row_net">Net worth</string>
+    <string name="networth_sankey_title">Composition</string>
+    <string name="networth_sankey_hint">Tap a part to see its value.</string>
+    <string name="networth_sankey_selected">%1$s: %2$s · %3$s of the assets</string>
+    <string name="networth_sankey_selected_debt">%1$s: %2$s · %3$s of liabilities + net worth</string>
+    <string name="networth_sankey_desc">Net worth composition: %1$s</string>
+    <string name="sankey_crypto">Crypto</string>
+    <string name="sankey_cash">Cash</string>
+    <string name="sankey_other_assets">Other assets</string>
+    <string name="sankey_assets">Assets</string>
+    <string name="sankey_shortfall">Shortfall</string>
+    <string name="sankey_other">Other (%1$d)</string>
     <string name="networth_empty">No data yet - the core has no live state.</string>
     <!-- Net worth (returns block: core-computed portfolio return metrics) -->
     <string name="networth_returns_title">Returns</string>

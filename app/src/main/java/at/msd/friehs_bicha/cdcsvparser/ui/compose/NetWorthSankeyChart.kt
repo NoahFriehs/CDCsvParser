@@ -1,0 +1,156 @@
+package at.msd.friehs_bicha.cdcsvparser.ui.compose
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.app.networth.NetWorthSankey
+import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyKind
+import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyModel
+import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
+
+/**
+ * The net-worth composition Sankey ([NetWorthSankey]): holdings → asset
+ * class → assets → net worth + liabilities. Tapping a node or a band names
+ * its value and its share of the assets under the diagram.
+ */
+@Composable
+fun NetWorthSankeyChart(model: SankeyModel, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    fun colorOf(kind: SankeyKind): Color = when (kind) {
+        SankeyKind.CRYPTO -> colors.primary
+        SankeyKind.STOCKS -> colors.secondary
+        SankeyKind.CASH -> colors.tertiary
+        SankeyKind.OTHER_ASSETS -> colors.outline
+        SankeyKind.TOTAL -> colors.onSurfaceVariant
+        SankeyKind.NET -> colors.primary
+        SankeyKind.LIABILITY, SankeyKind.SHORTFALL -> colors.error
+    }
+    val kindOf = remember(model) { model.nodes.associate { it.id to it.kind } }
+    val nodeById = remember(model) { model.nodes.associateBy { it.id } }
+    val measurer = rememberTextMeasurer()
+    val labelStyle = MaterialTheme.typography.labelSmall.copy(color = colors.onSurface)
+    // The tapped part: label, value, and whether it sits on the liability side.
+    var selected by remember(model) { mutableStateOf<Triple<String, Double, Boolean>?>(null) }
+    // The right side's total (net worth + loans = assets + shortfall): the
+    // share base for that side, the assets total for everything else.
+    val rightTotal = remember(model) { model.nodes.filter { it.column == 3 }.sumOf { it.value } }
+    fun rightSide(id: String) = nodeById[id]?.let { it.column == 3 || it.kind == SankeyKind.SHORTFALL } == true
+    // Room on the right for the last column's labels.
+    val labelRoom = 96.dp
+    val description = stringResource(
+        R.string.networth_sankey_desc,
+        model.nodes.filter { it.column == 1 || it.column == 3 }
+            .joinToString(", ") { "${it.label} ${StringHelper.formatAmountToString(it.value)}" },
+    )
+
+    Column(modifier) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(260.dp)
+                .semantics { contentDescription = description }
+                .pointerInput(model) {
+                    detectTapGestures { tap ->
+                        val layout = NetWorthSankey.layout(
+                            model, size.width - labelRoom.toPx(), size.height.toFloat(), 10.dp.toPx(), 8.dp.toPx(),
+                        )
+                        val node = layout.rects.entries.firstOrNull { (_, r) ->
+                            tap.x in r.left - 8f..r.right + 8f && tap.y in r.top..r.bottom
+                        }?.key?.let { nodeById[it] }
+                        selected = when {
+                            node != null -> Triple(node.label, node.value, rightSide(node.id))
+                            else -> NetWorthSankey.bandAt(layout.bands, tap.x, tap.y)?.let { band ->
+                                Triple(
+                                    "${nodeById[band.link.from]?.label} → ${nodeById[band.link.to]?.label}",
+                                    band.link.value,
+                                    rightSide(band.link.to),
+                                )
+                            }
+                        }
+                    }
+                },
+        ) {
+            val nodeWidth = 10.dp.toPx()
+            val layout = NetWorthSankey.layout(model, size.width - labelRoom.toPx(), size.height, nodeWidth, 8.dp.toPx())
+            for (band in layout.bands) {
+                val tint = when (kindOf[band.link.to]) {
+                    SankeyKind.LIABILITY -> colors.error
+                    SankeyKind.NET -> colors.primary
+                    else -> colorOf(kindOf[band.link.from] ?: SankeyKind.TOTAL)
+                }
+                val half = band.thickness / 2f
+                val mid = (band.x0 + band.x1) / 2f
+                val path = Path().apply {
+                    moveTo(band.x0, band.y0 - half)
+                    cubicTo(mid, band.y0 - half, mid, band.y1 - half, band.x1, band.y1 - half)
+                    lineTo(band.x1, band.y1 + half)
+                    cubicTo(mid, band.y1 + half, mid, band.y0 + half, band.x0, band.y0 + half)
+                    close()
+                }
+                drawPath(path, tint.copy(alpha = 0.3f))
+            }
+            val step = (size.width - labelRoom.toPx() - nodeWidth) / 3f
+            // A label is skipped only where it would overlap the one above it.
+            val labelBottom = HashMap<Int, Float>()
+            for ((id, r) in layout.rects.entries.sortedBy { it.value.top }) {
+                val node = nodeById[id] ?: continue
+                drawRect(colorOf(node.kind), Offset(r.left, r.top), Size(r.right - r.left, r.bottom - r.top))
+                val maxWidth = if (node.column == 3) labelRoom.toPx() - 4.dp.toPx() else step - nodeWidth - 4.dp.toPx()
+                val text = measurer.measure(
+                    node.label,
+                    style = labelStyle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    constraints = Constraints(maxWidth = maxWidth.toInt().coerceAtLeast(1)),
+                )
+                val y = ((r.top + r.bottom) / 2f - text.size.height / 2f).coerceAtLeast(0f)
+                if (y < (labelBottom[node.column] ?: -1f)) continue
+                labelBottom[node.column] = y + text.size.height
+                drawText(text, topLeft = Offset(r.right + 4.dp.toPx(), y))
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        val info = selected
+        Text(
+            text = if (info == null) {
+                stringResource(R.string.networth_sankey_hint)
+            } else {
+                val base = if (info.third) rightTotal else model.assetsTotal
+                val share = if (base > 0.0) info.second / base * 100.0 else 0.0
+                stringResource(
+                    if (info.third) R.string.networth_sankey_selected_debt else R.string.networth_sankey_selected,
+                    info.first,
+                    StringHelper.formatAmountToString(info.second),
+                    StringHelper.formatAmountToString(share, 1, "%"),
+                )
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.onSurfaceVariant,
+        )
+    }
+}

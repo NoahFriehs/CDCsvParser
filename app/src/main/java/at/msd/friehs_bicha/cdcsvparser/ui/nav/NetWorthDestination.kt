@@ -11,6 +11,13 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import at.msd.friehs_bicha.cdcsvparser.app.GoalLine
+import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
+import at.msd.friehs_bicha.cdcsvparser.app.NonFinancialAssetLine
+import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyInputs
+import at.msd.friehs_bicha.cdcsvparser.ui.display.cashOnExchange
+import at.msd.friehs_bicha.cdcsvparser.ui.display.walletValueInEur
+import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
+import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import at.msd.friehs_bicha.cdcsvparser.app.GoalProgress
 import at.msd.friehs_bicha.cdcsvparser.app.GoalProgressRow
 import at.msd.friehs_bicha.cdcsvparser.app.NetWorthSnapshot
@@ -49,6 +56,7 @@ class NetWorthViewModel(
     private val core: CoreSource = Core,
     private val sheet: SheetSource = CoreSheet,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val wallets: () -> List<Wallet> = { core.walletsFeed.value.orEmpty() },
 ) : ViewModel() {
 
     /** The returns block: the core metric lines parsed + the priced series' first day. */
@@ -62,6 +70,9 @@ class NetWorthViewModel(
         private set
     /** The stock holdings' daily EUR value (the stocks chart). */
     var stockPoints by mutableStateOf<List<ChartPoint>>(emptyList())
+        private set
+    /** The composition Sankey's figures; null before the first read. */
+    var sankeyInputs by mutableStateOf<SankeyInputs?>(null)
         private set
     /** The last chart-series post (the returns builder's input). */
     var chartSeries by mutableStateOf<ChartSeries?>(null)
@@ -97,9 +108,29 @@ class NetWorthViewModel(
             val goals = withContext(io) {
                 sheet.sheetLines(GoalLine.KIND).mapNotNull { GoalLine.parse(it) }
             }
+            val stockHoldings = withContext(io) {
+                sheet.sheetLines(StockHoldingLine.KIND).mapNotNull { StockHoldingLine.parse(it) }
+            }
+            val inputs = withContext(io) {
+                val wallets = wallets()
+                SankeyInputs(
+                    cryptoValues = wallets
+                        .filter { it !is CroCardWallet && !it.isOutsideWallet && it.currencyType != "EUR" }
+                        .groupBy { it.currencyType }
+                        .mapValues { (_, ws) -> ws.sumOf { walletValueInEur(it) } },
+                    cashEur = cashOnExchange(wallets),
+                    stocks = stockHoldings.mapNotNull { h -> h.valueEur?.let { (h.label ?: h.symbol) to it } },
+                    otherAssets = sheet.sheetLines(NonFinancialAssetLine.KIND)
+                        .mapNotNull { NonFinancialAssetLine.parse(it) }
+                        .map { it.label to it.valueEur },
+                    liabilities = sheet.sheetLines(LiabilityLine.KIND)
+                        .mapNotNull { LiabilityLine.parse(it) }
+                        .map { it.label to (it.balanceEur ?: 0.0) },
+                )
+            }
             val points = withContext(io) {
                 StockValueSeries.build(
-                    holdings = sheet.sheetLines(StockHoldingLine.KIND).mapNotNull { StockHoldingLine.parse(it) },
+                    holdings = stockHoldings,
                     history = StockPriceStore.history(),
                     livePrices = StockPriceStore.currentPrices(),
                     today = LocalDate.now(),
@@ -108,6 +139,7 @@ class NetWorthViewModel(
             snapshot = lines.firstOrNull()?.let { NetWorthSnapshot.parse(it) }
             goalRows = GoalProgressRow.from(goals, lines.mapNotNull { GoalProgress.parse(it) })
             stockPoints = points
+            sankeyInputs = inputs
         }
     }
 
@@ -188,5 +220,6 @@ fun NetWorthDestination(onTrackedAssetsClick: () -> Unit, onHoldingsClick: (Hold
         onHoldingsClick = onHoldingsClick,
         onGoalsChanged = viewModel::refreshSnapshot,
         stockPoints = viewModel.stockPoints,
+        sankeyInputs = viewModel.sankeyInputs,
     )
 }

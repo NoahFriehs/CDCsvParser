@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -28,7 +29,9 @@ import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.GoalMetric
 import at.msd.friehs_bicha.cdcsvparser.app.GoalProgressRow
 import at.msd.friehs_bicha.cdcsvparser.app.NetWorthSnapshot
+import at.msd.friehs_bicha.cdcsvparser.app.networth.NetWorthSankey
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
+import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyInputs
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import java.time.LocalDate
 
@@ -61,6 +64,8 @@ fun NetWorthScreen(
     onGoalsChanged: () -> Unit = {},
     /** The stock holdings' daily EUR value (the stocks chart); empty = no chart. */
     stockPoints: List<ChartPoint> = emptyList(),
+    /** The composition Sankey's figures; null = no diagram yet. */
+    sankeyInputs: SankeyInputs? = null,
 ) {
     val trackedLabel = stringResource(R.string.networth_row_tracked)
     val assetsLabel = stringResource(R.string.networth_row_assets)
@@ -156,6 +161,37 @@ fun NetWorthScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            // The composition: where the net worth comes from.
+            val sankeyLabels = NetWorthSankey.Labels(
+                crypto = stringResource(R.string.sankey_crypto),
+                stocks = stocksLabel,
+                cash = stringResource(R.string.sankey_cash),
+                otherAssets = stringResource(R.string.sankey_other_assets),
+                assets = stringResource(R.string.sankey_assets),
+                netWorth = netLabel,
+                shortfall = stringResource(R.string.sankey_shortfall),
+                other = otherFormat(),
+            )
+            val sankey = sankeyInputs?.let {
+                NetWorthSankey.build(
+                    trackedAssetsEur = snapshot.trackedAssetsEur,
+                    cashEur = it.cashEur,
+                    cryptoValues = it.cryptoValues,
+                    stocks = it.stocks,
+                    otherAssets = it.otherAssets,
+                    liabilities = it.liabilities,
+                    labels = sankeyLabels,
+                )
+            }
+            if (sankey != null) {
+                Spacer(Modifier.height(24.dp))
+                Text(
+                    text = stringResource(R.string.networth_sankey_title),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Spacer(Modifier.height(8.dp))
+                NetWorthSankeyChart(model = sankey, modifier = Modifier.fillMaxWidth())
+            }
             // The stocks chart: each day valued at that day's close.
             if (stockPoints.size >= 2) {
                 Spacer(Modifier.height(24.dp))
@@ -220,6 +256,13 @@ fun NetWorthScreen(
             Spacer(Modifier.height(24.dp))
         }
     }
+}
+
+/** "Other (n)": hoisted, the Sankey builder runs outside composition. */
+@Composable
+private fun otherFormat(): (Int) -> String {
+    val resources = LocalResources.current
+    return { n -> resources.getString(R.string.sankey_other, n) }
 }
 
 /**
