@@ -139,7 +139,17 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
         for (chunk in remaining.chunked(BULK_BATCH_SIZE)) {
             fetchCoinGeckoBulk(chunk, searchBudget)?.forEach { (symbol, price) -> prices[symbol] = price }
         }
+        // Known-priceless symbols are an answer (0.0); anything else left
+        // out stays missing so the caller keeps its fallback and retries.
+        remaining.filter { it !in prices && isKnownPriceless(it) }.forEach { prices[it] = 0.0 }
         return prices
+    }
+
+    /** No live price by design, or CoinGecko's catalog has no id for it (negative cache). */
+    private fun isKnownPriceless(symbol: String): Boolean {
+        if (NO_LIVE_PRICE_SYMBOLS.contains(symbol.uppercase())) return true
+        val seenAt = unknownSymbols[symbol] ?: return false
+        return System.currentTimeMillis() - seenAt < NEGATIVE_CACHE_TTL_MS
     }
 
     /** The effective CryptoCompare key ("" = keyless, also before the app context exists). */
@@ -163,14 +173,7 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
                     }
                     return null
                 }
-                val body = response.body()
-                when {
-                    // {"EUR": 42000.5}
-                    body?.EUR != null -> body.EUR
-                    // {"Data": "-1"} -> symbol unknown
-                    body?.Data != null -> 0.0
-                    else -> null
-                }
+                ccPriceOf(response.body())
             }
         } catch (e: Exception) {
             FileLog.d(TAG_CC, "Failed to get price for $symbol from CryptoCompare: $e")
@@ -186,7 +189,9 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
         }
         return try {
             spacing()
-            val coinId = resolveCoinGeckoId(symbol) ?: return 0.0
+            // Unresolved: 0.0 only when the symbol is known to have no
+            // price; a failed (rate-limited) search is a retry, not a zero.
+            val coinId = resolveCoinGeckoId(symbol) ?: return if (isKnownPriceless(symbol)) 0.0 else null
             executeClosed(cgApi.simplePrice(coinId, "eur")) { response ->
                 if (response.code() == 429) {
                     noteCoinGecko429()
@@ -553,6 +558,19 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
          * coins — see the 2026-10-08 BOOST incident: 471 M tokens priced at
          * the wrong BOOST, a 764 k€ phantom position).
          */
+        /**
+         * The EUR price in a CryptoCompare `data/price` reply: the price,
+         * 0.0 when the reply says the market does not exist (an unknown
+         * symbol), null for any other error reply (rate limit, auth) -
+         * a transient failure must not read as "no value".
+         */
+        internal fun ccPriceOf(body: PriceApi.CcPriceResponse?): Double? = when {
+            body == null -> null
+            body.EUR != null -> body.EUR
+            body.Response == "Error" && body.Message?.contains("does not exist") == true -> 0.0
+            else -> null
+        }
+
         internal val NO_LIVE_PRICE_SYMBOLS = setOf("XAU", "NFT", "XVVS", "BOOST", "CAT")
         private val KEY_MAPPINGS = mapOf(
             "BTC" to "bitcoin", "ETH" to "ethereum", "DOGE" to "dogecoin",

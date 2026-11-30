@@ -320,14 +320,12 @@ class AssetValue private constructor() : Serializable {
                     isRunning = false
                     markOfflineUnlessRateLimited()
                 } else {
-                    // Cache every requested symbol: ones without a price
-                    // are stored as 0.0 ("no value at endpoint") so the
-                    // re-post and the per-wallet lookups afterwards are
-                    // pure cache hits (see the main-thread guard in
-                    // [getPrice]).
-                    missing.forEach { symbol ->
-                        cache.addPrice(symbol, bulk[symbol] ?: 0.0)
-                    }
+                    // Cache only what came back. A symbol left out of a
+                    // partial answer (rate limit, failed id search) keeps
+                    // its stale / static fallback and is fetched again on
+                    // the next pass; a known-priceless symbol arrives as
+                    // an explicit 0.0.
+                    bulk.forEach { (symbol, price) -> cache.addPrice(symbol, price) }
                     isConnected = true
                     isRunning = true
                 }

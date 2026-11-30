@@ -166,4 +166,16 @@ class AssetValuePricePassTest {
         assertEquals(listOf("BTC"), provider.requested.toList())
         assertEquals(101_000.0, assetValue.cachedPrice("BTC")!!, 0.0)
     }
+
+    @Test
+    fun `a partial answer keeps the fallback of the symbols it left out`() {
+        assetValue.cache.addPrice("BTC", 100_000.0, Instant.now().minusSeconds(301))
+        provider.result = mapOf("ETH" to 3_000.0)
+        val done = CountDownLatch(1)
+        assetValue.fetchPricesBulkAsync(listOf("BTC", "ETH")) { done.countDown() }
+        assertTrue(done.await(5, TimeUnit.SECONDS))
+        assertEquals(3_000.0, assetValue.cachedPrice("ETH")!!, 0.0)
+        // Not a manufactured 0.0: the stale price still values BTC.
+        assertEquals(100_000.0, assetValue.getPricesFromCache(listOf("BTC"))["BTC"]!!, 0.0)
+    }
 }

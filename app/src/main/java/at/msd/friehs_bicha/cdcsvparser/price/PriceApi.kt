@@ -95,8 +95,9 @@ object PriceApi {
     /**
      * CryptoCompare `data/price`.
      *
-     * Success: `{"EUR": 42000.5}` - the symbol is not in the catalog:
-     * `{"Data": "-1"}` (kept as [Any?] so both shapes parse).
+     * Success: `{"EUR": 42000.5}`; errors (unknown market, rate limit)
+     * carry `Response: "Error"` + a `Message` (see
+     * [CryptoPricesCryptoCompare.ccPriceOf]).
      */
     interface CryptoCompareApi {
         @GET("price")
@@ -112,6 +113,9 @@ object PriceApi {
     data class CcPriceResponse(
         val EUR: Double? = null,
         val Data: JsonElement? = null,
+        // Error replies: {"Response":"Error","Message":"...","Data":{}}
+        val Response: String? = null,
+        val Message: String? = null,
     )
 
     interface CoinGeckoApi {
