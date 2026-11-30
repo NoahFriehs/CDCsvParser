@@ -15,10 +15,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -94,9 +99,11 @@ internal fun ChartPanel(
     // single-series chips become visibility toggles (allVisible).
     var isAll by remember { mutableStateOf(false) }
     var allVisible by remember { mutableStateOf<Set<ChartSeries>>(ChartSeries.entries.toHashSet()) }
-    var timeFrame by remember { mutableStateOf(TimeFrame.MONTH) }
     var range by remember { mutableStateOf(ChartRange.ALL) }
     var customRange by remember { mutableStateOf<Pair<LocalDate, LocalDate>?>(null) }
+    /** The interval picked from the menu; null = the span's default. */
+    var frameOverride by remember { mutableStateOf<TimeFrame?>(null) }
+    var frameMenuOpen by remember { mutableStateOf(false) }
     /** The touched bucket (tooltip); null = nothing selected. */
     var selectedPoint by remember { mutableStateOf<ChartPoint?>(null) }
     /** The touched bucket in "All" mode (which series + which bucket). */
@@ -104,6 +111,27 @@ internal fun ChartPanel(
     var showRangeDialog by remember { mutableStateOf(false) }
     var showValuesDialog by remember { mutableStateOf(false) }
     val today = remember { LocalDate.now() }
+    // The custom range never goes before the first activity day.
+    val firstActivity = remember(seriesData, walletData) {
+        (walletData.values.flatten().map { it.date } +
+            seriesData.values.flatten().map { it.date }).minOrNull() ?: today
+    }
+    val lastActivity = remember(seriesData, walletData) {
+        (walletData.values.flatten().map { it.date } +
+            seriesData.values.flatten().map { it.date }).maxOrNull() ?: today
+    }
+    // The visible span picks the interval unless the menu overrode it.
+    // "All" spans the ledger itself (a stale export would otherwise get
+    // a coarse interval for the empty years since its last row); a
+    // preset spans up to today, where the value line still runs.
+    val timeFrame = frameOverride ?: run {
+        val custom = customRange
+        val spanStart = custom?.first
+            ?: maxOf(range.startDate(today) ?: firstActivity, firstActivity)
+        val spanEnd = custom?.second
+            ?: if (range == ChartRange.ALL) lastActivity else today
+        defaultFrameForSpan(spanEnd.toEpochDay() - spanStart.toEpochDay())
+    }
     val priceSeriesMap = remember(history) {
         history.mapValues { PriceSeries(it.value.points) }
     }
@@ -373,11 +401,6 @@ internal fun ChartPanel(
         ChartSeries.BONUS to toArgbInt(MaterialTheme.colorScheme.tertiary),
     )
 
-    // The custom range never goes before the first activity day.
-    val firstActivity = remember(seriesData, walletData) {
-        (walletData.values.flatten().map { it.date } +
-            seriesData.values.flatten().map { it.date }).minOrNull() ?: today
-    }
 
     Column {
         Text(
@@ -385,34 +408,25 @@ internal fun ChartPanel(
             style = MaterialTheme.typography.titleMedium,
         )
         Spacer(Modifier.height(8.dp))
-        // 021: the series chips live in a plain horizontal scroll Row of
-        // natural-width [SeriesChip]s. A SingleChoiceSegmentedButtonRow was
-        // not usable here: M3's row force-weights its segments, and under
-        // the scroll container's unbounded width constraint it inflated
-        // each of the six segments to ~1/3 screen (three chips hidden
-        // behind a scroll with no affordance, off-viewport chips absent
-        // from the a11y hierarchy); a plain weighted Row instead collapses
-        // weighted children to its (zero) min size. The selectableGroup
-        // semantics and the negative border overlap mirror M3's own row.
+        // The series row scrolls horizontally: six chips do not fit a
+        // phone width, and a scroll keeps each at its natural width.
         Row(
             modifier = Modifier
                 .selectableGroup()
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(-SegmentedButtonDefaults.BorderWidth),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // The "All" segment + the four series; in All mode
+            // The "All" chip + the four series; in All mode
             // the four act as visibility toggles (the last visible one
             // can not be turned off), tapping "All" again exits. The Σ
             // toggle (spent as the running total) rides the same row -
-            // disabled whenever the SPENT series is not visible; the
-            // scroll keeps the six segments reachable on narrow screens.
-            val total = ChartSeries.entries.size + 2
+            // disabled whenever the SPENT series is not visible.
             // Wallet mode draws ONE line (the selected wallet's valued
             // balance): the aggregate series selection is meaningless there,
             // so the whole row is disabled - the selection state itself is
             // untouched and comes back when the wallet scope is cleared.
             val seriesRowEnabled = !inWalletMode
-            SeriesChip(
+            PanelChip(
                 selected = if (seriesRowEnabled) isAll else false,
                 enabled = seriesRowEnabled,
                 onClick = {
@@ -421,11 +435,10 @@ internal fun ChartPanel(
                     selectedPoint = null
                     overlaySelection = null
                 },
-                shape = SegmentedButtonDefaults.itemShape(0, total),
                 label = stringResource(R.string.series_all),
             )
-            ChartSeries.entries.forEachIndexed { index, series ->
-                SeriesChip(
+            ChartSeries.entries.forEach { series ->
+                PanelChip(
                     selected = if (seriesRowEnabled)
                         if (isAll) series in allVisible else selectedSeries == series
                     else false,
@@ -443,13 +456,12 @@ internal fun ChartPanel(
                         selectedPoint = null
                         overlaySelection = null
                     },
-                    shape = SegmentedButtonDefaults.itemShape(index + 1, total),
                     label = stringResource(series.labelRes),
                 )
             }
             val spentVisible = if (isAll) ChartSeries.SPENT in allVisible
                 else selectedSeries == ChartSeries.SPENT
-            SeriesChip(
+            PanelChip(
                 selected = spentCumulative,
                 enabled = spentVisible && seriesRowEnabled,
                 onClick = {
@@ -457,71 +469,92 @@ internal fun ChartPanel(
                     selectedPoint = null
                     overlaySelection = null
                 },
-                shape = SegmentedButtonDefaults.itemShape(ChartSeries.entries.size + 1, total),
                 // The glyph is language-neutral; the localised name is the
                 // accessibility label.
                 label = "Σ",
                 a11yLabel = stringResource(R.string.chart_cumulative_spent_cd),
             )
         }
-        Spacer(Modifier.height(8.dp))
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            TimeFrame.entries.forEachIndexed { index, frame ->
-                SegmentedButton(
-                    selected = timeFrame == frame,
-                    onClick = {
-                        timeFrame = frame
-                        selectedPoint = null
-                        overlaySelection = null
-                    },
-                    shape = SegmentedButtonDefaults.itemShape(index, TimeFrame.entries.size),
-                    modifier = Modifier.a11yTarget().selectionPopModifier(timeFrame == frame),
-                ) {
-                    Text(stringResource(frame.labelRes))
-                }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            ChartRange.entries.forEachIndexed { index, r ->
-                SegmentedButton(
+        // The range row: the presets + the custom range, which shows its
+        // dates once set (tap again to change them).
+        Row(
+            modifier = Modifier
+                .selectableGroup()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ChartRange.entries.forEach { r ->
+                PanelChip(
                     selected = customRange == null && range == r,
                     onClick = {
                         range = r
                         customRange = null
+                        frameOverride = null
                         selectedPoint = null
                         overlaySelection = null
                     },
-                    shape = SegmentedButtonDefaults.itemShape(index, ChartRange.entries.size),
-                    modifier = Modifier.a11yTarget().selectionPopModifier(customRange == null && range == r),
-                ) {
-                    Text(stringResource(r.labelRes))
-                }
+                    label = stringResource(r.labelRes),
+                )
             }
-        }
-        Spacer(Modifier.height(4.dp))
-        TextButton(
-            onClick = { showRangeDialog = true },
-            modifier = Modifier.fillMaxWidth().a11yTarget(),
-        ) {
-            Text(
-                text = if (customRange != null) {
-                    stringResource(
-                        R.string.range_active,
-                        shortDate(customRange!!.first),
-                        shortDate(customRange!!.second),
-                    )
-                } else {
-                    stringResource(R.string.range_custom)
-                },
+            PanelChip(
+                selected = customRange != null,
+                onClick = { showRangeDialog = true },
+                label = customRange?.let {
+                    stringResource(R.string.range_active, shortDate(it.first), shortDate(it.second))
+                } ?: stringResource(R.string.range_custom),
             )
         }
-        if (hasChartData) {
-            TextButton(
-                onClick = { showValuesDialog = true },
-                modifier = Modifier.fillMaxWidth().a11yTarget(),
-            ) {
-                Text(stringResource(R.string.chart_show_values))
+        // The interval follows the visible span (defaultFrameForSpan); the
+        // menu overrides it until the next range pick.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box {
+                AssistChip(
+                    onClick = { frameMenuOpen = true },
+                    label = {
+                        Text(stringResource(R.string.chart_interval, stringResource(timeFrame.labelRes)))
+                    },
+                    trailingIcon = {
+                        Icon(
+                            imageVector = Icons.Filled.ArrowDropDown,
+                            contentDescription = null,
+                            modifier = Modifier.size(AssistChipDefaults.IconSize),
+                        )
+                    },
+                    modifier = Modifier.a11yTarget(),
+                )
+                DropdownMenu(
+                    expanded = frameMenuOpen,
+                    onDismissRequest = { frameMenuOpen = false },
+                ) {
+                    TimeFrame.entries.forEach { frame ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(frame.labelRes)) },
+                            onClick = {
+                                frameOverride = frame
+                                frameMenuOpen = false
+                                selectedPoint = null
+                                overlaySelection = null
+                            },
+                            leadingIcon = if (frame == timeFrame) {
+                                { Icon(Icons.Filled.Check, contentDescription = null) }
+                            } else {
+                                null
+                            },
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            if (hasChartData) {
+                TextButton(
+                    onClick = { showValuesDialog = true },
+                    modifier = Modifier.a11yTarget(),
+                ) {
+                    Text(stringResource(R.string.chart_show_values))
+                }
             }
         }
         if (historyIncomplete) {
@@ -677,28 +710,25 @@ internal fun ChartPanel(
                 modifier = Modifier
                     .selectableGroup()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(-SegmentedButtonDefaults.BorderWidth),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                val totalChips = walletData.size + 1
-                SeriesChip(
+                PanelChip(
                     selected = activeScope == null,
                     onClick = {
                         onWalletScopeChanged(null)
                         selectedPoint = null
                         overlaySelection = null
                     },
-                    shape = SegmentedButtonDefaults.itemShape(0, totalChips),
                     label = stringResource(R.string.chart_wallet_total),
                 )
-                walletData.keys.forEachIndexed { index, currency ->
-                    SeriesChip(
+                walletData.keys.forEach { currency ->
+                    PanelChip(
                         selected = activeScope == currency,
                         onClick = {
                             onWalletScopeChanged(currency)
                             selectedPoint = null
                             overlaySelection = null
                         },
-                        shape = SegmentedButtonDefaults.itemShape(index + 1, totalChips),
                         label = currency,
                     )
                 }
@@ -714,6 +744,7 @@ internal fun ChartPanel(
             onDismiss = { showRangeDialog = false },
             onApply = { applied ->
                 customRange = applied
+                frameOverride = null
                 selectedPoint = null
                 showRangeDialog = false
             },
@@ -746,8 +777,7 @@ internal val SpendScope.labelRes: Int
         SpendScope.BLENDED -> R.string.spend_scope_both
     }
 
-// The frame row uses SHORT labels (W/M/Q/J + T/D) so the
-// upcoming 6 h / 15 m intraday frames fit the same one row.
+/** String resource for an interval (the menu item and the chip label). */
 internal val TimeFrame.labelRes: Int
     get() = when (this) {
         TimeFrame.WEEK -> R.string.timeframe_week

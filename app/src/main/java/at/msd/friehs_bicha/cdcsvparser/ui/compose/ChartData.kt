@@ -113,6 +113,19 @@ enum class ChartRange {
     }
 }
 
+/**
+ * The bucket a visible span of [spanDays] days opens with: about 10-30
+ * points whatever the span (days up to a month, weeks up to half a
+ * year, months up to three years, quarters beyond). Never an intraday
+ * frame - those carry their own fixed windows and are picked by hand.
+ */
+fun defaultFrameForSpan(spanDays: Long): TimeFrame = when {
+    spanDays <= 31 -> TimeFrame.DAY
+    spanDays <= 190 -> TimeFrame.WEEK
+    spanDays <= 3 * 366 -> TimeFrame.MONTH
+    else -> TimeFrame.QUARTER
+}
+
 /** One daily point of a series (already EUR-valued where applicable). */
 data class DailyPoint(val date: LocalDate, val value: Double)
 

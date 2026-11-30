@@ -39,13 +39,14 @@
     <string name="chart_cumulative_spent_cd">Cumulative spent</string>
     <!-- Short labels so the row keeps fitting when 6 h / 15 m
          (the intraday frames) join it. D = day (English); the German resource says T. -->
-    <string name="timeframe_week">W</string>
-    <string name="timeframe_month">M</string>
-    <string name="timeframe_quarter">Q</string>
-    <string name="timeframe_year">Y</string>
-    <string name="timeframe_day">D</string>
-    <string name="timeframe_6h">6 h</string>
-    <string name="timeframe_15m">15 m</string>
+    <string name="timeframe_week">Week</string>
+    <string name="timeframe_month">Month</string>
+    <string name="timeframe_quarter">Quarter</string>
+    <string name="timeframe_year">Year</string>
+    <string name="timeframe_day">Day</string>
+    <string name="timeframe_6h">6 hours</string>
+    <string name="chart_interval">Interval: %1$s</string>
+    <string name="timeframe_15m">15 minutes</string>
     <string name="series_all">All</string>
     <string name="chart_intraday_note">Last %1$d days · data until %2$s</string>
     <string name="chart_intraday_note_window">Range %1$s – %2$s · data until %3$s</string>

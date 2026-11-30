@@ -12,6 +12,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.bucketStartDate
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.bucketKey
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.bucketize
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.cumulative
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.defaultFrameForSpan
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.historicalStockSeries
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.limitRange
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.IntradayFrame
@@ -1320,5 +1321,21 @@ class ChartDataTest {
                 windowEnd = 136_800L,
             ),
         )
+    }
+
+    @Test
+    fun defaultFrameFollowsTheVisibleSpan() {
+        assertEquals(TimeFrame.DAY, defaultFrameForSpan(0))
+        assertEquals(TimeFrame.DAY, defaultFrameForSpan(31))
+        assertEquals(TimeFrame.WEEK, defaultFrameForSpan(32))
+        // 3M and 6M presets
+        assertEquals(TimeFrame.WEEK, defaultFrameForSpan(92))
+        assertEquals(TimeFrame.WEEK, defaultFrameForSpan(184))
+        // 1Y and 2Y presets
+        assertEquals(TimeFrame.MONTH, defaultFrameForSpan(365))
+        assertEquals(TimeFrame.MONTH, defaultFrameForSpan(731))
+        assertEquals(TimeFrame.MONTH, defaultFrameForSpan(3 * 366))
+        // 5Y preset
+        assertEquals(TimeFrame.QUARTER, defaultFrameForSpan(1826))
     }
 }

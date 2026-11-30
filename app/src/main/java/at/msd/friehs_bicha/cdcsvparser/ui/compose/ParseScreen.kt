@@ -24,7 +24,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -205,18 +204,12 @@ fun ParseScreen(
                 Spacer(Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.selectableGroup(),
-                    horizontalArrangement = Arrangement.spacedBy(
-                        -SegmentedButtonDefaults.BorderWidth,
-                    ),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    SpendScope.entries.forEachIndexed { index, scope ->
-                        SeriesChip(
+                    SpendScope.entries.forEach { scope ->
+                        PanelChip(
                             selected = spend.scope == scope,
                             onClick = { onSpendScopeChanged(scope) },
-                            shape = SegmentedButtonDefaults.itemShape(
-                                index,
-                                SpendScope.entries.size,
-                            ),
                             label = stringResource(scope.labelRes),
                         )
                     }

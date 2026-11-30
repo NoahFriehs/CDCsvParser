@@ -107,9 +107,26 @@ class ComposeUiTest {
     }
 
     private fun waitFor(by: BySelector, message: String, timeout: Long = TIMEOUT_MS): UiObject2 {
-        val obj = device.wait(Until.findObject(by), timeout)
+        // Half the budget on the cached tree, the rest on a fresh one.
+        val obj = device.wait(Until.findObject(by), timeout / 2)
+            ?: run {
+                clearA11yCache()
+                device.wait(Until.findObject(by), timeout - timeout / 2)
+            }
         assertNotNull("$message - screen had: ${visibleTexts()}", obj)
         return obj
+    }
+
+    /**
+     * Drops this connection's cached accessibility nodes. A lazy list that
+     * fills in during a tab switch can be drawn while the cache still
+     * holds the empty list (no content-change event refreshed it); a
+     * fresh query sees the rows. No-op below API 34.
+     */
+    private fun clearA11yCache() {
+        if (android.os.Build.VERSION.SDK_INT >= 34) {
+            InstrumentationRegistry.getInstrumentation().uiAutomation.clearCache()
+        }
     }
 
     /** [x1, y1, x2, y2] of the a11y root window (the first dump node). */
@@ -325,6 +342,7 @@ class ComposeUiTest {
         var rows = transactionRows("UI Test Wallet")
         while (rows.size < 2 && System.currentTimeMillis() < deadline) {
             sleep(500)
+            clearA11yCache()
             rows = transactionRows("UI Test Wallet")
         }
         assertEquals("rows - screen had: ${visibleTexts()}", 2, rows.size)
@@ -500,13 +518,13 @@ class ComposeUiTest {
     }
 
     /**
-     * Hammer the three chip rows of the posted chart panel in
-     * a fast, alternating order (the reported phone-crash interaction) and
-     * assert the app is still alive with the chart panel intact. Will not
-     * reproduce the data/OS-specific phone crash itself, but catches any
-     * regression of the same SHAPE — an exception thrown during a
-     * series/time-frame/range state swap (stale highlight carried across a
-     * `data =` swap etc.) — in CI.
+     * Hammer the chart panel's controls (series chips, range chips, the
+     * interval menu) in a fast, alternating order (the reported
+     * phone-crash interaction) and assert the app is still alive with the
+     * chart panel intact. Will not reproduce the data/OS-specific phone
+     * crash itself, but catches any regression of the same SHAPE - an
+     * exception thrown during a series/interval/range state swap (stale
+     * highlight carried across a `data =` swap etc.) - in CI.
      */
     @Test
     fun rapidChartChipSwitchingKeepsTheAppAlive() {
@@ -530,37 +548,45 @@ class ComposeUiTest {
             str(R.string.range_one_year),
             str(R.string.range_all),
         )
+        // The interval chip reads "Interval: <frame>": match its prefix.
+        val intervalPrefix = str(R.string.chart_interval).substringBefore("%")
         var clicks = 0
-        // 36 iterations: three rows in round-robin, cycling all four chips
-        // of the active row -> every chip hit at least 3 times, and the
-        // row changes every tap (the data swaps on most of them).
+        // 36 iterations: three controls in round-robin, cycling all four
+        // entries of each -> every entry hit at least 3 times, and the
+        // control changes every tap (the data swaps on most of them).
         // A stale UiObject2 (chip recreated by a recomposition) just
         // misses that one click - the next iteration replaces it.
         for (i in 0 until 36) {
-            val row = when (i % 3) {
-                0 -> series
-                1 -> frames
-                else -> ranges
-            }
-            val chip = device.findObject(By.text(row[i % row.size]))
-            if (chip != null) {
-                chip.click()
-                clicks++
+            when (i % 3) {
+                0 -> device.findObject(By.text(series[i % series.size]))?.let {
+                    it.click()
+                    clicks++
+                }
+                1 -> device.findObject(By.textStartsWith(intervalPrefix))?.let { chip ->
+                    chip.click()
+                    device.wait(Until.findObject(By.text(frames[i % frames.size])), 2_000)?.let {
+                        it.click()
+                        clicks++
+                    } ?: device.pressBack()
+                }
+                else -> device.findObject(By.text(ranges[i % ranges.size]))?.let {
+                    it.click()
+                    clicks++
+                }
             }
         }
         assertTrue("too few taps landed ($clicks) - chips not found", clicks >= 12)
         // The app survived: the activity is resumable and the chart panel
-        // (title + all three chip rows) is still there.
+        // (title + its controls) is still there.
         waitText(str(R.string.overview_charts))
         // Settle: the very last tap of the routine just swapped the chart
         // state - counting from a mid-recomposition snapshot is a race.
         sleep(500)
-        // The parse screen is one vertical ScrollView and the fragment -
-        // hence its scroll offset - survives across the tests of one
-        // session: an earlier test's scroll-down (the attribution check)
-        // can leave the chart panel's rows partly above the screen, where
-        // a swipe on their band is a no-op. Drag back to the top first
-        // (harmless no-op when already at the top).
+        // The overview is one vertical scroll whose offset survives across
+        // the tests of one session: an earlier test's scroll-down can leave
+        // the panel's rows partly above the screen, where a swipe on their
+        // band is a no-op. Drag back to the top first (harmless no-op when
+        // already at the top).
         val screen = screenBounds() ?: return
         repeat(2) {
             // Fixed band (all CI/local AVDs are 1080x2400-class): a long
@@ -568,13 +594,13 @@ class ComposeUiTest {
             device.swipe(screen[2] / 2, 400, screen[2] / 2, 2000, 40)
             sleep(300)
         }
-        // The frame and range rows are full-width and never scroll: every
-        // label must be in the a11y tree.
-        val fixedChips = (frames + ranges).count { device.findObject(By.text(it)) != null }
-        assertEquals(
-            "frame/range rows incomplete after rapid switching",
-            frames.size + ranges.size,
-            fixedChips,
+        // The four presets under test sit at the start of the range row
+        // (in view without scrolling); the interval chip is one control.
+        val fixedChips = ranges.count { device.findObject(By.text(it)) != null }
+        assertEquals("range row incomplete after rapid switching", ranges.size, fixedChips)
+        assertTrue(
+            "interval chip missing after rapid switching",
+            device.findObject(By.textStartsWith(intervalPrefix)) != null,
         )
         // The series row scrolls horizontally: on narrow screens the
         // later chips sit beyond the viewport, where Compose keeps them out

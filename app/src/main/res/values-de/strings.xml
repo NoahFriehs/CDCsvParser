@@ -38,13 +38,14 @@
     <string name="chart_cumulative_spent_cd">Kumulative Ausgaben</string>
     <!-- Short labels (T = Tag) so the row keeps fitting when
          6 h / 15 m join it. -->
-    <string name="timeframe_week">W</string>
-    <string name="timeframe_month">M</string>
-    <string name="timeframe_quarter">Q</string>
-    <string name="timeframe_year">J</string>
-    <string name="timeframe_day">T</string>
-    <string name="timeframe_6h">6 h</string>
-    <string name="timeframe_15m">15 m</string>
+    <string name="timeframe_week">Woche</string>
+    <string name="timeframe_month">Monat</string>
+    <string name="timeframe_quarter">Quartal</string>
+    <string name="timeframe_year">Jahr</string>
+    <string name="timeframe_day">Tag</string>
+    <string name="timeframe_6h">6 Stunden</string>
+    <string name="chart_interval">Intervall: %1$s</string>
+    <string name="timeframe_15m">15 Minuten</string>
     <string name="series_all">Alle</string>
     <string name="chart_intraday_note">Letzte %1$d Tage · Daten bis %2$s</string>
     <string name="chart_intraday_note_window">Zeitraum %1$s – %2$s · Daten bis %3$s</string>

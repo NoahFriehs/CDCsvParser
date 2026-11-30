@@ -284,9 +284,26 @@ internal abstract class PersistenceRestartSupport(private val wipesAtStart: Bool
     }
 
     protected fun waitFor(by: BySelector, message: String, timeout: Long = TIMEOUT_MS): UiObject2 {
-        val obj = device.wait(Until.findObject(by), timeout)
+        // Half the budget on the cached tree, the rest on a fresh one.
+        val obj = device.wait(Until.findObject(by), timeout / 2)
+            ?: run {
+                clearA11yCache()
+                device.wait(Until.findObject(by), timeout - timeout / 2)
+            }
         assertNotNull("$message - screen had: ${visibleTexts()}", obj)
         return obj
+    }
+
+    /**
+     * Drops this connection's cached accessibility nodes. A lazy list that
+     * fills in during a tab switch can be drawn while the cache still
+     * holds the empty list (no content-change event refreshed it); a
+     * fresh query sees the rows. No-op below API 34.
+     */
+    protected fun clearA11yCache() {
+        if (android.os.Build.VERSION.SDK_INT >= 34) {
+            InstrumentationRegistry.getInstrumentation().uiAutomation.clearCache()
+        }
     }
 
     protected fun waitText(text: String, timeout: Long = TIMEOUT_MS): UiObject2 =
