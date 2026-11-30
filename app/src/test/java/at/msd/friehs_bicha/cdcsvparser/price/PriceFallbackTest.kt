@@ -153,6 +153,13 @@ class PriceFallbackTest {
     }
 
     @Test
+    fun `the note is absent when offline but every held price is fresh`() {
+        assetValue.isConnected = false
+        assetValue.cache.addPrice("BTC", 50_000.0)          // fresh, age 0
+        assertNull(assetValue.offlinePriceNote(listOf("EUR", "BTC")))
+    }
+
+    @Test
     fun `the note distinguishes a fully static valuation from a cached one`() {
         assetValue.isConnected = false
         val note = assetValue.offlinePriceNote(listOf("XLT", "ZZR"))!!

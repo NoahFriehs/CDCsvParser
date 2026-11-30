@@ -148,12 +148,13 @@ class AssetValuePricePassTest {
     }
 
     @Test
-    fun `an offline fire is a no-op for the offline backstop`() {
+    fun `a fire while flagged offline probes and a success clears the flag`() {
         assetValue.isConnected = false
-        var completed = false
-        assetValue.fetchPricesBulkAsync(listOf("BTC")) { completed = true }
-        assertEquals(0, provider.bulkCalls.get())
-        assertFalse(completed)
+        val done = CountDownLatch(1)
+        assetValue.fetchPricesBulkAsync(listOf("BTC")) { done.countDown() }
+        assertTrue(done.await(5, TimeUnit.SECONDS))
+        assertEquals(1, provider.bulkCalls.get())
+        assertTrue("a successful fetch is proof of a connection", assetValue.isConnected)
     }
 
     @Test

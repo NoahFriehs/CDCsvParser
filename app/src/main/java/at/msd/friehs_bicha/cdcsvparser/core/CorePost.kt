@@ -352,6 +352,8 @@ internal fun CoreService.getAssetMap(walletId: Int): WalletAssets {
         profitLossText = StringHelper.formatAmountToString(
             getValueOfAssetsByWID(walletId) - moneySpent
         ),
-        pricesRunning = AssetValue.getInstance().isRunning,
+        // Cached prices of any age value the wallet; only a cold, failed
+        // provider has nothing to show.
+        pricesRunning = AssetValue.getInstance().let { it.isRunning || it.cacheKeys().isNotEmpty() },
     )
 }

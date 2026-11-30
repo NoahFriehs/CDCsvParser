@@ -261,6 +261,8 @@ class AssetValue private constructor() : Serializable {
     fun offlinePriceNote(symbols: List<String>): OfflinePriceNote? {
         if (isConnected) return null
         val held = symbols.filter { it != "EUR" }
+        // Every held price fresh: the numbers are current, whatever the flag says.
+        if (held.all { cache.testCache(it) }) return null
         val cacheUsed = held.filter { cache.getStale(it) != null }
         val staticUsed = held.filter { cache.getStale(it) == null && staticPrice(it) > 0.0 }
         if (cacheUsed.isEmpty() && staticUsed.isEmpty()) return null
@@ -284,9 +286,8 @@ class AssetValue private constructor() : Serializable {
      * Stale entries are shown to the user by design during the TTL gap,
      * but they count as missing here so a re-run of the price pass
      * refreshes them. No-op WITHOUT [onCompleted] when there is nothing
-     * to fetch (nothing changed - no re-post needed), when the network
-     * flag says offline (the offline retry loop re-runs the pass), or
-     * when a fetch is already in flight (its completion re-posts).
+     * to fetch (nothing changed - no re-post needed) or when a fetch is
+     * already in flight (its completion re-posts).
      *
      * @param symbols the symbols to check ("EUR" is never fetched)
      * @param onCompleted invoked on the price-check thread AFTER the
@@ -298,10 +299,9 @@ class AssetValue private constructor() : Serializable {
             // Everything is fresh: nothing changed, no re-post needed.
             return
         }
-        if (!isConnected) {
-            FileLog.e("AssetValue", "No internet connection")
-            return
-        }
+        // No early return while the flag says offline: this fetch is the
+        // probe that brings it back (a flag set by a failed background pass
+        // would otherwise stick while the cards show cached prices).
         if (fetchInFlight) {
             // Set before the executor call, so overlapping fires from the
             // parse pass and the stale-price refresh cannot double-fetch.
