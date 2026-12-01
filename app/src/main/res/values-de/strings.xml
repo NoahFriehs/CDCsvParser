@@ -452,6 +452,15 @@
     <string name="spending_merchants">Händler</string>
     <string name="spending_merchants_help">Tippen Sie auf einen Händler, um ihn einer anderen Kategorie zuzuordnen; das gilt für alle seine Zahlungen.</string>
     <string name="spending_category_set_by_you">%1$s (von Ihnen gewählt)</string>
+    <string name="spending_history">Verlauf</string>
+    <string name="spending_history_all">Alle</string>
+    <string name="spending_history_empty">Noch keine Kartenausgaben.</string>
+    <string name="spending_history_average">Ø %1$s pro Monat</string>
+    <string name="spending_history_budget">Budget %1$s</string>
+    <plurals name="spending_history_a11y">
+        <item quantity="one">Ausgaben von %1$d Monat</item>
+        <item quantity="other">Ausgaben pro Monat, %1$d Monate</item>
+    </plurals>
     <string name="spending_recurring">Wiederkehrende Zahlungen</string>
     <string name="spending_recurring_empty">Noch keine wiederkehrenden Zahlungen erkannt - sie erscheinen nach drei Zahlungen in gleichem Abstand und gleicher Höhe.</string>
     <string name="spending_recurring_total">Insgesamt etwa %1$s pro Monat</string>

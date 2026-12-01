@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.DateTimeParseException
 
 /**
@@ -111,6 +112,27 @@ object SpendingLines {
             spentEur = f[4].finite() ?: return null,
             percent = f[5].finite() ?: return null,
         )
+    }
+
+    /** Net spend per month, oldest first, and the category's monthly budget (null = none / all categories). */
+    data class SpendHistory(val months: List<Pair<YearMonth, Double>>, val limitEur: Double?)
+
+    /** The `HISTORY;<category>|ALL` lines: `HIS;<YYYY-MM>;<eur>` per month, then an optional `LIM;<limit>`. */
+    fun parseHistory(lines: List<String>): SpendHistory {
+        val months = ArrayList<Pair<YearMonth, Double>>()
+        var limit: Double? = null
+        for (line in lines) {
+            val f = LiabilityLine.splitLine(line)
+            when {
+                f.size == 3 && f[0] == "HIS" -> {
+                    val month = try { YearMonth.parse(f[1]) } catch (e: DateTimeParseException) { null }
+                    val eur = f[2].finite()
+                    if (month != null && eur != null) months.add(month to eur)
+                }
+                f.size == 2 && f[0] == "LIM" -> limit = f[1].finite()?.takeIf { it > 0.0 }
+            }
+        }
+        return SpendHistory(months, limit)
     }
 
     /** `CM;<id>;<merchant>;<category>` - one override per merchant (the core replaces an older one). */

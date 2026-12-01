@@ -5,6 +5,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
+import java.time.YearMonth
 
 class SpendingLinesTest {
 
@@ -55,5 +56,16 @@ class SpendingLinesTest {
         assertEquals(85.0, fired.spentEur, 0.0)
         assertNull(FiredLine.parse("FIRED;BUDGET;b1;GROCERIES;90;85;100"))
         assertNull(FiredLine.parse("FIRED;BUDGET;b1;FOOD;80;85;100"))
+    }
+
+    @Test
+    fun parsesTheMonthlyHistory() {
+        val history = SpendingLines.parseHistory(
+            listOf("HIS;2026-01;12.99", "HIS;2026-02;0", "HIS;2026-13;5", "HIS;2026-03;x", "LIM;50"),
+        )
+        assertEquals(listOf(YearMonth.of(2026, 1) to 12.99, YearMonth.of(2026, 2) to 0.0), history.months)
+        assertEquals(50.0, history.limitEur!!, 0.0)
+        assertNull(SpendingLines.parseHistory(listOf("HIS;2026-01;1", "LIM;0")).limitEur)
+        assertTrue(SpendingLines.parseHistory(emptyList()).months.isEmpty())
     }
 }

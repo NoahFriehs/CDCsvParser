@@ -86,6 +86,8 @@ fun SpendingScreen() {
     var state by remember { mutableStateOf(SpendingState()) }
     var dialog by remember { mutableStateOf<SpendingDialog?>(null) }
     var reloadKey by remember { mutableIntStateOf(0) }
+    var historyCategory by remember { mutableStateOf<String?>(null) }
+    var history by remember { mutableStateOf(SpendingLines.SpendHistory(emptyList(), null)) }
     val month = months.getOrElse(monthIndex) { YearMonth.now() }
 
     LaunchedEffect(Unit) {
@@ -104,6 +106,12 @@ fun SpendingScreen() {
                 merchants = CoreService.query("MERCHANTS;$ym").mapNotNull { SpendingLines.parseMerchant(it) },
                 recurring = CoreService.query("RECURRING").mapNotNull { SpendingLines.parseRecurring(it) },
             )
+        }
+    }
+
+    LaunchedEffect(historyCategory, reloadKey) {
+        history = withContext(Dispatchers.IO) {
+            SpendingLines.parseHistory(CoreService.query("HISTORY;" + (historyCategory ?: "ALL")))
         }
     }
 
@@ -135,6 +143,7 @@ fun SpendingScreen() {
         CategoriesCard(state, onCategoryClick = { category ->
             dialog = SpendingDialog.Budget(category, state.budgets.firstOrNull { it.category == category })
         }, onAddBudget = { dialog = SpendingDialog.Budget(null, null) })
+        HistoryCard(history, historyCategory, onSelect = { historyCategory = it })
         MerchantsCard(state.merchants, onMerchantClick = { dialog = SpendingDialog.Merchant(it) })
         RecurringCard(state.recurring)
     }
@@ -256,6 +265,55 @@ private fun CategoryRow(category: String, eur: Double, budget: SpendingLines.Bud
                 color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+@Composable
+private fun HistoryCard(history: SpendingLines.SpendHistory, category: String?, onSelect: (String?) -> Unit) {
+    SectionCard(stringResource(R.string.spending_history)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = category == null,
+                onClick = { onSelect(null) },
+                label = { Text(stringResource(R.string.spending_history_all)) },
+            )
+            SpendingLines.CATEGORIES.forEach { c ->
+                FilterChip(
+                    selected = c == category,
+                    onClick = { onSelect(c) },
+                    label = { Text(stringResource(categoryLabelRes(c))) },
+                )
+            }
+        }
+        if (history.months.isEmpty()) {
+            Text(
+                stringResource(R.string.spending_history_empty),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            return@SectionCard
+        }
+        val average = history.months.sumOf { it.second } / history.months.size
+        val averageText = stringResource(R.string.spending_history_average, StringHelper.formatAmountToString(average))
+        val limitLabel = history.limitEur?.let {
+            stringResource(R.string.spending_history_budget, StringHelper.formatAmountToString(it))
+        } ?: ""
+        SpendingHistoryChart(
+            months = history.months,
+            limitEur = history.limitEur,
+            barColor = toArgbInt(MaterialTheme.colorScheme.primary),
+            overColor = toArgbInt(MaterialTheme.colorScheme.error),
+            limitColor = toArgbInt(MaterialTheme.colorScheme.tertiary),
+            labelColor = toArgbInt(MaterialTheme.colorScheme.onSurfaceVariant),
+            gridColor = toArgbInt(MaterialTheme.colorScheme.outlineVariant),
+            a11yDescription = pluralStringResource(R.plurals.spending_history_a11y, history.months.size, history.months.size) +
+                ", " + averageText,
+        )
+        Text(
+            text = if (limitLabel.isEmpty()) averageText else "$averageText · $limitLabel",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
