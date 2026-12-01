@@ -79,4 +79,34 @@ object WrapUpLines {
             Mover(cur, end.second / start.second - 1.0)
         }.sortedByDescending { kotlin.math.abs(it.change) }
     }
+
+    /**
+     * Each currency's share of the priced portfolio on [day] (0.05 = 5 %):
+     * its last balance up to then times its last close up to then, over
+     * the sum of those values. [balances] = per currency (epoch day,
+     * balance) ascending; a currency without a close adds nothing.
+     */
+    fun sharesOn(
+        day: Long,
+        balances: Map<String, List<Pair<Long, Double>>>,
+        history: Map<String, List<Pair<Long, Double>>>,
+    ): Map<String, Double> {
+        val values = balances.mapNotNull { (cur, points) ->
+            val balance = points.lastOrNull { it.first <= day }?.second ?: return@mapNotNull null
+            val close = history[cur]?.lastOrNull { it.first <= day && it.second > 0.0 }?.second
+                ?: return@mapNotNull null
+            (cur to balance * close).takeIf { it.second > 0.0 }
+        }.toMap()
+        val total = values.values.sum()
+        if (total <= 0.0) return emptyMap()
+        return values.mapValues { it.value / total }
+    }
+
+    /** [movers] without the positions below [minShare] of the portfolio at the month's end. */
+    fun aboveShare(movers: List<Mover>, shares: Map<String, Double>, minShare: Double): List<Mover> =
+        movers.filter { (shares[it.currency] ?: 0.0) >= minShare }
+
+    /** The threshold input ("1", "0,5") as a fraction; null = not a percentage in [0, 100]. */
+    fun parsePercent(text: String): Double? =
+        text.replace(',', '.').trim().toDoubleOrNull()?.takeIf { it.isFinite() && it in 0.0..100.0 }?.div(100.0)
 }

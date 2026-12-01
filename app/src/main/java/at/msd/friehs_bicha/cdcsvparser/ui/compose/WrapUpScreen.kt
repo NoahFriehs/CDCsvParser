@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -15,6 +16,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,6 +34,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.LlmClient
@@ -41,6 +45,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -77,10 +82,21 @@ fun WrapUpScreen() {
             portfolioWindowMetrics(month.atDay(1).minusDays(1), month.atEndOfMonth(), history)
         }
     }
-    val movers = remember(month, wrap, history) {
-        val held = Core.chartSeriesFeed.value?.let { parseWalletSeries(it.wallet).keys }.orEmpty()
-        val coins = (held + wrap?.moved?.keys.orEmpty()).filter { it != "EUR" }.toSet()
-        WrapUpLines.movers(month, coins, history.mapValues { it.value.points }, LocalDate.now()).take(3)
+    var hideSmall by remember { mutableStateOf(PreferenceHelper.getWrapUpHideSmall(context)) }
+    var minPercentText by remember { mutableStateOf(PreferenceHelper.getWrapUpMinPercent(context)) }
+    val minShare = WrapUpLines.parsePercent(minPercentText)
+    val allMovers = remember(month, wrap, history) {
+        val wallets = Core.chartSeriesFeed.value?.let { parseWalletSeries(it.wallet) }.orEmpty()
+        val coins = (wallets.keys + wrap?.moved?.keys.orEmpty()).filter { it != "EUR" }.toSet()
+        val closes = history.mapValues { it.value.points }
+        val movers = WrapUpLines.movers(month, coins, closes, LocalDate.now())
+        val endDay = minOf(month.atEndOfMonth(), LocalDate.now()).toEpochDay()
+        val balances = wallets.mapValues { (_, days) -> days.map { it.date.toEpochDay() to it.balance } }
+        movers to WrapUpLines.sharesOn(endDay, balances, closes)
+    }
+    val movers = remember(allMovers, hideSmall, minShare) {
+        val (list, shares) = allMovers
+        (if (hideSmall && minShare != null) WrapUpLines.aboveShare(list, shares, minShare) else list).take(3)
     }
 
     Column(
@@ -146,9 +162,44 @@ fun WrapUpScreen() {
                 StringHelper.formatAmountToString(w.rewardsEur),
             )
         }
-        if (movers.isNotEmpty()) {
+        if (allMovers.first.isNotEmpty()) {
             WrapCard(stringResource(R.string.wrapup_movers)) {
                 movers.forEach { m -> ValueRow(m.currency, percent(m.change), warn = m.change < 0.0) }
+                if (movers.isEmpty()) {
+                    Text(
+                        stringResource(R.string.wrapup_movers_none_above),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.wrapup_hide_small),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Switch(
+                        checked = hideSmall,
+                        onCheckedChange = {
+                            hideSmall = it
+                            PreferenceHelper.setWrapUpHideSmall(context, it)
+                        },
+                    )
+                }
+                if (hideSmall) {
+                    OutlinedTextField(
+                        value = minPercentText,
+                        onValueChange = {
+                            minPercentText = it
+                            if (WrapUpLines.parsePercent(it) != null) PreferenceHelper.setWrapUpMinPercent(context, it)
+                        },
+                        label = { Text(stringResource(R.string.wrapup_min_percent)) },
+                        isError = minShare == null,
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         }
         val endpoint = remember { LlmClient.configured(context) }

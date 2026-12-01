@@ -501,6 +501,9 @@
         <item quantity="other">%1$d Belohnungen</item>
     </plurals>
     <string name="wrapup_movers">Größte Bewegungen</string>
+    <string name="wrapup_hide_small">Kleine Positionen ausblenden</string>
+    <string name="wrapup_min_percent">Kleinste Position in % des Portfolios</string>
+    <string name="wrapup_movers_none_above">Keine Position über der Schwelle hat sich bewegt.</string>
     <string name="display_currency_title">Anzeigewährung</string>
     <string name="display_currency_help">Beträge werden in dieser Währung angezeigt; gespeichert und gerechnet wird weiter in EUR. Texte nutzen den heutigen Kurs, die Charts den Kurs des jeweiligen Tages. Eingaben bleiben in EUR.</string>
     <string name="display_currency_rate">1 € = %1$s %2$s (Yahoo Finance)</string>

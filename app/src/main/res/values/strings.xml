@@ -507,6 +507,9 @@
         <item quantity="other">%1$d rewards</item>
     </plurals>
     <string name="wrapup_movers">Biggest movers</string>
+    <string name="wrapup_hide_small">Hide small positions</string>
+    <string name="wrapup_min_percent">Smallest position in % of the portfolio</string>
+    <string name="wrapup_movers_none_above">No position above the threshold moved.</string>
     <string name="display_currency_title">Display currency</string>
     <string name="display_currency_help">Amounts are shown in this currency; everything is still stored and computed in EUR. Text uses today\'s rate, the charts each day\'s own rate. Amounts you enter stay in EUR.</string>
     <string name="display_currency_rate">1 € = %1$s %2$s (Yahoo Finance)</string>

@@ -51,4 +51,37 @@ class WrapUpLinesTest {
         val m = ReturnsMetrics.fromLines(listOf("TWR;INSUFFICIENT;3;0", "MWR;INSUFFICIENT;29", "PNL;-12.50"))!!
         assertEquals(-12.5, m.pnlEur!!, 0.0)
     }
+
+    @Test
+    fun sharesWeighBalanceTimesCloseOnTheDay() {
+        val shares = WrapUpLines.sharesOn(
+            day = 10,
+            balances = mapOf(
+                "BTC" to listOf(1L to 1.0, 9L to 2.0, 11L to 5.0),   // 2 held on day 10
+                "DOGE" to listOf(1L to 1000.0),
+                "OLD" to listOf(1L to 1.0, 5L to 0.0),               // sold
+                "NOPRICE" to listOf(1L to 3.0),
+            ),
+            history = mapOf(
+                "BTC" to listOf(9L to 45.0, 10L to 49.5),
+                "DOGE" to listOf(8L to 0.001),
+                "OLD" to listOf(10L to 100.0),
+            ),
+        )
+        assertEquals(setOf("BTC", "DOGE"), shares.keys)
+        assertEquals(99.0 / 100.0, shares.getValue("BTC"), 1e-12)
+        assertEquals(1.0 / 100.0, shares.getValue("DOGE"), 1e-12)
+    }
+
+    @Test
+    fun smallPositionsDropBelowTheThreshold() {
+        val movers = listOf(WrapUpLines.Mover("DOGE", 0.5), WrapUpLines.Mover("BTC", 0.1), WrapUpLines.Mover("OLD", -0.9))
+        val shares = mapOf("BTC" to 0.99, "DOGE" to 0.01)
+        assertEquals(listOf("DOGE", "BTC"), WrapUpLines.aboveShare(movers, shares, 0.01).map { it.currency })
+        assertEquals(listOf("BTC"), WrapUpLines.aboveShare(movers, shares, 0.02).map { it.currency })
+        assertEquals(0.005, WrapUpLines.parsePercent(" 0,5 ")!!, 1e-12)
+        assertEquals(0.0, WrapUpLines.parsePercent("0")!!, 0.0)
+        assertNull(WrapUpLines.parsePercent("101"))
+        assertNull(WrapUpLines.parsePercent("x"))
+    }
 }

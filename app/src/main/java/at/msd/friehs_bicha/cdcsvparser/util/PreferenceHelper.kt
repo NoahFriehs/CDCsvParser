@@ -54,6 +54,8 @@ object PreferenceHelper {
     const val LOG_FILENAME = "LOG_FILENAME"
     const val CHART_BENCHMARK = "chart_benchmark"
     const val CHART_PART = "chart_part"
+    const val WRAPUP_HIDE_SMALL = "wrapup_hide_small"
+    const val WRAPUP_MIN_PERCENT = "wrapup_min_percent"
     const val DISPLAY_CURRENCY = "display_currency"
     const val MAX_LOG_LEVEL = "MAX_LOG_LEVEL"
     const val IS_FIRST_START = "IS_FIRST_START"
@@ -403,6 +405,30 @@ object PreferenceHelper {
         awaitLoaded()
         put(CHART_PART, part)
         persist(CHART_PART, part)
+    }
+
+    /** The wrap-up hides movers below [getWrapUpMinPercent] of the portfolio (default on). */
+    fun getWrapUpHideSmall(context: Context): Boolean {
+        awaitLoaded()
+        return cachedBoolean(WRAPUP_HIDE_SMALL) ?: true
+    }
+
+    fun setWrapUpHideSmall(context: Context, hide: Boolean) {
+        awaitLoaded()
+        put(WRAPUP_HIDE_SMALL, hide)
+        persist(WRAPUP_HIDE_SMALL, hide)
+    }
+
+    /** The wrap-up's mover threshold as typed, in percent (default "1"). */
+    fun getWrapUpMinPercent(context: Context): String {
+        awaitLoaded()
+        return cachedString(WRAPUP_MIN_PERCENT) ?: "1"
+    }
+
+    fun setWrapUpMinPercent(context: Context, percent: String) {
+        awaitLoaded()
+        put(WRAPUP_MIN_PERCENT, percent)
+        persist(WRAPUP_MIN_PERCENT, percent)
     }
 
     /** The currency amounts are shown in (ISO code; "EUR" = the core's own). */
