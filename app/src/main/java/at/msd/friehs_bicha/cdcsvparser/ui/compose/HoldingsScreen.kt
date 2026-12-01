@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,11 +19,12 @@ import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 
 /** The Holdings tab's inner tabs, in display order. */
-enum class HoldingsSection { WALLETS, STOCKS, ASSETS, LIABILITIES }
+enum class HoldingsSection { WALLETS, STOCKS, ASSETS, LIABILITIES, WATCHLIST }
 
 /**
  * The Holdings tab: the imported wallets and the user-maintained balance
- * sheet (stocks, non-financial assets, liabilities), one inner tab each.
+ * sheet (stocks, non-financial assets, liabilities) and the watchlist, one
+ * inner tab each.
  * The wallet list scrolls lazily on its own, so the sections are tabs,
  * not one long column.
  */
@@ -35,9 +36,11 @@ fun HoldingsScreen(selected: HoldingsSection, onSelected: (HoldingsSection) -> U
         HoldingsSection.STOCKS to stringResource(R.string.holdings_tab_stocks),
         HoldingsSection.ASSETS to stringResource(R.string.holdings_tab_assets),
         HoldingsSection.LIABILITIES to stringResource(R.string.holdings_tab_liabilities),
+        HoldingsSection.WATCHLIST to stringResource(R.string.holdings_tab_watchlist),
     )
     Column(modifier = Modifier.fillMaxSize()) {
-        PrimaryTabRow(selectedTabIndex = selected.ordinal) {
+        // Five sections: scrollable, so no label breaks mid-word on a phone.
+        PrimaryScrollableTabRow(selectedTabIndex = selected.ordinal, edgePadding = 8.dp) {
             HoldingsSection.entries.forEach { section ->
                 Tab(
                     selected = selected == section,
@@ -64,6 +67,7 @@ fun HoldingsScreen(selected: HoldingsSection, onSelected: (HoldingsSection) -> U
             when (selected) {
                 HoldingsSection.STOCKS -> StocksSection()
                 HoldingsSection.ASSETS -> AssetsSection()
+                HoldingsSection.WATCHLIST -> WatchlistSection()
                 else -> LiabilitiesSection()
             }
         }

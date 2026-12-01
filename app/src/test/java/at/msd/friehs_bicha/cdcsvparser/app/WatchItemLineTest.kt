@@ -1,0 +1,45 @@
+package at.msd.friehs_bicha.cdcsvparser.app
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import java.time.LocalDate
+
+class WatchItemLineTest {
+
+    private fun day(d: Int) = LocalDate.of(2026, 1, d)
+
+    @Test
+    fun buildsAndParsesTheSheetLine() {
+        val line = WatchItemLine.buildLine("w1", "EUNL.DE", day(15))
+        assertEquals("W;w1;EUNL.DE;2026-01-15", line)
+        assertEquals(WatchItemLine("w1", "EUNL.DE", day(15)), WatchItemLine.parse(line))
+        assertNull(WatchItemLine.parse("W;w1;btc;2026-01-15"))
+        assertNull(WatchItemLine.parse("W;w1;BTC;2026-02-30"))
+        assertNull(WatchItemLine.parse("S;w1;BTC;2026-01-15"))
+    }
+
+    @Test
+    fun backtestBuysAtTheCloseOfTheDayOrBefore() {
+        val closes = listOf(day(2).toEpochDay() to 100.0, day(5).toEpochDay() to 80.0, day(9).toEpochDay() to 120.0)
+        val r = Backtest.run(1000.0, day(4), closes)!!
+        assertEquals(day(2), r.buyDay)
+        assertEquals(10.0, r.units, 1e-9)
+        assertEquals(1200.0, r.valueEur, 1e-9)
+        assertEquals(200.0, r.profitEur, 1e-9)
+        assertEquals(0.2, r.change, 1e-9)
+        assertEquals(day(9), r.lastDay)
+        // Before the data starts, or no money: nothing to show.
+        assertNull(Backtest.run(1000.0, day(1), closes))
+        assertNull(Backtest.run(0.0, day(4), closes))
+    }
+
+    @Test
+    fun changeSinceFallsBackToTheFirstClose() {
+        val closes = listOf(day(2).toEpochDay() to 100.0, day(9).toEpochDay() to 150.0)
+        assertEquals(0.5, Backtest.changeSince(day(5), closes)!!, 1e-9)
+        assertEquals(0.5, Backtest.changeSince(day(1), closes)!!, 1e-9)
+        assertEquals(0.0, Backtest.changeSince(day(9), closes)!!, 1e-9)
+        assertNull(Backtest.changeSince(day(5), emptyList()))
+    }
+}

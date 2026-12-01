@@ -974,7 +974,15 @@ internal suspend fun benchmarkPrices(
     history: Map<String, PriceHistoryProvider.DailyPrices>,
     days: Int,
 ): List<Pair<Long, Double>>? {
-    history[symbol]?.points?.takeIf { it.isNotEmpty() }?.let { return it }
+    history[symbol]?.points?.takeIf { it.isNotEmpty() }?.let { points ->
+        // A pass that fetched a shorter range (another screen's request)
+        // is extended; what it has shows until the longer one lands.
+        val wantedFrom = PriceHistoryProvider.todayUtcDay() - days + 1
+        if (points.first().first > wantedFrom + 3 && !ChartBenchmark.looksLikeStock(symbol)) {
+            PriceHistoryPass.ensureAlso(symbol, days)
+        }
+        return points
+    }
     if (!ChartBenchmark.looksLikeStock(symbol) && CoreService.staticBaselinePrice(symbol) > 0.0) {
         PriceHistoryPass.ensureAlso(symbol, days)
         return null

@@ -80,18 +80,23 @@ object PriceHistoryPass {
     /**
      * Adds [symbol] (the chart's benchmark, not held) to the current
      * request, so the one pass - and its one cache writer - fetches it too;
-     * a pass that already covers it attaches. With no request yet it runs
-     * alone over [days].
+     * a pass that already covers it over [days] attaches; a shorter one is
+     * re-run over the longer range. With no request yet it runs alone.
      */
     fun ensureAlso(symbol: String, days: Int) {
-        if (symbol in passSymbols) return
+        if (symbol in passSymbols && days <= passDays) return
         if (passSymbols.isEmpty()) {
             ensureAll(listOf(symbol), days, null, intradaySymbols = emptyList())
             return
         }
         val anchor = if (passAnchorDay == Long.MIN_VALUE) null else LocalDate.ofEpochDay(passAnchorDay)
         // The benchmark needs no intraday refinement: the previous set stays.
-        ensureAll(passSymbols + symbol, maxOf(passDays, days), anchor, intradaySymbols = passIntradaySymbols ?: passSymbols)
+        ensureAll(
+            (passSymbols + symbol).distinct(),
+            maxOf(passDays, days),
+            anchor,
+            intradaySymbols = passIntradaySymbols ?: passSymbols,
+        )
     }
 
     fun ensureAll(

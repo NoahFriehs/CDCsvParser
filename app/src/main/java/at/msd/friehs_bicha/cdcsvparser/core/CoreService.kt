@@ -311,15 +311,21 @@ class CoreService private constructor() {
          * thread; a rejected line is reported as false (the sheet stays
          * untouched).
          */
+        // The sheet calls load the stored core first when it is not live yet
+        // (a launch that showed the persisted snapshot only): otherwise the
+        // core has no sheet and every edit is refused.
         fun sheetUpsert(line: String): Boolean = onCoreThread {
+            if (isCoreInitialized) instance.ensureLiveCore()
             sheetSet(line)
         }
 
         fun sheetDeleteEntry(kindId: String): Boolean = onCoreThread {
+            if (isCoreInitialized) instance.ensureLiveCore()
             sheetDelete(kindId)
         }
 
         fun sheetLines(kind: String): List<String> = onCoreThread {
+            if (isCoreInitialized) instance.ensureLiveCore()
             sheetList(kind)?.toList() ?: emptyList()
         }
 
