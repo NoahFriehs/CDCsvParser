@@ -30,6 +30,30 @@ object TaxLines {
         val alt: Boolean,
     )
 
+    /** The securities side of a year (KESt 27.5 % on all of it). */
+    data class SecYear(
+        val year: Int,
+        val gainsEur: Double,
+        val lossesEur: Double,
+        val dividendsEur: Double,
+        val interestEur: Double,
+        val netEur: Double,
+        val kestEur: Double,
+        val withheldEur: Double,
+        /** true = the broker withheld the KESt; false = owed through the E1kv. */
+        val withheld: Boolean,
+        val disposals: Int,
+    )
+
+    data class SecDisposal(
+        val date: LocalDate,
+        val isin: String,
+        val qty: Double,
+        val proceedsEur: Double,
+        val basisEur: Double,
+        val gainEur: Double,
+    )
+
     data class Overview(
         val years: List<Year>,
         val disposals: List<Disposal>,
@@ -39,7 +63,16 @@ object TaxLines {
         val missingPrices: List<String>,
         /** Row kind -> count of rows the rules do not cover. */
         val skipped: Map<String, Int>,
-    )
+        val secYears: List<SecYear> = emptyList(),
+        val secDisposals: List<SecDisposal> = emptyList(),
+        /** Years a fund was held at the end before the broker withheld: deemed distributions missing. */
+        val deemedYears: List<Int> = emptyList(),
+        /** The rows behind a figure ("SELL:2024", "DIV:2025", "SKIPPED:<kind>" -> transaction ids). */
+        val rows: Map<String, List<Int>> = emptyMap(),
+    ) {
+        /** Every year with a crypto or a securities figure, newest first. */
+        val allYears: List<Int> get() = (years.map { it.year } + secYears.map { it.year }).distinct().sortedDescending()
+    }
 
     fun parse(lines: List<String>): Overview {
         val years = ArrayList<Year>()
@@ -47,7 +80,17 @@ object TaxLines {
         val uncovered = LinkedHashMap<String, Double>()
         val missing = ArrayList<String>()
         val skipped = LinkedHashMap<String, Int>()
+        val secYears = ArrayList<SecYear>()
+        val secDisposals = ArrayList<SecDisposal>()
+        val deemed = ArrayList<Int>()
+        val rows = LinkedHashMap<String, List<Int>>()
         for (line in lines) {
+            if (line.startsWith("TI;")) {
+                // The ref may hold any text; the ids are the last field.
+                val cut = line.lastIndexOf(';')
+                if (cut > 3) rows[line.substring(3, cut)] = line.substring(cut + 1).split(',').mapNotNull { it.toIntOrNull() }
+                continue
+            }
             val f = line.split(';')
             when (f.firstOrNull()) {
                 "TY" -> if (f.size == 9) {
@@ -66,14 +109,33 @@ object TaxLines {
                         disposals.add(Disposal(date, f[2], n[0]!!, n[1]!!, n[2]!!, n[3]!!, f[7] == "ALT"))
                     }
                 }
+                "TS" -> if (f.size == 11) {
+                    val n = f.subList(2, 9).map { it.toDoubleOrNull() }
+                    val year = f[1].toIntOrNull()
+                    val d = f[10].toIntOrNull()
+                    if (year != null && d != null && n.all { it != null } && (f[9] == "WITHHELD" || f[9] == "OWED")) {
+                        secYears.add(SecYear(year, n[0]!!, n[1]!!, n[2]!!, n[3]!!, n[4]!!, n[5]!!, n[6]!!, f[9] == "WITHHELD", d))
+                    }
+                }
+                "TSD" -> if (f.size == 7) {
+                    val date = runCatching { LocalDate.parse(f[1]) }.getOrNull()
+                    val n = f.subList(3, 7).map { it.toDoubleOrNull() }
+                    if (date != null && n.all { it != null }) {
+                        secDisposals.add(SecDisposal(date, f[2], n[0]!!, n[1]!!, n[2]!!, n[3]!!))
+                    }
+                }
                 "TW" -> when {
+                    f.size == 4 && f[1] == "DEEMED" -> f[2].toIntOrNull()?.let { deemed.add(it) }
                     f.size == 4 && f[1] == "UNCOVERED" -> f[3].toDoubleOrNull()?.let { uncovered[f[2]] = it }
                     f.size == 4 && f[1] == "NOPRICE" -> missing.add("${f[2]} ${f[3]}")
                     f.size == 4 && f[1] == "SKIPPED" -> f[3].toIntOrNull()?.let { skipped[f[2]] = it }
                 }
             }
         }
-        return Overview(years.sortedByDescending { it.year }, disposals, uncovered, missing, skipped)
+        return Overview(
+            years.sortedByDescending { it.year }, disposals, uncovered, missing, skipped,
+            secYears.sortedByDescending { it.year }, secDisposals, deemed, rows,
+        )
     }
 
     /**

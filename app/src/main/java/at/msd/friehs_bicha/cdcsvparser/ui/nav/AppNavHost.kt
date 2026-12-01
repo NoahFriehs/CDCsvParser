@@ -55,6 +55,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.ManualScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.Motion
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SpendingScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TaxScreen
+import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionsDrill
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.WrapUpScreen
 
 /**
@@ -263,7 +264,12 @@ fun AppNavHost(showLoginFirst: Boolean) {
                     composable<ManualRoute> { ManualScreen() }
                     composable<SpendingRoute> { SpendingScreen() }
                     composable<WrapUpRoute> { WrapUpScreen() }
-                    composable<TaxRoute> { TaxScreen() }
+                    composable<TaxRoute> {
+                        TaxScreen(onOpenRows = { label, ids ->
+                            TransactionsDrill.open(label, ids)
+                            selectTab(TopTab.ACTIVITY)
+                        })
+                    }
                     composable<AboutRoute> { AboutDestination() }
                 }
                 // Shared by the Holdings and Activity stacks.

@@ -18,8 +18,13 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -226,6 +231,9 @@ fun TransactionsScreen(
     onSearchChanged: (String) -> Unit,
     onAssetFilterChanged: (String?) -> Unit,
     onTypeFilterChanged: (Set<TransactionIcon>) -> Unit,
+    /** The figure another screen opened here (its rows only); null = none. */
+    drillLabel: String? = null,
+    onDrillCleared: () -> Unit = {},
 ) {
     var search by remember { mutableStateOf("") }
     var selectedAsset by remember { mutableStateOf<String?>(null) }
@@ -263,6 +271,8 @@ fun TransactionsScreen(
         },
         rows = rows,
         onRowClick = onRowClick,
+        drillLabel = drillLabel,
+        onDrillCleared = onDrillCleared,
     )
 }
 
@@ -284,6 +294,8 @@ fun TransactionScreen(
     rows: List<TransactionRow>,
     onRowClick: (id: Int) -> Unit,
     showSearch: Boolean = true,
+    drillLabel: String? = null,
+    onDrillCleared: () -> Unit = {},
 ) {
     Scaffold { padding ->
         Column(
@@ -301,6 +313,22 @@ fun TransactionScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                )
+            }
+
+            if (drillLabel != null) {
+                InputChip(
+                    selected = true,
+                    onClick = onDrillCleared,
+                    label = { Text(drillLabel) },
+                    trailingIcon = {
+                        Icon(
+                            Icons.Filled.Close,
+                            contentDescription = stringResource(R.string.drill_clear),
+                            modifier = Modifier.size(InputChipDefaults.IconSize),
+                        )
+                    },
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp).a11yTarget(),
                 )
             }
 

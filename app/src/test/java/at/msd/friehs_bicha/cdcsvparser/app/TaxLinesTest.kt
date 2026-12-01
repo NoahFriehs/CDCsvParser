@@ -49,4 +49,33 @@ class TaxLinesTest {
         // last close is too far back; GBP has no series.
         assertEquals("FX;USD;2022-01-09;0.88|PX;BTC;2020-01-01;6400.0", spec)
     }
+
+    @Test
+    fun securitiesYearsSalesDeemedAndDrillRows() {
+        val o = TaxLines.parse(
+            listOf(
+                "TY;2024;10;0;0;10;2.75;1;0",
+                "TS;2025;0;50;0;2;-48;0;5.5;WITHHELD;1",
+                "TS;2024;100;0;20;0;120;33;0;OWED;1",
+                "TSD;2024-09-01;IE00B4L5Y983;5;650;550;100",
+                "TW;DEEMED;2024;0",
+                "TI;SSELL:2024;7,9",
+                "TI;SKIPPED:Some;kind;12",
+                "TS;2026;x;0;0;0;0;0;0;OWED;0",
+            ),
+        )
+        assertEquals(listOf(2025, 2024), o.secYears.map { it.year })
+        val y2024 = o.secYears[1]
+        assertEquals(120.0, y2024.netEur, 0.0)
+        assertEquals(33.0, y2024.kestEur, 0.0)
+        assertFalse(y2024.withheld)
+        assertTrue(o.secYears[0].withheld)
+        assertEquals(5.5, o.secYears[0].withheldEur, 0.0)
+        assertEquals(LocalDate.of(2024, 9, 1), o.secDisposals.single().date)
+        assertEquals(100.0, o.secDisposals.single().gainEur, 0.0)
+        assertEquals(listOf(2024), o.deemedYears)
+        assertEquals(listOf(7, 9), o.rows["SSELL:2024"])
+        assertEquals(listOf(12), o.rows["SKIPPED:Some;kind"])
+        assertEquals(listOf(2025, 2024), o.allYears)
+    }
 }

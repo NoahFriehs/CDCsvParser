@@ -76,9 +76,12 @@ class TransactionsViewModel(
     /** Type-family filter for the type chip row; empty means "all". */
     private val typeFilter = MutableStateFlow<Set<TransactionIcon>>(emptySet())
 
-    /** The rows matching the current search query, asset chip and type chips. */
+    /** The rows another screen opened here (a tax figure's rows); null = all. */
+    val drill: StateFlow<TransactionsDrill.Filter?> = TransactionsDrill.filter
+
+    /** The rows matching the current search query, asset chip, type chips and drill-down. */
     val visibleRows: StateFlow<List<TransactionRow>> =
-        combine(rows, searchQuery, assetFilter, typeFilter) { list, query, asset, types ->
+        combine(rows, searchQuery, assetFilter, typeFilter, TransactionsDrill.filter) { list, query, asset, types, drill ->
             val q = query.trim().lowercase()
             list.filter { row ->
                 val matchesQuery = q.isEmpty() ||
@@ -86,7 +89,8 @@ class TransactionsViewModel(
                     row.currency.lowercase().contains(q)
                 val matchesAsset = asset == null || row.currency == asset
                 val matchesType = types.isEmpty() || row.icon in types
-                matchesQuery && matchesAsset && matchesType
+                val matchesDrill = drill == null || row.id in drill.ids
+                matchesQuery && matchesAsset && matchesType && matchesDrill
             }
         }
             .flowOn(Dispatchers.Default)
@@ -102,6 +106,10 @@ class TransactionsViewModel(
 
     fun onTypeFilterChanged(types: Set<TransactionIcon>) {
         typeFilter.value = types
+    }
+
+    fun onDrillCleared() {
+        TransactionsDrill.clear()
     }
 
     /** Rows of the transaction list for whatever wallet the [selectedWalletId] flow points to. */

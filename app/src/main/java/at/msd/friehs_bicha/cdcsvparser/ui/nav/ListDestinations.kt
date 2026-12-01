@@ -146,6 +146,7 @@ fun TransactionsDestination(onTransactionClick: (Int) -> Unit) {
     val viewModel: TransactionsViewModel = viewModel()
     val rows by viewModel.visibleRows.collectAsStateWithLifecycle()
     val holdingValues by viewModel.holdingValues.collectAsStateWithLifecycle()
+    val drill by viewModel.drill.collectAsStateWithLifecycle()
     TransactionsScreen(
         rows = rows,
         holdingValues = holdingValues,
@@ -153,6 +154,8 @@ fun TransactionsDestination(onTransactionClick: (Int) -> Unit) {
         onSearchChanged = { viewModel.onSearchChanged(it) },
         onAssetFilterChanged = { viewModel.onAssetFilterChanged(it) },
         onTypeFilterChanged = { viewModel.onTypeFilterChanged(it) },
+        drillLabel = drill?.label,
+        onDrillCleared = { viewModel.onDrillCleared() },
     )
 }
 

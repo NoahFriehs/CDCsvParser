@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -7,11 +8,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -40,7 +46,10 @@ import java.time.LocalDate
  * the core asks for (`TAXNEEDS`) and renders. Informational, not tax advice.
  */
 @Composable
-fun TaxScreen() {
+fun TaxScreen(
+    /** Opens Activity with the rows behind a figure ([label] names them). */
+    onOpenRows: (label: String, ids: List<Int>) -> Unit = { _, _ -> },
+) {
     // Re-run when the shared price pass publishes the coins it was asked for.
     val history = PriceHistoryPass.history.value
     val overview by produceState<TaxLines.Overview?>(null, history) {
@@ -71,61 +80,144 @@ fun TaxScreen() {
             Text(stringResource(R.string.tax_loading), style = MaterialTheme.typography.bodyMedium)
             return@Column
         }
-        if (o.years.isEmpty()) {
+        // A tapped figure opens its rows; a figure without rows is not tappable.
+        fun open(ref: String, label: String): (() -> Unit)? =
+            o.rows[ref]?.takeIf { it.isNotEmpty() }?.let { ids -> { onOpenRows(label, ids) } }
+
+        val years = o.allYears
+        if (years.isEmpty()) {
             Text(
                 stringResource(R.string.tax_empty),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
-            val year = o.years.firstOrNull { it.year == selected } ?: o.years.first()
+            val shown = selected?.takeIf { it in years } ?: years.first()
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                o.years.forEach { y ->
+                years.forEach { y ->
                     FilterChip(
-                        selected = y.year == year.year,
-                        onClick = { selected = y.year },
-                        label = { Text(y.year.toString()) },
+                        selected = y == shown,
+                        onClick = { selected = y },
+                        label = { Text(y.toString()) },
                         modifier = Modifier.a11yTarget(),
                     )
                 }
             }
-            TaxCard(year.year.toString()) {
-                TaxRow(stringResource(R.string.tax_gains), eur(year.gainsEur))
-                TaxRow(stringResource(R.string.tax_losses), eur(-year.lossesEur))
-                TaxRow(stringResource(R.string.tax_net), eur(year.netEur), warn = year.netEur < 0.0)
-                TaxRow(stringResource(R.string.tax_estimate), eur(year.estimateEur))
-                TaxRow(stringResource(R.string.tax_free), eur(year.taxFreeAltEur))
-                TaxRow(stringResource(R.string.tax_disposals), year.disposals.toString())
-                TaxRow(stringResource(R.string.tax_rewards), year.rewards.toString())
+            o.years.firstOrNull { it.year == shown }?.let { year ->
+                val sells = "SELL:$shown"
+                val salesLabel = stringResource(R.string.tax_drill_label, shown, stringResource(R.string.tax_crypto))
+                TaxCard(stringResource(R.string.tax_crypto_year, shown)) {
+                    TaxRow(stringResource(R.string.tax_gains), eur(year.gainsEur), onClick = open(sells, salesLabel))
+                    TaxRow(stringResource(R.string.tax_losses), eur(0.0 - year.lossesEur), onClick = open(sells, salesLabel))
+                    TaxRow(stringResource(R.string.tax_net), eur(year.netEur), warn = year.netEur < 0.0)
+                    TaxRow(stringResource(R.string.tax_estimate), eur(year.estimateEur))
+                    TaxRow(stringResource(R.string.tax_free), eur(year.taxFreeAltEur), onClick = open(sells, salesLabel))
+                    TaxRow(stringResource(R.string.tax_disposals), year.disposals.toString(), onClick = open(sells, salesLabel))
+                    TaxRow(
+                        stringResource(R.string.tax_rewards),
+                        year.rewards.toString(),
+                        onClick = open(
+                            "REWARD:$shown",
+                            stringResource(R.string.tax_drill_label, shown, stringResource(R.string.tax_rewards)),
+                        ),
+                    )
+                }
+                val sales = o.disposals.filter { it.date.year == shown }
+                if (sales.isNotEmpty()) {
+                    TaxCard(stringResource(R.string.tax_sales)) {
+                        sales.forEach { d ->
+                            TaxRow(
+                                stringResource(
+                                    R.string.tax_sale_label,
+                                    d.date.toString(),
+                                    StringHelper.formatAmountToString(d.qty, 8, d.coin),
+                                    stringResource(if (d.alt) R.string.tax_alt else R.string.tax_neu),
+                                ),
+                                eur(d.gainEur),
+                                warn = d.gainEur < 0.0,
+                                onClick = open(sells, salesLabel),
+                            )
+                        }
+                    }
+                }
             }
-            val sales = o.disposals.filter { it.date.year == year.year }
-            if (sales.isNotEmpty()) {
-                TaxCard(stringResource(R.string.tax_sales)) {
-                    sales.forEach { d ->
-                        TaxRow(
-                            stringResource(
-                                R.string.tax_sale_label,
-                                d.date.toString(),
-                                StringHelper.formatAmountToString(d.qty, 8, d.coin),
-                                stringResource(if (d.alt) R.string.tax_alt else R.string.tax_neu),
-                            ),
-                            eur(d.gainEur),
-                            warn = d.gainEur < 0.0,
-                        )
+            o.secYears.firstOrNull { it.year == shown }?.let { year ->
+                val sells = "SSELL:$shown"
+                val salesLabel = stringResource(R.string.tax_drill_label, shown, stringResource(R.string.tax_securities))
+                TaxCard(stringResource(R.string.tax_securities_year, shown)) {
+                    TaxRow(stringResource(R.string.tax_sec_gains), eur(year.gainsEur), onClick = open(sells, salesLabel))
+                    TaxRow(stringResource(R.string.tax_sec_losses), eur(0.0 - year.lossesEur), onClick = open(sells, salesLabel))
+                    TaxRow(
+                        stringResource(R.string.tax_dividends),
+                        eur(year.dividendsEur),
+                        onClick = open(
+                            "DIV:$shown",
+                            stringResource(R.string.tax_drill_label, shown, stringResource(R.string.tax_dividends)),
+                        ),
+                    )
+                    TaxRow(
+                        stringResource(R.string.tax_interest),
+                        eur(year.interestEur),
+                        onClick = open(
+                            "INT:$shown",
+                            stringResource(R.string.tax_drill_label, shown, stringResource(R.string.tax_interest)),
+                        ),
+                    )
+                    TaxRow(stringResource(R.string.tax_net), eur(year.netEur), warn = year.netEur < 0.0)
+                    TaxRow(stringResource(R.string.tax_estimate), eur(year.kestEur))
+                    TaxRow(
+                        stringResource(R.string.tax_withheld),
+                        eur(year.withheldEur),
+                        onClick = open(
+                            "TAXPAID:$shown",
+                            stringResource(R.string.tax_drill_label, shown, stringResource(R.string.tax_withheld)),
+                        ),
+                    )
+                    TaxRow(stringResource(R.string.tax_disposals), year.disposals.toString(), onClick = open(sells, salesLabel))
+                    TaxNote(stringResource(if (year.withheld) R.string.tax_status_withheld else R.string.tax_status_owed))
+                }
+                val sales = o.secDisposals.filter { it.date.year == shown }
+                if (sales.isNotEmpty()) {
+                    TaxCard(stringResource(R.string.tax_sec_sales)) {
+                        sales.forEach { d ->
+                            TaxRow(
+                                stringResource(
+                                    R.string.tax_sec_sale_label,
+                                    d.date.toString(),
+                                    StringHelper.formatAmountToString(d.qty, 4, d.isin),
+                                ),
+                                eur(d.gainEur),
+                                warn = d.gainEur < 0.0,
+                                onClick = open(sells, salesLabel),
+                            )
+                        }
                     }
                 }
             }
         }
-        if (o.uncovered.isNotEmpty() || o.missingPrices.isNotEmpty() || o.skipped.isNotEmpty()) {
+        if (o.uncovered.isNotEmpty() || o.missingPrices.isNotEmpty() || o.skipped.isNotEmpty() || o.deemedYears.isNotEmpty()) {
             TaxCard(stringResource(R.string.tax_check)) {
+                val checkLabel = stringResource(R.string.tax_check)
+                o.deemedYears.forEach { year ->
+                    TaxNote(stringResource(R.string.tax_deemed, year))
+                }
                 o.uncovered.forEach { (coin, qty) ->
-                    TaxNote(stringResource(R.string.tax_uncovered, StringHelper.formatAmountToString(qty, 8, coin)))
+                    TaxNote(
+                        stringResource(R.string.tax_uncovered, StringHelper.formatAmountToString(qty, 8, coin)),
+                        onClick = open("UNCOVERED:$coin", "$checkLabel · $coin"),
+                    )
                 }
                 if (o.missingPrices.isNotEmpty()) {
-                    TaxNote(pluralStringResource(R.plurals.tax_missing, o.missingPrices.size, o.missingPrices.size))
+                    TaxNote(
+                        pluralStringResource(R.plurals.tax_missing, o.missingPrices.size, o.missingPrices.size),
+                        onClick = open("NOPRICE", checkLabel),
+                    )
                 }
                 o.skipped.forEach { (kind, count) ->
-                    TaxNote(pluralStringResource(R.plurals.tax_skipped, count, count, kind))
+                    TaxNote(
+                        pluralStringResource(R.plurals.tax_skipped, count, count, kind),
+                        onClick = open("SKIPPED:$kind", "$checkLabel · $kind"),
+                    )
                 }
             }
         }
@@ -163,21 +255,41 @@ private fun TaxCard(title: String, content: @Composable () -> Unit) {
     }
 }
 
+/** A figure; [onClick] (its rows in Activity) adds a chevron and makes the row tappable. */
 @Composable
-private fun TaxRow(label: String, value: String, warn: Boolean = false) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+private fun TaxRow(label: String, value: String, warn: Boolean = false, onClick: (() -> Unit)? = null) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick).a11yTarget() else Modifier),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         Text(
             value,
             style = MaterialTheme.typography.bodyMedium,
             color = if (warn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
         )
+        if (onClick != null) {
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
     }
 }
 
 @Composable
-private fun TaxNote(text: String) {
-    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun TaxNote(text: String, onClick: (() -> Unit)? = null) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall,
+        color = if (onClick != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = if (onClick != null) Modifier.clickable(onClick = onClick).a11yTarget() else Modifier,
+    )
 }
 
 // Always EUR: the figures are for an Austrian return, not the display currency.
