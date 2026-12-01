@@ -248,6 +248,9 @@ object StockPriceStore {
     fun fxRate(currency: String): Pair<Double, List<Pair<Long, Double>>>? =
         loaded().fx[currency]?.let { e -> e.currentEur to e.daily.entries.sortedBy { it.key }.map { it.key to it.value } }
 
+    /** Every cached currency's daily EUR history (UTC epoch day → EUR per unit). */
+    fun fxTables(): Map<String, Map<Long, Double>> = loaded().fx.mapValues { it.value.daily }
+
     /** Refreshes the [currency] rate when older than the TTL. Blocking network; true = it changed. */
     fun refreshFxSync(currency: String): Boolean = synchronized(passLock) {
         if (System.currentTimeMillis() < cooldownUntilMs) return false

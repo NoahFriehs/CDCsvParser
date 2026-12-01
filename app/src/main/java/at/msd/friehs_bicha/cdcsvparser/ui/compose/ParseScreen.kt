@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.AnnotatedString
@@ -109,6 +110,8 @@ fun ParseScreen(
      */
     combinedFileCount: Int? = null,
     onCombinedBadgeClick: () -> Unit = {},
+    /** Native currency → Crypto.com rows still in that currency (no EUR rate yet). */
+    fxUnconverted: Map<String, Int> = emptyMap(),
     /** Content above the cards (the overview's net-worth hero). */
     header: @Composable () -> Unit = {},
     /** The core surface the chart frames read. */
@@ -317,6 +320,20 @@ fun ParseScreen(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = stringResource(R.string.unpriced_symbols_note, symbols.joinToString(", ")),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            if (fxUnconverted.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = pluralStringResource(
+                        R.plurals.fx_unconverted_note,
+                        fxUnconverted.values.sum(),
+                        fxUnconverted.values.sum(),
+                        fxUnconverted.keys.sorted().joinToString(", "),
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

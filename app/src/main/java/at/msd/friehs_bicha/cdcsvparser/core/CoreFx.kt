@@ -1,0 +1,90 @@
+package at.msd.friehs_bicha.cdcsvparser.core
+
+import at.msd.friehs_bicha.cdcsvparser.App
+import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import java.io.File
+import java.time.LocalDate
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Crypto.com exports whose native currency is not EUR: the core books them
+ * in EUR at each day's `<CUR>EUR=X` close. The rates come from the stock
+ * price cache, handed over before every parse; a parse that met a currency
+ * without rates fetches them in the background and parses the model files
+ * once more.
+ */
+object CoreFx {
+    private const val TAG = "CoreFx"
+
+    private val _unconverted = MutableStateFlow<Map<String, Int>>(emptyMap())
+
+    /** Native currency → rows still shown in that currency (no rate yet). */
+    val unconverted: StateFlow<Map<String, Int>> = _unconverted
+
+    internal val fetchScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    internal val fetching = AtomicBoolean(false)
+
+    /** The cached histories as core rate lines. */
+    fun rateLines(tables: Map<String, Map<Long, Double>>): List<String> =
+        tables.flatMap { (currency, daily) ->
+            daily.entries.sortedBy { it.key }.map { (day, rate) -> "$currency;${LocalDate.ofEpochDay(day)};$rate" }
+        }
+
+    /** Before a parse: the core converts with every cached history. */
+    internal fun handCachedRates() {
+        val taken = CoreService.setFxRates(rateLines(StockPriceStore.fxTables()))
+        if (taken > 0) FileLog.d(TAG, "Handed $taken FX rate(s) to the core.")
+    }
+
+    internal fun publish(needs: Map<String, Int>) {
+        _unconverted.value = needs
+    }
+}
+
+/**
+ * After a parse that built the model (cpp-core thread): currencies the core
+ * could not convert are fetched off the core thread; when that brings new
+ * days, the model files are parsed again with them. Without new rates the
+ * rows stay in their native currency and the overview says so.
+ */
+internal fun CoreService.followUpNativeFx() {
+    val needs = CoreService.fxNeeds()
+    CoreFx.publish(needs)
+    if (needs.isEmpty() || !CoreFx.fetching.compareAndSet(false, true)) return
+    FileLog.i("CoreFx", "No EUR rate yet for ${needs.entries.joinToString { "${it.key} (${it.value} rows)" }}; fetching.")
+    CoreFx.fetchScope.launch {
+        try {
+            val gained = needs.keys.filter { currency ->
+                val before = StockPriceStore.fxTables()[currency]?.size ?: 0
+                StockPriceStore.refreshFxSync(currency)
+                (StockPriceStore.fxTables()[currency]?.size ?: 0) > before
+            }
+            if (gained.isEmpty()) {
+                FileLog.w("CoreFx", "No new EUR rates for ${needs.keys}; the rows stay unconverted.")
+            } else {
+                scope.launch { reparseModelForFx() }
+            }
+        } finally {
+            CoreFx.fetching.set(false)
+        }
+    }
+}
+
+/** Parses the model files again (the fast-start rebuild path), so the new rates apply. */
+private fun CoreService.reparseModelForFx() {
+    val dir = App.instance.filesDir
+    val files = PreferenceHelper.getModelFiles(App.instance).filter { File(dir, it).exists() }
+    when {
+        files.size >= 2 -> parseCombinedSelection(files, PreferenceHelper.getSelectedType(App.instance).ordinal)
+        files.size == 1 -> rebuildCppStateFrom(File(dir, files[0]))
+        else -> FileLog.w("CoreFx", "New EUR rates, but no model file to parse again; the next import converts.")
+    }
+}

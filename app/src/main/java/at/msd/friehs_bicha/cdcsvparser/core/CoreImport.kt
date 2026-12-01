@@ -143,6 +143,7 @@ internal fun CoreService.handleImport(lines: ArrayList<String>?, fileName: Strin
                 return
             }
             keepStoredSheet()
+            CoreFx.handCachedRates()
             val dataArray = Array<String>(data.size) { i -> data[i] }
             if (initWithData(dataArray, data.size, coreMode, logFilePath, PARSE_BUDGET_MS)) {
                 FileLog.d(TAG, "Initialization with data successful.")
@@ -191,6 +192,7 @@ internal fun CoreService.handleImport(lines: ArrayList<String>?, fileName: Strin
             }
             replaceClearsCombinedState()
             PreferenceHelper.setModelFiles(App.instance, listOfNotNull(pendingFile))
+            followUpNativeFx()
         }
 
         false -> {
@@ -351,6 +353,7 @@ internal fun CoreService.rebuildCppStateFrom(csvFile: File) {
             FileLog.w(TAG, "Fast-start rebuild: $appType unsupported by the C++ core, keeping the local values.")
             return@launch
         }
+        CoreFx.handCachedRates()
         val dataArray = Array<String>(data.size) { i -> data[i] }
         if (initWithData(dataArray, data.size, coreMode, logFilePath, PARSE_BUDGET_MS)) {
             // Consume the cut state of THIS re-parse: the fast-start leg
@@ -367,6 +370,7 @@ internal fun CoreService.rebuildCppStateFrom(csvFile: File) {
             }
             FileLog.d(TAG, "Fast start (C++): background rebuild finished; re-posting from the C++ core.")
             provideDataToActivity()
+            followUpNativeFx()
         } else {
             FileLog.w(TAG, "Fast start (C++): background rebuild failed, keeping the posted leg-1 values.")
         }
@@ -431,6 +435,7 @@ internal fun CoreService.parseCombinedSelection(fileNames: List<String>, setting
         return
     }
     keepStoredSheet()
+    CoreFx.handCachedRates()
     val firstArray = Array(contents[0].size) { i -> contents[0][i] }
     if (!initWithData(firstArray, contents[0].size, firstMode, logFilePath, PARSE_BUDGET_MS)) {
         FileLog.w(TAG, "Combined selection: initialization with the first file failed; aborting.")
@@ -511,4 +516,5 @@ internal fun CoreService.parseCombinedSelection(fileNames: List<String>, setting
         FileLog.w(TAG, "Saving the combined C++ state for fast start failed; the next fast start will fall back to the local model.")
     }
     provideDataToActivity()
+    followUpNativeFx()
 }

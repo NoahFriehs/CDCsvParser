@@ -363,6 +363,25 @@ class CoreService private constructor() {
 
         private external fun coreQuery(query: String): Array<String>?
 
+        /**
+         * Hands the EUR histories of non-EUR native currencies to the core
+         * ("CUR;YYYY-MM-DD;eurPerUnit", the whole table): the next CDC
+         * parse books those exports in EUR. Needs no live core.
+         */
+        internal fun setFxRates(lines: List<String>): Int = onCoreThread {
+            if (!isCoreInitialized) return@onCoreThread 0
+            coreQuery("FXSET;" + lines.joinToString("|"))?.firstOrNull()?.toIntOrNull() ?: 0
+        }
+
+        /** Native currency → CDC rows the live model still holds unconverted (no rate). */
+        internal fun fxNeeds(): Map<String, Int> = onCoreThread {
+            if (!isCoreInitialized || !isRunning) return@onCoreThread emptyMap()
+            coreQuery("FXNEEDS")?.mapNotNull { line ->
+                val parts = line.split(';')
+                parts.getOrNull(1)?.toIntOrNull()?.let { parts[0] to it }
+            }?.toMap() ?: emptyMap()
+        }
+
         /** The manual transaction lines (the stored core is loaded first when not live). */
         fun manualLines(): List<String> = onCoreThread {
             if (!isCoreInitialized) return@onCoreThread emptyList()

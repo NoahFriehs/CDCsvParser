@@ -133,6 +133,10 @@
 
     <string name="no_internet_connection">Keine Internetverbindung</string>
     <string name="prices_busy">Preisdienst ausgelastet, neuer Versuch läuft…</string>
+    <plurals name="fx_unconverted_note">
+        <item quantity="one">%1$d Crypto.com-Zeile in %2$s wird unumgerechnet gezeigt: noch kein EUR-Wechselkurs. Sie wird umgerechnet, sobald ein Kurs geladen werden kann (braucht eine Verbindung).</item>
+        <item quantity="other">%1$d Crypto.com-Zeilen in %2$s werden unumgerechnet gezeigt: noch kein EUR-Wechselkurs. Sie werden umgerechnet, sobald ein Kurs geladen werden kann (braucht eine Verbindung).</item>
+    </plurals>
     <string name="unpriced_symbols_note">Noch kein Preis für %1$s: mit dem Basispreis bewertet, wo es einen gibt, sonst nicht mitgezählt.</string>
     <string name="prices_loading">Preise werden geladen…</string>
     <string name="offline_cached_prices_hours">Offline – zuletzt gecachte Preise in Verwendung (älteste ≈ %1$d Std.)</string>

@@ -28,6 +28,7 @@ import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreFeed
+import at.msd.friehs_bicha.cdcsvparser.core.CoreFx
 import at.msd.friehs_bicha.cdcsvparser.core.ParseData
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
@@ -298,6 +299,7 @@ fun OverviewDestination(
         hero.rebuildSummary(history)
     }
     val newestHistoryFile by ImportDispatch.newestHistoryFile.collectAsState()
+    val fxUnconverted by CoreFx.unconverted.collectAsState()
 
     if (viewModel.data == null && !viewModel.isParsing) {
         OverviewEmptyScreen(
@@ -341,6 +343,7 @@ fun OverviewDestination(
         onChartWalletScopeChanged = { viewModel.chartWalletScope = it },
         combinedFileCount = viewModel.combinedFileCount,
         onCombinedBadgeClick = { badgeDialogOpen = true },
+        fxUnconverted = fxUnconverted,
         header = {
             hero.summary?.let { summary ->
                 HeroCard(summary, onNetWorth, Modifier.fillMaxWidth().padding(bottom = 8.dp))
