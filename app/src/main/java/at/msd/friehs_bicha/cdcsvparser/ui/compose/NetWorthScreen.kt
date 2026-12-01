@@ -16,6 +16,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -61,6 +62,8 @@ fun NetWorthScreen(
     /** The priced series' first day (the caption's "since" date); null
      * with [returns] null. */
     returnsFirstDay: LocalDate?,
+    /** The benchmark the returns are compared with (its symbol); "" = none picked. */
+    returnsBenchmark: String = "",
     /** Tracked assets row tap: the existing per-wallet screen. */
     onTrackedAssetsClick: () -> Unit,
     /** Liabilities, assets & stocks row tap: that section of the Holdings tab. */
@@ -226,7 +229,7 @@ fun NetWorthScreen(
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Spacer(Modifier.height(8.dp))
-                ReturnsBlock(returns = returns, firstDay = returnsFirstDay)
+                ReturnsBlock(returns = returns, firstDay = returnsFirstDay, benchmark = returnsBenchmark)
             }
             // The goals card: hidden until the user has a goal (no goals
             // = nothing to show, no empty-state noise on the headline
@@ -275,11 +278,13 @@ private fun otherFormat(): (Int) -> String {
  * MWR/IRR - absolute + annualized where the core numbers it), the
  * honesty hint whenever a metric is marked INSUFFICIENT, and the window
  * caption ("since first record (date, N days)", gaining the skipped-day
- * note when the core reports unvalued periods). Everything rendered is
+ * note when the core reports unvalued periods), and with a [benchmark]
+ * the same money's TWR / IRR in it (the core's public-market
+ * equivalent). Everything rendered is
  * core output - the block never computes a figure of its own.
  */
 @Composable
-internal fun ReturnsBlock(returns: ReturnsMetrics, firstDay: LocalDate) {
+internal fun ReturnsBlock(returns: ReturnsMetrics, firstDay: LocalDate, benchmark: String = "") {
     val twrLabel = stringResource(R.string.networth_returns_twr)
     val irrLabel = stringResource(R.string.networth_returns_irr)
     val since = pluralStringResource(
@@ -349,12 +354,50 @@ internal fun ReturnsBlock(returns: ReturnsMetrics, firstDay: LocalDate) {
                         .padding(bottom = 4.dp),
                 )
             }
+            val compared = returns.benchmark
+            if (compared != null && benchmark.isNotEmpty()) {
+                val name = if (benchmark == ChartBenchmark.MSCI_WORLD) stringResource(R.string.benchmark_msci_world) else benchmark
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                Text(
+                    text = stringResource(R.string.networth_returns_benchmark_title, name),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+                MetricRow(
+                    label = twrLabel,
+                    value = metricText(compared.twrAbsolute, compared.twrAnnualized),
+                    explanation = stringResource(R.string.networth_returns_benchmark_twr_explain, name),
+                )
+                MetricRow(
+                    label = irrLabel,
+                    value = metricText(compared.mwrAbsolute, compared.mwrAnnualized),
+                    explanation = stringResource(R.string.networth_returns_benchmark_irr_explain, name),
+                )
+                if (compared.twrAbsolute == null || compared.mwrAbsolute == null) {
+                    Text(
+                        text = stringResource(
+                            if (compared.valuationGap) R.string.networth_returns_valuation_gap else R.string.networth_returns_insufficient,
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 4.dp),
+                    )
+                }
+            }
             Text(
                 text = caption,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
+            if (benchmark.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.networth_returns_benchmark_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp),
+                )
+            }
         }
     }
 }

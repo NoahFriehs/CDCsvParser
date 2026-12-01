@@ -106,4 +106,23 @@ class ReturnsMetricsTest {
         assertTrue(m.mwrAbsolute!! < 0.0)
         assertFalse(m.spanDays < 30)
     }
+
+    @Test
+    fun parsesTheBenchmarkLinesAsTheirOwnResult() {
+        val m = ReturnsMetrics.fromLines(
+            listOf(
+                "TWR;0.2100;1.0052;3;0", "MWR;0.2100;1.0052;100",
+                "BTWR;0.2000;0.9454;3;0", "BMWR;INSUFFICIENT;100;VALUATION",
+            ),
+        )!!
+        assertEquals(0.21, m.twrAbsolute!!, 1e-9)
+        assertEquals(0.21, m.mwrAbsolute!!, 1e-9)
+        val b = m.benchmark!!
+        assertEquals(0.2, b.twrAbsolute!!, 1e-9)
+        assertEquals(0.9454, b.twrAnnualized!!, 1e-9)
+        assertNull(b.mwrAbsolute)
+        assertTrue(b.valuationGap)
+        assertFalse(m.valuationGap)
+        assertNull(ReturnsMetrics.fromLines(listOf("TWR;0.1;0.1;1;0", "MWR;INSUFFICIENT;40"))!!.benchmark)
+    }
 }

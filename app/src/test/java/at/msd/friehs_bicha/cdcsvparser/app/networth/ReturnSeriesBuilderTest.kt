@@ -20,8 +20,8 @@ class ReturnSeriesBuilderTest {
     @Test
     fun pinsPricedLinesAgainstCachedHistory() {
         // The chart's rule, byte-pinned: last close at or before the day
-        // (first-close back-fill), EUR valued at face, external spent
-        // negative, quiet days carried forward.
+        // (first-close back-fill), EUR valued at face, quiet days carried
+        // forward.
         val history = mapOf(
             "BTC" to listOf(d0.toEpochDay() to 100.0, d2.toEpochDay() to 130.0),
         )
@@ -32,7 +32,6 @@ class ReturnSeriesBuilderTest {
                 "EUR;$d0;200.0;0.0",
                 "EUR;$d2;350.0;0.0",
             ),
-            dailyRows = listOf("spent;$d1;40.0"),
             history = history,
             livePrices = emptyMap(),
             today = d2,
@@ -41,7 +40,7 @@ class ReturnSeriesBuilderTest {
         assertEquals(
             listOf(
                 "R;$d0;300.000000;300.000000",   // 1 BTC x 100 + 200 buffer; CF = 100 + 200
-                "R;$d1;300.000000;-40.000000",   // quiet day; external spent
+                "R;$d1;300.000000;0.000000",     // quiet day
                 "R;$d2;545.000000;215.000000",   // 1.5 BTC x 130 + 350; CF = 0.5 x 130 + 150
             ),
             priced.lines,
@@ -59,7 +58,6 @@ class ReturnSeriesBuilderTest {
                 "ETH;$d0;3.0;0.0",
                 "BTC;$d0;1.0;0.0",   // no history, no live price
             ),
-            dailyRows = emptyList(),
             history = history,
             livePrices = mapOf("ETH" to 25.0),
             today = d1,
@@ -83,7 +81,6 @@ class ReturnSeriesBuilderTest {
                 "BTC;$d0;1.0;0.0",
                 "EUR;$d0;-100.0;0.0",
             ),
-            dailyRows = emptyList(),
             history = history,
             livePrices = emptyMap(),
             today = d1,
@@ -107,7 +104,6 @@ class ReturnSeriesBuilderTest {
                 "EUR;$d0;100.0;0.0",   // deposit -> running balance 100
                 "EUR;$d1;50.0;0.0",    // withdraw 50 -> running balance 50 (delta -50)
             ),
-            dailyRows = emptyList(),
             history = emptyMap(),
             livePrices = emptyMap(),
             today = d2,
@@ -135,7 +131,6 @@ class ReturnSeriesBuilderTest {
                 "BTC;$d1;0.001;0.0",    // day 2: the token leg (+50 EUR)
                 "EUR;$d1;450.0;0.0",    // day 2: the fiat leg (-50 EUR)
             ),
-            dailyRows = emptyList(),
             history = history,
             livePrices = emptyMap(),
             today = d1,
@@ -153,7 +148,6 @@ class ReturnSeriesBuilderTest {
     fun emptyInputYieldsNoLines() {
         val priced = ReturnSeriesBuilder.build(
             walletSeries = emptyList(),
-            dailyRows = emptyList(),
             history = emptyMap(),
             livePrices = emptyMap(),
             today = d0,
@@ -190,5 +184,48 @@ class ReturnSeriesBuilderTest {
         val today = LocalDate.of(2026, 1, 2)
         assertEquals(emptyList<String>(), ReturnSeriesBuilder.buildWallet(wallet, "EUR", emptyMap(), 1.0, today).lines)
         assertEquals(emptyList<String>(), ReturnSeriesBuilder.buildWallet(wallet, "XYZ", emptyMap(), null, today).lines)
+    }
+
+    @Test
+    fun benchmarkClosesCarryForwardAndNeverBackFill() {
+        val day = { d: Int -> LocalDate.of(2026, 1, d).toEpochDay() }
+        val lines = listOf("R;2026-01-01;100;100", "R;2026-01-02;100;0", "R;2026-01-03;110;0", "R;2026-01-04;120;0")
+        val daily = listOf(day(2) to 10.0, day(4) to 12.5)
+        assertEquals(
+            listOf(
+                "R;2026-01-01;100;100;-",
+                "R;2026-01-02;100;0;10.000000",
+                "R;2026-01-03;110;0;10.000000",
+                "R;2026-01-04;120;0;12.500000",
+            ),
+            ReturnSeriesBuilder.withBenchmark(lines, daily),
+        )
+        assertEquals(lines.map { "$it;-" }, ReturnSeriesBuilder.withBenchmark(lines, emptyList()))
+    }
+
+    @Test
+    fun aPurchaseWithMoneyFromOutsideIsAnInflowNotAGain() {
+        // A buy the export never funded: the buffer goes negative (counted
+        // as 0), so the coins' value is the day's external inflow. The
+        // TWR period of that day is then flat, not a +100 % jump.
+        val history = mapOf("BTC" to listOf(d0.toEpochDay() to 100.0))
+        val priced = ReturnSeriesBuilder.build(
+            walletSeries = listOf(
+                "BTC;$d0;1.0;0.0",
+                "EUR;$d0;-100.0;0.0",
+                "BTC;$d1;2.0;0.0",
+                "EUR;$d1;-200.0;0.0",
+            ),
+            history = history,
+            livePrices = emptyMap(),
+            today = d1,
+        )
+        assertEquals(
+            listOf(
+                "R;$d0;100.000000;100.000000",
+                "R;$d1;200.000000;100.000000",
+            ),
+            priced.lines,
+        )
     }
 }

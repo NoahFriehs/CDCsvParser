@@ -969,7 +969,7 @@ private fun BenchmarkDialog(initial: String, onDismiss: () -> Unit, onApply: (St
  * next [history] update - null until then); a Yahoo ticker comes from the
  * stock store. null = nothing (yet).
  */
-private suspend fun benchmarkPrices(
+internal suspend fun benchmarkPrices(
     symbol: String,
     history: Map<String, PriceHistoryProvider.DailyPrices>,
     days: Int,

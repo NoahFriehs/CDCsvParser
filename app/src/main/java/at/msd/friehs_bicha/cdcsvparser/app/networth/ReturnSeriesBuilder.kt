@@ -1,8 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.app.networth
 
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.ChartSeries
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.PriceSeries
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseDailySeries
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
 import java.time.LocalDate
 import java.util.Locale
@@ -23,11 +21,13 @@ import kotlin.math.max
  * the bonus balance, which the tracked figure excludes, is excluded
  * here, too).
  *
- * CF_t is the day's net EXTERNAL EUR inflow: the day's spent flow (money
- * spent from outside the tracked basis) counts negative, each wallet's
- * balance delta counts at its flow-day price (fiat exact, the buffer at
- * face). An internal transfer (the fiat leg plus the token leg of one
- * flow) nets to ~0 by construction - it is not an external cash flow.
+ * CF_t is the day's net EXTERNAL EUR inflow: each wallet's balance delta
+ * at its flow-day price (fiat exact, the buffer at face). A purchase paid
+ * from the buffer nets to ~0 (the fiat leg plus the token leg), one paid
+ * with money the export never deposited (the buffer clamped at 0) is an
+ * inflow of the coins' value, a sale into the buffer nets to ~0. The
+ * core's "spent" figure is NOT a separate flow: it is the cost of the
+ * same purchase rows whose balance change is already counted here.
  *
  * Pure (no network, no core access): the price history arrives as passed
  * in (the deep-history chain cache), exactly like the chart values with.
@@ -45,9 +45,6 @@ object ReturnSeriesBuilder {
      * @param walletSeries the core's per-wallet daily lines
      *        ("CURRENCY;YYYY-MM-DD;runningBalance;runningBonus", the
      *        buffer-inclusive scope: the EUR line is in here)
-     * @param dailyRows the core's 4-line daily series; only the
-     *        "spent;Y-M-D;flow" lines are read (the day's external spent
-     *        flow)
      * @param history the deep-history cache: currency -> ascending
      *        (utcEpochDay, daily EUR close)
      * @param livePrices the pass's prices for the last day (card parity
@@ -56,17 +53,12 @@ object ReturnSeriesBuilder {
      */
     fun build(
         walletSeries: List<String>,
-        dailyRows: List<String>,
         history: Map<String, List<Pair<Long, Double>>>,
         livePrices: Map<String, Double>,
         today: LocalDate,
     ): PricedSeries {
         val walletDays = parseWalletSeries(walletSeries)
-        val spentByDay = HashMap<LocalDate, Double>()
-        for (point in parseDailySeries(dailyRows)[ChartSeries.SPENT].orEmpty()) {
-            spentByDay[point.date] = (spentByDay[point.date] ?: 0.0) + point.value
-        }
-        val dates = walletDays.values.flatten().map { it.date } + spentByDay.keys
+        val dates = walletDays.values.flatten().map { it.date }
         if (dates.isEmpty()) return PricedSeries(emptyList(), null)
         val firstDate = dates.min()
         // The domain always spans first activity .. today (the last day
@@ -117,8 +109,6 @@ object ReturnSeriesBuilder {
                 }
                 cursor[cur] = i
             }
-            // The day's external money spent (outside basis -> negative).
-            cf -= spentByDay[day] ?: 0.0
             var value = 0.0
             for ((cur, balance) in lastBalance) {
                 val p = priceAt(cur, day) ?: continue
@@ -176,6 +166,26 @@ object ReturnSeriesBuilder {
             day = day.plusDays(1)
         }
         return PricedSeries(lines, firstDate)
+    }
+
+    /**
+     * [lines] with a benchmark's close appended (`R;<day>;<V>;<CF>;<B>`),
+     * the core's public-market-equivalent input: the last close at or
+     * before the day from [daily] (epoch day, EUR close, ascending), "-"
+     * before the benchmark's first close. Never back-filled - a made-up
+     * starting price would invent the comparison.
+     */
+    fun withBenchmark(lines: List<String>, daily: List<Pair<Long, Double>>): List<String> {
+        var i = 0
+        var close: Double? = null
+        return lines.map { line ->
+            val day = LocalDate.parse(line.split(';')[1]).toEpochDay()
+            while (i < daily.size && daily[i].first <= day) {
+                if (daily[i].second > 0.0) close = daily[i].second
+                i++
+            }
+            line + ";" + (close?.let { format(it) } ?: "-")
+        }
     }
 
     /** Six decimals - the house's std::to_string convention; the core's

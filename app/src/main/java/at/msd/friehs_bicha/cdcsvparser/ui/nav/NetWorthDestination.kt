@@ -6,6 +6,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewModelScope
@@ -38,7 +39,9 @@ import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ChartPoint
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.HoldingsSection
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.NetWorthScreen
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.benchmarkPrices
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -58,8 +61,8 @@ class NetWorthViewModel(
     private val wallets: () -> List<Wallet> = { core.walletsFeed.value.orEmpty() },
 ) : ViewModel() {
 
-    /** The returns block: the core metric lines parsed + the priced series' first day. */
-    data class ReturnsState(val metrics: ReturnsMetrics, val firstDay: LocalDate)
+    /** The returns block: the core metric lines parsed + the priced series' first day + the compared benchmark ("" = none). */
+    data class ReturnsState(val metrics: ReturnsMetrics, val firstDay: LocalDate, val benchmark: String = "")
 
     var snapshot by mutableStateOf<NetWorthSnapshot?>(null)
         private set
@@ -162,9 +165,15 @@ class NetWorthViewModel(
     /**
      * Rebuilds the returns block: the builder prices the core's unpriced
      * per-wallet series with the pass's published cache (no network), the
-     * core computes the metric lines on the cpp-core thread.
+     * core computes the metric lines on the cpp-core thread. With a
+     * [benchmark] (the value chart's pick) the lines carry its closes, and
+     * the core adds the same money's returns in it.
      */
-    suspend fun rebuildReturns(series: ChartSeries?, history: Map<String, at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider.DailyPrices>) {
+    suspend fun rebuildReturns(
+        series: ChartSeries?,
+        history: Map<String, at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider.DailyPrices>,
+        benchmark: String = "",
+    ) {
         if (series == null) {
             returns = null
             return
@@ -178,13 +187,18 @@ class NetWorthViewModel(
         val livePrices = AssetValue.getInstance().getPricesFromCache(currencies)
         val priced = ReturnSeriesBuilder.build(
             walletSeries = series.wallet,
-            dailyRows = series.daily,
             history = history.mapValues { it.value.points },
             livePrices = livePrices,
             today = LocalDate.now(),
         )
-        val lines = priced.lines
         val firstDay = priced.firstDay
+        val benchmarkDaily = if (benchmark.isEmpty() || firstDay == null) {
+            null
+        } else {
+            val days = (LocalDate.now().toEpochDay() - firstDay.toEpochDay() + 1).toInt().coerceAtLeast(1)
+            benchmarkPrices(benchmark, history, days)
+        }
+        val lines = benchmarkDaily?.let { ReturnSeriesBuilder.withBenchmark(priced.lines, it) } ?: priced.lines
         // The exact lines sent to the core metric (host re-verification); DEBUG so it never floods the log.
         if (lines.isNotEmpty()) {
             FileLog.d("NetWorthReturns", "Returns series ${lines.size} lines:\n" + lines.joinToString("\n"))
@@ -193,7 +207,7 @@ class NetWorthViewModel(
             lines.takeIf { l -> l.isNotEmpty() }
                 ?.let { withContext(io) { sheet.returnMetrics(it) } }
                 ?.let { ReturnsMetrics.fromLines(it) }
-                ?.let { ReturnsState(it, firstDay) }
+                ?.let { ReturnsState(it, firstDay, if (benchmarkDaily != null) benchmark else "") }
         }
     }
 }
@@ -213,12 +227,15 @@ fun NetWorthDestination(onTrackedAssetsClick: () -> Unit, onHoldingsClick: (Hold
     // New stock quotes move the core's net worth and the stocks chart.
     val stockVersion by StockPriceStore.version.collectAsState()
     LaunchedEffect(stockVersion) { viewModel.refreshSnapshot() }
-    LaunchedEffect(series, history) { viewModel.rebuildReturns(series, history) }
+    // The value chart's benchmark pick (Overview tab), re-read on every composition (cached pref).
+    val benchmark = PreferenceHelper.getChartBenchmark(LocalContext.current.applicationContext)
+    LaunchedEffect(series, history, benchmark) { viewModel.rebuildReturns(series, history, benchmark) }
     NetWorthScreen(
         snapshot = viewModel.snapshot,
         goalRows = viewModel.goalRows,
         returns = viewModel.returns?.metrics,
         returnsFirstDay = viewModel.returns?.firstDay,
+        returnsBenchmark = viewModel.returns?.benchmark.orEmpty(),
         onTrackedAssetsClick = onTrackedAssetsClick,
         onHoldingsClick = onHoldingsClick,
         onGoalsChanged = viewModel::refreshSnapshot,
