@@ -10,7 +10,7 @@ package at.msd.friehs_bicha.cdcsvparser.app
  * constants here, never reorder or insert.
  */
 enum class AppType {
-    CdCsvParser, CroCard, CurveCard, Default, Custom, Kraken, BlockPit, OwnExport;
+    CdCsvParser, CroCard, CurveCard, Default, Custom, Kraken, BlockPit, OwnExport, TradeRepublic;
 
 
     companion object {

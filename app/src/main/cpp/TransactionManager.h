@@ -96,6 +96,25 @@ public:
     //! false-y header = nothing done (the manager stays not ready).
     size_t restoreOwnExport(const std::vector<std::string> &lines, std::string &sheetSection);
 
+    //! A security position built from Trade Republic statements.
+    struct ImportedStock {
+        std::string isin;
+        std::string name;
+        double quantity = 0;
+        double costEur = 0;   //!< moving-average cost of what is held
+        std::tm since{};      //!< the first buy
+    };
+
+    //! Books a Trade Republic statement (TradeRepublic::parseStatement) into
+    //! this manager, fresh or not: every row moves the EUR cash wallet, card
+    //! payments also go to the card part, crypto trades to their coin
+    //! wallets, security trades build importedStocks(). A row already
+    //! booked by an earlier file is skipped. Returns the rows booked.
+    size_t importTradeRepublic(const std::vector<std::string> &lines);
+
+    //! The security positions of the imported statements (quantity > 0).
+    std::vector<ImportedStock> importedStocks() const;
+
     size_t getFailedLines() const { return failedLines; }
 
     //!
@@ -373,6 +392,7 @@ private:
     Mode currentMode = Default;
     size_t failedLines = 0;
     bool restoredBase_ = false;   // built by restoreOwnExport
+    std::map<std::string, ImportedStock> importedStocks_;   // by ISIN
     bool upgradedLegacy_ = false;   // last load used v2/v3/v4 files: next save upgrades them
 
     // The balance-sheet section transport (see the public accessors:

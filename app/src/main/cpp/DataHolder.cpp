@@ -122,6 +122,32 @@ void DataHolder::restoreSheetSection(const std::string &text) {
     sheetAutoSave();
 }
 
+void DataHolder::syncImportedStocks() {
+    std::lock_guard<std::mutex> lock(mutexData);
+    if (!transactionManager) return;
+    const auto positions = transactionManager->importedStocks();
+    const std::tm today = SheetSerde::todayWallClock();
+    const std::string before = sheet_.serialize(today);
+    std::set<std::string> wanted;
+    for (const auto &p: positions) {
+        const std::string id = std::string(kImportedStockPrefix) + p.isin;
+        wanted.insert(id);
+        std::string label = p.name.empty() ? "-" : p.name.substr(0, 200);
+        const std::string line = "S;" + id + ";" + p.isin + ";" + SheetSerde::escapeField(label) + ";" +
+                                 SheetSerde::formatDecimal(p.quantity) + ";" +
+                                 SheetSerde::formatDecimal(std::max(0.0, p.costEur)) + ";" +
+                                 SheetSerde::formatDate(p.since.tm_year + 1900, p.since.tm_mon + 1,
+                                                        p.since.tm_mday);
+        if (!sheet_.setLine(line)) FileLog::e("DataHolder", "Imported position rejected: " + p.isin);
+    }
+    std::vector<std::string> stale;
+    for (const auto &h: sheet_.getStockHoldings()) {
+        if (h.id.rfind(kImportedStockPrefix, 0) == 0 && wanted.count(h.id) == 0) stale.push_back(h.id);
+    }
+    for (const auto &id: stale) sheet_.deleteEntry("S" + id);
+    if (sheet_.serialize(today) != before) sheetAutoSave();
+}
+
 void DataHolder::syncManual() {
     std::lock_guard<std::mutex> lock(mutexData); // Thread-safe access
     syncManualLocked();

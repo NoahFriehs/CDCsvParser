@@ -15,6 +15,7 @@
 #include "FileLog.h"
 #include "BinaryUtil.h"
 #include "ExportCsv.h"
+#include "TradeRepublic.h"
 #include "Util/Util.h"
 #include <cmath>
 #include <cstdlib>
@@ -696,6 +697,125 @@ size_t TransactionManager::restoreOwnExport(const std::vector<std::string> &line
                "Restored " + std::to_string(restored) + " row(s) from the app's own export (v" +
                        (v2 ? "2" : "1") + "), " + std::to_string(failed) + " line(s) failed");
     return restored;
+}
+
+size_t TransactionManager::importTradeRepublic(const std::vector<std::string> &lines) {
+    std::lock_guard<std::mutex> lock(mutex);
+    const TrStatement::Statement st = TrStatement::parseStatement(lines);
+    failedLines = st.failed;
+    if (st.rows.empty()) return 0;
+
+    // Duplicates are rows an EARLIER file booked (overlapping statements);
+    // identical rows inside this statement are separate rows.
+    const auto before = appendCryptoKeys_;
+    auto make = [](const std::tm &date, const std::string &currency, long double amount, long double spent,
+                   const std::string &kind, const std::string &description) {
+        TransactionStruct s;
+        s.transactionId = BaseTransaction::getTxIdCounter();
+        BaseTransaction::setTxIdCounter(s.transactionId + 1);
+        s.transactionDate = date;
+        s.currencyType = currency;
+        s.amount = amount;
+        s.nativeAmount = spent;
+        s.transactionTypeString = kind;
+        s.transactionType = ttConverter(kind);
+        s.description = description;
+        s.notes = "EUR";
+        BaseTransaction tx;
+        tx.fromTransactionStruct(s);
+        return tx;
+    };
+
+    std::vector<TrStatement::Row> rows = st.rows;
+    if (std::fabs(st.opening) > 0.005) {
+        TrStatement::Row opening;
+        opening.date = rows.front().date;
+        opening.type = "Opening balance";
+        opening.description = "Trade Republic opening balance";
+        opening.amount = st.opening;
+        rows.insert(rows.begin(), opening);
+    }
+
+    size_t booked = 0;
+    size_t duplicates = 0;
+    for (const auto &row: rows) {
+        const std::string kind = "Trade Republic " + row.type;
+        // Money put in or taken out moves "money spent"; earnings
+        // (interest, dividends, bonuses) do not.
+        const bool earning = row.type == "Zinsen" || row.type == "Ertrag" || row.type == "Bonus";
+        BaseTransaction cash = make(row.date, "EUR", row.amount, earning ? 0.0 : row.amount, kind, row.description);
+        if (before.count(appendKeyOf(cash, restoredBase_)) > 0) {
+            ++duplicates;
+            continue;
+        }
+        getOrCreateWallet(wallets, "EUR").addTransaction(cash, false);
+        transactions.push_back(cash);
+        appendCryptoKeys_.insert(appendKeyOf(cash, restoredBase_));
+        ++booked;
+
+        if (row.type == "Kartentransaktion") {
+            BaseTransaction card = make(row.date, "EUR", row.amount, row.amount, "Trade Republic", row.description);
+            getOrCreateWallet(cardWallets, "Trade Republic").addTransaction(card, false);
+            cardTransactions.push_back(card);
+            appendCardKeys_.insert(appendKeyOf(card, restoredBase_));
+            hasCardTxData = true;
+            continue;
+        }
+
+        TrStatement::Trade trade;
+        if (row.type != "Handel" || !TrStatement::parseTrade(row.description, trade)) continue;
+        const double value = std::fabs(row.amount);
+        const std::string coin = TrStatement::cryptoSymbolOf(trade.isin);
+        if (!coin.empty()) {
+            BaseTransaction tx = trade.buy
+                    ? make(row.date, coin, trade.quantity, value, "crypto_purchase", row.description)
+                    : make(row.date, coin, -trade.quantity, -value, "crypto_viban_exchange", row.description);
+            if (!trade.buy) {
+                TransactionStruct s = tx.getTransactionStruct();
+                s.toCurrencyType = "EUR";
+                s.toAmount = value;
+                tx.fromTransactionStruct(s);
+            }
+            getOrCreateWallet(wallets, coin).addTransaction(tx, false);
+            transactions.push_back(tx);
+            if (std::find(currencies.begin(), currencies.end(), coin) == currencies.end()) currencies.push_back(coin);
+            continue;
+        }
+        ImportedStock &stock = importedStocks_[trade.isin];
+        if (stock.isin.empty()) {
+            stock.isin = trade.isin;
+            stock.since = row.date;
+        }
+        stock.name = trade.name;
+        if (trade.buy) {
+            stock.quantity += trade.quantity;
+            stock.costEur += value;
+        } else {
+            const double sold = std::min(trade.quantity, stock.quantity);
+            if (stock.quantity > 0) stock.costEur -= stock.costEur * sold / stock.quantity;
+            stock.quantity -= sold;
+        }
+    }
+
+    hasTxData = hasTxData || booked > 0;
+    if (std::find(currencies.begin(), currencies.end(), "EUR") == currencies.end()) currencies.push_back("EUR");
+    if (hasCardTxData && std::find(cardTxTypes.begin(), cardTxTypes.end(), "Trade Republic") == cardTxTypes.end())
+        cardTxTypes.push_back("Trade Republic");
+    appendedDuplicateSkips_ += duplicates;
+    isReadyFlag = true;
+    FileLog::i("TransactionManager", "Trade Republic statement: " + std::to_string(booked) + " row(s) booked, " +
+                                             std::to_string(duplicates) + " already booked, " +
+                                             std::to_string(st.failed) + " unreadable");
+    return booked;
+}
+
+std::vector<TransactionManager::ImportedStock> TransactionManager::importedStocks() const {
+    std::lock_guard<std::mutex> lock(mutex);
+    std::vector<ImportedStock> out;
+    for (const auto &entry: importedStocks_) {
+        if (entry.second.quantity > 1e-9) out.push_back(entry.second);
+    }
+    return out;
 }
 
 void TransactionManager::removeEmptyWallets() {
@@ -1651,6 +1771,7 @@ void TransactionManager::clearAll() {
     appendCardKeys_.clear();
     appendedDuplicateSkips_ = 0;
     restoredBase_ = false;
+    importedStocks_.clear();
     wallets.clear();
     outWallets.clear();
     cardWallets.clear();

@@ -7,16 +7,19 @@ package at.msd.friehs_bicha.cdcsvparser.app
  * keeps the other part's, so a card export added next to a crypto export
  * shows both instead of replacing the portfolio. The app's own export is a
  * whole model: importing it replaces everything, and it stays the base
- * (first file) of whatever is added after it.
+ * (first file) of whatever is added after it. Broker statements (Trade
+ * Republic) accumulate: every one is kept, the core skips rows an earlier
+ * statement already booked.
  */
 object ImportComposition {
 
-    enum class Part { CRYPTO, CARD, FULL }
+    enum class Part { CRYPTO, CARD, FULL, BROKER }
 
     fun partOf(type: AppType): Part? = when (type) {
         AppType.CdCsvParser, AppType.Kraken, AppType.BlockPit -> Part.CRYPTO
         AppType.CroCard, AppType.CurveCard -> Part.CARD
         AppType.OwnExport -> Part.FULL
+        AppType.TradeRepublic -> Part.BROKER
         AppType.Default, AppType.Custom -> null
     }
 
@@ -28,7 +31,9 @@ object ImportComposition {
     fun compose(model: List<String>, newFile: String, partOfFile: (String) -> Part?): List<String> {
         val part = partOfFile(newFile) ?: return listOf(newFile)
         if (part == Part.FULL) return listOf(newFile)
-        val kept = model.distinct().filter { it != newFile && partOfFile(it)?.let { p -> p != part } == true }
+        val kept = model.distinct().filter {
+            it != newFile && partOfFile(it)?.let { p -> p != part || p == Part.BROKER } == true
+        }
         return kept.sortedBy { partOfFile(it) != Part.FULL } + newFile
     }
 }

@@ -11,6 +11,7 @@ import at.msd.friehs_bicha.cdcsvparser.general.HistoryFileUtil
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.Benchmarker
 import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
+import at.msd.friehs_bicha.cdcsvparser.util.PdfText
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -96,7 +97,12 @@ object ImportDispatch {
      */
     @SuppressLint("SimpleDateFormat")
     fun storePicked(context: Context, uri: Uri): Pair<File, Boolean> {
-        val lines = FileUtil.getFileContentFromUri(context, uri)
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            ?: throw IOException("InputStream is null for Uri: $uri")
+        // A PDF (a bank statement) is kept as its text: the history, the
+        // fast-start re-parse and the type detection all read text lines.
+        val lines = if (PdfText.isPdf(bytes)) PdfText.lines(context, bytes)
+        else bytes.inputStream().bufferedReader().readLines()
         val incomingBytes = (lines.joinToString("\n") + "\n").toByteArray()
         val duplicate = HistoryFileUtil.findIdentical(historyFiles(context), incomingBytes)
         val importFile = if (duplicate != null) {

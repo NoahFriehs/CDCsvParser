@@ -35,3 +35,8 @@
 -dontwarn org.openjsse.javax.net.ssl.SSLParameters
 -dontwarn org.openjsse.javax.net.ssl.SSLSocket
 -dontwarn org.openjsse.net.ssl.OpenJSSE
+# PdfBox-Android: the JPEG 2000 decoder is an optional separate library;
+# statement PDFs carry no JPX images.
+-dontwarn com.gemalto.jp2.**
+# BouncyCastle is excluded (encrypted PDFs only).
+-dontwarn org.bouncycastle.**
