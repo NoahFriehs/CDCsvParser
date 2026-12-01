@@ -237,6 +237,7 @@ private fun displayAssetValue(context: android.content.Context, raw: String?): S
         // Same raw-token mapping as the overview screen.
         "no internet connection" -> context.getString(R.string.no_internet_connection)
         "prices loading" -> context.getString(R.string.prices_loading)
+        WalletAssets.PRICES_BUSY -> context.getString(R.string.prices_busy)
         else -> raw
     }
 }

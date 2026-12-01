@@ -132,6 +132,8 @@
     <string name="support_string">Wenn Sie die Entwicklung unterstützen möchten, verwenden Sie bitte die unten angegebenen BTC- oder ETH-Adressen.</string>
 
     <string name="no_internet_connection">Keine Internetverbindung</string>
+    <string name="prices_busy">Preisdienst ausgelastet, neuer Versuch läuft…</string>
+    <string name="unpriced_symbols_note">Noch kein Preis für %1$s: mit dem Basispreis bewertet, wo es einen gibt, sonst nicht mitgezählt.</string>
     <string name="prices_loading">Preise werden geladen…</string>
     <string name="offline_cached_prices_hours">Offline – zuletzt gecachte Preise in Verwendung (älteste ≈ %1$d Std.)</string>
     <string name="offline_cached_prices_minutes">Offline – zuletzt gecachte Preise in Verwendung (älteste ≈ %1$d Min.)</string>

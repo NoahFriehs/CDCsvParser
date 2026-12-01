@@ -22,6 +22,9 @@ data class WalletAssets(
         /** Prices not loaded yet (AssetValue not running) - transport token. */
         const val NO_INTERNET = "no internet connection"
 
+        /** Connected, but the price provider is in its rate-limit cooldown - transport token. */
+        const val PRICES_BUSY = "prices busy"
+
         /**
          * Card-wallet layout: card buckets are fiat-denominated, so only
          * "money spent" exists; the other three rows are hidden (null).
@@ -105,6 +108,8 @@ data class ParseData(
      *  other notes this is a property of the LIVE model (recomputed on every
      *  post), not per-parse state. */
     val incompleteHistory: List<IncompleteWalletNote> = emptyList(),
+    /** Held symbols without any price yet (valued at their baseline or 0); empty = no note. */
+    val unpricedSymbols: List<String> = emptyList(),
 ) {
     companion object {
         /**
@@ -139,6 +144,7 @@ data class ParseData(
             cardMoneySpent: String? = null,
             blendedMoneySpent: String? = null,
             cashText: String? = null,
+            unpricedSymbols: List<String> = emptyList(),
         ): ParseData = ParseData(
             moneySpent = moneySpentText,
             assets = assetsText,
@@ -150,8 +156,27 @@ data class ParseData(
             offlinePriceNote = offlinePriceNote,
             parseBudgetNote = parseBudgetNote,
             incompleteHistory = incompleteHistory,
+            unpricedSymbols = unpricedSymbols,
         )
     }
+}
+
+/** How the price-derived cards render. */
+enum class PriceCardState { PRICED, LOADING, BUSY, OFFLINE }
+
+/**
+ * The price-derived cards' state (pure, JVM-tested). Any known price is
+ * enough for real totals (the rest named in a note): blanking every card
+ * for one never-priced symbol kept the screen in a placeholder, and each
+ * re-post's refetch flipped it between loading and offline. With nothing
+ * priced, offline is the connection flag the offline note also reads - a
+ * rate-limit cooldown is not an outage.
+ */
+fun priceCardState(anyKnown: Boolean, connected: Boolean, rateLimited: Boolean): PriceCardState = when {
+    anyKnown -> PriceCardState.PRICED
+    !connected -> PriceCardState.OFFLINE
+    rateLimited -> PriceCardState.BUSY
+    else -> PriceCardState.LOADING
 }
 
 /**

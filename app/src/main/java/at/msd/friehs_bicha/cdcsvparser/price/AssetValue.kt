@@ -115,6 +115,9 @@ class AssetValue private constructor() : Serializable {
      * existing cooldown semantics stay untouched either way. Successful
      * fetches reset the flag to true at their own call sites.
      */
+    /** True while the provider's 429 cooldown is active (a rate limit, not an outage). */
+    fun isRateLimited(): Boolean = priceProvider.isRateLimited()
+
     private fun markOfflineUnlessRateLimited() {
         if (priceProvider.isRateLimited()) {
             FileLog.e(
@@ -353,7 +356,7 @@ class AssetValue private constructor() : Serializable {
             var cached = false
             try {
                 val bulk = priceProvider.getPricesBulk(missing)
-                if (bulk.isEmpty()) {
+                if (bulk.isEmpty() && !probeAnswers(missing)) {
                     // Network failure: cache NOTHING. A failed fetch must
                     // not manufacture 0.0 prices that the re-post would
                     // turn into 0.00 card totals; the previous cache state
@@ -361,6 +364,13 @@ class AssetValue private constructor() : Serializable {
                     FileLog.e("AssetValue", "Bulk price fetch failed; keeping the previous cache state.")
                     isRunning = false
                     markOfflineUnlessRateLimited()
+                } else if (bulk.isEmpty()) {
+                    // The provider answers, it just has no price for these:
+                    // not an outage (marking it one flipped the screen to
+                    // "no internet" on every re-post).
+                    FileLog.w("AssetValue", "No price for ${missing.size} symbol(s): ${missing.take(10)}")
+                    isConnected = true
+                    isRunning = true
                 } else {
                     // Cache only what came back. A symbol left out of a
                     // partial answer (rate limit, failed id search) keeps
@@ -382,6 +392,18 @@ class AssetValue private constructor() : Serializable {
             }
             if (cached || flagsBefore != (isConnected to isRunning)) onCompleted()
         }
+    }
+
+    /**
+     * Whether the provider answers at all (a BTC probe), after a bulk call
+     * for [asked] came back empty. Skipped during the rate-limit cooldown
+     * and when BTC itself was asked (that answer already failed).
+     */
+    private fun probeAnswers(asked: List<String>): Boolean {
+        if (priceProvider.isRateLimited() || "BTC" in asked) return false
+        val btc = priceProvider.getPricesBulk(listOf("BTC"))["BTC"] ?: return false
+        if (btc > 0.0) cache.addPrice("BTC", btc)
+        return true
     }
 
     /**

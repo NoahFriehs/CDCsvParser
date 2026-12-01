@@ -47,6 +47,7 @@ import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.core.ParseData
+import at.msd.friehs_bicha.cdcsvparser.core.WalletAssets
 import at.msd.friehs_bicha.cdcsvparser.price.IntradayHistory
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 
@@ -312,6 +313,15 @@ fun ParseScreen(
                 }
             }
 
+            data?.unpricedSymbols?.takeIf { it.isNotEmpty() }?.let { symbols ->
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.unpriced_symbols_note, symbols.joinToString(", ")),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
             // Partial-import note: the hard parse budget cut the last
             // import short. A parser cut names the unprocessed row count;
             // a wallet-build cut (every row was read, the aggregation
@@ -399,6 +409,7 @@ internal fun displayValue(context: android.content.Context, raw: String?): Strin
         // Raw tokens the core posts into the map; localized here.
         "no internet connection" -> context.getString(R.string.no_internet_connection)
         "prices loading" -> context.getString(R.string.prices_loading)
+        WalletAssets.PRICES_BUSY -> context.getString(R.string.prices_busy)
         else -> raw
     }
 }

@@ -35,6 +35,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.WalletXmlSerializer
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -141,84 +142,40 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     val parseData = if (hasCryptoTx) {
         // A symbol is "known" when the cache holds ANY entry for it
         // (fresh, stale, or a 0.0 "no value" answer); EUR is pinned.
-        // Known prices mean the cards can show real numbers right now
-        // (even a previous provider failure never blanks a cached
-        // model - stale beats "no internet").
-        val allPricesKnown =
-            currencies.all { it == "EUR" || cachePrices.containsKey(it) }
-
-        when {
-            allPricesKnown -> {
-                val amountOfAsset = getValueOfAssets()
-                ParseData.standard(
-                    moneySpentText = totalMoneySpentString,
-                    assetsText = StringHelper.formatAmountToString(amountOfAsset),
-                    rewardsText = StringHelper.formatAmountToString(getTotalBonus()),
-                    profitLossText = StringHelper.formatAmountToString(
-                        amountOfAsset - totalMoneySpent
-                    ),
-                    offlinePriceNote = offlinePriceNote,
-                    parseBudgetNote = parseBudgetNote,
-                    incompleteHistory = incompleteHistory,
-                    cardMoneySpent = cardMoneySpentText,
-                    blendedMoneySpent = blendedMoneySpentText,
-                    cashText = cashText,
-                )
-            }
-
-            AssetValue.getInstance().isRunning -> {
-                // The provider is healthy but some prices are not
-                // cached yet: transient placeholder; the phase-2
-                // fetch re-posts the real values.
-                FileLog.d(TAG, "Some prices are still loading; posting the placeholder.")
-                ParseData.standard(
-                    moneySpentText = totalMoneySpentString,
-                    assetsText = "prices loading",
-                    rewardsText = "prices loading",
-                    profitLossText = "prices loading",
-                    offlinePriceNote = offlinePriceNote,
-                    parseBudgetNote = parseBudgetNote,
-                    incompleteHistory = incompleteHistory,
-                    cardMoneySpent = cardMoneySpentText,
-                    blendedMoneySpent = blendedMoneySpentText,
-                    cashText = cashText,
-                )
-            }
-
-            else -> {
-                offlinePlaceholder = true
-                FileLog.e(TAG, "AssetValue is not running")
-                AssetValue.getInstance().check()
-                //check periodically if internet is back (on the cpp-core thread,
-                //because provideDataToActivityFromCppCore touches JNI)
-                scope.launch {
-                    var checks = 0
-                    while (!AssetValue.getInstance().isRunning) {
-                        checks++
-                        if (checks > 36) { // ~3 minutes: give up and keep the placeholder
-                            FileLog.w(TAG, "Waiting for internet connection gave up.")
-                            return@launch
-                        }
-                        FileLog.d(TAG, "Waiting for internet connection.")
-                        delay(5000)
-                        AssetValue.getInstance().check()
-                    }
-                    provideDataToActivityFromCppCore()
-                }
-                ParseData.standard(
-                    moneySpentText = totalMoneySpentString,
-                    assetsText = WalletAssets.NO_INTERNET,
-                    rewardsText = WalletAssets.NO_INTERNET,
-                    profitLossText = WalletAssets.NO_INTERNET,
-                    offlinePriceNote = offlinePriceNote,
-                    parseBudgetNote = parseBudgetNote,
-                    incompleteHistory = incompleteHistory,
-                    cardMoneySpent = cardMoneySpentText,
-                    blendedMoneySpent = blendedMoneySpentText,
-                    cashText = cashText,
-                )
-            }
+        // Stale beats "no internet": a previous provider failure never
+        // blanks a cached model.
+        val held = currencies.filter { it != "EUR" }
+        val unpriced = held.filterNot { cachePrices.containsKey(it) }.distinct().sorted()
+        val state = priceCardState(
+            anyKnown = held.isEmpty() || unpriced.size < held.distinct().size,
+            connected = priceProvider.isConnected,
+            rateLimited = priceProvider.isRateLimited(),
+        )
+        val placeholder = when (state) {
+            PriceCardState.PRICED -> null
+            PriceCardState.LOADING -> "prices loading"
+            PriceCardState.BUSY -> WalletAssets.PRICES_BUSY
+            PriceCardState.OFFLINE -> WalletAssets.NO_INTERNET
         }
+        if (state == PriceCardState.OFFLINE || state == PriceCardState.BUSY) {
+            // The phase-2 fetch is skipped below: this loop owns the recovery.
+            offlinePlaceholder = true
+            startPriceRetryLoop(scope)
+        }
+        val amountOfAsset = if (placeholder == null) getValueOfAssets() else 0.0
+        ParseData.standard(
+            moneySpentText = totalMoneySpentString,
+            assetsText = placeholder ?: StringHelper.formatAmountToString(amountOfAsset),
+            rewardsText = placeholder ?: StringHelper.formatAmountToString(getTotalBonus()),
+            profitLossText = placeholder ?: StringHelper.formatAmountToString(amountOfAsset - totalMoneySpent),
+            offlinePriceNote = offlinePriceNote,
+            parseBudgetNote = parseBudgetNote,
+            incompleteHistory = incompleteHistory,
+            cardMoneySpent = cardMoneySpentText,
+            blendedMoneySpent = blendedMoneySpentText,
+            cashText = cashText,
+            unpricedSymbols = if (placeholder == null) unpriced else emptyList(),
+        )
     } else {
         // Files without crypto (card/fiat scope): only "money spent"
         // exists, the attribution footer is hidden (ParseData.card).
@@ -356,4 +313,34 @@ internal fun CoreService.getAssetMap(walletId: Int): WalletAssets {
         // provider has nothing to show.
         pricesRunning = AssetValue.getInstance().let { it.isRunning || it.cacheKeys().isNotEmpty() },
     )
+}
+
+// One recovery loop at a time: every post in the offline / cooldown state
+// used to start its own, and the stacked loops kept re-posting.
+@Volatile
+private var priceRetryActive = false
+
+/** Probes the provider every 5 s (about 3 minutes at most) and re-posts once it answers. */
+private fun CoreService.startPriceRetryLoop(scope: CoroutineScope) {
+    if (priceRetryActive) return
+    priceRetryActive = true
+    priceProvider.check()
+    scope.launch {
+        try {
+            var checks = 0
+            while (!priceProvider.isRunning || !priceProvider.isConnected) {
+                checks++
+                if (checks > 36) {
+                    FileLog.w(TAG, "Waiting for the price provider gave up.")
+                    return@launch
+                }
+                FileLog.d(TAG, "Waiting for the price provider.")
+                delay(5000)
+                if (!priceProvider.isRateLimited()) priceProvider.check()
+            }
+        } finally {
+            priceRetryActive = false
+        }
+        provideDataToActivityFromCppCore()
+    }
 }
