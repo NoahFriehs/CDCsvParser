@@ -13,6 +13,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.donutSlices
 import at.msd.friehs_bicha.cdcsvparser.ui.display.sortWalletRows
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionIcon
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionRow
+import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionRows
 import at.msd.friehs_bicha.cdcsvparser.ui.display.walletRow
 import at.msd.friehs_bicha.cdcsvparser.util.Converter
 import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
@@ -68,6 +69,12 @@ class RowModelsTest {
         assertEquals("Card Cashback", row.description)
         assertTrue(row.assetAmount.contains("0.25"))
         assertTrue(row.date.length > 0)
+    }
+
+    @Test
+    fun batchRowsMatchSingleRows() {
+        val txs = listOf(tx("Card Cashback", 0.25, "EUR"), tx("CRO Stake", -993.0, "CRO", native = 350.07))
+        assertEquals(txs.map { transactionRow(it) }, transactionRows(txs))
     }
 
     @Test

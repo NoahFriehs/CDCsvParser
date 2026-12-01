@@ -94,10 +94,10 @@ fun TransactionList(
         // Month headers stick to the top while their rows scroll under them.
         items.forEachIndexed { index, item ->
             when (item) {
-                is TransactionListItem.MonthHeader -> stickyHeader {
+                is TransactionListItem.MonthHeader -> stickyHeader(key = "m:$index", contentType = "month") {
                     MonthHeaderRow(item.month)
                 }
-                is TransactionListItem.RowItem -> item {
+                is TransactionListItem.RowItem -> item(key = item.row.id, contentType = "row") {
                     StaggeredListAppear(index, settleStartedAt) {
                         TransactionRowView(item.row) { onRowClick(item.row.id) }
                     }
@@ -234,7 +234,9 @@ fun TransactionsScreen(
     // The chip options come from whatever is currently visible, most
     // valuable holding first; anything beyond the top N is still
     // reachable via search.
-    val currencies = ChipOrder.order(rows.map { it.currency }, holdingValues, TRANSACTIONS_MAX_CHIPS)
+    val currencies = remember(rows, holdingValues) {
+        ChipOrder.order(rows.map { it.currency }, holdingValues, TRANSACTIONS_MAX_CHIPS)
+    }
 
     TransactionScreen(
         search = search,

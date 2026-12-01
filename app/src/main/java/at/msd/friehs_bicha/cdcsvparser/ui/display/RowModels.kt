@@ -53,11 +53,28 @@ fun transactionIcon(typeName: String?): TransactionIcon {
 }
 
 /** A transaction's timestamp in the device locale ("8 Feb 2024, 18:19" / "08.02.2024, 18:19"). */
-fun formatTransactionDate(date: Date): String =
-    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Locale.getDefault()).format(date)
+fun formatTransactionDate(date: Date): String = rowDateFormat().format(date)
 
-fun transactionRow(transaction: Transaction): TransactionRow {
-    val monthFormat = SimpleDateFormat("MMMM yyyy", Locale.getDefault())
+private fun rowDateFormat(): DateFormat =
+    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Locale.getDefault())
+
+private fun rowMonthFormat(): DateFormat = SimpleDateFormat("MMMM yyyy", Locale.getDefault())
+
+/**
+ * [transactionRow] over a whole list with one set of date formatters (the
+ * formatters are not thread-safe, so each call builds its own; building
+ * them per row made a full ledger take seconds).
+ */
+fun transactionRows(transactions: List<Transaction>): List<TransactionRow> {
+    val dateFormat = rowDateFormat()
+    val monthFormat = rowMonthFormat()
+    return transactions.map { transactionRow(it, dateFormat, monthFormat) }
+}
+
+fun transactionRow(transaction: Transaction): TransactionRow =
+    transactionRow(transaction, rowDateFormat(), rowMonthFormat())
+
+private fun transactionRow(transaction: Transaction, dateFormat: DateFormat, monthFormat: DateFormat): TransactionRow {
     // The export's EUR column is unsigned; the EUR amount takes the sign of
     // the token amount, so an outflow reads red in both columns.
     val tokenAmount = transaction.amount.toDouble()
@@ -71,7 +88,7 @@ fun transactionRow(transaction: Transaction): TransactionRow {
     }
     return TransactionRow(
         id = transaction.transactionId,
-        date = transaction.date?.let { formatTransactionDate(it) } ?: "",
+        date = transaction.date?.let { dateFormat.format(it) } ?: "",
         monthKey = transaction.date?.let { monthFormat.format(it) } ?: "",
         description = transaction.description,
         currency = transaction.currencyType,
