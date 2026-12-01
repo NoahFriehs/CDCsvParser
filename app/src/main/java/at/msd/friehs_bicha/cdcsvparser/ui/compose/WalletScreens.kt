@@ -1,6 +1,13 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 import androidx.compose.foundation.background
+import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
+import at.msd.friehs_bicha.cdcsvparser.ui.display.PartSummary
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Card
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -12,7 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
@@ -193,50 +200,25 @@ fun AllocationDonut(rows: List<WalletRow>, modifier: Modifier = Modifier) {
 // region list
 
 @Composable
-fun WalletList(
-    rows: List<WalletRow>,
-    onWalletClick: (walletId: Int) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    // MOD 2.6: rows stagger in during the initial settle only.
-    val settleStartedAt = rememberListSettleStart()
-    LazyColumn(modifier = modifier) {
-        itemsIndexed(rows) { index, row ->
-            StaggeredListAppear(index, settleStartedAt) {
-                WalletRowView(row) { onWalletClick(row.walletId) }
-            }
-        }
-    }
-}
-
-@Composable
 private fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
     val context = LocalContext.current
     // The outside wallet (coins moved out of the app) shares the
     // currency name with the app wallet: mark it, or two rows read alike.
-    val displayName = if (row.isOutside) {
-        stringResource(R.string.wallet_outside_name, row.name)
-    } else {
-        row.name
+    val name = row.title ?: row.name
+    val displayName = if (row.isOutside) stringResource(R.string.wallet_outside_name, name) else name
+    val subtitle = when (row.part) {
+        WalletPart.SECURITIES -> stringResource(R.string.wallet_security_subtitle, row.name, formatAmountToString(row.amountValue, 6, ""))
+        WalletPart.CARD -> pluralStringResource(R.plurals.wallet_payments, row.transactionCount, row.transactionCount)
+        else -> row.amountText + " · " +
+            pluralStringResource(R.plurals.wallet_transactions, row.transactionCount, row.transactionCount)
+    }
+    val pnl = row.pnlEur?.let { p ->
+        formatAmountToString(p, 2, "€", true) + (row.percentText?.let { " · $it" } ?: "")
     }
     // One a11y node per row: merge all the sub-labels into a single clean
     // description instead of a stream of fragments.
-    val rowA11y = if (row.percentText != null) {
-        pluralStringResource(
-            R.plurals.a11y_wallet_row,
-            row.transactionCount,
-            displayName, row.amountText, row.assetValueText,
-            row.percentText, row.transactionCount,
-        )
-    } else {
-        pluralStringResource(
-            R.plurals.a11y_wallet_row_fiat,
-            row.transactionCount,
-            displayName, row.amountText, row.assetValueText, row.transactionCount,
-        )
-    } + if (row.incompleteHistory) {
-        " (" + stringResource(R.string.wallet_incomplete_history) + ")"
-    } else ""
+    val rowA11y = listOfNotNull(displayName, subtitle, row.assetValueText, pnl).joinToString(", ") +
+        if (row.incompleteHistory) " (" + stringResource(R.string.wallet_incomplete_history) + ")" else ""
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -255,7 +237,7 @@ private fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
             // by the golden angle spreads neighbours around the wheel.
             val hue = (Math.floorMod(row.currencyType.hashCode(), 997) * 137.508f) % 360f
             AssetAvatar(
-                symbol = row.currencyType,
+                symbol = if (row.part == WalletPart.SECURITIES) name.take(2) else row.currencyType,
                 tint = Color.hsv(hue, 0.55f, if (isSystemInDarkTheme()) 0.85f else 0.55f),
             )
             Column(
@@ -270,35 +252,24 @@ private fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = row.transactionCount.toString() + " " + stringResource(R.string.transaction_s),
+                    text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = row.assetValueText,
+                    text = if (row.unpriced) stringResource(R.string.stocks_no_price) else row.assetValueText,
                     style = MaterialTheme.typography.titleMedium.tabular(),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (pnl != null) {
                     Text(
-                        text = row.amountText,
+                        text = pnl,
+                        color = trendColor(context, row.pnlEur),
                         style = MaterialTheme.typography.bodySmall.tabular(),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    if (row.percentText != null) {
-                        Text(
-                            text = row.percentText,
-                            color = when (row.trend) {
-                                ProfitTrend.POSITIVE ->
-                                    Color(ContextCompat.getColor(context, R.color.trend_positive))
-                                ProfitTrend.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
-                                ProfitTrend.NEGATIVE ->
-                                    Color(ContextCompat.getColor(context, R.color.trend_negative))
-                            },
-                            style = MaterialTheme.typography.bodySmall.tabular(),
-                        )
-                    }
                 }
             }
         }
@@ -320,6 +291,55 @@ private fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
     }
 }
 
+@Composable
+private fun trendColor(context: android.content.Context, value: Double?): Color = when {
+    value == null || value == 0.0 -> MaterialTheme.colorScheme.onSurfaceVariant
+    value > 0.0 -> Color(ContextCompat.getColor(context, R.color.trend_positive))
+    else -> Color(ContextCompat.getColor(context, R.color.trend_negative))
+}
+
+private fun partLabel(part: WalletPart): Int = when (part) {
+    WalletPart.CRYPTO -> R.string.wallets_part_crypto
+    WalletPart.SECURITIES -> R.string.wallets_part_securities
+    WalletPart.CARD -> R.string.wallets_part_card
+    WalletPart.CASH -> R.string.wallets_part_cash
+}
+
+/** The part's totals: value, and cost + profit where they mean something. */
+@Composable
+private fun PartSummaryCard(summary: PartSummary, onOpenSpending: () -> Unit) {
+    val context = LocalContext.current
+    Card(shape = CardCorners, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(partLabel(summary.part)), style = MaterialTheme.typography.labelLarge)
+            Text(formatAmountToString(summary.valueEur), style = MaterialTheme.typography.headlineSmall.tabular())
+            if (summary.costEur != null && summary.pnlEur != null) {
+                Text(
+                    stringResource(
+                        R.string.wallets_cost_and_pnl,
+                        formatAmountToString(summary.costEur),
+                        formatAmountToString(summary.pnlEur, 2, "€", true) +
+                            (summary.pnlPercent?.let { " · " + formatAmountToString(it, 2, "%", true) } ?: ""),
+                    ),
+                    style = MaterialTheme.typography.bodyMedium.tabular(),
+                    color = trendColor(context, summary.pnlEur),
+                )
+            }
+            when (summary.part) {
+                WalletPart.CASH -> Text(
+                    stringResource(R.string.wallets_cash_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                WalletPart.CARD -> TextButton(onClick = onOpenSpending, modifier = Modifier.a11yTarget()) {
+                    Text(stringResource(R.string.wallets_open_spending))
+                }
+                else -> Unit
+            }
+        }
+    }
+}
+
 // endregion
 
 // region screen
@@ -329,20 +349,25 @@ private fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
 fun WalletViewScreen(
     rows: List<WalletRow>,
     allRows: List<WalletRow>,
+    summaries: List<PartSummary>,
+    part: WalletPart,
+    onPartChanged: (WalletPart) -> Unit,
+    hasOutside: Boolean,
+    outsideShown: Boolean,
+    onOutsideShown: (Boolean) -> Unit,
     sortKey: Int,
     sortDirection: Int,
     onWalletClick: (walletId: Int) -> Unit,
     onSearchChanged: (String) -> Unit,
     onSortKeySelected: (Int) -> Unit,
     onSortDirectionSelected: (Int) -> Unit,
-    /** Crypto and card wallets both loaded: true = the card part shows; null = one part only (no chips). */
-    cardPart: Boolean? = null,
-    onPartChanged: (Boolean) -> Unit = {},
+    onOpenSpending: () -> Unit = {},
 ) {
     var search by remember { mutableStateOf("") }
     var sortKeyExpanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var allocationOpen by remember { mutableStateOf(PreferenceHelper.getAllocationExpanded(context)) }
+    val holdings = part == WalletPart.CRYPTO || part == WalletPart.SECURITIES
 
     val sortValues = listOf(
         stringResource(R.string.sort_amount),
@@ -356,126 +381,140 @@ fun WalletViewScreen(
     )
 
     Scaffold { padding ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .padding(horizontal = 16.dp),
         ) {
-            // Overview -> drill-down: the header block (search/sort + the
-            // allocation donut) springs in with the spatial reveal; the
-            // list below stays put (static under reduce motion).
-            SpatialReveal {
-                if (cardPart != null) {
-                    Row(
-                        modifier = Modifier.padding(top = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        FilterChip(
-                            selected = !cardPart,
-                            onClick = { onPartChanged(false) },
-                            label = { Text(stringResource(R.string.sankey_crypto)) },
-                        )
-                        FilterChip(
-                            selected = cardPart,
-                            onClick = { onPartChanged(true) },
-                            label = { Text(stringResource(R.string.spend_scope_card)) },
-                        )
-                    }
-                }
-                // Filter, sort key and direction share one row, so the list
-                // starts high on the screen.
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextField(
-                        value = search,
-                        onValueChange = { search = it; onSearchChanged(it) },
-                        placeholder = { Text(stringResource(R.string.filter_coin_list)) },
-                        singleLine = true,
-                        modifier = Modifier.weight(1.3f),
-                    )
-                    ExposedDropdownMenuBox(
-                        expanded = sortKeyExpanded,
-                        onExpandedChange = { sortKeyExpanded = it },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        TextField(
-                            value = sortValues[sortKey],
-                            onValueChange = {},
-                            readOnly = true,
-                            singleLine = true,
-                            label = { Text(stringResource(R.string.sort_by)) },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(sortKeyExpanded) },
+            item {
+                // Overview -> drill-down: the header block springs in with the
+                // spatial reveal; the list below stays put (static under
+                // reduce motion).
+                SpatialReveal {
+                    if (summaries.size > 1) {
+                        Row(
                             modifier = Modifier
-                                .menuAnchor()
-                                .fillMaxWidth(),
-                        )
-                        ExposedDropdownMenu(
-                            expanded = sortKeyExpanded,
-                            onDismissRequest = { sortKeyExpanded = false },
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(top = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            sortValues.forEachIndexed { index, label ->
-                                DropdownMenuItem(
-                                    text = { Text(label) },
-                                    onClick = {
-                                        if (index != sortKey) onSortKeySelected(index)
-                                        sortKeyExpanded = false
-                                    },
+                            summaries.forEach { s ->
+                                FilterChip(
+                                    selected = s.part == part,
+                                    onClick = { onPartChanged(s.part) },
+                                    label = { Text(stringResource(partLabel(s.part)) + " · " + formatAmountToString(s.valueEur, 0)) },
+                                    modifier = Modifier.a11yTarget(),
                                 )
                             }
                         }
                     }
-                    // 0 = descending, 1 = ascending (the view model's index).
-                    IconButton(onClick = { onSortDirectionSelected(1 - sortDirection) }) {
+                    summaries.firstOrNull { it.part == part }?.let { PartSummaryCard(it, onOpenSpending) }
+                    // Filter, sort key and direction share one row, so the
+                    // list starts high on the screen.
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TextField(
+                            value = search,
+                            onValueChange = { search = it; onSearchChanged(it) },
+                            placeholder = { Text(stringResource(R.string.filter_coin_list)) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1.3f),
+                        )
+                        ExposedDropdownMenuBox(
+                            expanded = sortKeyExpanded,
+                            onExpandedChange = { sortKeyExpanded = it },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            TextField(
+                                value = sortValues[sortKey],
+                                onValueChange = {},
+                                readOnly = true,
+                                singleLine = true,
+                                label = { Text(stringResource(R.string.sort_by)) },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(sortKeyExpanded) },
+                                modifier = Modifier
+                                    .menuAnchor()
+                                    .fillMaxWidth(),
+                            )
+                            ExposedDropdownMenu(
+                                expanded = sortKeyExpanded,
+                                onDismissRequest = { sortKeyExpanded = false },
+                            ) {
+                                sortValues.forEachIndexed { index, label ->
+                                    DropdownMenuItem(
+                                        text = { Text(label) },
+                                        onClick = {
+                                            if (index != sortKey) onSortKeySelected(index)
+                                            sortKeyExpanded = false
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                        // 0 = descending, 1 = ascending (the view model's index).
+                        IconButton(onClick = { onSortDirectionSelected(1 - sortDirection) }) {
+                            Icon(
+                                if (sortDirection == 0) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
+                                contentDescription = directions[sortDirection],
+                            )
+                        }
+                    }
+
+                    // The donut folds away (remembered): the list is the point
+                    // here. Holdings only: card and cash have no allocation.
+                    if (holdings) Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp)
+                            .clickable {
+                                allocationOpen = !allocationOpen
+                                PreferenceHelper.setAllocationExpanded(context, allocationOpen)
+                            }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Icon(
-                            if (sortDirection == 0) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
-                            contentDescription = directions[sortDirection],
+                            if (allocationOpen) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                        )
+                        Text(
+                            text = stringResource(R.string.allocation_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.padding(start = 4.dp),
                         )
                     }
-                }
-
-                // The donut folds away (remembered): the list is the point here.
-                // It is the crypto allocation: the card view has none (its
-                // breakdown is the spending screen).
-                if (cardPart != true) Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp)
-                        .clickable {
-                            allocationOpen = !allocationOpen
-                            PreferenceHelper.setAllocationExpanded(context, allocationOpen)
-                        }
-                        .padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        if (allocationOpen) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = null,
-                    )
-                    Text(
-                        text = stringResource(R.string.allocation_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(start = 4.dp),
-                    )
-                }
-                if (allocationOpen && cardPart != true) {
-                    AllocationDonut(rows = allRows)
+                    if (allocationOpen && holdings) {
+                        AllocationDonut(rows = allRows.filter { it.part == part && !it.isOutside })
+                    }
                 }
             }
-
-            WalletList(
-                rows = rows,
-                onWalletClick = onWalletClick,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .padding(top = 8.dp),
-            )
+            items(rows, key = { it.walletId }) { row ->
+                WalletRowView(row) { onWalletClick(row.walletId) }
+            }
+            if (hasOutside) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            stringResource(R.string.wallets_show_outside),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Switch(checked = outsideShown, onCheckedChange = onOutsideShown)
+                    }
+                }
+            }
         }
     }
 }

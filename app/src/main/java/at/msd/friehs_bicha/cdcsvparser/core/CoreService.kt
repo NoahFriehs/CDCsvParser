@@ -3,6 +3,7 @@ package at.msd.friehs_bicha.cdcsvparser.core
 import at.msd.friehs_bicha.cdcsvparser.App
 
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.app.ManualTxLine
@@ -400,6 +401,11 @@ class CoreService private constructor() {
         /** The tickers of the sheet's stock holdings (empty when no live core). */
         fun stockSymbols(): List<String> =
             sheetLines(StockHoldingLine.KIND).mapNotNull { StockHoldingLine.parse(it)?.symbol }.distinct()
+
+        /** The securities held as wallets (their ISINs); joins the cpp-core thread. */
+        fun heldSecurities(): List<String> =
+            runCatching { onCoreThread { if (isCoreInitialized) instance.heldCurrencies() else emptyList() } }
+                .getOrDefault(emptyList()).filter(Securities::isIsin)
 
         /**
          * The stock price pass: refreshes the holdings' quotes (blocking

@@ -1,6 +1,9 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 import androidx.compose.foundation.layout.Column
+import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
+import androidx.compose.material3.Card
+import androidx.compose.foundation.layout.Arrangement
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.layout.Row
@@ -52,6 +55,8 @@ fun AssetsFilterScreen(
     onRowClick: (id: Int) -> Unit,
     /** The selected wallet's TWR / IRR and the first day they cover; null = none (fiat, card, no prices). */
     returns: Pair<ReturnsMetrics, LocalDate>? = null,
+    /** The wallet's value per day (each day at its price); empty = no chart. */
+    valuePoints: List<Pair<LocalDate, Double>> = emptyList(),
 ) {
     val context = LocalContext.current
     var expanded by remember { mutableStateOf(false) }
@@ -69,7 +74,7 @@ fun AssetsFilterScreen(
                 .padding(top = 8.dp),
         ) {
             TextField(
-                value = selectedWallet?.name.orEmpty(),
+                value = selectedWallet?.let { it.title ?: it.name }.orEmpty(),
                 onValueChange = {},
                 readOnly = true,
                 label = { Text(stringResource(R.string.choose_asset)) },
@@ -84,7 +89,7 @@ fun AssetsFilterScreen(
             ) {
                 wallets.forEach { wallet ->
                     DropdownMenuItem(
-                        text = { Text(wallet.name) },
+                        text = { Text(wallet.title ?: wallet.name) },
                         onClick = {
                             onWalletSelected(wallet.walletId)
                             expanded = false
@@ -102,33 +107,18 @@ fun AssetsFilterScreen(
                 .fillMaxWidth()
                 .weight(1f),
             header = {
-                item {
-                    Column(modifier = Modifier.padding(top = 8.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth()) {
-                            ValueBlock(
-                                stringResource(R.string.amount_of_asset),
-                                displayAssetValue(context, assets.assets),
-                                Modifier.weight(1f),
-                            )
-                            ValueBlock(
-                                stringResource(R.string.money_spent_label),
-                                displayAssetValue(context, assets.moneySpent),
-                                Modifier.weight(1f),
-                            )
-                        }
-                        Row(modifier = Modifier.fillMaxWidth()) {
-                            ValueBlock(
-                                stringResource(R.string.profit_loss),
-                                displayAssetValue(context, assets.profitLoss),
-                                Modifier.weight(1f),
-                                valueColor = plValueColor(context, assets.profitLoss),
-                            )
-                            ValueBlock(
-                                stringResource(R.string.rewards_earned),
-                                displayAssetValue(context, assets.rewards),
-                                Modifier.weight(1f),
-                            )
-                        }
+                selectedWallet?.let { wallet ->
+                    item { WalletHeader(wallet, assets) }
+                }
+                if (valuePoints.size >= 2) {
+                    item {
+                        WalletValueChart(
+                            points = valuePoints,
+                            lineColor = toArgbInt(MaterialTheme.colorScheme.primary),
+                            labelColor = toArgbInt(MaterialTheme.colorScheme.onSurfaceVariant),
+                            gridColor = toArgbInt(MaterialTheme.colorScheme.outlineVariant),
+                            a11yDescription = stringResource(R.string.wallet_value_chart_a11y),
+                        )
                     }
                 }
                 returns?.let { (metrics, firstDay) ->
@@ -137,7 +127,7 @@ fun AssetsFilterScreen(
                 selectedWallet?.let { wallet ->
                     item {
                         Text(
-                            text = stringResource(R.string.all_transactions_regarding, wallet.name),
+                            text = stringResource(R.string.all_transactions_regarding, wallet.title ?: wallet.name),
                             style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
                         )
@@ -145,6 +135,56 @@ fun AssetsFilterScreen(
                 }
             },
         )
+    }
+}
+
+/**
+ * The wallet at a glance: its name (a security's fund name, the ISIN and
+ * units below), the value, and what was paid in with the profit where that
+ * means something (not for cash or card).
+ */
+@Composable
+private fun WalletHeader(wallet: WalletRow, assets: WalletAssets) {
+    val context = LocalContext.current
+    Card(shape = CardCorners, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = when (wallet.part) {
+                    WalletPart.SECURITIES -> stringResource(
+                        R.string.wallet_security_subtitle, wallet.name,
+                        StringHelper.formatAmountToString(wallet.amountValue, 6, ""),
+                    )
+                    WalletPart.CARD -> pluralStringResource(R.plurals.wallet_payments, wallet.transactionCount, wallet.transactionCount)
+                    else -> wallet.amountText
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(wallet.assetValueText, style = MaterialTheme.typography.headlineSmall)
+            if (wallet.pnlEur != null) {
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    ValueBlock(
+                        stringResource(R.string.money_spent_label),
+                        StringHelper.formatAmountToString(wallet.costEur),
+                        Modifier.weight(1f),
+                    )
+                    ValueBlock(
+                        stringResource(R.string.profit_loss),
+                        StringHelper.formatAmountToString(wallet.pnlEur, 2, "€", true) +
+                            (wallet.percentText?.let { "\n$it" } ?: ""),
+                        Modifier.weight(1f),
+                        valueColor = when {
+                            wallet.pnlEur > 0.0 -> Color(ContextCompat.getColor(context, R.color.trend_positive))
+                            wallet.pnlEur < 0.0 -> Color(ContextCompat.getColor(context, R.color.trend_negative))
+                            else -> null
+                        },
+                    )
+                    displayAssetValue(context, assets.rewards)?.takeIf { wallet.part == WalletPart.CRYPTO }?.let {
+                        ValueBlock(stringResource(R.string.rewards_earned), it, Modifier.weight(1f))
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -202,6 +242,7 @@ private fun displayAssetValue(context: android.content.Context, raw: String?): S
 }
 
 /** P/L block is colored by the sign of its first number, like the overview. */
+@Suppress("unused")
 private fun plValueColor(context: android.content.Context, raw: String?): Color? {
     if (raw == null || raw == "no internet connection") return null
     val number = Regex("-?[\\d.]+").find(raw)?.value

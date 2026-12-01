@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
+import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,7 +16,6 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreFeed
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSheet
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.core.SheetSource
-import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
@@ -116,7 +116,7 @@ class HeroViewModel(
         summary = SummaryDelta.deltaChipSnapshot(
             walletSeries = series.wallet,
             history = history.mapValues { it.value.points },
-            livePrices = AssetValue.getInstance().getPricesFromCache(currencies),
+            livePrices = HeldPrices.fromCache(currencies),
             today = LocalDate.now(),
             basis = basis,
             sheetLines = sheetLines,

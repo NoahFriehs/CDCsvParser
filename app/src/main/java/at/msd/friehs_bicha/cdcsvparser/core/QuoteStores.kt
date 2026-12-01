@@ -1,9 +1,11 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
+import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.priceProvider
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
+import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 
 /**
  * One store of current quotes. The background pass, every core post and
@@ -39,11 +41,18 @@ internal object CryptoQuotes : QuoteStore {
     override fun passSymbols(): List<String> =
         QuoteStores.backgroundSymbols(priceProvider.cacheKeys()) { CoreService.symbolsForBackgroundPass() }
 
-    override fun refreshSync(symbols: List<String>): Boolean = priceProvider.refreshSync(symbols)
+    override fun refreshSync(symbols: List<String>): Boolean =
+        priceProvider.refreshSync(symbols.filterNot(Securities::isIsin))
 
-    override fun pushToCore(core: CoreService): Map<String, Double> {
+    override fun pushToCore(core: CoreService): Map<String, Double> = pushHeld(core)
+
+    /**
+     * The held wallets' prices into the core: coins from the crypto cache,
+     * securities (ISIN wallets) from the stock quotes.
+     */
+    fun pushHeld(core: CoreService): Map<String, Double> {
         val held = core.heldCurrencies()
-        val prices = priceProvider.getPricesFromCache(held)
+        val prices = HeldPrices.fromCache(held)
         core.pushPricesToCore(held, prices)
         return prices
     }
@@ -58,13 +67,16 @@ internal object CryptoQuotes : QuoteStore {
 internal object StockQuotes : QuoteStore {
     override val name = "stocks"
 
-    override fun passSymbols(): List<String> = CoreService.stockSymbols()
+    // The sheet's holdings and the securities held as wallets (ISINs).
+    override fun passSymbols(): List<String> =
+        (CoreService.stockSymbols() + CoreService.heldSecurities()).distinct()
 
     override fun refreshSync(symbols: List<String>): Boolean = StockPriceStore.refreshSync(symbols)
 
     override fun pushToCore(core: CoreService): Map<String, Double> {
         val prices = StockPriceStore.currentPrices()
         CoreService.pushStockPrices(prices)
+        CryptoQuotes.pushHeld(core)
         return prices
     }
 

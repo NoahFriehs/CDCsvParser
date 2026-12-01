@@ -765,36 +765,23 @@ size_t TransactionManager::importTradeRepublic(const std::vector<std::string> &l
         TrStatement::Trade trade;
         if (row.type != "Handel" || !TrStatement::parseTrade(row.description, trade)) continue;
         const double value = std::fabs(row.amount);
-        const std::string coin = TrStatement::cryptoSymbolOf(trade.isin);
-        if (!coin.empty()) {
-            BaseTransaction tx = trade.buy
-                    ? make(row.date, coin, trade.quantity, value, "crypto_purchase", row.description)
-                    : make(row.date, coin, -trade.quantity, -value, "crypto_viban_exchange", row.description);
-            if (!trade.buy) {
-                TransactionStruct s = tx.getTransactionStruct();
-                s.toCurrencyType = "EUR";
-                s.toAmount = value;
-                tx.fromTransactionStruct(s);
-            }
-            getOrCreateWallet(wallets, coin).addTransaction(tx, false);
-            transactions.push_back(tx);
-            if (std::find(currencies.begin(), currencies.end(), coin) == currencies.end()) currencies.push_back(coin);
-            continue;
+        // A coin books into its coin wallet, a security into a wallet of its
+        // ISIN: every trade keeps its own date (the charts and returns read
+        // the per-day quantity from the wallet ledger).
+        const std::string crypto = TrStatement::cryptoSymbolOf(trade.isin);
+        const std::string asset = crypto.empty() ? trade.isin : crypto;
+        BaseTransaction tx = trade.buy
+                ? make(row.date, asset, trade.quantity, value, "crypto_purchase", row.description)
+                : make(row.date, asset, -trade.quantity, -value, "crypto_viban_exchange", row.description);
+        if (!trade.buy) {
+            TransactionStruct s = tx.getTransactionStruct();
+            s.toCurrencyType = "EUR";
+            s.toAmount = value;
+            tx.fromTransactionStruct(s);
         }
-        ImportedStock &stock = importedStocks_[trade.isin];
-        if (stock.isin.empty()) {
-            stock.isin = trade.isin;
-            stock.since = row.date;
-        }
-        stock.name = trade.name;
-        if (trade.buy) {
-            stock.quantity += trade.quantity;
-            stock.costEur += value;
-        } else {
-            const double sold = std::min(trade.quantity, stock.quantity);
-            if (stock.quantity > 0) stock.costEur -= stock.costEur * sold / stock.quantity;
-            stock.quantity -= sold;
-        }
+        getOrCreateWallet(wallets, asset).addTransaction(tx, false);
+        transactions.push_back(tx);
+        if (std::find(currencies.begin(), currencies.end(), asset) == currencies.end()) currencies.push_back(asset);
     }
 
     hasTxData = hasTxData || booked > 0;
@@ -807,15 +794,6 @@ size_t TransactionManager::importTradeRepublic(const std::vector<std::string> &l
                                              std::to_string(duplicates) + " already booked, " +
                                              std::to_string(st.failed) + " unreadable");
     return booked;
-}
-
-std::vector<TransactionManager::ImportedStock> TransactionManager::importedStocks() const {
-    std::lock_guard<std::mutex> lock(mutex);
-    std::vector<ImportedStock> out;
-    for (const auto &entry: importedStocks_) {
-        if (entry.second.quantity > 1e-9) out.push_back(entry.second);
-    }
-    return out;
 }
 
 void TransactionManager::removeEmptyWallets() {
@@ -1771,7 +1749,6 @@ void TransactionManager::clearAll() {
     appendCardKeys_.clear();
     appendedDuplicateSkips_ = 0;
     restoredBase_ = false;
-    importedStocks_.clear();
     wallets.clear();
     outWallets.clear();
     cardWallets.clear();

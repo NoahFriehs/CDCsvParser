@@ -17,7 +17,6 @@
     <string name="spend_scope_both">Beide</string>
     <string name="filter_by_asset">Nach Asset filtern</string>
     <string name="choose_asset">Asset auswählen</string>
-    <string name="amount_of_asset">Menge des Assets</string>
     <string name="all_transactions_regarding">Alle Transaktionen zu %s</string>
     <string name="history_delete_title">Datei löschen?</string>
     <string name="history_delete_message">Die Datei wird von diesem Gerät gelöscht und kann nicht wiederhergestellt werden.</string>
@@ -151,7 +150,6 @@
     <string name="sort_transactions">Transaktionen</string>
     <string name="sort_asc">Aufsteigend</string>
     <string name="sort_desc">Absteigend</string>
-    <string name="transaction_s">Transaktion(en)</string>
     <string name="user_needs_to_autheticate">Der Benutzer muss sich neu authentifizieren.</string>
     <string name="store_data_local_needed_for_faststart">Daten lokal speichern (erforderlich für FastStart)</string>
     <string name="enable_faststart">FastStart einschalten</string>
@@ -218,14 +216,6 @@
     </plurals>
     <string name="a11y_donut_total">, Gesamt %1$s</string>
     <string name="a11y_delete_file">%1$s löschen</string>
-    <plurals name="a11y_wallet_row">
-        <item quantity="one">%1$s: %2$s, ca. %3$s, %4$s, %5$d Transaktion</item>
-        <item quantity="other">%1$s: %2$s, ca. %3$s, %4$s, %5$d Transaktionen</item>
-    </plurals>
-    <plurals name="a11y_wallet_row_fiat">
-        <item quantity="one">%1$s: %2$s, ca. %3$s, %4$d Transaktion</item>
-        <item quantity="other">%1$s: %2$s, ca. %3$s, %4$d Transaktionen</item>
-    </plurals>
     <string name="a11y_transaction_row">%1$s am %2$s: %3$s</string>
 
     <!-- Balance sheet (liabilities) -->
@@ -602,4 +592,22 @@
         <item quantity="one">%1$d Zeile vom Typ %2$s ist von den Regeln nicht abgedeckt.</item>
         <item quantity="other">%1$d Zeilen vom Typ %2$s sind von den Regeln nicht abgedeckt.</item>
     </plurals>
+    <string name="wallets_part_crypto">Krypto</string>
+    <string name="wallets_part_securities">Wertpapiere</string>
+    <string name="wallets_part_card">Karte</string>
+    <string name="wallets_part_cash">Guthaben</string>
+    <string name="wallets_cost_and_pnl">Eingezahlt %1$s · %2$s</string>
+    <string name="wallets_cash_note">Euro-Guthaben in der App und beim Broker.</string>
+    <string name="wallets_open_spending">Ausgaben öffnen</string>
+    <string name="wallets_show_outside">Transfer-Buchhaltung anzeigen (ausgehende Coins)</string>
+    <string name="wallet_security_subtitle">%1$s · %2$s Stück</string>
+    <plurals name="wallet_transactions">
+        <item quantity="one">%1$d Transaktion</item>
+        <item quantity="other">%1$d Transaktionen</item>
+    </plurals>
+    <plurals name="wallet_payments">
+        <item quantity="one">%1$d Zahlung</item>
+        <item quantity="other">%1$d Zahlungen</item>
+    </plurals>
+    <string name="wallet_value_chart_a11y">Wert der Wallet pro Tag</string>
 </resources>

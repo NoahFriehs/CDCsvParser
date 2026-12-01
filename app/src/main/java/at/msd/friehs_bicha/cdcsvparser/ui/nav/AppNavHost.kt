@@ -212,6 +212,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                             request = holdingsRequest,
                             onRequestHandled = { holdingsRequest = null },
                             onWalletClick = { navController.navigate(AssetsFilterRoute(it)) },
+                            onOpenSpending = { navController.navigate(SpendingRoute) },
                         )
                     }
                     composable<AssetsFilterRoute> { entry ->

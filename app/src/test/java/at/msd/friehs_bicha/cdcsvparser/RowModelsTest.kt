@@ -20,7 +20,6 @@ import at.msd.friehs_bicha.cdcsvparser.wallet.CDCWallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -117,7 +116,12 @@ class RowModelsTest {
     @Test
     fun fiatWalletRowsCarryNoPercent() {
         assertNull(walletRow(Wallet("EUR", BigDecimal(-200.0), BigDecimal(100.0), BigDecimal.ZERO)).percentText)
-        assertNotNull(walletRow(Wallet("BTC", BigDecimal(1.0), BigDecimal(100.0), BigDecimal.ZERO)).percentText)
+        // No price known (no cache in a JVM run): the value is unknown, not
+        // a total loss - no profit, no percent.
+        val unpriced = walletRow(Wallet("BTC", BigDecimal(1.0), BigDecimal(100.0), BigDecimal(50.0)))
+        assertTrue(unpriced.unpriced)
+        assertNull(unpriced.pnlEur)
+        assertNull(unpriced.percentText)
     }
 
     @Test

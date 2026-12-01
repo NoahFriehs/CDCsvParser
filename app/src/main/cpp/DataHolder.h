@@ -147,15 +147,6 @@ public:
     //! edits since the restore.
     void restoreSheetSection(const std::string &text);
 
-    //! Mirrors the live manager's Trade Republic positions into the sheet's
-    //! stock holdings (ids "tr-<ISIN>"): new and changed positions are set,
-    //! "tr-" holdings the manager no longer has are removed. Called after
-    //! every import except a restore (whose sheet already carries them).
-    void syncImportedStocks();
-
-    //! The id prefix of a stock holding mirrored from an import.
-    static constexpr const char *kImportedStockPrefix = "tr-";
-
     //! The computed read views over the live core, one query string in,
     //! lines out (empty for an unknown query or no live core):
     //!   "CATEGORIES"           -> the category tokens, display order

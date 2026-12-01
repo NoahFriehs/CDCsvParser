@@ -1,10 +1,10 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.viewmodel
 
+import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
-import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ChipOrder
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionIcon
@@ -57,7 +57,7 @@ class TransactionsViewModel(
                     ChipOrder.Holding(it.currencyType, it.amount.toDouble(), eurDenominated = it is CroCardWallet)
                 }
                 val symbols = holdings.filterNot { it.eurDenominated }.map { it.symbol }.distinct()
-                ChipOrder.valueBySymbol(holdings, AssetValue.getInstance().getPricesFromCache(symbols))
+                ChipOrder.valueBySymbol(holdings, HeldPrices.fromCache(symbols))
             }
             .stateIn(viewModelScope, SharingStarted.Lazily, emptyMap())
 

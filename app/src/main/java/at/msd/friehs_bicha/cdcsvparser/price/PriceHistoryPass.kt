@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
+import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
@@ -111,7 +112,9 @@ object PriceHistoryPass {
         // set - a buffer-inclusive and a crypto-only request for the
         // same export attach to each other), only the fetch and the
         // refinement drop the fiat side.
-        val fetchSymbols = symbols.filterNot { it == FIAT_SYMBOL }
+        // Securities (ISIN wallets) come from the stock quotes' daily closes.
+        val securities = symbols.filter(Securities::isIsin)
+        val fetchSymbols = symbols.filterNot { it == FIAT_SYMBOL || Securities.isIsin(it) }
         val live = job?.isActive == true
         val covers = passSymbols.toHashSet().containsAll(symbols) &&
             passDays >= days &&
@@ -145,7 +148,8 @@ object PriceHistoryPass {
         passIntradaySymbols = intradaySymbols
         passDays = days
         passAnchorDay = anchorDay?.toEpochDay() ?: Long.MIN_VALUE
-        publishFaceSeries(symbols - fetchSymbols, days)
+        publishFaceSeries(symbols - fetchSymbols - securities.toSet(), days)
+        publishSecurities(securities)
         if (fetchSymbols.isEmpty()) {
             // A fiat-only request never touches the chain.
             passCompletedDay = PriceHistoryProvider.todayUtcDay()
@@ -200,6 +204,20 @@ object PriceHistoryPass {
         for (d in today - range + 1L..today) points.add(d to 1.0)
         val entry = DailyPrices(today, points)
         for (symbol in fiat) addSymbol(symbol, entry)
+    }
+
+    /** Fetches (blocking, off the caller) and publishes the securities' daily EUR closes. */
+    private fun publishSecurities(isins: List<String>) {
+        if (isins.isEmpty()) return
+        scope.launch {
+            StockPriceStore.refreshSync(isins)
+            val today = PriceHistoryProvider.todayUtcDay()
+            val history = StockPriceStore.history()
+            for (isin in isins) {
+                val points = history[isin] ?: continue
+                if (points.isNotEmpty()) addSymbol(isin, DailyPrices(today, points))
+            }
+        }
     }
 
     /**

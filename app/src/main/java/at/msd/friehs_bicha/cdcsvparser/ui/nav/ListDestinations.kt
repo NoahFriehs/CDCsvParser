@@ -1,5 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
+import at.msd.friehs_bicha.cdcsvparser.ui.display.walletDailyValues
+import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
@@ -85,6 +87,7 @@ fun HoldingsDestination(
     request: HoldingsSection?,
     onRequestHandled: () -> Unit,
     onWalletClick: (Int) -> Unit,
+    onOpenSpending: () -> Unit,
 ) {
     var section by rememberSaveable { mutableStateOf(HoldingsSection.WALLETS) }
     LaunchedEffect(request) {
@@ -94,7 +97,7 @@ fun HoldingsDestination(
         }
     }
     HoldingsScreen(selected = section, onSelected = { section = it }) {
-        WalletViewDestination(onWalletClick)
+        WalletViewDestination(onWalletClick, onOpenSpending)
     }
 }
 
@@ -193,7 +196,7 @@ private fun sortKeyFor(index: Int): WalletSortKey = when (index) {
 }
 
 @Composable
-fun WalletViewDestination(onWalletClick: (Int) -> Unit) {
+fun WalletViewDestination(onWalletClick: (Int) -> Unit, onOpenSpending: () -> Unit) {
     if (!modelLoaded()) {
         NoDataHint()
         return
@@ -202,14 +205,22 @@ fun WalletViewDestination(onWalletClick: (Int) -> Unit) {
     val viewModel: WalletsViewModel = viewModel()
     val rows by viewModel.rows.collectAsStateWithLifecycle()
     val allRows by viewModel.allRows.collectAsStateWithLifecycle()
-    val hasBothParts by viewModel.hasBothParts.collectAsStateWithLifecycle()
-    val cardPart by viewModel.cardPartShown.collectAsStateWithLifecycle()
+    val summaries by viewModel.summaries.collectAsStateWithLifecycle()
+    val part by viewModel.part.collectAsStateWithLifecycle()
+    val hasOutside by viewModel.hasOutside.collectAsStateWithLifecycle()
+    val outsideShown by viewModel.outsideShown.collectAsStateWithLifecycle()
     // 0..3 (see sortKeyFor) and 0 = desc / 1 = asc; survive the back stack.
     var sortKey by rememberSaveable { mutableIntStateOf(0) }
     var sortDirection by rememberSaveable { mutableIntStateOf(0) }
     WalletViewScreen(
         rows = rows,
         allRows = allRows,
+        summaries = summaries,
+        part = part,
+        onPartChanged = viewModel::onPartChanged,
+        hasOutside = hasOutside,
+        outsideShown = outsideShown,
+        onOutsideShown = viewModel::onOutsideShown,
         sortKey = sortKey,
         sortDirection = sortDirection,
         onWalletClick = onWalletClick,
@@ -222,8 +233,7 @@ fun WalletViewDestination(onWalletClick: (Int) -> Unit) {
             sortDirection = direction
             viewModel.onSortChanged(sortKeyFor(sortKey), direction == 1)
         },
-        cardPart = if (hasBothParts) cardPart else null,
-        onPartChanged = viewModel::onPartChanged,
+        onOpenSpending = onOpenSpending,
     )
 }
 
@@ -256,6 +266,22 @@ fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> U
         assets = withContext(Dispatchers.IO) { Core.onCoreThread { Core.getAssetMap(id) } }
         FileLog.d("AssetsFilter", "showing aggregates for wallet $id (${selected.name})")
     }
+    // The wallet's value per day: its ledger quantity at that day's close
+    // (cash at face value; card and outside wallets have no chart).
+    val valuePoints = remember(selected?.walletId, history, Core.chartSeriesFeed.value) {
+        val wallet = selected
+        if (wallet == null || wallet.isOutside || wallet.part == WalletPart.CARD) {
+            emptyList()
+        } else {
+            val days = Core.chartSeriesFeed.value?.let { parseWalletSeries(it.wallet)[wallet.currencyType] }.orEmpty()
+            walletDailyValues(
+                days = days,
+                closes = history[wallet.currencyType]?.points.orEmpty(),
+                today = LocalDate.now(),
+                unitPrice = if (wallet.part == WalletPart.CASH) 1.0 else null,
+            )
+        }
+    }
     AssetsFilterScreen(
         wallets = wallets,
         selectedWallet = selected,
@@ -264,6 +290,7 @@ fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> U
         walletTransactions = walletTransactions,
         onRowClick = onTransactionClick,
         returns = returns,
+        valuePoints = valuePoints,
     )
 }
 

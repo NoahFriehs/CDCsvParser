@@ -84,7 +84,6 @@ bool initWithData(const std::vector<std::string> &data, int mode,
         }
         dataHolder.SetTransactionManager(std::move(statementManager));
         dataHolder.syncManual();
-        dataHolder.syncImportedStocks();
         return dataHolder.isInitialized();
     }
 
@@ -117,7 +116,6 @@ bool initWithData(const std::vector<std::string> &data, int mode,
 
     dataHolder.SetTransactionManager(std::move(transactionManager));
     dataHolder.syncManual();
-    dataHolder.syncImportedStocks();
 
     // Release the budget for the next call on this thread.
     TransactionManager::setParseBudgetMs(0);
@@ -149,7 +147,6 @@ bool appendWithData(const std::vector<std::string> &data, int mode,
     }
     if (mode == Mode::TradeRepublic) {
         const size_t booked = transactionManager->importTradeRepublic(data);
-        dataHolder.syncImportedStocks();
         // A statement whose rows were all booked by an earlier one is fine.
         return booked > 0 || transactionManager->getFailedLines() == 0;
     }

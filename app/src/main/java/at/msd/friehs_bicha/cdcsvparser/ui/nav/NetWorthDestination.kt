@@ -1,5 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
+import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
+import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -33,7 +35,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import at.msd.friehs_bicha.cdcsvparser.core.SheetSource
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSheet
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
-import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ChartPoint
@@ -115,17 +116,22 @@ class NetWorthViewModel(
             }
             val inputs = withContext(io) {
                 val wallets = wallets()
-                val crypto = wallets
+                val held = wallets
                     .filter { it !is CroCardWallet && !it.isOutsideWallet && it.currencyType != "EUR" }
                     .groupBy { it.currencyType }
                 // Cache only (fresh, stale or static): a resume must not fetch per coin.
-                val prices = AssetValue.getInstance().getPricesFromCache(crypto.keys.toList())
+                val prices = HeldPrices.fromCache(held.keys.toList())
+                val (securities, crypto) = held.entries.partition { Securities.isIsin(it.key) }
+                fun valueOf(cur: String, ws: List<Wallet>) = (prices[cur] ?: 0.0) * ws.sumOf { it.amount.toDouble() }
                 SankeyInputs(
-                    cryptoValues = crypto.mapValues { (cur, ws) ->
-                        (prices[cur] ?: 0.0) * ws.sumOf { it.amount.toDouble() }
-                    },
+                    cryptoValues = crypto.associate { (cur, ws) -> cur to valueOf(cur, ws) },
                     cashEur = cashOnExchange(wallets),
-                    stocks = stockHoldings.mapNotNull { h -> h.valueEur?.let { (h.label ?: h.symbol) to it } },
+                    // Securities held as wallets join the stock holdings, by fund name.
+                    stocks = stockHoldings.mapNotNull { h -> h.valueEur?.let { (h.label ?: h.symbol) to it } } +
+                        securities.map { (isin, ws) ->
+                            val name = Securities.nameFrom(ws.flatMap { w -> w.transactions.mapNotNull { it?.description } })
+                            (name ?: isin) to valueOf(isin, ws)
+                        },
                     otherAssets = sheet.sheetLines(NonFinancialAssetLine.KIND)
                         .mapNotNull { NonFinancialAssetLine.parse(it) }
                         .map { it.label to it.valueEur },
@@ -184,7 +190,7 @@ class NetWorthViewModel(
             return
         }
         // The same source the core's price push uses, so the last V equals the tracked-assets figure.
-        val livePrices = AssetValue.getInstance().getPricesFromCache(currencies)
+        val livePrices = HeldPrices.fromCache(currencies)
         val priced = ReturnSeriesBuilder.build(
             walletSeries = series.wallet,
             history = history.mapValues { it.value.points },

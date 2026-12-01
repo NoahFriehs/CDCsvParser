@@ -1,10 +1,10 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnSeriesBuilder
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
-import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 import java.time.LocalDate
 
@@ -26,7 +26,7 @@ internal suspend fun portfolioWindowMetrics(
     val priced = ReturnSeriesBuilder.build(
         walletSeries = series.wallet,
         history = history.mapValues { it.value.points },
-        livePrices = AssetValue.getInstance().getPricesFromCache(currencies),
+        livePrices = HeldPrices.fromCache(currencies),
         today = LocalDate.now(),
     )
     val first = from.toString()

@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.display
 
+import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.core.IncompleteWalletNote
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
@@ -126,10 +127,24 @@ data class WalletRow(
     val isOutside: Boolean,
     // A card "wallet" (a merchant of a card export), not a crypto holding.
     val isCard: Boolean = false,
+    val part: WalletPart = WalletPart.CRYPTO,
+    // The fund name for a security (its ISIN stays in [name]); null = none.
+    val title: String? = null,
+    // What was paid in (the wallet's "money spent"), EUR.
+    val costEur: Double = 0.0,
+    // Value minus cost; null where it means nothing (cash, card, outside)
+    // or cannot be known yet (no price).
+    val pnlEur: Double? = null,
+    // A holding without any price yet: its value is unknown, not zero.
+    val unpriced: Boolean = false,
 )
 
 fun walletRow(wallet: Wallet): WalletRow {
     val assetValue = walletValueInEur(wallet)
+    val cost = wallet.moneySpent.toDouble()
+    val part = walletPartOf(wallet.currencyType, wallet is CroCardWallet)
+    val holding = part == WalletPart.CRYPTO || part == WalletPart.SECURITIES
+    val unpriced = holding && wallet.amount.toDouble() != 0.0 && unitPriceEur(wallet.currencyType) <= 0.0
     var percentProfit = assetValue / wallet.moneySpent.toDouble() * 100
     if (percentProfit.isNaN()) percentProfit = 0.0
     val trend = when {
@@ -145,7 +160,9 @@ fun walletRow(wallet: Wallet): WalletRow {
         incompleteHistory = isIncompleteHistory(wallet),
         amountText = StringHelper.formatAmountToString(wallet.amount.toDouble(), 5, wallet.currencyType),
         assetValueText = StringHelper.formatAmountToString(assetValue),
-        percentText = if (wallet.currencyType == "EUR") {
+        // Without a cost (a gift, a transfer in, a reward) a percent would
+        // be infinite: none is shown.
+        percentText = if (wallet.currencyType == "EUR" || cost <= 0.0 || unpriced) {
             null
         } else {
             StringHelper.formatAmountToString(percentProfit - 100, 2, "%", true)
@@ -157,6 +174,15 @@ fun walletRow(wallet: Wallet): WalletRow {
         percentProfit = percentProfit,
         isOutside = wallet.isOutsideWallet,
         isCard = wallet is CroCardWallet,
+        part = part,
+        title = if (part == WalletPart.SECURITIES) {
+            Securities.nameFrom(wallet.transactions.mapNotNull { it?.description })
+        } else {
+            null
+        },
+        costEur = cost,
+        pnlEur = if (holding && !wallet.isOutsideWallet && !unpriced) assetValue - cost else null,
+        unpriced = unpriced,
     )
 }
 
@@ -210,11 +236,15 @@ fun cashOnExchange(wallets: List<Wallet>): Double =
 /** EUR value of a wallet; card wallets are already denominated in fiat. */
 fun walletValueInEur(wallet: Wallet): Double {
     if (wallet is CroCardWallet) return wallet.amount.toDouble()
-    return try {
-        AssetValue.getInstance().getPrice(wallet.currencyType) * wallet.amount.toDouble()
-    } catch (e: Exception) {
-        0.0
-    }
+    return unitPriceEur(wallet.currencyType) * wallet.amount.toDouble()
+}
+
+/** EUR per unit: a security from the stock quotes, a coin from the crypto cache; 0 = none yet. */
+private fun unitPriceEur(currency: String): Double = try {
+    if (Securities.isIsin(currency)) HeldPrices.fromCache(listOf(currency))[currency] ?: 0.0
+    else AssetValue.getInstance().getPrice(currency)
+} catch (e: Exception) {
+    0.0
 }
 
 /**
