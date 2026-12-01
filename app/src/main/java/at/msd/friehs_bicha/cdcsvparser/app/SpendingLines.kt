@@ -41,7 +41,7 @@ object SpendingLines {
         val payments: Int,
         /** The rhythm in days (7 / 30 / 365 for the named cadences). */
         val intervalDays: Int = 30,
-        /** The amount varies between payments ([typicalEur] = the median). */
+        /** The amount varies between payments ([typicalEur] = their average). */
         val variable: Boolean = false,
     ) {
         /** The cost per month (weekly x 52/12, yearly / 12, DAYS by its interval). */
