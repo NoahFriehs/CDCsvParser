@@ -158,6 +158,9 @@ fun SettingsScreen(
                     DisplayCurrencySection()
 
                     Spacer(Modifier.height(24.dp))
+                    LlmSettingsSection()
+
+                    Spacer(Modifier.height(24.dp))
 
                     // Runtime price API keys.
                     Text(
@@ -502,7 +505,7 @@ private fun LogSection(
  * local settings string, not user data).
  */
 @Composable
-private fun ApiKeyField(
+internal fun ApiKeyField(
     label: String,
     value: String,
     onValueChange: (String) -> Unit,

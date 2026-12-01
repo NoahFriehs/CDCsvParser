@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   Cleartext is allowed because a local model server for the wrap-up summary
+   (llama.cpp, Ollama, LM Studio) usually speaks plain http on the LAN, and
+   LAN addresses cannot be listed here. The summary client itself refuses
+   http to any host outside the local network; every other endpoint of the
+   app is a fixed https URL.
+-->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

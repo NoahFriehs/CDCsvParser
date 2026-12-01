@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.preferencesDataStore
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
+import at.msd.friehs_bicha.cdcsvparser.app.LlmSummary
 import at.msd.friehs_bicha.cdcsvparser.general.HistoryFileUtil
 import at.msd.friehs_bicha.cdcsvparser.general.ImportNotes
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
@@ -58,6 +59,10 @@ object PreferenceHelper {
     // User-supplied price API keys (Settings -> API keys).
     const val CG_API_KEY = "cg_api_key"
     const val CC_API_KEY = "cc_api_key"
+    const val LLM_PROVIDER = "llm_provider"
+    const val LLM_BASE_URL = "llm_base_url"
+    const val LLM_MODEL = "llm_model"
+    const val LLM_API_KEY = "llm_api_key"
     // Cloud document encryption (Settings -> Cloud backup): the key model
     // ("keystore" | "password", default keystore) and the password that
     // derives the key in password mode.
@@ -498,6 +503,53 @@ object PreferenceHelper {
     fun getCryptoCompareApiKey(context: Context): String {
         awaitLoaded()
         return cachedString(CC_API_KEY).orEmpty()
+    }
+
+    /** The wrap-up summary's model provider; null = the summary is off. */
+    fun getLlmProvider(context: Context): LlmSummary.Provider? {
+        awaitLoaded()
+        return cachedString(LLM_PROVIDER)?.let { name -> LlmSummary.Provider.entries.firstOrNull { it.name == name } }
+    }
+
+    fun setLlmProvider(context: Context, provider: LlmSummary.Provider?) {
+        awaitLoaded()
+        val value = provider?.name.orEmpty()
+        put(LLM_PROVIDER, value)
+        persist(LLM_PROVIDER, value)
+    }
+
+    fun getLlmBaseUrl(context: Context): String {
+        awaitLoaded()
+        return cachedString(LLM_BASE_URL).orEmpty()
+    }
+
+    fun setLlmBaseUrl(context: Context, url: String) {
+        awaitLoaded()
+        put(LLM_BASE_URL, url)
+        persist(LLM_BASE_URL, url)
+    }
+
+    fun getLlmModel(context: Context): String {
+        awaitLoaded()
+        return cachedString(LLM_MODEL).orEmpty()
+    }
+
+    fun setLlmModel(context: Context, model: String) {
+        awaitLoaded()
+        put(LLM_MODEL, model)
+        persist(LLM_MODEL, model)
+    }
+
+    /** The key for the summary endpoint ("" = none; a local server may need none). */
+    fun getLlmApiKey(context: Context): String {
+        awaitLoaded()
+        return cachedString(LLM_API_KEY).orEmpty()
+    }
+
+    fun setLlmApiKey(context: Context, apiKey: String) {
+        awaitLoaded()
+        put(LLM_API_KEY, apiKey)
+        persist(LLM_API_KEY, apiKey)
     }
 
     /**

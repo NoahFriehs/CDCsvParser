@@ -566,4 +566,21 @@
         <item quantity="one">/ %1$d day</item>
         <item quantity="other">/ %1$d days</item>
     </plurals>
+    <string name="llm_title">Wrap-up summary (AI)</string>
+    <string name="llm_help">Writes a few sentences about a month on the wrap-up screen. Only the month\'s totals are sent — no merchants, no transactions. A local server (llama.cpp, Ollama, LM Studio) needs its OpenAI-compatible address; plain http works only on your own network.</string>
+    <string name="llm_off">Off</string>
+    <string name="llm_local">Local model</string>
+    <string name="llm_anthropic">Anthropic</string>
+    <string name="llm_endpoint">Server address</string>
+    <string name="llm_endpoint_local_hint">http://192.168.1.20:11434/v1</string>
+    <string name="llm_model">Model</string>
+    <string name="llm_model_local_hint">e.g. qwen3:8b</string>
+    <string name="llm_key">API key</string>
+    <string name="llm_key_optional">API key (if the server needs one)</string>
+    <string name="wrapup_summary">Summary</string>
+    <string name="wrapup_summary_write">Write a summary</string>
+    <string name="wrapup_summary_writing">Writing …</string>
+    <string name="wrapup_summary_sent_to">Sends this month\'s totals to %1$s.</string>
+    <string name="wrapup_summary_refused">The model declined to write this summary.</string>
+    <string name="wrapup_summary_failed">No summary: %1$s</string>
 </resources>

@@ -560,4 +560,21 @@
         <item quantity="one">/ %1$d Tag</item>
         <item quantity="other">/ %1$d Tage</item>
     </plurals>
+    <string name="llm_title">Monatsrückblick-Zusammenfassung (KI)</string>
+    <string name="llm_help">Schreibt im Monatsrückblick ein paar Sätze zu einem Monat. Gesendet werden nur die Monatssummen — keine Händler, keine Transaktionen. Ein lokaler Server (llama.cpp, Ollama, LM Studio) braucht seine OpenAI-kompatible Adresse; reines http funktioniert nur im eigenen Netz.</string>
+    <string name="llm_off">Aus</string>
+    <string name="llm_local">Lokales Modell</string>
+    <string name="llm_anthropic">Anthropic</string>
+    <string name="llm_endpoint">Serveradresse</string>
+    <string name="llm_endpoint_local_hint">http://192.168.1.20:11434/v1</string>
+    <string name="llm_model">Modell</string>
+    <string name="llm_model_local_hint">z. B. qwen3:8b</string>
+    <string name="llm_key">API-Schlüssel</string>
+    <string name="llm_key_optional">API-Schlüssel (falls der Server einen braucht)</string>
+    <string name="wrapup_summary">Zusammenfassung</string>
+    <string name="wrapup_summary_write">Zusammenfassung schreiben</string>
+    <string name="wrapup_summary_writing">Wird geschrieben …</string>
+    <string name="wrapup_summary_sent_to">Sendet die Summen dieses Monats an %1$s.</string>
+    <string name="wrapup_summary_refused">Das Modell hat diese Zusammenfassung abgelehnt.</string>
+    <string name="wrapup_summary_failed">Keine Zusammenfassung: %1$s</string>
 </resources>

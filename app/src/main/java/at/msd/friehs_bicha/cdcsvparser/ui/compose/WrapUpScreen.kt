@@ -16,18 +16,25 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.app.LlmClient
+import at.msd.friehs_bicha.cdcsvparser.app.LlmSummary
 import at.msd.friehs_bicha.cdcsvparser.app.WrapUpLines
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
 import at.msd.friehs_bicha.cdcsvparser.core.Core
@@ -36,6 +43,7 @@ import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.YearMonth
@@ -58,6 +66,8 @@ fun WrapUpScreen() {
     var back by remember { mutableIntStateOf(0) }
     val month = now.minusMonths(back.toLong())
     val history = PriceHistoryPass.history.value
+    val context = LocalContext.current
+    val resources = LocalResources.current
 
     val wrap by produceState<WrapUpLines.Month?>(null, month) {
         value = withContext(Dispatchers.IO) { WrapUpLines.parse(CoreService.query("WRAPUP;$month")) }
@@ -140,6 +150,70 @@ fun WrapUpScreen() {
             WrapCard(stringResource(R.string.wrapup_movers)) {
                 movers.forEach { m -> ValueRow(m.currency, percent(m.change), warn = m.change < 0.0) }
             }
+        }
+        val endpoint = remember { LlmClient.configured(context) }
+        if (endpoint != null) {
+            val facts = LlmSummary.Facts(
+                month = label,
+                spentEur = w.spentEur,
+                payments = w.payments,
+                previousSpentEur = w.previousSpentEur,
+                categories = w.categories.map { resources.getString(categoryLabelRes(it.category)) to it.eur },
+                budgets = w.budgets.map { Triple(resources.getString(categoryLabelRes(it.category)), it.spentEur, it.limitEur) },
+                pnlEur = portfolio?.pnlEur,
+                investedEur = w.investedEur,
+                rewards = w.rewards,
+                rewardsEur = w.rewardsEur,
+                movers = movers.map { it.currency to it.change },
+            )
+            SummaryCard(month, endpoint, facts)
+        }
+    }
+}
+
+/** The optional model-written recap; written only on request, kept per month. */
+@Composable
+private fun SummaryCard(month: YearMonth, endpoint: LlmSummary.Endpoint, facts: LlmSummary.Facts) {
+    val scope = rememberCoroutineScope()
+    var reply by remember(month) { mutableStateOf<LlmSummary.Reply?>(null) }
+    var writing by remember(month) { mutableStateOf(false) }
+    val language = remember { Locale.getDefault().getDisplayLanguage(Locale.ENGLISH) }
+    val target = remember(endpoint) {
+        LlmSummary.request(endpoint, "", "").getOrNull()?.let { LlmSummary.hostOf(it.url) } ?: endpoint.baseUrl
+    }
+    WrapCard(stringResource(R.string.wrapup_summary)) {
+        when (val r = reply) {
+            is LlmSummary.Reply.Text -> Text(r.text, style = MaterialTheme.typography.bodyMedium)
+            LlmSummary.Reply.Refused -> Text(
+                stringResource(R.string.wrapup_summary_refused),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+            is LlmSummary.Reply.Failed -> Text(
+                stringResource(R.string.wrapup_summary_failed, r.message),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+            null -> Text(
+                stringResource(R.string.wrapup_summary_sent_to, target),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        TextButton(
+            onClick = {
+                writing = true
+                scope.launch {
+                    reply = withContext(Dispatchers.IO) {
+                        LlmClient.send(endpoint, LlmSummary.systemPrompt(language), LlmSummary.userPrompt(facts))
+                    }
+                    writing = false
+                }
+            },
+            enabled = !writing,
+            modifier = Modifier.a11yTarget(),
+        ) {
+            Text(stringResource(if (writing) R.string.wrapup_summary_writing else R.string.wrapup_summary_write))
         }
     }
 }
