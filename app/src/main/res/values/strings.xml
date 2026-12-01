@@ -460,6 +460,13 @@
     <string name="manual_type_transfer_in">Transfer in</string>
     <string name="manual_type_transfer_out">Transfer out</string>
     <string name="manual_type_spend">Payment</string>
+    <string name="manual_type_stock">Stock/ETF</string>
+    <string name="manual_type_stock_buy">Stock/ETF buy</string>
+    <string name="manual_type_stock_sell">Stock/ETF sell</string>
+    <string name="manual_field_isin">ISIN (e.g. IE00B4L5Y983)</string>
+    <string name="manual_field_shares">Quantity</string>
+    <string name="manual_field_price">Price per share in €</string>
+    <string name="manual_stock_invalid">Please check the inputs: a date as YYYY-MM-DD HH:MM, a valid ISIN, a quantity above 0 and a price of at least 0.</string>
     <string name="manual_field_time">Date and time (YYYY-MM-DD HH:MM)</string>
     <string name="manual_field_symbol">Currency (e.g. BTC)</string>
     <string name="manual_field_merchant">Merchant</string>

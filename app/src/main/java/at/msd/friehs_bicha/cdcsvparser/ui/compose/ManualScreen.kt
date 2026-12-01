@@ -151,6 +151,13 @@ private fun typeLabel(type: ManualTxLine.Type): String = stringResource(
 )
 
 @Composable
+private fun rowLabel(row: ManualTxLine): String = when {
+    row.isStock && row.type == ManualTxLine.Type.SELL -> stringResource(R.string.manual_type_stock_sell)
+    row.isStock -> stringResource(R.string.manual_type_stock_buy)
+    else -> typeLabel(row.type)
+}
+
+@Composable
 private fun ManualEntryRow(row: ManualTxLine, onEdit: () -> Unit, onDelete: () -> Unit) {
     val what = if (row.type.isSpend) {
         row.symbol
@@ -163,7 +170,7 @@ private fun ManualEntryRow(row: ManualTxLine, onEdit: () -> Unit, onDelete: () -
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = "${typeLabel(row.type)} · $what",
+                text = "${rowLabel(row)} · $what",
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.weight(1f),
             )
@@ -214,6 +221,12 @@ private fun ManualDialog(
     }
     var eur by remember(initial) { mutableStateOf(initial?.eur?.let { LiabilityLine.formatDecimal(it) } ?: "") }
     var note by remember(initial) { mutableStateOf(initial?.note ?: "") }
+    // A stock / ETF trade is a BUY or SELL of an ISIN, entered per share.
+    var stock by remember(initial) { mutableStateOf(initial?.isStock == true) }
+    var sell by remember(initial) { mutableStateOf(initial?.type == ManualTxLine.Type.SELL) }
+    var price by remember(initial) {
+        mutableStateOf(initial?.takeIf { it.isStock }?.pricePerShare?.let { LiabilityLine.formatDecimal(it) } ?: "")
+    }
     var invalid by remember { mutableStateOf(false) }
 
     fun clearFlag() {
@@ -229,58 +242,110 @@ private fun ManualDialog(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ManualTxLine.Type.entries.forEach { t ->
                         FilterChip(
-                            selected = t == type,
+                            selected = !stock && t == type,
                             onClick = {
                                 type = t
+                                stock = false
                                 clearFlag()
                             },
                             label = { Text(typeLabel(t)) },
                         )
                     }
+                    FilterChip(
+                        selected = stock,
+                        onClick = {
+                            stock = true
+                            clearFlag()
+                        },
+                        label = { Text(stringResource(R.string.manual_type_stock)) },
+                    )
                 }
-                ManualField(stringResource(R.string.manual_field_time), time, { time = it; clearFlag() })
-                ManualField(
-                    stringResource(if (type.isSpend) R.string.manual_field_merchant else R.string.manual_field_symbol),
-                    symbol,
-                    { symbol = it; clearFlag() },
-                )
-                if (!type.isSpend) {
+                if (stock) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = !sell,
+                            onClick = { sell = false; clearFlag() },
+                            label = { Text(stringResource(R.string.manual_type_buy)) },
+                        )
+                        FilterChip(
+                            selected = sell,
+                            onClick = { sell = true; clearFlag() },
+                            label = { Text(stringResource(R.string.manual_type_sell)) },
+                        )
+                    }
+                    ManualField(stringResource(R.string.manual_field_time), time, { time = it; clearFlag() })
+                    ManualField(stringResource(R.string.manual_field_isin), symbol, { symbol = it; clearFlag() })
                     ManualField(
-                        stringResource(R.string.manual_field_amount),
+                        stringResource(R.string.manual_field_shares),
                         amount,
                         { amount = it; clearFlag() },
                         KeyboardType.Decimal,
                     )
-                }
-                ManualField(
-                    stringResource(R.string.manual_field_eur),
-                    eur,
-                    { eur = it; clearFlag() },
-                    KeyboardType.Decimal,
-                )
-                ManualField(stringResource(R.string.manual_field_note), note, { note = it; clearFlag() })
-                if (invalid || coreRejected) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = stringResource(if (invalid) R.string.manual_invalid else R.string.assets_save_failed),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
+                    ManualField(
+                        stringResource(R.string.manual_field_price),
+                        price,
+                        { price = it; clearFlag() },
+                        KeyboardType.Decimal,
                     )
+                    ManualField(stringResource(R.string.manual_field_note), note, { note = it; clearFlag() })
+                    if (invalid || coreRejected) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(if (invalid) R.string.manual_stock_invalid else R.string.assets_save_failed),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                } else {
+                    ManualField(stringResource(R.string.manual_field_time), time, { time = it; clearFlag() })
+                    ManualField(
+                        stringResource(if (type.isSpend) R.string.manual_field_merchant else R.string.manual_field_symbol),
+                        symbol,
+                        { symbol = it; clearFlag() },
+                    )
+                    if (!type.isSpend) {
+                        ManualField(
+                            stringResource(R.string.manual_field_amount),
+                            amount,
+                            { amount = it; clearFlag() },
+                            KeyboardType.Decimal,
+                        )
+                    }
+                    ManualField(
+                        stringResource(R.string.manual_field_eur),
+                        eur,
+                        { eur = it; clearFlag() },
+                        KeyboardType.Decimal,
+                    )
+                    ManualField(stringResource(R.string.manual_field_note), note, { note = it; clearFlag() })
+                    if (invalid || coreRejected) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(if (invalid) R.string.manual_invalid else R.string.assets_save_failed),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
                 }
             }
         },
         confirmButton = {
             TextButton(
                 onClick = {
-                    val line = ManualTxLine.build(
-                        id = initial?.id ?: UUID.randomUUID().toString(),
-                        type = type,
-                        time = time,
-                        symbol = symbol,
-                        amount = amount,
-                        eur = eur,
-                        note = note,
-                    )
+                    val id = initial?.id ?: UUID.randomUUID().toString()
+                    val line = if (stock) {
+                        ManualTxLine.buildStock(id, sell, time, symbol, amount, price, note)
+                    } else {
+                        ManualTxLine.build(
+                            id = id,
+                            type = type,
+                            time = time,
+                            symbol = symbol,
+                            amount = amount,
+                            eur = eur,
+                            note = note,
+                        )
+                    }
                     if (line == null) invalid = true else onSave(line)
                 },
                 modifier = Modifier.a11yTarget(),

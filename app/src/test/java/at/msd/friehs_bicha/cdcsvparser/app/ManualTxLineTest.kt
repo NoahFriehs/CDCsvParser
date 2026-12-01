@@ -1,8 +1,10 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDateTime
 
@@ -59,5 +61,33 @@ class ManualTxLineTest {
         assertEquals(line, ManualTxLine.buildLine(parsed))
         assertNull(ManualTxLine.parse("T;m1;2026-11-30T14:05:00;SWAP;BTC;1;1;-"))
         assertNull(ManualTxLine.parse("S;m1;BTC;-;1;-;-"))
+    }
+
+    @Test
+    fun isinNeedsItsCheckDigit() {
+        assertTrue(ManualTxLine.isIsin("IE00B4L5Y983"))
+        assertTrue(ManualTxLine.isIsin("US0378331005"))
+        assertTrue(ManualTxLine.isIsin("LU0908500753"))
+        assertFalse(ManualTxLine.isIsin("IE00B4L5Y984"))
+        assertFalse(ManualTxLine.isIsin("BTC"))
+        assertFalse(ManualTxLine.isIsin("ie00b4l5y983"))
+    }
+
+    @Test
+    fun stockTradeIsABuyOrSellOfTheIsinAtQuantityTimesPrice() {
+        val buy = ManualTxLine.buildStock("s1", false, "2025-03-04 10:00", " ie00b4l5y983 ", "2,5", "100.4", "")
+        assertEquals("T;s1;2025-03-04T10:00:00;BUY;IE00B4L5Y983;2.5;251;-", buy)
+        val parsed = ManualTxLine.parse(buy!!)!!
+        assertTrue(parsed.isStock)
+        assertEquals(100.4, parsed.pricePerShare, 1e-9)
+
+        val sell = ManualTxLine.buildStock("s2", true, "2025-04-01 09:30", "US0378331005", "1", "180", "Apple")
+        assertEquals("T;s2;2025-04-01T09:30:00;SELL;US0378331005;1;180;Apple", sell)
+
+        assertNull(ManualTxLine.buildStock("s3", false, "2025-03-04 10:00", "IE00B4L5Y984", "1", "1", ""))
+        assertNull(ManualTxLine.buildStock("s3", false, "2025-03-04 10:00", "IE00B4L5Y983", "0", "1", ""))
+        assertNull(ManualTxLine.buildStock("s3", false, "2025-03-04 10:00", "IE00B4L5Y983", "1", "-1", ""))
+        assertNull(ManualTxLine.buildStock("s3", false, "2025-03-04", "IE00B4L5Y983", "1", "1", ""))
+        assertFalse(ManualTxLine.parse("T;m1;2026-11-30T14:05:00;BUY;BTC;1;1;-")!!.isStock)
     }
 }

@@ -23,6 +23,14 @@ data class ManualTxLine(
     val eur: Double,
     val note: String?,
 ) {
+    /** A stock / ETF trade: a buy or sell whose symbol is an ISIN (it books into the ISIN's wallet). */
+    val isStock: Boolean
+        get() = (type == Type.BUY || type == Type.SELL) && isIsin(symbol)
+
+    /** The [isStock] price per share. */
+    val pricePerShare: Double
+        get() = if (amount > 0.0) eur / amount else 0.0
+
     /** The core's six-token vocabulary (case-sensitive serde tokens). */
     enum class Type(val token: String) {
         BUY("BUY"),
@@ -50,6 +58,51 @@ data class ManualTxLine(
         /** The dialog's input form ("2026-11-30 14:05"). */
         val INPUT_FORMATTER: DateTimeFormatter =
             DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm").withResolverStyle(ResolverStyle.STRICT)
+
+        private val ISIN = Regex("^[A-Z]{2}[A-Z0-9]{9}[0-9]$")
+
+        /** An ISIN with a valid check digit (letters count as 10..35, then Luhn). */
+        fun isIsin(symbol: String): Boolean {
+            if (!ISIN.matches(symbol)) return false
+            val digits = symbol.map { if (it.isDigit()) it.digitToInt().toString() else (it - 'A' + 10).toString() }
+                .joinToString("")
+            val sum = digits.reversed().mapIndexed { i, c ->
+                val d = c.digitToInt()
+                if (i % 2 == 1) (d * 2).let { if (it > 9) it - 9 else it } else d
+            }.sum()
+            return sum % 10 == 0
+        }
+
+        /**
+         * A stock / ETF trade as the core's BUY or SELL line: [isin] is the
+         * symbol, the value is quantity x price per share. null = a field
+         * fails the pre-check.
+         */
+        fun buildStock(
+            id: String,
+            sell: Boolean,
+            time: String,
+            isin: String,
+            quantity: String,
+            price: String,
+            note: String,
+        ): String? {
+            val code = isin.trim().uppercase()
+            if (!isIsin(code)) return null
+            val qty = quantity.replace(',', '.').trim().toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
+                ?: return null
+            val perShare = price.replace(',', '.').trim().toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 }
+                ?: return null
+            return build(
+                id = id,
+                type = if (sell) Type.SELL else Type.BUY,
+                time = time,
+                symbol = code,
+                amount = LiabilityLine.formatDecimal(qty),
+                eur = LiabilityLine.formatDecimal(qty * perShare),
+                note = note,
+            )
+        }
 
         /** A crypto currency symbol: 1..16 ASCII letters/digits. */
         fun isValidCurrency(symbol: String): Boolean =

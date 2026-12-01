@@ -454,6 +454,13 @@
     <string name="manual_type_transfer_in">Eingang</string>
     <string name="manual_type_transfer_out">Ausgang</string>
     <string name="manual_type_spend">Zahlung</string>
+    <string name="manual_type_stock">Aktie/ETF</string>
+    <string name="manual_type_stock_buy">Aktie/ETF Kauf</string>
+    <string name="manual_type_stock_sell">Aktie/ETF Verkauf</string>
+    <string name="manual_field_isin">ISIN (z. B. IE00B4L5Y983)</string>
+    <string name="manual_field_shares">Stückzahl</string>
+    <string name="manual_field_price">Preis pro Stück in €</string>
+    <string name="manual_stock_invalid">Bitte die Eingaben prüfen: ein Datum als JJJJ-MM-TT HH:MM, eine gültige ISIN, eine Stückzahl über 0 und ein Preis von mindestens 0.</string>
     <string name="manual_field_time">Datum und Uhrzeit (JJJJ-MM-TT HH:MM)</string>
     <string name="manual_field_symbol">Währung (z. B. BTC)</string>
     <string name="manual_field_merchant">Händler</string>
