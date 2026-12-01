@@ -233,6 +233,8 @@ fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> U
     // The navigation argument picks the wallet once; later wallet re-posts
     // (price passes) keep whatever the user selected since.
     var selectedId by rememberSaveable { mutableIntStateOf(initialWalletId) }
+    // The picker lists one part (crypto or card): the one the wallet is in.
+    LaunchedEffect(Unit) { walletsViewModel.showPartOf(selectedId) }
     val selected = wallets.firstOrNull { it.walletId == selectedId } ?: wallets.firstOrNull()
     val selectedFlow = remember { MutableStateFlow(-1) }
     val walletTransactions by remember { transactionsViewModel.rowsForWallet(selectedFlow) }

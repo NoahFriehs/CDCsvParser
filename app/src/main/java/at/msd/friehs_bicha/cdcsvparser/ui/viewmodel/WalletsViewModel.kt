@@ -15,8 +15,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /**
  * All wallets (outside wallets included when present) as pre-formatted
@@ -60,6 +63,16 @@ class WalletsViewModel(
         showCard.value = card
     }
 
+    /**
+     * Shows the part [walletId] belongs to: a screen opened on a card wallet
+     * must not start on the crypto part, where that wallet is not listed.
+     */
+    fun showPartOf(walletId: Int) {
+        viewModelScope.launch {
+            showCard.value = walletSource.mapNotNull { isCardPart(it, walletId) }.first()
+        }
+    }
+
     private fun hasBoth(wallets: List<Wallet>): Boolean =
         wallets.any { it is CroCardWallet } && wallets.any { it !is CroCardWallet }
 
@@ -88,3 +101,7 @@ class WalletsViewModel(
         }
     }
 }
+
+/** Whether [walletId] sits in the card part of [wallets]; null = not (yet) loaded. */
+internal fun isCardPart(wallets: List<Wallet>, walletId: Int): Boolean? =
+    wallets.firstOrNull { it.walletId == walletId }?.let { it is CroCardWallet }
