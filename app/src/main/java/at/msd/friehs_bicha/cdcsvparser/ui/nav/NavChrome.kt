@@ -20,6 +20,7 @@ object NavChrome {
     val titles: Map<KClass<*>, Int> = mapOf(
         OverviewRoute::class to R.string.tab_overview,
         NetWorthRoute::class to R.string.networth_title,
+        FireRoute::class to R.string.fire_title,
         HoldingsRoute::class to R.string.tab_holdings,
         AssetsFilterRoute::class to R.string.filter_by_asset,
         TransactionsRoute::class to R.string.tab_activity,

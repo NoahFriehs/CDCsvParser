@@ -40,6 +40,9 @@ data class AssetsFilterRoute(val walletId: Int = -1)
 object NetWorthRoute
 
 @Serializable
+object FireRoute
+
+@Serializable
 object SettingsRoute
 
 @Serializable

@@ -444,6 +444,22 @@ class ComposeUiTest {
     }
 
     @Test
+    fun netWorthFireCardOpensTheFireScreen() {
+        ensureOnOverview()
+        parseTestUpload()
+        // The hero card is titled Net worth once the sheet has entries, Tracked assets before.
+        waitAny(str(R.string.networth_title), str(R.string.networth_row_tracked))
+        tap(
+            device.findObject(By.text(str(R.string.networth_title)))
+                ?: waitText(str(R.string.networth_row_tracked)),
+        )
+        tap(waitForScrolling(By.text(str(R.string.fire_card_title)), "FIRE card not on Net worth"))
+        waitText(str(R.string.fire_investable))
+        // The app-bar title of the FIRE route.
+        waitText(str(R.string.fire_title))
+    }
+
+    @Test
     fun moreTabReachesTheTaxOverview() {
         ensureOnOverview()
         tap(waitText(str(R.string.tab_more)))

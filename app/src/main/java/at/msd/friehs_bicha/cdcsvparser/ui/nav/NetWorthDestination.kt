@@ -13,6 +13,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import at.msd.friehs_bicha.cdcsvparser.app.FireOverview
+import at.msd.friehs_bicha.cdcsvparser.app.FireSettings
 import at.msd.friehs_bicha.cdcsvparser.app.GoalLine
 import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.app.NonFinancialAssetLine
@@ -38,6 +40,7 @@ import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ChartPoint
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.FireScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.HoldingsSection
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.NetWorthScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.benchmarkPrices
@@ -80,6 +83,12 @@ class NetWorthViewModel(
     /** The last chart-series post (the returns builder's input). */
     var chartSeries by mutableStateOf<ChartSeries?>(null)
         private set
+    /** The FIRE tracker; null before the first read (or without a live core). */
+    var fire by mutableStateOf<FireOverview?>(null)
+        private set
+
+    // The priced returns lines the FIRE query reads its saving and history from.
+    private var fireSeries: List<String> = emptyList()
 
     val seriesCursor = CoreFeed.Cursor()
 
@@ -152,7 +161,25 @@ class NetWorthViewModel(
             goalRows = GoalProgressRow.from(goals, lines.mapNotNull { GoalProgress.parse(it) })
             stockPoints = points
             sankeyInputs = inputs
+            refreshFire()
         }
+    }
+
+    /** Re-reads the FIRE lines (prices, spending or the series moved). */
+    fun refreshFire() {
+        viewModelScope.launch {
+            val series = fireSeries
+            fire = withContext(io) { FireOverview.parse(sheet.fire(series)) }
+        }
+    }
+
+    /** Stores the FIRE inputs; null resets them to the defaults. false = rejected. */
+    suspend fun saveFire(settings: FireSettings?): Boolean {
+        val ok = withContext(io) {
+            if (settings == null) sheet.delete(FireSettings.KIND) else sheet.upsert(settings.toLine())
+        }
+        refreshFire()
+        return ok
     }
 
     /**
@@ -187,6 +214,8 @@ class NetWorthViewModel(
         val currencies = parseWalletSeries(series.wallet).keys.toList()
         if (currencies.isEmpty()) {
             returns = null
+            fireSeries = emptyList()
+            refreshFire()
             return
         }
         // The same source the core's price push uses, so the last V equals the tracked-assets figure.
@@ -198,6 +227,10 @@ class NetWorthViewModel(
             today = LocalDate.now(),
         )
         val firstDay = priced.firstDay
+        if (priced.lines != fireSeries) {
+            fireSeries = priced.lines
+            refreshFire()
+        }
         val benchmarkDaily = if (benchmark.isEmpty() || firstDay == null) {
             null
         } else {
@@ -219,7 +252,11 @@ class NetWorthViewModel(
 }
 
 @Composable
-fun NetWorthDestination(onTrackedAssetsClick: () -> Unit, onHoldingsClick: (HoldingsSection) -> Unit) {
+fun NetWorthDestination(
+    onTrackedAssetsClick: () -> Unit,
+    onHoldingsClick: (HoldingsSection) -> Unit,
+    onFireClick: () -> Unit,
+) {
     val viewModel: NetWorthViewModel = viewModel()
     CollectWhileStarted(Core.chartSeriesFeed, viewModel.seriesCursor, viewModel::onChartSeries)
     LifecycleResumeEffect(viewModel) {
@@ -247,5 +284,17 @@ fun NetWorthDestination(onTrackedAssetsClick: () -> Unit, onHoldingsClick: (Hold
         onGoalsChanged = viewModel::refreshSnapshot,
         stockPoints = viewModel.stockPoints,
         sankeyInputs = viewModel.sankeyInputs,
+        fire = viewModel.fire,
+        onFireClick = onFireClick,
     )
+}
+
+/** The FIRE screen over the Net worth screen's view model (its returns series feeds the tracker). */
+@Composable
+fun FireDestination(viewModel: NetWorthViewModel) {
+    LifecycleResumeEffect(viewModel) {
+        viewModel.refreshFire()
+        onPauseOrDispose { }
+    }
+    FireScreen(fire = viewModel.fire, onSave = viewModel::saveFire)
 }

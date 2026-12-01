@@ -34,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.app.FireOverview
 import at.msd.friehs_bicha.cdcsvparser.app.GoalMetric
 import at.msd.friehs_bicha.cdcsvparser.app.GoalProgressRow
 import at.msd.friehs_bicha.cdcsvparser.app.NetWorthSnapshot
@@ -77,6 +78,10 @@ fun NetWorthScreen(
     stockPoints: List<ChartPoint> = emptyList(),
     /** The composition Sankey's figures; null = no diagram yet. */
     sankeyInputs: SankeyInputs? = null,
+    /** The FIRE tracker; null = no card yet. */
+    fire: FireOverview? = null,
+    /** The FIRE card tap: the FIRE screen. */
+    onFireClick: () -> Unit = {},
 ) {
     val trackedLabel = stringResource(R.string.networth_row_tracked)
     val assetsLabel = stringResource(R.string.networth_row_assets)
@@ -239,6 +244,10 @@ fun NetWorthScreen(
             // The goals card: hidden until the user has a goal (no goals
             // = nothing to show, no empty-state noise on the headline
             // screen).
+            if (fire != null) {
+                Spacer(Modifier.height(24.dp))
+                FireSummaryCard(fire, onFireClick)
+            }
             if (goalRows.isNotEmpty()) {
                 Spacer(Modifier.height(24.dp))
                 Text(

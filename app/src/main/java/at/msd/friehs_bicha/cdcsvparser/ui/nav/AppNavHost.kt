@@ -48,6 +48,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import androidx.lifecycle.viewmodel.compose.viewModel
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.HoldingsSection
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ManualScreen
@@ -203,7 +204,15 @@ fun AppNavHost(showLoginFirst: Boolean) {
                         NetWorthDestination(
                             onTrackedAssetsClick = { showHoldings(HoldingsSection.WALLETS) },
                             onHoldingsClick = ::showHoldings,
+                            onFireClick = { navController.navigate(FireRoute) },
                         )
+                    }
+                    composable<FireRoute> { entry ->
+                        // The Net worth entry below owns the view model (and its returns series).
+                        val owner = remember(entry) {
+                            runCatching { navController.getBackStackEntry<NetWorthRoute>() }.getOrDefault(entry)
+                        }
+                        FireDestination(viewModel(owner))
                     }
                 }
                 navigation<HoldingsTab>(startDestination = HoldingsRoute) {

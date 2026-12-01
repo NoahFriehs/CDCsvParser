@@ -616,4 +616,59 @@
         <item quantity="other">%1$d payments</item>
     </plurals>
     <string name="wallet_value_chart_a11y">The wallet\'s value per day</string>
+    <string name="fire_title">FIRE</string>
+    <string name="fire_card_title">Financial independence (FIRE)</string>
+    <string name="fire_card_progress">%1$s of %2$s</string>
+    <string name="fire_card_setup">Set up your FIRE target</string>
+    <string name="fire_in">FIRE in %1$s</string>
+    <string name="fire_reached">FIRE number reached</string>
+    <string name="fire_out_of_reach">Not within 100 years at this pace</string>
+    <string name="fire_no_number">No expenses yet: import card spending or enter your monthly expenses.</string>
+    <string name="fire_investable">Investable net worth</string>
+    <string name="fire_number">FIRE number</string>
+    <string name="fire_percent_reached">%1$s reached</string>
+    <string name="fire_time_left">%1$d y %2$d mo</string>
+    <string name="fire_inputs_title">Inputs</string>
+    <string name="fire_expenses">Expenses per year</string>
+    <plurals name="fire_expenses_auto">
+        <item quantity="one">from the last month of card spending</item>
+        <item quantity="other">from the last %1$d months of card spending</item>
+    </plurals>
+    <string name="fire_manual">entered by you</string>
+    <string name="fire_savings">Saving per month</string>
+    <string name="fire_savings_auto">average net inflow of the last 12 months</string>
+    <string name="fire_savings_none">no history yet, counted as 0</string>
+    <string name="fire_swr">Withdrawal rate</string>
+    <string name="fire_return">Real return per year</string>
+    <string name="fire_volatility">Volatility per year</string>
+    <string name="fire_age">Age / retirement age</string>
+    <string name="fire_not_set">not set</string>
+    <string name="fire_edit">Edit</string>
+    <string name="fire_reset">Reset</string>
+    <string name="fire_coast_title">Coast FIRE</string>
+    <string name="fire_coast_reached">Reached: without further saving, %1$s grows to your FIRE number by age %2$d.</string>
+    <string name="fire_coast_to_go">%1$s needed now to reach your FIRE number without further saving by age %2$d (%3$s to go).</string>
+    <string name="fire_coast_monthly">Monthly saving to reach it by age %1$d</string>
+    <string name="fire_coast_monthly_note">Saved every month from now on, at the real return above.</string>
+    <string name="fire_coast_hint">Enter your birth year and retirement age to see Coast FIRE.</string>
+    <string name="fire_chart_title">Projection</string>
+    <string name="fire_chart_caption">Solid: tracked assets so far, then the expected path. Band: 10–90 % of 1,000 simulated paths, thin line: their median. Dashed: the FIRE number.</string>
+    <string name="fire_chart_a11y">Net worth so far and its projection up to the FIRE number</string>
+    <string name="fire_chance_title">Chance to reach FIRE</string>
+    <plurals name="fire_chance_within">
+        <item quantity="one">within %1$d year</item>
+        <item quantity="other">within %1$d years</item>
+    </plurals>
+    <string name="fire_footnote">Real return means after inflation, so all figures are in today\'s money. FIRE number = yearly expenses ÷ withdrawal rate. Investable net worth leaves out non-financial assets such as a home. A model, not financial advice.</string>
+    <string name="fire_dialog_title">FIRE inputs</string>
+    <string name="fire_field_expenses">Monthly expenses (empty = automatic)</string>
+    <string name="fire_field_savings">Monthly saving (empty = automatic)</string>
+    <string name="fire_field_swr">Withdrawal rate in %</string>
+    <string name="fire_field_return">Real return in %</string>
+    <string name="fire_field_volatility">Volatility in %</string>
+    <string name="fire_field_birth">Birth year (optional)</string>
+    <string name="fire_field_retire">Retirement age (optional)</string>
+    <string name="fire_invalid">Check the values: rate 0–20 %, return −10–20 %, volatility 0–60 %, retirement age 30–100.</string>
+    <string name="fire_save">Save</string>
+    <string name="fire_cancel">Cancel</string>
 </resources>

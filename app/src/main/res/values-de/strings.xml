@@ -610,4 +610,59 @@
         <item quantity="other">%1$d Zahlungen</item>
     </plurals>
     <string name="wallet_value_chart_a11y">Wert der Wallet pro Tag</string>
+    <string name="fire_title">FIRE</string>
+    <string name="fire_card_title">Finanzielle Unabhängigkeit (FIRE)</string>
+    <string name="fire_card_progress">%1$s von %2$s</string>
+    <string name="fire_card_setup">FIRE-Ziel einrichten</string>
+    <string name="fire_in">FIRE im %1$s</string>
+    <string name="fire_reached">FIRE-Zahl erreicht</string>
+    <string name="fire_out_of_reach">Bei diesem Tempo nicht innerhalb von 100 Jahren</string>
+    <string name="fire_no_number">Noch keine Ausgaben: Kartenausgaben importieren oder monatliche Ausgaben eingeben.</string>
+    <string name="fire_investable">Investierbares Nettovermögen</string>
+    <string name="fire_number">FIRE-Zahl</string>
+    <string name="fire_percent_reached">%1$s erreicht</string>
+    <string name="fire_time_left">%1$d J. %2$d Mon.</string>
+    <string name="fire_inputs_title">Annahmen</string>
+    <string name="fire_expenses">Ausgaben pro Jahr</string>
+    <plurals name="fire_expenses_auto">
+        <item quantity="one">aus den Kartenausgaben des letzten Monats</item>
+        <item quantity="other">aus den Kartenausgaben der letzten %1$d Monate</item>
+    </plurals>
+    <string name="fire_manual">von dir eingegeben</string>
+    <string name="fire_savings">Sparrate pro Monat</string>
+    <string name="fire_savings_auto">durchschnittlicher Nettozufluss der letzten 12 Monate</string>
+    <string name="fire_savings_none">noch kein Verlauf, als 0 gerechnet</string>
+    <string name="fire_swr">Entnahmerate</string>
+    <string name="fire_return">Reale Rendite pro Jahr</string>
+    <string name="fire_volatility">Volatilität pro Jahr</string>
+    <string name="fire_age">Alter / Rentenalter</string>
+    <string name="fire_not_set">nicht gesetzt</string>
+    <string name="fire_edit">Bearbeiten</string>
+    <string name="fire_reset">Zurücksetzen</string>
+    <string name="fire_coast_title">Coast FIRE</string>
+    <string name="fire_coast_reached">Erreicht: ohne weiteres Sparen wachsen %1$s auf deine FIRE-Zahl bis zum Alter %2$d.</string>
+    <string name="fire_coast_to_go">Jetzt braucht es %1$s für deine FIRE-Zahl ohne weiteres Sparen bis zum Alter %2$d (noch %3$s).</string>
+    <string name="fire_coast_monthly">Monatliche Sparrate bis zum Alter %1$d</string>
+    <string name="fire_coast_monthly_note">Ab jetzt jeden Monat gespart, bei der realen Rendite oben.</string>
+    <string name="fire_coast_hint">Gib Geburtsjahr und Rentenalter ein, um Coast FIRE zu sehen.</string>
+    <string name="fire_chart_title">Prognose</string>
+    <string name="fire_chart_caption">Durchgezogen: bisherige erfasste Werte, dann der erwartete Verlauf. Band: 10–90 % von 1.000 simulierten Verläufen, dünne Linie: ihr Median. Gestrichelt: die FIRE-Zahl.</string>
+    <string name="fire_chart_a11y">Bisheriges Vermögen und seine Prognose bis zur FIRE-Zahl</string>
+    <string name="fire_chance_title">Wahrscheinlichkeit für FIRE</string>
+    <plurals name="fire_chance_within">
+        <item quantity="one">innerhalb von %1$d Jahr</item>
+        <item quantity="other">innerhalb von %1$d Jahren</item>
+    </plurals>
+    <string name="fire_footnote">Reale Rendite heißt nach Inflation, alle Beträge sind also in heutigem Geld. FIRE-Zahl = Jahresausgaben ÷ Entnahmerate. Das investierbare Nettovermögen lässt nicht-finanzielle Werte wie eine Wohnung weg. Ein Modell, keine Anlageberatung.</string>
+    <string name="fire_dialog_title">FIRE-Annahmen</string>
+    <string name="fire_field_expenses">Monatliche Ausgaben (leer = automatisch)</string>
+    <string name="fire_field_savings">Monatliche Sparrate (leer = automatisch)</string>
+    <string name="fire_field_swr">Entnahmerate in %</string>
+    <string name="fire_field_return">Reale Rendite in %</string>
+    <string name="fire_field_volatility">Volatilität in %</string>
+    <string name="fire_field_birth">Geburtsjahr (optional)</string>
+    <string name="fire_field_retire">Rentenalter (optional)</string>
+    <string name="fire_invalid">Werte prüfen: Rate 0–20 %, Rendite −10–20 %, Volatilität 0–60 %, Rentenalter 30–100.</string>
+    <string name="fire_save">Speichern</string>
+    <string name="fire_cancel">Abbrechen</string>
 </resources>

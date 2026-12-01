@@ -1,8 +1,9 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
 /**
- * The balance-sheet read surface of the core: the net-worth snapshot, the
- * sheet lines per kind and the return metrics. View models hold a
+ * The balance-sheet surface of the core: the net-worth snapshot, the
+ * sheet lines per kind, the return metrics, the FIRE tracker and the
+ * line edits. View models hold a
  * [SheetSource] instead of calling the [CoreService] companion, so they
  * can be unit-tested with a fake. Every call joins the cpp-core thread:
  * call it off the main thread.
@@ -16,6 +17,15 @@ interface SheetSource {
 
     /** The core's return metric lines for a priced series. */
     fun returnMetrics(series: List<String>): List<String>
+
+    /** The FIRE tracker lines over the priced returns series. */
+    fun fire(series: List<String>): List<String> = emptyList()
+
+    /** Adds or replaces one sheet line; false = the core rejected it. */
+    fun upsert(line: String): Boolean = false
+
+    /** Deletes one sheet entry (kind prefix + id); false = nothing deleted. */
+    fun delete(kindId: String): Boolean = false
 }
 
 /** Default [SheetSource]: forwards to [CoreService]. */
@@ -25,4 +35,10 @@ object CoreSheet : SheetSource {
     override fun sheetLines(kind: String): List<String> = CoreService.sheetLines(kind)
 
     override fun returnMetrics(series: List<String>): List<String> = CoreService.returnMetrics(series)
+
+    override fun fire(series: List<String>): List<String> = CoreService.query("FIRE;" + series.joinToString("|"))
+
+    override fun upsert(line: String): Boolean = CoreService.sheetUpsert(line)
+
+    override fun delete(kindId: String): Boolean = CoreService.sheetDeleteEntry(kindId)
 }

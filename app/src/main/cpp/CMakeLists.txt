@@ -20,6 +20,8 @@ add_library(${CMAKE_PROJECT_NAME} SHARED
         library.cpp
         BalanceSheet.h
         BalanceSheet.cpp
+        Fire.h
+        Fire.cpp
         Spending.h
         Spending.cpp
         Tax.h
