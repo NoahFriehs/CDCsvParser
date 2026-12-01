@@ -47,7 +47,7 @@ import java.math.BigDecimal
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnSeriesBuilder
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
-import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
+import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
@@ -314,7 +314,7 @@ private fun walletReturns(
         walletSeries = walletSeries,
         currency = currency,
         history = history.mapValues { it.value.points },
-        livePrice = AssetValue.getInstance().cachedPrice(currency),
+        livePrice = HeldPrices.fromCache(listOf(currency))[currency],
         today = today,
     )
     val firstDay = priced.firstDay ?: return null

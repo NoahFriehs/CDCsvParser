@@ -30,7 +30,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreFeed
 import at.msd.friehs_bicha.cdcsvparser.core.ParseData
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
-import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
+import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.HeroCard
@@ -237,8 +237,7 @@ class OverviewViewModel : ViewModel() {
             .keys
             .toList()
         // The live prices the cards were valued with (pin for today's bucket).
-        val assets = AssetValue.getInstance()
-        currentPrices = currencies.mapNotNull { c -> assets.cachedPrice(c)?.let { c to it } }.toMap()
+        currentPrices = HeldPrices.fromCache(currencies)
         PriceHistoryPass.ensureAll(currencies, rangeDays, LocalDate.now(), intradaySymbols = heldSymbols)
     }
 
