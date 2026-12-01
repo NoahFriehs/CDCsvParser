@@ -650,8 +650,8 @@
     <string name="fire_coast_title">Coast FIRE</string>
     <string name="fire_coast_reached">Reached: without further saving, %1$s grows to your FIRE number by age %2$d.</string>
     <string name="fire_coast_to_go">%1$s needed now to reach your FIRE number without further saving by age %2$d (%3$s to go).</string>
-    <string name="fire_coast_monthly">Monthly saving to reach it by age %1$d</string>
-    <string name="fire_coast_monthly_note">Saved every month from now on, at the real return above.</string>
+    <string name="fire_coast_monthly">Monthly saving needed</string>
+    <string name="fire_coast_monthly_note">Saved every month from now until age %1$d, at the real return above.</string>
     <string name="fire_coast_hint">Enter your birth year and retirement age to see Coast FIRE.</string>
     <string name="fire_chart_title">Projection</string>
     <string name="fire_chart_caption">Solid: tracked assets so far, then the expected path. Band: 10–90 % of 1,000 simulated paths, thin line: their median. Dashed: the FIRE number.</string>

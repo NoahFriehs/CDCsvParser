@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -159,7 +160,7 @@ private fun FireCard(title: String? = null, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun ValueRow(label: String, value: String, note: String? = null) {
+private fun ValueRow(label: String, value: String, note: String? = null, emphasized: Boolean = false) {
     Row(verticalAlignment = Alignment.Top) {
         Column(modifier = Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.bodyLarge)
@@ -167,7 +168,12 @@ private fun ValueRow(label: String, value: String, note: String? = null) {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Text(value, style = MaterialTheme.typography.bodyLarge)
+        Text(
+            value,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = if (emphasized) FontWeight.Bold else null,
+            modifier = Modifier.padding(start = 12.dp),
+        )
     }
 }
 
@@ -267,10 +273,12 @@ private fun CoastCard(fire: FireOverview) {
         Text(text, style = MaterialTheme.typography.bodyMedium)
         val needed = coast?.monthlyNeededEur
         if (coast != null && needed != null && !coast.reached) {
+            // The age stays in the note line: next to the amount it read as part of it.
             ValueRow(
-                stringResource(R.string.fire_coast_monthly, coast.retireAge),
+                stringResource(R.string.fire_coast_monthly),
                 money(needed),
-                note = stringResource(R.string.fire_coast_monthly_note),
+                note = stringResource(R.string.fire_coast_monthly_note, coast.retireAge),
+                emphasized = true,
             )
         }
     }

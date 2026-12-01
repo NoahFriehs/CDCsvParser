@@ -644,8 +644,8 @@
     <string name="fire_coast_title">Coast FIRE</string>
     <string name="fire_coast_reached">Erreicht: ohne weiteres Sparen wachsen %1$s auf deine FIRE-Zahl bis zum Alter %2$d.</string>
     <string name="fire_coast_to_go">Jetzt braucht es %1$s für deine FIRE-Zahl ohne weiteres Sparen bis zum Alter %2$d (noch %3$s).</string>
-    <string name="fire_coast_monthly">Monatliche Sparrate bis zum Alter %1$d</string>
-    <string name="fire_coast_monthly_note">Ab jetzt jeden Monat gespart, bei der realen Rendite oben.</string>
+    <string name="fire_coast_monthly">Nötige monatliche Sparrate</string>
+    <string name="fire_coast_monthly_note">Ab jetzt jeden Monat bis zum Alter %1$d gespart, bei der realen Rendite oben.</string>
     <string name="fire_coast_hint">Gib Geburtsjahr und Rentenalter ein, um Coast FIRE zu sehen.</string>
     <string name="fire_chart_title">Prognose</string>
     <string name="fire_chart_caption">Durchgezogen: bisherige erfasste Werte, dann der erwartete Verlauf. Band: 10–90 % von 1.000 simulierten Verläufen, dünne Linie: ihr Median. Gestrichelt: die FIRE-Zahl.</string>
