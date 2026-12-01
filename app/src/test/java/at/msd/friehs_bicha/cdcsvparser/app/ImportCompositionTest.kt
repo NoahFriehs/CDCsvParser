@@ -11,6 +11,7 @@ class ImportCompositionTest {
         "curve.csv" to AppType.CurveCard,
         "card.csv" to AppType.CroCard,
         "cdc.csv" to AppType.CdCsvParser,
+        "backup.csv" to AppType.OwnExport,
     )
     private fun compose(model: List<String>, file: String) =
         ImportComposition.compose(model, file) { types[it]?.let { t -> ImportComposition.partOf(t) } }
@@ -33,5 +34,12 @@ class ImportCompositionTest {
         assertEquals(listOf("curve.csv", "blockpit.csv"), compose(listOf("blockpit.csv", "curve.csv"), "blockpit.csv"))
         assertEquals(listOf("mystery.csv"), compose(listOf("blockpit.csv"), "mystery.csv"))
         assertEquals(listOf("blockpit.csv"), compose(listOf("mystery.csv"), "blockpit.csv"))
+    }
+
+    @Test
+    fun theOwnExportIsAWholeModelAndStaysTheBase() {
+        assertEquals(listOf("backup.csv"), compose(listOf("blockpit.csv", "curve.csv"), "backup.csv"))
+        assertEquals(listOf("backup.csv", "curve.csv"), compose(listOf("backup.csv"), "curve.csv"))
+        assertEquals(listOf("backup.csv", "curve.csv", "cdc.csv"), compose(listOf("curve.csv", "backup.csv", "blockpit.csv"), "cdc.csv"))
     }
 }

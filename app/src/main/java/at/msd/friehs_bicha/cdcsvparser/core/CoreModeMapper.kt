@@ -5,7 +5,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.AppType
 /**
  * Maps an app-facing [AppType] to the mode integer expected by the C++ core
  * (`enum Mode` in cpp/Enums.h: 0 = CDC, 1 = Card, 2 = Default, 3 = Custom,
- * 4 = Kraken, 5 = BlockPit, 6 = CurveCard).
+ * 4 = Kraken, 5 = BlockPit, 6 = CurveCard, 7 = OwnExport).
  *
  * Returns null for types the C++ core cannot parse. Callers must surface a
  * user-facing error instead of passing an invalid mode to the native code.
@@ -18,6 +18,7 @@ object CoreModeMapper {
         AppType.Kraken -> 4      // Kraken
         AppType.BlockPit -> 5    // BlockPit
         AppType.CurveCard -> 6   // CurveCard
+        AppType.OwnExport -> 7   // OwnExport (the app's own CSV export)
 
         // Not implemented in the C++ core - never pass these through.
         AppType.Default -> null
@@ -31,6 +32,7 @@ object CoreModeMapper {
         4 -> AppType.Kraken
         5 -> AppType.BlockPit
         6 -> AppType.CurveCard
+        7 -> AppType.OwnExport
         else -> null
     }
 }
