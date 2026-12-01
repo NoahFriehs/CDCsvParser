@@ -25,9 +25,11 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.walletsFeed
 import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
+import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionData
+import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.cashOnExchange
 import at.msd.friehs_bicha.cdcsvparser.ui.display.incompleteHistoryNotes
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
@@ -139,12 +141,16 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     val cashText = cashOnExchange(wallets_).takeIf { it >= 0.005 }
         ?.let { StringHelper.formatAmountToString(it) }
 
+    // A closed position is worth 0 at any price: it needs none. A sale of
+    // the whole position can leave a float residue, hence the tolerance.
+    val open = wallets_.filter { it.amount.abs().toDouble() > 1e-9 }.map { it.currencyType }.toSet()
+
     val parseData = if (hasCryptoTx) {
         // A symbol is "known" when the cache holds ANY entry for it
         // (fresh, stale, or a 0.0 "no value" answer); EUR is pinned.
         // Stale beats "no internet": a previous provider failure never
         // blanks a cached model.
-        val held = currencies.filter { it != "EUR" }
+        val held = currencies.filter { it != "EUR" && it in open }
         val unpriced = held.filterNot { cachePrices.containsKey(it) }.distinct().sorted()
         val state = priceCardState(
             anyKnown = held.isEmpty() || unpriced.size < held.distinct().size,
@@ -282,10 +288,34 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     // nothing (no callback, no re-run); the offline branch keeps its
     // own 5 s retry loop and skips this.
     if (hasCryptoTx && !offlinePlaceholder) {
-        priceProvider.fetchPricesBulkAsync(currencies) {
+        // Securities are priced by the stock quotes below, never by the coin providers.
+        priceProvider.fetchPricesBulkAsync(currencies.filterNot(Securities::isIsin)) {
             coreExecutor.submit { provideDataToActivityFromCppCore() }
         }
+        fetchMissingSecurityQuotes(currencies.filter { Securities.isIsin(it) && it in open })
     }
+}
+
+/**
+ * Held securities without a stock quote yet (a fresh import): fetch them
+ * off the core thread and re-post once they are in. The quotes are checked
+ * again afterwards rather than trusting the refresh's answer - the history
+ * pass may have fetched them a moment earlier, which leaves this refresh
+ * with nothing new.
+ */
+private fun CoreService.fetchMissingSecurityQuotes(isins: List<String>) {
+    val missing = isins.filterNot(StockPriceStore.currentPrices()::containsKey)
+    if (missing.isEmpty()) return
+    Thread {
+        runCatching { StockPriceStore.refreshSync(missing) }
+            .onFailure { FileLog.e(TAG, "Security quotes failed: $it") }
+        if (missing.any(StockPriceStore.currentPrices()::containsKey)) {
+            coreExecutor.submit {
+                provideDataToActivityFromCppCore()
+                StockPriceStore.publish()
+            }
+        }
+    }.apply { name = "security-quotes" }.start()
 }
 
 internal fun CoreService.getCardAssetMap(walletId: Int): WalletAssets {

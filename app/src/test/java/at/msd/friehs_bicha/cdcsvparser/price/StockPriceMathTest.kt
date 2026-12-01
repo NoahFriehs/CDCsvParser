@@ -150,13 +150,22 @@ class StockPriceMathTest {
                 "IE0003XJA0J9",
             ),
         )
-        // A EUR venue beats London's USD line.
+        // A traded line (even London's USD one) beats the Stuttgart fund line,
+        // which carries no daily closes.
         assertEquals(
-            "IE00BK5BQT80.SG",
+            "VWRA.L",
             StockPriceMath.yahooSymbolFor(
                 search(Triple("VWRA.L", "LSE", "ETF"), Triple("IE00BK5BQT80.SG", "STU", "MUTUALFUND")),
                 "IE00BK5BQT80",
             ),
+        )
+    }
+
+    @Test
+    fun yahooSymbolForFallsBackToAFundLine() {
+        assertEquals(
+            "IE00BK5BQT80.SG",
+            StockPriceMath.yahooSymbolFor(search(Triple("IE00BK5BQT80.SG", "STU", "MUTUALFUND")), "IE00BK5BQT80"),
         )
     }
 

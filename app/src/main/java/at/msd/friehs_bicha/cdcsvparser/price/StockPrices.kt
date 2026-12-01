@@ -2,6 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.price
 
 import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
@@ -98,8 +99,10 @@ object StockPriceMath {
      * (WEBN → WEBNF, a different company). An ISIN (a Trade Republic
      * position) matches every listing: a search by ISIN returns that
      * instrument's venues under their own tickers (LU0380865021 → XESC.DE),
-     * often with no `<ISIN>.<venue>` listing at all. A EUR venue wins (Xetra
-     * first), else the first listing. null = no listing of that base.
+     * often with no `<ISIN>.<venue>` listing at all. A traded share / ETF
+     * line wins over a fund line (a fund line such as `<ISIN>.SG` often has a
+     * price but no daily closes, so no chart); within each, a EUR venue wins
+     * (Xetra first), else the first listing. null = no listing of that base.
      */
     fun yahooSymbolFor(json: JsonElement, bare: String): String? = runCatching {
         val byIsin = ISIN.matches(bare)
@@ -110,10 +113,13 @@ object StockPriceMath {
             val sameBase = byIsin || symbol.equals(bare, ignoreCase = true) ||
                 symbol.substringBefore('.').equals(bare, ignoreCase = true) && symbol.contains('.')
             if (!sameBase || type !in SEARCH_TYPES) return@mapNotNull null
-            symbol to o["exchange"]?.jsonPrimitive?.contentOrNull
+            Triple(symbol, o["exchange"]?.jsonPrimitive?.contentOrNull, type)
         }
-        EUR_EXCHANGES.firstNotNullOfOrNull { ex -> listings.firstOrNull { it.second == ex }?.first }
-            ?: listings.firstOrNull()?.first
+        val (traded, funds) = listings.partition { it.third != "MUTUALFUND" }
+        fun pick(from: List<Triple<String, String?, String?>>): String? =
+            EUR_EXCHANGES.firstNotNullOfOrNull { ex -> from.firstOrNull { it.second == ex }?.first }
+                ?: from.firstOrNull()?.first
+        pick(traded) ?: pick(funds)
     }.getOrNull()
 
     /** The onvista search term for a Yahoo ticker: the base without the exchange suffix. */
@@ -299,6 +305,21 @@ object StockPriceStore {
                     if (chart != null) {
                         current = current.copy(resolved = current.resolved + (symbol to yahooSymbol))
                         FileLog.d(TAG, "$symbol resolved to $yahooSymbol")
+                    }
+                }
+            }
+            // A pick without daily closes (a fund line) cannot draw a chart:
+            // an ISIN looks once per pass for a listing that has them.
+            if (chart != null && chart.closes.isEmpty() && Securities.isIsin(symbol) &&
+                System.currentTimeMillis() >= cooldownUntilMs
+            ) {
+                val better = resolve(symbol)
+                if (better != null && better != (current.resolved[symbol] ?: symbol)) {
+                    val alt = fetch(better, 0L, nowSec)
+                    if (alt != null && alt.closes.isNotEmpty()) {
+                        chart = alt
+                        current = current.copy(resolved = current.resolved + (symbol to better))
+                        FileLog.d(TAG, "$symbol re-resolved to $better (daily closes)")
                     }
                 }
             }
