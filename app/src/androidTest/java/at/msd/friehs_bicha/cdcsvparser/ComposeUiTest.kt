@@ -444,6 +444,25 @@ class ComposeUiTest {
     }
 
     @Test
+    fun moreTabReachesTheTaxOverview() {
+        ensureOnOverview()
+        tap(waitText(str(R.string.tab_more)))
+        tap(waitText(str(R.string.tax_title)))
+        waitText(str(R.string.tax_disclaimer))
+        // The year table or the no-sales hint, once the core answered.
+        waitAny(str(R.string.tax_gains), str(R.string.tax_empty))
+    }
+
+    @Test
+    fun settingsOfferTheWrapUpSummaryModel() {
+        ensureOnOverview()
+        tap(waitText(str(R.string.tab_more)))
+        tap(waitText(str(R.string.settings)))
+        waitForScrolling(By.text(str(R.string.llm_title)), "expected the summary section")
+        listOf(R.string.llm_off, R.string.llm_local, R.string.llm_anthropic).forEach { waitText(str(it)) }
+    }
+
+    @Test
     fun settingsOfferTheDisplayCurrency() {
         ensureOnOverview()
         tap(waitText(str(R.string.tab_more)))

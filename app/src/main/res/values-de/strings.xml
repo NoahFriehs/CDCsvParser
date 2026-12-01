@@ -577,4 +577,29 @@
     <string name="wrapup_summary_sent_to">Sendet die Summen dieses Monats an %1$s.</string>
     <string name="wrapup_summary_refused">Das Modell hat diese Zusammenfassung abgelehnt.</string>
     <string name="wrapup_summary_failed">Keine Zusammenfassung: %1$s</string>
+    <string name="tax_title">Steuerübersicht (Österreich)</string>
+    <string name="tax_disclaimer" formatted="false">Nur zur Information, keine Steuerberatung. Österreichische Regeln wie eingestellt: ab 1. März 2021 gekaufte Coins (Neuvermögen) werden mit 27,5 % auf Basis ihres Durchschnittspreises besteuert, ältere (Altvermögen) sind steuerfrei; die ältesten Coins gelten als zuerst verkauft; Tausch zwischen Coins ist steuerneutral; Belohnungen zählen mit Anschaffungskosten 0.</string>
+    <string name="tax_loading">Wird berechnet …</string>
+    <string name="tax_empty">Keine Verkäufe oder Belohnungen gefunden.</string>
+    <string name="tax_gains">Gewinne (Neuvermögen)</string>
+    <string name="tax_losses">Verluste (Neuvermögen)</string>
+    <string name="tax_net">Ergebnis</string>
+    <string name="tax_estimate" formatted="false">Geschätzte Steuer (27,5 %)</string>
+    <string name="tax_free">Steuerfreie Verkäufe (Altvermögen)</string>
+    <string name="tax_disposals">Verkäufe</string>
+    <string name="tax_rewards">Erhaltene Belohnungen</string>
+    <string name="tax_sales">Verkäufe und Ergebnis</string>
+    <string name="tax_sale_label">%1$s · %2$s · %3$s</string>
+    <string name="tax_alt">steuerfrei</string>
+    <string name="tax_neu">steuerpflichtig</string>
+    <string name="tax_check">Bitte prüfen</string>
+    <string name="tax_uncovered">%1$s über die bekannten Käufe hinaus verkauft - mit Anschaffungskosten 0 gerechnet.</string>
+    <plurals name="tax_missing">
+        <item quantity="one">%1$d Wert ohne Preis oder Wechselkurs - mit 0 gerechnet.</item>
+        <item quantity="other">%1$d Werte ohne Preis oder Wechselkurs - mit 0 gerechnet.</item>
+    </plurals>
+    <plurals name="tax_skipped">
+        <item quantity="one">%1$d Zeile vom Typ %2$s ist von den Regeln nicht abgedeckt.</item>
+        <item quantity="other">%1$d Zeilen vom Typ %2$s sind von den Regeln nicht abgedeckt.</item>
+    </plurals>
 </resources>

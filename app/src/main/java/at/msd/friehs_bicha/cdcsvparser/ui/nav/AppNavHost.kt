@@ -53,6 +53,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.HoldingsSection
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ManualScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.Motion
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SpendingScreen
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.TaxScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.WrapUpScreen
 
 /**
@@ -235,6 +236,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                             onManual = { navController.navigate(ManualRoute) },
                             onSpending = { navController.navigate(SpendingRoute) },
                             onWrapUp = { navController.navigate(WrapUpRoute) },
+                            onTax = { navController.navigate(TaxRoute) },
                             onSettings = { navController.navigate(SettingsRoute) },
                             onAbout = { navController.navigate(AboutRoute) },
                         )
@@ -251,6 +253,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                     composable<ManualRoute> { ManualScreen() }
                     composable<SpendingRoute> { SpendingScreen() }
                     composable<WrapUpRoute> { WrapUpScreen() }
+                    composable<TaxRoute> { TaxScreen() }
                     composable<AboutRoute> { AboutDestination() }
                 }
                 // Shared by the Holdings and Activity stacks.

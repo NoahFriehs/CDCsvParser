@@ -583,4 +583,29 @@
     <string name="wrapup_summary_sent_to">Sends this month\'s totals to %1$s.</string>
     <string name="wrapup_summary_refused">The model declined to write this summary.</string>
     <string name="wrapup_summary_failed">No summary: %1$s</string>
+    <string name="tax_title">Tax overview (Austria)</string>
+    <string name="tax_disclaimer" formatted="false">Informational only, not tax advice. Austrian rules as set up: coins bought from 1 March 2021 (Neuvermögen) are taxed at 27.5 % against their average cost, older ones (Altvermögen) are tax-free; the oldest coins count as sold first; swaps between coins are tax-neutral; rewards count at zero cost.</string>
+    <string name="tax_loading">Calculating …</string>
+    <string name="tax_empty">No sales or rewards found.</string>
+    <string name="tax_gains">Gains (Neuvermögen)</string>
+    <string name="tax_losses">Losses (Neuvermögen)</string>
+    <string name="tax_net">Net result</string>
+    <string name="tax_estimate" formatted="false">Estimated tax (27.5 %)</string>
+    <string name="tax_free">Tax-free sales (Altvermögen)</string>
+    <string name="tax_disposals">Sales</string>
+    <string name="tax_rewards">Rewards received</string>
+    <string name="tax_sales">Sales and result</string>
+    <string name="tax_sale_label">%1$s · %2$s · %3$s</string>
+    <string name="tax_alt">tax-free</string>
+    <string name="tax_neu">taxable</string>
+    <string name="tax_check">Please check</string>
+    <string name="tax_uncovered">%1$s sold beyond the known purchases - counted at zero cost.</string>
+    <plurals name="tax_missing">
+        <item quantity="one">%1$d value without a price or exchange rate - counted as 0.</item>
+        <item quantity="other">%1$d values without a price or exchange rate - counted as 0.</item>
+    </plurals>
+    <plurals name="tax_skipped">
+        <item quantity="one">%1$d row of type %2$s is not covered by the rules.</item>
+        <item quantity="other">%1$d rows of type %2$s are not covered by the rules.</item>
+    </plurals>
 </resources>

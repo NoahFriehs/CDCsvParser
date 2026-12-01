@@ -111,6 +111,7 @@ fun MoreDestination(
     onManual: () -> Unit,
     onSpending: () -> Unit,
     onWrapUp: () -> Unit,
+    onTax: () -> Unit,
     onSettings: () -> Unit,
     onAbout: () -> Unit,
 ) {
@@ -127,6 +128,7 @@ fun MoreDestination(
         onManualClick = onManual,
         onSpendingClick = onSpending,
         onWrapUpClick = onWrapUp,
+        onTaxClick = onTax,
         onSettingsClick = onSettings,
         onAboutClick = onAbout,
     )
