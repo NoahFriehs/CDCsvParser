@@ -422,6 +422,37 @@ class ComposeUiTest {
     }
 
     @Test
+    fun watchlistTabOpensTheBacktest() {
+        ensureOnOverview()
+        tap(waitText(str(R.string.tab_holdings)))
+        tap(waitText(str(R.string.holdings_tab_watchlist)))
+        waitText(str(R.string.watchlist_help))
+        tap(waitText(str(R.string.backtest_open)))
+        waitText(str(R.string.backtest_title))
+        waitText(str(R.string.backtest_amount))
+        device.pressBack()
+        waitText(str(R.string.watchlist_help))
+    }
+
+    @Test
+    fun moreTabReachesTheMonthlyWrapUp() {
+        ensureOnOverview()
+        tap(waitText(str(R.string.tab_more)))
+        tap(waitText(str(R.string.wrapup_title)))
+        // Either the month's cards or the no-data hint - both are the screen.
+        waitAny(str(R.string.wrapup_spending), str(R.string.wrapup_empty))
+    }
+
+    @Test
+    fun settingsOfferTheDisplayCurrency() {
+        ensureOnOverview()
+        tap(waitText(str(R.string.tab_more)))
+        tap(waitText(str(R.string.settings)))
+        waitText(str(R.string.display_currency_title))
+        listOf("EUR", "USD", "CHF", "GBP").forEach { waitText(it) }
+    }
+
+    @Test
     fun moreTabReachesTheAlerts() {
         ensureOnOverview()
         tap(waitText(str(R.string.tab_more)))
