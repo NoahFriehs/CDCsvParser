@@ -73,10 +73,18 @@ object StringHelper {
         symbol: String = "€",
         writePlusIfPositive: Boolean = false
     ): String {
+        // A EUR amount is shown in the display currency (the core stays EUR);
+        // callers that already converted pass the display symbol instead.
+        var shown = amount
+        var unit = symbol
+        if (symbol == "€" && DisplayCurrency.converting) {
+            shown = DisplayCurrency.fromEur(amount)
+            unit = DisplayCurrency.symbol
+        }
         val df = DecimalFormat("#0." + "0".repeat(decimalNumbers))
-        if (writePlusIfPositive && amount > 0)
-            return "+" + removeLastZeros(df.format(amount)) + " $symbol"
-        return removeLastZeros(df.format(amount)) + " $symbol"
+        if (writePlusIfPositive && shown > 0)
+            return "+" + removeLastZeros(df.format(shown)) + " $unit"
+        return removeLastZeros(df.format(shown)) + " $unit"
     }
 
 

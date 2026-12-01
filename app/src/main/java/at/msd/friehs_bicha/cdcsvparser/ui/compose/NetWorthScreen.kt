@@ -19,6 +19,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +40,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.NetWorthSnapshot
 import at.msd.friehs_bicha.cdcsvparser.app.networth.NetWorthSankey
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
 import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyInputs
+import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import java.time.LocalDate
 
@@ -208,8 +211,10 @@ fun NetWorthScreen(
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Spacer(Modifier.height(8.dp))
+                val display by DisplayCurrency.state.collectAsState()
+                val shownStockPoints = remember(stockPoints, display) { stockPoints.inDisplayCurrency() }
                 ChartLine(
-                    points = stockPoints,
+                    points = shownStockPoints,
                     timeFrame = TimeFrame.DAY,
                     estimatedCount = 0,
                     lineColor = toArgbInt(MaterialTheme.colorScheme.primary),

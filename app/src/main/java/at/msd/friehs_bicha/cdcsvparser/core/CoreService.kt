@@ -490,6 +490,11 @@ class CoreService private constructor() {
             instance.heldCurrencies().filter { it != "EUR" }
         }
 
+        /** Re-posts the live state so the pre-formatted amounts follow a new display currency. */
+        fun repostForDisplay() = onCoreThread {
+            if (isRunning) instance.provideDataToActivity()
+        }
+
         fun alertPass(): List<String> = onCoreThread {
             if (!isRunning) return@onCoreThread emptyList()
             if (instance.heldCurrencies().isEmpty()) return@onCoreThread emptyList()

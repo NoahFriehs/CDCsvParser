@@ -504,6 +504,11 @@
         <item quantity="other">%1$d rewards</item>
     </plurals>
     <string name="wrapup_movers">Biggest movers</string>
+    <string name="display_currency_title">Display currency</string>
+    <string name="display_currency_help">Amounts are shown in this currency; everything is still stored and computed in EUR. Text uses today\'s rate, the charts each day\'s own rate. Amounts you enter stay in EUR.</string>
+    <string name="display_currency_rate">1 € = %1$s %2$s (Yahoo Finance)</string>
+    <string name="display_currency_loading">Fetching the %1$s rate…</string>
+    <string name="display_currency_no_rate">No %1$s rate yet - amounts stay in EUR until one arrives.</string>
     <plurals name="spending_history_a11y">
         <item quantity="one">Spending of %1$d month</item>
         <item quantity="other">Spending per month, %1$d months</item>

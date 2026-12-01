@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +52,7 @@ import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
@@ -253,7 +255,7 @@ internal fun ChartPanel(
     // overlays the visible ones). The spent flow comes from the daily
     // core rows on the daily frames (bucketed + ranged) and from the
     // windowed sub-daily rows on the intraday frames.
-    val frameSeries: Map<ChartSeries, Pair<List<ChartPoint>, Int>> = remember(
+    val frameSeriesEur: Map<ChartSeries, Pair<List<ChartPoint>, Int>> = remember(
         seriesData, historical, intradayStock, subDaily, timeFrame, rangeStart, rangeEnd,
         spentCumulative,
     ) {
@@ -305,6 +307,11 @@ internal fun ChartPanel(
         }
         m
     }
+    // Every series in the display currency, each bucket at its own day's rate.
+    val display by DisplayCurrency.state.collectAsState()
+    val frameSeries = remember(frameSeriesEur, display) {
+        frameSeriesEur.mapValues { (_, v) -> v.first.inDisplayCurrency() to v.second }
+    }
     // "All" mode - the overlay grid + the visible series
     // projected onto it (null outside All mode).
     val overlay: Pair<List<String>, List<AlignedSeries>>? = remember(frameSeries, allVisible, isAll) {
@@ -321,7 +328,7 @@ internal fun ChartPanel(
     // Same range semantics as the aggregate: the daily frames go through
     // the shared [limitRange], the intraday frame already carries the
     // narrowed window in its rows.
-    val walletLine: Pair<List<ChartPoint>, Int>? = remember(
+    val walletLineEur: Pair<List<ChartPoint>, Int>? = remember(
         walletData, priceSeriesMap, subDaily, history, intraday, currentPrices,
         nowTsSec, window, timeFrame, rangeStart, rangeEnd, activeScope,
     ) {
@@ -350,6 +357,9 @@ internal fun ChartPanel(
                 currentPrices = currentPrices,
             )?.let { limitRange(it.value, it.estimatedCount, timeFrame, rangeStart, rangeEnd) }
         }
+    }
+    val walletLine = remember(walletLineEur, display) {
+        walletLineEur?.let { it.first.inDisplayCurrency() to it.second }
     }
     // Wallet mode draws the single wallet line; "All" mode draws the
     // overlay; everything else the single aggregate series. In-wallet-mode
@@ -416,9 +426,9 @@ internal fun ChartPanel(
                 stats.label,
                 bucketLabel(stats.firstKey, timeFrame),
                 bucketLabel(stats.lastKey, timeFrame),
-                formatAmountToString(stats.min),
-                formatAmountToString(stats.max),
-                formatAmountToString(stats.latest),
+                formatAmountToString(stats.min, 2, DisplayCurrency.symbol),
+                formatAmountToString(stats.max, 2, DisplayCurrency.symbol),
+                formatAmountToString(stats.latest, 2, DisplayCurrency.symbol),
             ),
         )
     }
@@ -681,7 +691,7 @@ internal fun ChartPanel(
                             Text(
                                 text = "${stringResource(series.labelRes)}  ·  " +
                                     "${bucketLabel(point.key, timeFrame)}  ·  " +
-                                    formatAmountToString(point.value),
+                                    formatAmountToString(point.value, 2, DisplayCurrency.symbol),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.align(Alignment.CenterStart),
@@ -690,7 +700,7 @@ internal fun ChartPanel(
                     } else {
                         selectedPoint?.let { point ->
                             Text(
-                                text = "${bucketLabel(point.key, timeFrame)}  ·  ${formatAmountToString(point.value)}",
+                                text = "${bucketLabel(point.key, timeFrame)}  ·  ${formatAmountToString(point.value, 2, DisplayCurrency.symbol)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.align(Alignment.CenterStart),

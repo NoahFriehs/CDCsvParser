@@ -5,6 +5,7 @@ import android.content.Context
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.CloudMigration
+import at.msd.friehs_bicha.cdcsvparser.price.DisplayRates
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.work.PriceRefreshWorker
 import java.io.PrintWriter
@@ -39,6 +40,8 @@ class App : Application() {
         // launch until the document was seen or is handled.
         cloudScope.launch { CloudMigration.runFirstLaunchMigration() }
         cloudScope.launch { deleteLegacyDatabase(this@App) }
+        // The display currency's rate (amounts show in EUR until it is known).
+        cloudScope.launch { DisplayRates.loadAndRefresh(this@App) }
     }
 
     /**

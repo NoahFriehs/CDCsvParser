@@ -155,6 +155,9 @@ fun SettingsScreen(
                     )
 
                     Spacer(Modifier.height(24.dp))
+                    DisplayCurrencySection()
+
+                    Spacer(Modifier.height(24.dp))
 
                     // Runtime price API keys.
                     Text(

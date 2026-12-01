@@ -498,6 +498,11 @@
         <item quantity="other">%1$d Belohnungen</item>
     </plurals>
     <string name="wrapup_movers">Größte Bewegungen</string>
+    <string name="display_currency_title">Anzeigewährung</string>
+    <string name="display_currency_help">Beträge werden in dieser Währung angezeigt; gespeichert und gerechnet wird weiter in EUR. Texte nutzen den heutigen Kurs, die Charts den Kurs des jeweiligen Tages. Eingaben bleiben in EUR.</string>
+    <string name="display_currency_rate">1 € = %1$s %2$s (Yahoo Finance)</string>
+    <string name="display_currency_loading">%1$s-Kurs wird geladen…</string>
+    <string name="display_currency_no_rate">Noch kein %1$s-Kurs - Beträge bleiben in EUR, bis einer da ist.</string>
     <plurals name="spending_history_a11y">
         <item quantity="one">Ausgaben von %1$d Monat</item>
         <item quantity="other">Ausgaben pro Monat, %1$d Monate</item>

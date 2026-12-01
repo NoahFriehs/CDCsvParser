@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.github.mikephil.charting.data.Entry
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
 import java.time.Instant
 import java.time.LocalDate
@@ -84,7 +85,7 @@ internal fun ChartValuesDialog(
                                 modifier = Modifier.weight(1f),
                             )
                             Text(
-                                text = formatAmountToString(p.value),
+                                text = formatAmountToString(p.value, 2, DisplayCurrency.symbol),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.primary,
                             )

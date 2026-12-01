@@ -52,6 +52,7 @@ object PreferenceHelper {
     const val FAST_START_ENABLED = "fast_start_enabled"
     const val LOG_FILENAME = "LOG_FILENAME"
     const val CHART_BENCHMARK = "chart_benchmark"
+    const val DISPLAY_CURRENCY = "display_currency"
     const val MAX_LOG_LEVEL = "MAX_LOG_LEVEL"
     const val IS_FIRST_START = "IS_FIRST_START"
     // User-supplied price API keys (Settings -> API keys).
@@ -374,12 +375,6 @@ object PreferenceHelper {
         return cachedBoolean(ALLOCATION_EXPANDED) ?: false
     }
 
-    /**
-     * sets the log filename
-     *
-     * @param context the context
-     * @param logFilename the log filename
-     */
     /** The value chart's benchmark symbol ("" = none). */
     fun getChartBenchmark(context: Context): String {
         awaitLoaded()
@@ -392,6 +387,24 @@ object PreferenceHelper {
         persist(CHART_BENCHMARK, symbol)
     }
 
+    /** The currency amounts are shown in (ISO code; "EUR" = the core's own). */
+    fun getDisplayCurrency(context: Context): String {
+        awaitLoaded()
+        return cachedString(DISPLAY_CURRENCY) ?: "EUR"
+    }
+
+    fun setDisplayCurrency(context: Context, code: String) {
+        awaitLoaded()
+        put(DISPLAY_CURRENCY, code)
+        persist(DISPLAY_CURRENCY, code)
+    }
+
+    /**
+     * sets the log filename
+     *
+     * @param context the context
+     * @param logFilename the log filename
+     */
     fun setLogFilename(context: Context, logFilename: String) {
         awaitLoaded()
         put(LOG_FILENAME, logFilename)

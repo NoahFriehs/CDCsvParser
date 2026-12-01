@@ -230,6 +230,29 @@ object StockPriceStore {
     fun history(): Map<String, List<Pair<Long, Double>>> =
         loaded().stocks.mapValues { (_, e) -> e.daily.entries.sortedBy { it.key }.map { it.key to it.value } }
 
+    /**
+     * EUR per one unit of [currency] (the `<CUR>EUR=X` chart): the current
+     * rate and the daily history, ascending; null = never fetched.
+     */
+    fun fxRate(currency: String): Pair<Double, List<Pair<Long, Double>>>? =
+        loaded().fx[currency]?.let { e -> e.currentEur to e.daily.entries.sortedBy { it.key }.map { it.key to it.value } }
+
+    /** Refreshes the [currency] rate when older than the TTL. Blocking network; true = it changed. */
+    fun refreshFxSync(currency: String): Boolean = synchronized(passLock) {
+        if (System.currentTimeMillis() < cooldownUntilMs) return false
+        val current = loaded()
+        val old = current.fx[currency]
+        val fx = fxEntry(current, currency, System.currentTimeMillis() / 1000) ?: return false
+        if (fx === old) return false
+        val next = current.copy(fx = current.fx + (currency to fx))
+        synchronized(lock) {
+            model = next
+            runCatching { file.writeText(json.encodeToString(FileModel.serializer(), next)) }
+                .onFailure { FileLog.e(TAG, "Writing the stock price cache failed: $it") }
+        }
+        true
+    }
+
     /** Drops every stored price (the settings cache-delete and the full wipe). */
     fun clear() {
         synchronized(lock) {

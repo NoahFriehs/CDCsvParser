@@ -390,7 +390,8 @@ private fun LineChart.applyAxesStyle(
     axisLeft.textColor = labelColor
     val locale = Locale.getDefault()
     axisLeft.valueFormatter = object : ValueFormatter() {
-        override fun getFormattedValue(value: Float): String = compactEuro(value.toDouble(), locale)
+        override fun getFormattedValue(value: Float): String =
+            compactEuro(value.toDouble(), locale, at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency.symbol)
     }
     extraBottomOffset = 4f
 }

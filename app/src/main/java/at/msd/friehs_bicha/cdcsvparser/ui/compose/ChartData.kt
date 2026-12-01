@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import java.time.LocalDate
 import java.time.YearMonth
 import java.util.Locale
@@ -149,13 +150,13 @@ fun defaultFrameForSpan(spanDays: Long): TimeFrame = when {
  * k / M suffix ("950 €", "1.2k €", "3M €"); a trailing ",0"/".0" is
  * dropped. [locale] picks the decimal separator.
  */
-fun compactEuro(value: Double, locale: Locale): String {
+fun compactEuro(value: Double, locale: Locale, symbol: String = "€"): String {
     val magnitude = abs(value)
     // The unit is picked on the ROUNDED value: 999.6 is "1k €", not "1000 €".
     val (scaled, suffix) = when {
         magnitude >= 999_950 -> value / 1_000_000 to "M"
         magnitude >= 999.5 -> value / 1_000 to "k"
-        else -> return String.format(locale, "%.0f €", value)
+        else -> return String.format(locale, "%.0f %s", value, symbol)
     }
     val text = String.format(locale, "%.1f", scaled)
     val trimmed = if (text.length > 2 && text.endsWith("0") && !text[text.length - 2].isDigit()) {
@@ -163,7 +164,45 @@ fun compactEuro(value: Double, locale: Locale): String {
     } else {
         text
     }
-    return "$trimmed$suffix €"
+    return "$trimmed$suffix $symbol"
+}
+
+/**
+ * The last day a bucket [key] covers: a day or an intraday window key
+ * ("YYYY-MM-DD…"), an ISO week ("YYYY-Www", its Sunday), a month, a
+ * quarter ("YYYY-Qn") or a year. null = not a bucket key.
+ */
+fun bucketEndDay(key: String): LocalDate? = runCatching {
+    when {
+        key.length >= 10 && key[4] == '-' && key[7] == '-' -> LocalDate.parse(key.substring(0, 10))
+        key.length == 8 && key[5] == 'W' -> {
+            // The ISO week holding Jan 4 is week 1.
+            val jan4 = LocalDate.of(key.substring(0, 4).toInt(), 1, 4)
+            val week1Monday = jan4.minusDays((jan4.dayOfWeek.value - 1).toLong())
+            week1Monday.plusWeeks(key.substring(6).toLong() - 1).plusDays(6)
+        }
+        key.length == 7 && key[5] == 'Q' -> YearMonth.of(key.substring(0, 4).toInt(), key[6].digitToInt() * 3).atEndOfMonth()
+        key.length == 7 && key[4] == '-' -> YearMonth.parse(key).atEndOfMonth()
+        key.length == 4 -> LocalDate.of(key.toInt(), 12, 31)
+        else -> null
+    }
+}.getOrNull()
+
+/**
+ * EUR chart points in the display currency, each bucket at the rate of its
+ * last day (the same list back while the display is EUR).
+ */
+fun List<ChartPoint>.inDisplayCurrency(): List<ChartPoint> {
+    if (!DisplayCurrency.converting) return this
+    return map { p ->
+        val day = bucketEndDay(p.key)
+        val shown = if (day == null) {
+            DisplayCurrency.fromEur(p.value)
+        } else {
+            DisplayCurrency.fromEurOn(p.value, day.toEpochDay())
+        }
+        ChartPoint(p.key, shown)
+    }
 }
 
 /** One daily point of a series (already EUR-valued where applicable). */

@@ -3,9 +3,12 @@ package at.msd.friehs_bicha.cdcsvparser.ui.compose
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import com.github.mikephil.charting.charts.BarChart
 import com.github.mikephil.charting.components.LimitLine
 import com.github.mikephil.charting.components.XAxis
@@ -34,8 +37,9 @@ internal fun SpendingHistoryChart(
     gridColor: Int,
     a11yDescription: String,
 ) {
+    val display by DisplayCurrency.state.collectAsState()
     val signature = System.identityHashCode(months).toString() + "|" + limitEur +
-        "|" + barColor + "|" + overColor + "|" + limitColor + "|" + labelColor + "|" + gridColor
+        "|" + display.code + display.perEur + "|" + barColor + "|" + overColor + "|" + limitColor + "|" + labelColor + "|" + gridColor
     AndroidView(
         factory = { context ->
             BarChart(context).apply {
@@ -94,24 +98,28 @@ private fun BarChart.applyHistory(
     axisLeft.setLabelCount(5, false)
     axisLeft.textColor = labelColor
     axisLeft.valueFormatter = object : ValueFormatter() {
-        override fun getFormattedValue(value: Float): String = compactEuro(value.toDouble(), locale)
+        override fun getFormattedValue(value: Float): String = compactEuro(value.toDouble(), locale, DisplayCurrency.symbol)
     }
+    // The display currency: each month at its last day's rate, the budget at today's.
+    val shown = months.map { (m, eur) -> m to DisplayCurrency.fromEurOn(eur, m.atEndOfMonth().toEpochDay()) }
+    val limit = limitEur?.let { DisplayCurrency.fromEur(it) }
     axisLeft.removeAllLimitLines()
     // Keep the budget line inside the drawn range even in cheap months.
-    val top = maxOf(months.maxOfOrNull { it.second } ?: 0.0, limitEur ?: 0.0)
+    val top = maxOf(shown.maxOfOrNull { it.second } ?: 0.0, limit ?: 0.0)
     axisLeft.axisMaximum = (top * 1.1).toFloat().coerceAtLeast(1f)
-    axisLeft.axisMinimum = minOf(0.0, months.minOfOrNull { it.second } ?: 0.0).toFloat()
-    if (limitEur != null) {
-        axisLeft.addLimitLine(LimitLine(limitEur.toFloat()).apply {
+    axisLeft.axisMinimum = minOf(0.0, shown.minOfOrNull { it.second } ?: 0.0).toFloat()
+    if (limit != null) {
+        axisLeft.addLimitLine(LimitLine(limit.toFloat()).apply {
             lineColor = limitColor
             lineWidth = 1.5f
             enableDashedLine(10f, 6f, 0f)
         })
     }
 
-    val entries = months.mapIndexed { i, (_, eur) -> BarEntry(i.toFloat(), eur.toFloat()) }
+    val entries = shown.mapIndexed { i, (_, eur) -> BarEntry(i.toFloat(), eur.toFloat()) }
     val set = BarDataSet(entries, "").apply {
         setDrawValues(false)
+        // Over budget is judged in EUR: the bars and the line use different days' rates.
         colors = months.map { (_, eur) -> if (limitEur != null && eur > limitEur) overColor else barColor }
     }
     data = BarData(set).apply { barWidth = 0.7f }

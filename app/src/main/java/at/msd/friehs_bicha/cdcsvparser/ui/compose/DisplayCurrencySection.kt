@@ -1,0 +1,80 @@
+package at.msd.friehs_bicha.cdcsvparser.ui.compose
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.price.DisplayRates
+import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * The display currency setting: EUR / USD / CHF / GBP chips and the rate in
+ * use. Every stored figure stays EUR; only what is shown converts.
+ */
+@Composable
+fun DisplayCurrencySection() {
+    val context = LocalContext.current.applicationContext
+    val scope = rememberCoroutineScope()
+    val state by DisplayCurrency.state.collectAsState()
+    var selected by remember { mutableStateOf(PreferenceHelper.getDisplayCurrency(context)) }
+    var loading by remember { mutableStateOf(false) }
+
+    Column {
+        Text(stringResource(R.string.display_currency_title), style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            stringResource(R.string.display_currency_help),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(8.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DisplayCurrency.CODES.forEach { code ->
+                FilterChip(
+                    selected = code == selected,
+                    onClick = {
+                        selected = code
+                        loading = true
+                        scope.launch {
+                            withContext(Dispatchers.IO) { DisplayRates.select(context, code) }
+                            loading = false
+                        }
+                    },
+                    label = { Text(code) },
+                    modifier = Modifier.a11yTarget(),
+                )
+            }
+        }
+        val caption = when {
+            selected == "EUR" -> null
+            state.code == selected ->
+                stringResource(R.string.display_currency_rate, String.format(LocalLocale.current.platformLocale, "%.4f", state.perEur), DisplayCurrency.symbolOf(selected))
+            loading -> stringResource(R.string.display_currency_loading, selected)
+            else -> stringResource(R.string.display_currency_no_rate, selected)
+        }
+        caption?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
