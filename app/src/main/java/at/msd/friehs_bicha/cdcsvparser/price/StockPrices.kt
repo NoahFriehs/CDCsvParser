@@ -89,20 +89,25 @@ object StockPriceMath {
     /** Yahoo exchange codes of EUR venues, in order of preference (Xetra first). */
     private val EUR_EXCHANGES = listOf("GER", "FRA", "MIL", "PAR", "AMS", "BRU", "VIE", "MCE", "STU", "MUN", "HAM", "DUS", "BER", "HAN")
     private val SEARCH_TYPES = setOf("ETF", "EQUITY", "MUTUALFUND")
+    private val ISIN = Regex("[A-Z]{2}[A-Z0-9]{9}[0-9]")
 
     /**
      * The Yahoo symbol a bare ticker trades under, from a `v1/finance/search`
      * reply: only listings of the same base ([bare] itself or `[bare].<venue>`)
      * of a stock / ETF / fund count — a search also returns look-alikes
-     * (WEBN → WEBNF, a different company). A EUR venue wins (Xetra first),
-     * else the first listing. null = no listing of that base.
+     * (WEBN → WEBNF, a different company). An ISIN (a Trade Republic
+     * position) matches every listing: a search by ISIN returns that
+     * instrument's venues under their own tickers (LU0380865021 → XESC.DE),
+     * often with no `<ISIN>.<venue>` listing at all. A EUR venue wins (Xetra
+     * first), else the first listing. null = no listing of that base.
      */
     fun yahooSymbolFor(json: JsonElement, bare: String): String? = runCatching {
+        val byIsin = ISIN.matches(bare)
         val listings = json.jsonObject["quotes"]!!.jsonArray.mapNotNull { q ->
             val o = q.jsonObject
             val symbol = o["symbol"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
             val type = o["quoteType"]?.jsonPrimitive?.contentOrNull
-            val sameBase = symbol.equals(bare, ignoreCase = true) ||
+            val sameBase = byIsin || symbol.equals(bare, ignoreCase = true) ||
                 symbol.substringBefore('.').equals(bare, ignoreCase = true) && symbol.contains('.')
             if (!sameBase || type !in SEARCH_TYPES) return@mapNotNull null
             symbol to o["exchange"]?.jsonPrimitive?.contentOrNull

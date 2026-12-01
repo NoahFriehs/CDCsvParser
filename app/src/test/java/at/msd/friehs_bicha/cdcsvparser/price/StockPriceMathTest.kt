@@ -138,6 +138,29 @@ class StockPriceMathTest {
     }
 
     @Test
+    fun yahooSymbolForAnIsinTakesTheInstrumentsListings() {
+        // No "<ISIN>.<venue>" listing at all: the venue tickers count.
+        assertEquals("XESC.DE", StockPriceMath.yahooSymbolFor(search(Triple("XESC.DE", "GER", "ETF")), "LU0380865021"))
+        assertEquals("MEUD.PA", StockPriceMath.yahooSymbolFor(search(Triple("MEUD.PA", "PAR", "ETF")), "LU0908500753"))
+        // Xetra beats the Stuttgart fund listing of the same ISIN.
+        assertEquals(
+            "WEBN.DE",
+            StockPriceMath.yahooSymbolFor(
+                search(Triple("IE0003XJA0J9.SG", "STU", "MUTUALFUND"), Triple("WEBN.DE", "GER", "ETF")),
+                "IE0003XJA0J9",
+            ),
+        )
+        // A EUR venue beats London's USD line.
+        assertEquals(
+            "IE00BK5BQT80.SG",
+            StockPriceMath.yahooSymbolFor(
+                search(Triple("VWRA.L", "LSE", "ETF"), Triple("IE00BK5BQT80.SG", "STU", "MUTUALFUND")),
+                "IE00BK5BQT80",
+            ),
+        )
+    }
+
+    @Test
     fun yahooSymbolForIgnoresOtherTypesAndBadReplies() {
         assertNull(StockPriceMath.yahooSymbolFor(search(Triple("WEBNF", "PNK", "EQUITY")), "WEBN"))
         assertNull(StockPriceMath.yahooSymbolFor(search(Triple("WEBN.X", "CCC", "CRYPTOCURRENCY")), "WEBN"))
