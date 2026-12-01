@@ -29,6 +29,7 @@ object NavChrome {
         AlertsRoute::class to R.string.title_alerts,
         ManualRoute::class to R.string.manual_title,
         SpendingRoute::class to R.string.spending_title,
+        WrapUpRoute::class to R.string.wrapup_title,
         AboutRoute::class to R.string.about_us,
         LoginRoute::class to R.string.login,
         SignUpRoute::class to R.string.signup,

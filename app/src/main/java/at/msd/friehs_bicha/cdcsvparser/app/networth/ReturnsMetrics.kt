@@ -20,6 +20,7 @@ package at.msd.friehs_bicha.cdcsvparser.app.networth
  * counts (the window label + the "days without valuation" caption).
  * [valuationGap] = a marker carried the VALUATION reason (a negative day
  * value or a mostly unvalued window), which needs its own hint.
+ * [pnlEur] = the window's profit in EUR (the core's `PNL` line; null = none).
  * [benchmark] = the same metrics for the same money in the benchmark
  * (the core's `BTWR` / `BMWR` lines; null = no benchmark in the series).
  */
@@ -33,6 +34,7 @@ data class ReturnsMetrics(
     val spanDays: Int,
     val valuationGap: Boolean = false,
     val benchmark: ReturnsMetrics? = null,
+    val pnlEur: Double? = null,
 ) {
     companion object {
         /** Parses the core's two metric lines; null when nothing valid
@@ -86,7 +88,8 @@ data class ReturnsMetrics(
                 .map { it.drop(1) }
                 .takeIf { it.isNotEmpty() }
                 ?.let { fromLines(it) }
-            return ReturnsMetrics(twrAbs, twrAnn, periods, skipped, mwrAbs, mwrAnn, spanDays, valuationGap, benchmark)
+            val pnl = lines.firstOrNull { it.startsWith("PNL;") }?.substringAfter(';')?.toDoubleOrNull()
+            return ReturnsMetrics(twrAbs, twrAnn, periods, skipped, mwrAbs, mwrAnn, spanDays, valuationGap, benchmark, pnl)
         }
 
         private const val VALUATION = "VALUATION"

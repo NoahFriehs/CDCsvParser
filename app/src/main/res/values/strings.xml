@@ -486,6 +486,24 @@
     <string name="spending_history_empty">No card spending yet.</string>
     <string name="spending_history_average">Ø %1$s per month</string>
     <string name="spending_history_budget">Budget %1$s</string>
+    <string name="wrapup_title">Monthly wrap-up</string>
+    <string name="wrapup_empty">Nothing to wrap up yet - import an export first.</string>
+    <string name="wrapup_spending">Spending</string>
+    <plurals name="wrapup_spent">
+        <item quantity="one">%1$s spent in %2$d payment</item>
+        <item quantity="other">%1$s spent in %2$d payments</item>
+    </plurals>
+    <string name="wrapup_vs_previous">%1$s compared with the month before</string>
+    <string name="wrapup_budget">Budget %1$s</string>
+    <string name="wrapup_budget_value">%1$s of %2$s</string>
+    <string name="wrapup_portfolio">Portfolio</string>
+    <string name="wrapup_pnl">Profit / loss this month</string>
+    <string name="wrapup_invested">Money put in</string>
+    <plurals name="wrapup_rewards">
+        <item quantity="one">%1$d reward</item>
+        <item quantity="other">%1$d rewards</item>
+    </plurals>
+    <string name="wrapup_movers">Biggest movers</string>
     <plurals name="spending_history_a11y">
         <item quantity="one">Spending of %1$d month</item>
         <item quantity="other">Spending per month, %1$d months</item>

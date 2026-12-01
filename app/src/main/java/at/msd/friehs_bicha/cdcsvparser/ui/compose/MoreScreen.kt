@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
@@ -32,6 +33,7 @@ fun MoreScreen(
     onAlertsClick: () -> Unit,
     onManualClick: () -> Unit,
     onSpendingClick: () -> Unit,
+    onWrapUpClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onAboutClick: () -> Unit,
 ) {
@@ -55,6 +57,8 @@ fun MoreScreen(
         MoreEntry(rememberVectorPainter(Icons.Filled.Edit), stringResource(R.string.manual_title), onManualClick)
         HorizontalDivider()
         MoreEntry(rememberVectorPainter(Icons.Filled.ShoppingCart), stringResource(R.string.spending_title), onSpendingClick)
+        HorizontalDivider()
+        MoreEntry(rememberVectorPainter(Icons.Filled.DateRange), stringResource(R.string.wrapup_title), onWrapUpClick)
         HorizontalDivider()
         MoreEntry(painterResource(R.drawable.ic_settings_24), stringResource(R.string.settings), onSettingsClick)
         HorizontalDivider()

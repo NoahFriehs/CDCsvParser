@@ -110,6 +110,7 @@ fun MoreDestination(
     onAlerts: () -> Unit,
     onManual: () -> Unit,
     onSpending: () -> Unit,
+    onWrapUp: () -> Unit,
     onSettings: () -> Unit,
     onAbout: () -> Unit,
 ) {
@@ -125,6 +126,7 @@ fun MoreDestination(
         onAlertsClick = onAlerts,
         onManualClick = onManual,
         onSpendingClick = onSpending,
+        onWrapUpClick = onWrapUp,
         onSettingsClick = onSettings,
         onAboutClick = onAbout,
     )

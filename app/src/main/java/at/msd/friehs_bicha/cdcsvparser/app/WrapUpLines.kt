@@ -1,0 +1,82 @@
+package at.msd.friehs_bicha.cdcsvparser.app
+
+import java.time.YearMonth
+
+/**
+ * The core's monthly wrap-up (`coreQuery("WRAPUP;YYYY-MM")`), parsed thin:
+ * card spending vs the previous month, its categories and budgets, the
+ * crypto side (purchase money, rewards) and each coin's balance change.
+ * The core computes every figure; [movers] only prices the coins that moved.
+ */
+object WrapUpLines {
+
+    data class Month(
+        val spentEur: Double,
+        val payments: Int,
+        val previousSpentEur: Double,
+        val categories: List<SpendingLines.CategorySpend>,
+        val budgets: List<SpendingLines.BudgetStatus>,
+        val investedEur: Double,
+        val rewardsEur: Double,
+        val rewards: Int,
+        /** Currency -> net balance change in the month. */
+        val moved: Map<String, Double>,
+    )
+
+    /** One coin's price move over the month (fraction: 0.12 = +12 %). */
+    data class Mover(val currency: String, val change: Double)
+
+    fun parse(lines: List<String>): Month? {
+        var head: List<String>? = null
+        var crypto: List<String>? = null
+        val categories = ArrayList<SpendingLines.CategorySpend>()
+        val budgets = ArrayList<SpendingLines.BudgetStatus>()
+        val moved = LinkedHashMap<String, Double>()
+        for (line in lines) {
+            val f = line.split(';')
+            when (f.firstOrNull()) {
+                "WSP" -> if (f.size == 4) head = f
+                "WCR" -> if (f.size == 4) crypto = f
+                "WMV" -> if (f.size == 3) f[2].toDoubleOrNull()?.let { moved[f[1]] = it }
+                "CAT" -> SpendingLines.parseCategory(line)?.let { categories.add(it) }
+                "BUD" -> SpendingLines.parseBudget(line)?.let { budgets.add(it) }
+            }
+        }
+        val h = head ?: return null
+        val c = crypto ?: return null
+        return Month(
+            spentEur = h[1].toDoubleOrNull() ?: return null,
+            payments = h[2].toIntOrNull() ?: return null,
+            previousSpentEur = h[3].toDoubleOrNull() ?: return null,
+            categories = categories.sortedByDescending { it.eur },
+            budgets = budgets,
+            investedEur = c[1].toDoubleOrNull() ?: return null,
+            rewardsEur = c[2].toDoubleOrNull() ?: return null,
+            rewards = c[3].toIntOrNull() ?: return null,
+            moved = moved,
+        )
+    }
+
+    /**
+     * The price change over [month] of each of [currencies]: the last close
+     * at or before the month's last day (today for the running month) against
+     * the last close before the month began. Largest move (either way) first;
+     * a coin without both closes is left out.
+     */
+    fun movers(
+        month: YearMonth,
+        currencies: Collection<String>,
+        history: Map<String, List<Pair<Long, Double>>>,
+        today: java.time.LocalDate,
+    ): List<Mover> {
+        val startDay = month.atDay(1).toEpochDay() - 1
+        val endDay = minOf(month.atEndOfMonth(), today).toEpochDay()
+        return currencies.mapNotNull { cur ->
+            val closes = history[cur] ?: return@mapNotNull null
+            val start = closes.lastOrNull { it.first <= startDay && it.second > 0.0 } ?: return@mapNotNull null
+            val end = closes.lastOrNull { it.first <= endDay && it.second > 0.0 } ?: return@mapNotNull null
+            if (end.first <= start.first) return@mapNotNull null
+            Mover(cur, end.second / start.second - 1.0)
+        }.sortedByDescending { kotlin.math.abs(it.change) }
+    }
+}

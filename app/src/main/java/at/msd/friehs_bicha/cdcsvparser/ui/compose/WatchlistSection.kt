@@ -43,11 +43,8 @@ import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.Backtest
 import at.msd.friehs_bicha.cdcsvparser.app.WatchItemLine
-import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnSeriesBuilder
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
-import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
-import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
@@ -247,7 +244,7 @@ private fun BacktestDialog(
         }
     }
     val portfolio by produceState<ReturnsMetrics?>(null, day, history) {
-        value = withContext(Dispatchers.IO) { portfolioReturnSince(day, history) }
+        value = withContext(Dispatchers.IO) { portfolioWindowMetrics(day, null, history) }
     }
     val result = closes?.let { c -> amount?.let { Backtest.run(it, day, c) } }
 
@@ -344,28 +341,3 @@ private fun BacktestDialog(
 
 /** Fraction -> "+21.00 %" (the house's trend format). */
 private fun percent(v: Double): String = StringHelper.formatAmountToString(v * 100.0, 2, "%", true)
-
-/**
- * The portfolio's own TWR from [day] to today: the net-worth return series
- * (same pricing as the Returns block) cut at [day], through the core metric.
- * null = no series yet; a window under 30 days comes back marked.
- */
-private suspend fun portfolioReturnSince(
-    day: LocalDate,
-    history: Map<String, PriceHistoryProvider.DailyPrices>,
-): ReturnsMetrics? {
-    val series = Core.chartSeriesFeed.value ?: return null
-    val currencies = parseWalletSeries(series.wallet).keys.toList()
-    if (currencies.isEmpty()) return null
-    val priced = ReturnSeriesBuilder.build(
-        walletSeries = series.wallet,
-        history = history.mapValues { it.value.points },
-        livePrices = AssetValue.getInstance().getPricesFromCache(currencies),
-        today = LocalDate.now(),
-    )
-    val from = day.toString()
-    // ISO dates compare as strings; the first kept line opens the window.
-    val window = priced.lines.filter { it.split(';')[1] >= from }
-    if (window.isEmpty()) return null
-    return ReturnsMetrics.fromLines(CoreService.returnMetrics(window))
-}

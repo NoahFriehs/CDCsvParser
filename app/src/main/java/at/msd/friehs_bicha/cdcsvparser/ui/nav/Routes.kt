@@ -26,6 +26,9 @@ object ManualRoute
 @Serializable
 object SpendingRoute
 
+@Serializable
+object WrapUpRoute
+
 /** One wallet's aggregates + transactions; -1 = the first wallet. */
 @Serializable
 data class AssetsFilterRoute(val walletId: Int = -1)

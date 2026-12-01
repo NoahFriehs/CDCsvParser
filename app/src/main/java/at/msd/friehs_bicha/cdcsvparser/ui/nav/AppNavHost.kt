@@ -53,6 +53,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.HoldingsSection
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ManualScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.Motion
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SpendingScreen
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.WrapUpScreen
 
 /**
  * The single-activity shell: one top bar (the destination's title, up), the
@@ -233,6 +234,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                             onAlerts = { navController.navigate(AlertsRoute) },
                             onManual = { navController.navigate(ManualRoute) },
                             onSpending = { navController.navigate(SpendingRoute) },
+                            onWrapUp = { navController.navigate(WrapUpRoute) },
                             onSettings = { navController.navigate(SettingsRoute) },
                             onAbout = { navController.navigate(AboutRoute) },
                         )
@@ -248,6 +250,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                     composable<AlertsRoute> { AlertsDestination() }
                     composable<ManualRoute> { ManualScreen() }
                     composable<SpendingRoute> { SpendingScreen() }
+                    composable<WrapUpRoute> { WrapUpScreen() }
                     composable<AboutRoute> { AboutDestination() }
                 }
                 // Shared by the Holdings and Activity stacks.
