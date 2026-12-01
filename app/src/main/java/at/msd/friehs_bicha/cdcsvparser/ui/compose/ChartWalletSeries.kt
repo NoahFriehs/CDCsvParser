@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -26,6 +27,29 @@ fun parseWalletSeries(rows: List<String>): Map<String, List<WalletDay>> {
         out.getOrPut(parts[0]) { mutableListOf() }.add(WalletDay(date, balance, bonus))
     }
     return out
+}
+
+/** Which part of the portfolio the aggregate chart sums. */
+enum class ChartPart { ALL, CRYPTO, SECURITIES }
+
+/** The wallets of [part] (securities = ISIN wallets, crypto = the rest). */
+fun <T> chartPartWallets(wallets: Map<String, T>, part: ChartPart): Map<String, T> = when (part) {
+    ChartPart.ALL -> wallets
+    ChartPart.CRYPTO -> wallets.filterKeys { !Securities.isIsin(it) }
+    ChartPart.SECURITIES -> wallets.filterKeys(Securities::isIsin)
+}
+
+/** True when [currencies] hold both crypto and securities (the part chips have a choice). */
+fun hasBothChartParts(currencies: Collection<String>): Boolean =
+    currencies.any(Securities::isIsin) && currencies.any { !Securities.isIsin(it) }
+
+/** The core's "YYYY-MM-DD;v" spent lines of one part as daily points; malformed lines are skipped. */
+fun parsePartSpent(rows: List<String>): List<DailyPoint> = rows.mapNotNull { row ->
+    val cut = row.indexOf(';')
+    if (cut < 0) return@mapNotNull null
+    val date = runCatching { LocalDate.parse(row.substring(0, cut)) }.getOrNull() ?: return@mapNotNull null
+    val value = row.substring(cut + 1).toDoubleOrNull() ?: return@mapNotNull null
+    DailyPoint(date, value)
 }
 
 /**

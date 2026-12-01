@@ -3,6 +3,8 @@ package at.msd.friehs_bicha.cdcsvparser.core
 import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Read surface of the process-wide transaction core.
@@ -48,6 +50,13 @@ interface CoreSource {
 
     /** Sub-daily per-wallet balances (stock chart frames). */
     suspend fun subDailyWalletSeries(windowSeconds: Int, fromEpoch: Long): List<String>
+
+    /**
+     * Money spent of only the wallets of [currencies] (one chart part):
+     * daily "YYYY-MM-DD;v" lines ([windowSeconds] = 0), else sub-daily slot
+     * lines over the full ledger, like [subDailySpentSeries] from 0.
+     */
+    suspend fun spentOf(currencies: Collection<String>, windowSeconds: Int): List<String> = emptyList()
 
     /** One wallet's typed asset state (standard layout). */
     fun getAssetMap(walletId: Int): WalletAssets
@@ -122,6 +131,12 @@ object Core : CoreSource {
         windowSeconds: Int,
         fromEpoch: Long,
     ): List<String> = CoreService.subDailyWalletSeries(windowSeconds, fromEpoch)
+
+    override suspend fun spentOf(currencies: Collection<String>, windowSeconds: Int): List<String> {
+        val list = currencies.joinToString("|")
+        val q = if (windowSeconds == 0) "SPENTBY;$list" else "SPENTBYSUB;$windowSeconds;$list"
+        return withContext(Dispatchers.Default) { CoreService.query(q) }
+    }
 
     override fun getAssetMap(walletId: Int): WalletAssets =
         CoreService.getAssetMap(walletId)

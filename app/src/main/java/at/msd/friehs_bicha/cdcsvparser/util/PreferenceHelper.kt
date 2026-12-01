@@ -53,6 +53,7 @@ object PreferenceHelper {
     const val FAST_START_ENABLED = "fast_start_enabled"
     const val LOG_FILENAME = "LOG_FILENAME"
     const val CHART_BENCHMARK = "chart_benchmark"
+    const val CHART_PART = "chart_part"
     const val DISPLAY_CURRENCY = "display_currency"
     const val MAX_LOG_LEVEL = "MAX_LOG_LEVEL"
     const val IS_FIRST_START = "IS_FIRST_START"
@@ -390,6 +391,18 @@ object PreferenceHelper {
         awaitLoaded()
         put(CHART_BENCHMARK, symbol)
         persist(CHART_BENCHMARK, symbol)
+    }
+
+    /** The part the main chart sums (a ChartPart name; "" = all). */
+    fun getChartPart(context: Context): String {
+        awaitLoaded()
+        return cachedString(CHART_PART) ?: ""
+    }
+
+    fun setChartPart(context: Context, part: String) {
+        awaitLoaded()
+        put(CHART_PART, part)
+        persist(CHART_PART, part)
     }
 
     /** The currency amounts are shown in (ISO code; "EUR" = the core's own). */
