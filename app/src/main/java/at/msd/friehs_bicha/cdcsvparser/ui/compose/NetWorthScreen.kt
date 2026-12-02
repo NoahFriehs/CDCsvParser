@@ -146,13 +146,6 @@ fun NetWorthScreen(
                         amount = StringHelper.formatAmountToString(snapshot.nonFinancialEur),
                         onClick = { onHoldingsClick(HoldingsSection.ASSETS) },
                     )
-                    if (snapshot.stocksEur > 0.0 || snapshot.unpricedStocks > 0) {
-                        SnapshotRow(
-                            label = stocksLabel,
-                            amount = StringHelper.formatAmountToString(snapshot.stocksEur),
-                            onClick = { onHoldingsClick(HoldingsSection.STOCKS) },
-                        )
-                    }
                     SnapshotRow(
                         // Shown as a negative (a liability reduces the net
                         // worth); the row label says which side it sits on.

@@ -364,6 +364,24 @@ class CoreService private constructor() {
         private external fun coreQuery(query: String): Array<String>?
 
         /**
+         * The Stocks section is gone (positions are Stock/ETF transactions
+         * now): its lines leave the sheet once, each logged in full first so
+         * a position can still be re-entered by hand. Needs the live core
+         * (the sheet is part of the loaded store).
+         */
+        internal fun dropStockLinesOnce() = onCoreThread {
+            if (!isCoreInitialized || !isRunning || PreferenceHelper.getStockLinesDropped(App.instance)) {
+                return@onCoreThread
+            }
+            sheetList(StockHoldingLine.KIND)?.forEach { line ->
+                val id = StockHoldingLine.parse(line)?.id ?: return@forEach
+                FileLog.w(TAG, "Stocks section retired, dropping the stock line: $line")
+                sheetDelete(StockHoldingLine.KIND + id)
+            }
+            PreferenceHelper.setStockLinesDropped(App.instance, true)
+        }
+
+        /**
          * Hands the EUR histories of non-EUR native currencies to the core
          * ("CUR;YYYY-MM-DD;eurPerUnit", the whole table): the next CDC
          * parse books those exports in EUR. Needs no live core.

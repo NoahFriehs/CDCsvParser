@@ -414,7 +414,7 @@ class ComposeUiTest {
     fun holdingsTabCarriesTheWalletsAndTheBalanceSheet() {
         ensureOnOverview()
         tap(waitText(str(R.string.tab_holdings)))
-        listOf(R.string.holdings_tab_wallets, R.string.holdings_tab_stocks, R.string.holdings_tab_assets)
+        listOf(R.string.holdings_tab_wallets, R.string.holdings_tab_assets)
             .forEach { waitText(str(it)) }
         // The liabilities editor moved here from the settings screen.
         tap(waitText(str(R.string.holdings_tab_liabilities)))
