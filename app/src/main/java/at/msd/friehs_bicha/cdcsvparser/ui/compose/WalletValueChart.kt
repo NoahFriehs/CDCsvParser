@@ -45,6 +45,7 @@ internal fun WalletValueChart(
             }
         },
         update = { chart ->
+            chart.followPrivacy()
             if (chart.getTag() != signature) {
                 chart.applyValues(points, lineColor, labelColor, gridColor)
                 chart.contentDescription = a11yDescription

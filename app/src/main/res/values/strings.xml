@@ -696,4 +696,7 @@
     <string name="fire_invalid">Check the values: rate 0–20 %, return −10–20 %, volatility 0–60 %, retirement age 30–100.</string>
     <string name="fire_save">Save</string>
     <string name="fire_cancel">Cancel</string>
+    <string name="privacy_hide">Hide amounts</string>
+    <string name="privacy_show">Show amounts</string>
+    <string name="privacy_mode_title">Privacy mode (hide amounts)</string>
 </resources>

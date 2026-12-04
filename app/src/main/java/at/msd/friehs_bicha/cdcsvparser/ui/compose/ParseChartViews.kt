@@ -78,6 +78,7 @@ internal fun ChartLine(
             }
         },
         update = { chart ->
+            chart.followPrivacy()
             if (chart.getTag() != dataSignature) {
                 chart.applyChartState(
                     points, timeFrame, estimatedCount, lineColor, labelColor, gridColor, onPointSelected,
@@ -131,6 +132,7 @@ internal fun ChartMultiLine(
             }
         },
         update = { chart ->
+            chart.followPrivacy()
             if (chart.getTag() != dataSignature) {
                 chart.applyMultiState(grid, series, colors, timeFrame, labelColor, gridColor, onPointSelected)
                 chart.contentDescription = a11yDescription

@@ -4,6 +4,7 @@ import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.core.IncompleteWalletNote
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
+import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
@@ -234,8 +235,8 @@ fun incompleteHistoryNotes(wallets: List<Wallet>): List<IncompleteWalletNote> =
         .map {
             IncompleteWalletNote(
                 name = it.getTypeString(),
-                balanceText = StringHelper.removeLastZeros(
-                    DecimalFormat("#0.00000").format(it.amount.toDouble())
+                balanceText = Privacy.mask(
+                    StringHelper.removeLastZeros(DecimalFormat("#0.00000").format(it.amount.toDouble())),
                 ),
             )
         }

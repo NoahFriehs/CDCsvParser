@@ -65,14 +65,17 @@ object StringHelper {
      * @param decimalNumbers the amount of decimal numbers
      * @param symbol the symbol of the currency
      * @param writePlusIfPositive if true, a plus will be written if the amount is positive
-     * @return the formatted amount as String
+     * @param respectPrivacy false for text that leaves the screen (notifications)
+     * @return the formatted amount as String, or the privacy mask (a percentage never is)
      */
     fun formatAmountToString(
         amount: Double,
         decimalNumbers: Int = 2,
         symbol: String = "€",
-        writePlusIfPositive: Boolean = false
+        writePlusIfPositive: Boolean = false,
+        respectPrivacy: Boolean = true,
     ): String {
+        if (respectPrivacy && symbol != "%" && Privacy.hidden) return Privacy.MASK
         // A EUR amount is shown in the display currency (the core stays EUR);
         // callers that already converted pass the display symbol instead.
         var shown = amount
@@ -101,9 +104,10 @@ object StringHelper {
         amount: BigDecimal,
         decimalNumbers: Int = 2,
         symbol: String = "€",
-        writePlusIfPositive: Boolean = false
+        writePlusIfPositive: Boolean = false,
+        respectPrivacy: Boolean = true,
     ): String {
-        return formatAmountToString(amount.toDouble(), decimalNumbers, symbol, writePlusIfPositive)
+        return formatAmountToString(amount.toDouble(), decimalNumbers, symbol, writePlusIfPositive, respectPrivacy)
     }
 
 

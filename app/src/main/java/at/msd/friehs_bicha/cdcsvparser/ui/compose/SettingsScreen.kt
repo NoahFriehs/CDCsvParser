@@ -31,8 +31,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -47,6 +49,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.style.TextAlign
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.setPrivacy
+import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 
 /**
  * Settings screen (Compose) in two tabs: General, Data & account. All
@@ -152,6 +156,14 @@ fun SettingsScreen(
                         checked = deltaBasis30d,
                         enabled = true,
                         onCheckedChange = onDeltaBasis30dChange,
+                    )
+                    val privacyScope = rememberCoroutineScope()
+                    val appContext = LocalContext.current.applicationContext
+                    SwitchRow(
+                        label = stringResource(R.string.privacy_mode_title),
+                        checked = Privacy.hidden,
+                        enabled = true,
+                        onCheckedChange = { setPrivacy(privacyScope, appContext, it) },
                     )
 
                     Spacer(Modifier.height(24.dp))

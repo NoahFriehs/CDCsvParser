@@ -56,6 +56,7 @@ object PreferenceHelper {
     const val CHART_PART = "chart_part"
     const val WRAPUP_HIDE_SMALL = "wrapup_hide_small"
     const val WRAPUP_MIN_PERCENT = "wrapup_min_percent"
+    const val PRIVACY_MODE = "privacy_mode"
     const val DISPLAY_CURRENCY = "display_currency"
     const val MAX_LOG_LEVEL = "MAX_LOG_LEVEL"
     const val IS_FIRST_START = "IS_FIRST_START"
@@ -405,6 +406,18 @@ object PreferenceHelper {
         awaitLoaded()
         put(CHART_PART, part)
         persist(CHART_PART, part)
+    }
+
+    /** Privacy mode: amounts and quantities masked on screen (default off). */
+    fun getPrivacyMode(context: Context): Boolean {
+        awaitLoaded()
+        return cachedBoolean(PRIVACY_MODE) ?: false
+    }
+
+    fun setPrivacyMode(context: Context, on: Boolean) {
+        awaitLoaded()
+        put(PRIVACY_MODE, on)
+        persist(PRIVACY_MODE, on)
     }
 
     /** The wrap-up hides movers below [getWrapUpMinPercent] of the portfolio (default on). */

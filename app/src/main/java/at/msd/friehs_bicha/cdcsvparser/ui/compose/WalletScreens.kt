@@ -58,6 +58,7 @@ import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ProfitTrend
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.donutSlices
+import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
 import com.github.mikephil.charting.charts.PieChart
 import com.github.mikephil.charting.data.PieData
@@ -168,6 +169,7 @@ fun AllocationDonut(rows: List<WalletRow>, modifier: Modifier = Modifier) {
             }
         },
         update = { chart ->
+            chart.followPrivacy()
             val dataSet = PieDataSet(entries, "")
             dataSet.colors = colors.toMutableList()
             dataSet.valueTextSize = 11f
@@ -183,7 +185,7 @@ fun AllocationDonut(rows: List<WalletRow>, modifier: Modifier = Modifier) {
             val data = PieData(dataSet)
             data.setDrawValues(true)
             chart.data = data
-            chart.setCenterText(if (total > 0) "%.0f €".format(total) else "")
+            chart.setCenterText(if (total > 0) Privacy.mask("%.0f €".format(total)) else "")
             chart.setCenterTextSize(16f)
             chart.setCenterTextColor(ContextCompat.getColor(chart.context, R.color.on_surface))
             chart.contentDescription = donutA11y

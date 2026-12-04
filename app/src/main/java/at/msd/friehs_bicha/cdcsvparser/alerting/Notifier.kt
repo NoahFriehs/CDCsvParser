@@ -99,9 +99,9 @@ object Notifier {
                     body = appContext.getString(
                         R.string.alert_price_body,
                         fired.symbol,
-                        StringHelper.formatAmountToString(fired.priceEur),
+                        StringHelper.formatAmountToString(fired.priceEur, respectPrivacy = false),
                         directionText,
-                        StringHelper.formatAmountToString(fired.thresholdEur),
+                        StringHelper.formatAmountToString(fired.thresholdEur, respectPrivacy = false),
                     )
                     id = notificationId("P", fired.id)
                 }
@@ -110,8 +110,8 @@ object Notifier {
                     body = appContext.getString(
                         R.string.alert_goal_body,
                         fired.label,
-                        StringHelper.formatAmountToString(fired.currentEur),
-                        StringHelper.formatAmountToString(fired.targetEur),
+                        StringHelper.formatAmountToString(fired.currentEur, respectPrivacy = false),
+                        StringHelper.formatAmountToString(fired.targetEur, respectPrivacy = false),
                     )
                     id = notificationId("G", fired.id)
                 }
@@ -123,8 +123,8 @@ object Notifier {
                     )
                     body = appContext.getString(
                         R.string.alert_budget_body,
-                        StringHelper.formatAmountToString(fired.spentEur),
-                        StringHelper.formatAmountToString(fired.limitEur),
+                        StringHelper.formatAmountToString(fired.spentEur, respectPrivacy = false),
+                        StringHelper.formatAmountToString(fired.limitEur, respectPrivacy = false),
                         category,
                     )
                     // One notification per budget: the 100 % one replaces the 80 % one.

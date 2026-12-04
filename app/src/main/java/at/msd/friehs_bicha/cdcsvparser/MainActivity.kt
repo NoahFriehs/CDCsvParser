@@ -8,6 +8,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.nav.AppNavHost
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ImportDispatch
 import at.msd.friehs_bicha.cdcsvparser.util.EdgeToEdge
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 
 /**
  * Single-activity shell: every screen is a destination of the one Compose
@@ -25,6 +26,8 @@ class MainActivity : AppCompatActivity() {
         // login"), and the fast-start extra from the launcher, consumed once.
         val fresh = savedInstanceState == null
         val showLoginFirst = fresh && PreferenceHelper.getIsFirstStart(applicationContext)
+        // Before the first frame: privacy mode must never flash real amounts.
+        Privacy.set(PreferenceHelper.getPrivacyMode(applicationContext))
         if (fresh && intent.hasExtra("fastStart")) {
             intent.removeExtra("fastStart")
             // The overview shows the reload's progress like an import's.

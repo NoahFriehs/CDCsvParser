@@ -366,6 +366,7 @@ private fun FireChart(
             }
         },
         update = { chart ->
+            chart.followPrivacy()
             if (chart.getTag() != signature) {
                 chart.applyFire(series, lineColor, bandColor, backgroundColor, targetColor, labelColor)
                 chart.contentDescription = a11yDescription

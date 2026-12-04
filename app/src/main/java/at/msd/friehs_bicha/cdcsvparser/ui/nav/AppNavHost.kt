@@ -161,6 +161,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                         }
                     },
                     actions = {
+                        PrivacyToggle()
                         if (routeClass == OverviewRoute::class) {
                             IconButton(onClick = imports.pickFile) {
                                 Icon(painterResource(R.drawable.ic_upload_24), contentDescription = stringResource(R.string.upload_file))

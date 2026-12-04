@@ -49,6 +49,7 @@ internal fun SpendingHistoryChart(
             }
         },
         update = { chart ->
+            chart.followPrivacy()
             if (chart.getTag() != signature) {
                 chart.applyHistory(months, limitEur, barColor, overColor, limitColor, labelColor, gridColor)
                 chart.contentDescription = a11yDescription

@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
+import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import java.time.LocalDate
 import java.time.YearMonth
 import java.util.Locale
@@ -151,6 +152,7 @@ fun defaultFrameForSpan(spanDays: Long): TimeFrame = when {
  * dropped. [locale] picks the decimal separator.
  */
 fun compactEuro(value: Double, locale: Locale, symbol: String = "€"): String {
+    if (Privacy.hidden) return Privacy.MASK
     val magnitude = abs(value)
     // The unit is picked on the ROUNDED value: 999.6 is "1k €", not "1000 €".
     val (scaled, suffix) = when {
