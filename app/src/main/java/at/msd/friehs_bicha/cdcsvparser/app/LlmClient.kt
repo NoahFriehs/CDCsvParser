@@ -21,6 +21,11 @@ object LlmClient {
         .writeTimeout(30, TimeUnit.SECONDS)
         .readTimeout(180, TimeUnit.SECONDS)
         .callTimeout(240, TimeUnit.SECONDS)
+        // A redirect would carry the x-api-key header (OkHttp strips only
+        // Authorization) and the summary to a host the endpoint check never
+        // saw: a 3xx is a failure instead.
+        .followRedirects(false)
+        .followSslRedirects(false)
         .build()
 
     /** The endpoint from Settings, or null when none is configured. */

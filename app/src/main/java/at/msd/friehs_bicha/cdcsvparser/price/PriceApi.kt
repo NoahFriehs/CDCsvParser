@@ -47,7 +47,9 @@ object PriceApi {
         .writeTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .callTimeout(30, TimeUnit.SECONDS)
-        .addInterceptor { chain ->
+        // A network interceptor runs per hop: a redirect away from
+        // coingecko.com goes out without the key.
+        .addNetworkInterceptor { chain ->
             // Runtime user key (Settings) > build-time debug key
             // (gitignored root local.properties; release always "") >
             // keyless. Read per request so a changed key applies without a
@@ -59,7 +61,7 @@ object PriceApi {
             } else {
                 BuildConfig.CG_API_KEY // pre-init fallback (never logged)
             }
-            if (key.isNotEmpty() && request.url.host.endsWith("coingecko.com")) {
+            if (key.isNotEmpty() && (request.url.host == "coingecko.com" || request.url.host.endsWith(".coingecko.com"))) {
                 chain.proceed(
                     request.newBuilder().header("x-cg-demo-api-key", key).build()
                 )
