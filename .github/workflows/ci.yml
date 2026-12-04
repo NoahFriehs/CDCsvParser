@@ -41,11 +41,9 @@ jobs:
           # The NDK download is flaky on the runners (truncated zip ->
           # "Error on ZipFile unknown archive"). The old "A || B" fallback
           # made that fatal: it retried the SAME broken download together
-          # with a platform ID the repo no longer knows ("Failed to find
-          # package 'platforms;android-37'" - it is android-37.0 now), so
-          # the step always exited 1. Install each package separately with
-          # retries, wiping the partial state before each retry, and ask
-          # the repo which API-37 ID it actually carries.
+          # with a platform ID the repo no longer knew, so the step always
+          # exited 1. Install each package separately with retries, wiping
+          # the partial state before each retry.
           install() {
             local pkg="$1" a
             for a in 1 2 3 4; do
@@ -54,8 +52,7 @@ jobs:
               case "$pkg" in
                 "ndk;27.0.12077973") rm -rf "$ANDROID_HOME/ndk/27.0.12077973" ;;
                 "cmake;3.22.1")      rm -rf "$ANDROID_HOME/cmake/3.22.1" ;;
-                "platforms;"*)       rm -rf "$ANDROID_HOME/platforms/android-37" \
-                                     "$ANDROID_HOME/platforms/android-37.0" ;;
+                "platforms;"*)       rm -rf "$ANDROID_HOME/platforms/android-37.1" ;;
               esac
               # sdkmanager parks partial failed downloads in .temp and
               # reuses them; force a genuinely fresh download next attempt.
@@ -68,16 +65,8 @@ jobs:
 
           install "cmake;3.22.1"
           install "ndk;27.0.12077973"
-          # API 37's package ID moved (android-37 -> android-37.0);
-          # detect it instead of guessing.
-          LIST="$("$SDKM" --sdk_root="$ANDROID_HOME" --list 2>&1)"
-          case "$LIST" in
-            *"platforms;android-37.0"*) PLATFORM="platforms;android-37.0" ;;
-            *"platforms;android-37"*)   PLATFORM="platforms;android-37" ;;
-            *) echo "::error::no platforms;android-37* package in the SDK repo"
-               exit 1 ;;
-          esac
-          install "$PLATFORM"
+          # compileSdk is 37 minor 1 (Compose 1.13 requires compile API 37.1).
+          install "platforms;android-37.1"
 
       - name: Cache installed NDK/CMake/platform
         uses: actions/cache/save@v4
@@ -86,7 +75,7 @@ jobs:
             $ANDROID_HOME/ndk
             $ANDROID_HOME/cmake
             $ANDROID_HOME/platforms
-          key: android-sdk-${{ runner.os }}-ndk-27.0.12077973-cmake-3.22.1-p37
+          key: android-sdk-${{ runner.os }}-ndk-27.0.12077973-cmake-3.22.1-p37.1
 
       - name: Cache installed NDK/CMake/platform (restore)
         uses: actions/cache/restore@v4
@@ -95,7 +84,7 @@ jobs:
             $ANDROID_HOME/ndk
             $ANDROID_HOME/cmake
             $ANDROID_HOME/platforms
-          key: android-sdk-${{ runner.os }}-ndk-27.0.12077973-cmake-3.22.1-p37
+          key: android-sdk-${{ runner.os }}-ndk-27.0.12077973-cmake-3.22.1-p37.1
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
@@ -166,14 +155,14 @@ jobs:
             $ANDROID_HOME/ndk
             $ANDROID_HOME/cmake
             $ANDROID_HOME/platforms
-          key: android-sdk-${{ runner.os }}-ndk-27.0.12077973-cmake-3.22.1-p37
+          key: android-sdk-${{ runner.os }}-ndk-27.0.12077973-cmake-3.22.1-p37.1
           fail-on-cache-miss: false
 
       - name: Install missing Android SDK packages (reuses the build job's cache)
         run: |
           SDKM="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)"
           yes | "$SDKM" --sdk_root="$ANDROID_HOME" --licenses >/dev/null 2>&1 || true
-          # Same retry + detection logic as the build job: the cache hit
+          # Same retry logic as the build job: the cache hit
           # makes sdkmanager no-op, a cache miss must survive a corrupt
           # NDK download the same way.
           install() {
@@ -184,8 +173,7 @@ jobs:
               case "$pkg" in
                 "ndk;27.0.12077973") rm -rf "$ANDROID_HOME/ndk/27.0.12077973" ;;
                 "cmake;3.22.1")      rm -rf "$ANDROID_HOME/cmake/3.22.1" ;;
-                "platforms;"*)       rm -rf "$ANDROID_HOME/platforms/android-37" \
-                                     "$ANDROID_HOME/platforms/android-37.0" ;;
+                "platforms;"*)       rm -rf "$ANDROID_HOME/platforms/android-37.1" ;;
               esac
               rm -rf "$ANDROID_HOME/.temp"
               sleep 15
@@ -196,14 +184,7 @@ jobs:
 
           install "cmake;3.22.1"
           install "ndk;27.0.12077973"
-          LIST="$("$SDKM" --sdk_root="$ANDROID_HOME" --list 2>&1)"
-          case "$LIST" in
-            *"platforms;android-37.0"*) PLATFORM="platforms;android-37.0" ;;
-            *"platforms;android-37"*)   PLATFORM="platforms;android-37" ;;
-            *) echo "::error::no platforms;android-37* package in the SDK repo"
-               exit 1 ;;
-          esac
-          install "$PLATFORM"
+          install "platforms;android-37.1"
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew

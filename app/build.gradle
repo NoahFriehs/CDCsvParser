@@ -35,7 +35,12 @@ def hasReleaseSigning = releaseKsFile != '' && new File(releaseKsFile).exists()
 
 android {
     namespace 'at.msd.friehs_bicha.cdcsvparser'
-    compileSdk 37
+    // 37.1: Compose 1.13 (BOM 2026.11.01) requires compile API 37.1.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
     ndkVersion "27.0.12077973"
 
     defaultConfig {
@@ -159,7 +164,7 @@ dependencies {
 
     // Compose (Phase 3.1): BOM + UI + M3. The compiler comes from the
     // kotlin.plugin.compose plugin above (Kotlin 2.x style).
-    implementation(platform("androidx.compose:compose-bom:2026.09.00"))
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     // The ActivityResult launcher API of the settings UI (the
     // POST_NOTIFICATIONS request); the version is managed by the BOM.
     implementation("androidx.activity:activity-compose")
