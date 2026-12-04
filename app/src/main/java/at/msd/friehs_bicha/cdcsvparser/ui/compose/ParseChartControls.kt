@@ -1,0 +1,393 @@
+package at.msd.friehs_bicha.cdcsvparser.ui.compose
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
+import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
+import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
+import java.time.LocalDate
+
+/**
+ * The series row: the "All" chip + the four series; in All mode the four
+ * act as visibility toggles, tapping "All" again exits. The Σ toggle (spent
+ * as the running total) rides the same row - disabled whenever the SPENT
+ * series is not visible. Wallet mode draws ONE line (the selected wallet's
+ * valued balance): the aggregate series selection is meaningless there, so
+ * the whole row is disabled ([enabled] = false) - the selection state itself
+ * is untouched and comes back when the wallet scope is cleared. The row
+ * scrolls horizontally: six chips do not fit a phone width, and a scroll
+ * keeps each at its natural width.
+ */
+@Composable
+internal fun ChartSeriesRow(
+    isAll: Boolean,
+    allVisible: Set<ChartSeries>,
+    selectedSeries: ChartSeries,
+    spentCumulative: Boolean,
+    enabled: Boolean,
+    onAllClick: () -> Unit,
+    onSeriesClick: (ChartSeries) -> Unit,
+    onCumulativeClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .selectableGroup()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        PanelChip(
+            selected = if (enabled) isAll else false,
+            enabled = enabled,
+            onClick = onAllClick,
+            label = stringResource(R.string.series_all),
+        )
+        ChartSeries.chipOrder.forEach { series ->
+            PanelChip(
+                selected = if (enabled)
+                    if (isAll) series in allVisible else selectedSeries == series
+                else false,
+                enabled = enabled,
+                onClick = { onSeriesClick(series) },
+                label = stringResource(series.labelRes),
+            )
+        }
+        val spentVisible = if (isAll) ChartSeries.SPENT in allVisible
+            else selectedSeries == ChartSeries.SPENT
+        PanelChip(
+            selected = spentCumulative,
+            enabled = spentVisible && enabled,
+            onClick = onCumulativeClick,
+            // The glyph is language-neutral; the localised name is the
+            // accessibility label.
+            label = "Σ",
+            a11yLabel = stringResource(R.string.chart_cumulative_spent_cd),
+        )
+    }
+}
+
+/**
+ * The range row: the presets + the custom range, which shows its dates
+ * once set (tap again to change them).
+ */
+@Composable
+internal fun ChartRangeRow(
+    range: ChartRange,
+    customRange: Pair<LocalDate, LocalDate>?,
+    onPresetClick: (ChartRange) -> Unit,
+    onCustomClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .selectableGroup()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        ChartRange.entries.forEach { r ->
+            PanelChip(
+                selected = customRange == null && range == r,
+                onClick = { onPresetClick(r) },
+                label = stringResource(r.labelRes),
+            )
+        }
+        PanelChip(
+            selected = customRange != null,
+            onClick = onCustomClick,
+            label = customRange?.let {
+                stringResource(R.string.range_active, shortDate(it.first), shortDate(it.second))
+            } ?: stringResource(R.string.range_custom),
+        )
+    }
+}
+
+/**
+ * The interval chip + its menu and the "show values" button. The interval
+ * follows the visible span (defaultFrameForSpan); a menu pick overrides it
+ * until the next range pick.
+ */
+@Composable
+internal fun ChartIntervalRow(
+    timeFrame: TimeFrame,
+    showValuesButton: Boolean,
+    onFramePicked: (TimeFrame) -> Unit,
+    onShowValues: () -> Unit,
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box {
+            AssistChip(
+                onClick = { menuOpen = true },
+                label = {
+                    Text(stringResource(R.string.chart_interval, stringResource(timeFrame.labelRes)))
+                },
+                trailingIcon = {
+                    Icon(
+                        imageVector = Icons.Filled.ArrowDropDown,
+                        contentDescription = null,
+                        modifier = Modifier.size(AssistChipDefaults.IconSize),
+                    )
+                },
+                modifier = Modifier.a11yTarget(),
+            )
+            DropdownMenu(
+                expanded = menuOpen,
+                onDismissRequest = { menuOpen = false },
+            ) {
+                TimeFrame.menuOrder.forEach { frame ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(frame.labelRes)) },
+                        onClick = {
+                            menuOpen = false
+                            onFramePicked(frame)
+                        },
+                        leadingIcon = if (frame == timeFrame) {
+                            { Icon(Icons.Filled.Check, contentDescription = null) }
+                        } else {
+                            null
+                        },
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        if (showValuesButton) {
+            TextButton(
+                onClick = onShowValues,
+                modifier = Modifier.a11yTarget(),
+            ) {
+                Text(stringResource(R.string.chart_show_values))
+            }
+        }
+    }
+}
+
+/**
+ * The notes between the controls and the chart: the price-history progress
+ * ([historyLoading] = done to total, null = complete or not relevant) and,
+ * on the intraday frames, the data window. The intraday frames only ever
+ * show their data window (the range presets never restrict it further; the
+ * CUSTOM range narrows it, and the note then names the actual span). The
+ * note also names where the LEDGER data ends ([lastTxDate]); the price half
+ * is live by construction. No ledger at all -> no note, same when the
+ * narrowed window is empty (the chart's empty state explains itself).
+ */
+@Composable
+internal fun ChartNotes(
+    historyLoading: Pair<Int, Int>?,
+    intradayFrame: IntradayFrame?,
+    window: LongRange?,
+    lastTxDate: LocalDate?,
+    nowTsSec: Long,
+) {
+    if (historyLoading != null) {
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = stringResource(R.string.chart_history_loading, historyLoading.first, historyLoading.second),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    if (intradayFrame == null || window == null || lastTxDate == null) return
+    val narrowed = window.first != intradayGridStart(nowTsSec, intradayFrame) ||
+        window.last != nowTsSec
+    Spacer(Modifier.height(6.dp))
+    Text(
+        text = if (narrowed) {
+            // Window dates are the first window day and the last slot's day
+            // (the end bound is exclusive - a day boundary or now, both
+            // day-safe).
+            stringResource(
+                R.string.chart_intraday_note_window,
+                shortDate(LocalDate.ofEpochDay(window.first / 86_400L)),
+                shortDate(LocalDate.ofEpochDay((window.last - 1) / 86_400L)),
+                shortDate(lastTxDate),
+            )
+        } else {
+            pluralStringResource(
+                R.plurals.chart_intraday_note,
+                intradayFrame.windowDays,
+                intradayFrame.windowDays,
+                shortDate(lastTxDate),
+            )
+        },
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** The panel's placeholder where the chart would be (offline, no data). */
+@Composable
+internal fun ChartEmptyState(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 180.dp)
+            .padding(vertical = 48.dp),
+    )
+}
+
+/**
+ * The touched bucket as a caption row ABOVE the chart (fixed height, so
+ * the chart never jumps while it shows). [series] names the hit series in
+ * the "All" overlay; null in single mode.
+ */
+@Composable
+internal fun ChartSelectionCaption(series: ChartSeries?, point: ChartPoint?, timeFrame: TimeFrame) {
+    Box(modifier = Modifier.fillMaxWidth().heightIn(min = 20.dp)) {
+        if (point == null) return@Box
+        val prefix = series?.let { "${stringResource(it.labelRes)}  ·  " }.orEmpty()
+        Text(
+            text = prefix + "${bucketLabel(point.key, timeFrame)}  ·  " +
+                formatAmountToString(point.value, 2, DisplayCurrency.symbol),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.align(Alignment.CenterStart),
+        )
+    }
+}
+
+/** The note under a chart whose leading buckets are estimated. */
+@Composable
+internal fun ChartEstimatedNote() {
+    Spacer(Modifier.height(6.dp))
+    Text(
+        text = stringResource(R.string.chart_history_estimated_note),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/**
+ * The wallet scope row (under the panel, the M3 segment-row precedent): the
+ * aggregate chip(s) restore the aggregate view - one per part when both
+ * crypto and securities are held ([partChoice]) - the rest are the ledger's
+ * currencies (one per line of the wallet series). A securities chip shows
+ * the shortened fund name from [walletNames], the ISIN in its a11y label.
+ */
+@Composable
+internal fun ChartScopeRow(
+    partChoice: Boolean,
+    activePart: ChartPart,
+    activeScope: String?,
+    wallets: Collection<String>,
+    walletNames: Map<String, String>,
+    onPartClick: (ChartPart) -> Unit,
+    onWalletClick: (String) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .selectableGroup()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        val partChips = if (partChoice) {
+            listOf(
+                ChartPart.ALL to R.string.chart_wallet_total,
+                ChartPart.CRYPTO to R.string.wallets_part_crypto,
+                ChartPart.SECURITIES to R.string.wallets_part_securities,
+            )
+        } else {
+            listOf(ChartPart.ALL to R.string.chart_wallet_total)
+        }
+        partChips.forEach { (chipPart, label) ->
+            PanelChip(
+                selected = activeScope == null && activePart == chipPart,
+                onClick = { onPartClick(chipPart) },
+                label = stringResource(label),
+            )
+        }
+        wallets.forEach { currency ->
+            val name = walletNames[currency]
+            PanelChip(
+                selected = activeScope == currency,
+                onClick = { onWalletClick(currency) },
+                label = name?.let(Securities::shortName) ?: currency,
+                a11yLabel = name?.let { "$it, $currency" },
+            )
+        }
+    }
+}
+
+/** String resource for a series button (P/L reuses the card label). */
+internal val ChartSeries.labelRes: Int
+    get() = when (this) {
+        ChartSeries.SPENT -> R.string.series_spent
+        ChartSeries.VALUE -> R.string.series_portfolio_value
+        ChartSeries.PL -> R.string.profit_loss
+        ChartSeries.BONUS -> R.string.series_bonus
+    }
+
+/** String resource for a money-spent scope chip (mixed model). */
+internal val SpendScope.labelRes: Int
+    get() = when (this) {
+        SpendScope.WALLET -> R.string.spend_scope_wallet
+        SpendScope.CARD -> R.string.spend_scope_card
+        SpendScope.BLENDED -> R.string.spend_scope_both
+    }
+
+/** String resource for an interval (the menu item and the chip label). */
+internal val TimeFrame.labelRes: Int
+    get() = when (this) {
+        TimeFrame.WEEK -> R.string.timeframe_week
+        TimeFrame.MONTH -> R.string.timeframe_month
+        TimeFrame.QUARTER -> R.string.timeframe_quarter
+        TimeFrame.YEAR -> R.string.timeframe_year
+        TimeFrame.DAY -> R.string.timeframe_day
+        TimeFrame.HOURS_6 -> R.string.timeframe_6h
+        TimeFrame.MINUTES_15 -> R.string.timeframe_15m
+    }
+
+internal val ChartRange.labelRes: Int
+    get() = when (this) {
+        ChartRange.ALL -> R.string.range_all
+        ChartRange.THREE_MONTHS -> R.string.range_three_months
+        ChartRange.SIX_MONTHS -> R.string.range_six_months
+        ChartRange.ONE_YEAR -> R.string.range_one_year
+        ChartRange.TWO_YEARS -> R.string.range_two_years
+        ChartRange.FIVE_YEARS -> R.string.range_five_years
+    }
+
+/** Device-locale short date (range button + active-range label). */
+internal fun shortDate(date: LocalDate): String =
+    date.format(
+        java.time.format.DateTimeFormatter.ofLocalizedDate(
+            java.time.format.FormatStyle.SHORT,
+        ),
+    )

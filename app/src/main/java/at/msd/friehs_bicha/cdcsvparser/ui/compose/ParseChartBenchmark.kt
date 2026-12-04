@@ -1,0 +1,156 @@
+package at.msd.friehs_bicha.cdcsvparser.ui.compose
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
+import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
+import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
+import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * The benchmark picker under the value chart (off / BTC / ETH / MSCI World /
+ * a custom symbol) and the caption with the benchmark's change over the
+ * drawn span.
+ */
+@Composable
+internal fun BenchmarkRow(
+    selected: String,
+    line: List<Double?>?,
+    loading: Boolean,
+    onPick: (String) -> Unit,
+    onCustom: () -> Unit,
+) {
+    Spacer(Modifier.height(8.dp))
+    Text(
+        text = stringResource(R.string.benchmark_label),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Row(
+        modifier = Modifier.selectableGroup().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        PanelChip(selected = selected.isEmpty(), onClick = { onPick("") }, label = stringResource(R.string.benchmark_off))
+        ChartBenchmark.PRESETS.forEach { symbol ->
+            PanelChip(
+                selected = selected == symbol,
+                onClick = { onPick(symbol) },
+                label = if (symbol == ChartBenchmark.MSCI_WORLD) stringResource(R.string.benchmark_msci_world) else symbol,
+            )
+        }
+        val custom = selected.takeIf { it.isNotEmpty() && it !in ChartBenchmark.PRESETS }
+        PanelChip(
+            selected = custom != null,
+            onClick = onCustom,
+            label = custom ?: stringResource(R.string.benchmark_custom),
+        )
+    }
+    if (selected.isEmpty()) return
+    val change = line?.let { ChartBenchmark.change(it) }
+    val name = if (selected == ChartBenchmark.MSCI_WORLD) stringResource(R.string.benchmark_msci_world) else selected
+    Text(
+        text = when {
+            loading -> stringResource(R.string.benchmark_loading, name)
+            change == null -> stringResource(R.string.benchmark_no_prices, name)
+            else -> stringResource(
+                R.string.benchmark_caption,
+                name,
+                formatAmountToString(change * 100.0, 1, "%", true),
+            )
+        },
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+internal fun BenchmarkDialog(initial: String, onDismiss: () -> Unit, onApply: (String) -> Unit) {
+    var text by remember { mutableStateOf(initial) }
+    var invalid by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.benchmark_custom_title)) },
+        text = {
+            Column {
+                TextField(
+                    value = text,
+                    onValueChange = { text = it; invalid = false },
+                    label = { Text(stringResource(R.string.benchmark_custom_field)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (invalid) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(R.string.benchmark_custom_invalid),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val symbol = ChartBenchmark.normalize(text)
+                if (symbol == null) invalid = true else onApply(symbol)
+            }) { Text(stringResource(R.string.assets_save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.assets_cancel)) }
+        },
+    )
+}
+
+/**
+ * The benchmark's daily EUR closes: from the shared history pass when it
+ * has them; a crypto symbol joins that pass (the closes then arrive with the
+ * next [history] update - null until then); a Yahoo ticker comes from the
+ * stock store. null = nothing (yet).
+ */
+internal suspend fun benchmarkPrices(
+    symbol: String,
+    history: Map<String, PriceHistoryProvider.DailyPrices>,
+    days: Int,
+): List<Pair<Long, Double>>? {
+    history[symbol]?.points?.takeIf { it.isNotEmpty() }?.let { points ->
+        // A pass that fetched a shorter range (another screen's request)
+        // is extended; what it has shows until the longer one lands.
+        val wantedFrom = PriceHistoryProvider.todayUtcDay() - days + 1
+        if (points.first().first > wantedFrom + 3 && !ChartBenchmark.looksLikeStock(symbol)) {
+            PriceHistoryPass.ensureAlso(symbol, days)
+        }
+        return points
+    }
+    if (!ChartBenchmark.looksLikeStock(symbol) && CoreService.staticBaselinePrice(symbol) > 0.0) {
+        PriceHistoryPass.ensureAlso(symbol, days)
+        return null
+    }
+    return withContext(Dispatchers.IO) {
+        runCatching { StockPriceStore.refreshSync(listOf(symbol)) }
+        StockPriceStore.history()[symbol]?.takeIf { it.isNotEmpty() }
+    }
+}

@@ -1,33 +1,10 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
@@ -36,28 +13,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
-import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.price.IntradayHistory
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
-import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
-import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
-import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
 import java.time.LocalDate
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
  * The chart panel (point-in-time historical pricing): series picker +
@@ -69,7 +37,6 @@ import kotlinx.coroutines.withContext
  * live prices for today's bucket. Selection state is local UI state;
  * switching is network-free.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ChartPanel(
     dailySeries: List<String>,
@@ -275,60 +242,23 @@ internal fun ChartPanel(
             windowEnd = win.last,
         )
     }
-    // ALL FOUR series of the current frame as (points, estimated prefix)
-    // (single mode just picks its own entry; "All" aligns and
-    // overlays the visible ones). The spent flow comes from the daily
-    // core rows on the daily frames (bucketed + ranged) and from the
-    // windowed sub-daily rows on the intraday frames.
+    // ALL FOUR series of the current frame (see [aggregateFrameSeries]).
     val frameSeriesEur: Map<ChartSeries, Pair<List<ChartPoint>, Int>> = remember(
         aggregateSpent, historical, intradayStock, subDaily, timeFrame, rangeStart, rangeEnd,
         spentCumulative,
     ) {
-        val m = LinkedHashMap<ChartSeries, Pair<List<ChartPoint>, Int>>()
-        val frame = intradayFrame
-        if (frame != null) {
-            val win = window ?: return@remember m // narrowed window empty
-            val sub = subDaily ?: return@remember m // core rows not in yet
-            // sub.first is the FULL-LEDGER flow (see the fetch above): Σ
-            // ON re-shapes it into the running total on the window grid
-            // (the pre-window slots carry in); Σ OFF windows it to the
-            // visible span so the flow line keeps showing only the window.
-            m[ChartSeries.SPENT] = if (spentCumulative) {
-                intradaySpentCumulative(
-                    parseSubDailySpent(sub.first), nowTsSec, frame, win.first, win.last,
-                ) to 0
-            } else {
-                windowedSpentFlow(
-                    parseSubDailySpent(sub.first), win.first, win.last, frame.windowSeconds.toLong(),
-                ) to 0
-            }
-            val rs = intradayStock
-            if (rs != null) {
-                m[ChartSeries.VALUE] = rs.value to rs.estimatedCount
-                m[ChartSeries.PL] = rs.pl to rs.estimatedCount
-                m[ChartSeries.BONUS] = rs.bonus to rs.estimatedCount
-            }
-        } else {
-            val est = historical.estimatedCount
-            // Σ ON: prefix sum over the FULL-HISTORY buckets first, limit
-            // afterwards - the first visible bucket carries all pre-window
-            // spend (inception reference).
-            m[ChartSeries.SPENT] = limitRange(
-                if (spentCumulative) {
-                    cumulative(bucketize(aggregateSpent, timeFrame, isFlow = true))
-                } else {
-                    bucketize(aggregateSpent, timeFrame, isFlow = true)
-                },
-                0,
-                timeFrame,
-                rangeStart,
-                rangeEnd,
-            )
-            m[ChartSeries.VALUE] = limitRange(historical.value, est, timeFrame, rangeStart, rangeEnd)
-            m[ChartSeries.PL] = limitRange(historical.pl, est, timeFrame, rangeStart, rangeEnd)
-            m[ChartSeries.BONUS] = limitRange(historical.bonus, est, timeFrame, rangeStart, rangeEnd)
-        }
-        m
+        aggregateFrameSeries(
+            timeFrame = timeFrame,
+            aggregateSpent = aggregateSpent,
+            historical = historical,
+            intradayStock = intradayStock,
+            subSpentRows = subDaily?.first,
+            window = window,
+            nowTsSec = nowTsSec,
+            rangeStart = rangeStart,
+            rangeEnd = rangeEnd,
+            spentCumulative = spentCumulative,
+        )
     }
     // Every series in the display currency, each bucket at its own day's rate.
     val display by DisplayCurrency.state.collectAsState()
@@ -348,38 +278,26 @@ internal fun ChartPanel(
     }
     // The selected wallet's ONE valued-balance line (null = no scope, or
     // the intraday frame's rows not loaded yet).
-    // Same range semantics as the aggregate: the daily frames go through
-    // the shared [limitRange], the intraday frame already carries the
-    // narrowed window in its rows.
     val walletLineEur: Pair<List<ChartPoint>, Int>? = remember(
         walletData, priceSeriesMap, subDaily, history, intraday, currentPrices,
         nowTsSec, window, timeFrame, rangeStart, rangeEnd, activeScope,
     ) {
         val scope = activeScope ?: return@remember null
-        if (intradayFrame != null) {
-            val sub = subDaily ?: return@remember null
-            val win = window ?: return@remember null // narrowed window empty
-            walletIntradayValueSeries(
-                subWalletRows = sub.second,
-                intraday = intraday.mapValues { it.value.points },
-                daily = history.mapValues { it.value.points },
-                cur = scope,
-                livePrices = currentPrices,
-                nowTsSec = nowTsSec,
-                frame = intradayFrame,
-                windowStart = win.first,
-                windowEnd = win.last,
-            )?.let { it.value to it.estimatedCount }
-        } else {
-            walletValueSeries(
-                walletSeries = walletData,
-                prices = priceSeriesMap,
-                cur = scope,
-                frame = timeFrame,
-                today = today,
-                currentPrices = currentPrices,
-            )?.let { limitRange(it.value, it.estimatedCount, timeFrame, rangeStart, rangeEnd) }
-        }
+        walletFrameLine(
+            scope = scope,
+            timeFrame = timeFrame,
+            walletData = walletData,
+            prices = priceSeriesMap,
+            subWalletRows = subDaily?.second,
+            intraday = intraday.mapValues { it.value.points },
+            daily = history.mapValues { it.value.points },
+            currentPrices = currentPrices,
+            nowTsSec = nowTsSec,
+            window = window,
+            today = today,
+            rangeStart = rangeStart,
+            rangeEnd = rangeEnd,
+        )
     }
     val walletLine = remember(walletLineEur, display) {
         walletLineEur?.let { it.first.inDisplayCurrency() to it.second }
@@ -420,7 +338,7 @@ internal fun ChartPanel(
     // data source as the chart render below. Function-level so the dialog
     // (outside the panel column) sees it.
     val a11ySeries: List<ChartValueSeries> = when {
-        inWalletMode -> listOf(ChartValueSeries(activeScope ?: "", points))
+        inWalletMode -> listOf(ChartValueSeries(activeScope, points))
         useOverlay -> {
             val grid = overlay?.first.orEmpty()
             val visible = overlay?.second.orEmpty().filter { it.values.isNotEmpty() }
@@ -474,365 +392,147 @@ internal fun ChartPanel(
     )
 
 
+    fun clearSelection() {
+        selectedPoint = null
+        overlaySelection = null
+    }
+
     Column {
         Text(
             text = stringResource(R.string.overview_charts),
             style = MaterialTheme.typography.titleMedium,
         )
         Spacer(Modifier.height(8.dp))
-        // The series row scrolls horizontally: six chips do not fit a
-        // phone width, and a scroll keeps each at its natural width.
-        Row(
-            modifier = Modifier
-                .selectableGroup()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            // The "All" chip + the four series; in All mode
-            // the four act as visibility toggles (the last visible one
-            // can not be turned off), tapping "All" again exits. The Σ
-            // toggle (spent as the running total) rides the same row -
-            // disabled whenever the SPENT series is not visible.
-            // Wallet mode draws ONE line (the selected wallet's valued
-            // balance): the aggregate series selection is meaningless there,
-            // so the whole row is disabled - the selection state itself is
-            // untouched and comes back when the wallet scope is cleared.
-            val seriesRowEnabled = !inWalletMode
-            PanelChip(
-                selected = if (seriesRowEnabled) isAll else false,
-                enabled = seriesRowEnabled,
-                onClick = {
-                    isAll = !isAll
-                    allVisible = ChartSeries.entries.toHashSet()
-                    selectedPoint = null
-                    overlaySelection = null
-                },
-                label = stringResource(R.string.series_all),
-            )
-            ChartSeries.chipOrder.forEach { series ->
-                PanelChip(
-                    selected = if (seriesRowEnabled)
-                        if (isAll) series in allVisible else selectedSeries == series
-                    else false,
-                    enabled = seriesRowEnabled,
-                    onClick = {
-                        if (isAll) {
-                            if (series in allVisible) {
-                                if (allVisible.size > 1) allVisible = allVisible - series
-                            } else {
-                                allVisible = allVisible + series
-                            }
-                        } else {
-                            selectedSeries = series
-                        }
-                        selectedPoint = null
-                        overlaySelection = null
-                    },
-                    label = stringResource(series.labelRes),
-                )
-            }
-            val spentVisible = if (isAll) ChartSeries.SPENT in allVisible
-                else selectedSeries == ChartSeries.SPENT
-            PanelChip(
-                selected = spentCumulative,
-                enabled = spentVisible && seriesRowEnabled,
-                onClick = {
-                    spentCumulative = !spentCumulative
-                    selectedPoint = null
-                    overlaySelection = null
-                },
-                // The glyph is language-neutral; the localised name is the
-                // accessibility label.
-                label = "Σ",
-                a11yLabel = stringResource(R.string.chart_cumulative_spent_cd),
-            )
-        }
-        // The range row: the presets + the custom range, which shows its
-        // dates once set (tap again to change them).
-        Row(
-            modifier = Modifier
-                .selectableGroup()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            ChartRange.entries.forEach { r ->
-                PanelChip(
-                    selected = customRange == null && range == r,
-                    onClick = {
-                        range = r
-                        customRange = null
-                        frameOverride = null
-                        selectedPoint = null
-                        overlaySelection = null
-                    },
-                    label = stringResource(r.labelRes),
-                )
-            }
-            PanelChip(
-                selected = customRange != null,
-                onClick = { showRangeDialog = true },
-                label = customRange?.let {
-                    stringResource(R.string.range_active, shortDate(it.first), shortDate(it.second))
-                } ?: stringResource(R.string.range_custom),
-            )
-        }
-        // The interval follows the visible span (defaultFrameForSpan); the
-        // menu overrides it until the next range pick.
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box {
-                AssistChip(
-                    onClick = { frameMenuOpen = true },
-                    label = {
-                        Text(stringResource(R.string.chart_interval, stringResource(timeFrame.labelRes)))
-                    },
-                    trailingIcon = {
-                        Icon(
-                            imageVector = Icons.Filled.ArrowDropDown,
-                            contentDescription = null,
-                            modifier = Modifier.size(AssistChipDefaults.IconSize),
-                        )
-                    },
-                    modifier = Modifier.a11yTarget(),
-                )
-                DropdownMenu(
-                    expanded = frameMenuOpen,
-                    onDismissRequest = { frameMenuOpen = false },
-                ) {
-                    TimeFrame.menuOrder.forEach { frame ->
-                        DropdownMenuItem(
-                            text = { Text(stringResource(frame.labelRes)) },
-                            onClick = {
-                                frameOverride = frame
-                                frameMenuOpen = false
-                                selectedPoint = null
-                                overlaySelection = null
-                            },
-                            leadingIcon = if (frame == timeFrame) {
-                                { Icon(Icons.Filled.Check, contentDescription = null) }
-                            } else {
-                                null
-                            },
-                        )
+        ChartSeriesRow(
+            isAll = isAll,
+            allVisible = allVisible,
+            selectedSeries = selectedSeries,
+            spentCumulative = spentCumulative,
+            enabled = !inWalletMode,
+            onAllClick = {
+                isAll = !isAll
+                allVisible = ChartSeries.entries.toHashSet()
+                clearSelection()
+            },
+            onSeriesClick = { series ->
+                // In All mode the last visible series can not be turned off.
+                if (isAll) {
+                    if (series in allVisible) {
+                        if (allVisible.size > 1) allVisible = allVisible - series
+                    } else {
+                        allVisible = allVisible + series
                     }
+                } else {
+                    selectedSeries = series
                 }
-            }
-            Spacer(Modifier.weight(1f))
-            if (hasChartData) {
-                TextButton(
-                    onClick = { showValuesDialog = true },
-                    modifier = Modifier.a11yTarget(),
-                ) {
-                    Text(stringResource(R.string.chart_show_values))
-                }
-            }
-        }
-        if (historyIncomplete) {
-            val done = historyProgress!!.first
-            val total = historyProgress!!.second
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = stringResource(R.string.chart_history_loading, done, total),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        // The intraday frames only ever show their data window (the range
-        // presets never restrict it further; the CUSTOM range narrows it,
-        // and the note then names the actual span). The note also names
-        // where the LEDGER data ends (last tx); the price half is live by
-        // construction. No ledger at all -> no note, same when the
-        // narrowed window is empty (the empty chart state below explains
-        // itself).
-        intradayFrame?.let { frame ->
-            val win = window
-            if (win != null) {
-                lastTxDate?.let { date ->
-                    val narrowed = win.first != intradayGridStart(nowTsSec, frame) ||
-                        win.last != nowTsSec
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = if (narrowed) {
-                            // Window dates are the first window day and the
-                            // last slot's day (the end bound is exclusive -
-                            // a day boundary or now, both day-safe).
-                            stringResource(
-                                R.string.chart_intraday_note_window,
-                                shortDate(LocalDate.ofEpochDay(win.first / 86_400L)),
-                                shortDate(LocalDate.ofEpochDay((win.last - 1) / 86_400L)),
-                                shortDate(date),
-                            )
-                        } else {
-                            pluralStringResource(
-                                R.plurals.chart_intraday_note,
-                                frame.windowDays,
-                                frame.windowDays,
-                                shortDate(date),
-                            )
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
+                clearSelection()
+            },
+            onCumulativeClick = {
+                spentCumulative = !spentCumulative
+                clearSelection()
+            },
+        )
+        ChartRangeRow(
+            range = range,
+            customRange = customRange,
+            onPresetClick = { r ->
+                range = r
+                customRange = null
+                frameOverride = null
+                clearSelection()
+            },
+            onCustomClick = { showRangeDialog = true },
+        )
+        ChartIntervalRow(
+            timeFrame = timeFrame,
+            showValuesButton = hasChartData,
+            onFramePicked = { frame ->
+                frameOverride = frame
+                clearSelection()
+            },
+            onShowValues = { showValuesDialog = true },
+        )
+        ChartNotes(
+            historyLoading = if (historyIncomplete) historyProgress else null,
+            intradayFrame = intradayFrame,
+            window = window,
+            lastTxDate = lastTxDate,
+            nowTsSec = nowTsSec,
+        )
         Spacer(Modifier.height(12.dp))
         when {
             // Offline, and no price history to value the stock series from:
             // nothing to show (a cached history is still drawable offline).
-            noInternet && visibleStock && history.isEmpty() -> Text(
-                text = stringResource(R.string.no_internet_connection),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 180.dp)
-                    .padding(vertical = 48.dp),
-            )
+            noInternet && visibleStock && history.isEmpty() ->
+                ChartEmptyState(stringResource(R.string.no_internet_connection))
 
-            (if (useOverlay) overlay?.first.isNullOrEmpty() else points.isEmpty()) -> Text(
-                text = stringResource(R.string.chart_no_data),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 180.dp)
-                    .padding(vertical = 48.dp),
-            )
+            (if (useOverlay) overlay?.first.isNullOrEmpty() else points.isEmpty()) ->
+                ChartEmptyState(stringResource(R.string.chart_no_data))
 
-            else -> {
+            useOverlay -> {
                 val (overlayGrid, overlayAligned) =
                     overlay ?: (emptyList<String>() to emptyList<AlignedSeries>())
-                // The tooltip is a caption row ABOVE the chart
-                // (fixed height, so the chart never jumps while it shows).
-                Box(modifier = Modifier.fillMaxWidth().heightIn(min = 20.dp)) {
-                    if (useOverlay) {
-                        // The overlay says WHICH series was hit.
-                        overlaySelection?.let { (series, point) ->
-                            Text(
-                                text = "${stringResource(series.labelRes)}  ·  " +
-                                    "${bucketLabel(point.key, timeFrame)}  ·  " +
-                                    formatAmountToString(point.value, 2, DisplayCurrency.symbol),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.align(Alignment.CenterStart),
-                            )
-                        }
-                    } else {
-                        selectedPoint?.let { point ->
-                            Text(
-                                text = "${bucketLabel(point.key, timeFrame)}  ·  ${formatAmountToString(point.value, 2, DisplayCurrency.symbol)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.align(Alignment.CenterStart),
-                            )
-                        }
-                    }
-                }
-                if (useOverlay) {
-                    ChartMultiLine(
-                        grid = overlayGrid,
-                        series = overlayAligned,
-                        colors = overlayAligned.map { seriesColors.getValue(it.series) },
-                        timeFrame = timeFrame,
-                        labelColor = labelColor,
-                        gridColor = gridColor,
-                        a11yDescription = chartSummary,
-                        onPointSelected = { overlaySelection = it },
+                // The overlay caption says WHICH series was hit.
+                ChartSelectionCaption(overlaySelection?.first, overlaySelection?.second, timeFrame)
+                ChartMultiLine(
+                    grid = overlayGrid,
+                    series = overlayAligned,
+                    colors = overlayAligned.map { seriesColors.getValue(it.series) },
+                    timeFrame = timeFrame,
+                    labelColor = labelColor,
+                    gridColor = gridColor,
+                    a11yDescription = chartSummary,
+                    onPointSelected = { overlaySelection = it },
+                )
+                if (overlayAligned.any { it.estimated > 0 }) ChartEstimatedNote()
+            }
+
+            else -> {
+                ChartSelectionCaption(null, selectedPoint, timeFrame)
+                ChartLine(
+                    points = points,
+                    timeFrame = timeFrame,
+                    estimatedCount = estimatedCount,
+                    lineColor = lineColor,
+                    labelColor = labelColor,
+                    gridColor = gridColor,
+                    a11yDescription = chartSummary,
+                    onPointSelected = { selectedPoint = it },
+                    benchmark = benchmarkLine,
+                    benchmarkColor = benchmarkColor,
+                )
+                if (benchmarkAllowed) {
+                    BenchmarkRow(
+                        selected = benchmark,
+                        line = benchmarkLine,
+                        loading = benchmark.isNotEmpty() && benchmarkDaily == null,
+                        onPick = ::pickBenchmark,
+                        onCustom = { showBenchmarkDialog = true },
                     )
-                    if (overlayAligned.any { it.estimated > 0 }) {
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = stringResource(R.string.chart_history_estimated_note),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                } else {
-                    ChartLine(
-                        points = points,
-                        timeFrame = timeFrame,
-                        estimatedCount = estimatedCount,
-                        lineColor = lineColor,
-                        labelColor = labelColor,
-                        gridColor = gridColor,
-                        a11yDescription = chartSummary,
-                        onPointSelected = { selectedPoint = it },
-                        benchmark = benchmarkLine,
-                        benchmarkColor = benchmarkColor,
-                    )
-                    if (benchmarkAllowed) {
-                        BenchmarkRow(
-                            selected = benchmark,
-                            line = benchmarkLine,
-                            loading = benchmark.isNotEmpty() && benchmarkDaily == null,
-                            onPick = ::pickBenchmark,
-                            onCustom = { showBenchmarkDialog = true },
-                        )
-                    }
-                    if (estimatedCount > 0) {
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = stringResource(R.string.chart_history_estimated_note),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
                 }
+                if (estimatedCount > 0) ChartEstimatedNote()
             }
         }
-
-        // The wallet scope row (under the panel, the M3 segment-row
-        // precedent): the first chip restores the aggregate view, the rest
-        // are the ledger's currencies (one per line of the wallet series).
         // Hidden when the ledger has no wallets at all (nothing to pick).
         if (walletData.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
-            Row(
-                modifier = Modifier
-                    .selectableGroup()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                // The aggregate: one chip, or one per part when both are held.
-                val partChips = if (partChoice) {
-                    listOf(
-                        ChartPart.ALL to R.string.chart_wallet_total,
-                        ChartPart.CRYPTO to R.string.wallets_part_crypto,
-                        ChartPart.SECURITIES to R.string.wallets_part_securities,
-                    )
-                } else {
-                    listOf(ChartPart.ALL to R.string.chart_wallet_total)
-                }
-                partChips.forEach { (chipPart, label) ->
-                    PanelChip(
-                        selected = activeScope == null && activePart == chipPart,
-                        onClick = {
-                            onWalletScopeChanged(null)
-                            part = chipPart
-                            PreferenceHelper.setChartPart(appContext, chipPart.name)
-                            selectedPoint = null
-                            overlaySelection = null
-                        },
-                        label = stringResource(label),
-                    )
-                }
-                walletData.keys.forEach { currency ->
-                    val name = walletNames[currency]
-                    PanelChip(
-                        selected = activeScope == currency,
-                        onClick = {
-                            onWalletScopeChanged(currency)
-                            selectedPoint = null
-                            overlaySelection = null
-                        },
-                        label = name?.let(Securities::shortName) ?: currency,
-                        a11yLabel = name?.let { "$it, $currency" },
-                    )
-                }
-            }
+            ChartScopeRow(
+                partChoice = partChoice,
+                activePart = activePart,
+                activeScope = activeScope,
+                wallets = walletData.keys,
+                walletNames = walletNames,
+                onPartClick = { chipPart ->
+                    onWalletScopeChanged(null)
+                    part = chipPart
+                    PreferenceHelper.setChartPart(appContext, chipPart.name)
+                    clearSelection()
+                },
+                onWalletClick = { currency ->
+                    onWalletScopeChanged(currency)
+                    clearSelection()
+                },
+            )
         }
     }
 
@@ -868,176 +568,5 @@ internal fun ChartPanel(
             timeFrame = timeFrame,
             onDismiss = { showValuesDialog = false },
         )
-    }
-}
-
-/** String resource for a series button (P/L reuses the card label). */
-internal val ChartSeries.labelRes: Int
-    get() = when (this) {
-        ChartSeries.SPENT -> R.string.series_spent
-        ChartSeries.VALUE -> R.string.series_portfolio_value
-        ChartSeries.PL -> R.string.profit_loss
-        ChartSeries.BONUS -> R.string.series_bonus
-    }
-
-/** String resource for a money-spent scope chip (mixed model). */
-internal val SpendScope.labelRes: Int
-    get() = when (this) {
-        SpendScope.WALLET -> R.string.spend_scope_wallet
-        SpendScope.CARD -> R.string.spend_scope_card
-        SpendScope.BLENDED -> R.string.spend_scope_both
-    }
-
-/** String resource for an interval (the menu item and the chip label). */
-internal val TimeFrame.labelRes: Int
-    get() = when (this) {
-        TimeFrame.WEEK -> R.string.timeframe_week
-        TimeFrame.MONTH -> R.string.timeframe_month
-        TimeFrame.QUARTER -> R.string.timeframe_quarter
-        TimeFrame.YEAR -> R.string.timeframe_year
-        TimeFrame.DAY -> R.string.timeframe_day
-        TimeFrame.HOURS_6 -> R.string.timeframe_6h
-        TimeFrame.MINUTES_15 -> R.string.timeframe_15m
-    }
-
-internal val ChartRange.labelRes: Int
-    get() = when (this) {
-        ChartRange.ALL -> R.string.range_all
-        ChartRange.THREE_MONTHS -> R.string.range_three_months
-        ChartRange.SIX_MONTHS -> R.string.range_six_months
-        ChartRange.ONE_YEAR -> R.string.range_one_year
-        ChartRange.TWO_YEARS -> R.string.range_two_years
-        ChartRange.FIVE_YEARS -> R.string.range_five_years
-    }
-
-/** Device-locale short date (range button + active-range label). */
-internal fun shortDate(date: LocalDate): String =
-    date.format(
-        java.time.format.DateTimeFormatter.ofLocalizedDate(
-            java.time.format.FormatStyle.SHORT,
-        ),
-    )
-
-/**
- * The benchmark picker under the value chart (off / BTC / ETH / MSCI World /
- * a custom symbol) and the caption with the benchmark's change over the
- * drawn span.
- */
-@Composable
-private fun BenchmarkRow(
-    selected: String,
-    line: List<Double?>?,
-    loading: Boolean,
-    onPick: (String) -> Unit,
-    onCustom: () -> Unit,
-) {
-    Spacer(Modifier.height(8.dp))
-    Text(
-        text = stringResource(R.string.benchmark_label),
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Row(
-        modifier = Modifier.selectableGroup().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        PanelChip(selected = selected.isEmpty(), onClick = { onPick("") }, label = stringResource(R.string.benchmark_off))
-        ChartBenchmark.PRESETS.forEach { symbol ->
-            PanelChip(
-                selected = selected == symbol,
-                onClick = { onPick(symbol) },
-                label = if (symbol == ChartBenchmark.MSCI_WORLD) stringResource(R.string.benchmark_msci_world) else symbol,
-            )
-        }
-        val custom = selected.takeIf { it.isNotEmpty() && it !in ChartBenchmark.PRESETS }
-        PanelChip(
-            selected = custom != null,
-            onClick = onCustom,
-            label = custom ?: stringResource(R.string.benchmark_custom),
-        )
-    }
-    if (selected.isEmpty()) return
-    val change = line?.let { ChartBenchmark.change(it) }
-    val name = if (selected == ChartBenchmark.MSCI_WORLD) stringResource(R.string.benchmark_msci_world) else selected
-    Text(
-        text = when {
-            loading -> stringResource(R.string.benchmark_loading, name)
-            change == null -> stringResource(R.string.benchmark_no_prices, name)
-            else -> stringResource(
-                R.string.benchmark_caption,
-                name,
-                formatAmountToString(change * 100.0, 1, "%", true),
-            )
-        },
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
-
-@Composable
-private fun BenchmarkDialog(initial: String, onDismiss: () -> Unit, onApply: (String) -> Unit) {
-    var text by remember { mutableStateOf(initial) }
-    var invalid by remember { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.benchmark_custom_title)) },
-        text = {
-            Column {
-                TextField(
-                    value = text,
-                    onValueChange = { text = it; invalid = false },
-                    label = { Text(stringResource(R.string.benchmark_custom_field)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                if (invalid) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        stringResource(R.string.benchmark_custom_invalid),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val symbol = ChartBenchmark.normalize(text)
-                if (symbol == null) invalid = true else onApply(symbol)
-            }) { Text(stringResource(R.string.assets_save)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.assets_cancel)) }
-        },
-    )
-}
-
-/**
- * The benchmark's daily EUR closes: from the shared history pass when it
- * has them; a crypto symbol joins that pass (the closes then arrive with the
- * next [history] update - null until then); a Yahoo ticker comes from the
- * stock store. null = nothing (yet).
- */
-internal suspend fun benchmarkPrices(
-    symbol: String,
-    history: Map<String, PriceHistoryProvider.DailyPrices>,
-    days: Int,
-): List<Pair<Long, Double>>? {
-    history[symbol]?.points?.takeIf { it.isNotEmpty() }?.let { points ->
-        // A pass that fetched a shorter range (another screen's request)
-        // is extended; what it has shows until the longer one lands.
-        val wantedFrom = PriceHistoryProvider.todayUtcDay() - days + 1
-        if (points.first().first > wantedFrom + 3 && !ChartBenchmark.looksLikeStock(symbol)) {
-            PriceHistoryPass.ensureAlso(symbol, days)
-        }
-        return points
-    }
-    if (!ChartBenchmark.looksLikeStock(symbol) && CoreService.staticBaselinePrice(symbol) > 0.0) {
-        PriceHistoryPass.ensureAlso(symbol, days)
-        return null
-    }
-    return withContext(Dispatchers.IO) {
-        runCatching { StockPriceStore.refreshSync(listOf(symbol)) }
-        StockPriceStore.history()[symbol]?.takeIf { it.isNotEmpty() }
     }
 }
