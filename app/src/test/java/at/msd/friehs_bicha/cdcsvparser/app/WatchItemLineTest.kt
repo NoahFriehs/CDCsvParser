@@ -1,7 +1,9 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
@@ -17,6 +19,15 @@ class WatchItemLineTest {
         assertNull(WatchItemLine.parse("W;w1;btc;2026-01-15"))
         assertNull(WatchItemLine.parse("W;w1;BTC;2026-02-30"))
         assertNull(WatchItemLine.parse("S;w1;BTC;2026-01-15"))
+    }
+
+    @Test
+    fun symbolVocabulary() {
+        assertTrue(WatchItemLine.isValidSymbol("^GSPC"))
+        assertTrue(WatchItemLine.isValidSymbol("EURUSD=X"))
+        assertFalse(WatchItemLine.isValidSymbol(""))
+        assertFalse(WatchItemLine.isValidSymbol("vwce.de"))
+        assertFalse(WatchItemLine.isValidSymbol("ABCDEFGHIJKLMNOPQ"))
     }
 
     @Test

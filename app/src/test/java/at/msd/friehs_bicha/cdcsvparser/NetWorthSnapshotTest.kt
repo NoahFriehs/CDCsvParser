@@ -15,7 +15,7 @@ class NetWorthSnapshotTest {
 
     @Test
     fun parseFullLine() {
-        val s = NetWorthSnapshot.parse("NW;1234.56;355000;104092.9792;252141.5808;0;0")
+        val s = NetWorthSnapshot.parse("NW;1234.56;355000;104092.9792;252141.5808")
         assertNotNull(s)
         assertEquals(1234.56, s!!.trackedAssetsEur, 0.0)
         assertEquals(355000.0, s.nonFinancialEur, 0.0)
@@ -25,14 +25,14 @@ class NetWorthSnapshotTest {
 
     @Test
     fun parseZeroLine() {
-        val s = NetWorthSnapshot.parse("NW;0;0;0;0;0;0")
+        val s = NetWorthSnapshot.parse("NW;0;0;0;0")
         assertNotNull(s)
         assertEquals(0.0, s!!.netWorthEur, 0.0)
     }
 
     @Test
     fun parseNegativeNetStaysSigned() {
-        val s = NetWorthSnapshot.parse("NW;0;500;2500;-2000;0;0")
+        val s = NetWorthSnapshot.parse("NW;0;500;2500;-2000")
         assertNotNull(s)
         assertEquals(-2000.0, s!!.netWorthEur, 0.0)
     }
@@ -47,27 +47,16 @@ class NetWorthSnapshotTest {
     fun rejectWrongFieldCount() {
         assertNull(NetWorthSnapshot.parse("NW;1;2;3"))
         assertNull(NetWorthSnapshot.parse("NW;1;2;3;4;5"))
-        // The pre-stocks 5-field shape is a contract drift now.
-        assertNull(NetWorthSnapshot.parse("NW;1;2;3;4"))
-    }
-
-    @Test
-    fun parseStocksFields() {
-        val s = NetWorthSnapshot.parse("NW;100;5000;2500;2900;300;1")
-        assertNotNull(s)
-        assertEquals(300.0, s!!.stocksEur, 0.0)
-        assertEquals(1, s.unpricedStocks)
-        assertEquals(2900.0, s.netWorthEur, 0.0)
-        assertNull(NetWorthSnapshot.parse("NW;1;2;3;4;-1;0"))
-        assertNull(NetWorthSnapshot.parse("NW;1;2;3;4;5;-1"))
-        assertNull(NetWorthSnapshot.parse("NW;1;2;3;4;5;1.5"))
+        // The retired stock fields (total + unpriced count) are a contract drift now.
+        assertNull(NetWorthSnapshot.parse("NW;100;5000;2500;2900;300;1"))
+        assertNotNull(NetWorthSnapshot.parse("NW;1;2;3;4"))
     }
 
     @Test
     fun rejectBrokenNumbers() {
-        assertNull(NetWorthSnapshot.parse("NW;1;2;3;abc;0;0"))
-        assertNull(NetWorthSnapshot.parse("NW;1;2;3;nan;0;0"))
-        assertNull(NetWorthSnapshot.parse("NW;1;2;3;;0;0"))
+        assertNull(NetWorthSnapshot.parse("NW;1;2;3;abc"))
+        assertNull(NetWorthSnapshot.parse("NW;1;2;3;nan"))
+        assertNull(NetWorthSnapshot.parse("NW;1;2;3;"))
     }
 
     @Test
@@ -75,12 +64,12 @@ class NetWorthSnapshotTest {
         // The asset sum and the liability sum are sums of non-negative
         // values; the tracked value (a negative EUR buffer or wallet) and
         // the net are signed.
-        assertNull(NetWorthSnapshot.parse("NW;1;-2;3;0;0;0"))
-        assertNull(NetWorthSnapshot.parse("NW;1;2;-3;0;0;0"))
-        val s = NetWorthSnapshot.parse("NW;1;2;3;-99;0;0")
+        assertNull(NetWorthSnapshot.parse("NW;1;-2;3;0"))
+        assertNull(NetWorthSnapshot.parse("NW;1;2;-3;0"))
+        val s = NetWorthSnapshot.parse("NW;1;2;3;-99")
         assertNotNull(s)
         assertEquals(-99.0, s!!.netWorthEur, 0.0)
-        val t = NetWorthSnapshot.parse("NW;-44.05;0;2500;-2544.05;0;0")
+        val t = NetWorthSnapshot.parse("NW;-44.05;0;2500;-2544.05")
         assertNotNull(t)
         assertEquals(-44.05, t!!.trackedAssetsEur, 1e-9)
     }

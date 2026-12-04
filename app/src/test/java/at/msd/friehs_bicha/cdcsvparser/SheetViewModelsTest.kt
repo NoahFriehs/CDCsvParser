@@ -43,7 +43,7 @@ class SheetViewModelsTest {
     fun netWorthReadsTheSnapshotAndJoinsGoalsWithTheirProgress() = runTest(dispatcher) {
         val sheet = FakeSheet(
             snapshot = listOf(
-                "NW;1234.56;355000;104092.9792;252141.5808;0;0",
+                "NW;1234.56;355000;104092.9792;252141.5808",
                 "GP;u1;1234.56;1000;1.23456;reached",
             ),
             lines = mapOf(
@@ -56,7 +56,6 @@ class SheetViewModelsTest {
         assertEquals(1, vm.goalRows.size)
         assertEquals("Bike", vm.goalRows.single().label)
         assertTrue(vm.goalRows.single().reached)
-        assertTrue(vm.stockPoints.isEmpty())
         assertEquals(listOf("Loan" to 800.0), vm.sankeyInputs!!.liabilities)
     }
 
@@ -76,9 +75,9 @@ class SheetViewModelsTest {
 
     @Test
     fun heroReadsTheSnapshotLinesAndTheSignInSeam() = runTest(dispatcher) {
-        val sheet = FakeSheet(snapshot = listOf("NW;10;0;0;10;0;0"))
+        val sheet = FakeSheet(snapshot = listOf("NW;10;0;0;10"))
         val vm = HeroViewModel(sheet = sheet, io = dispatcher, signedIn = { false })
-        assertEquals(listOf("NW;10;0;0;10;0;0"), vm.sheetLines)
+        assertEquals(listOf("NW;10;0;0;10"), vm.sheetLines)
         assertFalse(vm.isSignedIn)
         vm.refreshSheetLines()
         assertEquals(2, sheet.snapshotReads)

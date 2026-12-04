@@ -55,7 +55,6 @@ object PreferenceHelper {
     const val CHART_BENCHMARK = "chart_benchmark"
     const val CHART_PART = "chart_part"
     const val WRAPUP_HIDE_SMALL = "wrapup_hide_small"
-    const val STOCK_LINES_DROPPED = "stock_lines_dropped"
     const val WRAPUP_MIN_PERCENT = "wrapup_min_percent"
     const val DISPLAY_CURRENCY = "display_currency"
     const val MAX_LOG_LEVEL = "MAX_LOG_LEVEL"
@@ -406,18 +405,6 @@ object PreferenceHelper {
         awaitLoaded()
         put(CHART_PART, part)
         persist(CHART_PART, part)
-    }
-
-    /** The retired Stocks section's lines were removed from the sheet (once). */
-    fun getStockLinesDropped(context: Context): Boolean {
-        awaitLoaded()
-        return cachedBoolean(STOCK_LINES_DROPPED) ?: false
-    }
-
-    fun setStockLinesDropped(context: Context, dropped: Boolean) {
-        awaitLoaded()
-        put(STOCK_LINES_DROPPED, dropped)
-        persist(STOCK_LINES_DROPPED, dropped)
     }
 
     /** The wrap-up hides movers below [getWrapUpMinPercent] of the portfolio (default on). */

@@ -7,7 +7,6 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.app.ManualTxLine
-import at.msd.friehs_bicha.cdcsvparser.app.StockHoldingLine
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
@@ -364,24 +363,6 @@ class CoreService private constructor() {
         private external fun coreQuery(query: String): Array<String>?
 
         /**
-         * The Stocks section is gone (positions are Stock/ETF transactions
-         * now): its lines leave the sheet once, each logged in full first so
-         * a position can still be re-entered by hand. Needs the live core
-         * (the sheet is part of the loaded store).
-         */
-        internal fun dropStockLinesOnce() = onCoreThread {
-            if (!isCoreInitialized || !isRunning || PreferenceHelper.getStockLinesDropped(App.instance)) {
-                return@onCoreThread
-            }
-            sheetList(StockHoldingLine.KIND)?.forEach { line ->
-                val id = StockHoldingLine.parse(line)?.id ?: return@forEach
-                FileLog.w(TAG, "Stocks section retired, dropping the stock line: $line")
-                sheetDelete(StockHoldingLine.KIND + id)
-            }
-            PreferenceHelper.setStockLinesDropped(App.instance, true)
-        }
-
-        /**
          * Hands the EUR histories of non-EUR native currencies to the core
          * ("CUR;YYYY-MM-DD;eurPerUnit", the whole table): the next CDC
          * parse books those exports in EUR. Needs no live core.
@@ -420,24 +401,6 @@ class CoreService private constructor() {
         fun netWorthSnapshot(): List<String> = onCoreThread {
             sheetSnapshot()?.toList() ?: emptyList()
         }
-
-        /**
-         * Replaces the core's current EUR stock prices (symbol -> price).
-         * Runtime state the core does not save: pushed at core start and
-         * after every stock price pass. Runs on the cpp-core thread;
-         * returns the number of prices the core took.
-         */
-        fun pushStockPrices(prices: Map<String, Double>): Int = onCoreThread {
-            if (!isCoreInitialized) return@onCoreThread 0
-            sheetSetStockPrices(
-                prices.map { (symbol, price) -> "$symbol;${LiabilityLine.formatDecimal(price)}" }
-                    .toTypedArray(),
-            )
-        }
-
-        /** The tickers of the sheet's stock holdings (empty when no live core). */
-        fun stockSymbols(): List<String> =
-            sheetLines(StockHoldingLine.KIND).mapNotNull { StockHoldingLine.parse(it)?.symbol }.distinct()
 
         /** The securities still held (a position sold to 0 needs no quote); joins the cpp-core thread. */
         fun openSecurities(): List<String> =
@@ -667,7 +630,6 @@ class CoreService private constructor() {
 
         private external fun sheetSnapshot(): Array<String>
 
-        private external fun sheetSetStockPrices(lines: Array<String>): Int
 
         private external fun exportCsv(): String?
 

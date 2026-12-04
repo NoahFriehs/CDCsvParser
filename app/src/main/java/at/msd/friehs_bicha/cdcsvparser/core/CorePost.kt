@@ -54,7 +54,6 @@ private const val TAG = "CoreService"
  */
 internal fun CoreService.provideDataToActivity() {
     if (isCoreInitialized) {
-        CoreService.dropStockLinesOnce()
         provideDataToActivityFromCppCore()
     } else {
         FileLog.e(TAG, "The C++ core is unavailable; no model can be posted.")

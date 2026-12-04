@@ -371,9 +371,6 @@
     <string name="alert_goal_body">%1$s reached at %2$s (target %3$s)</string>
     <string name="stocks_no_price">no price yet</string>
     <string name="networth_row_stocks">Stocks &amp; ETFs</string>
-    <string name="networth_stocks_unpriced">Holdings without a price yet (counted as 0): %1$d</string>
-    <string name="networth_stocks_chart_title">Stocks &amp; ETFs over time</string>
-    <string name="networth_stocks_chart_desc">Line chart of the stock and ETF holdings value in euros, each day valued at the closing price of that day.</string>
     <string name="wallet_outside_name">%1$s (outside)</string>
     <string name="liability_dialog_title">Liability</string>
     <string name="asset_dialog_title">Asset</string>

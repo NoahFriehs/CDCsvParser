@@ -11,13 +11,19 @@ import java.time.format.DateTimeParseException
 data class WatchItemLine(val id: String, val symbol: String, val added: LocalDate) {
     companion object {
         const val KIND = "W"
+        private const val MAX_SYMBOL_LENGTH = 16
+
+        /** A coin or market ticker: 1..16 chars of [A-Z0-9.^=-] (the core's rule). */
+        fun isValidSymbol(symbol: String): Boolean =
+            symbol.isNotEmpty() && symbol.length <= MAX_SYMBOL_LENGTH &&
+                symbol.all { it in 'A'..'Z' || it in '0'..'9' || it in ".^=-" }
 
         fun buildLine(id: String, symbol: String, added: LocalDate): String = "$KIND;$id;$symbol;$added"
 
         /** null = not a well-formed watchlist line. */
         fun parse(line: String): WatchItemLine? {
             val f = line.split(';')
-            if (f.size != 4 || f[0] != KIND || f[1].isEmpty() || !StockHoldingLine.isValidSymbol(f[2])) return null
+            if (f.size != 4 || f[0] != KIND || f[1].isEmpty() || !isValidSymbol(f[2])) return null
             val added = try {
                 LocalDate.parse(f[3])
             } catch (e: DateTimeParseException) {

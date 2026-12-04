@@ -8,7 +8,6 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import at.msd.friehs_bicha.cdcsvparser.app.DeltaBasis
-import at.msd.friehs_bicha.cdcsvparser.app.StockHoldingLine
 import at.msd.friehs_bicha.cdcsvparser.app.SummaryDelta
 import at.msd.friehs_bicha.cdcsvparser.core.ChartSeries
 import at.msd.friehs_bicha.cdcsvparser.core.Core
@@ -17,7 +16,6 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreSheet
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.core.SheetSource
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
-import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import com.google.firebase.auth.FirebaseAuth
@@ -52,26 +50,18 @@ class HeroViewModel(
 
     val seriesCursor = CoreFeed.Cursor()
 
-    /** The sheet's stock holdings, read together with [sheetLines]. */
-    private var stockHoldings: List<StockHoldingLine> = emptyList()
-
     init {
         refreshSheetLines()
     }
 
     /**
-     * Re-reads the snapshot lines + the holdings. The reads join the
+     * Re-reads the snapshot lines. The read joins the
      * cpp-core thread, which an import keeps busy for seconds: never on
      * the main thread.
      */
     fun refreshSheetLines() {
         viewModelScope.launch {
-            val (lines, holdings) = withContext(io) {
-                sheet.netWorthSnapshot() to
-                    sheet.sheetLines(StockHoldingLine.KIND).mapNotNull { StockHoldingLine.parse(it) }
-            }
-            stockHoldings = holdings
-            sheetLines = lines
+            sheetLines = withContext(io) { sheet.netWorthSnapshot() }
         }
     }
 
@@ -120,9 +110,6 @@ class HeroViewModel(
             today = LocalDate.now(),
             basis = basis,
             sheetLines = sheetLines,
-            stockHoldings = stockHoldings,
-            stockHistory = StockPriceStore.history(),
-            stockPrices = StockPriceStore.currentPrices(),
         )
     }
 }

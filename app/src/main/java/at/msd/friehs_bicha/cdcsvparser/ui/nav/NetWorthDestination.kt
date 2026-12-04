@@ -25,10 +25,8 @@ import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import at.msd.friehs_bicha.cdcsvparser.app.GoalProgress
 import at.msd.friehs_bicha.cdcsvparser.app.GoalProgressRow
 import at.msd.friehs_bicha.cdcsvparser.app.NetWorthSnapshot
-import at.msd.friehs_bicha.cdcsvparser.app.StockHoldingLine
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnSeriesBuilder
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
-import at.msd.friehs_bicha.cdcsvparser.app.networth.StockValueSeries
 import at.msd.friehs_bicha.cdcsvparser.core.ChartSeries
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreFeed
@@ -39,7 +37,6 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreSheet
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.ChartPoint
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.FireScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.HoldingsSection
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.NetWorthScreen
@@ -73,9 +70,6 @@ class NetWorthViewModel(
     var goalRows by mutableStateOf<List<GoalProgressRow>>(emptyList())
         private set
     var returns by mutableStateOf<ReturnsState?>(null)
-        private set
-    /** The stock holdings' daily EUR value (the stocks chart). */
-    var stockPoints by mutableStateOf<List<ChartPoint>>(emptyList())
         private set
     /** The composition Sankey's figures; null before the first read. */
     var sankeyInputs by mutableStateOf<SankeyInputs?>(null)
@@ -111,7 +105,7 @@ class NetWorthViewModel(
 
     /**
      * The snapshot lines off the core, parsed thin; goals joined with the
-     * GP lines; the stocks chart. The reads join the cpp-core thread
+     * GP lines. The reads join the cpp-core thread
      * (busy for seconds during an import): IO, never the main thread.
      */
     fun refreshSnapshot() {
@@ -119,9 +113,6 @@ class NetWorthViewModel(
             val lines = withContext(io) { sheet.netWorthSnapshot() }
             val goals = withContext(io) {
                 sheet.sheetLines(GoalLine.KIND).mapNotNull { GoalLine.parse(it) }
-            }
-            val stockHoldings = withContext(io) {
-                sheet.sheetLines(StockHoldingLine.KIND).mapNotNull { StockHoldingLine.parse(it) }
             }
             val inputs = withContext(io) {
                 val wallets = wallets()
@@ -135,12 +126,11 @@ class NetWorthViewModel(
                 SankeyInputs(
                     cryptoValues = crypto.associate { (cur, ws) -> cur to valueOf(cur, ws) },
                     cashEur = cashOnExchange(wallets),
-                    // Securities held as wallets join the stock holdings, by fund name.
-                    stocks = stockHoldings.mapNotNull { h -> h.valueEur?.let { (h.label ?: h.symbol) to it } } +
-                        securities.map { (isin, ws) ->
-                            val name = Securities.nameFrom(ws.flatMap { w -> w.transactions.mapNotNull { it?.description } })
-                            (name ?: isin) to valueOf(isin, ws)
-                        },
+                    // Securities held as wallets, by fund name.
+                    stocks = securities.map { (isin, ws) ->
+                        val name = Securities.nameFrom(ws.flatMap { w -> w.transactions.mapNotNull { it?.description } })
+                        (name ?: isin) to valueOf(isin, ws)
+                    },
                     otherAssets = sheet.sheetLines(NonFinancialAssetLine.KIND)
                         .mapNotNull { NonFinancialAssetLine.parse(it) }
                         .map { it.label to it.valueEur },
@@ -149,17 +139,8 @@ class NetWorthViewModel(
                         .map { it.label to (it.balanceEur ?: 0.0) },
                 )
             }
-            val points = withContext(io) {
-                StockValueSeries.build(
-                    holdings = stockHoldings,
-                    history = StockPriceStore.history(),
-                    livePrices = StockPriceStore.currentPrices(),
-                    today = LocalDate.now(),
-                )
-            }
             snapshot = lines.firstOrNull()?.let { NetWorthSnapshot.parse(it) }
             goalRows = GoalProgressRow.from(goals, lines.mapNotNull { GoalProgress.parse(it) })
-            stockPoints = points
             sankeyInputs = inputs
             refreshFire()
         }
@@ -282,7 +263,6 @@ fun NetWorthDestination(
         onTrackedAssetsClick = onTrackedAssetsClick,
         onHoldingsClick = onHoldingsClick,
         onGoalsChanged = viewModel::refreshSnapshot,
-        stockPoints = viewModel.stockPoints,
         sankeyInputs = viewModel.sankeyInputs,
         fire = viewModel.fire,
         onFireClick = onFireClick,

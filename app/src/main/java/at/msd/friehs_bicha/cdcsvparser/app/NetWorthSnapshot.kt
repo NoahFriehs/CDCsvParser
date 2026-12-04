@@ -9,7 +9,7 @@ package at.msd.friehs_bicha.cdcsvparser.app
  * never drift from it.
  *
  * Line form:
- * `NW;<trackedAssetsEur>;<nonFinancialEur>;<liabilitiesEur>;<netWorthEur>;<stocksEur>;<unpricedStocks>`
+ * `NW;<trackedAssetsEur>;<nonFinancialEur>;<liabilitiesEur>;<netWorthEur>`
  * (the core's 10-significant-digit decimal form; the tracked value and
  * the net may carry a minus sign - a negative EUR buffer or wallet makes
  * the tracked part negative, debts above assets keep the net negative).
@@ -24,12 +24,8 @@ data class NetWorthSnapshot(
     val nonFinancialEur: Double,
     /** The sum of the core-computed current liability balances. */
     val liabilitiesEur: Double,
-    /** tracked + nonFinancial + stocks - liabilities (signed, never clamped). */
+    /** tracked + nonFinancial - liabilities (signed, never clamped). */
     val netWorthEur: Double,
-    /** The priced stock / ETF holdings' current value. */
-    val stocksEur: Double = 0.0,
-    /** How many holdings have no price yet (counted as 0 in the net). */
-    val unpricedStocks: Int = 0,
 ) {
     companion object {
         const val KIND = "NW"
@@ -41,7 +37,7 @@ data class NetWorthSnapshot(
          */
         fun parse(line: String): NetWorthSnapshot? {
             val f = LiabilityLine.splitLine(line)
-            if (f.size != 7 || f[0] != KIND) return null
+            if (f.size != 5 || f[0] != KIND) return null
             // The core's %.10g never emits an exponent at these magnitudes,
             // but the contract is "a finite decimal" - guard anyway (the
             // "nan"/"infinity" tokens: toDoubleOrNull gives NaN or null,
@@ -50,12 +46,7 @@ data class NetWorthSnapshot(
             val nonFinancial = f[2].toDoubleOrNull() ?: return null
             val liabilities = f[3].toDoubleOrNull() ?: return null
             val net = f[4].toDoubleOrNull() ?: return null
-            val stocks = f[5].toDoubleOrNull() ?: return null
-            val unpriced = f[6].toIntOrNull() ?: return null
-            if (
-                !tracked.isFinite() || !nonFinancial.isFinite() ||
-                !liabilities.isFinite() || !net.isFinite() || !stocks.isFinite()
-            ) {
+            if (!tracked.isFinite() || !nonFinancial.isFinite() || !liabilities.isFinite() || !net.isFinite()) {
                 return null
             }
             // The asset sum and the liability sum are sums of non-negative
@@ -64,8 +55,8 @@ data class NetWorthSnapshot(
             // nonFinancial - liabilities is computed in the core -
             // re-checking it here would fight the line's 10-significant-digit
             // rounding.)
-            if (nonFinancial < 0.0 || liabilities < 0.0 || stocks < 0.0 || unpriced < 0) return null
-            return NetWorthSnapshot(tracked, nonFinancial, liabilities, net, stocks, unpriced)
+            if (nonFinancial < 0.0 || liabilities < 0.0) return null
+            return NetWorthSnapshot(tracked, nonFinancial, liabilities, net)
         }
     }
 }

@@ -365,9 +365,6 @@
     <string name="alert_goal_body">%1$s erreicht bei %2$s (Ziel %3$s)</string>
     <string name="stocks_no_price">noch kein Preis</string>
     <string name="networth_row_stocks">Aktien &amp; ETFs</string>
-    <string name="networth_stocks_unpriced">Positionen noch ohne Preis (als 0 gezählt): %1$d</string>
-    <string name="networth_stocks_chart_title">Aktien &amp; ETFs im Zeitverlauf</string>
-    <string name="networth_stocks_chart_desc">Liniendiagramm des Werts der Aktien- und ETF-Positionen in Euro, jeder Tag zum Schlusskurs dieses Tages bewertet.</string>
     <string name="wallet_outside_name">%1$s (extern)</string>
     <string name="liability_dialog_title">Schuld</string>
     <string name="asset_dialog_title">Vermögenswert</string>

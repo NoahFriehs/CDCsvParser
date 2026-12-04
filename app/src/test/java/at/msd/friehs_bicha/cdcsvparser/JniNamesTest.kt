@@ -20,7 +20,7 @@ class JniNamesTest {
         val all = natives(CoreService::class.java) + natives(CoreService.Companion::class.java)
         val mangled = all.filter { '$' in it.name }.map { it.name }
         assertTrue("mangled native names (make them private or public): $mangled", mangled.isEmpty())
-        assertEquals(45, all.size)
+        assertEquals(44, all.size)
     }
 
     /**

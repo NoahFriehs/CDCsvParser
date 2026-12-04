@@ -19,8 +19,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,7 +39,6 @@ import at.msd.friehs_bicha.cdcsvparser.app.NetWorthSnapshot
 import at.msd.friehs_bicha.cdcsvparser.app.networth.NetWorthSankey
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
 import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyInputs
-import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import java.time.LocalDate
 
@@ -74,8 +71,6 @@ fun NetWorthScreen(
     onHoldingsClick: (HoldingsSection) -> Unit,
     /** A goal was added, edited or deleted (the progress card re-reads). */
     onGoalsChanged: () -> Unit = {},
-    /** The stock holdings' daily EUR value (the stocks chart); empty = no chart. */
-    stockPoints: List<ChartPoint> = emptyList(),
     /** The composition Sankey's figures; null = no diagram yet. */
     sankeyInputs: SankeyInputs? = null,
     /** The FIRE tracker; null = no card yet. */
@@ -162,14 +157,6 @@ fun NetWorthScreen(
                     )
                 }
             }
-            if (snapshot.unpricedStocks > 0) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.networth_stocks_unpriced, snapshot.unpricedStocks),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
             // The composition: where the net worth comes from.
             val sankeyLabels = NetWorthSankey.Labels(
                 crypto = stringResource(R.string.sankey_crypto),
@@ -200,27 +187,6 @@ fun NetWorthScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 NetWorthSankeyChart(model = sankey, modifier = Modifier.fillMaxWidth())
-            }
-            // The stocks chart: each day valued at that day's close.
-            if (stockPoints.size >= 2) {
-                Spacer(Modifier.height(24.dp))
-                Text(
-                    text = stringResource(R.string.networth_stocks_chart_title),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Spacer(Modifier.height(8.dp))
-                val display by DisplayCurrency.state.collectAsState()
-                val shownStockPoints = remember(stockPoints, display) { stockPoints.inDisplayCurrency() }
-                ChartLine(
-                    points = shownStockPoints,
-                    timeFrame = TimeFrame.DAY,
-                    estimatedCount = 0,
-                    lineColor = toArgbInt(MaterialTheme.colorScheme.primary),
-                    labelColor = toArgbInt(MaterialTheme.colorScheme.onSurfaceVariant),
-                    gridColor = toArgbInt(MaterialTheme.colorScheme.outlineVariant),
-                    a11yDescription = stringResource(R.string.networth_stocks_chart_desc),
-                    onPointSelected = {},
-                )
             }
             // The Returns block: hidden until the core has answered with
             // a metric result (same no-silent-figures rule - nothing to
