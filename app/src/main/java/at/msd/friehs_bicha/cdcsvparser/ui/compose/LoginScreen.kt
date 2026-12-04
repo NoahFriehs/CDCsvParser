@@ -39,7 +39,7 @@ import at.msd.friehs_bicha.cdcsvparser.R
 
 /**
  * Login screen (Compose). Mirrors the look of the old
- * `activity_login.xml`; the Firebase calls stay in the fragment (same
+ * `activity_login.xml`; the Firebase calls stay in the auth destination (same
  * behavior, including the "use without login" first-start side effect).
  */
 @Composable

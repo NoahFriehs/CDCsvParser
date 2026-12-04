@@ -28,7 +28,7 @@ import java.util.concurrent.Executors
 /**
  * The two unpriced chart series of the C++ core, posted next to the card
  * map on every C++-path post. Single source of truth for the parse-screen
- * chart panel: a recreated fragment refills its panel from the replayed
+ * chart panel: a recreated screen refills its panel from the replayed
  * post, exactly like the cards.
  *
  * @property daily  daily accounting series: "series;YYYY-MM-DD;value"

@@ -392,7 +392,7 @@ fun TransactionScreen(
 // region detail screen
 
 /**
- * Transaction detail (argument: transactionID, resolved by the fragment).
+ * Transaction detail (argument: transactionID, resolved by the destination).
  * All the "show only if present" rules mirror the old screen.
  */
 @Composable

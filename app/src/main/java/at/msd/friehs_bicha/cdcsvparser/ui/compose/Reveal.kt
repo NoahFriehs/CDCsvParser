@@ -40,7 +40,7 @@ import kotlin.math.roundToInt
  * coordinate dependence on transitions) never observe unsettled frames.
  */
 object Motion {
-    /** Destination-screen fade-in driven from the fragment NavHost. */
+    /** Destination-screen fade-in driven from the Compose NavHost. */
     const val DESTINATION_FADE_MS = 220
     /** Async section reveals (parse progress bar, chart panel, main extras). */
     const val SECTION_ENTER_MS = 240

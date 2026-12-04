@@ -57,8 +57,8 @@ import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
  * Parse/overview screen (Compose). Metric cards + the chart panel
  * (selectable series + time frame, data from the core's daily ledger
  * series) drawn with MPAndroidChart via AndroidView (decision #4 - a custom
- * Compose chart only if everything works). All LiveData observation stays in
- * the fragment, which pushes plain values down.
+ * Compose chart only if everything works). All state collection stays in
+ * the overview destination, which pushes plain values down.
  */
 @Composable
 fun ParseScreen(
@@ -96,13 +96,13 @@ fun ParseScreen(
     noInternet: Boolean,
     /** The money-spent card's scope-chip selection (a mixed wallet+card
      *  model only); null = no selection yet (the model's default scope).
-     *  Fragment-owned on purpose: a recreated view re-reads it, so the
-     *  selection survives navigation round-trips and theme toggles. */
+     *  Owned by `OverviewViewModel` on purpose: a recreated screen re-reads
+     *  it, so the selection survives navigation round-trips and theme toggles. */
     spendScope: SpendScope? = null,
     onSpendScopeChanged: (SpendScope) -> Unit = {},
     /** The chart panel's wallet scope (currency); null = the aggregate view.
-     *  Fragment-owned on purpose: a recreated view re-reads it, so the
-     *  selection survives navigation round-trips and theme toggles. */
+     *  Owned by `OverviewViewModel` on purpose: a recreated screen re-reads
+     *  it, so the selection survives navigation round-trips and theme toggles. */
     chartWalletScope: String? = null,
     onChartWalletScopeChanged: (String?) -> Unit = {},
     /**
@@ -120,9 +120,8 @@ fun ParseScreen(
     core: CoreSource = Core,
 ) {
     val context = LocalContext.current
-    // #47: single header bar — the activity's action bar carries the
-    // settings action (view-scoped menu provider in ParseFragment). The
-    // old Compose gear row here doubled the header and left a dead band
+    // Single header bar: the tab shell's top app bar carries the title and
+    // the actions; a header row here would double it and leave a dead band
     // between the bar and the cards.
     Scaffold { padding ->
         // 001: the content is only guaranteed to fit in portrait phone

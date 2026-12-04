@@ -48,8 +48,8 @@ import java.util.Locale
  * Upload history list (Compose): pick an old upload to parse or delete
  * it — by swipe or the per-row button. Both ask for confirmation first,
  * because the files in `files/` are the only copy of the user's data on this
- * device. Lives in a ComposeView inside the dialog shell; results are
- * reported back via FragmentResult by the hosting fragment.
+ * device. Hosted by `HistoryDialog`, which owns the file operations and
+ * reports the results to its caller.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,7 +74,7 @@ fun HistoryDialogContent(
     /** Called after a confirmed deletion (file already removed from disk). */
     onDeleted: (java.io.File) -> Unit,
     /**
-     * Confirmed purge of [purgeCandidates]: the hosting fragment runs the
+     * Confirmed purge of [purgeCandidates]: the host (`HistoryDialog`) runs the
      * deletion and returns the files ACTUALLY removed, so this list
      * updates from the truth (per-row failures drop out silently).
      */
@@ -128,7 +128,7 @@ fun HistoryDialogContent(
             onDismissRequest = { purgeToConfirm = false },
             title = { Text(stringResource(R.string.history_purge_confirm_title)) },
             // The count is the one stated up front (candidates computed by
-            // the fragment at dialog creation), not a live re-count.
+            // the host at dialog creation), not a live re-count.
             text = {
                 Text(pluralStringResource(R.plurals.history_purge_confirm_message, purgeCandidates.size, purgeCandidates.size))
             },

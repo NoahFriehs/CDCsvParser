@@ -8,7 +8,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Read surface of the process-wide transaction core.
- * Consumers (fragments, view-models, screens, utilities) hold a
+ * Consumers (view-models, screens, utilities) hold a
  * [CoreSource] — never the `CoreService.Companion` directly — so the
  * core's host (the app-scoped [CoreService] instance) can change without touching the
  * UI layer. The surface is EXACTLY the members the consumers read

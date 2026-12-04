@@ -50,7 +50,7 @@ internal fun ChartPanel(
     currentPrices: Map<String, Double>,
     noInternet: Boolean,
     /** The wallet scope (currency); null = the aggregate view. Owned by the
-     *  fragment (survives view recreation), see [ParseScreen]. */
+     *  overview's view-model (survives recreation), see [ParseScreen]. */
     walletScope: String?,
     onWalletScopeChanged: (String?) -> Unit,
     core: CoreSource = Core,

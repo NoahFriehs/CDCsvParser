@@ -40,7 +40,7 @@ object EdgeToEdge {
             )
             // The View-level padding above is the ONE bar clearance: zero
             // the system insets handed to the Compose roots so each
-            // fragment's M3 Scaffold does not re-apply the status/nav bar
+            // screen's M3 Scaffold does not re-apply the status/nav bar
             // heights on top (it would double them, since the Scaffold
             // only excludes insets consumed elsewhere).
             insets.replaceSystemWindowInsets(0, 0, 0, 0)

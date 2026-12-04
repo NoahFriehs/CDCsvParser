@@ -192,7 +192,7 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
 
     // The chart rows ride the SAME post as the cards: the parse
     // screen observes them instead of a one-shot side query, so a
-    // recreated fragment can never miss data the cards already got.
+    // recreated screen can never miss data the cards already got.
     // This function always runs on the cpp-core thread with the core
     // settled (parse completion, phase-2 price re-post, stale-price
     // refresh), so the rows are always fresh.
