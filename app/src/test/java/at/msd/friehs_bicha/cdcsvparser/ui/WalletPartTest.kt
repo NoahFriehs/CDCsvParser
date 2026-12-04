@@ -51,6 +51,17 @@ class WalletPartTest {
         assertNull(Securities.nameFrom(listOf("Private Markets Kauforder")))
     }
 
+    @Test
+    fun chipNameIsCutAtAWord() {
+        assertEquals("Vanguard FTSE All-World", Securities.shortName("Vanguard FTSE All-World", max = 23))
+        assertEquals(
+            "Amundi Index Solutions…",
+            Securities.shortName("Amundi Index Solutions - Amundi MSCI World UCITS ETF - EUR (C)"),
+        )
+        // one long word: a hard cut
+        assertEquals("iShares…", Securities.shortName("iSharesCoreMSCIWorld", max = 7))
+    }
+
     private fun row(part: WalletPart, value: Double, cost: Double, outside: Boolean = false) = WalletRow(
         walletId = 0, name = "x", currencyType = "x", isFiatBuffer = false, amountText = "", assetValueText = "",
         percentText = null, trend = ProfitTrend.NEUTRAL, transactionCount = 1, amountValue = 1.0,

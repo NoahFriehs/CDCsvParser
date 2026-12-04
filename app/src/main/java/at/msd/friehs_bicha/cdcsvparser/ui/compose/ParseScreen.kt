@@ -80,6 +80,8 @@ fun ParseScreen(
     /** Raw "CUR;YYYY-MM-DD;balance;bonus" per-wallet daily lines: the
      *  basis for historical (point-in-time) pricing of the stock series. */
     walletSeries: List<String>,
+    /** ISIN -> fund name: the chart's wallet chips show the name. */
+    walletNames: Map<String, String> = emptyMap(),
     /** Fetched daily EUR price history per currency (may arrive in parts). */
     history: Map<String, PriceHistoryProvider.DailyPrices>,
     /** Refined intraday EUR points per currency (pass phase 3;
@@ -396,6 +398,7 @@ fun ParseScreen(
                     ChartPanel(
                         dailySeries = dailySeries,
                         walletSeries = walletSeries,
+                        walletNames = walletNames,
                         history = history,
                         intraday = intraday,
                         historyProgress = historyProgress,

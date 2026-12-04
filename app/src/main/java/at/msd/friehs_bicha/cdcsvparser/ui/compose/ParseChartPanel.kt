@@ -49,6 +49,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.price.IntradayHistory
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
+import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
@@ -73,6 +74,8 @@ import kotlinx.coroutines.withContext
 internal fun ChartPanel(
     dailySeries: List<String>,
     walletSeries: List<String>,
+    /** ISIN -> fund name: a securities chip shows the (shortened) name. */
+    walletNames: Map<String, String> = emptyMap(),
     history: Map<String, PriceHistoryProvider.DailyPrices>,
     /** Refined intraday points per symbol (pass phase 3). */
     intraday: Map<String, IntradayHistory.IntradayData>,
@@ -817,6 +820,7 @@ internal fun ChartPanel(
                     )
                 }
                 walletData.keys.forEach { currency ->
+                    val name = walletNames[currency]
                     PanelChip(
                         selected = activeScope == currency,
                         onClick = {
@@ -824,7 +828,8 @@ internal fun ChartPanel(
                             selectedPoint = null
                             overlaySelection = null
                         },
-                        label = currency,
+                        label = name?.let(Securities::shortName) ?: currency,
+                        a11yLabel = name?.let { "$it, $currency" },
                     )
                 }
             }

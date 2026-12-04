@@ -16,6 +16,15 @@ object Securities {
     /** The fund / share name a trade description carries; null = none of them does. */
     fun nameFrom(descriptions: List<String>): String? =
         descriptions.firstNotNullOfOrNull { tradeName.find(it)?.groupValues?.get(1)?.trim()?.takeIf(String::isNotEmpty) }
+
+    /** [name] cut at a word boundary to fit a chip; "…" marks a cut. */
+    fun shortName(name: String, max: Int = 22): String {
+        if (name.length <= max) return name
+        // One char past the limit: a word that ends exactly at it still fits.
+        val head = name.take(max + 1)
+        val cut = head.lastIndexOf(' ').takeIf { it >= max / 2 } ?: max
+        return head.take(cut).trimEnd(' ', '-', ',') + "…"
+    }
 }
 
 /** Which part a wallet of [currencyType] belongs to. */

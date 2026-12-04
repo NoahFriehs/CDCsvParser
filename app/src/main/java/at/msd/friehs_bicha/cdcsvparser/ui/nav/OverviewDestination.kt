@@ -39,8 +39,10 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.OverviewEmptyScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ParseScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SpendScope
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
+import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.util.Benchmarker
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -84,6 +86,9 @@ class OverviewViewModel : ViewModel() {
     /** The combined-view badge (file count, null = hidden); source of truth = the persisted selection. */
     var combinedFileCount by mutableStateOf<Int?>(null)
         private set
+    /** ISIN -> fund name of the securities wallets (the chart chips show the name). */
+    var walletNames by mutableStateOf<Map<String, String>>(emptyMap())
+        private set
     /** The chart panel's wallet scope (currency); null = the aggregate view. */
     var chartWalletScope by mutableStateOf<String?>(null)
     /** The money-spent card's scope chip (a mixed model only); null = the model's default scope. */
@@ -125,6 +130,7 @@ class OverviewViewModel : ViewModel() {
 
     val dataCursor = CoreFeed.Cursor()
     val seriesCursor = CoreFeed.Cursor()
+    val walletsCursor = CoreFeed.Cursor()
     val errorCursor = CoreFeed.Cursor()
 
     fun onSeries(series: at.msd.friehs_bicha.cdcsvparser.core.ChartSeries) {
@@ -134,6 +140,12 @@ class OverviewViewModel : ViewModel() {
         walletSeries = series.wallet
         FileLog.d(TAG, "chartSeriesFeed changed: ${series.daily.size} daily, ${series.wallet.size} wallet rows")
         attachHistoryPass()
+    }
+
+    fun onWallets(wallets: List<Wallet>) {
+        walletNames = wallets.filter { Securities.isIsin(it.currencyType) }.mapNotNull { w ->
+            Securities.nameFrom(w.transactions.mapNotNull { it?.description })?.let { w.currencyType to it }
+        }.toMap()
     }
 
     fun onErrorCount(count: Int) {
@@ -272,6 +284,7 @@ fun OverviewDestination(
     var badgeDialogOpen by rememberSaveable { mutableStateOf(false) }
     CollectWhileStarted(Core.parsedDataFeed, viewModel.dataCursor, viewModel::onData)
     CollectWhileStarted(Core.chartSeriesFeed, viewModel.seriesCursor, viewModel::onSeries)
+    CollectWhileStarted(Core.walletsFeed, viewModel.walletsCursor, viewModel::onWallets)
     CollectWhileStarted(Core.errorCounter, viewModel.errorCursor, viewModel::onErrorCount)
     CollectWhileStarted(Core.chartSeriesFeed, hero.seriesCursor, hero::onChartSeries)
     LifecycleResumeEffect(hero) {
@@ -332,6 +345,7 @@ fun OverviewDestination(
         attributionVisible = viewModel.attributionVisible,
         dailySeries = viewModel.dailySeries,
         walletSeries = viewModel.walletSeries,
+        walletNames = viewModel.walletNames,
         history = history,
         intraday = PriceHistoryPass.intraday.value,
         historyProgress = PriceHistoryPass.progress.value,
