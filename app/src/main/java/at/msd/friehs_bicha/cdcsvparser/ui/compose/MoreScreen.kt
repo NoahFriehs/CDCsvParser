@@ -73,8 +73,9 @@ fun MoreScreen(
 @Composable
 private fun MoreEntry(icon: Painter, label: String, onClick: () -> Unit) {
     ListItem(
-        headlineContent = { Text(label) },
         leadingContent = { Icon(icon, contentDescription = null) },
         modifier = Modifier.clickable(onClick = onClick),
-    )
+    ) {
+        Text(label)
+    }
 }
