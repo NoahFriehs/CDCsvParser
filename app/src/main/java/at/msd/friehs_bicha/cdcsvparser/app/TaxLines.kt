@@ -43,7 +43,12 @@ object TaxLines {
         /** true = the broker withheld the KESt; false = owed through the E1kv. */
         val withheld: Boolean,
         val disposals: Int,
+        /** The entered deemed distributions of the funds held at the year's end. */
+        val deemedEur: Double = 0.0,
     )
+
+    /** A fund held at the end of [year] before the broker withheld; [eur] = its entered deemed distribution. */
+    data class DeemedFund(val year: Int, val isin: String, val eur: Double?)
 
     data class SecDisposal(
         val date: LocalDate,
@@ -65,14 +70,31 @@ object TaxLines {
         val skipped: Map<String, Int>,
         val secYears: List<SecYear> = emptyList(),
         val secDisposals: List<SecDisposal> = emptyList(),
-        /** Years a fund was held at the end before the broker withheld: deemed distributions missing. */
+        /** Years a fund was held at the end before the broker withheld with no deemed distribution entered. */
         val deemedYears: List<Int> = emptyList(),
+        /** The funds those years held, each with its entered amount (the entry card). */
+        val deemedFunds: List<DeemedFund> = emptyList(),
         /** The rows behind a figure ("SELL:2024", "DIV:2025", "SKIPPED:<kind>" -> transaction ids). */
         val rows: Map<String, List<Int>> = emptyMap(),
     ) {
         /** Every year with a crypto or a securities figure, newest first. */
-        val allYears: List<Int> get() = (years.map { it.year } + secYears.map { it.year }).distinct().sortedDescending()
+        val allYears: List<Int>
+            get() = (years.map { it.year } + secYears.map { it.year } + deemedFunds.map { it.year })
+                .distinct().sortedDescending()
     }
+
+    /** The sheet line of one fund's deemed distribution: one entry per year and fund. */
+    fun deemedLine(year: Int, isin: String, eur: Double): String =
+        "DD;${deemedId(year, isin)};$year;$isin;${LiabilityLine.formatDecimal(eur)}"
+
+    /** The delete key of [deemedLine]. */
+    fun deemedKey(year: Int, isin: String): String = "DD" + deemedId(year, isin)
+
+    private fun deemedId(year: Int, isin: String) = "$year-$isin"
+
+    /** A typed EUR amount ("12,50" or "12.50"); null = not a finite amount >= 0. */
+    fun parseAmount(text: String): Double? =
+        text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 }
 
     fun parse(lines: List<String>): Overview {
         val years = ArrayList<Year>()
@@ -83,6 +105,7 @@ object TaxLines {
         val secYears = ArrayList<SecYear>()
         val secDisposals = ArrayList<SecDisposal>()
         val deemed = ArrayList<Int>()
+        val deemedFunds = ArrayList<DeemedFund>()
         val rows = LinkedHashMap<String, List<Int>>()
         for (line in lines) {
             if (line.startsWith("TI;")) {
@@ -109,13 +132,23 @@ object TaxLines {
                         disposals.add(Disposal(date, f[2], n[0]!!, n[1]!!, n[2]!!, n[3]!!, f[7] == "ALT"))
                     }
                 }
-                "TS" -> if (f.size == 11) {
+                "TS" -> if (f.size == 12) {
                     val n = f.subList(2, 9).map { it.toDoubleOrNull() }
                     val year = f[1].toIntOrNull()
                     val d = f[10].toIntOrNull()
-                    if (year != null && d != null && n.all { it != null } && (f[9] == "WITHHELD" || f[9] == "OWED")) {
-                        secYears.add(SecYear(year, n[0]!!, n[1]!!, n[2]!!, n[3]!!, n[4]!!, n[5]!!, n[6]!!, f[9] == "WITHHELD", d))
+                    val deemedEur = f[11].toDoubleOrNull()
+                    if (year != null && d != null && deemedEur != null && n.all { it != null } &&
+                        (f[9] == "WITHHELD" || f[9] == "OWED")
+                    ) {
+                        secYears.add(
+                            SecYear(year, n[0]!!, n[1]!!, n[2]!!, n[3]!!, n[4]!!, n[5]!!, n[6]!!, f[9] == "WITHHELD", d, deemedEur),
+                        )
                     }
+                }
+                "TDF" -> if (f.size == 4) {
+                    val year = f[1].toIntOrNull()
+                    val eur = if (f[3] == "-") null else f[3].toDoubleOrNull()
+                    if (year != null && (f[3] == "-" || eur != null)) deemedFunds.add(DeemedFund(year, f[2], eur))
                 }
                 "TSD" -> if (f.size == 7) {
                     val date = runCatching { LocalDate.parse(f[1]) }.getOrNull()
@@ -134,7 +167,7 @@ object TaxLines {
         }
         return Overview(
             years.sortedByDescending { it.year }, disposals, uncovered, missing, skipped,
-            secYears.sortedByDescending { it.year }, secDisposals, deemed, rows,
+            secYears.sortedByDescending { it.year }, secDisposals, deemed, deemedFunds, rows,
         )
     }
 

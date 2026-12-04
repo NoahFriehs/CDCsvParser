@@ -10,33 +10,44 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.app.TaxLines
+import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
+import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
@@ -50,12 +61,20 @@ fun TaxScreen(
     /** Opens Activity with the rows behind a figure ([label] names them). */
     onOpenRows: (label: String, ids: List<Int>) -> Unit = { _, _ -> },
 ) {
-    // Re-run when the shared price pass publishes the coins it was asked for.
+    // Re-run when the shared price pass publishes the coins it was asked for,
+    // or an entered deemed distribution changed.
     val history = PriceHistoryPass.history.value
-    val overview by produceState<TaxLines.Overview?>(null, history) {
+    var revision by remember { mutableIntStateOf(0) }
+    val overview by produceState<TaxLines.Overview?>(null, history, revision) {
         value = withContext(Dispatchers.IO) { computeOverview(history.mapValues { it.value.points }) }
     }
     var selected by remember { mutableStateOf<Int?>(null) }
+    var editing by remember { mutableStateOf<TaxLines.DeemedFund?>(null) }
+    val fundNames = remember(overview) {
+        Core.walletsFeed.value.orEmpty().filter { Securities.isIsin(it.currencyType) }.mapNotNull { w ->
+            Securities.nameFrom(w.transactions.mapNotNull { it?.description })?.let { w.currencyType to it }
+        }.toMap()
+    }
 
     Column(
         modifier = Modifier
@@ -163,6 +182,7 @@ fun TaxScreen(
                             stringResource(R.string.tax_drill_label, shown, stringResource(R.string.tax_interest)),
                         ),
                     )
+                    if (year.deemedEur != 0.0) TaxRow(stringResource(R.string.tax_deemed_row), eur(year.deemedEur))
                     TaxRow(stringResource(R.string.tax_net), eur(year.netEur), warn = year.netEur < 0.0)
                     TaxRow(stringResource(R.string.tax_estimate), eur(year.kestEur))
                     TaxRow(
@@ -194,6 +214,20 @@ fun TaxScreen(
                     }
                 }
             }
+            val funds = o.deemedFunds.filter { it.year == shown }
+            if (funds.isNotEmpty()) {
+                TaxCard(stringResource(R.string.tax_deemed_title, shown)) {
+                    TaxNote(stringResource(R.string.tax_deemed_hint))
+                    funds.forEach { f ->
+                        TaxRow(
+                            fundNames[f.isin]?.let { "${Securities.shortName(it, 28)} (${f.isin})" } ?: f.isin,
+                            f.eur?.let(::eur) ?: stringResource(R.string.tax_deemed_enter),
+                            warn = f.eur == null,
+                            onClick = { editing = f },
+                        )
+                    }
+                }
+            }
         }
         if (o.uncovered.isNotEmpty() || o.missingPrices.isNotEmpty() || o.skipped.isNotEmpty() || o.deemedYears.isNotEmpty()) {
             TaxCard(stringResource(R.string.tax_check)) {
@@ -222,6 +256,88 @@ fun TaxScreen(
             }
         }
     }
+    editing?.let { fund ->
+        DeemedDialog(
+            fund = fund,
+            label = fundNames[fund.isin]?.let { Securities.shortName(it, 28) } ?: fund.isin,
+            onDismiss = { editing = null },
+            onChanged = {
+                editing = null
+                revision++
+            },
+        )
+    }
+}
+
+/** One fund's deemed distribution for a year: save, or remove an entered one. */
+@Composable
+private fun DeemedDialog(
+    fund: TaxLines.DeemedFund,
+    label: String,
+    onDismiss: () -> Unit,
+    onChanged: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var text by remember(fund) { mutableStateOf(fund.eur?.let { LiabilityLine.formatDecimal(it) }.orEmpty()) }
+    var invalid by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+
+    fun write(block: () -> Boolean) {
+        scope.launch {
+            if (withContext(Dispatchers.IO) { block() }) onChanged() else failed = true
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("$label · ${fund.year}") },
+        text = {
+            Column {
+                TextField(
+                    value = text,
+                    onValueChange = {
+                        text = it
+                        invalid = false
+                        failed = false
+                    },
+                    label = { Text(stringResource(R.string.tax_deemed_amount)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (invalid || failed) {
+                    Text(
+                        stringResource(if (invalid) R.string.tax_deemed_invalid else R.string.tax_deemed_failed),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val eur = TaxLines.parseAmount(text)
+                    if (eur == null) {
+                        invalid = true
+                    } else {
+                        write { CoreService.sheetUpsert(TaxLines.deemedLine(fund.year, fund.isin, eur)) }
+                    }
+                },
+            ) { Text(stringResource(R.string.tax_deemed_save)) }
+        },
+        dismissButton = {
+            Row {
+                if (fund.eur != null) {
+                    TextButton(onClick = { write { CoreService.sheetDeleteEntry(TaxLines.deemedKey(fund.year, fund.isin)) } }) {
+                        Text(stringResource(R.string.tax_deemed_remove))
+                    }
+                }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.tax_deemed_cancel)) }
+            }
+        },
+    )
 }
 
 /** Asks the core what it needs, answers from the FX and coin histories, runs the overview. */

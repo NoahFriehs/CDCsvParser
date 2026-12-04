@@ -2,6 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.app
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -55,19 +56,23 @@ class TaxLinesTest {
         val o = TaxLines.parse(
             listOf(
                 "TY;2024;10;0;0;10;2.75;1;0",
-                "TS;2025;0;50;0;2;-48;0;5.5;WITHHELD;1",
-                "TS;2024;100;0;20;0;120;33;0;OWED;1",
+                "TS;2025;0;50;0;2;-48;0;5.5;WITHHELD;1;0",
+                "TS;2024;100;0;20;0;150;41.25;0;OWED;1;30",
+                "TDF;2024;IE00B4L5Y983;30",
+                "TDF;2023;LU1681043599;-",
                 "TSD;2024-09-01;IE00B4L5Y983;5;650;550;100",
                 "TW;DEEMED;2024;0",
                 "TI;SSELL:2024;7,9",
                 "TI;SKIPPED:Some;kind;12",
-                "TS;2026;x;0;0;0;0;0;0;OWED;0",
+                "TS;2026;x;0;0;0;0;0;0;OWED;0;0",
+                "TS;2027;0;0;0;0;0;0;0;OWED;0",
             ),
         )
         assertEquals(listOf(2025, 2024), o.secYears.map { it.year })
         val y2024 = o.secYears[1]
-        assertEquals(120.0, y2024.netEur, 0.0)
-        assertEquals(33.0, y2024.kestEur, 0.0)
+        assertEquals(150.0, y2024.netEur, 0.0)
+        assertEquals(41.25, y2024.kestEur, 0.0)
+        assertEquals(30.0, y2024.deemedEur, 0.0)
         assertFalse(y2024.withheld)
         assertTrue(o.secYears[0].withheld)
         assertEquals(5.5, o.secYears[0].withheldEur, 0.0)
@@ -76,6 +81,22 @@ class TaxLinesTest {
         assertEquals(listOf(2024), o.deemedYears)
         assertEquals(listOf(7, 9), o.rows["SSELL:2024"])
         assertEquals(listOf(12), o.rows["SKIPPED:Some;kind"])
-        assertEquals(listOf(2025, 2024), o.allYears)
+        assertEquals(
+            listOf(TaxLines.DeemedFund(2024, "IE00B4L5Y983", 30.0), TaxLines.DeemedFund(2023, "LU1681043599", null)),
+            o.deemedFunds,
+        )
+        // A year with only a fund to enter still gets its chip.
+        assertEquals(listOf(2025, 2024, 2023), o.allYears)
+    }
+
+    @Test
+    fun deemedEntryLineAndAmount() {
+        assertEquals("DD;2023-LU1681043599;2023;LU1681043599;12.5", TaxLines.deemedLine(2023, "LU1681043599", 12.5))
+        assertEquals("DD2023-LU1681043599", TaxLines.deemedKey(2023, "LU1681043599"))
+        assertEquals(12.5, TaxLines.parseAmount(" 12,5 ")!!, 0.0)
+        assertEquals(0.0, TaxLines.parseAmount("0")!!, 0.0)
+        assertNull(TaxLines.parseAmount("-1"))
+        assertNull(TaxLines.parseAmount("abc"))
+        assertNull(TaxLines.parseAmount("NaN"))
     }
 }
