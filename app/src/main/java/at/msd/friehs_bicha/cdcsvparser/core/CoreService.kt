@@ -439,10 +439,9 @@ class CoreService private constructor() {
         fun stockSymbols(): List<String> =
             sheetLines(StockHoldingLine.KIND).mapNotNull { StockHoldingLine.parse(it)?.symbol }.distinct()
 
-        /** The securities held as wallets (their ISINs); joins the cpp-core thread. */
-        fun heldSecurities(): List<String> =
-            runCatching { onCoreThread { if (isCoreInitialized) instance.heldCurrencies() else emptyList() } }
-                .getOrDefault(emptyList()).filter(Securities::isIsin)
+        /** The securities still held (a position sold to 0 needs no quote); joins the cpp-core thread. */
+        fun openSecurities(): List<String> =
+            runCatching { query("OPEN") }.getOrDefault(emptyList()).filter(Securities::isIsin)
 
         /**
          * The stock price pass: refreshes the holdings' quotes (blocking

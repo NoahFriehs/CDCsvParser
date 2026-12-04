@@ -67,9 +67,9 @@ internal object CryptoQuotes : QuoteStore {
 internal object StockQuotes : QuoteStore {
     override val name = "stocks"
 
-    // The sheet's holdings and the securities held as wallets (ISINs).
+    // The sheet's holdings and the open securities wallets (ISINs).
     override fun passSymbols(): List<String> =
-        (CoreService.stockSymbols() + CoreService.heldSecurities()).distinct()
+        (CoreService.stockSymbols() + CoreService.openSecurities()).distinct()
 
     override fun refreshSync(symbols: List<String>): Boolean = StockPriceStore.refreshSync(symbols)
 
