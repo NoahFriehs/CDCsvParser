@@ -9,6 +9,10 @@ jobs:
   build:
     name: Lint, assemble, unit tests
     runs-on: ubuntu-latest
+    # Job-level so the cache paths can use it: actions/cache does not
+    # shell-expand a literal $ANDROID_HOME in `path:`.
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -29,10 +33,19 @@ jobs:
           restore-keys: |
             gradle-${{ runner.os }}-
 
+      # Restore BEFORE the install so a hit turns sdkmanager into a no-op.
+      - name: Restore installed NDK/CMake/platform
+        id: sdk-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ env.ANDROID_HOME }}/ndk/27.0.12077973
+            ${{ env.ANDROID_HOME }}/cmake/3.22.1
+            ${{ env.ANDROID_HOME }}/platforms/android-37.1
+          key: android-sdk-${{ runner.os }}-ndk-27.0.12077973-cmake-3.22.1-p37.1
+
       - name: Install Android SDK packages (versions pinned in app/build.gradle)
         run: |
-          export ANDROID_HOME=/usr/local/lib/android/sdk
-          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
           # The image ships one cmdline-tools version; don't hardcode it.
           SDKM="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)"
           # Licenses may already be accepted on the image; ignore failures.
@@ -68,22 +81,14 @@ jobs:
           # compileSdk is 37 minor 1 (Compose 1.13 requires compile API 37.1).
           install "platforms;android-37.1"
 
-      - name: Cache installed NDK/CMake/platform
+      - name: Save installed NDK/CMake/platform
+        if: steps.sdk-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: |
-            $ANDROID_HOME/ndk
-            $ANDROID_HOME/cmake
-            $ANDROID_HOME/platforms
-          key: android-sdk-${{ runner.os }}-ndk-27.0.12077973-cmake-3.22.1-p37.1
-
-      - name: Cache installed NDK/CMake/platform (restore)
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            $ANDROID_HOME/ndk
-            $ANDROID_HOME/cmake
-            $ANDROID_HOME/platforms
+            ${{ env.ANDROID_HOME }}/ndk/27.0.12077973
+            ${{ env.ANDROID_HOME }}/cmake/3.22.1
+            ${{ env.ANDROID_HOME }}/platforms/android-37.1
           key: android-sdk-${{ runner.os }}-ndk-27.0.12077973-cmake-3.22.1-p37.1
 
       - name: Grant execute permission for gradlew
@@ -123,6 +128,8 @@ jobs:
     # Serial after build: reuses the saved NDK/CMake/platform cache and
     # fails fast if lint/unit/assemble already failed.
     needs: build
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -143,18 +150,13 @@ jobs:
           restore-keys: |
             gradle-${{ runner.os }}-
 
-      - name: Set up Android env
-        run: |
-          export ANDROID_HOME=/usr/local/lib/android/sdk
-          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
-
       - name: Restore installed NDK/CMake/platform (saved by the build job)
         uses: actions/cache/restore@v4
         with:
           path: |
-            $ANDROID_HOME/ndk
-            $ANDROID_HOME/cmake
-            $ANDROID_HOME/platforms
+            ${{ env.ANDROID_HOME }}/ndk/27.0.12077973
+            ${{ env.ANDROID_HOME }}/cmake/3.22.1
+            ${{ env.ANDROID_HOME }}/platforms/android-37.1
           key: android-sdk-${{ runner.os }}-ndk-27.0.12077973-cmake-3.22.1-p37.1
           fail-on-cache-miss: false
 
@@ -236,7 +238,9 @@ jobs:
           # to uninstall the app's data between the legs).
           # ONE line: the runner action truncated a previous multi-line
           # "|| ( … )" continuation, and sh died on the dangling operator.
-          script: bash scripts/ui-lane.sh || (adb -s emulator-5554 logcat -d -v time -t 4000 > adb_logcat_tail.txt || true)
+          # The trailing `exit 1` keeps a red lane red: without it the
+          # subshell's status (the logcat dump's) became the step's.
+          script: bash scripts/ui-lane.sh || (adb -s emulator-5554 logcat -d -v time -t 4000 > adb_logcat_tail.txt; exit 1)
 
       # The step log above carries only the lane's leg summaries - on a
       # red run the per-test failures live in the lane's per-leg logs
