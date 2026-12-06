@@ -70,7 +70,7 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     // the feed posts further down reuse this very list
     // (transactions attach there), so this is the ONLY core round
     // trip for wallets per post.
-    val wallets = getWalletsAsString()
+    val wallets = getWalletsAsString().orEmpty()
     val wallets_ = ArrayList<Wallet>()
     wallets.forEach {
         val data = WalletXmlSerializer().deserializeFromXml(it)
@@ -84,7 +84,7 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     // complete export always is for token wallets.
     val incompleteHistory = incompleteHistoryNotes(wallets_)
 
-    val currencies = getCurrencies().toList()
+    val currencies = getCurrencies()?.toList().orEmpty()
     // Price pass, phase 1: a pure cache read - NO network on the
     // cpp-core thread (a cold 163-symbol cache used to block this
     // thread 10-70 s). The whole post below then renders in
@@ -202,8 +202,8 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     chartSeriesFeed.post(ChartSeries(dailyRows, walletRows))
 
     //get transactions from core and post them
-    val transactions = getTransactionsAsString()
-    val cardTransactions = getCardTransactionsAsStrings()
+    val transactions = getTransactionsAsString().orEmpty()
+    val cardTransactions = getCardTransactionsAsStrings().orEmpty()
     val transactions_ = ArrayList<Transaction>()
     val cardTransactions_ = ArrayList<CroCardTransaction>()
     transactions.forEach {
@@ -236,7 +236,7 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     // (the note needs them before the card post); only the card
     // wallets come in here, and the transactions attach to the
     // SAME wallet objects as before.
-    val cardWallets = getCardWalletsAsStrings()
+    val cardWallets = getCardWalletsAsStrings().orEmpty()
     val cardWallets_ = ArrayList<Wallet>()
     transactions_.forEach { tx ->
         wallets_.find { it.walletId == tx.walletId }?.transactions?.add(tx)

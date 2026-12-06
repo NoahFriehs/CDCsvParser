@@ -38,7 +38,10 @@ class CroCardWallet(
         amount?.let { this.amount = BigDecimal(it) }
         amountBonus?.let { this.amountBonus = BigDecimal(it) }
         this.moneySpent = BigDecimal(moneySpent)
-        this.transactions = transactions as MutableList<Transaction?>
+        // The caller's list itself, not a copy; only card transactions go in.
+        @Suppress("UNCHECKED_CAST")
+        val shared = transactions as MutableList<Transaction?>
+        this.transactions = shared
         this.isOutsideWallet = outsideWallet
     }
 
@@ -288,6 +291,7 @@ class CroCardWallet(
             val isOutsideWallet = wallet["outsideWallet"] as? Boolean ?: false
             val transactionType = wallet["transactionType"] as? String ?: ""
 
+            @Suppress("UNCHECKED_CAST") // Firestore list of maps: the generics are erased
             val transactionsList =
                 wallet["transactions"] as MutableList<java.util.HashMap<String, *>?>?
             val transactions = ArrayList<CroCardTransaction?>()

@@ -130,7 +130,7 @@ class FileLog {
                         break
                     } catch (e: Exception) {
                         try {
-                            buffer?.close()
+                            buffer.close()
                         } catch (_: Exception) {
                             // ignore
                         }
@@ -143,8 +143,8 @@ class FileLog {
                     }
                 }
                 try {
-                    buffer?.flush()
-                    buffer?.close()
+                    buffer.flush()
+                    buffer.close()
                 } catch (_: Exception) {
                     // ignore
                 }

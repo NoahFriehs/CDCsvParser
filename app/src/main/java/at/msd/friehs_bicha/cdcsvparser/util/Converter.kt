@@ -74,6 +74,7 @@ object Converter {
      * @return the String of the Date
      */
     fun stringToDateConverter(s: Date?): String? {
+        if (s == null) return null
         return try {
             val dateFormat: DateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT)
             dateFormat.format(s)

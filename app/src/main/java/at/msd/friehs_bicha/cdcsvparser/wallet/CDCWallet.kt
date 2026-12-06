@@ -58,6 +58,7 @@ class CDCWallet : Wallet, Serializable {
             val amountBonus = (wallet["amountBonus"] as? Number)?.toDouble() ?: 0.0
             val moneySpent = (wallet["moneySpent"] as? Number)?.toDouble() ?: 0.0
             val outsideWallet = wallet["outsideWallet"] as? Boolean ?: false
+            @Suppress("UNCHECKED_CAST") // Firestore list of maps: the generics are erased
             val transactionsList =
                 wallet["transactions"] as MutableList<java.util.HashMap<String, *>?>?
             val transactions = ArrayList<Transaction?>()

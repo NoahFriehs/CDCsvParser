@@ -2,6 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.util
 
 import android.app.Activity
 import android.view.View
+import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -42,8 +43,14 @@ object EdgeToEdge {
             // the system insets handed to the Compose roots so each
             // screen's M3 Scaffold does not re-apply the status/nav bar
             // heights on top (it would double them, since the Scaffold
-            // only excludes insets consumed elsewhere).
-            insets.replaceSystemWindowInsets(0, 0, 0, 0)
+            // only excludes insets consumed elsewhere). Only the bars: the
+            // IME inset still reaches the Compose roots.
+            WindowInsetsCompat.Builder(insets)
+                .setInsets(
+                    WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.navigationBars(),
+                    Insets.NONE,
+                )
+                .build()
         }
     }
 }

@@ -135,6 +135,7 @@ internal suspend fun CoreService.loadFromFirebase() {
  */
 internal suspend fun CoreService.loadFromMap(userMap: HashMap<String, Any>) {
     userMap.let {
+        @Suppress("UNCHECKED_CAST") // Firestore maps: the generics are erased
         val appSettingsMap = it["appSettings"] as? HashMap<String, Any>
         if (appSettingsMap == null) {
             FileLog.e(TAG, "loadFromMap: appSettings missing in user document")
@@ -176,12 +177,18 @@ internal suspend fun CoreService.loadFromMap(userMap: HashMap<String, Any>) {
         }
         hasCryptoTx = appSettings.hasCryptoTx == "true"
         hasCardTx = appSettings.hasCardTx == "true"
+        // Firestore lists of maps: the generics are erased, only the list
+        // class is checked.
+        @Suppress("UNCHECKED_CAST")
         val dbWallets = effective["wallets"] as? ArrayList<HashMap<String, *>>
+        @Suppress("UNCHECKED_CAST")
         val dbOutsideWallets = effective["outsideWallets"] as? ArrayList<HashMap<String, *>>
+        @Suppress("UNCHECKED_CAST")
         val dbTransactions = effective["transactions"] as? ArrayList<HashMap<String, *>>
+        @Suppress("UNCHECKED_CAST")
         val dbCardWallets = effective["cardWallets"] as? ArrayList<HashMap<String, *>>
-        val dbCardTransactions =
-            effective["cardTransactions"] as? ArrayList<HashMap<String, *>>?
+        @Suppress("UNCHECKED_CAST")
+        val dbCardTransactions = effective["cardTransactions"] as? ArrayList<HashMap<String, *>>
 
         PreferenceHelper.setUseStrictType(
             App.instance,

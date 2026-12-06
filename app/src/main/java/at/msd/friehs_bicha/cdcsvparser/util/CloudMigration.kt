@@ -105,6 +105,7 @@ object CloudMigration {
             }
 
             CoreCipher.MigrationAction.RE_ENCRYPT -> {
+                @Suppress("UNCHECKED_CAST") // Firestore maps: the generics are erased
                 val appSettings = doc["appSettings"] as? HashMap<String, Any>
                 val payload = CoreCipher.legacyPayloadFromDoc(doc)
                 if (appSettings == null || payload == null) {
@@ -161,6 +162,7 @@ object CloudMigration {
         val payload: Map<String, Any>
         when (CoreCipher.decideDocCipher(doc[CoreCipher.FIELD_CIPHER_VERSION])) {
             CoreCipher.DocCipherDecision.PlaintextLegacy -> {
+                @Suppress("UNCHECKED_CAST") // Firestore maps: the generics are erased
                 val settings = doc["appSettings"] as? HashMap<String, Any>
                 val legacy = CoreCipher.legacyPayloadFromDoc(doc)
                 if (settings == null || legacy == null) {
@@ -201,6 +203,7 @@ object CloudMigration {
                     }
                 ) {
                     is CoreCipher.DocPayloadResult.Ready -> {
+                        @Suppress("UNCHECKED_CAST") // Firestore maps: the generics are erased
                         val settings =
                             resolved.payload["appSettings"] as? HashMap<String, Any>
                         if (settings == null) {

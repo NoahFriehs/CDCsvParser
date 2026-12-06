@@ -47,7 +47,7 @@ class WalletsViewModel(
             core.allWalletsFeed.values,
             core.walletsFeed.values
         ) { all, plain ->
-            if (all?.isNullOrEmpty() == true) (plain ?: emptyList()) else (all ?: emptyList())
+            all.ifEmpty { plain }
         }
 
     /** Unfiltered, unsorted rows - the part totals and the allocation donut. */

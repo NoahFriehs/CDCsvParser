@@ -12,7 +12,7 @@ class CCDBWallet(wallet: Wallet) : DBWallet(wallet, true) {
     init {
         wallet as CroCardWallet
         transactionType = wallet.transactionType!!
-        wallet.transactions?.forEach { transaction ->
+        wallet.transactions.forEach { transaction ->
             transactions?.add(transaction?.let { CCDBTransaction(it) })
         }
     }

@@ -344,10 +344,6 @@ internal fun CoreService.rebuildCppStateFrom(csvFile: File) {
         val appTypeFromSettings = PreferenceHelper.getFileType(App.instance, csvFile.name)
             ?: PreferenceHelper.getSelectedType(App.instance)
         val appType = detectAppType(data, appTypeFromSettings)
-        if (appType == null) {
-            FileLog.w(TAG, "Fast-start rebuild: header unknown, keeping the posted values.")
-            return@launch
-        }
         val coreMode = CoreModeMapper.toCoreMode(appType)
         if (coreMode == null) {
             FileLog.w(TAG, "Fast-start rebuild: $appType unsupported by the C++ core, keeping the local values.")

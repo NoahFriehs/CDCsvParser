@@ -307,7 +307,7 @@ private fun BoxCenter(background: androidx.compose.ui.graphics.Color, tint: andr
 
 private fun displayFor(fileName: String, sdf: SimpleDateFormat, display: SimpleDateFormat): String {
     val raw = fileName.removeSuffix(".csv")
-    return runCatching { display.format(sdf.parse(raw)) }.getOrDefault(raw)
+    return runCatching { sdf.parse(raw)?.let(display::format) }.getOrNull() ?: raw
 }
 
 /** Same size formatting as the old dialog. */

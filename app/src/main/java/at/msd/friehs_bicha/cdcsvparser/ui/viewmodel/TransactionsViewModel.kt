@@ -35,8 +35,7 @@ class TransactionsViewModel(
             core.transactionsFeed.values,
             core.cardTransactionsFeed.values
         ) { crypto, card ->
-            val all = (crypto ?: emptyList<Transaction>()) +
-                (card ?: emptyList<Transaction>())
+            val all: List<Transaction> = crypto + card
             all.distinctBy { it.transactionId }.sortedByDescending { it.date }
         }
             // A full ledger is thousands of rows: sort, format and filter off the main thread.
@@ -57,7 +56,7 @@ class TransactionsViewModel(
     val holdingValues: StateFlow<Map<String, Double>> =
         core.allWalletsFeed.values
             .map { wallets ->
-                val list = wallets ?: emptyList()
+                val list = wallets
                 val holdings = list.map {
                     ChipOrder.Holding(it.currencyType, it.amount.toDouble(), eurDenominated = it is CroCardWallet)
                 }

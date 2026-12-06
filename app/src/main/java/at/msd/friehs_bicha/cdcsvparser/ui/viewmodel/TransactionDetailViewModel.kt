@@ -34,7 +34,7 @@ class TransactionDetailViewModel(
             core.cardTransactionsFeed.values
         ) { crypto, card ->
             val all: List<Transaction> =
-                (crypto ?: emptyList()) + (card ?: emptyList())
+                crypto + card
             all.firstOrNull { it.transactionId == transactionId }
                 ?.let { TransactionDetailState.Found(it) }
                 ?: TransactionDetailState.Missing

@@ -182,7 +182,7 @@ class CoreService private constructor() {
 
     external fun calculateWalletBalances()
 
-    external fun getCurrencies(): Array<String>
+    external fun getCurrencies(): Array<String>?
 
     external fun setPrice(prices: Array<Double>)
 
@@ -195,11 +195,11 @@ class CoreService private constructor() {
      */
     external fun getTotalMoneySpentCard(): Double
 
-    external fun getTransactionsAsString(): Array<String>
-    external fun getWalletsAsString(): Array<String>
+    external fun getTransactionsAsString(): Array<String>?
+    external fun getWalletsAsString(): Array<String>?
 
-    external fun getCardTransactionsAsStrings(): Array<String>
-    external fun getCardWalletsAsStrings(): Array<String>
+    external fun getCardTransactionsAsStrings(): Array<String>?
+    external fun getCardWalletsAsStrings(): Array<String>?
 
     external fun getValueOfAssetsByWID(walletID: Int): Double
     external fun getTotalBonusByWID(walletID: Int): Double
@@ -226,11 +226,11 @@ class CoreService private constructor() {
             getMoneySpentSeries()?.toList() ?: emptyList()
         }
 
-        private external fun getMoneySpentSeries(): Array<String>
+        private external fun getMoneySpentSeries(): Array<String>?
 
-        external fun getDailySeries(): Array<String>
+        external fun getDailySeries(): Array<String>?
 
-        external fun getDailyWalletSeries(): Array<String>
+        external fun getDailyWalletSeries(): Array<String>?
 
         /**
          * Money spent bucketed into fixed [windowSeconds] slots from the
@@ -252,7 +252,7 @@ class CoreService private constructor() {
         private external fun getSubDailySpentSeries(
             windowSeconds: Int,
             fromEpoch: Long,
-        ): Array<String>
+        ): Array<String>?
 
         /**
          * Per-wallet UNPRICED token series in fixed [windowSeconds] slots:
@@ -281,7 +281,7 @@ class CoreService private constructor() {
         private external fun getSubDailyWalletSeries(
             windowSeconds: Int,
             fromEpoch: Long,
-        ): Array<String>
+        ): Array<String>?
 
         /**
          * The static baseline EUR price for [symbol] (the C++ canon -
@@ -626,9 +626,9 @@ class CoreService private constructor() {
 
         private external fun sheetDelete(kindId: String): Boolean
 
-        private external fun sheetList(kind: String): Array<String>
+        private external fun sheetList(kind: String): Array<String>?
 
-        private external fun sheetSnapshot(): Array<String>
+        private external fun sheetSnapshot(): Array<String>?
 
 
         private external fun exportCsv(): String?
