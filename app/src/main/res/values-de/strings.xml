@@ -654,6 +654,10 @@
         <item quantity="one">aus den Kartenausgaben des letzten Monats</item>
         <item quantity="other">aus den Kartenausgaben der letzten %1$d Monate</item>
     </plurals>
+    <plurals name="fire_expenses_short">
+        <item quantity="one">nur %1$d Monat Kartenausgaben - zu wenig für ein Jahr; trage deine Ausgaben ein (Bearbeiten)</item>
+        <item quantity="other">nur %1$d Monate Kartenausgaben - zu wenig für ein Jahr; trage deine Ausgaben ein (Bearbeiten)</item>
+    </plurals>
     <string name="fire_manual">von dir eingegeben</string>
     <string name="fire_savings">Sparrate pro Monat</string>
     <string name="fire_savings_auto">durchschnittlicher Nettozufluss der letzten 12 Monate</string>

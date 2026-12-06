@@ -660,6 +660,10 @@
         <item quantity="one">from the last month of card spending</item>
         <item quantity="other">from the last %1$d months of card spending</item>
     </plurals>
+    <plurals name="fire_expenses_short">
+        <item quantity="one">only %1$d month of card spending - too little for a year; enter your expenses (Edit)</item>
+        <item quantity="other">only %1$d months of card spending - too little for a year; enter your expenses (Edit)</item>
+    </plurals>
     <string name="fire_manual">entered by you</string>
     <string name="fire_savings">Saving per month</string>
     <string name="fire_savings_auto">average net inflow of the last 12 months</string>

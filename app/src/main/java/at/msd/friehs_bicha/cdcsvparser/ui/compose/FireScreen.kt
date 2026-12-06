@@ -227,7 +227,12 @@ private fun InputsCard(fire: FireOverview, onEdit: () -> Unit) {
             when (fire.expensesSource) {
                 FireSource.AUTO -> pluralStringResource(R.plurals.fire_expenses_auto, fire.expenseMonths, fire.expenseMonths)
                 FireSource.MANUAL -> stringResource(R.string.fire_manual)
-                FireSource.NONE -> null
+                // Card spending exists but spans too few months for a year.
+                FireSource.NONE -> if (fire.expenseMonths > 0) {
+                    pluralStringResource(R.plurals.fire_expenses_short, fire.expenseMonths, fire.expenseMonths)
+                } else {
+                    null
+                }
             },
         )
         ValueRow(
