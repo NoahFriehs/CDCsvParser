@@ -48,6 +48,9 @@ data class SummaryDelta(
     val basis: DeltaBasis,
 ) {
     companion object {
+        /** The share of today's value that may sit in symbols without a basis-day price. */
+        const val UNCOMPARED_SHARE = 0.01
+
         /**
          * The point-in-time delta builder of the Main summary hero. Inputs
          * are EXACTLY the same data the charts plot:
@@ -58,12 +61,15 @@ data class SummaryDelta(
          * additionally pinned at the live pass price (card parity), the
          * EUR buffer at face value.
          *
-         * HONESTY RULE: the chip shows "–" (null) instead of a number
-         * whenever the previous point cannot be FULLY priced - the basis
-         * predates the series' first day, or a held (non-zero balance,
-         * non-EUR) symbol has no price history at all. A partially priced
-         * point would silently drop symbols out of the value and fake a
-         * delta (the chart may do this, a single number must not).
+         * HONESTY RULE: both points value the SAME symbols - those with a
+         * price on both days (the EUR buffer always). A symbol without any
+         * price on either day stays out of both, like it stays out of the
+         * headline (real exports hold dozens of unlisted airdrop tokens).
+         * The chip shows "–" (null) when the basis predates the series'
+         * first day, when nothing is priced on both days, or when symbols
+         * priced today but not on the basis day make up
+         * [UNCOMPARED_SHARE] or more of today's value - leaving them out
+         * would then move the number.
          *
          * The delta is measured on the parts of the net worth that move
          * with the market: the point-in-time EUR value of every wallet
@@ -111,12 +117,18 @@ data class SummaryDelta(
             if (prevDay >= firstDate) {
                 val prevBalances = balancesAtEnd(walletDays, prevDay)
                 val lastBalances = balancesAtEnd(walletDays, pinDay)
-                if (
-                    fullyPriced(prevBalances, prevDay, false, series, livePrices) &&
-                    fullyPriced(lastBalances, pinDay, true, series, livePrices)
-                ) {
-                    val valuePrev = valueAt(prevBalances, prevDay, false, series, livePrices)
-                    val valueLast = valueAt(lastBalances, pinDay, true, series, livePrices)
+                val held = (prevBalances.filterValues { it != 0.0 }.keys + lastBalances.filterValues { it != 0.0 }.keys)
+                val compared = held.filter { cur ->
+                    priceAt(cur, prevDay, false, series, livePrices) != null &&
+                        priceAt(cur, pinDay, true, series, livePrices) != null
+                }.toSet()
+                val uncomparedToday = (held - compared).sumOf { cur ->
+                    val p = priceAt(cur, pinDay, true, series, livePrices) ?: return@sumOf 0.0
+                    abs((lastBalances[cur] ?: 0.0) * p)
+                }
+                val valueLast = valueAt(lastBalances.filterKeys { it in compared }, pinDay, true, series, livePrices)
+                if (compared.isNotEmpty() && uncomparedToday < (valueLast + uncomparedToday) * UNCOMPARED_SHARE) {
+                    val valuePrev = valueAt(prevBalances.filterKeys { it in compared }, prevDay, false, series, livePrices)
                     deltaEur = valueLast - valuePrev
                     // A percent over an exactly zero previous value is
                     // undefined (not 0.0): the amount still stands, the
@@ -194,36 +206,12 @@ data class SummaryDelta(
             return series[cur]?.priceAt(day.toEpochDay())
         }
 
-        /**
-         * Every HELD non-EUR symbol at [day] (non-zero running balance)
-         * must have a price source for that day: history for a plain day,
-         * live OR history for the pin day (the chart's fallback).
-         */
-        private fun fullyPriced(
-            balances: Map<String, Double>,
-            day: LocalDate,
-            isPinDay: Boolean,
-            series: Map<String, PriceSeries>,
-            livePrices: Map<String, Double>,
-        ): Boolean {
-            for ((cur, balance) in balances) {
-                if (balance == 0.0 || cur == "EUR") continue
-                val hasLive = livePrices[cur] != null
-                val hasHistory = !series[cur]?.points.isNullOrEmpty()
-                if (isPinDay) {
-                    if (!hasLive && !hasHistory) return false
-                } else if (!hasHistory) {
-                    return false
-                }
-            }
-            return true
-        }
 
         /**
          * The point's EUR value: sum over the held balances at [day] with
          * the day's price (a symbol without a price contributes 0 - the
-         * chart's "contributes 0" rule; [fullyPriced] is the guard that
-         * keeps a partial value from ever reaching the chip). A negative
+         * chart's "contributes 0" rule; the caller passes only the symbols
+         * priced on both days). A negative
          * EUR buffer counts as 0, like the core's tracked figure: it is
          * money from outside the export, not a debt.
          */

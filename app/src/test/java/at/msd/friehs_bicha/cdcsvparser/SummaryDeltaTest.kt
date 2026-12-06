@@ -193,6 +193,39 @@ class SummaryDeltaTest {
     }
 
     @Test
+    fun unlistedTokensWithoutAnyPriceDoNotBlankTheChip() {
+        // BTC is priced on both days; the airdropped DUST token has no
+        // price source at all - it stays out of both points (as it stays
+        // out of the headline) and the chip shows the BTC move.
+        val d = SummaryDelta.deltaChipSnapshot(
+            walletSeries = listOf("BTC;2026-11-20;0.5;0.0", "DUST;2026-11-20;1000000.0;0.0"),
+            history = mapOf("BTC" to listOf(LocalDate.of(2026, 11, 20).toEpochDay() to 1000.0)),
+            livePrices = mapOf("BTC" to 1100.0),
+            today = today,
+            basis = DeltaBasis.DAY,
+            sheetLines = listOf("NW;550.0;0.0;0.0;550.0"),
+        )
+        assertEquals(50.0, d!!.deltaEur!!, 1e-9)
+        assertEquals(10.0, d.deltaPercent!!, 1e-9)
+    }
+
+    @Test
+    fun aMaterialSymbolPricedOnlyTodayStillBlanksTheChip() {
+        // NEW has a live price today but no history for the basis day and
+        // is far above 1 % of the value: leaving it out would move the
+        // number -> "–".
+        val d = SummaryDelta.deltaChipSnapshot(
+            walletSeries = listOf("BTC;2026-11-20;0.5;0.0", "NEW;2026-11-20;10.0;0.0"),
+            history = mapOf("BTC" to listOf(LocalDate.of(2026, 11, 20).toEpochDay() to 1000.0)),
+            livePrices = mapOf("BTC" to 1100.0, "NEW" to 50.0),
+            today = today,
+            basis = DeltaBasis.DAY,
+            sheetLines = listOf("NW;1050.0;0.0;0.0;1050.0"),
+        )
+        assertNull(d!!.deltaEur)
+    }
+
+    @Test
     fun symbolAppearingTodayWithoutAnyPriceIsMissing() {
         // The position exists only on the pin day and neither live nor
         // history prices it: the last point would be partial -> "–".
