@@ -22,7 +22,9 @@ import kotlin.math.max
  * here, too).
  *
  * CF_t is the day's net EXTERNAL EUR inflow: each wallet's balance delta
- * at its flow-day price (fiat exact, the buffer at face). A purchase paid
+ * minus its reward (bonus) delta at the flow-day price (fiat exact, the
+ * buffer at face). The running balance includes the rewards, so a reward
+ * raises V without a flow - it is return, not money put in. A purchase paid
  * from the buffer nets to ~0 (the fiat leg plus the token leg), one paid
  * with money the export never deposited (the buffer clamped at 0) is an
  * inflow of the coins' value, a sale into the buffer nets to ~0. The
@@ -83,6 +85,7 @@ object ReturnSeriesBuilder {
         // processed day (the series carries running values, not deltas) +
         // the cursor into its ascending day list.
         val lastBalance = HashMap<String, Double>()
+        val lastBonus = HashMap<String, Double>()
         val cursor = HashMap<String, Int>()
         var day = firstDate
         while (day <= pinDay) {
@@ -100,11 +103,13 @@ object ReturnSeriesBuilder {
                     // this export: 0, like the tracked figure (a negative
                     // value would void both metrics).
                     val balance = if (cur == "EUR") max(0.0, days[i].balance) else days[i].balance
-                    val previous = lastBalance[cur] ?: 0.0
+                    val bonus = days[i].bonus
+                    val inflow = (balance - (lastBalance[cur] ?: 0.0)) - (bonus - (lastBonus[cur] ?: 0.0))
                     priceAt(cur, days[i].date)?.let { p ->
-                        if (balance != previous) cf += (balance - previous) * p
+                        if (inflow != 0.0) cf += inflow * p
                     }
                     lastBalance[cur] = balance
+                    lastBonus[cur] = bonus
                     i++
                 }
                 cursor[cur] = i

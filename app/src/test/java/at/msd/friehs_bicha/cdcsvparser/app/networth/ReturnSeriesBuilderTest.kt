@@ -157,6 +157,29 @@ class ReturnSeriesBuilderTest {
     }
 
     @Test
+    fun rewardsRaiseTheValueWithoutAFlow() {
+        // The running balance includes the rewards: a staking reward is
+        // return, not money put in - only the bought coin is a flow.
+        val start = LocalDate.of(2026, 1, 1)
+        val priced = ReturnSeriesBuilder.build(
+            walletSeries = listOf(
+                "BTC;2026-01-01;1.000000;0.000000",     // bought 1 BTC
+                "BTC;2026-01-02;1.100000;0.100000",     // +0.1 reward
+            ),
+            history = mapOf("BTC" to listOf(start.toEpochDay() to 100.0)),
+            livePrices = emptyMap(),
+            today = start.plusDays(1),
+        )
+        assertEquals(
+            listOf(
+                "R;2026-01-01;100.000000;100.000000",
+                "R;2026-01-02;110.000000;0.000000",
+            ),
+            priced.lines,
+        )
+    }
+
+    @Test
     fun walletSeriesCountsBuysAsFlowsAndRewardsAsReturn() {
         val start = LocalDate.of(2026, 1, 1)
         val wallet = listOf(
