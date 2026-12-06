@@ -89,7 +89,7 @@ class RowModelsTest {
         // Below a cent: a neutral zero, never "-0 €".
         val dust = transactionRow(tx("Balance Conversion", -0.01323, "LUNA", native = 0.0001))
         assertEquals(0.0, dust.nativeSigned, 0.0)
-        assertEquals("0 €", dust.nativeAmount)
+        assertEquals("0.00 €", dust.nativeAmount)
         // No token amount: the EUR value keeps its own sign.
         assertEquals(-5.0, transactionRow(tx("Fee", 0.0, "EUR", native = -5.0)).nativeSigned, 1e-9)
     }
@@ -114,10 +114,10 @@ class RowModelsTest {
 
     @Test
     fun walletRowEurValueHasAtMostTwoDecimals() {
-        // Like the cards: cents, never "1011.59294 €".
+        // Like the cards: grouped cents, never "1011.59294 €".
         val row = walletRow(cardWallet("CASHBACK", 1011.59294, 0))
         assertEquals(1011.59294, row.assetValue, 1e-9)
-        assertTrue(row.assetValueText, row.assetValueText.matches(Regex("1011[.,]59 €")))
+        assertTrue(row.assetValueText, row.assetValueText.matches(Regex("1[.,]011[.,]59 €")))
     }
 
     @Test

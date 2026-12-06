@@ -18,7 +18,7 @@ class PrivacyTest {
         Privacy.set(true)
         assertEquals(Privacy.MASK, StringHelper.formatAmountToString(1234.5))
         assertEquals(Privacy.MASK, StringHelper.formatAmountToString(0.25, 8, "BTC"))
-        assertEquals("+12.5 %", StringHelper.formatAmountToString(12.5, 2, "%", true))
+        assertEquals("+12.50 %", StringHelper.formatAmountToString(12.5, 2, "%", true))
         assertEquals(Privacy.MASK, compactEuro(1200.0, Locale.US))
         assertEquals(Privacy.MASK, Privacy.mask("0.5"))
     }
@@ -26,12 +26,12 @@ class PrivacyTest {
     @Test
     fun notificationTextKeepsTheFigure() {
         Privacy.set(true)
-        assertEquals("1234.5 €", StringHelper.formatAmountToString(1234.5, respectPrivacy = false))
+        assertEquals("1,234.50 €", StringHelper.formatAmountToString(1234.5, respectPrivacy = false))
     }
 
     @Test
     fun offShowsEverything() {
-        assertEquals("1234.5 €", StringHelper.formatAmountToString(1234.5))
+        assertEquals("1,234.50 €", StringHelper.formatAmountToString(1234.5))
         assertEquals("1.2k €", compactEuro(1200.0, Locale.US))
         assertEquals("0.5", Privacy.mask("0.5"))
     }

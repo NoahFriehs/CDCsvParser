@@ -24,19 +24,19 @@ class DisplayCurrencyTest {
     fun textConvertsAtTodaysRateAndKeepsOtherSymbols() {
         // 0.8 EUR per USD -> 1.25 USD per EUR.
         DisplayCurrency.apply("USD", 0.8, listOf(day(2026, 1, 1) to 0.9))
-        assertEquals("125 $", StringHelper.formatAmountToString(100.0))
-        assertEquals("+12.5 $", StringHelper.formatAmountToString(10.0, 2, "€", true))
-        assertEquals("5 %", StringHelper.formatAmountToString(5.0, 2, "%"))
+        assertEquals("125.00 $", StringHelper.formatAmountToString(100.0))
+        assertEquals("+12.50 $", StringHelper.formatAmountToString(10.0, 2, "€", true))
+        assertEquals("5.00 %", StringHelper.formatAmountToString(5.0, 2, "%"))
         assertEquals("0.5 BTC", StringHelper.formatAmountToString(0.5, 6, "BTC"))
         // Already converted (the charts): the display symbol skips a second conversion.
-        assertEquals("100 $", StringHelper.formatAmountToString(100.0, 2, DisplayCurrency.symbol))
+        assertEquals("100.00 $", StringHelper.formatAmountToString(100.0, 2, DisplayCurrency.symbol))
     }
 
     @Test
     fun noRateKeepsEur() {
         DisplayCurrency.apply("CHF", null, emptyList())
         assertFalse(DisplayCurrency.converting)
-        assertEquals("100 €", StringHelper.formatAmountToString(100.0))
+        assertEquals("100.00 €", StringHelper.formatAmountToString(100.0))
     }
 
     @Test

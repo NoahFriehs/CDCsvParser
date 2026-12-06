@@ -59,7 +59,8 @@ object StringHelper {
     }
 
     /**
-     * Formats an amount to a String
+     * Formats an amount to a String: grouped digits, fixed decimals for
+     * money (up to two), trailing zeros dropped for finer quantities.
      *
      * @param amount the amount to be formatted
      * @param decimalNumbers the amount of decimal numbers
@@ -84,10 +85,15 @@ object StringHelper {
             shown = DisplayCurrency.fromEur(amount)
             unit = DisplayCurrency.symbol
         }
-        val df = DecimalFormat("#0." + "0".repeat(decimalNumbers))
+        // Money (up to two decimals) keeps them all, grouped ("7.163,45",
+        // "0,00"); finer quantities drop their trailing zeros.
+        val df = DecimalFormat(if (decimalNumbers > 0) "#,##0." + "0".repeat(decimalNumbers) else "#,##0")
+        // A value that rounds to zero shows no sign ("-0,00").
+        if (Math.abs(shown) < 0.5 * Math.pow(10.0, -decimalNumbers.toDouble())) shown = 0.0
+        val digits = df.format(shown).let { if (decimalNumbers > 2) removeLastZeros(it) else it }
         if (writePlusIfPositive && shown > 0)
-            return "+" + removeLastZeros(df.format(shown)) + " $unit"
-        return removeLastZeros(df.format(shown)) + " $unit"
+            return "+$digits $unit"
+        return "$digits $unit"
     }
 
 

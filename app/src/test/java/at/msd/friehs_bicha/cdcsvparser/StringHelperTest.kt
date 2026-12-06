@@ -63,4 +63,24 @@ class StringHelperTest {
         assertTrue(out.contains("12,34") || out.contains("12.34")) // locale dependent symbol/decimal
         assertTrue(h.formatAmountToString(12.0, writePlusIfPositive = true).startsWith("+"))
     }
+
+    @Test
+    fun moneyIsGroupedWithFixedCents() {
+        // Locale-independent check: strip the grouping/decimal symbols.
+        val digits = { v: Double -> h.formatAmountToString(v, respectPrivacy = false).replace(Regex("[.,\u00A0\u202F ]"), "") }
+        assertEquals("723321€", digits(7233.21))
+        assertEquals("32490€", digits(324.9))      // never "324,9"
+        assertEquals("000€", digits(0.0))
+        assertTrue(Regex("^7[.,\u00A0\u202F]233[.,]21 €$").matches(h.formatAmountToString(7233.21, respectPrivacy = false)))
+    }
+
+    @Test
+    fun aValueRoundingToZeroHasNoSign() {
+        assertTrue(!h.formatAmountToString(-0.001, respectPrivacy = false).startsWith("-"))
+    }
+
+    @Test
+    fun finerQuantitiesStillDropTrailingZeros() {
+        assertEquals("05BTC", h.formatAmountToString(0.5, 6, "BTC", respectPrivacy = false).replace(Regex("[.,\u00A0\u202F ]"), ""))
+    }
 }
