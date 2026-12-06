@@ -9,10 +9,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SecureTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
@@ -38,7 +39,7 @@ fun SignUpScreen(
     errorMessage: String?,
 ) {
     var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
+    val password = rememberTextFieldState()
 
     Column(
         modifier = Modifier
@@ -70,12 +71,9 @@ fun SignUpScreen(
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(12.dp))
-        TextField(
-            value = password,
-            onValueChange = { password = it },
+        SecureTextField(
+            state = password,
             label = { Text(stringResource(R.string.password)) },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
             modifier = Modifier.fillMaxWidth(),
         )
 
@@ -90,7 +88,7 @@ fun SignUpScreen(
 
         Spacer(Modifier.height(16.dp))
         Button(
-            onClick = { onSignup(email, password) },
+            onClick = { onSignup(email, password.text.toString()) },
             modifier = Modifier.fillMaxWidth().a11yTarget(),
         ) {
             Text(stringResource(R.string.signup))

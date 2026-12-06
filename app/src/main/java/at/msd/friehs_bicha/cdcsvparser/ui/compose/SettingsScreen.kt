@@ -26,19 +26,22 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
+import androidx.compose.material3.SecureTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.LaunchedEffect
@@ -514,7 +517,9 @@ private fun LogSection(
 /**
  * A masked API-key field with a show/hide toggle and a clear
  * action. Persistence happens at every change (the value is a short
- * local settings string, not user data).
+ * local settings string, not user data). The field owns a
+ * `TextFieldState`; the callers keep the plain String API, synced both
+ * ways (typing reports out, a clear or reload from outside writes in).
  */
 @Composable
 internal fun ApiKeyField(
@@ -524,13 +529,34 @@ internal fun ApiKeyField(
     onClear: () -> Unit,
 ) {
     var visible by remember { mutableStateOf(false) }
-    TextField(
-        value = value,
-        onValueChange = onValueChange,
+    val state = rememberTextFieldState(value)
+    val currentValue by rememberUpdatedState(value)
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+    // Texts reported out whose echo has not come back yet: an incoming
+    // value matching one is that echo, not an outside write - writing it
+    // in would drop a key typed before the echo arrived.
+    val reported = remember { ArrayDeque<String>() }
+    LaunchedEffect(value) {
+        val echo = reported.indexOf(value)
+        if (echo >= 0) {
+            repeat(echo + 1) { reported.removeFirst() }
+        } else if (state.text.toString() != value) {
+            state.setTextAndPlaceCursorAtEnd(value)
+        }
+    }
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }.collect {
+            if (it != currentValue) {
+                reported.addLast(it)
+                currentOnValueChange(it)
+            }
+        }
+    }
+    SecureTextField(
+        state = state,
         label = { Text(label) },
-        singleLine = true,
-        visualTransformation =
-            if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+        textObfuscationMode =
+            if (visible) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
         trailingIcon = {
             // Text toggle (the icons-core set of the current BOM carries no
             // visibility glyph; the word is clearer in any locale).

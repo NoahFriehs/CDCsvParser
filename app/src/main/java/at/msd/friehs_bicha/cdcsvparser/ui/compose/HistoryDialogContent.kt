@@ -23,8 +23,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxDefaults
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
@@ -32,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +42,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.nav.HISTORY_FILE_PATTERN
 import at.msd.friehs_bicha.cdcsvparser.general.HistoryFileUtil
 import java.text.SimpleDateFormat
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 /**
  * Upload history list (Compose): pick an old upload to parse or delete
@@ -91,6 +91,7 @@ fun HistoryDialogContent(
 
     val sdf = remember { SimpleDateFormat(HISTORY_FILE_PATTERN, Locale.getDefault()) }
     val display = remember { SimpleDateFormat("d.M. HH:mm", Locale.getDefault()) }
+    val scope = rememberCoroutineScope()
 
     val confirmFile = fileToConfirmDelete
     if (confirmFile != null) {
@@ -180,10 +181,7 @@ fun HistoryDialogContent(
         LazyColumn(modifier = Modifier.fillMaxWidth()) {
         itemsIndexed(files) { index, file ->
             val isSelected = file.name in selectedNames
-            val state = rememberSwipeToDismissBoxState(
-                initialValue = SwipeToDismissBoxValue.Settled,
-                confirmValueChange = { it != SwipeToDismissBoxValue.Settled },
-            )
+            val state = rememberSwipeToDismissBoxState()
             StaggeredListAppear(index, settleStartedAt) {
                 SwipeToDismissBox(
                     state = state,
@@ -196,6 +194,12 @@ fun HistoryDialogContent(
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
+                    // A swipe asks like the delete icon does; the row slides
+                    // back so a cancelled dialog leaves it in place.
+                    onDismiss = {
+                        fileToConfirmDelete = file
+                        scope.launch { state.reset() }
+                    },
                 ) {
                     Row(
                         modifier = Modifier
