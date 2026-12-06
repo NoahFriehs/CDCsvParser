@@ -364,20 +364,26 @@ private fun computeOverview(coins: Map<String, List<Pair<Long, Double>>>): TaxLi
 @Composable
 private fun TaxCard(title: String, content: @Composable () -> Unit) {
     Card(shape = CardCorners, modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+        // The rows carry the touch-target height themselves: no extra gap.
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 4.dp))
             content()
         }
     }
 }
 
-/** A figure; [onClick] (its rows in Activity) adds a chevron and makes the row tappable. */
+/**
+ * A figure; [onClick] (its rows in Activity) adds a chevron and makes the
+ * row tappable. Every row has the touch-target height, tappable or not,
+ * so a card keeps one rhythm.
+ */
 @Composable
 private fun TaxRow(label: String, value: String, warn: Boolean = false, onClick: (() -> Unit)? = null) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick).a11yTarget() else Modifier),
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .a11yTarget(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
