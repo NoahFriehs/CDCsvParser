@@ -122,6 +122,17 @@ android {
         // Android framework calls (Log, etc.) in unit tests return default
         // values instead of throwing "not mocked"
         unitTests.setReturnDefaultValues(true)
+        // Compose preview screenshot tests (src/screenshotTest/kotlin):
+        // `update…TestSuite` records the references, `test…TestSuite`
+        // diffs against them.
+        screenshotTests.create("screenshotTest") {
+            engineVersion = "0.0.1-alpha17"
+            targetVariants.add("debug")
+            dependencies {
+                implementation("androidx.compose.ui:ui-tooling")
+                implementation("com.android.tools.screenshot:screenshot-validation-api:0.0.1-alpha17")
+            }
+        }
     }
     externalNativeBuild {
         cmake {

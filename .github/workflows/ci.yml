@@ -103,6 +103,22 @@ jobs:
       - name: Run JVM unit tests
         run: ./gradlew testDebugUnitTest --no-daemon
 
+      # Compose previews rendered on the JVM (layoutlib, no device) and
+      # diffed against the committed references in
+      # app/src/screenshotTestDefaultDebug/reference/. An intended visual
+      # change re-records them locally: updateDebugScreenshotTestDefaultTestSuite.
+      - name: Screenshot tests (Compose previews vs the references)
+        run: ./gradlew :app:testDebugScreenshotTestDefaultTestSuite --no-daemon
+
+      - name: Upload the screenshot diff report (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: screenshot-diffs
+          path: app/build/reports/tests/testDebugScreenshotTestDefaultTestSuite/
+          if-no-files-found: ignore
+          retention-days: 7
+
       # Profile generation stays the documented local recipe (device +
       # KVM budget); the release artifacts must still ship the committed
       # profile, so the lane builds the release APK and verifies that:
