@@ -383,6 +383,62 @@ class ChartDataTest {
     }
 
     @Test
+    fun `a later-listed symbol does not mark the buckets before its purchase as estimated`() {
+        // FUND_A held all year with history since January; FUND_B listed
+        // (first price) and bought only in May. The Jan..Apr buckets carry
+        // FUND_A alone at real prices - nothing to estimate.
+        val wallet = mapOf(
+            "FUND_A" to (1..7).map { WalletDay(day(2023, it, 2), 1.0, 0.0) },
+            "FUND_B" to listOf(WalletDay(day(2023, 5, 10), 2.0, 0.0)),
+        )
+        val prices = mapOf(
+            "FUND_A" to PriceSeries(listOf(ed(2023, 1, 1) to 100.0)),
+            "FUND_B" to PriceSeries(listOf(ed(2023, 5, 1) to 50.0)),
+        )
+        val (value, _, _, estimatedCount) = historicalStockSeries(
+            wallet, prices, emptyList(), TimeFrame.MONTH, day(2023, 7, 15),
+        )
+        assertEquals(7, value.size)
+        assertEquals(0, estimatedCount)
+    }
+
+    @Test
+    fun `a held symbol without any price series is unvalued, not estimated`() {
+        // FUND has real history; the unlisted ELTIF has none at all - it adds
+        // nothing to the value and must not dash the buckets it is held in.
+        val wallet = mapOf(
+            "FUND" to (1..7).map { WalletDay(day(2023, it, 2), 1.0, 0.0) },
+            "ELTIF" to listOf(WalletDay(day(2023, 2, 2), 5.0, 0.0), WalletDay(day(2023, 5, 2), 0.0, 0.0)),
+        )
+        val prices = mapOf("FUND" to PriceSeries(listOf(ed(2023, 1, 1) to 100.0)))
+        val (value, _, _, estimatedCount) = historicalStockSeries(
+            wallet, prices, emptyList(), TimeFrame.MONTH, day(2023, 7, 15),
+        )
+        assertEquals(100.0, value[2].value, 1e-9)   // March: FUND only
+        assertEquals(0, estimatedCount)
+    }
+
+    @Test
+    fun `an estimated bucket after a real one keeps the dashed prefix through it`() {
+        // BTC held Jan..Feb with real history; ETH bought in March but its
+        // history starts in May: March and April are estimates, so the
+        // dashed prefix runs through April.
+        val wallet = mapOf(
+            "BTC" to listOf(WalletDay(day(2023, 1, 2), 1.0, 0.0), WalletDay(day(2023, 2, 2), 0.0, 0.0)),
+            "ETH" to listOf(WalletDay(day(2023, 3, 2), 1.0, 0.0)),
+        )
+        val prices = mapOf(
+            "BTC" to PriceSeries(listOf(ed(2023, 1, 1) to 20000.0)),
+            "ETH" to PriceSeries(listOf(ed(2023, 5, 1) to 1800.0)),
+        )
+        val (value, _, _, estimatedCount) = historicalStockSeries(
+            wallet, prices, emptyList(), TimeFrame.MONTH, day(2023, 7, 15),
+        )
+        assertEquals(7, value.size)
+        assertEquals(4, estimatedCount)   // Jan, Feb real but before the last estimate (Apr)
+    }
+
+    @Test
     fun `no history at all - only the pinned bucket is real`() {
         val wallet =
             mapOf("BTC" to listOf(WalletDay(day(2023, 1, 2), 1.0, 0.0)))

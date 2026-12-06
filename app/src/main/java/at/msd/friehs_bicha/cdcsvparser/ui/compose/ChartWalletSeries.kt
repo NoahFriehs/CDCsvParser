@@ -165,13 +165,14 @@ fun historicalStockSeries(
         spentPerBucket[key] = (spentPerBucket[key] ?: 0.0) + point.value
     }
 
-    // Earliest day on which EVERY priced symbol has real history: the max
-    // of each series' first point day. Buckets ending before it ride the
-    // first-price back-fill (an estimate); with no history at all every
-    // non-pined bucket is estimated.
-    val realStartEpoch = prices.values
-        .mapNotNull { s -> s.points.firstOrNull()?.first }
-        .maxOrNull()
+    // Each symbol's first real history day: before it the symbol rides the
+    // first-price back-fill (an estimate). Only symbols HELD in a bucket
+    // count - a fund listed later than the others must not mark the
+    // buckets before its own purchase as estimated. A symbol without any
+    // series is unvalued (it adds nothing), not estimated; with no history
+    // at all every bucket but the pinned one is an estimate.
+    val realStart = prices.mapNotNull { (cur, s) -> s.points.firstOrNull()?.first?.let { cur to it } }.toMap()
+    val noHistory = realStart.isEmpty()
 
     // Per currency: one cursor into its ascending running-balance list.
     val cursor = HashMap<String, Int>().apply { walletSeries.keys.forEach { put(it, 0) } }
@@ -182,11 +183,16 @@ fun historicalStockSeries(
         val key = bucketKey(at, frame)
         var value = 0.0
         var bonus = 0.0
+        var estimated = false
         for ((cur, days) in walletSeries) {
             var i = cursor.getValue(cur)
             while (i < days.size && days[i].date <= at) i++
             cursor[cur] = i
             val last = days.getOrNull(i - 1) ?: continue   // no position yet
+            if (last.balance != 0.0 || last.bonus != 0.0) {
+                val start = realStart[cur]
+                if (noHistory || (start != null && at.toEpochDay() < start)) estimated = true
+            }
             val price = if (at == pinDay) {
                 // The still-open bucket is valued with the live card prices
                 // (card parity), falling back to the history for symbols
@@ -200,8 +206,9 @@ fun historicalStockSeries(
         }
         spentSoFar += spentPerBucket[key] ?: 0.0
         // The live-price-pinned bucket is never estimated (it carries the
-        // card prices); everything else before real history is an estimate.
-        if (at != pinDay && (realStartEpoch == null || at.toEpochDay() < realStartEpoch)) estimatedCount++
+        // card prices). The dashed region is a prefix: it runs through the
+        // LAST estimated bucket, so no estimate is drawn as real.
+        if (at != pinDay && estimated) estimatedCount = valuePoints.size + 1
         valuePoints.add(ChartPoint(key, value))
         plPoints.add(ChartPoint(key, value - spentSoFar))
         bonusPoints.add(ChartPoint(key, bonus))
