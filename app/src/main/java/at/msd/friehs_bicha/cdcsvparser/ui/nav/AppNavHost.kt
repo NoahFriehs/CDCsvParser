@@ -196,6 +196,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
             ) {
                 navigation<OverviewTab>(startDestination = OverviewRoute) {
                     composable<OverviewRoute> {
+                        SecureWhileShown()
                         OverviewDestination(
                             snackbarHostState = snackbarHostState,
                             imports = imports,
@@ -203,6 +204,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                         )
                     }
                     composable<NetWorthRoute> {
+                        SecureWhileShown()
                         NetWorthDestination(
                             onTrackedAssetsClick = { showHoldings(HoldingsSection.WALLETS) },
                             onHoldingsClick = ::showHoldings,

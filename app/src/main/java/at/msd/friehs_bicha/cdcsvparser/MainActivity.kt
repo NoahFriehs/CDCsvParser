@@ -9,6 +9,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.nav.ImportDispatch
 import at.msd.friehs_bicha.cdcsvparser.util.EdgeToEdge
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
+import at.msd.friehs_bicha.cdcsvparser.util.SecureScreens
 
 /**
  * Single-activity shell: every screen is a destination of the one Compose
@@ -28,6 +29,7 @@ class MainActivity : AppCompatActivity() {
         val showLoginFirst = fresh && PreferenceHelper.getIsFirstStart(applicationContext)
         // Before the first frame: privacy mode must never flash real amounts.
         Privacy.set(PreferenceHelper.getPrivacyMode(applicationContext))
+        SecureScreens.set(PreferenceHelper.getSecureScreens(applicationContext))
         if (fresh && intent.hasExtra("fastStart")) {
             intent.removeExtra("fastStart")
             // The overview shows the reload's progress like an import's.

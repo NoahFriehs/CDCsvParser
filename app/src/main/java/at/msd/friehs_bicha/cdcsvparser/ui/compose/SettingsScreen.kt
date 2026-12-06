@@ -54,6 +54,10 @@ import androidx.compose.ui.text.style.TextAlign
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.setPrivacy
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.SecureScreens
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
  * Settings screen (Compose) in two tabs: General, Data & account. All
@@ -167,6 +171,17 @@ fun SettingsScreen(
                         checked = Privacy.hidden,
                         enabled = true,
                         onCheckedChange = { setPrivacy(privacyScope, appContext, it) },
+                    )
+                    SwitchRow(
+                        label = stringResource(R.string.secure_screens_title),
+                        checked = SecureScreens.enabled,
+                        enabled = true,
+                        onCheckedChange = { on ->
+                            SecureScreens.set(on)
+                            privacyScope.launch(Dispatchers.IO) {
+                                PreferenceHelper.setSecureScreens(appContext, on)
+                            }
+                        },
                     )
 
                     Spacer(Modifier.height(24.dp))

@@ -57,6 +57,7 @@ object PreferenceHelper {
     const val WRAPUP_HIDE_SMALL = "wrapup_hide_small"
     const val WRAPUP_MIN_PERCENT = "wrapup_min_percent"
     const val PRIVACY_MODE = "privacy_mode"
+    const val SECURE_SCREENS = "secure_screens"
     const val DISPLAY_CURRENCY = "display_currency"
     const val MAX_LOG_LEVEL = "MAX_LOG_LEVEL"
     const val IS_FIRST_START = "IS_FIRST_START"
@@ -418,6 +419,18 @@ object PreferenceHelper {
         awaitLoaded()
         put(PRIVACY_MODE, on)
         persist(PRIVACY_MODE, on)
+    }
+
+    /** Screen protection on Overview and Net worth (default on). */
+    fun getSecureScreens(context: Context): Boolean {
+        awaitLoaded()
+        return cachedBoolean(SECURE_SCREENS) ?: true
+    }
+
+    fun setSecureScreens(context: Context, on: Boolean) {
+        awaitLoaded()
+        put(SECURE_SCREENS, on)
+        persist(SECURE_SCREENS, on)
     }
 
     /** The wrap-up hides movers below [getWrapUpMinPercent] of the portfolio (default on). */

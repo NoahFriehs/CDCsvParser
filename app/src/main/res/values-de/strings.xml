@@ -693,4 +693,5 @@
     <string name="privacy_hide">Beträge ausblenden</string>
     <string name="privacy_show">Beträge anzeigen</string>
     <string name="privacy_mode_title">Privatsphäre-Modus (Beträge ausblenden)</string>
+    <string name="secure_screens_title">Bildschirmschutz (keine Screenshots von Übersicht und Nettovermögen, leer in den letzten Apps)</string>
 </resources>
