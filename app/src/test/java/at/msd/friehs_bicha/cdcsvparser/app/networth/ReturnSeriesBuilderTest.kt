@@ -157,6 +157,53 @@ class ReturnSeriesBuilderTest {
     }
 
     @Test
+    fun theBackedWindowStartsWhenEstimatesFallBelowOnePercent() {
+        // BTC held from day 0, its history only from day 2: days 0-1 ride
+        // the first-close back-fill (all of the value) - the backed window
+        // starts on day 2.
+        val start = LocalDate.of(2026, 1, 1)
+        val priced = ReturnSeriesBuilder.build(
+            walletSeries = listOf("BTC;2026-01-01;1.000000;0.000000"),
+            history = mapOf("BTC" to listOf(start.plusDays(2).toEpochDay() to 100.0)),
+            livePrices = emptyMap(),
+            today = start.plusDays(3),
+        )
+        assertEquals(start, priced.firstDay)
+        assertEquals(start.plusDays(2), priced.backedFrom)
+        assertEquals(listOf("2026-01-03", "2026-01-04"), priced.backedLines.map { it.split(';')[1] })
+    }
+
+    @Test
+    fun estimatedDustBelowOnePercentDoesNotMoveTheWindow() {
+        // A tiny DUST position without history until day 3 is < 1 % of the
+        // value: the window stays at the first day.
+        val start = LocalDate.of(2026, 1, 1)
+        val priced = ReturnSeriesBuilder.build(
+            walletSeries = listOf("BTC;2026-01-01;1.000000;0.000000", "DUST;2026-01-01;1.000000;0.000000"),
+            history = mapOf(
+                "BTC" to listOf(start.toEpochDay() to 1000.0),
+                "DUST" to listOf(start.plusDays(3).toEpochDay() to 0.5),
+            ),
+            livePrices = emptyMap(),
+            today = start.plusDays(4),
+        )
+        assertEquals(start, priced.backedFrom)
+    }
+
+    @Test
+    fun nothingBackedYieldsNoBackedLines() {
+        val start = LocalDate.of(2026, 1, 1)
+        val priced = ReturnSeriesBuilder.build(
+            walletSeries = listOf("XYZ;2026-01-01;1.000000;0.000000"),
+            history = mapOf("XYZ" to listOf(start.plusDays(9).toEpochDay() to 1.0)),
+            livePrices = emptyMap(),
+            today = start.plusDays(2),
+        )
+        assertNull(priced.backedFrom)
+        assertEquals(emptyList<String>(), priced.backedLines)
+    }
+
+    @Test
     fun rewardsRaiseTheValueWithoutAFlow() {
         // The running balance includes the rewards: a staking reward is
         // return, not money put in - only the bought coin is a flow.

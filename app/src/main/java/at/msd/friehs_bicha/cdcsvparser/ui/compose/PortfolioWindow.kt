@@ -29,7 +29,9 @@ internal suspend fun portfolioWindowMetrics(
         livePrices = HeldPrices.fromCache(currencies),
         today = LocalDate.now(),
     )
-    val first = from.toString()
+    // Never before the backed window: earlier days ride estimated prices.
+    val backed = priced.backedFrom ?: return null
+    val first = maxOf(from, backed).toString()
     val last = to?.toString()
     // ISO dates compare as strings; the first kept line opens the window.
     val window = priced.lines.filter {

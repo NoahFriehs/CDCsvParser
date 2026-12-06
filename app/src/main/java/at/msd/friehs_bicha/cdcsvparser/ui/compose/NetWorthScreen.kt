@@ -65,6 +65,8 @@ fun NetWorthScreen(
     returnsFirstDay: LocalDate?,
     /** The benchmark the returns are compared with (its symbol); "" = none picked. */
     returnsBenchmark: String = "",
+    /** The returns window starts after the first activity (earlier prices estimated). */
+    returnsEstimatedBefore: Boolean = false,
     /** Tracked assets row tap: the existing per-wallet screen. */
     onTrackedAssetsClick: () -> Unit,
     /** Liabilities, assets & stocks row tap: that section of the Holdings tab. */
@@ -198,7 +200,7 @@ fun NetWorthScreen(
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Spacer(Modifier.height(8.dp))
-                ReturnsBlock(returns = returns, firstDay = returnsFirstDay, benchmark = returnsBenchmark)
+                ReturnsBlock(returns = returns, firstDay = returnsFirstDay, benchmark = returnsBenchmark, estimatedBefore = returnsEstimatedBefore)
             }
             // The goals card: hidden until the user has a goal (no goals
             // = nothing to show, no empty-state noise on the headline
@@ -257,7 +259,12 @@ private fun otherFormat(): (Int) -> String {
  * core output - the block never computes a figure of its own.
  */
 @Composable
-internal fun ReturnsBlock(returns: ReturnsMetrics, firstDay: LocalDate, benchmark: String = "") {
+internal fun ReturnsBlock(
+    returns: ReturnsMetrics,
+    firstDay: LocalDate,
+    benchmark: String = "",
+    estimatedBefore: Boolean = false,
+) {
     val twrLabel = stringResource(R.string.networth_returns_twr)
     val irrLabel = stringResource(R.string.networth_returns_irr)
     val since = pluralStringResource(
@@ -286,11 +293,9 @@ internal fun ReturnsBlock(returns: ReturnsMetrics, firstDay: LocalDate, benchmar
         return percent(abs) + " (" + percent(annualized) + " " + annSuffix + ")"
     }
 
-    val caption = since + if (returns.twrSkipped > 0) {
-        " " + noValuation
-    } else {
-        ""
-    }
+    val estimatedNote = stringResource(R.string.networth_returns_estimated_before)
+    val caption = since + (if (returns.twrSkipped > 0) " " + noValuation else "") +
+        (if (estimatedBefore) "\n" + estimatedNote else "")
 
     Card(
         shape = CardCorners,

@@ -40,8 +40,26 @@ import kotlin.math.max
 object ReturnSeriesBuilder {
 
     /** The built series: the core-ready lines + the window's first day
-     * (the display's "since" label). */
-    data class PricedSeries(val lines: List<String>, val firstDay: LocalDate?)
+     * (the display's "since" label). [backedFrom] is the first day the
+     * prices back: from it on, holdings valued with a back-filled
+     * (estimated) price stay below [ESTIMATED_SHARE] of the value; null
+     * when no day is backed. A return metric starts there - the earlier
+     * days ride flat estimates against exact fiat legs. */
+    data class PricedSeries(
+        val lines: List<String>,
+        val firstDay: LocalDate?,
+        val backedFrom: LocalDate? = firstDay,
+    ) {
+        /** The lines from [backedFrom] on (empty when nothing is backed). */
+        val backedLines: List<String>
+            get() {
+                val from = backedFrom?.toString() ?: return emptyList()
+                return lines.filter { it.split(';')[1] >= from }
+            }
+    }
+
+    /** The share of the value that may ride estimated prices on a backed day. */
+    const val ESTIMATED_SHARE = 0.01
 
     /**
      * @param walletSeries the core's per-wallet daily lines
@@ -79,6 +97,13 @@ object ReturnSeriesBuilder {
             else -> priceSeries[cur]?.priceAt(day.toEpochDay())
         }
 
+        /** True when [cur] is valued on [day] with the first-close back-fill. */
+        fun estimated(cur: String, day: LocalDate): Boolean {
+            if (cur == "EUR" || (day == pinDay && livePrices[cur] != null)) return false
+            val first = priceSeries[cur]?.points?.firstOrNull()?.first ?: return false
+            return day.toEpochDay() < first
+        }
+
         val capacity = (pinDay.toEpochDay() - firstDate.toEpochDay() + 1).toInt()
         val lines = ArrayList<String>(capacity)
         // Per currency: the running balance at the END of the last
@@ -87,6 +112,7 @@ object ReturnSeriesBuilder {
         val lastBalance = HashMap<String, Double>()
         val lastBonus = HashMap<String, Double>()
         val cursor = HashMap<String, Int>()
+        var lastEstimatedDay: LocalDate? = null
         var day = firstDate
         while (day <= pinDay) {
             var cf = 0.0
@@ -115,14 +141,24 @@ object ReturnSeriesBuilder {
                 cursor[cur] = i
             }
             var value = 0.0
+            var estimatedValue = 0.0
             for ((cur, balance) in lastBalance) {
                 val p = priceAt(cur, day) ?: continue
                 value += balance * p
+                if (estimated(cur, day)) estimatedValue += kotlin.math.abs(balance * p)
+            }
+            if (estimatedValue > 0.0 && (value <= 0.0 || estimatedValue >= value * ESTIMATED_SHARE)) {
+                lastEstimatedDay = day
             }
             lines.add("R;" + day + ";" + format(value) + ";" + format(cf))
             day = day.plusDays(1)
         }
-        return PricedSeries(lines, firstDate)
+        val backedFrom = when (lastEstimatedDay) {
+            null -> firstDate
+            pinDay -> null
+            else -> lastEstimatedDay.plusDays(1)
+        }
+        return PricedSeries(lines, firstDate, backedFrom)
     }
 
     /**

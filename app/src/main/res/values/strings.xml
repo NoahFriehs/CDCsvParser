@@ -302,6 +302,7 @@
         <item quantity="one">since %1$s (%2$d day)</item>
         <item quantity="other">since %1$s (%2$d days)</item>
     </plurals>
+    <string name="networth_returns_estimated_before">Earlier prices are estimated (no price history back then) and not counted.</string>
     <plurals name="networth_returns_no_valuation">
         <item quantity="one">(%1$d day without valuation)</item>
         <item quantity="other">(%1$d days without valuation)</item>

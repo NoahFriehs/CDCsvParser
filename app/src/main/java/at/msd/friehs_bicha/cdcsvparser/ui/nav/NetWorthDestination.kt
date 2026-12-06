@@ -63,7 +63,14 @@ class NetWorthViewModel(
 ) : ViewModel() {
 
     /** The returns block: the core metric lines parsed + the priced series' first day + the compared benchmark ("" = none). */
-    data class ReturnsState(val metrics: ReturnsMetrics, val firstDay: LocalDate, val benchmark: String = "")
+    /** [estimatedBefore] = the window starts later than the first activity:
+     *  the earlier days rode estimated prices and are left out. */
+    data class ReturnsState(
+        val metrics: ReturnsMetrics,
+        val firstDay: LocalDate,
+        val benchmark: String = "",
+        val estimatedBefore: Boolean = false,
+    )
 
     var snapshot by mutableStateOf<NetWorthSnapshot?>(null)
         private set
@@ -207,7 +214,10 @@ class NetWorthViewModel(
             livePrices = livePrices,
             today = LocalDate.now(),
         )
-        val firstDay = priced.firstDay
+        // The metric starts where the prices back the value; FIRE keeps the
+        // full value history.
+        val firstDay = priced.backedFrom
+        val estimatedBefore = firstDay != null && firstDay != priced.firstDay
         if (priced.lines != fireSeries) {
             fireSeries = priced.lines
             refreshFire()
@@ -218,7 +228,8 @@ class NetWorthViewModel(
             val days = (LocalDate.now().toEpochDay() - firstDay.toEpochDay() + 1).toInt().coerceAtLeast(1)
             benchmarkPrices(benchmark, history, days)
         }
-        val lines = benchmarkDaily?.let { ReturnSeriesBuilder.withBenchmark(priced.lines, it) } ?: priced.lines
+        val backed = priced.backedLines
+        val lines = benchmarkDaily?.let { ReturnSeriesBuilder.withBenchmark(backed, it) } ?: backed
         // The exact lines sent to the core metric (host re-verification); DEBUG so it never floods the log.
         if (lines.isNotEmpty()) {
             FileLog.d("NetWorthReturns", "Returns series ${lines.size} lines:\n" + lines.joinToString("\n"))
@@ -227,7 +238,7 @@ class NetWorthViewModel(
             lines.takeIf { l -> l.isNotEmpty() }
                 ?.let { withContext(io) { sheet.returnMetrics(it) } }
                 ?.let { ReturnsMetrics.fromLines(it) }
-                ?.let { ReturnsState(it, firstDay, if (benchmarkDaily != null) benchmark else "") }
+                ?.let { ReturnsState(it, firstDay, if (benchmarkDaily != null) benchmark else "", estimatedBefore) }
         }
     }
 }
@@ -259,6 +270,7 @@ fun NetWorthDestination(
         goalRows = viewModel.goalRows,
         returns = viewModel.returns?.metrics,
         returnsFirstDay = viewModel.returns?.firstDay,
+        returnsEstimatedBefore = viewModel.returns?.estimatedBefore == true,
         returnsBenchmark = viewModel.returns?.benchmark.orEmpty(),
         onTrackedAssetsClick = onTrackedAssetsClick,
         onHoldingsClick = onHoldingsClick,
