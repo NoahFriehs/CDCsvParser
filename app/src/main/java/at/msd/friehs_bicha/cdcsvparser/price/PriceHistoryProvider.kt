@@ -252,6 +252,17 @@ class PriceHistoryProvider(
             }
         }
 
+        // Phase 1b (no network): the disk-cached intraday refinement. The
+        // network phases below take seconds per symbol; without this the
+        // intraday frames showed only daily steps until phase 3 reached
+        // each symbol, even with the sub-daily candles already on disk.
+        val intraday = if (onIntraday != null && anchorDay != null) IntradayHistory(prices) else null
+        if (intraday != null) {
+            for (symbol in intradaySymbols ?: symbols) {
+                intraday.cached(symbol)?.let { onIntraday?.invoke(symbol, it) }
+            }
+        }
+
         // Phase 2 (network): every symbol not published above — stale
         // caches (tail refresh OR deep backfill when the wanted window is
         // older than the cache) and uncached symbols. The per-symbol
@@ -296,12 +307,11 @@ class PriceHistoryProvider(
         // pin). NOTE: no "History for ..." log line here (the per-symbol
         // pass test counts those) - the intraday fetch logs its own
         // "Intraday for ..." line.
-        if (onIntraday != null && anchorDay != null) {
-            val intraday = IntradayHistory(prices)
+        if (intraday != null && anchorDay != null) {
             for (symbol in intradaySymbols ?: symbols) {
                 coroutineContext.ensureActive()
                 intraday.ensure(symbol, result[symbol]?.points.orEmpty(), anchorDay)
-                    ?.let { onIntraday(symbol, it) }
+                    ?.let { onIntraday?.invoke(symbol, it) }
             }
         }
         onProgress?.invoke(done, symbols.size)

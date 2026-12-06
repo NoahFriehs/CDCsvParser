@@ -61,6 +61,17 @@ class IntradayHistory(private val prices: CryptoPricesCryptoCompare) {
     private var loaded = false
 
     /**
+     * The disk-cached refinement of [symbol] whatever its anchor day, or
+     * null - no network. Published before the pass's network phases so
+     * the intraday frames draw the known sub-daily path at once instead
+     * of the daily-close-held-flat fallback.
+     */
+    fun cached(symbol: String): IntradayData? {
+        loadCache()
+        return memo[symbol]?.takeIf { it.points.isNotEmpty() }
+    }
+
+    /**
      * Makes sure [symbol] has intraday refinement for the window ending at
      * [anchorDay] (today - the frames' end day; refetching when the cache
      * was anchored at another day), and returns the best
