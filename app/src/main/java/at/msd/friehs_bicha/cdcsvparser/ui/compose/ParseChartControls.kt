@@ -133,8 +133,7 @@ internal fun ChartRangeRow(
 
 /**
  * The interval chip + its menu and the "show values" button. The interval
- * follows the visible span (defaultFrameForSpan); a menu pick overrides it
- * until the next range pick.
+ * is the user's last pick (persisted, default DAY); a range pick keeps it.
  */
 @Composable
 internal fun ChartIntervalRow(

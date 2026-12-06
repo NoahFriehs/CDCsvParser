@@ -134,17 +134,12 @@ enum class ChartRange {
 }
 
 /**
- * The bucket a visible span of [spanDays] days opens with: about 10-30
- * points whatever the span (days up to a month, weeks up to half a
- * year, months up to three years, quarters beyond). Never an intraday
- * frame - those carry their own fixed windows and are picked by hand.
+ * The chart interval from its stored name: the user's last pick, kept
+ * across tabs and launches. Nothing stored (or an unknown name from an
+ * older version) opens on [TimeFrame.DAY].
  */
-fun defaultFrameForSpan(spanDays: Long): TimeFrame = when {
-    spanDays <= 31 -> TimeFrame.DAY
-    spanDays <= 190 -> TimeFrame.WEEK
-    spanDays <= 3 * 366 -> TimeFrame.MONTH
-    else -> TimeFrame.QUARTER
-}
+fun timeFrameFromStored(name: String?): TimeFrame =
+    TimeFrame.entries.firstOrNull { it.name == name } ?: TimeFrame.DAY
 
 /**
  * A short EUR axis label: whole euros below 1 000, then one decimal with a

@@ -103,8 +103,8 @@ internal fun ChartPanel(
     var allVisible by remember { mutableStateOf<Set<ChartSeries>>(ChartSeries.entries.toHashSet()) }
     var range by remember { mutableStateOf(ChartRange.ALL) }
     var customRange by remember { mutableStateOf<Pair<LocalDate, LocalDate>?>(null) }
-    /** The interval picked from the menu; null = the span's default. */
-    var frameOverride by remember { mutableStateOf<TimeFrame?>(null) }
+    /** The interval: the user's last pick, persisted (default DAY). */
+    var timeFrame by remember { mutableStateOf(timeFrameFromStored(PreferenceHelper.getChartInterval(appContext))) }
     var frameMenuOpen by remember { mutableStateOf(false) }
     /** The touched bucket (tooltip); null = nothing selected. */
     var selectedPoint by remember { mutableStateOf<ChartPoint?>(null) }
@@ -124,22 +124,6 @@ internal fun ChartPanel(
     val firstActivity = remember(seriesData, walletData) {
         (walletData.values.flatten().map { it.date } +
             seriesData.values.flatten().map { it.date }).minOrNull() ?: today
-    }
-    val lastActivity = remember(seriesData, walletData) {
-        (walletData.values.flatten().map { it.date } +
-            seriesData.values.flatten().map { it.date }).maxOrNull() ?: today
-    }
-    // The visible span picks the interval unless the menu overrode it.
-    // "All" spans the ledger itself (a stale export would otherwise get
-    // a coarse interval for the empty years since its last row); a
-    // preset spans up to today, where the value line still runs.
-    val timeFrame = frameOverride ?: run {
-        val custom = customRange
-        val spanStart = custom?.first
-            ?: maxOf(range.startDate(today) ?: firstActivity, firstActivity)
-        val spanEnd = custom?.second
-            ?: if (range == ChartRange.ALL) lastActivity else today
-        defaultFrameForSpan(spanEnd.toEpochDay() - spanStart.toEpochDay())
     }
     val priceSeriesMap = remember(history) {
         history.mapValues { PriceSeries(it.value.points) }
@@ -438,7 +422,6 @@ internal fun ChartPanel(
             onPresetClick = { r ->
                 range = r
                 customRange = null
-                frameOverride = null
                 clearSelection()
             },
             onCustomClick = { showRangeDialog = true },
@@ -447,7 +430,8 @@ internal fun ChartPanel(
             timeFrame = timeFrame,
             showValuesButton = hasChartData,
             onFramePicked = { frame ->
-                frameOverride = frame
+                timeFrame = frame
+                PreferenceHelper.setChartInterval(appContext, frame.name)
                 clearSelection()
             },
             onShowValues = { showValuesDialog = true },
@@ -555,7 +539,6 @@ internal fun ChartPanel(
             onDismiss = { showRangeDialog = false },
             onApply = { applied ->
                 customRange = applied
-                frameOverride = null
                 selectedPoint = null
                 showRangeDialog = false
             },

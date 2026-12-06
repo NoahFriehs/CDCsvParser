@@ -53,6 +53,7 @@ object PreferenceHelper {
     const val FAST_START_ENABLED = "fast_start_enabled"
     const val LOG_FILENAME = "LOG_FILENAME"
     const val CHART_BENCHMARK = "chart_benchmark"
+    const val CHART_INTERVAL = "chart_interval"
     const val CHART_PART = "chart_part"
     const val WRAPUP_HIDE_SMALL = "wrapup_hide_small"
     const val WRAPUP_MIN_PERCENT = "wrapup_min_percent"
@@ -395,6 +396,18 @@ object PreferenceHelper {
         awaitLoaded()
         put(CHART_BENCHMARK, symbol)
         persist(CHART_BENCHMARK, symbol)
+    }
+
+    /** The main chart's interval (a TimeFrame name); null = never picked. */
+    fun getChartInterval(context: Context): String? {
+        awaitLoaded()
+        return cachedString(CHART_INTERVAL)
+    }
+
+    fun setChartInterval(context: Context, name: String) {
+        awaitLoaded()
+        put(CHART_INTERVAL, name)
+        persist(CHART_INTERVAL, name)
     }
 
     /** The part the main chart sums (a ChartPart name; "" = all). */
