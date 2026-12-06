@@ -70,11 +70,7 @@ fun TaxScreen(
     }
     var selected by remember { mutableStateOf<Int?>(null) }
     var editing by remember { mutableStateOf<TaxLines.DeemedFund?>(null) }
-    val fundNames = remember(overview) {
-        Core.walletsFeed.value.orEmpty().filter { Securities.isIsin(it.currencyType) }.mapNotNull { w ->
-            Securities.nameFrom(w.transactions.mapNotNull { it?.description })?.let { w.currencyType to it }
-        }.toMap()
-    }
+    val fundNames = remember(overview) { Securities.fundNames(Core.walletsFeed.value.orEmpty()) }
 
     Column(
         modifier = Modifier

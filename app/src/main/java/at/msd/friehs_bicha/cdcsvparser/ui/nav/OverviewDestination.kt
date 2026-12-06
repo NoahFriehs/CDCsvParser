@@ -143,9 +143,7 @@ class OverviewViewModel : ViewModel() {
     }
 
     fun onWallets(wallets: List<Wallet>) {
-        walletNames = wallets.filter { Securities.isIsin(it.currencyType) }.mapNotNull { w ->
-            Securities.nameFrom(w.transactions.mapNotNull { it?.description })?.let { w.currencyType to it }
-        }.toMap()
+        walletNames = Securities.fundNames(wallets)
     }
 
     fun onErrorCount(count: Int) {

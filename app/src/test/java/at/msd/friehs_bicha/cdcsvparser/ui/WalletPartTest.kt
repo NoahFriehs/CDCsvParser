@@ -54,8 +54,9 @@ class WalletPartTest {
     @Test
     fun chipNameIsCutAtAWord() {
         assertEquals("Vanguard FTSE All-World", Securities.shortName("Vanguard FTSE All-World", max = 23))
+        // The issuer before " - " is dropped: the fund itself names the chip.
         assertEquals(
-            "Amundi Index Solutions…",
+            "Amundi MSCI World…",
             Securities.shortName("Amundi Index Solutions - Amundi MSCI World UCITS ETF - EUR (C)"),
         )
         // one long word: a hard cut

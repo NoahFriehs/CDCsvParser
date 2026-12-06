@@ -43,6 +43,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.WrapUpLines
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
@@ -164,7 +165,8 @@ fun WrapUpScreen() {
         }
         if (allMovers.first.isNotEmpty()) {
             WrapCard(stringResource(R.string.wrapup_movers)) {
-                movers.forEach { m -> ValueRow(m.currency, percent(m.change), warn = m.change < 0.0) }
+                val fundNames = remember(movers) { Securities.fundNames(Core.walletsFeed.value.orEmpty()) }
+                movers.forEach { m -> ValueRow(Securities.label(m.currency, fundNames), percent(m.change), warn = m.change < 0.0) }
                 if (movers.isEmpty()) {
                     Text(
                         stringResource(R.string.wrapup_movers_none_above),

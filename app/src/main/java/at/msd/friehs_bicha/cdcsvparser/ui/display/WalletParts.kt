@@ -1,5 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.display
 
+import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
+
 /** The groups the wallets screen shows one at a time. */
 enum class WalletPart { CRYPTO, SECURITIES, CARD, CASH }
 
@@ -17,8 +19,28 @@ object Securities {
     fun nameFrom(descriptions: List<String>): String? =
         descriptions.firstNotNullOfOrNull { tradeName.find(it)?.groupValues?.get(1)?.trim()?.takeIf(String::isNotEmpty) }
 
-    /** [name] cut at a word boundary to fit a chip; "…" marks a cut. */
+    /** ISIN -> fund name for the security wallets whose trades name it. */
+    fun fundNames(wallets: List<Wallet>): Map<String, String> =
+        wallets.filter { isIsin(it.currencyType) }.mapNotNull { w ->
+            nameFrom(w.transactions.mapNotNull { it?.description })?.let { w.currencyType to it }
+        }.toMap()
+
+    /** The label of [symbol]: the short fund name of a known ISIN, else the symbol. */
+    fun label(symbol: String, names: Map<String, String>): String =
+        names[symbol]?.let { shortName(it) } ?: symbol
+
+    /**
+     * [name] cut at a word boundary to fit a chip; "…" marks a cut. A
+     * leading issuer ("Amundi Index Solutions - Amundi Core Stoxx …") is
+     * dropped first: two funds of one issuer would otherwise both shorten
+     * to the issuer.
+     */
     fun shortName(name: String, max: Int = 22): String {
+        val fund = name.substringAfter(" - ", "").ifBlank { name }
+        return cut(fund, max)
+    }
+
+    private fun cut(name: String, max: Int): String {
         if (name.length <= max) return name
         // One char past the limit: a word that ends exactly at it still fits.
         val head = name.take(max + 1)

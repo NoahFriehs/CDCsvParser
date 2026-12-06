@@ -95,10 +95,17 @@ private fun transactionRow(transaction: Transaction, dateFormat: DateFormat, mon
         currency = transaction.currencyType,
         nativeAmount = StringHelper.formatAmountToString(native),
         nativeSigned = native,
+        // A security reads by its fund name (the trade description names
+        // it), the ISIN only when it does not.
         assetAmount = StringHelper.formatAmountToString(
             tokenAmount,
             6,
-            transaction.currencyType
+            if (Securities.isIsin(transaction.currencyType)) {
+                Securities.nameFrom(listOf(transaction.description))?.let(Securities::shortName)
+                    ?: transaction.currencyType
+            } else {
+                transaction.currencyType
+            },
         ),
         icon = transactionIcon(transaction.transactionType?.name),
     )

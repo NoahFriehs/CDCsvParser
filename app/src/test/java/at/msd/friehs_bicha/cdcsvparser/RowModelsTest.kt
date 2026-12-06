@@ -4,6 +4,7 @@ import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionType
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ProfitTrend
+import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionIcon
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletSortKey
@@ -236,5 +237,35 @@ class RowModelsTest {
         assertEquals("1IN", avatarLabel("1INCH"))
         assertEquals("?", avatarLabel(""))
         assertEquals("?", avatarLabel(" -> "))
+    }
+
+    @Test
+    fun aSecurityRowReadsByItsFundName() {
+        val row = transactionRow(
+            tx("Buy trade IE00BK5BQT80 Vanguard FTSE All-World UCITS ETF, quantity: 2.5", 2.5, "IE00BK5BQT80", 300.0),
+        )
+        assertTrue(row.assetAmount, row.assetAmount.endsWith("Vanguard FTSE…"))
+        assertEquals("IE00BK5BQT80", row.currency)   // the filter key stays the ISIN
+    }
+
+    @Test
+    fun aSecurityRowWithoutANameKeepsTheIsin() {
+        val row = transactionRow(tx("Dividend", 1.0, "IE00BK5BQT80"))
+        assertTrue(row.assetAmount, row.assetAmount.endsWith("IE00BK5BQT80"))
+    }
+
+    @Test
+    fun securityLabelsFallBackToTheSymbol() {
+        val names = mapOf("LU0908500753" to "Amundi Core Stoxx Europe 600")
+        assertEquals("Amundi Core Stoxx…", Securities.label("LU0908500753", names))
+        assertEquals("BTC", Securities.label("BTC", names))
+    }
+
+    @Test
+    fun twoFundsOfOneIssuerKeepDistinctShortNames() {
+        val a = Securities.shortName("Amundi Index Solutions - Amundi Core Stoxx Europe 600 UCITS ETF Acc")
+        val b = Securities.shortName("Amundi Index Solutions - Amundi MSCI World UCITS ETF - EUR (C)")
+        assertEquals("Amundi Core Stoxx…", a)
+        assertEquals("Amundi MSCI World…", b)
     }
 }
