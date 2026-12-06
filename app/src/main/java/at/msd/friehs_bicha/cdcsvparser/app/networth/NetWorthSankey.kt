@@ -73,10 +73,10 @@ object NetWorthSankey {
     const val MIN_SHARE = 0.02
 
     /**
-     * @param trackedAssetsEur the core's tracked assets (crypto + the EUR cash)
+     * @param trackedAssetsEur the core's tracked assets (crypto + the securities held as wallets + the EUR cash)
      * @param cashEur the EUR cash on the exchange (part of [trackedAssetsEur])
      * @param cryptoValues per-coin EUR values, only their proportions count
-     * @param stocks (label, EUR value) per priced holding
+     * @param stocks (label, EUR value) per security wallet - part of [trackedAssetsEur]
      * @param otherAssets (label, EUR value) per declared non-financial asset
      * @param liabilities (label, current EUR balance) per loan
      * @return null when there is nothing to draw
@@ -91,8 +91,14 @@ object NetWorthSankey {
         labels: Labels,
     ): SankeyModel? {
         val cash = cashEur.coerceAtLeast(0.0)
-        val cryptoTotal = (trackedAssetsEur - cash).coerceAtLeast(0.0)
+        val stockList = positive(stocks)
+        val stocksTotal = stockList.sumOf { it.second }
         val coinSum = cryptoValues.values.filter { it > 0.0 }.sum()
+        // Crypto is what the core's total holds beyond the cash and the
+        // securities. Without any coin it is zero: a cent of difference
+        // between the core's and the cache's security prices must not
+        // become a crypto node.
+        val cryptoTotal = if (coinSum > 0.0) (trackedAssetsEur - cash - stocksTotal).coerceAtLeast(0.0) else 0.0
         val coins = if (coinSum > 0.0) {
             cryptoValues.filterValues { it > 0.0 }.map { (sym, v) -> sym to v / coinSum * cryptoTotal }
         } else {
@@ -101,7 +107,7 @@ object NetWorthSankey {
         data class Group(val kind: SankeyKind, val label: String, val holdings: List<Pair<String, Double>>, val total: Double)
         val groups = listOf(
             Group(SankeyKind.CRYPTO, labels.crypto, coins, cryptoTotal),
-            Group(SankeyKind.STOCKS, labels.stocks, positive(stocks), positive(stocks).sumOf { it.second }),
+            Group(SankeyKind.STOCKS, labels.stocks, stockList, stocksTotal),
             Group(SankeyKind.CASH, labels.cash, emptyList(), cash),
             Group(SankeyKind.OTHER_ASSETS, labels.otherAssets, positive(otherAssets), positive(otherAssets).sumOf { it.second }),
         ).filter { it.total > 0.0 }

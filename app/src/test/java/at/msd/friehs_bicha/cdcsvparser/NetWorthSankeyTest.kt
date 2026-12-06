@@ -38,6 +38,34 @@ class NetWorthSankeyTest {
     }
 
     @Test
+    fun securitiesInTheCoreTotalAreNotCountedAsCryptoAgain() {
+        // A securities-only statement: the core's tracked total = the ETF
+        // wallets + the cash. No coin is held, so there is no crypto class.
+        val m = build(
+            tracked = 8163.45,
+            cash = 4295.87,
+            stocks = listOf("ETF A" to 2000.0, "ETF B" to 1867.58),
+            loans = listOf("Loan" to 1000.0),
+        )!!
+        assertTrue(m.nodes.none { it.kind == SankeyKind.CRYPTO })
+        assertEquals(8163.45, m.assetsTotal, 1e-6)
+        assertEquals(7163.45, m.nodes.single { it.kind == SankeyKind.NET }.value, 1e-6)
+    }
+
+    @Test
+    fun cryptoNextToSecuritiesTakesOnlyTheRest() {
+        val m = build(
+            tracked = 1500.0,
+            cash = 100.0,
+            crypto = mapOf("BTC" to 400.0),
+            stocks = listOf("ETF" to 1000.0),
+        )!!
+        assertEquals(400.0, m.nodes.single { it.id == "class:CRYPTO" }.value, 1e-9)
+        assertEquals(1000.0, m.nodes.single { it.id == "class:STOCKS" }.value, 1e-9)
+        assertEquals(1500.0, m.assetsTotal, 1e-9)
+    }
+
+    @Test
     fun liabilitiesAndTheNetWorthShareTheAssets() {
         val m = build(stocks = listOf("VWCE" to 600.0), other = listOf("Car" to 400.0), loans = listOf("Loan" to 300.0))!!
         assertEquals(1000.0, m.assetsTotal, 1e-9)
