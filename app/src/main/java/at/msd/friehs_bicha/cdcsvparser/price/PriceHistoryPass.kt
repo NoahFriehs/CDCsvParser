@@ -58,6 +58,10 @@ object PriceHistoryPass {
     private var passDays: Int = 0
     private var passAnchorDay: Long = Long.MIN_VALUE
     private var passCompletedDay: Long = -1L
+    /** Wall clock of the last completed pass: the intraday frames need
+     *  candles up to now, so a pass serves them only this long. */
+    private var passCompletedAtMs: Long = 0L
+    private const val INTRADAY_MAX_AGE_MS = 30 * 60_000L
 
     /**
      * Makes sure [symbols] have EUR price history covering the last [days]
@@ -100,6 +104,16 @@ object PriceHistoryPass {
         )
     }
 
+    /**
+     * Re-runs the current pass when an intraday frame is shown and the
+     * last pass is older than [INTRADAY_MAX_AGE_MS]: its candles stop
+     * where that pass ended. The daily phases answer from their caches.
+     */
+    fun refreshIntradayIfStale() {
+        if (passSymbols.isEmpty() || passAnchorDay == Long.MIN_VALUE) return
+        ensureAll(passSymbols, passDays, LocalDate.now(), passIntradaySymbols)
+    }
+
     fun ensureAll(
         symbols: List<String>,
         days: Int,
@@ -119,7 +133,9 @@ object PriceHistoryPass {
         val covers = passSymbols.toHashSet().containsAll(symbols) &&
             passDays >= days &&
             (anchorDay == null || passAnchorDay == anchorDay.toEpochDay())
-        if (covers && (live || passCompletedDay >= PriceHistoryProvider.todayUtcDay())) {
+        val intradayCurrent = anchorDay == null ||
+            System.currentTimeMillis() - passCompletedAtMs < INTRADAY_MAX_AGE_MS
+        if (covers && (live || (passCompletedDay >= PriceHistoryProvider.todayUtcDay() && intradayCurrent))) {
             FileLog.d(
                 TAG,
                 "Attaching to the ${if (live) "live" else "completed"} history pass " +
@@ -153,6 +169,7 @@ object PriceHistoryPass {
         if (fetchSymbols.isEmpty()) {
             // A fiat-only request never touches the chain.
             passCompletedDay = PriceHistoryProvider.todayUtcDay()
+            passCompletedAtMs = System.currentTimeMillis()
             progress.value = symbols.size to symbols.size
             return
         }
@@ -180,6 +197,7 @@ object PriceHistoryPass {
                 return@launch
             }
             passCompletedDay = PriceHistoryProvider.todayUtcDay()
+            passCompletedAtMs = System.currentTimeMillis()
             progress.value = symbols.size to symbols.size
             FileLog.i(
                 TAG,

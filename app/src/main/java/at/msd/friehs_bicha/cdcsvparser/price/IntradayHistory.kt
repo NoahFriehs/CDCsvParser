@@ -95,8 +95,10 @@ class IntradayHistory(private val prices: CryptoPricesCryptoCompare) {
         val cached = memo[symbol]
         if (cached != null && cached.anchorDay == anchorDay.toEpochDay() &&
             cached.points.isNotEmpty() &&
-            cached.points.last().first >= minFreshTsSec
+            cached.points.last().first >= minFreshTsSec &&
+            isFresh(cached.points.last().first, lastFetchMs[symbol], System.currentTimeMillis())
         ) return cached
+        lastFetchMs[symbol] = System.currentTimeMillis()
 
         val refined = fetchRefined(symbol, anchorDay)
         if (refined != null && refined.first.isNotEmpty()) {
@@ -317,6 +319,27 @@ class IntradayHistory(private val prices: CryptoPricesCryptoCompare) {
         }
 
         private const val TAG = "IntradayHistory"
+
+        /** A refinement whose newest candle is older than this is refetched. */
+        const val MAX_CANDLE_AGE_SEC = 30 * 60L
+
+        /** At most one refetch per symbol in this span (a source that lags
+         *  - CoinGecko's hourly points - must not be asked on every pass). */
+        const val REFETCH_THROTTLE_MS = 15 * 60_000L
+
+        /** Process-wide: the last refetch attempt per symbol. */
+        private val lastFetchMs = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+        /**
+         * Pure (JVM-tested): a cached refinement serves the intraday frames
+         * while its newest candle ([lastPointSec]) is under
+         * [MAX_CANDLE_AGE_SEC] old, or while the last refetch attempt
+         * ([lastFetchMs], null = none this process) is under
+         * [REFETCH_THROTTLE_MS] old.
+         */
+        internal fun isFresh(lastPointSec: Long, lastFetchMs: Long?, nowMs: Long): Boolean =
+            nowMs / 1000 - lastPointSec < MAX_CANDLE_AGE_SEC ||
+                (lastFetchMs != null && nowMs - lastFetchMs < REFETCH_THROTTLE_MS)
 
         /** Same courtesy spacing as the daily Kraken source. */
         private const val SPACING_MS = 2500L

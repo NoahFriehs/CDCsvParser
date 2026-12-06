@@ -25,6 +25,7 @@ import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
+import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import java.time.LocalDate
 
 /**
@@ -171,6 +172,11 @@ internal fun ChartPanel(
         System.currentTimeMillis() / 1000L
     }
     val intradayFrame = timeFrame.intradayFrame
+    // An intraday frame shows candles up to now: a pass from hours ago is
+    // re-run (cheap - the daily caches answer, only the candles refetch).
+    LaunchedEffect(intradayFrame) {
+        if (intradayFrame != null) PriceHistoryPass.refreshIntradayIfStale()
+    }
     // The visible intraday window: the frame's default span narrowed by
     // the active range. Null on the daily frames, OR when the narrowing
     // leaves no slot - the panel then shows the empty state and no note.

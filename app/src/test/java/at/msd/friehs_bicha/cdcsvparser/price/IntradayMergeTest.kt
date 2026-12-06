@@ -1,6 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 /** The intraday cache grows across refetches instead of being replaced. */
@@ -26,5 +28,25 @@ class IntradayMergeTest {
     fun noCacheIsTheFetchSortedAndDeduplicated() {
         val fetched = listOf(30L to 3.0, 10L to 1.0, 10L to 1.5)
         assertEquals(listOf(10L to 1.0, 30L to 3.0), IntradayHistory.mergePoints(emptyList(), fetched))
+    }
+
+    @Test
+    fun aCacheWithARecentCandleIsFresh() {
+        val now = 1_800_000_000_000L
+        assertTrue(IntradayHistory.isFresh(now / 1000 - 10 * 60, null, now))
+    }
+
+    @Test
+    fun aCacheFromHoursAgoIsRefetched() {
+        // The reported case: candles from hours ago, no refetch this process.
+        val now = 1_800_000_000_000L
+        assertFalse(IntradayHistory.isFresh(now / 1000 - 3 * 3600, null, now))
+    }
+
+    @Test
+    fun aRecentRefetchAttemptThrottlesALaggingSource() {
+        val now = 1_800_000_000_000L
+        assertTrue(IntradayHistory.isFresh(now / 1000 - 3 * 3600, now - 5 * 60_000L, now))
+        assertFalse(IntradayHistory.isFresh(now / 1000 - 3 * 3600, now - 20 * 60_000L, now))
     }
 }
