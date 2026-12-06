@@ -70,7 +70,12 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     // the feed posts further down reuse this very list
     // (transactions attach there), so this is the ONLY core round
     // trip for wallets per post.
-    val wallets = getWalletsAsString().orEmpty()
+    // null = the core holds no model (nothing loaded or parsed yet): post
+    // nothing, the screens keep their empty state instead of a 0 € model.
+    val wallets = getWalletsAsString() ?: run {
+        FileLog.w(TAG, "No core model to post (the wallet read returned null).")
+        return
+    }
     val wallets_ = ArrayList<Wallet>()
     wallets.forEach {
         val data = WalletXmlSerializer().deserializeFromXml(it)
