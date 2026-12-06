@@ -215,18 +215,25 @@ class ComposeUiTest {
         waitFor(By.text(text), "expected text '$text'", timeout)
 
     /**
-     * Waits for [by], scrolling the screen up in between polls: the parse
-     * overview is a scrollable column and its lower parts (the chart,
-     * the attribution) sit below the fold: the tall chart
-     * panel - a plain wait can never see them.
+     * Waits for [by], scrolling in between polls: the parse overview is a
+     * scrollable column and its lower parts (the chart, the attribution)
+     * sit below the fold - a plain wait can never see them. Scrolls toward
+     * the end first and turns around when a swipe moves nothing: a target
+     * ABOVE the current position (the panel header after the footer was
+     * reached) is only on screen in a tall enough viewport otherwise.
      */
     private fun waitForScrolling(by: BySelector, message: String, timeout: Long = 60_000): UiObject2 {
         val deadline = System.currentTimeMillis() + timeout
+        var towardEnd = true
+        var before = visibleTexts(max = 200)
         while (System.currentTimeMillis() < deadline) {
             val obj = device.findObject(by)
             if (obj != null) return obj
-            scrollUpOnce()
+            if (towardEnd) scrollUpOnce() else scrollDownOnce()
             sleep(400)
+            val after = visibleTexts(max = 200)
+            if (after == before) towardEnd = !towardEnd
+            before = after
         }
         throw AssertionError("$message - screen had: ${visibleTexts()}")
     }
@@ -237,6 +244,13 @@ class ComposeUiTest {
         val w = device.getDisplayWidth()
         val h = device.getDisplayHeight()
         device.swipe(w / 2, (h * 0.55).toInt(), w / 2, (h * 0.22).toInt(), 12)
+    }
+
+    /** The reverse swipe: back toward the top of the column. */
+    private fun scrollDownOnce() {
+        val w = device.getDisplayWidth()
+        val h = device.getDisplayHeight()
+        device.swipe(w / 2, (h * 0.22).toInt(), w / 2, (h * 0.55).toInt(), 12)
     }
 
     /** Waits (polling) until [text] is no longer on screen. */
@@ -325,9 +339,9 @@ class ComposeUiTest {
             By.textContains("CryptoCompare API"),
             "price attribution not posted",
         )
-        waitText(str(R.string.overview_charts))
+        waitForScrolling(By.text(str(R.string.overview_charts)), "chart panel header not posted")
         // The chart panel: the default series selection is visible.
-        waitText(str(R.string.series_spent))
+        waitForScrolling(By.text(str(R.string.series_spent)), "default series chips not posted")
     }
 
     @Test
@@ -475,7 +489,9 @@ class ComposeUiTest {
         tap(waitText(str(R.string.tab_more)))
         tap(waitText(str(R.string.settings)))
         waitForScrolling(By.text(str(R.string.llm_title)), "expected the summary section")
-        listOf(R.string.llm_off, R.string.llm_local, R.string.llm_anthropic).forEach { waitText(str(it)) }
+        listOf(R.string.llm_off, R.string.llm_local, R.string.llm_anthropic).forEach {
+            waitForScrolling(By.text(str(it)), "expected the summary option '${str(it)}'")
+        }
     }
 
     @Test
