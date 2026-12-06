@@ -6,6 +6,7 @@ import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlSerializer
 import java.io.StringWriter
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -22,6 +23,7 @@ class TransactionData(
     dateSeconds: Int,
     dateMinutes: Int,
     dateHours: Int,
+    /** Day of the month; [dateMonth] is 0-based and [dateYear] counts from 1900. */
     dateDay: Int,
     dateMonth: Int,
     dateYear: Int
@@ -54,7 +56,11 @@ class TransactionData(
         this.nativeAmount = nativeAmount
         this.amountBonus = amountBonus
         this.transactionType = fromOrdinal(transactionTypeOrdinal)
-        this.date = Date(dateYear, dateMonth, dateDay, dateHours, dateMinutes, dateSeconds)
+        this.date = Calendar.getInstance().run {
+            clear()
+            set(dateYear + 1900, dateMonth, dateDay, dateHours, dateMinutes, dateSeconds)
+            time
+        }
     }
 
     constructor() : this(
@@ -145,7 +151,7 @@ class TransactionData(
 
         // Format date and time as "YYYY-MM-DD HH:mm:ss"
         val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
-        val formattedDate = dateFormat.format(date)
+        val formattedDate = dateFormat.format(requireNotNull(date) { "transaction $transactionId has no date" })
 
         serializer.startTag("", "transactionDate")
         serializer.text(formattedDate)
@@ -205,6 +211,7 @@ class TransactionData(
 
     companion object {
         fun fromTransaction(transaction: Transaction): TransactionData {
+            val cal = transaction.date?.let { d -> Calendar.getInstance().apply { time = d } }
             return TransactionData(
                 transaction.transactionId,
                 transaction.description,
@@ -215,12 +222,12 @@ class TransactionData(
                 transaction.nativeAmount.toDouble(),
                 transaction.amountBonus?.toDouble() ?: 0.0,
                 transaction.transactionType?.ordinal ?: TransactionType.STRING.ordinal,
-                transaction.date?.seconds ?: 0,
-                transaction.date?.minutes ?: 0,
-                transaction.date?.hours ?: 0,
-                transaction.date?.day ?: 0,
-                transaction.date?.month ?: 0,
-                transaction.date?.year ?: 0
+                cal?.get(Calendar.SECOND) ?: 0,
+                cal?.get(Calendar.MINUTE) ?: 0,
+                cal?.get(Calendar.HOUR_OF_DAY) ?: 0,
+                cal?.get(Calendar.DAY_OF_MONTH) ?: 0,
+                cal?.get(Calendar.MONTH) ?: 0,
+                (cal?.get(Calendar.YEAR) ?: 1900) - 1900
             )
         }
     }
