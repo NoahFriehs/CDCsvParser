@@ -78,6 +78,7 @@ fun ParseScreen(
     /** Raw "CUR;YYYY-MM-DD;balance;bonus" per-wallet daily lines: the
      *  basis for historical (point-in-time) pricing of the stock series. */
     walletSeries: List<String>,
+    uncostedSeries: List<String> = emptyList(),
     /** ISIN -> fund name: the chart's wallet chips show the name. */
     walletNames: Map<String, String> = emptyMap(),
     /** Fetched daily EUR price history per currency (may arrive in parts). */
@@ -256,7 +257,10 @@ fun ParseScreen(
                         modifier = Modifier.weight(1f),
                         iconRes = R.drawable.ic_spending_24,
                         tint = MaterialTheme.colorScheme.secondary,
-                        label = stringResource(R.string.money_spent_label),
+                        // The wallet scope is what went into the portfolio; card payments are spending.
+                        label = stringResource(
+                            if (spend.scope == SpendScope.CARD) R.string.money_spent_label else R.string.invested_label,
+                        ),
                         value = displayValue(context, spend.text),
                     )
                 }
@@ -319,6 +323,15 @@ fun ParseScreen(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = stringResource(R.string.unpriced_symbols_note, symbols.joinToString(", ")),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            if (data?.transferCostUnknown == true) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.transfer_cost_unknown),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -395,6 +408,7 @@ fun ParseScreen(
                     ChartPanel(
                         dailySeries = dailySeries,
                         walletSeries = walletSeries,
+                        uncostedSeries = uncostedSeries,
                         walletNames = walletNames,
                         history = history,
                         intraday = intraday,

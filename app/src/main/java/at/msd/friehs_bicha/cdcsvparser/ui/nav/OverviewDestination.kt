@@ -26,6 +26,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreFeed
 import at.msd.friehs_bicha.cdcsvparser.core.CoreFx
@@ -33,6 +34,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.ParseData
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
+import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.HeroCard
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.OverviewEmptyScreen
@@ -40,15 +42,16 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.ParseScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SpendScope
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
+import at.msd.friehs_bicha.cdcsvparser.ui.display.withTransferCost
 import at.msd.friehs_bicha.cdcsvparser.util.Benchmarker
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
+import java.time.LocalDate
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 
 /** A one-shot UI note of the overview. */
 class OverviewNote(@StringRes val text: Int, val arg: Any? = null, val long: Boolean = false)
@@ -78,6 +81,8 @@ class OverviewViewModel : ViewModel() {
         private set
     var walletSeries by mutableStateOf<List<String>>(emptyList())
         private set
+    var uncostedSeries by mutableStateOf<List<String>>(emptyList())
+        private set
     var currentPrices by mutableStateOf<Map<String, Double>>(emptyMap())
         private set
     /** Set once per import: a no-internet card keeps the flag until the next run. */
@@ -93,6 +98,11 @@ class OverviewViewModel : ViewModel() {
     var chartWalletScope by mutableStateOf<String?>(null)
     /** The money-spent card's scope chip (a mixed model only); null = the model's default scope. */
     var spendScope by mutableStateOf<SpendScope?>(null)
+
+    /** The cards as the core posted them; [data] adds the priced transfers. */
+    private var posted: ParseData? = null
+    private var uncostedLegs: List<TransferCost.Leg> = emptyList()
+    private var transferCost = TransferCost.Cost(0.0)
 
     /** Consumed once: the current run re-uploaded a content-identical file. */
     private var pendingDedupNote = false
@@ -138,6 +148,8 @@ class OverviewViewModel : ViewModel() {
         // series hides the panel again on file switches.
         dailySeries = series.daily
         walletSeries = series.wallet
+        uncostedSeries = series.uncosted
+        uncostedLegs = TransferCost.parse(series.uncosted)
         FileLog.d(TAG, "chartSeriesFeed changed: ${series.daily.size} daily, ${series.wallet.size} wallet rows")
         attachHistoryPass()
     }
@@ -174,8 +186,8 @@ class OverviewViewModel : ViewModel() {
         FileLog.d(TAG, "parsedDataFeed changed")
         attributionVisible = posted.attributionVisible
         if (posted.assets == "no internet connection") noInternet = true
-        profitLossValue = posted.profitLoss?.let { firstNumber(it) }
-        data = posted
+        this.posted = posted
+        showCards()
         isParsing = false
         // The pipeline updates the selection right before its post.
         refreshCombinedBadge()
@@ -252,6 +264,20 @@ class OverviewViewModel : ViewModel() {
         PriceHistoryPass.ensureAll(currencies, rangeDays, LocalDate.now(), intradaySymbols = heldSymbols)
     }
 
+    /** Prices the model's zero-cost movements with [history] (a newer pass re-prices them). */
+    fun priceTransfers(history: Map<String, PriceHistoryProvider.DailyPrices>) {
+        transferCost = TransferCost.total(
+            TransferCost.price(uncostedLegs, history.mapValues { it.value.points }).values,
+        )
+        showCards()
+    }
+
+    private fun showCards() {
+        val cards = posted?.let { withTransferCost(it, transferCost) } ?: return
+        profitLossValue = cards.profitLoss?.let { firstNumber(it) }
+        data = cards
+    }
+
     private fun firstNumber(formatted: String): Double? {
         val match = Regex("-?[\\d.]+").find(formatted) ?: return null
         return match.value.replace(",", ".").toDoubleOrNull()
@@ -309,6 +335,7 @@ fun OverviewDestination(
     LaunchedEffect(hero.chartSeries, history, hero.basis, hero.sheetLines) {
         hero.rebuildSummary(history)
     }
+    LaunchedEffect(viewModel.walletSeries, history) { viewModel.priceTransfers(history) }
     val newestHistoryFile by ImportDispatch.newestHistoryFile.collectAsState()
     val fxUnconverted by CoreFx.unconverted.collectAsState()
 
@@ -343,6 +370,7 @@ fun OverviewDestination(
         attributionVisible = viewModel.attributionVisible,
         dailySeries = viewModel.dailySeries,
         walletSeries = viewModel.walletSeries,
+        uncostedSeries = viewModel.uncostedSeries,
         walletNames = viewModel.walletNames,
         history = history,
         intraday = PriceHistoryPass.intraday.value,

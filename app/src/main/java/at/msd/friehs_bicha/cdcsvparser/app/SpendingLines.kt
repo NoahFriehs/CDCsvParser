@@ -63,6 +63,17 @@ object SpendingLines {
         val percent: Double,
     )
 
+    /**
+     * The month list (newest first) and the month to open on: the newest
+     * one with data. The current month stays reachable for its budgets,
+     * but an export that ends earlier must not open on an empty month.
+     */
+    fun months(withData: List<YearMonth>, now: YearMonth): Pair<List<YearMonth>, Int> {
+        val months = (withData + now).distinct().sortedDescending()
+        val open = withData.maxOrNull()?.let { months.indexOf(it) } ?: 0
+        return months to open
+    }
+
     fun parseCategory(line: String): CategorySpend? {
         val f = LiabilityLine.splitLine(line)
         if (f.size != 4 || f[0] != "CAT" || f[1] !in CATEGORIES) return null

@@ -42,7 +42,7 @@ internal class PersistenceRestartAssertTest : PersistenceRestartSupport(wipesAtS
             "rehydrated overview not posted after restart",
             180_000,
         )
-        waitText(str(R.string.money_spent_label), 180_000)
+        waitText(str(R.string.invested_label), 180_000)
         // Settle the two-post sequence: counting structure from a
         // mid-recomposition snapshot is a race.
         sleep(5_000)

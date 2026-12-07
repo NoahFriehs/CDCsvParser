@@ -110,6 +110,14 @@ data class ParseData(
     val incompleteHistory: List<IncompleteWalletNote> = emptyList(),
     /** Held symbols without any price yet (valued at their baseline or 0); empty = no note. */
     val unpricedSymbols: List<String> = emptyList(),
+    /** The wallet-scope money spent, EUR; null in the card shape. */
+    val moneySpentEur: Double? = null,
+    /** The value of the assets, EUR; null while the cards show a price placeholder. */
+    val assetsEur: Double? = null,
+    /** The card-scope money spent of a mixed model, EUR; null otherwise. */
+    val cardMoneySpentEur: Double? = null,
+    /** Coins moved on a day without a price: invested and P/L read "unknown". */
+    val transferCostUnknown: Boolean = false,
 ) {
     companion object {
         /**
@@ -145,6 +153,9 @@ data class ParseData(
             blendedMoneySpent: String? = null,
             cashText: String? = null,
             unpricedSymbols: List<String> = emptyList(),
+            moneySpentEur: Double? = null,
+            assetsEur: Double? = null,
+            cardMoneySpentEur: Double? = null,
         ): ParseData = ParseData(
             moneySpent = moneySpentText,
             assets = assetsText,
@@ -157,6 +168,9 @@ data class ParseData(
             parseBudgetNote = parseBudgetNote,
             incompleteHistory = incompleteHistory,
             unpricedSymbols = unpricedSymbols,
+            moneySpentEur = moneySpentEur,
+            assetsEur = assetsEur,
+            cardMoneySpentEur = cardMoneySpentEur,
         )
     }
 }

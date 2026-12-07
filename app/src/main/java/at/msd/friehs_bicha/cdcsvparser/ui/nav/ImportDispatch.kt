@@ -1,26 +1,27 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
-import at.msd.friehs_bicha.cdcsvparser.core.CoreService
-import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
+import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.core.Core
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.general.HistoryFileUtil
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.Benchmarker
 import at.msd.friehs_bicha.cdcsvparser.util.PdfText
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import com.google.firebase.auth.FirebaseAuth
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
 import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /** History file names are the upload timestamp in this pattern (+ ".csv"). */
 const val HISTORY_FILE_PATTERN = "yyyy-MM-dd-HH-mm-ss"
@@ -169,7 +170,6 @@ object ImportDispatch {
     private fun newestHistoryDisplayName(context: Context): String? {
         val newest = historyFiles(context).maxByOrNull { it.lastModified() }?.name ?: return null
         val raw = newest.removeSuffix(".csv")
-        val display = SimpleDateFormat("d.M. HH:mm")
-        return runCatching { display.format(SimpleDateFormat(HISTORY_FILE_PATTERN).parse(raw)!!) }.getOrDefault(raw)
+        return runCatching { DateFormats.dayTime(SimpleDateFormat(HISTORY_FILE_PATTERN).parse(raw)!!) }.getOrDefault(raw)
     }
 }

@@ -1,13 +1,13 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.display
 
-import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
+import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
 import at.msd.friehs_bicha.cdcsvparser.core.IncompleteWalletNote
+import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
-
 import java.text.DateFormat
 import java.text.DecimalFormat
 import java.text.SimpleDateFormat
@@ -55,8 +55,7 @@ fun transactionIcon(typeName: String?): TransactionIcon {
 /** A transaction's timestamp in the device locale ("8 Feb 2024, 18:19" / "08.02.2024, 18:19"). */
 fun formatTransactionDate(date: Date): String = rowDateFormat().format(date)
 
-private fun rowDateFormat(): DateFormat =
-    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Locale.getDefault())
+private fun rowDateFormat(): DateFormat = DateFormats.dayTimeFormat()
 
 private fun rowMonthFormat(): DateFormat = SimpleDateFormat("MMMM yyyy", Locale.getDefault())
 
@@ -78,10 +77,14 @@ private fun transactionRow(transaction: Transaction, dateFormat: DateFormat, mon
     // The export's EUR column is unsigned; the EUR amount takes the sign of
     // the token amount, so an outflow reads red in both columns.
     val tokenAmount = transaction.amount.toDouble()
+    // A EUR row is its own EUR value. Any other row without an EUR column
+    // (a deposit, a withdrawal) has no known value: "–", not 0 €.
+    val ownValue = transaction.currencyType == "EUR" && tokenAmount != 0.0
+    val known = ownValue || transaction.nativeAmount.signum() != 0
     // Below a cent the row shows a neutral 0 (no "-0 €", no colour).
-    val native = transaction.nativeAmount.toDouble().let { eur ->
+    val native = (if (ownValue) tokenAmount else transaction.nativeAmount.toDouble()).let { eur ->
         when {
-            Math.abs(eur) < 0.005 -> 0.0
+            !known || Math.abs(eur) < 0.005 -> 0.0
             tokenAmount != 0.0 -> Math.copySign(eur, tokenAmount)
             else -> eur
         }
@@ -92,7 +95,7 @@ private fun transactionRow(transaction: Transaction, dateFormat: DateFormat, mon
         monthKey = transaction.date?.let { monthFormat.format(it) } ?: "",
         description = transaction.description,
         currency = transaction.currencyType,
-        nativeAmount = StringHelper.formatAmountToString(native),
+        nativeAmount = if (known) StringHelper.formatAmountToString(native) else UNKNOWN_VALUE,
         nativeSigned = native,
         // A security reads by its fund name (the trade description names
         // it), the ISIN only when it does not.
@@ -161,15 +164,25 @@ data class WalletRow(
     val pnlEur: Double? = null,
     // A holding without any price yet: its value is unknown, not zero.
     val unpriced: Boolean = false,
+    // Coins moved in or out on a day without a price: the cost (and with
+    // it the profit) is unknown, not the purchases alone.
+    val costUnknown: Boolean = false,
 )
 
-fun walletRow(wallet: Wallet): WalletRow {
+/**
+ * [transfer] = the priced cost of the wallet's zero-cost movements
+ * (deposits, withdrawals); it joins the money spent so a coin moved in
+ * counts at its value on arrival, not as pure profit.
+ */
+fun walletRow(wallet: Wallet, transfer: TransferCost.Cost? = null): WalletRow {
     val assetValue = walletValueInEur(wallet)
-    val cost = wallet.moneySpent.toDouble()
     val part = walletPartOf(wallet.currencyType, wallet is CroCardWallet)
     val holding = part == WalletPart.CRYPTO || part == WalletPart.SECURITIES
+    val moved = transfer?.takeIf { holding && !wallet.isOutsideWallet }
+    val costUnknown = moved != null && !moved.known
+    val cost = wallet.moneySpent.toDouble() + (moved?.eur ?: 0.0)
     val unpriced = holding && wallet.amount.toDouble() != 0.0 && unitPriceEur(wallet.currencyType) <= 0.0
-    var percentProfit = assetValue / wallet.moneySpent.toDouble() * 100
+    var percentProfit = assetValue / cost * 100
     if (percentProfit.isNaN()) percentProfit = 0.0
     val trend = when {
         percentProfit > 100 -> ProfitTrend.POSITIVE
@@ -186,7 +199,7 @@ fun walletRow(wallet: Wallet): WalletRow {
         assetValueText = StringHelper.formatAmountToString(assetValue),
         // Without a cost (a gift, a transfer in, a reward) a percent would
         // be infinite: none is shown.
-        percentText = if (wallet.currencyType == "EUR" || cost <= 0.0 || unpriced) {
+        percentText = if (wallet.currencyType == "EUR" || cost <= 0.0 || unpriced || costUnknown) {
             null
         } else {
             StringHelper.formatAmountToString(percentProfit - 100, 2, "%", true)
@@ -205,8 +218,9 @@ fun walletRow(wallet: Wallet): WalletRow {
             null
         },
         costEur = cost,
-        pnlEur = if (holding && !wallet.isOutsideWallet && !unpriced) assetValue - cost else null,
+        pnlEur = if (holding && !wallet.isOutsideWallet && !unpriced && !costUnknown) assetValue - cost else null,
         unpriced = unpriced,
+        costUnknown = costUnknown,
     )
 }
 

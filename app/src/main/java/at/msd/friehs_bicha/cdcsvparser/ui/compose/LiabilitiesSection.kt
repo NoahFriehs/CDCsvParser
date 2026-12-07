@@ -26,13 +26,14 @@ import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** The dialog state: [initial] = null is an add, a parsed row is an edit. */
 data class LiabilityDialogState(val initial: LiabilityLine?)
@@ -56,7 +57,7 @@ fun LiabilitiesSection() {
     val editLabel = stringResource(R.string.liabilities_edit)
     val deleteLabel = stringResource(R.string.liabilities_delete)
     val perMonth = stringResource(R.string.liabilities_per_month)
-    val totalLabel = stringResource(R.string.assets_total)
+    val totalLabel = stringResource(R.string.liabilities_total)
 
     var lines by remember { mutableStateOf<List<String>>(emptyList()) }
     var dialog by remember { mutableStateOf<LiabilityDialogState?>(null) }
@@ -196,7 +197,7 @@ private fun LiabilityEntryRow(
         }
         val detail = buildString {
             append(LiabilityLine.formatDecimal(row.annualRatePct)).append(" % p.a.")
-            append(" \u00B7 ").append(row.start)
+            append(" \u00B7 ").append(DateFormats.day(row.start))
             row.end?.let { append(" \u00B7 ").append(it) }
             row.monthlyPaymentEur?.let {
                 append(" \u00B7 ")

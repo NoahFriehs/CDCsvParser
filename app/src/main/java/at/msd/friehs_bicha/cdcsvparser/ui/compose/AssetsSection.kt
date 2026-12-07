@@ -37,13 +37,13 @@ import at.msd.friehs_bicha.cdcsvparser.app.AssetCategory
 import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.app.NonFinancialAssetLine
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
+import java.time.LocalDateTime
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import java.util.UUID
 
 /** The dialog state: [initial] = null is an add, a parsed row is an edit. */
 data class AssetDialogState(val initial: NonFinancialAssetLine?)
@@ -205,7 +205,7 @@ private fun AssetEntryRow(
         }
         val detail = buildString {
             append(categoryLabel)
-            append(" \u00B7 ").append(row.updated.format(UPDATED_DISPLAY))
+            append(" \u00B7 ").append(DateFormats.dayTime(row.updated))
             row.note?.let { append(" \u00B7 ").append(it) }
         }
         Text(
@@ -434,6 +434,3 @@ private fun AssetLabeledField(
     )
 }
 
-/** The list-row rendering of the "last updated" stamp. */
-private val UPDATED_DISPLAY: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")

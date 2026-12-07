@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import com.github.mikephil.charting.charts.BarChart
 import com.github.mikephil.charting.components.LimitLine
@@ -17,7 +18,6 @@ import com.github.mikephil.charting.data.BarDataSet
 import com.github.mikephil.charting.data.BarEntry
 import com.github.mikephil.charting.formatter.ValueFormatter
 import java.time.YearMonth
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
@@ -81,7 +81,7 @@ private fun BarChart.applyHistory(
     setNoDataTextColor(labelColor)
 
     val locale = Locale.getDefault()
-    val monthFormat = DateTimeFormatter.ofPattern("MM/yy", locale)
+    val monthFormat = DateFormats.axisMonth(locale)
     xAxis.position = XAxis.XAxisPosition.BOTTOM
     xAxis.setDrawGridLines(false)
     xAxis.setDrawAxisLine(false)

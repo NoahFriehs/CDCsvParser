@@ -10,6 +10,15 @@ import java.time.YearMonth
 class SpendingLinesTest {
 
     @Test
+    fun opensOnTheNewestMonthWithDataAndKeepsTheCurrentOne() {
+        val now = YearMonth.of(2026, 12)
+        val (months, open) = SpendingLines.months(listOf(YearMonth.of(2026, 2), YearMonth.of(2026, 3)), now)
+        assertEquals(listOf(now, YearMonth.of(2026, 3), YearMonth.of(2026, 2)), months)
+        assertEquals(YearMonth.of(2026, 3), months[open])
+        assertEquals(listOf(now) to 0, SpendingLines.months(emptyList(), now))
+    }
+
+    @Test
     fun parsesTheCoreViews() {
         assertEquals(SpendingLines.CategorySpend("GROCERIES", 57.75, 2), SpendingLines.parseCategory("CAT;GROCERIES;57.75;2"))
         assertEquals(

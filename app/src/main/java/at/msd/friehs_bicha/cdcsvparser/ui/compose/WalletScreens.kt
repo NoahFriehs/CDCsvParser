@@ -215,8 +215,10 @@ private fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
         else -> row.amountText + " · " +
             pluralStringResource(R.plurals.wallet_transactions, row.transactionCount, row.transactionCount)
     }
-    val pnl = row.pnlEur?.let { p ->
-        formatAmountToString(p, 2, "€", true) + (row.percentText?.let { " · $it" } ?: "")
+    val pnl = if (row.costUnknown) {
+        stringResource(R.string.value_unknown)
+    } else {
+        row.pnlEur?.let { p -> formatAmountToString(p, 2, "€", true) + (row.percentText?.let { " · $it" } ?: "") }
     }
     // One a11y node per row: merge all the sub-labels into a single clean
     // description instead of a stream of fragments.
@@ -316,6 +318,21 @@ private fun PartSummaryCard(summary: PartSummary, onOpenSpending: () -> Unit) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(partLabel(summary.part)), style = MaterialTheme.typography.labelLarge)
             Text(formatAmountToString(summary.valueEur), style = MaterialTheme.typography.headlineSmall.tabular())
+            if (summary.costUnknown) {
+                Text(
+                    stringResource(
+                        R.string.wallets_cost_and_pnl,
+                        stringResource(R.string.value_unknown),
+                        stringResource(R.string.value_unknown),
+                    ),
+                    style = MaterialTheme.typography.bodyMedium.tabular(),
+                )
+                Text(
+                    stringResource(R.string.transfer_cost_unknown),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (summary.costEur != null && summary.pnlEur != null) {
                 Text(
                     stringResource(
@@ -330,7 +347,11 @@ private fun PartSummaryCard(summary: PartSummary, onOpenSpending: () -> Unit) {
             }
             when (summary.part) {
                 WalletPart.CASH -> Text(
-                    stringResource(R.string.wallets_cash_note),
+                    // A negative buffer is EUR the export shows spent but never
+                    // arriving: net worth counts it as 0, so say so here.
+                    stringResource(
+                        if (summary.valueEur < 0.0) R.string.wallets_cash_negative_note else R.string.wallets_cash_note,
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -407,7 +428,7 @@ fun WalletViewScreen(
                                 FilterChip(
                                     selected = s.part == part,
                                     onClick = { onPartChanged(s.part) },
-                                    label = { Text(stringResource(partLabel(s.part)) + " · " + formatAmountToString(s.valueEur, 0)) },
+                                    label = { Text(stringResource(partLabel(s.part)) + " · " + formatAmountToString(s.valueEur)) },
                                     modifier = Modifier.a11yTarget(),
                                 )
                             }

@@ -66,6 +66,8 @@ data class PartSummary(
     /** Percent of the cost; null without a positive cost. */
     val pnlPercent: Double?,
     val wallets: Int,
+    /** A wallet's cost is unknown (a movement without a price): no totals for cost or profit. */
+    val costUnknown: Boolean = false,
 )
 
 /**
@@ -80,6 +82,9 @@ fun partSummaries(rows: List<WalletRow>): List<PartSummary> =
         // The card part is spending: shown as the amount spent.
         if (part == WalletPart.CARD) return@mapNotNull PartSummary(part, kotlin.math.abs(value), null, null, null, inPart.size)
         if (part == WalletPart.CASH) return@mapNotNull PartSummary(part, value, null, null, null, inPart.size)
+        if (inPart.any { it.costUnknown }) {
+            return@mapNotNull PartSummary(part, value, null, null, null, inPart.size, costUnknown = true)
+        }
         // A holding without a price yet would count as a total loss.
         val cost = inPart.filterNot { it.unpriced }.sumOf { it.costEur }
         val pnl = value - cost

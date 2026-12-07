@@ -332,7 +332,7 @@ class ComposeUiTest {
         ensureOnOverview()
         parseTestUpload()
         // Posted overview structure (independent of live prices):
-        waitText(str(R.string.money_spent_label))
+        waitText(str(R.string.invested_label))
         // Crypto was detected in the file -> the provider attribution
         // shows — at the very bottom of the column, so scroll for it.
         waitForScrolling(

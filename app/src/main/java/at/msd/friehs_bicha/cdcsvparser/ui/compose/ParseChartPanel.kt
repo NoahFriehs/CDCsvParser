@@ -6,8 +6,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -18,14 +18,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.price.IntradayHistory
-import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
-import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
-import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
+import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
+import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
 import java.time.LocalDate
 
 /**
@@ -42,6 +43,8 @@ import java.time.LocalDate
 internal fun ChartPanel(
     dailySeries: List<String>,
     walletSeries: List<String>,
+    /** The core's zero-cost coin movements ([TransferCost]). */
+    uncostedSeries: List<String> = emptyList(),
     /** ISIN -> fund name: a securities chip shows the (shortened) name. */
     walletNames: Map<String, String> = emptyMap(),
     history: Map<String, PriceHistoryProvider.DailyPrices>,
@@ -132,11 +135,16 @@ internal fun ChartPanel(
     // The last ledger transaction date - label-only now (the intraday
     // frames no longer anchor to it; see the note's "data until").
     val lastTxDate = walletData.values.flatten().maxOfOrNull { it.date }
-    val historical = remember(aggregateWallets, priceSeriesMap, aggregateSpent, timeFrame, currentPrices) {
+    // Coins moved without a cost count at their day's close, as on the P/L card.
+    val transferFlow = remember(uncostedSeries, history, aggregateWallets.keys) {
+        val legs = TransferCost.parse(uncostedSeries).filter { it.currency in aggregateWallets.keys }
+        TransferCost.dailyFlows(legs, history.mapValues { it.value.points }).map { DailyPoint(it.first, it.second) }
+    }
+    val historical = remember(aggregateWallets, priceSeriesMap, aggregateSpent, transferFlow, timeFrame, currentPrices) {
         historicalStockSeries(
             walletSeries = aggregateWallets,
             prices = priceSeriesMap,
-            spentPoints = aggregateSpent,
+            spentPoints = aggregateSpent + transferFlow,
             frame = timeFrame,
             today = today,
             currentPrices = currentPrices,

@@ -52,7 +52,9 @@ class WalletsViewModel(
 
     /** Unfiltered, unsorted rows - the part totals and the allocation donut. */
     val allRows: StateFlow<List<WalletRow>> =
-        walletSource.map { source -> source.map { walletRow(it) } }
+        combine(walletSource, transferCosts(core)) { source, costs ->
+            source.map { walletRow(it, costs[it.currencyType]) }
+        }
             .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     /** The present parts with their totals, display order. */

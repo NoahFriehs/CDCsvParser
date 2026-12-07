@@ -93,9 +93,9 @@ fun SpendingScreen() {
     LaunchedEffect(Unit) {
         val withData = withContext(Dispatchers.IO) { CoreService.query("MONTHS") }
             .mapNotNull { runCatching { YearMonth.parse(it) }.getOrNull() }
-        // Newest first; the current month always reachable (budgets run on it).
-        months = (withData + YearMonth.now()).distinct().sortedDescending()
-        monthIndex = 0
+        val (all, open) = SpendingLines.months(withData, YearMonth.now())
+        months = all
+        monthIndex = open
     }
     LaunchedEffect(month, reloadKey) {
         state = withContext(Dispatchers.IO) {

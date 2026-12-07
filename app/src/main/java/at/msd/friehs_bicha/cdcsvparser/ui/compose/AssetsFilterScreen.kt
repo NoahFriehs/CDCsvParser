@@ -1,15 +1,12 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import androidx.compose.foundation.layout.Column
-import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
-import androidx.compose.material3.Card
 import androidx.compose.foundation.layout.Arrangement
-import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
-import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenu
@@ -28,15 +25,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import at.msd.friehs_bicha.cdcsvparser.R
-import at.msd.friehs_bicha.cdcsvparser.core.WalletAssets
-import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionRow
-import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
+import at.msd.friehs_bicha.cdcsvparser.core.WalletAssets
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
+import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionRow
+import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
+import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow
+import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import java.time.LocalDate
 
 /**
@@ -163,21 +164,28 @@ private fun WalletHeader(wallet: WalletRow, assets: WalletAssets) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(wallet.assetValueText, style = MaterialTheme.typography.headlineSmall)
-            if (wallet.pnlEur != null) {
+            val pnl = wallet.pnlEur
+            if (pnl != null || wallet.costUnknown) {
+                val unknown = stringResource(R.string.value_unknown)
                 Row(modifier = Modifier.fillMaxWidth()) {
                     ValueBlock(
-                        stringResource(R.string.money_spent_label),
-                        StringHelper.formatAmountToString(wallet.costEur),
+                        stringResource(R.string.invested_label),
+                        if (wallet.costUnknown) unknown else StringHelper.formatAmountToString(wallet.costEur),
                         Modifier.weight(1f),
                     )
                     ValueBlock(
                         stringResource(R.string.profit_loss),
-                        StringHelper.formatAmountToString(wallet.pnlEur, 2, "€", true) +
-                            (wallet.percentText?.let { "\n$it" } ?: ""),
+                        if (pnl == null) {
+                            unknown
+                        } else {
+                            StringHelper.formatAmountToString(pnl, 2, "€", true) +
+                                (wallet.percentText?.let { "\n$it" } ?: "")
+                        },
                         Modifier.weight(1f),
                         valueColor = when {
-                            wallet.pnlEur > 0.0 -> Color(ContextCompat.getColor(context, R.color.trend_positive))
-                            wallet.pnlEur < 0.0 -> Color(ContextCompat.getColor(context, R.color.trend_negative))
+                            pnl == null -> null
+                            pnl > 0.0 -> Color(ContextCompat.getColor(context, R.color.trend_positive))
+                            pnl < 0.0 -> Color(ContextCompat.getColor(context, R.color.trend_negative))
                             else -> null
                         },
                     )
@@ -202,7 +210,7 @@ private fun ReturnsLine(metrics: ReturnsMetrics, firstDay: LocalDate) {
         )
         Text(
             text = pluralStringResource(
-                R.plurals.networth_returns_since, metrics.spanDays, firstDay.toString(), metrics.spanDays,
+                R.plurals.networth_returns_since, metrics.spanDays, DateFormats.day(firstDay), metrics.spanDays,
             ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -1,16 +1,19 @@
 package at.msd.friehs_bicha.cdcsvparser
 
+import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionType
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ProfitTrend
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionIcon
+import at.msd.friehs_bicha.cdcsvparser.ui.display.UNKNOWN_VALUE
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletSortKey
 import at.msd.friehs_bicha.cdcsvparser.ui.display.avatarLabel
 import at.msd.friehs_bicha.cdcsvparser.ui.display.cashOnExchange
 import at.msd.friehs_bicha.cdcsvparser.ui.display.donutSlices
+import at.msd.friehs_bicha.cdcsvparser.ui.display.partSummaries
 import at.msd.friehs_bicha.cdcsvparser.ui.display.shownTransactionHash
 import at.msd.friehs_bicha.cdcsvparser.ui.display.sortWalletRows
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionIcon
@@ -23,6 +26,7 @@ import at.msd.friehs_bicha.cdcsvparser.wallet.CDCWallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -97,6 +101,18 @@ class RowModelsTest {
     }
 
     @Test
+    fun aRowWithoutAnEurValueShowsADashNotZero() {
+        // A coin deposit without an EUR column: the value is unknown.
+        val deposit = transactionRow(tx("Deposit", 0.1, "ETH", native = 0.0))
+        assertEquals(UNKNOWN_VALUE, deposit.nativeAmount)
+        assertEquals(0.0, deposit.nativeSigned, 0.0)
+        // A EUR row is its own value, whatever the EUR column says.
+        val cash = transactionRow(tx("Withdrawal", -50.0, "EUR", native = 0.0))
+        assertEquals(-50.0, cash.nativeSigned, 1e-9)
+        assertTrue(cash.nativeAmount.startsWith("-50"))
+    }
+
+    @Test
     fun cardWalletRowUsesFiatValue() {
         val row = walletRow(cardWallet("CASHBACK", 100.0, 1))
         assertEquals("CASHBACK", row.name)
@@ -131,6 +147,30 @@ class RowModelsTest {
         assertTrue(unpriced.unpriced)
         assertNull(unpriced.pnlEur)
         assertNull(unpriced.percentText)
+    }
+
+    @Test
+    fun aTransferredCoinCountsAtItsArrivalValueNotAsProfit() {
+        AssetValue.getInstance().staticLookup = { 1500.0 }
+        // 0.1 ETH deposited (no cost in the export), priced 150 EUR on arrival.
+        val row = walletRow(Wallet("ETH", BigDecimal("0.1"), BigDecimal.ZERO), TransferCost.Cost(150.0))
+        assertEquals(150.0, row.costEur, 1e-9)
+        assertEquals(0.0, row.pnlEur!!, 1e-9)
+        assertFalse(row.costUnknown)
+        // Without the movement priced the coins would read as pure profit.
+        assertEquals(150.0, walletRow(Wallet("ETH", BigDecimal("0.1"), BigDecimal.ZERO)).pnlEur!!, 1e-9)
+    }
+
+    @Test
+    fun aMovementWithoutAPriceLeavesCostAndProfitUnknown() {
+        AssetValue.getInstance().staticLookup = { 1500.0 }
+        val row = walletRow(Wallet("ETH", BigDecimal("0.1"), BigDecimal("20")), TransferCost.Cost(0.0, unpriced = 1))
+        assertTrue(row.costUnknown)
+        assertNull(row.pnlEur)
+        assertNull(row.percentText)
+        val summary = partSummaries(listOf(row)).single()
+        assertTrue(summary.costUnknown)
+        assertNull(summary.pnlEur)
     }
 
     @Test

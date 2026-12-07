@@ -4,7 +4,7 @@
     <string name="upload_file">Upload new File</string>
     <string name="history_text">Or select one of your old uploads:</string>
     <string name="history">History</string>
-    <string name="assets_value_label">Value of assets</string>
+    <string name="assets_value_label">Portfolio value</string>
     <string name="assets_value_cash">+ %1$s cash</string>
     <string name="money_spent_label">Money spent</string>
     <string name="profit_loss">Profit/Loss</string>
@@ -249,7 +249,7 @@
     <string name="liabilities_invalid">Please check the inputs: numbers with at least one digit, dates as YYYY-MM-DD.</string>
     <string name="liabilities_save_failed">Saving failed: the core was not ready or rejected the entry. Nothing was saved.</string>
     <!-- Balance sheet (non-financial assets) -->
-    <string name="assets_section">Assets (non-financial)</string>
+    <string name="assets_section">Other assets</string>
     <string name="assets_help">Things you own that are not in a wallet - home, car, gold… The value is declared by you; the app core stores it and shows when you last updated it.</string>
     <string name="assets_empty">No assets yet.</string>
     <string name="assets_add">Add</string>
@@ -271,8 +271,8 @@
     <string name="asset_category_commodity">Commodity</string>
     <string name="asset_category_other">Other</string>
     <string name="networth_title">Net worth</string>
-    <string name="networth_row_tracked">Tracked assets</string>
-    <string name="networth_row_assets">Assets (non-financial)</string>
+    <string name="networth_row_tracked">Portfolio &amp; cash</string>
+    <string name="networth_row_assets">Other assets</string>
     <string name="networth_row_liabilities">Liabilities</string>
     <string name="networth_row_net">Net worth</string>
     <string name="networth_sankey_title">Composition</string>
@@ -337,7 +337,7 @@
     <string name="goals_invalid">Please check the inputs: numbers with at least one digit, dates as YYYY-MM-DD.</string>
     <string name="goals_save_failed">Saving failed: the core was not ready or rejected the entry. Nothing was saved.</string>
     <string name="goal_metric_net_worth">Net worth</string>
-    <string name="goal_metric_assets">Tracked assets</string>
+    <string name="goal_metric_assets">Portfolio &amp; cash</string>
     <string name="networth_goals_title">Goals</string>
     <string name="networth_goal_reached">Reached</string>
     <string name="networth_goal_to_go">%1$s to go</string>
@@ -410,7 +410,7 @@
     <string name="title_transaction">Transaction</string>
     <string name="no_data_yet">No data yet. Import a file on the Overview tab.</string>
     <string name="holdings_tab_wallets">Wallets</string>
-    <string name="holdings_tab_assets">Assets</string>
+    <string name="holdings_tab_assets">Other assets</string>
     <string name="holdings_tab_liabilities">Liabilities</string>
     <string name="holdings_tab_watchlist">Watchlist</string>
     <string name="watchlist_title">Watchlist</string>
@@ -714,4 +714,9 @@
     <string name="privacy_show">Show amounts</string>
     <string name="privacy_mode_title">Privacy mode (hide amounts)</string>
     <string name="secure_screens_title">Screen protection (no screenshots of screens with amounts, blank in recent apps)</string>
+    <string name="value_unknown" translatable="false">–</string>
+    <string name="invested_label">Invested</string>
+    <string name="transfer_cost_unknown">Coins moved in or out on a day without a price: the amount invested and the profit are unknown.</string>
+    <string name="wallets_cash_negative_note">Not counted in net worth: the export shows this money leaving, but not where it came from.</string>
+    <string name="liabilities_total">Total owed</string>
 </resources>

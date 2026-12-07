@@ -9,11 +9,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
@@ -36,10 +34,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
-import at.msd.friehs_bicha.cdcsvparser.ui.nav.HISTORY_FILE_PATTERN
 import at.msd.friehs_bicha.cdcsvparser.general.HistoryFileUtil
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.HISTORY_FILE_PATTERN
+import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Locale
 import kotlinx.coroutines.launch
@@ -90,7 +92,7 @@ fun HistoryDialogContent(
     var selectedNames by remember { mutableStateOf(initialSelected) }
 
     val sdf = remember { SimpleDateFormat(HISTORY_FILE_PATTERN, Locale.getDefault()) }
-    val display = remember { SimpleDateFormat("d.M. HH:mm", Locale.getDefault()) }
+    val display = remember { DateFormats.dayTimeFormat() }
     val scope = rememberCoroutineScope()
 
     val confirmFile = fileToConfirmDelete
@@ -305,7 +307,7 @@ private fun BoxCenter(background: androidx.compose.ui.graphics.Color, tint: andr
     }
 }
 
-private fun displayFor(fileName: String, sdf: SimpleDateFormat, display: SimpleDateFormat): String {
+private fun displayFor(fileName: String, sdf: SimpleDateFormat, display: DateFormat): String {
     val raw = fileName.removeSuffix(".csv")
     return runCatching { sdf.parse(raw)?.let(display::format) }.getOrNull() ?: raw
 }

@@ -43,6 +43,8 @@ import java.util.concurrent.Executors
 data class ChartSeries(
     val daily: List<String>,
     val wallet: List<String>,
+    /** The core's zero-cost coin movements (`TransferCost` prices them). */
+    val uncosted: List<String> = emptyList(),
 )
 
 /**
@@ -219,6 +221,9 @@ class CoreService private constructor() {
         external fun getDailySeries(): Array<String>?
 
         external fun getDailyWalletSeries(): Array<String>?
+
+        /** Coin movements booked without a cost: "CURRENCY;YYYY-MM-DD;qty" per wallet and day. */
+        external fun getUncostedLegs(): Array<String>?
 
         /**
          * Money spent bucketed into fixed [windowSeconds] slots from the

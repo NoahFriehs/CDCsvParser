@@ -10,6 +10,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.coreExecutor
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.errorCounter
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.getDailySeries
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.getDailyWalletSeries
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.getUncostedLegs
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.hasCardTx
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.hasCryptoTx
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.isCoreInitialized
@@ -133,8 +134,10 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     // three price states below carry identical scope texts.
     val cardMoneySpentText: String?
     val blendedMoneySpentText: String?
+    var cardSpentEur: Double? = null
     if (hasCryptoTx && hasCardTx) {
         val cardSpent = getTotalMoneySpentCard()
+        cardSpentEur = cardSpent
         cardMoneySpentText = StringHelper.formatAmountToString(cardSpent)
         blendedMoneySpentText =
             StringHelper.formatAmountToString(totalMoneySpent + cardSpent)
@@ -189,6 +192,9 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
             blendedMoneySpent = blendedMoneySpentText,
             cashText = cashText,
             unpricedSymbols = if (placeholder == null) unpriced else emptyList(),
+            moneySpentEur = totalMoneySpent,
+            assetsEur = if (placeholder == null) amountOfAsset else null,
+            cardMoneySpentEur = cardSpentEur,
         )
     } else {
         // Files without crypto (card/fiat scope): only "money spent"
@@ -206,8 +212,9 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     // refresh), so the rows are always fresh.
     val dailyRows: List<String> = getDailySeries()?.toList() ?: emptyList()
     val walletRows: List<String> = getDailyWalletSeries()?.toList() ?: emptyList()
-    FileLog.i(TAG, "chart series post: ${dailyRows.size} daily, ${walletRows.size} wallet rows")
-    chartSeriesFeed.post(ChartSeries(dailyRows, walletRows))
+    val uncostedRows: List<String> = getUncostedLegs()?.toList() ?: emptyList<String>().also { nullRead("uncosted legs") }
+    FileLog.i(TAG, "chart series post: ${dailyRows.size} daily, ${walletRows.size} wallet rows, ${uncostedRows.size} uncosted legs")
+    chartSeriesFeed.post(ChartSeries(dailyRows, walletRows, uncostedRows))
 
     //get transactions from core and post them
     val transactions = getTransactionsAsString() ?: emptyArray<String>().also { nullRead("transactions") }

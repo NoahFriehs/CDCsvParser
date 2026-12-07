@@ -5,7 +5,7 @@
     <string name="upload_file">Datei einlesen</string>
     <string name="history_text">oder wähle einen Upload aus dem Verlauf:</string>
     <string name="history">Upload Verlauf</string>
-    <string name="assets_value_label">Wert der Assets</string>
+    <string name="assets_value_label">Depotwert</string>
     <string name="assets_value_cash">+ %1$s Guthaben</string>
     <string name="money_spent_label">Geld ausgegeben</string>
     <string name="profit_loss">Gewinn/Verlust</string>
@@ -39,7 +39,7 @@
     <string name="duplicates_skipped" formatted="false">Doppelte Zeilen übersprungen: %1$d</string>
     <string name="overview_charts">Diagramme</string>
     <string name="series_spent">Ausgaben</string>
-    <string name="series_portfolio_value">Vermögen</string>
+    <string name="series_portfolio_value">Depotwert</string>
     <string name="series_bonus">Belohnungen</string>
     <string name="chart_cumulative_spent_cd">Kumulative Ausgaben</string>
     <!-- Short labels (T = Tag) so the row keeps fitting when
@@ -243,7 +243,7 @@
     <string name="liabilities_invalid">Bitte prüfen Sie die Eingaben: Zahlen mit mindestens einer Ziffer, Daten als JJJJ-MM-TT.</string>
     <string name="liabilities_save_failed">Speichern fehlgeschlagen: Der Kern war nicht bereit oder hat den Eintrag verworfen. Es wurde nichts gespeichert.</string>
     <!-- Balance sheet (non-financial assets) -->
-    <string name="assets_section">Vermögenswerte (nicht finanziell)</string>
+    <string name="assets_section">Sachwerte</string>
     <string name="assets_help">Besitz, der nicht in einer Brieftasche ist - Haus, Auto, Gold… Der Wert wird von Ihnen angegeben; der App-Kern speichert ihn und zeigt, wann Sie ihn zuletzt aktualisiert haben.</string>
     <string name="assets_empty">Noch keine Vermögenswerte.</string>
     <string name="assets_add">Hinzufügen</string>
@@ -265,8 +265,8 @@
     <string name="asset_category_commodity">Rohstoff</string>
     <string name="asset_category_other">Sonstiges</string>
     <string name="networth_title">Nettovermögen</string>
-    <string name="networth_row_tracked">Erfasste Vermögenswerte</string>
-    <string name="networth_row_assets">Vermögenswerte (nicht finanziell)</string>
+    <string name="networth_row_tracked">Depot &amp; Guthaben</string>
+    <string name="networth_row_assets">Sachwerte</string>
     <string name="networth_row_liabilities">Schulden</string>
     <string name="networth_row_net">Nettovermögen</string>
     <string name="networth_sankey_title">Zusammensetzung</string>
@@ -331,7 +331,7 @@
     <string name="goals_invalid">Bitte prüfen Sie die Eingaben: Zahlen mit mindestens einer Ziffer, Daten als JJJJ-MM-TT.</string>
     <string name="goals_save_failed">Speichern fehlgeschlagen: Der Kern war nicht bereit oder hat den Eintrag verworfen. Es wurde nichts gespeichert.</string>
     <string name="goal_metric_net_worth">Nettovermögen</string>
-    <string name="goal_metric_assets">Erfasste Vermögenswerte</string>
+    <string name="goal_metric_assets">Depot &amp; Guthaben</string>
     <string name="networth_goals_title">Ziele</string>
     <string name="networth_goal_reached">Erreicht</string>
     <string name="networth_goal_to_go">Noch %1$s</string>
@@ -708,4 +708,8 @@
     <string name="privacy_show">Beträge anzeigen</string>
     <string name="privacy_mode_title">Privatsphäre-Modus (Beträge ausblenden)</string>
     <string name="secure_screens_title">Bildschirmschutz (keine Screenshots von Seiten mit Beträgen, leer in den letzten Apps)</string>
+    <string name="invested_label">Investiert</string>
+    <string name="transfer_cost_unknown">Coins wurden an einem Tag ohne Kurs ein- oder ausgebucht: investierter Betrag und Gewinn sind unbekannt.</string>
+    <string name="wallets_cash_negative_note">Zählt nicht zum Vermögen: Der Export zeigt das Geld abfließen, aber nicht, woher es kam.</string>
+    <string name="liabilities_total">Schulden gesamt</string>
 </resources>
