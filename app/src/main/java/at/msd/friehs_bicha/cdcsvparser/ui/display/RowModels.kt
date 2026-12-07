@@ -164,9 +164,11 @@ data class WalletRow(
     val pnlEur: Double? = null,
     // A holding without any price yet: its value is unknown, not zero.
     val unpriced: Boolean = false,
-    // Coins moved in or out on a day without a price: the cost (and with
-    // it the profit) is unknown, not the purchases alone.
+    // The price history for a moved coin is still loading: the cost (and
+    // with it the profit) is unknown for now, not the purchases alone.
     val costUnknown: Boolean = false,
+    // A moved coin was valued at the oldest known price: cost and profit are approximate.
+    val costEstimated: Boolean = false,
 )
 
 /**
@@ -221,6 +223,7 @@ fun walletRow(wallet: Wallet, transfer: TransferCost.Cost? = null): WalletRow {
         pnlEur = if (holding && !wallet.isOutsideWallet && !unpriced && !costUnknown) assetValue - cost else null,
         unpriced = unpriced,
         costUnknown = costUnknown,
+        costEstimated = (moved?.estimated ?: 0) > 0,
     )
 }
 

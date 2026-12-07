@@ -715,7 +715,6 @@
     <string name="secure_screens_title">Screen protection (no screenshots of screens with amounts, blank in recent apps)</string>
     <string name="value_unknown" translatable="false">–</string>
     <string name="invested_label">Invested</string>
-    <string name="transfer_cost_unknown">Coins moved in or out on a day without a price: the amount invested and the profit are unknown.</string>
     <string name="wallets_cash_negative_note">Not counted in net worth: the export shows this money leaving, but not where it came from.</string>
     <string name="liabilities_total">Total owed</string>
     <string name="chart_options">Options</string>
@@ -737,4 +736,8 @@
     <string name="history_import_file">Import file</string>
     <string name="history_title">Import history</string>
     <string name="history_empty">No imported files yet. Import a CSV export to start.</string>
+    <plurals name="transfer_cost_estimated">
+        <item quantity="one">A coin movement predates the price history and is valued at the oldest known price: invested and profit are approximate.</item>
+        <item quantity="other">%d coin movements predate the price history and are valued at the oldest known price: invested and profit are approximate.</item>
+    </plurals>
 </resources>

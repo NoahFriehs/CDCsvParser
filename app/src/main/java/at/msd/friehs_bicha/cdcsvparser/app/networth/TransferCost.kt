@@ -3,35 +3,38 @@ package at.msd.friehs_bicha.cdcsvparser.app.networth
 import java.time.LocalDate
 
 /**
- * Cost basis of coins that moved without a price in the export (deposits,
- * withdrawals, transfers): the core lists each wallet's zero-cost
- * movements per day ("CURRENCY;YYYY-MM-DD;qty"), this prices them at that
- * day's close. Added to the wallet's money spent it gives what was
- * invested, so P/L agrees with the flow-based TWR / IRR, which value the
- * same movements at the same closes.
+ * Cost basis of coins that moved without a cost in the ledger (deposits,
+ * withdrawals, transfers): the core lists each wallet's movements per day
+ * ("CURRENCY;YYYY-MM-DD;unvaluedQty;eur") with the export's own EUR value
+ * where the rows carry one; the rest is priced here at that day's close.
+ * Added to the wallet's money spent it gives what was invested, so P/L
+ * agrees with the flow-based TWR / IRR, which value the same movements.
  *
- * A movement before the coin's first close has no price: the total is
- * unknown then, never valued at 0 or at a later close.
+ * A movement before the coin's first close (the price history reaches back
+ * about a year without an API key) is valued at that oldest close and
+ * counted as estimated: the figure is shown as approximate, never as 0.
  */
 object TransferCost {
 
-    data class Leg(val currency: String, val day: LocalDate, val qty: Double)
+    data class Leg(val currency: String, val day: LocalDate, val unvaluedQty: Double, val eur: Double)
 
     /**
-     * One currency's priced movements. [pending] = the history for the
-     * currency is not loaded (yet); [unpriced] = legs dated before its
-     * first close. [eur] holds only the priced legs.
+     * One currency's movements in EUR. [estimated] = legs valued at the
+     * oldest close because they predate the history; [pending] = the
+     * history for an unvalued qty is not loaded (yet), so the cost is
+     * unknown for now.
      */
-    data class Cost(val eur: Double, val unpriced: Int = 0, val pending: Boolean = false) {
-        val known: Boolean get() = unpriced == 0 && !pending
+    data class Cost(val eur: Double, val estimated: Int = 0, val pending: Boolean = false) {
+        val known: Boolean get() = !pending
     }
 
     fun parse(lines: List<String>): List<Leg> = lines.mapNotNull { line ->
         val parts = line.split(';')
-        if (parts.size != 3) return@mapNotNull null
+        if (parts.size != 4) return@mapNotNull null
         val day = runCatching { LocalDate.parse(parts[1]) }.getOrNull() ?: return@mapNotNull null
         val qty = parts[2].toDoubleOrNull() ?: return@mapNotNull null
-        Leg(parts[0], day, qty)
+        val eur = parts[3].toDoubleOrNull() ?: return@mapNotNull null
+        Leg(parts[0], day, qty, eur)
     }
 
     /**
@@ -40,35 +43,49 @@ object TransferCost {
      */
     fun price(legs: List<Leg>, history: Map<String, List<Pair<Long, Double>>>): Map<String, Cost> =
         legs.groupBy { it.currency }.mapValues { (currency, own) ->
-            val closes = history[currency]?.filter { it.second > 0.0 }
-            if (closes.isNullOrEmpty()) return@mapValues Cost(0.0, pending = true)
+            val closes = history[currency]?.filter { it.second > 0.0 }.orEmpty()
             var eur = 0.0
-            var unpriced = 0
+            var estimated = 0
+            var pending = false
             for (leg in own) {
-                val close = closeAtOrBefore(closes, leg.day.toEpochDay())
-                if (close == null) unpriced++ else eur += leg.qty * close
+                eur += leg.eur
+                if (leg.unvaluedQty == 0.0) continue
+                when (val close = valueOf(closes, leg.day)) {
+                    null -> pending = true
+                    else -> {
+                        eur += leg.unvaluedQty * close.first
+                        if (close.second) estimated++
+                    }
+                }
             }
-            Cost(eur, unpriced)
+            Cost(eur, estimated, pending)
         }
 
     /**
-     * The priced legs as EUR flows per day (the chart adds them to the spent
-     * flow, so its P/L line ends where the P/L card does). A leg without a
-     * price is left out: the card shows "unknown" then.
+     * The legs as EUR flows per day (the chart adds them to the spent flow,
+     * so its P/L line ends where the P/L card does). A leg whose currency has
+     * no history yet carries only its export value.
      */
     fun dailyFlows(legs: List<Leg>, history: Map<String, List<Pair<Long, Double>>>): List<Pair<LocalDate, Double>> =
-        legs.mapNotNull { leg ->
+        legs.map { leg ->
             val closes = history[leg.currency]?.filter { it.second > 0.0 }.orEmpty()
-            closeAtOrBefore(closes, leg.day.toEpochDay())?.let { leg.day to leg.qty * it }
+            val priced = if (leg.unvaluedQty == 0.0) 0.0 else (valueOf(closes, leg.day)?.first ?: 0.0) * leg.unvaluedQty
+            leg.day to leg.eur + priced
         }
 
-    /** The sum over [costs]; unknown as soon as one part is. */
+    /** The sum over [costs]: estimated when one part is, unknown when one part is. */
     fun total(costs: Collection<Cost>): Cost =
         Cost(
             eur = costs.sumOf { it.eur },
-            unpriced = costs.sumOf { it.unpriced },
+            estimated = costs.sumOf { it.estimated },
             pending = costs.any { it.pending },
         )
+
+    /** The close at or before [day], else the oldest one (estimated = true); null without any. */
+    private fun valueOf(closes: List<Pair<Long, Double>>, day: LocalDate): Pair<Double, Boolean>? {
+        if (closes.isEmpty()) return null
+        return closeAtOrBefore(closes, day.toEpochDay())?.let { it to false } ?: (closes.first().second to true)
+    }
 
     private fun closeAtOrBefore(closes: List<Pair<Long, Double>>, day: Long): Double? {
         var lo = 0

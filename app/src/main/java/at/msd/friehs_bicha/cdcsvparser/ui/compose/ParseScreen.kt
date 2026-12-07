@@ -359,10 +359,10 @@ fun ParseScreen(
                 )
             }
 
-            if (data?.transferCostUnknown == true) {
+            data?.transferEstimated?.takeIf { it > 0 }?.let { count ->
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = stringResource(R.string.transfer_cost_unknown),
+                    text = pluralStringResource(R.plurals.transfer_cost_estimated, count, count),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

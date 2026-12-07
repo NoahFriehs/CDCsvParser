@@ -66,8 +66,10 @@ data class PartSummary(
     /** Percent of the cost; null without a positive cost. */
     val pnlPercent: Double?,
     val wallets: Int,
-    /** A wallet's cost is unknown (a movement without a price): no totals for cost or profit. */
+    /** A wallet's cost is unknown (its price history still loading): no totals for cost or profit. */
     val costUnknown: Boolean = false,
+    /** A wallet's cost rides an estimate: the totals are approximate. */
+    val costEstimated: Boolean = false,
 )
 
 /**
@@ -88,5 +90,8 @@ fun partSummaries(rows: List<WalletRow>): List<PartSummary> =
         // A holding without a price yet would count as a total loss.
         val cost = inPart.filterNot { it.unpriced }.sumOf { it.costEur }
         val pnl = value - cost
-        PartSummary(part, value, cost, pnl, if (cost > 0.0) pnl / cost * 100.0 else null, inPart.size)
+        PartSummary(
+            part, value, cost, pnl, if (cost > 0.0) pnl / cost * 100.0 else null, inPart.size,
+            costEstimated = inPart.any { it.costEstimated },
+        )
     }

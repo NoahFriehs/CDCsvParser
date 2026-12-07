@@ -162,15 +162,24 @@ class RowModelsTest {
     }
 
     @Test
-    fun aMovementWithoutAPriceLeavesCostAndProfitUnknown() {
+    fun aLoadingHistoryLeavesCostAndProfitUnknown() {
         AssetValue.getInstance().staticLookup = { 1500.0 }
-        val row = walletRow(Wallet("ETH", BigDecimal("0.1"), BigDecimal("20")), TransferCost.Cost(0.0, unpriced = 1))
+        val row = walletRow(Wallet("ETH", BigDecimal("0.1"), BigDecimal("20")), TransferCost.Cost(0.0, pending = true))
         assertTrue(row.costUnknown)
         assertNull(row.pnlEur)
         assertNull(row.percentText)
         val summary = partSummaries(listOf(row)).single()
         assertTrue(summary.costUnknown)
         assertNull(summary.pnlEur)
+    }
+
+    @Test
+    fun anEstimatedMovementKeepsTheFiguresMarkedApproximate() {
+        AssetValue.getInstance().staticLookup = { 1500.0 }
+        val row = walletRow(Wallet("ETH", BigDecimal("0.1"), BigDecimal.ZERO), TransferCost.Cost(120.0, estimated = 1))
+        assertTrue(row.costEstimated)
+        assertEquals(30.0, row.pnlEur!!, 1e-9)
+        assertTrue(partSummaries(listOf(row)).single().costEstimated)
     }
 
     @Test

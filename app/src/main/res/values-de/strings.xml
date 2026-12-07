@@ -708,7 +708,6 @@
     <string name="privacy_mode_title">Privatsphäre-Modus (Beträge ausblenden)</string>
     <string name="secure_screens_title">Bildschirmschutz (keine Screenshots von Seiten mit Beträgen, leer in den letzten Apps)</string>
     <string name="invested_label">Investiert</string>
-    <string name="transfer_cost_unknown">Coins wurden an einem Tag ohne Kurs ein- oder ausgebucht: investierter Betrag und Gewinn sind unbekannt.</string>
     <string name="wallets_cash_negative_note">Zählt nicht zum Vermögen: Der Export zeigt das Geld abfließen, aber nicht, woher es kam.</string>
     <string name="liabilities_total">Schulden gesamt</string>
     <string name="chart_options">Optionen</string>
@@ -730,4 +729,8 @@
     <string name="history_import_file">Datei importieren</string>
     <string name="history_title">Importverlauf</string>
     <string name="history_empty">Noch keine importierten Dateien. Importiere einen CSV-Export, um zu starten.</string>
+    <plurals name="transfer_cost_estimated">
+        <item quantity="one">Eine Coin-Bewegung liegt vor dem Kursverlauf und ist zum ältesten bekannten Kurs bewertet: Investiert und Gewinn sind ungefähr.</item>
+        <item quantity="other">%d Coin-Bewegungen liegen vor dem Kursverlauf und sind zum ältesten bekannten Kurs bewertet: Investiert und Gewinn sind ungefähr.</item>
+    </plurals>
 </resources>

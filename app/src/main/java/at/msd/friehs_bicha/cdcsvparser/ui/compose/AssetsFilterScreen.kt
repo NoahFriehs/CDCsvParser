@@ -33,6 +33,7 @@ import androidx.core.content.ContextCompat
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
 import at.msd.friehs_bicha.cdcsvparser.core.WalletAssets
+import at.msd.friehs_bicha.cdcsvparser.ui.display.APPROX_PREFIX
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
@@ -167,10 +168,11 @@ private fun WalletHeader(wallet: WalletRow, assets: WalletAssets) {
             val pnl = wallet.pnlEur
             if (pnl != null || wallet.costUnknown) {
                 val unknown = stringResource(R.string.value_unknown)
+                val approx = if (wallet.costEstimated) APPROX_PREFIX else ""
                 Row(modifier = Modifier.fillMaxWidth()) {
                     ValueBlock(
                         stringResource(R.string.invested_label),
-                        if (wallet.costUnknown) unknown else StringHelper.formatAmountToString(wallet.costEur),
+                        if (wallet.costUnknown) unknown else approx + StringHelper.formatAmountToString(wallet.costEur),
                         Modifier.weight(1f),
                     )
                     ValueBlock(
@@ -178,7 +180,7 @@ private fun WalletHeader(wallet: WalletRow, assets: WalletAssets) {
                         if (pnl == null) {
                             unknown
                         } else {
-                            StringHelper.formatAmountToString(pnl, 2, "€", true) +
+                            approx + StringHelper.formatAmountToString(pnl, 2, "€", true) +
                                 (wallet.percentText?.let { "\n$it" } ?: "")
                         },
                         Modifier.weight(1f),

@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.ui.display.APPROX_PREFIX
 import at.msd.friehs_bicha.cdcsvparser.ui.display.PartSummary
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow
@@ -218,10 +219,11 @@ private fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
         else -> row.amountText + " · " +
             pluralStringResource(R.plurals.wallet_transactions, row.transactionCount, row.transactionCount)
     }
+    val approx = if (row.costEstimated) APPROX_PREFIX else ""
     val pnl = if (row.costUnknown) {
         stringResource(R.string.value_unknown)
     } else {
-        row.pnlEur?.let { p -> formatAmountToString(p, 2, "€", true) + (row.percentText?.let { " · $it" } ?: "") }
+        row.pnlEur?.let { p -> approx + formatAmountToString(p, 2, "€", true) + (row.percentText?.let { " · $it" } ?: "") }
     }
     // One a11y node per row: merge all the sub-labels into a single clean
     // description instead of a stream of fragments.
@@ -331,7 +333,7 @@ private fun PartSummaryCard(summary: PartSummary, onOpenSpending: () -> Unit) {
                     style = MaterialTheme.typography.bodyMedium.tabular(),
                 )
                 Text(
-                    stringResource(R.string.transfer_cost_unknown),
+                    stringResource(R.string.prices_loading),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -340,8 +342,8 @@ private fun PartSummaryCard(summary: PartSummary, onOpenSpending: () -> Unit) {
                 Text(
                     stringResource(
                         R.string.wallets_cost_and_pnl,
-                        formatAmountToString(summary.costEur),
-                        formatAmountToString(summary.pnlEur, 2, "€", true) +
+                        (if (summary.costEstimated) APPROX_PREFIX else "") + formatAmountToString(summary.costEur),
+                        (if (summary.costEstimated) APPROX_PREFIX else "") + formatAmountToString(summary.pnlEur, 2, "€", true) +
                             (summary.pnlPercent?.let { " · " + formatAmountToString(it, 2, "%", true) } ?: ""),
                     ),
                     style = MaterialTheme.typography.bodyMedium.tabular(),

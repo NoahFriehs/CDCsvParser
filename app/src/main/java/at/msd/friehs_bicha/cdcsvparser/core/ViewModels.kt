@@ -116,8 +116,8 @@ data class ParseData(
     val assetsEur: Double? = null,
     /** The card-scope money spent of a mixed model, EUR; null otherwise. */
     val cardMoneySpentEur: Double? = null,
-    /** Coins moved on a day without a price: invested and P/L read "unknown". */
-    val transferCostUnknown: Boolean = false,
+    /** Coin movements valued at the oldest known price (before the price history): invested and P/L are approximate. */
+    val transferEstimated: Int = 0,
 ) {
     companion object {
         /**

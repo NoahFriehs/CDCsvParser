@@ -8,61 +8,67 @@ import org.junit.Test
 
 class TransferCostTest {
 
-    private val d0 = LocalDate.of(2026, 3, 1)
+    private val d0 = LocalDate.of(2025, 3, 1)
     private val d1 = LocalDate.of(2026, 3, 20)
     private val d2 = LocalDate.of(2026, 5, 2)
 
+    private fun leg(currency: String, day: LocalDate, qty: Double, eur: Double = 0.0) =
+        TransferCost.Leg(currency, day, qty, eur)
+
     @Test
     fun parsesTheCoreLinesAndSkipsBrokenOnes() {
-        val legs = TransferCost.parse(listOf("ETH;2026-03-20;0.100000", "BTC;2026-05-02;-0.01", "bad", "X;notaday;1"))
-        assertEquals(listOf(TransferCost.Leg("ETH", d1, 0.1), TransferCost.Leg("BTC", d2, -0.01)), legs)
+        val legs = TransferCost.parse(listOf("ETH;2026-03-20;0.100000;0.000000", "BTC;2026-05-02;0;-140.5", "bad", "X;notaday;1;0"))
+        assertEquals(listOf(leg("ETH", d1, 0.1), leg("BTC", d2, 0.0, -140.5)), legs)
     }
 
     @Test
-    fun pricesEachLegAtTheCloseOfItsDay() {
+    fun theExportValueNeedsNoPrice() {
+        val cost = TransferCost.price(listOf(leg("CRO", d0, 0.0, 250.0)), emptyMap()).getValue("CRO")
+        assertEquals(250.0, cost.eur, 1e-9)
+        assertTrue(cost.known)
+        assertEquals(0, cost.estimated)
+    }
+
+    @Test
+    fun anUnvaluedLegTakesTheCloseOfItsDay() {
         val history = mapOf(
             "ETH" to listOf(d0.toEpochDay() to 1000.0, d1.toEpochDay() to 1500.0, d2.toEpochDay() to 2000.0),
         )
-        val legs = listOf(
-            TransferCost.Leg("ETH", d1, 0.1),
-            // Between two closes: the last one at or before the day.
-            TransferCost.Leg("ETH", d1.plusDays(3), -0.04),
-        )
+        val legs = listOf(leg("ETH", d1, 0.1), leg("ETH", d1.plusDays(3), -0.04))
         val cost = TransferCost.price(legs, history).getValue("ETH")
         assertEquals(0.1 * 1500.0 - 0.04 * 1500.0, cost.eur, 1e-9)
+        assertEquals(0, cost.estimated)
+    }
+
+    @Test
+    fun aLegBeforeTheHistoryIsEstimatedAtTheOldestClose() {
+        val history = mapOf("ETH" to listOf(d1.toEpochDay() to 1500.0, d2.toEpochDay() to 2000.0))
+        val cost = TransferCost.price(listOf(leg("ETH", d0, 1.0)), history).getValue("ETH")
+        assertEquals(1500.0, cost.eur, 1e-9)
+        assertEquals(1, cost.estimated)
         assertTrue(cost.known)
     }
 
     @Test
-    fun aLegBeforeTheFirstCloseIsUnknownNotZero() {
-        val history = mapOf("ETH" to listOf(d1.toEpochDay() to 1500.0))
-        val cost = TransferCost.price(listOf(TransferCost.Leg("ETH", d0, 1.0)), history).getValue("ETH")
-        assertEquals(1, cost.unpriced)
-        assertFalse(cost.known)
-    }
-
-    @Test
-    fun aCurrencyWithoutHistoryIsPending() {
-        val history = mapOf("ETH" to listOf(d1.toEpochDay() to 0.0))
-        val cost = TransferCost.price(listOf(TransferCost.Leg("ETH", d1, 1.0)), history).getValue("ETH")
+    fun anUnvaluedLegWithoutHistoryIsPending() {
+        val cost = TransferCost.price(listOf(leg("ETH", d1, 1.0, 20.0)), mapOf("ETH" to listOf(d1.toEpochDay() to 0.0)))
+            .getValue("ETH")
         assertTrue(cost.pending)
         assertFalse(cost.known)
     }
 
     @Test
-    fun dailyFlowsPriceEachLegAndSkipTheUnpricedOnes() {
+    fun dailyFlowsAddTheExportValueAndThePricedQty() {
         val history = mapOf("ETH" to listOf(d1.toEpochDay() to 1500.0))
-        val flows = TransferCost.dailyFlows(
-            listOf(TransferCost.Leg("ETH", d0, 1.0), TransferCost.Leg("ETH", d2, -0.1)),
-            history,
-        )
-        assertEquals(listOf(d2 to -150.0), flows)
+        val flows = TransferCost.dailyFlows(listOf(leg("ETH", d2, -0.1, 30.0)), history)
+        assertEquals(listOf(d2 to 30.0 - 150.0), flows)
     }
 
     @Test
-    fun theTotalIsUnknownAsSoonAsOnePartIs() {
-        val total = TransferCost.total(listOf(TransferCost.Cost(10.0), TransferCost.Cost(5.0, unpriced = 1)))
+    fun theTotalCarriesEstimatesAndPending() {
+        val total = TransferCost.total(listOf(TransferCost.Cost(10.0, estimated = 2), TransferCost.Cost(5.0, pending = true)))
         assertEquals(15.0, total.eur, 1e-9)
+        assertEquals(2, total.estimated)
         assertFalse(total.known)
         assertTrue(TransferCost.total(emptyList()).known)
     }
