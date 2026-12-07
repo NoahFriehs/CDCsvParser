@@ -216,18 +216,6 @@ class CoreService private constructor() {
         // second) and far below the 5-minute UI watchdog.
         internal const val PARSE_BUDGET_MS = 120_000L
 
-        /**
-         * Money spent (same accounting as the "Geld ausgegeben" card, EUR inner
-         * wallet excluded) bucketed by calendar month, oldest first:
-         * "YYYY-MM;123.45". Runs on the cpp-core thread.
-         */
-        suspend fun moneySpentSeries(): List<String> = withContext(coreDispatcher) {
-            if (!isRunning) return@withContext emptyList()
-            getMoneySpentSeries()?.toList() ?: emptyList()
-        }
-
-        private external fun getMoneySpentSeries(): Array<String>?
-
         external fun getDailySeries(): Array<String>?
 
         external fun getDailyWalletSeries(): Array<String>?

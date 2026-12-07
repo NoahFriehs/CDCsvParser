@@ -698,7 +698,7 @@
     <string name="fire_field_volatility">Volatility in %</string>
     <string name="fire_field_birth">Birth year (optional)</string>
     <string name="fire_field_retire">Retirement age (optional)</string>
-    <string name="fire_invalid">Check the values: rate 0–20 %, return −10–20 %, volatility 0–60 %, retirement age 30–100.</string>
+    <string name="fire_invalid" formatted="false">Check the values: rate 0–20 %, return −10–20 %, volatility 0–60 %, retirement age 30–100.</string>
     <string name="fire_save">Save</string>
     <string name="fire_cancel">Cancel</string>
     <string name="privacy_hide">Hide amounts</string>

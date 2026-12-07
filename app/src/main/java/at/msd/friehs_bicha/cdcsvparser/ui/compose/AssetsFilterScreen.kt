@@ -243,16 +243,3 @@ private fun displayAssetValue(context: android.content.Context, raw: String?): S
         else -> raw
     }
 }
-
-/** P/L block is colored by the sign of its first number, like the overview. */
-@Suppress("unused")
-private fun plValueColor(context: android.content.Context, raw: String?): Color? {
-    if (raw == null || raw == "no internet connection") return null
-    val number = Regex("-?[\\d.]+").find(raw)?.value
-        ?.replace(",", ".")?.toDoubleOrNull() ?: return null
-    return when {
-        number > 0 -> Color(ContextCompat.getColor(context, R.color.trend_positive))
-        number < 0 -> Color(ContextCompat.getColor(context, R.color.trend_negative))
-        else -> null
-    }
-}

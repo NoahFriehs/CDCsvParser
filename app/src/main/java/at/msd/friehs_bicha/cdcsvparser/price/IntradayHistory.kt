@@ -181,9 +181,6 @@ class IntradayHistory(
         return null
     }
 
-    private fun daysBeforeMs(day: LocalDate, days: Int): Long =
-        (day.toEpochDay() - days) * 86_400_000L
-
     /**
      * The newest intraday set must end near the anchor (the frames end at
      * today) - this is the earliest timestamp (epoch seconds) a last point

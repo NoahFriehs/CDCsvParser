@@ -692,7 +692,7 @@
     <string name="fire_field_volatility">Volatilität in %</string>
     <string name="fire_field_birth">Geburtsjahr (optional)</string>
     <string name="fire_field_retire">Rentenalter (optional)</string>
-    <string name="fire_invalid">Werte prüfen: Rate 0–20 %, Rendite −10–20 %, Volatilität 0–60 %, Rentenalter 30–100.</string>
+    <string name="fire_invalid" formatted="false">Werte prüfen: Rate 0–20 %, Rendite −10–20 %, Volatilität 0–60 %, Rentenalter 30–100.</string>
     <string name="fire_save">Speichern</string>
     <string name="fire_cancel">Abbrechen</string>
     <string name="privacy_hide">Beträge ausblenden</string>

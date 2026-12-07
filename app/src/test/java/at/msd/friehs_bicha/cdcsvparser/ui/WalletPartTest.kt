@@ -25,7 +25,7 @@ class WalletPartTest {
         val crypto = CDCWallet(900L, "BTC", 1.0, 0.0, 10.0, false, ArrayList())
         val etf = CDCWallet(901L, "LU1681043599", 1.0, 0.0, 500.0, false, ArrayList())
         val cash = CDCWallet(902L, "EUR", 10.0, 0.0, 10.0, false, ArrayList())
-        val card = CroCardWallet("EUR", BigDecimal("12.5"), "Groceries", null)
+        val card = CroCardWallet("EUR", BigDecimal("12.5"), "Groceries")
         val wallets = listOf(crypto, etf, cash, card)
         assertEquals(WalletPart.CARD, partOfWallet(wallets, card.walletId))
         assertEquals(WalletPart.CRYPTO, partOfWallet(wallets, crypto.walletId))

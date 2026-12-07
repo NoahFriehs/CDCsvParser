@@ -59,7 +59,7 @@ class RowModelsTest {
         )
 
     private fun cardWallet(name: String, amount: Double, txCount: Int): CroCardWallet {
-        val card = CroCardWallet("EUR", BigDecimal(amount), name, null)
+        val card = CroCardWallet("EUR", BigDecimal(amount), name)
         repeat(txCount) { card.transactions.add(tx("t$it", 1.0, "EUR")) }
         return card
     }

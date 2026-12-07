@@ -167,36 +167,6 @@ open class Wallet : Serializable {
         transactions = ArrayList()
     }
 
-    /**
-     * Get Wallet from CurrencyType String
-     *
-     * @param ct the CurrencyType as String
-     * @return the index of the wallet
-     */
-    open fun getWallet(ct: String?): Int {
-        throw UnsupportedOperationException()
-    }
-
-    /**
-     * Remove a transaction from the Wallet
-     *
-     * @param amount       the amount to remove
-     * @param nativeAmount the amount in native currency to remove
-     */
-    open fun removeFromWallet(amount: BigDecimal?, nativeAmount: BigDecimal?) {
-        this.amount = this.amount.subtract(amount)
-        moneySpent = moneySpent.subtract(nativeAmount)
-    }
-
-    /**
-     * Adds a transactions to the respective Wallet
-     *
-     * @param transaction the transaction to be added
-     */
-    open fun addTransaction(transaction: Transaction) {
-        throw UnsupportedOperationException()
-    }
-
     open fun getTypeString(): String {
         return currencyType
     }

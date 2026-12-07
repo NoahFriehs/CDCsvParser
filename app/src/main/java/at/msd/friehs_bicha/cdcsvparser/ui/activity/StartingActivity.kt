@@ -35,8 +35,6 @@ class StartingActivity : ComponentActivity() {
             !PreferenceHelper.getIsFirstStart(App.instance)
         ) {
             return fastStart()
-        } else {
-            //continue old way
         }
 
         val intent = determineNextActivity()

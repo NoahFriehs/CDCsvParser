@@ -31,6 +31,11 @@
         <item name="android:windowBackground">@color/background</item>
     </style>
 
+    <!-- The splash paints its color through the window, not a root view background. -->
+    <style name="Theme.CDCsvParser.Splash">
+        <item name="android:windowBackground">@color/splash_background</item>
+    </style>
+
     <style name="Theme.CDCsvParser.NoActionBar">
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>

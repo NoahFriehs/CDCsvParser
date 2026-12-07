@@ -70,7 +70,7 @@ class IncompleteHistoryTest {
 
     @Test
     fun `card wallets are out of scope`() {
-        val card = CroCardWallet("EUR", BigDecimal("-12.5"), "credit", null)
+        val card = CroCardWallet("EUR", BigDecimal("-12.5"), "credit")
         assertFalse(isIncompleteHistory(card))
     }
 

@@ -164,14 +164,6 @@ class FileLog {
             return minLogLevel
         }
 
-        fun setLogEnabled(logEnabled: Boolean) {
-            logIsEnabled = logEnabled
-        }
-
-        fun getLogEnabled(): Boolean {
-            return logIsEnabled
-        }
-
         fun getLogFilename(): String {
             return LOG_FILENAME
         }
@@ -198,18 +190,6 @@ class FileLog {
                     Log.w("FileLog", "Could not trim log file: ${e.message}")
                 }
             }
-        }
-
-        fun getLogSize(): Int {
-            return File(App.instance.filesDir, LOG_FILENAME).useLines { lines -> lines.count() }
-        }
-
-        fun getLog(): String {
-            return File(App.instance.filesDir, LOG_FILENAME).useLines { lines -> lines.joinToString("\n") }
-        }
-
-        fun getLogLines(): List<String> {
-            return File(App.instance.filesDir, LOG_FILENAME).useLines { lines -> lines.toList() }
         }
 
         fun clearLog() {
