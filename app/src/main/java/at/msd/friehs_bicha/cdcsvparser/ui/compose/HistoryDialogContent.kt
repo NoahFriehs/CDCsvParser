@@ -76,6 +76,8 @@ fun HistoryDialogContent(
     partialNames: Set<String> = emptySet(),
     /** The files the data on screen was built from (marked "in use"). */
     inUseNames: Set<String> = emptySet(),
+    /** File name -> its provider's label; a missing name shows none. */
+    providers: Map<String, String> = emptyMap(),
     /** Shows the combined action only while rows are checked (the screen's FAB takes its place otherwise). */
     combinedOnlyWhenChecked: Boolean = false,
     /** The number of checked rows, after every change. */
@@ -232,7 +234,8 @@ fun HistoryDialogContent(
                                 style = MaterialTheme.typography.titleMedium,
                             )
                             Text(
-                                text = "${file.name} (${formatSize(file.length())})",
+                                text = listOfNotNull(providers[file.name], "${file.name} (${formatSize(file.length())})")
+                                    .joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

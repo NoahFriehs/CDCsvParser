@@ -1,9 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
 import at.msd.friehs_bicha.cdcsvparser.App
-
 import at.msd.friehs_bicha.cdcsvparser.R
-import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.app.ManualTxLine
@@ -11,19 +9,20 @@ import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
+import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
-import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
+import java.io.File
+import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
-import java.io.File
-import java.util.concurrent.Executors
+import kotlinx.coroutines.withContext
 
 /**
  * The two unpriced chart series of the C++ core, posted next to the card
@@ -333,6 +332,9 @@ class CoreService private constructor() {
             instance.ensureLiveCore()
             sheetSet(line).also { if (it) instance.afterManualChange() }
         }
+
+        /** Which export a history file is (its header, else the user's pick); null = unknown. */
+        fun fileType(fileName: String): AppType? = onCoreThread { instance.typeOfFile(fileName) }
 
         /** Deletes the manual transaction [id]; see [manualUpsert]. */
         fun manualDelete(id: String): Boolean = onCoreThread {

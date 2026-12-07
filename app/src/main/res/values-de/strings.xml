@@ -746,4 +746,7 @@
     <string name="tx_kind_security_buy">Kauf</string>
     <string name="tx_kind_security_sell">Verkauf</string>
     <string name="tx_kind_savings_plan">Sparplan</string>
+    <string name="provider_trade_republic">Trade Republic</string>
+    <string name="provider_own_export">CDCsvParser-Export</string>
+    <string name="history_supported">Unterstützt: Crypto.com App und Karte (CSV), Trade Republic (Kontoauszug-PDF, Transaktions-CSV), Kraken, BlockPit, Curve (CSV) und der eigene Export dieser App.</string>
 </resources>

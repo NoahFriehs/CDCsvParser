@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -25,11 +26,15 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.general.HistoryFileUtil
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.HistoryDialogContent
+import at.msd.friehs_bicha.cdcsvparser.ui.display.providerLabel
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * The upload history: pick an old upload to parse (single or combined), or
@@ -66,6 +71,7 @@ fun HistoryDialog(
                     initialSelected = setup.initialSelected,
                     partialNames = setup.partialNames,
                     inUseNames = setup.inUseNames,
+                    providers = rememberProviders(setup.files),
                     onSelectCombined = { files -> onSelectCombined(files.map { it.name }) },
                     onSelect = { file -> onSelect(file.name) },
                     onDeleted = { onDeleted() },
@@ -101,6 +107,13 @@ fun HistoryScreen(imports: ImportActions) {
         },
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            // What can be imported, always in view (the picker shows any file).
+            Text(
+                text = stringResource(R.string.history_supported),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
             if (empty) {
                 Text(
                     text = stringResource(R.string.history_empty),
@@ -115,6 +128,7 @@ fun HistoryScreen(imports: ImportActions) {
                 purgeCandidates = setup.purgeCandidates,
                 partialNames = setup.partialNames,
                 inUseNames = setup.inUseNames,
+                providers = rememberProviders(setup.files),
                 modifier = Modifier.weight(1f),
                 combinedOnlyWhenChecked = true,
                 onCheckedCount = { checked = it },
@@ -126,6 +140,20 @@ fun HistoryScreen(imports: ImportActions) {
             )
         }
     }
+}
+
+/** File name -> provider label, read off the main thread (the core reads each header). */
+@Composable
+private fun rememberProviders(files: List<File>): Map<String, String> {
+    val resources = LocalContext.current.resources
+    val labels by produceState(emptyMap<String, String>(), files) {
+        value = withContext(Dispatchers.IO) {
+            files.mapNotNull { file ->
+                providerLabel(CoreService.fileType(file.name))?.let { file.name to resources.getString(it) }
+            }.toMap()
+        }
+    }
+    return labels
 }
 
 /** Deletes [candidates]; returns the files actually removed (rows already gone are no-ops). */
