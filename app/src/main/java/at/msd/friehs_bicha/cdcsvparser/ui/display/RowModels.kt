@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.display
 
+import androidx.annotation.StringRes
 import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
 import at.msd.friehs_bicha.cdcsvparser.core.IncompleteWalletNote
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
@@ -28,6 +29,8 @@ data class TransactionRow(
     val nativeSigned: Double,
     val assetAmount: String,
     val icon: TransactionIcon,
+    /** The kind's label (Deposit, Purchase, …); null = no known kind, the description leads. */
+    @StringRes val kindLabel: Int? = null,
 )
 
 private val INCOME_TYPES = setOf(
@@ -110,6 +113,7 @@ private fun transactionRow(transaction: Transaction, dateFormat: DateFormat, mon
             },
         ),
         icon = transactionIcon(transaction.transactionType?.name),
+        kindLabel = transactionKindLabel(transaction.transactionType),
     )
 }
 

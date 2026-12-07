@@ -74,15 +74,15 @@ internal class PersistenceRestartAssertTest : PersistenceRestartSupport(wipesAtS
         // (wallet name = CSV content, never a price value).
         waitText(str(R.string.overview_charts), 180_000)
         tap(waitText(str(R.string.tab_activity)))
-        waitFor(By.text(WALLET_NAME), "no restored '$WALLET_NAME' row")
+        waitFor(By.textStartsWith(WALLET_NAME), "no restored '$WALLET_NAME' row")
         // The second row can reach the accessibility tree a moment after
         // the first: poll (with fresh queries) before counting.
         val deadline = System.currentTimeMillis() + 30_000
-        var rowCount = device.findObjects(By.text(WALLET_NAME)).size
+        var rowCount = device.findObjects(By.textStartsWith(WALLET_NAME)).size
         while (rowCount < 2 && System.currentTimeMillis() < deadline) {
             sleep(500)
             clearA11yCache()
-            rowCount = device.findObjects(By.text(WALLET_NAME)).size
+            rowCount = device.findObjects(By.textStartsWith(WALLET_NAME)).size
         }
         assertEquals("restored transaction rows", 2, rowCount)
 

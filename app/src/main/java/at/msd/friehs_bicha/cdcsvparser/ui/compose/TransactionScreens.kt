@@ -1,6 +1,9 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -18,20 +21,26 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.InputChipDefaults
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -138,9 +148,14 @@ private fun TransactionRowView(row: TransactionRow, onClick: () -> Unit) {
     val context = LocalContext.current
     // One a11y node per row: the type icon, texts and amounts merge into a
     // single clean description (description + date + native amount).
-    val rowA11y = stringResource(
+    // The kind leads (what happened); the export's description and the time follow.
+    val description = row.description.ifEmpty { row.fallbackDescription(context) }
+    val kind = row.kindLabel?.let { stringResource(it) }
+    val title = kind ?: description
+    val subtitle = if (kind != null && row.description.isNotEmpty()) "${row.description} · ${row.date}" else row.date
+    val rowA11y = (kind?.let { "$it, " } ?: "") + stringResource(
         R.string.a11y_transaction_row,
-        row.description.ifEmpty { row.fallbackDescription(context) },
+        description,
         row.date,
         row.nativeAmount,
     )
@@ -174,13 +189,13 @@ private fun TransactionRowView(row: TransactionRow, onClick: () -> Unit) {
                     .padding(start = 12.dp, end = 12.dp),
             ) {
                 Text(
-                    text = row.description.ifEmpty { row.fallbackDescription(context) },
+                    text = title,
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = row.date,
+                    text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -276,6 +291,10 @@ fun TransactionsScreen(
                 if (type in selectedTypes) selectedTypes - type else selectedTypes + type
             onTypeFilterChanged(selectedTypes)
         },
+        onTypesCleared = {
+            selectedTypes = emptySet()
+            onTypeFilterChanged(selectedTypes)
+        },
         rows = rows,
         onRowClick = onRowClick,
         drillLabel = drillLabel,
@@ -301,6 +320,7 @@ fun TransactionScreen(
     selectedTypes: Set<TransactionIcon>,
     onTypeToggled: (TransactionIcon) -> Unit,
     rows: List<TransactionRow>,
+    onTypesCleared: () -> Unit = {},
     onRowClick: (id: Int) -> Unit,
     showSearch: Boolean = true,
     drillLabel: String? = null,
@@ -325,11 +345,27 @@ fun TransactionScreen(
                 .padding(padding),
         ) {
             if (showSearch) {
+                // A rounded search field (the M3 search-bar look) with a clear button.
                 TextField(
                     value = search,
                     onValueChange = onSearch,
                     placeholder = { Text(stringResource(R.string.search_hint)) },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    trailingIcon = if (search.isNotEmpty()) {
+                        {
+                            IconButton(onClick = { onSearch("") }) {
+                                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.search_clear))
+                            }
+                        }
+                    } else {
+                        null
+                    },
                     singleLine = true,
+                    shape = RoundedCornerShape(28.dp),
+                    colors = TextFieldDefaults.colors(
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                    ),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -358,8 +394,8 @@ fun TransactionScreen(
                 Row(
                     modifier = Modifier
                         .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        .padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     FilterChip(
                         selected = selectedAsset == null,
@@ -378,14 +414,20 @@ fun TransactionScreen(
                 }
             }
 
-            // Type chips: multi-select.
+            // Type chips: multi-select; "All" clears them, like the asset row.
             if (typeOptions.isNotEmpty()) {
                 Row(
                     modifier = Modifier
                         .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    FilterChip(
+                        selected = selectedTypes.isEmpty(),
+                        onClick = onTypesCleared,
+                        label = { Text(stringResource(R.string.filter_all)) },
+                        modifier = Modifier.a11yTarget(),
+                    )
                     typeOptions.forEach { (type, label) ->
                         FilterChip(
                             selected = type in selectedTypes,
@@ -416,8 +458,9 @@ fun TransactionScreen(
 // region detail screen
 
 /**
- * Transaction detail (argument: transactionID, resolved by the destination).
- * All the "show only if present" rules mirror the old screen.
+ * One transaction: a header (avatar, kind, the signed amount) and the facts
+ * as label / value lines. A fact that is not known is left out, never
+ * shown as 0.
  */
 @Composable
 fun TransactionDetailScreen(
@@ -427,54 +470,70 @@ fun TransactionDetailScreen(
     amount: String,
     toAmount: String?,
     txHash: String?,
+    /** The asset symbol (the avatar). */
+    currency: String = "",
+    /** The EUR value from the export; null = none. */
+    valueEur: String? = null,
 ) {
+    val context = LocalContext.current
+    val copied = stringResource(R.string.tx_hash_copied)
     // Overview -> drill-down: the header springs in with the spatial
     // reveal (static under reduce motion).
     SpatialReveal {
+        // Explicit scheme roles: this screen has no Scaffold/Surface, and
+        // M3's MaterialTheme does NOT provide LocalContentColor, so bare
+        // Text defaults to the platform black (unreadable in dark mode).
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = 16.dp),
         ) {
-            // Explicit scheme roles: this screen has no Scaffold/Surface,
-            // and M3's MaterialTheme does NOT provide LocalContentColor, so
-            // bare Text defaults to the platform black (unreadable in dark
-            // mode).
-            Text(text = type, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-            Text(text = date, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-            if (description.isNotEmpty()) {
-                Text(text = description, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AssetAvatar(symbol = currency, tint = MaterialTheme.colorScheme.primary)
+                Column(modifier = Modifier.padding(start = 16.dp)) {
+                    Text(type, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(amount, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
+                }
             }
             Spacer(Modifier.height(8.dp))
-            Text(stringResource(R.string.amount), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(amount, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-            if (toAmount != null) {
-                Text(
-                    stringResource(R.string.to_amount),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(toAmount, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-            }
+            DetailLine(stringResource(R.string.tx_value_eur), valueEur)
+            DetailLine(stringResource(R.string.tx_date), date.ifEmpty { null })
+            DetailLine(stringResource(R.string.tx_description), description.ifEmpty { null })
+            DetailLine(stringResource(R.string.to_amount), toAmount)
             if (!txHash.isNullOrBlank()) {
-                Text(
-                    stringResource(R.string.transaction_hash),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text(
-                    txHash,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 4,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth(),
+                DetailLine(
+                    label = stringResource(R.string.transaction_hash),
+                    value = txHash,
+                    trailing = {
+                        IconButton(
+                            onClick = {
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                clipboard.setPrimaryClip(ClipData.newPlainText("hash", txHash))
+                                Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
+                            },
+                        ) {
+                            Icon(painterResource(R.drawable.ic_copy_24), contentDescription = stringResource(R.string.tx_hash_copy))
+                        }
+                    },
                 )
             }
         }
     }
+}
+
+/** A label over its value; nothing for an unknown value. */
+@Composable
+private fun DetailLine(label: String, value: String?, trailing: (@Composable () -> Unit)? = null) {
+    if (value == null) return
+    ListItem(
+        overlineContent = { Text(label) },
+        headlineContent = { Text(value, maxLines = 4, overflow = TextOverflow.Ellipsis) },
+        trailingContent = trailing,
+    )
 }
 
 // endregion

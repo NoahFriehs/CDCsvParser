@@ -1,7 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
-import at.msd.friehs_bicha.cdcsvparser.ui.display.walletDailyValues
-import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
@@ -17,9 +15,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnSeriesBuilder
+import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
 import at.msd.friehs_bicha.cdcsvparser.core.Core
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.WalletAssets
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
+import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
+import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.AboutScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.AlertsScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.AssetsFilterScreen
@@ -30,29 +34,27 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.NoDataHint
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TransactionDetailScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TransactionsScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.WalletViewScreen
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
+import at.msd.friehs_bicha.cdcsvparser.ui.display.UNKNOWN_VALUE
+import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletSortKey
 import at.msd.friehs_bicha.cdcsvparser.ui.display.formatTransactionDate
+import at.msd.friehs_bicha.cdcsvparser.ui.display.shownTransactionHash
 import at.msd.friehs_bicha.cdcsvparser.ui.display.titleCaseKind
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionKindLabel
-import at.msd.friehs_bicha.cdcsvparser.ui.display.shownTransactionHash
+import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionRow
+import at.msd.friehs_bicha.cdcsvparser.ui.display.walletDailyValues
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionDetailState
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionDetailViewModel
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionsViewModel
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.WalletsViewModel
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import com.google.firebase.auth.FirebaseAuth
+import java.math.BigDecimal
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
-import java.math.BigDecimal
-import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnSeriesBuilder
-import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
-import at.msd.friehs_bicha.cdcsvparser.core.CoreService
-import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
-import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
-import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
-import java.time.LocalDate
 
 private const val EMAIL_ADDRESS = "cdcsvparser@gmail.com"
 
@@ -189,6 +191,8 @@ fun TransactionDetailDestination(transactionId: Int, onGone: () -> Unit) {
             null
         },
         txHash = shownTransactionHash(tx.transHash),
+        currency = tx.currencyType,
+        valueEur = transactionRow(tx).nativeAmount.takeIf { it != UNKNOWN_VALUE },
     )
 }
 

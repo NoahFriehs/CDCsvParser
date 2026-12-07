@@ -224,7 +224,7 @@ class ComposeUiTest {
      * already set, so the description is the stable handle.
      */
     private fun transactionRow(description: String): BySelector =
-        By.desc(Pattern.compile(Pattern.quote(description) + " .*"))
+        By.desc(Pattern.compile(".*" + Pattern.quote(description) + " .*"))
 
     private fun transactionRows(description: String): List<UiObject2> =
         device.findObjects(transactionRow(description))

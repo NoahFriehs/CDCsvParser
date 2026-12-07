@@ -22,7 +22,7 @@ object NavChrome {
         NetWorthRoute::class to R.string.networth_title,
         FireRoute::class to R.string.fire_title,
         HoldingsRoute::class to R.string.tab_holdings,
-        AssetsFilterRoute::class to R.string.filter_by_asset,
+        AssetsFilterRoute::class to R.string.wallet_title,
         TransactionsRoute::class to R.string.tab_activity,
         TransactionDetailRoute::class to R.string.title_transaction,
         HistoryRoute::class to R.string.history_title,

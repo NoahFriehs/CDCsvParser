@@ -1,21 +1,26 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenu
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,30 +69,38 @@ fun AssetsFilterScreen(
 ) {
     val context = LocalContext.current
     var expanded by remember { mutableStateOf(false) }
+    var range by remember { mutableStateOf(ChartRange.ALL) }
+    val shownPoints = remember(valuePoints, range) {
+        val start = range.startDate(LocalDate.now())
+        if (start == null) valuePoints else valuePoints.filter { !it.first.isBefore(start) }.ifEmpty { valuePoints }
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp),
     ) {
-        ExposedDropdownMenuBox(
-            expanded = expanded,
-            onExpandedChange = { expanded = it },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp),
-        ) {
-            TextField(
-                value = selectedWallet?.let { it.title ?: it.name }.orEmpty(),
-                onValueChange = {},
-                readOnly = true,
-                label = { Text(stringResource(R.string.choose_asset)) },
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
+        // The wallet's name is the screen's heading; a tap switches wallets.
+        Box(modifier = Modifier.padding(top = 8.dp)) {
+            Row(
                 modifier = Modifier
-                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                    .fillMaxWidth(),
-            )
-            ExposedDropdownMenu(
+                    .clickable(enabled = wallets.size > 1) { expanded = true }
+                    .padding(vertical = 4.dp)
+                    .a11yTarget(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = selectedWallet?.let { it.title ?: it.name }.orEmpty(),
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+                if (wallets.size > 1) {
+                    Icon(
+                        imageVector = Icons.Filled.ArrowDropDown,
+                        contentDescription = stringResource(R.string.choose_asset),
+                    )
+                }
+            }
+            DropdownMenu(
                 expanded = expanded,
                 onDismissRequest = { expanded = false },
             ) {
@@ -117,12 +130,22 @@ fun AssetsFilterScreen(
                 if (valuePoints.size >= 2) {
                     item {
                         WalletValueChart(
-                            points = valuePoints,
+                            points = shownPoints,
                             lineColor = toArgbInt(MaterialTheme.colorScheme.primary),
                             labelColor = toArgbInt(MaterialTheme.colorScheme.onSurfaceVariant),
                             gridColor = toArgbInt(MaterialTheme.colorScheme.outlineVariant),
                             a11yDescription = stringResource(R.string.wallet_value_chart_a11y),
                         )
+                        Row(
+                            modifier = Modifier
+                                .selectableGroup()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            ChartRange.entries.forEach { r ->
+                                PanelChip(selected = range == r, onClick = { range = r }, label = stringResource(r.labelRes))
+                            }
+                        }
                     }
                 }
                 returns?.let { (metrics, firstDay) ->

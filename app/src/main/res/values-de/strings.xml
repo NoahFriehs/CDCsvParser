@@ -15,8 +15,7 @@
     <string name="spend_scope_wallet">Wallet</string>
     <string name="spend_scope_card">Karte</string>
     <string name="spend_scope_both">Beide</string>
-    <string name="filter_by_asset">Nach Asset filtern</string>
-    <string name="choose_asset">Asset auswählen</string>
+    <string name="choose_asset">Wallet wechseln</string>
     <string name="all_transactions_regarding">Alle Transaktionen zu %s</string>
     <string name="history_delete_title">Datei löschen?</string>
     <string name="history_delete_message">Die Datei wird von diesem Gerät gelöscht und kann nicht wiederhergestellt werden.</string>
@@ -118,9 +117,8 @@
     <string name="delete_account">Konto löschen</string>
     <string name="password_forgotten">Passwort vergessen?</string>
     <string name="error_noEmail">Bitte geben Sie Ihre E-Mail-Adresse ein</string>
-    <string name="amount">Menge:</string>
-    <string name="to_amount">zu Menge:</string>
-    <string name="transaction_hash">Transaktions-Hash:</string>
+    <string name="to_amount">Erhalten</string>
+    <string name="transaction_hash">Transaktions-Hash</string>
     <string name="about_us">Über uns</string>
     <string name="about_developer">Entwickler</string>
     <string name="about_former_contributors">Ehemalige Mitwirkende</string>
@@ -733,4 +731,11 @@
         <item quantity="one">Eine Coin-Bewegung liegt vor dem Kursverlauf und ist zum ältesten bekannten Kurs bewertet: Investiert und Gewinn sind ungefähr.</item>
         <item quantity="other">%d Coin-Bewegungen liegen vor dem Kursverlauf und sind zum ältesten bekannten Kurs bewertet: Investiert und Gewinn sind ungefähr.</item>
     </plurals>
+    <string name="wallet_title">Wallet</string>
+    <string name="tx_value_eur">Wert zum Zeitpunkt</string>
+    <string name="tx_date">Datum</string>
+    <string name="tx_description">Beschreibung</string>
+    <string name="tx_hash_copy">Hash kopieren</string>
+    <string name="tx_hash_copied">Hash kopiert</string>
+    <string name="search_clear">Suche leeren</string>
 </resources>

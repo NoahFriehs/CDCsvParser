@@ -14,8 +14,7 @@
     <string name="spend_scope_wallet">Wallet</string>
     <string name="spend_scope_card">Card</string>
     <string name="spend_scope_both">Both</string>
-    <string name="filter_by_asset">Filter by asset</string>
-    <string name="choose_asset">choose asset</string>
+    <string name="choose_asset">Switch wallet</string>
     <string name="all_transactions_regarding">"All transactions regarding %s"</string>
     <string name="history_delete_title">Delete file?</string>
     <string name="history_delete_message">The file is removed from this device and cannot be restored.</string>
@@ -120,9 +119,8 @@
     <string name="delete_account">Delete Account</string>
     <string name="password_forgotten">Forgot password?</string>
     <string name="error_noEmail">Please enter your email address</string>
-    <string name="amount">Amount:</string>
-    <string name="to_amount">to Amount:</string>
-    <string name="transaction_hash">Transaction Hash:</string>
+    <string name="to_amount">Received</string>
+    <string name="transaction_hash">Transaction hash</string>
     <string name="about_us">About</string>
     <string name="about_developer">Developer</string>
     <string name="about_former_contributors">Former contributors</string>
@@ -740,4 +738,11 @@
         <item quantity="one">A coin movement predates the price history and is valued at the oldest known price: invested and profit are approximate.</item>
         <item quantity="other">%d coin movements predate the price history and are valued at the oldest known price: invested and profit are approximate.</item>
     </plurals>
+    <string name="wallet_title">Wallet</string>
+    <string name="tx_value_eur">Value at the time</string>
+    <string name="tx_date">Date</string>
+    <string name="tx_description">Description</string>
+    <string name="tx_hash_copy">Copy hash</string>
+    <string name="tx_hash_copied">Hash copied</string>
+    <string name="search_clear">Clear search</string>
 </resources>
