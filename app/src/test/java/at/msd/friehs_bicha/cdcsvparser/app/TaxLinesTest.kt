@@ -106,4 +106,11 @@ class TaxLinesTest {
         assertEquals(mapOf(2025 to 2, 2026 to 1), o.netSales)
         assertEquals(listOf(2025, 2026), o.netSales.keys.toList())
     }
+
+    @Test
+    fun parsesTheIncompleteYears() {
+        val o = TaxLines.parse(listOf("TW;INCOMPLETE;2024;3", "TW;INCOMPLETE;2022;1", "TW;INCOMPLETE;x;1", "TW;INCOMPLETE;2023;0"))
+        assertEquals(mapOf(2022 to 1, 2024 to 3), o.incomplete)
+        assertTrue(TaxLines.parse(listOf("TW;NOPRICE;USD;2024-01-01")).incomplete.isEmpty())
+    }
 }

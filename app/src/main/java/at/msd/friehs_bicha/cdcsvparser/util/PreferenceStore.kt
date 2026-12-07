@@ -106,6 +106,15 @@ internal object PreferenceStore {
         }
     }
 
+    /**
+     * Runs a settings write off the main thread in the store's own scope: a
+     * screen's scope is cancelled when the user leaves it, which could drop
+     * the write of a switch flipped just before.
+     */
+    fun saveInBackground(block: suspend () -> Unit) {
+        scope.launch { block() }
+    }
+
     fun awaitLoaded() {
         if (!loadDone.get()) {
             loaded.await(LOAD_TIMEOUT_MS, TimeUnit.MILLISECONDS)

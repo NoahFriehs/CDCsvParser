@@ -216,11 +216,13 @@ fun AppNavHost(showLoginFirst: Boolean) {
                         val owner = remember(entry) {
                             runCatching { navController.getBackStackEntry<NetWorthRoute>() }.getOrDefault(entry)
                         }
+                        SecureWhileShown()
                         FireDestination(viewModel(owner))
                     }
                 }
                 navigation<HoldingsTab>(startDestination = HoldingsRoute) {
                     composable<HoldingsRoute> {
+                        SecureWhileShown()
                         HoldingsDestination(
                             request = holdingsRequest,
                             onRequestHandled = { holdingsRequest = null },
@@ -229,12 +231,14 @@ fun AppNavHost(showLoginFirst: Boolean) {
                         )
                     }
                     composable<AssetsFilterRoute> { entry ->
+                        SecureWhileShown()
                         val route = entry.toRoute<AssetsFilterRoute>()
                         AssetsFilterDestination(route.walletId, onTransactionClick = { navController.navigate(TransactionDetailRoute(it)) })
                     }
                 }
                 navigation<ActivityTab>(startDestination = TransactionsRoute) {
                     composable<TransactionsRoute> {
+                        SecureWhileShown()
                         TransactionsDestination(onTransactionClick = { navController.navigate(TransactionDetailRoute(it)) })
                     }
                 }
@@ -264,10 +268,20 @@ fun AppNavHost(showLoginFirst: Boolean) {
                         )
                     }
                     composable<AlertsRoute> { AlertsDestination() }
-                    composable<ManualRoute> { ManualScreen() }
-                    composable<SpendingRoute> { SpendingScreen() }
-                    composable<WrapUpRoute> { WrapUpScreen() }
+                    composable<ManualRoute> {
+                        SecureWhileShown()
+                        ManualScreen()
+                    }
+                    composable<SpendingRoute> {
+                        SecureWhileShown()
+                        SpendingScreen()
+                    }
+                    composable<WrapUpRoute> {
+                        SecureWhileShown()
+                        WrapUpScreen()
+                    }
                     composable<TaxRoute> {
+                        SecureWhileShown()
                         TaxScreen(onOpenRows = { label, ids ->
                             TransactionsDrill.open(label, ids)
                             selectTab(TopTab.ACTIVITY)
@@ -277,6 +291,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                 }
                 // Shared by the Holdings and Activity stacks.
                 composable<TransactionDetailRoute> { entry ->
+                    SecureWhileShown()
                     val route = entry.toRoute<TransactionDetailRoute>()
                     TransactionDetailDestination(route.transactionId, onGone = { navController.popBackStack() })
                 }

@@ -118,6 +118,13 @@ fun TaxScreen(
                     )
                 }
             }
+            val missingInYear = o.incomplete[shown]
+            if (missingInYear != null) {
+                TaxNote(
+                    pluralStringResource(R.plurals.tax_incomplete, missingInYear, missingInYear),
+                    onClick = open("NOPRICE", stringResource(R.string.tax_check)),
+                )
+            }
             o.years.firstOrNull { it.year == shown }?.let { year ->
                 val sells = "SELL:$shown"
                 val salesLabel = stringResource(R.string.tax_drill_label, shown, stringResource(R.string.tax_crypto))
@@ -125,7 +132,7 @@ fun TaxScreen(
                     TaxRow(stringResource(R.string.tax_gains), eur(year.gainsEur), onClick = open(sells, salesLabel))
                     TaxRow(stringResource(R.string.tax_losses), eur(0.0 - year.lossesEur), onClick = open(sells, salesLabel))
                     TaxRow(stringResource(R.string.tax_net), eur(year.netEur), warn = year.netEur < 0.0)
-                    TaxRow(stringResource(R.string.tax_estimate), eur(year.estimateEur))
+                    TaxRow(stringResource(R.string.tax_estimate), estimate(year.estimateEur, missingInYear), muted = missingInYear != null)
                     TaxRow(stringResource(R.string.tax_free), eur(year.taxFreeAltEur), onClick = open(sells, salesLabel))
                     TaxRow(stringResource(R.string.tax_disposals), year.disposals.toString(), onClick = open(sells, salesLabel))
                     TaxRow(
@@ -180,7 +187,7 @@ fun TaxScreen(
                     )
                     if (year.deemedEur != 0.0) TaxRow(stringResource(R.string.tax_deemed_row), eur(year.deemedEur))
                     TaxRow(stringResource(R.string.tax_net), eur(year.netEur), warn = year.netEur < 0.0)
-                    TaxRow(stringResource(R.string.tax_sec_estimate), eur(year.kestEur))
+                    TaxRow(stringResource(R.string.tax_sec_estimate), estimate(year.kestEur, missingInYear), muted = missingInYear != null)
                     TaxRow(
                         stringResource(R.string.tax_withheld),
                         eur(year.withheldEur),
@@ -379,7 +386,13 @@ private fun TaxCard(title: String, content: @Composable () -> Unit) {
  * so a card keeps one rhythm.
  */
 @Composable
-private fun TaxRow(label: String, value: String, warn: Boolean = false, onClick: (() -> Unit)? = null) {
+private fun TaxRow(
+    label: String,
+    value: String,
+    warn: Boolean = false,
+    muted: Boolean = false,
+    onClick: (() -> Unit)? = null,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -392,7 +405,11 @@ private fun TaxRow(label: String, value: String, warn: Boolean = false, onClick:
         Text(
             value,
             style = MaterialTheme.typography.bodyMedium,
-            color = if (warn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+            color = when {
+                warn -> MaterialTheme.colorScheme.error
+                muted -> MaterialTheme.colorScheme.onSurfaceVariant
+                else -> MaterialTheme.colorScheme.onSurface
+            },
         )
         if (onClick != null) {
             Icon(
@@ -417,3 +434,6 @@ private fun TaxNote(text: String, onClick: (() -> Unit)? = null) {
 
 // Always EUR: the figures are for an Austrian return, not the display currency.
 private fun eur(v: Double): String = StringHelper.formatAmountToString(v, 2, "EUR", false)
+
+// A year with missing prices: the estimate is only approximate.
+private fun estimate(v: Double, missing: Int?): String = if (missing != null) "~" + eur(v) else eur(v)

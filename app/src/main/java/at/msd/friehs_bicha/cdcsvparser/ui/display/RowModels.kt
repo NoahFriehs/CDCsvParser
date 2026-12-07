@@ -2,7 +2,6 @@ package at.msd.friehs_bicha.cdcsvparser.ui.display
 
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.core.IncompleteWalletNote
-import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
@@ -266,8 +265,7 @@ fun walletValueInEur(wallet: Wallet): Double {
 
 /** EUR per unit: a security from the stock quotes, a coin from the crypto cache; 0 = none yet. */
 private fun unitPriceEur(currency: String): Double = try {
-    if (Securities.isIsin(currency)) HeldPrices.fromCache(listOf(currency))[currency] ?: 0.0
-    else AssetValue.getInstance().getPrice(currency)
+    HeldPrices.fromCache(listOf(currency))[currency] ?: 0.0
 } catch (e: Exception) {
     0.0
 }

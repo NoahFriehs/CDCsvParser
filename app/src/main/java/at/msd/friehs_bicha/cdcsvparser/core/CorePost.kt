@@ -45,6 +45,9 @@ import kotlinx.coroutines.launch
 
 private const val TAG = "CoreService"
 
+// A null read is a core failure, not an empty model: the log tells them apart.
+private fun nullRead(what: String) = FileLog.w(TAG, "The core's $what read returned null; posting none.")
+
 /**
  * Provides the data to the activity
  *
@@ -89,7 +92,7 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     // complete export always is for token wallets.
     val incompleteHistory = incompleteHistoryNotes(wallets_)
 
-    val currencies = getCurrencies()?.toList().orEmpty()
+    val currencies = getCurrencies()?.toList() ?: emptyList<String>().also { nullRead("currencies") }
     // Price pass, phase 1: a pure cache read - NO network on the
     // cpp-core thread (a cold 163-symbol cache used to block this
     // thread 10-70 s). The whole post below then renders in
@@ -207,8 +210,8 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     chartSeriesFeed.post(ChartSeries(dailyRows, walletRows))
 
     //get transactions from core and post them
-    val transactions = getTransactionsAsString().orEmpty()
-    val cardTransactions = getCardTransactionsAsStrings().orEmpty()
+    val transactions = getTransactionsAsString() ?: emptyArray<String>().also { nullRead("transactions") }
+    val cardTransactions = getCardTransactionsAsStrings() ?: emptyArray<String>().also { nullRead("card transactions") }
     val transactions_ = ArrayList<Transaction>()
     val cardTransactions_ = ArrayList<CroCardTransaction>()
     transactions.forEach {
@@ -241,7 +244,7 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     // (the note needs them before the card post); only the card
     // wallets come in here, and the transactions attach to the
     // SAME wallet objects as before.
-    val cardWallets = getCardWalletsAsStrings().orEmpty()
+    val cardWallets = getCardWalletsAsStrings() ?: emptyArray<String>().also { nullRead("card wallets") }
     val cardWallets_ = ArrayList<Wallet>()
     transactions_.forEach { tx ->
         wallets_.find { it.walletId == tx.walletId }?.transactions?.add(tx)

@@ -125,7 +125,7 @@ class BitstampHistorySource(
                 val o = runCatching { candle.jsonObject }.getOrNull() ?: continue
                 val ts = runCatching { o["timestamp"]!!.jsonPrimitive.contentOrNull!!.toLong() }.getOrNull() ?: continue
                 val close = runCatching { o["close"]!!.jsonPrimitive.contentOrNull!!.toDouble() }.getOrNull() ?: continue
-                if (!close.isFinite() || close < 0.0) continue
+                if (!close.isFinite() || close <= 0.0) continue
                 out.add(ts / DAY_SECONDS to close)
             }
             return out.ifEmpty { null }

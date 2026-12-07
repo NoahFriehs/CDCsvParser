@@ -200,7 +200,7 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
                 noteCoinGeckoSuccess()
                 val json = response.body()?.jsonObject
                 val price = (json?.get(coinId) as? JsonObject)?.get("eur")?.jsonPrimitive?.doubleOrNull
-                if (price != null && price.isFinite()) price else null
+                price?.takeIf(::isUsableQuote)
             }
         } catch (e: Exception) {
             FileLog.d(TAG_CG, "Failed to get price for $symbol from CoinGecko: $e")
@@ -376,7 +376,7 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
                             if (entry.size != 2) continue
                             val ts = entry[0]
                             val price = entry[1]
-                            if (!ts.isFinite() || !price.isFinite() || price < 0.0) continue
+                            if (!ts.isFinite() || !isUsableQuote(price)) continue
                             byDay[(ts / 86_400_000L).toLong()] = price
                         }
                         byDay.entries.map { it.key to it.value }
@@ -394,12 +394,6 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
         }
     }
 
-    /**
-     * CoinGecko EUR price history of [symbol] over the last [days] days at
-     * RAW resolution (no daily reduction): for days in the public tier's
-     * 2..90 range that is HOURLY points. Same id resolution and 429
-     * handling as [getHistory]; (utcEpochSecond, price) ascending.
-     */
     /**
      * Catch-all source for the intraday refinement: one CoinGecko `market_chart` call over
      * an ABSOLUTE window [fromDay]..[toDay] (epoch days, inclusive) - the
@@ -431,7 +425,7 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
                             if (entry.size != 2) continue
                             val ts = entry[0]
                             val price = entry[1]
-                            if (!ts.isFinite() || !price.isFinite() || price <= 0.0) continue
+                            if (!ts.isFinite() || !isUsableQuote(price)) continue
                             out.add((ts / 1000L).toLong() to price)
                         }
                         out
@@ -487,7 +481,7 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
                 val prices = LinkedHashMap<String, Double>()
                 for ((coinId, symbol) in idToSymbol) {
                     val price = (json?.get(coinId) as? JsonObject)?.get("eur")?.jsonPrimitive?.doubleOrNull
-                    if (price != null && price.isFinite()) prices[symbol] = price
+                    if (price != null && isUsableQuote(price)) prices[symbol] = price
                 }
                 prices
             }
@@ -550,6 +544,14 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
         private const val BLACKOUT_MS = 10L * 60_000
 
         /**
+         * A price an endpoint answered: a 0 from a live symbol is a provider
+         * glitch or a dead listing, never a value - it would value the
+         * holding at 0 €. The known-priceless symbols get their 0.0
+         * explicitly, not through a reply.
+         */
+        internal fun isUsableQuote(price: Double): Boolean = price.isFinite() && price > 0.0
+
+        /**
          * The EUR price in a CryptoCompare `data/price` reply: the price,
          * 0.0 when the reply says the market does not exist (an unknown
          * symbol), null for any other error reply (rate limit, auth) -
@@ -557,7 +559,7 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
          */
         internal fun ccPriceOf(body: PriceApi.CcPriceResponse?): Double? = when {
             body == null -> null
-            body.EUR != null -> body.EUR
+            body.EUR != null -> body.EUR.takeIf(::isUsableQuote)
             body.Response == "Error" && body.Message?.contains("does not exist") == true -> 0.0
             else -> null
         }

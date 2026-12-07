@@ -25,7 +25,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -41,9 +40,8 @@ import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.setPrivacy
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceStore
 import at.msd.friehs_bicha.cdcsvparser.util.SecureScreens
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 
 /**
  * Settings screen (Compose) in two tabs: General, Data & account. All
@@ -150,13 +148,12 @@ fun SettingsScreen(
                         enabled = true,
                         onCheckedChange = onDeltaBasis30dChange,
                     )
-                    val privacyScope = rememberCoroutineScope()
                     val appContext = LocalContext.current.applicationContext
                     SwitchRow(
                         label = stringResource(R.string.privacy_mode_title),
                         checked = Privacy.hidden,
                         enabled = true,
-                        onCheckedChange = { setPrivacy(privacyScope, appContext, it) },
+                        onCheckedChange = { setPrivacy(appContext, it) },
                     )
                     SwitchRow(
                         label = stringResource(R.string.secure_screens_title),
@@ -164,9 +161,7 @@ fun SettingsScreen(
                         enabled = true,
                         onCheckedChange = { on ->
                             SecureScreens.set(on)
-                            privacyScope.launch(Dispatchers.IO) {
-                                PreferenceHelper.setSecureScreens(appContext, on)
-                            }
+                            PreferenceStore.saveInBackground { PreferenceHelper.setSecureScreens(appContext, on) }
                         },
                     )
 

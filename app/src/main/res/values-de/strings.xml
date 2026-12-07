@@ -619,6 +619,10 @@
         <item quantity="other">%1$d Zeilen vom Typ %2$s sind von den Regeln nicht abgedeckt.</item>
     </plurals>
     <string name="tax_sec_estimate" formatted="false">Geschätzte KESt (27,5 %, Zinsen 25 %)</string>
+    <plurals name="tax_incomplete">
+        <item quantity="one">Unvollständig - %1$d Preis fehlt, mit 0 gerechnet. Die Werte dieses Jahres sind nur ungefähr.</item>
+        <item quantity="other">Unvollständig - %1$d Preise fehlen, mit 0 gerechnet. Die Werte dieses Jahres sind nur ungefähr.</item>
+    </plurals>
     <plurals name="tax_netsale">
         <item quantity="one">%1$d: %2$d Verkauf mit Gewinn stammt aus dem Kontoauszug, der den Erlös nach einbehaltener Steuer zeigt - Gewinn und Steuer können zu niedrig sein. Für genaue Werte den Transaktionsexport (CSV) importieren.</item>
         <item quantity="other">%1$d: %2$d Verkäufe mit Gewinn stammen aus dem Kontoauszug, der die Erlöse nach einbehaltener Steuer zeigt - Gewinne und Steuer können zu niedrig sein. Für genaue Werte den Transaktionsexport (CSV) importieren.</item>
@@ -703,5 +707,5 @@
     <string name="privacy_hide">Beträge ausblenden</string>
     <string name="privacy_show">Beträge anzeigen</string>
     <string name="privacy_mode_title">Privatsphäre-Modus (Beträge ausblenden)</string>
-    <string name="secure_screens_title">Bildschirmschutz (keine Screenshots von Übersicht und Nettovermögen, leer in den letzten Apps)</string>
+    <string name="secure_screens_title">Bildschirmschutz (keine Screenshots von Seiten mit Beträgen, leer in den letzten Apps)</string>
 </resources>

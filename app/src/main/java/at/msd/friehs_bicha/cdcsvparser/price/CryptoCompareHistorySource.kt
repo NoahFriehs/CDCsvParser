@@ -177,7 +177,7 @@ class CryptoCompareHistorySource(
                 val o = runCatching { candle.jsonObject }.getOrNull() ?: continue
                 val timeSec = o["time"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: continue
                 val close = o["close"]?.jsonPrimitive?.contentOrNull?.toDoubleOrNull() ?: continue
-                if (!close.isFinite() || close < 0.0) continue
+                if (!close.isFinite() || close <= 0.0) continue
                 out.add((timeSec / DAY_SECONDS) to close)
             }
             return out

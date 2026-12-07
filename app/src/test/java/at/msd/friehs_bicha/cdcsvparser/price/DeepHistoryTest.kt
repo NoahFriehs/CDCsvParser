@@ -106,6 +106,19 @@ class DeepHistoryTest {
     }
 
     @Test
+    fun `cc page drops zero closes instead of valuing the day at 0`() {
+        val page = CryptoCompareHistorySource.parsePage(
+            el(
+                "{\"Response\":\"Success\",\"Data\":{\"Data\":[" +
+                    "{\"time\":1609459200,\"close\":0}," +
+                    "{\"time\":1609545600,\"close\":11987.01}" +
+                    "]}}"
+            )
+        )
+        assertEquals(listOf((1609545600L / 86_400L) to 11987.01), page)
+    }
+
+    @Test
     fun `cc page rejects missing Data`() {
         assertNull(CryptoCompareHistorySource.parsePage(el("{\"Response\":\"Error\"}")))
     }

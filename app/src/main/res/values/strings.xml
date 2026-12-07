@@ -625,6 +625,10 @@
         <item quantity="other">%1$d rows of type %2$s are not covered by the rules.</item>
     </plurals>
     <string name="tax_sec_estimate" formatted="false">Estimated KESt (27.5 %, interest 25 %)</string>
+    <plurals name="tax_incomplete">
+        <item quantity="one">Incomplete - %1$d price missing, counted as 0. The figures of this year are approximate.</item>
+        <item quantity="other">Incomplete - %1$d prices missing, counted as 0. The figures of this year are approximate.</item>
+    </plurals>
     <plurals name="tax_netsale">
         <item quantity="one">%1$d: %2$d sale with a gain comes from the account statement, which shows its proceeds after any tax withheld - the gain and the tax may be too low. Import the transaction export (CSV) for exact figures.</item>
         <item quantity="other">%1$d: %2$d sales with a gain come from the account statement, which shows their proceeds after any tax withheld - the gains and the tax may be too low. Import the transaction export (CSV) for exact figures.</item>
@@ -709,5 +713,5 @@
     <string name="privacy_hide">Hide amounts</string>
     <string name="privacy_show">Show amounts</string>
     <string name="privacy_mode_title">Privacy mode (hide amounts)</string>
-    <string name="secure_screens_title">Screen protection (no screenshots of Overview and Net worth, blank in recent apps)</string>
+    <string name="secure_screens_title">Screen protection (no screenshots of screens with amounts, blank in recent apps)</string>
 </resources>

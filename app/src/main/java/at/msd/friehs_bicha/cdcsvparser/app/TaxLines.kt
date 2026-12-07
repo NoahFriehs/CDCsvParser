@@ -78,6 +78,8 @@ object TaxLines {
         val rows: Map<String, List<Int>> = emptyMap(),
         /** Year -> statement sales with a gain and no broker tax row (proceeds possibly net of tax). */
         val netSales: Map<Int, Int> = emptyMap(),
+        /** Year -> missing prices its figures count as 0 (the estimate is a lower bound at best). */
+        val incomplete: Map<Int, Int> = emptyMap(),
     ) {
         /** Every year with a crypto or a securities figure, newest first. */
         val allYears: List<Int>
@@ -105,6 +107,7 @@ object TaxLines {
         val missing = ArrayList<String>()
         val skipped = LinkedHashMap<String, Int>()
         val netSales = sortedMapOf<Int, Int>()
+        val incomplete = sortedMapOf<Int, Int>()
         val secYears = ArrayList<SecYear>()
         val secDisposals = ArrayList<SecDisposal>()
         val deemed = ArrayList<Int>()
@@ -170,12 +173,18 @@ object TaxLines {
                         val count = f[3].toIntOrNull()
                         if (year != null && count != null) netSales[year] = count
                     }
+                    f.size == 4 && f[1] == "INCOMPLETE" -> {
+                        val year = f[2].toIntOrNull()
+                        val count = f[3].toIntOrNull()
+                        if (year != null && count != null && count > 0) incomplete[year] = count
+                    }
                 }
             }
         }
         return Overview(
             years.sortedByDescending { it.year }, disposals, uncovered, missing, skipped,
             secYears.sortedByDescending { it.year }, secDisposals, deemed, deemedFunds, rows, netSales,
+            incomplete,
         )
     }
 

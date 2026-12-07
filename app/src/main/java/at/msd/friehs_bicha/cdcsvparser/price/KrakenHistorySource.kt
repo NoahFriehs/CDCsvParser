@@ -163,7 +163,7 @@ class KrakenHistorySource(
                 // Kraken emits numbers (76037.46) — go through the literal
                 // string to keep full precision (toLong would truncate small caps to 0).
                 val close = arr[4].jsonPrimitive.contentOrNull?.toDoubleOrNull()
-                if (close == null || !close.isFinite() || close < 0.0) continue
+                if (close == null || !close.isFinite() || close <= 0.0) continue
                 out.add(tsSec / DAY_SECONDS to close)
             }
             return out

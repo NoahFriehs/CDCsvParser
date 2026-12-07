@@ -22,6 +22,13 @@ class CcPriceReplyTest {
     }
 
     @Test
+    fun zeroPriceReplyIsNoAnswer() {
+        assertNull(ccPriceOf(PriceApi.CcPriceResponse(EUR = 0.0)))
+        assertNull(ccPriceOf(PriceApi.CcPriceResponse(EUR = -1.0)))
+        assertNull(ccPriceOf(PriceApi.CcPriceResponse(EUR = Double.NaN)))
+    }
+
+    @Test
     fun rateLimitReplyIsNoAnswer() {
         val reply = PriceApi.CcPriceResponse(
             Response = "Error",

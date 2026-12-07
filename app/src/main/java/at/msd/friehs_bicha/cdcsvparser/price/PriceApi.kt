@@ -8,6 +8,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import retrofit2.Call
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
@@ -60,15 +61,28 @@ object PriceApi {
             } else {
                 BuildConfig.CG_API_KEY // pre-init fallback (never logged)
             }
-            if (key.isNotEmpty() && (request.url.host == "coingecko.com" || request.url.host.endsWith(".coingecko.com"))) {
-                chain.proceed(
-                    request.newBuilder().header("x-cg-demo-api-key", key).build()
-                )
-            } else {
-                chain.proceed(request)
-            }
+            chain.proceed(keyedForHost(request, key))
         }
         .build()
+
+    private fun isHostOf(host: String, domain: String) = host == domain || host.endsWith(".$domain")
+
+    /**
+     * [request] as it may leave for its host: the CoinGecko key header only
+     * to coingecko.com, the CryptoCompare `api_key` query only to
+     * cryptocompare.com (a redirect elsewhere that echoes it loses it).
+     */
+    internal fun keyedForHost(request: Request, cgKey: String): Request {
+        val host = request.url.host
+        var out = request
+        if (request.url.queryParameter("api_key") != null && !isHostOf(host, "cryptocompare.com")) {
+            out = out.newBuilder().url(request.url.newBuilder().removeAllQueryParameters("api_key").build()).build()
+        }
+        if (cgKey.isNotEmpty() && isHostOf(host, "coingecko.com")) {
+            out = out.newBuilder().header("x-cg-demo-api-key", cgKey).build()
+        }
+        return out
+    }
 
     private val json: Json = Json { ignoreUnknownKeys = true }
 

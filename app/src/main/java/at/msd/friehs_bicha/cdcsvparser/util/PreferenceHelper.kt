@@ -300,7 +300,7 @@ object PreferenceHelper {
         persist(PRIVACY_MODE, on)
     }
 
-    /** Screen protection on Overview and Net worth (default on). */
+    /** Screen protection on every screen that shows money (default on). */
     fun getSecureScreens(context: Context): Boolean {
         awaitLoaded()
         return cachedBoolean(SECURE_SCREENS) ?: true
