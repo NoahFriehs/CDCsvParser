@@ -34,6 +34,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletSortKey
 import at.msd.friehs_bicha.cdcsvparser.ui.display.formatTransactionDate
 import at.msd.friehs_bicha.cdcsvparser.ui.display.titleCaseKind
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionKindLabel
+import at.msd.friehs_bicha.cdcsvparser.ui.display.shownTransactionHash
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionDetailState
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionDetailViewModel
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionsViewModel
@@ -187,7 +188,7 @@ fun TransactionDetailDestination(transactionId: Int, onGone: () -> Unit) {
         } else {
             null
         },
-        txHash = tx.transHash,
+        txHash = shownTransactionHash(tx.transHash),
     )
 }
 

@@ -299,3 +299,14 @@ fun sortWalletRows(
     }
     return if (ascending) list.sortedBy(byValue) else list.sortedByDescending(byValue)
 }
+
+/**
+ * The transaction hash as the detail screen shows it: the core tags Trade
+ * Republic rows with their source - a statement row's tag carries nothing
+ * to show, an export row's is the broker's transaction id.
+ */
+fun shownTransactionHash(hash: String?): String? = when {
+    hash.isNullOrBlank() || hash == "trs:" -> null
+    hash.startsWith("trc:") -> hash.removePrefix("trc:").ifBlank { null }
+    else -> hash
+}

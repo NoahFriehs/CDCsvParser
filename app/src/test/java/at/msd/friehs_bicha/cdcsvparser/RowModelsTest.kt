@@ -11,6 +11,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletSortKey
 import at.msd.friehs_bicha.cdcsvparser.ui.display.avatarLabel
 import at.msd.friehs_bicha.cdcsvparser.ui.display.cashOnExchange
 import at.msd.friehs_bicha.cdcsvparser.ui.display.donutSlices
+import at.msd.friehs_bicha.cdcsvparser.ui.display.shownTransactionHash
 import at.msd.friehs_bicha.cdcsvparser.ui.display.sortWalletRows
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionIcon
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionRow
@@ -267,5 +268,15 @@ class RowModelsTest {
         val b = Securities.shortName("Amundi Index Solutions - Amundi MSCI World UCITS ETF - EUR (C)")
         assertEquals("Amundi Core Stoxx…", a)
         assertEquals("Amundi MSCI World…", b)
+    }
+
+    @Test
+    fun tradeRepublicSourceTagsAreNotShownAsAHash() {
+        assertEquals(null, shownTransactionHash("trs:"))
+        assertEquals("1a2b-3c", shownTransactionHash("trc:1a2b-3c"))
+        assertEquals(null, shownTransactionHash("trc:"))
+        assertEquals(null, shownTransactionHash(null))
+        assertEquals("0xabc", shownTransactionHash("0xabc"))
+        assertEquals("manual:x", shownTransactionHash("manual:x"))
     }
 }
