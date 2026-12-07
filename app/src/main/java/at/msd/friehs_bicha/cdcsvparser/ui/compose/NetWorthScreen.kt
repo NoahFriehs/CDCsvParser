@@ -1,6 +1,9 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,11 +24,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -66,6 +71,9 @@ fun NetWorthScreen(
     returnsFirstDay: LocalDate?,
     /** The benchmark the returns are compared with (its symbol); "" = none picked. */
     returnsBenchmark: String = "",
+    /** The picked benchmark (shared with the value chart), even before its prices are in. */
+    selectedBenchmark: String = "",
+    onBenchmarkPick: (String) -> Unit = {},
     /** The returns window starts after the first activity (earlier prices estimated). */
     returnsEstimatedBefore: Boolean = false,
     /** Tracked assets row tap: the existing per-wallet screen. */
@@ -110,19 +118,8 @@ fun NetWorthScreen(
                 )
                 return@Column
             }
-            // The headline: the single core-computed number, this screen's
-            // reason to exist.
-            Text(
-                text = StringHelper.formatAmountToString(snapshot.netWorthEur),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = if (snapshot.netWorthEur < 0) {
-                    MaterialTheme.colorScheme.error
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-            )
-            Spacer(Modifier.height(12.dp))
+            // The breakdown ends in the net worth itself (bold): the overview's
+            // hero already showed the number, it is not repeated above.
             Card(
                 shape = CardCorners,
                 colors = CardDefaults.cardColors(
@@ -156,6 +153,7 @@ fun NetWorthScreen(
                         label = netLabel,
                         amount = StringHelper.formatAmountToString(snapshot.netWorthEur),
                         bold = true,
+                        negative = snapshot.netWorthEur < 0,
                         onClick = null,
                     )
                 }
@@ -182,7 +180,22 @@ fun NetWorthScreen(
                     labels = sankeyLabels,
                 )
             }
-            if (sankey != null) {
+            if (snapshot.netWorthEur < 0) {
+                // Debt above the assets: two bars say it at a glance, where a
+                // flow diagram needs a made-up "shortfall" node.
+                Spacer(Modifier.height(24.dp))
+                Text(
+                    text = stringResource(R.string.networth_sankey_title),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Spacer(Modifier.height(8.dp))
+                AssetsVsDebtBars(
+                    assetsEur = snapshot.trackedAssetsEur.coerceAtLeast(0.0) + snapshot.nonFinancialEur,
+                    debtEur = snapshot.liabilitiesEur,
+                    assetsLabel = stringResource(R.string.sankey_assets),
+                    debtLabel = liabilitiesLabel,
+                )
+            } else if (sankey != null) {
                 Spacer(Modifier.height(24.dp))
                 Text(
                     text = stringResource(R.string.networth_sankey_title),
@@ -201,7 +214,14 @@ fun NetWorthScreen(
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Spacer(Modifier.height(8.dp))
-                ReturnsBlock(returns = returns, firstDay = returnsFirstDay, benchmark = returnsBenchmark, estimatedBefore = returnsEstimatedBefore)
+                ReturnsBlock(
+                    returns = returns,
+                    firstDay = returnsFirstDay,
+                    benchmark = returnsBenchmark,
+                    estimatedBefore = returnsEstimatedBefore,
+                    selectedBenchmark = selectedBenchmark,
+                    onBenchmarkPick = onBenchmarkPick,
+                )
             }
             // The goals card: hidden until the user has a goal (no goals
             // = nothing to show, no empty-state noise on the headline
@@ -265,7 +285,10 @@ internal fun ReturnsBlock(
     firstDay: LocalDate,
     benchmark: String = "",
     estimatedBefore: Boolean = false,
+    selectedBenchmark: String = "",
+    onBenchmarkPick: (String) -> Unit = {},
 ) {
+    var customBenchmark by remember { mutableStateOf(false) }
     val twrLabel = stringResource(R.string.networth_returns_twr)
     val irrLabel = stringResource(R.string.networth_returns_irr)
     val since = pluralStringResource(
@@ -364,15 +387,25 @@ internal fun ReturnsBlock(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
-            if (benchmark.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.networth_returns_benchmark_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp),
+            // The comparison is picked here; the value chart shares the choice.
+            Column(modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)) {
+                BenchmarkRow(
+                    selected = selectedBenchmark,
+                    onPick = onBenchmarkPick,
+                    onCustom = { customBenchmark = true },
                 )
             }
         }
+    }
+    if (customBenchmark) {
+        BenchmarkDialog(
+            initial = selectedBenchmark.takeIf { it !in ChartBenchmark.PRESETS }.orEmpty(),
+            onDismiss = { customBenchmark = false },
+            onApply = { symbol ->
+                onBenchmarkPick(symbol)
+                customBenchmark = false
+            },
+        )
     }
 }
 
@@ -494,6 +527,7 @@ private fun SnapshotRow(
     label: String,
     amount: String,
     bold: Boolean = false,
+    negative: Boolean = false,
     onClick: (() -> Unit)?,
 ) {
     Row(
@@ -515,6 +549,31 @@ private fun SnapshotRow(
             text = amount,
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+            color = if (negative) MaterialTheme.colorScheme.error else Color.Unspecified,
         )
+    }
+}
+
+/** Assets against debt as two bars on one scale (the net worth is negative). */
+@Composable
+private fun AssetsVsDebtBars(assetsEur: Double, debtEur: Double, assetsLabel: String, debtLabel: String) {
+    val scale = maxOf(assetsEur, debtEur, 0.01)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(
+            Triple(assetsLabel, assetsEur, MaterialTheme.colorScheme.primary),
+            Triple(debtLabel, debtEur, MaterialTheme.colorScheme.error),
+        ).forEach { (label, amount, color) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                Text(StringHelper.formatAmountToString(amount), style = MaterialTheme.typography.bodyMedium)
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth((amount / scale).toFloat().coerceIn(0.01f, 1f))
+                    .height(12.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(color),
+            )
+        }
     }
 }

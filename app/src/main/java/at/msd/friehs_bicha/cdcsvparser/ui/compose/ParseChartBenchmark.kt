@@ -31,25 +31,23 @@ import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/**
- * The benchmark picker under the value chart (off / BTC / ETH / MSCI World /
- * a custom symbol) and the caption with the benchmark's change over the
- * drawn span.
- */
+/** The benchmark picker in the chart options (off / BTC / ETH / MSCI World / a custom symbol). */
 @Composable
 internal fun BenchmarkRow(
     selected: String,
-    line: List<Double?>?,
-    loading: Boolean,
     onPick: (String) -> Unit,
     onCustom: () -> Unit,
+    /** The "Compare with" label; off where the caller labels the row itself. */
+    showLabel: Boolean = true,
 ) {
-    Spacer(Modifier.height(8.dp))
-    Text(
-        text = stringResource(R.string.benchmark_label),
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    if (showLabel) {
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.benchmark_label),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
     Row(
         modifier = Modifier.selectableGroup().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -69,6 +67,11 @@ internal fun BenchmarkRow(
             label = custom ?: stringResource(R.string.benchmark_custom),
         )
     }
+}
+
+/** The comparison's result under the chart: the benchmark's change over the shown span. */
+@Composable
+internal fun BenchmarkResult(selected: String, line: List<Double?>?, loading: Boolean) {
     if (selected.isEmpty()) return
     val change = line?.let { ChartBenchmark.change(it) }
     val name = if (selected == ChartBenchmark.MSCI_WORLD) stringResource(R.string.benchmark_msci_world) else selected

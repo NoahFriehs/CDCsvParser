@@ -53,7 +53,7 @@
     <string name="timeframe_6h">6 hours</string>
     <string name="chart_interval">Interval: %1$s</string>
     <string name="timeframe_15m">15 minutes</string>
-    <string name="series_all">All</string>
+    <string name="series_all">All series</string>
     <plurals name="chart_intraday_note">
         <item quantity="one">Last %1$d day · data until %2$s</item>
         <item quantity="other">Last %1$d days · data until %2$s</item>
@@ -63,7 +63,7 @@
     <string name="chart_history_loading">Price history: %1$d of %2$d …</string>
     <string name="chart_history_estimated_note">Dashed section: estimated — the free price history only goes back ~1 year.</string>
     <string name="chart_wallet_total">Total</string>
-    <string name="range_all">All</string>
+    <string name="range_all">Max</string>
     <string name="range_three_months">3M</string>
     <string name="range_six_months">6M</string>
     <string name="range_one_year">1Y</string>
@@ -296,7 +296,6 @@
     <string name="networth_returns_benchmark_title">The same money in %1$s</string>
     <string name="networth_returns_benchmark_twr_explain">How %1$s itself moved over the same window: its price return, whatever the timing of your money.</string>
     <string name="networth_returns_benchmark_irr_explain">What your deposits and withdrawals would have earned had each one gone into %1$s on the same day. Higher than your own IRR above means %1$s would have done better with your money.</string>
-    <string name="networth_returns_benchmark_hint">Pick a benchmark under the value chart (Overview) to compare these returns with it.</string>
     <string name="networth_returns_annualized">p.a.</string>
     <plurals name="networth_returns_since">
         <item quantity="one">since %1$s (%2$d day)</item>
@@ -719,4 +718,9 @@
     <string name="transfer_cost_unknown">Coins moved in or out on a day without a price: the amount invested and the profit are unknown.</string>
     <string name="wallets_cash_negative_note">Not counted in net worth: the export shows this money leaving, but not where it came from.</string>
     <string name="liabilities_total">Total owed</string>
+    <string name="chart_options">Options</string>
+    <string name="chart_options_series">Series</string>
+    <string name="chart_options_interval">Interval</string>
+    <string name="chart_options_wallets">Wallets</string>
+    <string name="chart_vs">vs %1$s</string>
 </resources>

@@ -1,12 +1,11 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
-import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
-import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModel
@@ -16,25 +15,22 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import at.msd.friehs_bicha.cdcsvparser.app.FireOverview
 import at.msd.friehs_bicha.cdcsvparser.app.FireSettings
 import at.msd.friehs_bicha.cdcsvparser.app.GoalLine
-import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
-import at.msd.friehs_bicha.cdcsvparser.app.NonFinancialAssetLine
-import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyInputs
-import at.msd.friehs_bicha.cdcsvparser.ui.display.cashOnExchange
-import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
-import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import at.msd.friehs_bicha.cdcsvparser.app.GoalProgress
 import at.msd.friehs_bicha.cdcsvparser.app.GoalProgressRow
+import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.app.NetWorthSnapshot
+import at.msd.friehs_bicha.cdcsvparser.app.NonFinancialAssetLine
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnSeriesBuilder
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
+import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyInputs
 import at.msd.friehs_bicha.cdcsvparser.core.ChartSeries
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreFeed
-import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
-import kotlinx.coroutines.CoroutineDispatcher
-import at.msd.friehs_bicha.cdcsvparser.core.SheetSource
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSheet
+import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
+import at.msd.friehs_bicha.cdcsvparser.core.SheetSource
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.FireScreen
@@ -42,11 +38,16 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.HoldingsSection
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.NetWorthScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.benchmarkPrices
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
+import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
+import at.msd.friehs_bicha.cdcsvparser.ui.display.cashOnExchange
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
+import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
+import java.time.LocalDate
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
 
 /**
  * Net-worth screen state. The figures come from the core's snapshot
@@ -262,8 +263,9 @@ fun NetWorthDestination(
     // New stock quotes move the core's net worth and the stocks chart.
     val stockVersion by StockPriceStore.version.collectAsState()
     LaunchedEffect(stockVersion) { viewModel.refreshSnapshot() }
-    // The value chart's benchmark pick (Overview tab), re-read on every composition (cached pref).
-    val benchmark = PreferenceHelper.getChartBenchmark(LocalContext.current.applicationContext)
+    // One benchmark pick for the value chart and the returns (a stored pref).
+    val appContext = LocalContext.current.applicationContext
+    var benchmark by remember { mutableStateOf(PreferenceHelper.getChartBenchmark(appContext)) }
     LaunchedEffect(series, history, benchmark) { viewModel.rebuildReturns(series, history, benchmark) }
     NetWorthScreen(
         snapshot = viewModel.snapshot,
@@ -272,6 +274,11 @@ fun NetWorthDestination(
         returnsFirstDay = viewModel.returns?.firstDay,
         returnsEstimatedBefore = viewModel.returns?.estimatedBefore == true,
         returnsBenchmark = viewModel.returns?.benchmark.orEmpty(),
+        selectedBenchmark = benchmark,
+        onBenchmarkPick = { symbol ->
+            benchmark = symbol
+            PreferenceHelper.setChartBenchmark(appContext, symbol)
+        },
         onTrackedAssetsClick = onTrackedAssetsClick,
         onHoldingsClick = onHoldingsClick,
         onGoalsChanged = viewModel::refreshSnapshot,

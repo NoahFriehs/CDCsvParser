@@ -52,7 +52,7 @@
     <string name="timeframe_6h">6 Stunden</string>
     <string name="chart_interval">Intervall: %1$s</string>
     <string name="timeframe_15m">15 Minuten</string>
-    <string name="series_all">Alle</string>
+    <string name="series_all">Alle Reihen</string>
     <plurals name="chart_intraday_note">
         <item quantity="one">Letzter %1$d Tag · Daten bis %2$s</item>
         <item quantity="other">Letzte %1$d Tage · Daten bis %2$s</item>
@@ -62,7 +62,7 @@
     <string name="chart_history_loading">Preisverlauf: %1$d von %2$d …</string>
     <string name="chart_history_estimated_note">Gestrichelter Abschnitt: geschätzt – die kostenlose Preisgeschichte reicht nur ~1 Jahr zurück.</string>
     <string name="chart_wallet_total">Gesamt</string>
-    <string name="range_all">Alles</string>
+    <string name="range_all">Max</string>
     <string name="range_three_months">3 M</string>
     <string name="range_six_months">6 M</string>
     <string name="range_one_year">1 J</string>
@@ -290,7 +290,6 @@
     <string name="networth_returns_benchmark_title">Dasselbe Geld in %1$s</string>
     <string name="networth_returns_benchmark_twr_explain">Wie sich %1$s selbst im gleichen Zeitraum entwickelt hat: die Kursrendite, unabhängig davon, wann Ihr Geld floss.</string>
     <string name="networth_returns_benchmark_irr_explain">Was Ihre Ein- und Auszahlungen verdient hätten, wäre jede am selben Tag in %1$s geflossen. Liegt der Wert über Ihrer eigenen IRR oben, hätte %1$s mit Ihrem Geld besser abgeschnitten.</string>
-    <string name="networth_returns_benchmark_hint">Wählen Sie unter dem Wertchart (Übersicht) einen Vergleichswert, um diese Renditen damit zu vergleichen.</string>
     <string name="networth_returns_annualized">p. a.</string>
     <plurals name="networth_returns_since">
         <item quantity="one">seit %1$s (%2$d Tag)</item>
@@ -712,4 +711,9 @@
     <string name="transfer_cost_unknown">Coins wurden an einem Tag ohne Kurs ein- oder ausgebucht: investierter Betrag und Gewinn sind unbekannt.</string>
     <string name="wallets_cash_negative_note">Zählt nicht zum Vermögen: Der Export zeigt das Geld abfließen, aber nicht, woher es kam.</string>
     <string name="liabilities_total">Schulden gesamt</string>
+    <string name="chart_options">Optionen</string>
+    <string name="chart_options_series">Reihen</string>
+    <string name="chart_options_interval">Intervall</string>
+    <string name="chart_options_wallets">Wallets</string>
+    <string name="chart_vs">vs. %1$s</string>
 </resources>

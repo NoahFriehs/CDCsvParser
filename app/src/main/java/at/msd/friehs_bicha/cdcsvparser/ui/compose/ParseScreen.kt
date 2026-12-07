@@ -158,6 +158,33 @@ fun ParseScreen(
 
             header()
 
+            // MOD 2.6: the panel reveals after the data posts.
+            AnimatedVisibility(
+                visible = dailySeries.isNotEmpty(),
+                enter = Motion.sectionEnter(),
+                exit = Motion.sectionExit(),
+            ) {
+                Column {
+                    Spacer(Modifier.height(16.dp))
+                    // The value chart right under the headline, as in a broker app.
+                    ChartPanel(
+                        dailySeries = dailySeries,
+                        walletSeries = walletSeries,
+                        uncostedSeries = uncostedSeries,
+                        walletNames = walletNames,
+                        history = history,
+                        intraday = intraday,
+                        historyProgress = historyProgress,
+                        currentPrices = currentPrices,
+                        noInternet = noInternet,
+                        walletScope = chartWalletScope,
+                        onWalletScopeChanged = onChartWalletScopeChanged,
+                        core = core,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
+
             // The combined-view badge: the one live model is a union of N
             // persisted history files - explainable after EVERY restart
             // (the fast start rehydrates that model from the v3 save), and
@@ -392,34 +419,6 @@ fun ParseScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            }
-
-            // The wallets and the transaction list are the Holdings and
-            // Activity tabs - no duplicate buttons here.
-
-            // MOD 2.6: the panel reveals after the data posts.
-            AnimatedVisibility(
-                visible = dailySeries.isNotEmpty(),
-                enter = Motion.sectionEnter(),
-                exit = Motion.sectionExit(),
-            ) {
-                Column {
-                    Spacer(Modifier.height(16.dp))
-                    ChartPanel(
-                        dailySeries = dailySeries,
-                        walletSeries = walletSeries,
-                        uncostedSeries = uncostedSeries,
-                        walletNames = walletNames,
-                        history = history,
-                        intraday = intraday,
-                        historyProgress = historyProgress,
-                        currentPrices = currentPrices,
-                        noInternet = noInternet,
-                        walletScope = chartWalletScope,
-                        onWalletScopeChanged = onChartWalletScopeChanged,
-                        core = core,
-                    )
-                }
             }
 
             if (attributionVisible) {

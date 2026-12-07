@@ -1,10 +1,19 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -13,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -24,6 +34,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.price.IntradayHistory
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
+import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
@@ -39,6 +50,7 @@ import java.time.LocalDate
  * live prices for today's bucket. Selection state is local UI state;
  * switching is network-free.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ChartPanel(
     dailySeries: List<String>,
@@ -123,6 +135,7 @@ internal fun ChartPanel(
         PreferenceHelper.setChartBenchmark(appContext, symbol)
     }
     var showValuesDialog by remember { mutableStateOf(false) }
+    var optionsOpen by remember { mutableStateOf(false) }
     val today = remember { LocalDate.now() }
     // The custom range never goes before the first activity day.
     val firstActivity = remember(seriesData, walletData) {
@@ -395,61 +408,35 @@ internal fun ChartPanel(
         overlaySelection = null
     }
 
+    // What the chart shows, in one line under the title: the series, the
+    // interval and the comparison - the controls themselves sit in the sheet.
+    val seriesLabel = if (isAll) stringResource(R.string.series_all) else stringResource(selectedSeries.labelRes)
+    val summary = listOfNotNull(
+        activeScope?.let { Securities.label(it, walletNames) },
+        if (inWalletMode) null else seriesLabel,
+        stringResource(timeFrame.labelRes),
+        benchmark.takeIf { benchmarkAllowed && it.isNotEmpty() }?.let {
+            stringResource(R.string.chart_vs, if (it == ChartBenchmark.MSCI_WORLD) stringResource(R.string.benchmark_msci_world) else it)
+        },
+    ).joinToString(" · ")
+
     Column {
-        Text(
-            text = stringResource(R.string.overview_charts),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        Spacer(Modifier.height(8.dp))
-        ChartSeriesRow(
-            isAll = isAll,
-            allVisible = allVisible,
-            selectedSeries = selectedSeries,
-            spentCumulative = spentCumulative,
-            enabled = !inWalletMode,
-            onAllClick = {
-                isAll = !isAll
-                allVisible = ChartSeries.entries.toHashSet()
-                clearSelection()
-            },
-            onSeriesClick = { series ->
-                // In All mode the last visible series can not be turned off.
-                if (isAll) {
-                    if (series in allVisible) {
-                        if (allVisible.size > 1) allVisible = allVisible - series
-                    } else {
-                        allVisible = allVisible + series
-                    }
-                } else {
-                    selectedSeries = series
-                }
-                clearSelection()
-            },
-            onCumulativeClick = {
-                spentCumulative = !spentCumulative
-                clearSelection()
-            },
-        )
-        ChartRangeRow(
-            range = range,
-            customRange = customRange,
-            onPresetClick = { r ->
-                range = r
-                customRange = null
-                clearSelection()
-            },
-            onCustomClick = { showRangeDialog = true },
-        )
-        ChartIntervalRow(
-            timeFrame = timeFrame,
-            showValuesButton = hasChartData,
-            onFramePicked = { frame ->
-                timeFrame = frame
-                PreferenceHelper.setChartInterval(appContext, frame.name)
-                clearSelection()
-            },
-            onShowValues = { showValuesDialog = true },
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.overview_charts),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    text = summary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            FilledTonalButton(onClick = { optionsOpen = true }, modifier = Modifier.a11yTarget()) {
+                Text(stringResource(R.string.chart_options))
+            }
+        }
         ChartNotes(
             historyLoading = if (historyIncomplete) historyProgress else null,
             intradayFrame = intradayFrame,
@@ -457,7 +444,7 @@ internal fun ChartPanel(
             lastTxDate = lastTxDate,
             nowTsSec = nowTsSec,
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
         when {
             // Offline, and no price history to value the stock series from:
             // nothing to show (a cached history is still drawable offline).
@@ -499,38 +486,114 @@ internal fun ChartPanel(
                     benchmark = benchmarkLine,
                     benchmarkColor = benchmarkColor,
                 )
-                if (benchmarkAllowed) {
-                    BenchmarkRow(
-                        selected = benchmark,
-                        line = benchmarkLine,
-                        loading = benchmark.isNotEmpty() && benchmarkDaily == null,
-                        onPick = ::pickBenchmark,
-                        onCustom = { showBenchmarkDialog = true },
-                    )
+                if (benchmarkAllowed && benchmark.isNotEmpty()) {
+                    BenchmarkResult(selected = benchmark, line = benchmarkLine, loading = benchmarkDaily == null)
                 }
                 if (estimatedCount > 0) ChartEstimatedNote()
             }
         }
-        // Hidden when the ledger has no wallets at all (nothing to pick).
-        if (walletData.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-            ChartScopeRow(
-                partChoice = partChoice,
-                activePart = activePart,
-                activeScope = activeScope,
-                wallets = walletData.keys,
-                walletNames = walletNames,
-                onPartClick = { chipPart ->
-                    onWalletScopeChanged(null)
-                    part = chipPart
-                    PreferenceHelper.setChartPart(appContext, chipPart.name)
-                    clearSelection()
-                },
-                onWalletClick = { currency ->
-                    onWalletScopeChanged(currency)
-                    clearSelection()
-                },
-            )
+        Spacer(Modifier.height(8.dp))
+        ChartRangeRow(
+            range = range,
+            customRange = customRange,
+            onPresetClick = { r ->
+                range = r
+                customRange = null
+                clearSelection()
+            },
+            onCustomClick = { showRangeDialog = true },
+        )
+    }
+
+    if (optionsOpen) {
+        ModalBottomSheet(
+            onDismissRequest = { optionsOpen = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            ) {
+                Text(stringResource(R.string.chart_options), style = MaterialTheme.typography.titleMedium)
+                SheetLabel(R.string.chart_options_series)
+                ChartSeriesRow(
+                    isAll = isAll,
+                    allVisible = allVisible,
+                    selectedSeries = selectedSeries,
+                    spentCumulative = spentCumulative,
+                    enabled = !inWalletMode,
+                    onAllClick = {
+                        isAll = !isAll
+                        allVisible = ChartSeries.entries.toHashSet()
+                        clearSelection()
+                    },
+                    onSeriesClick = { series ->
+                        // In All mode the last visible series can not be turned off.
+                        if (isAll) {
+                            if (series in allVisible) {
+                                if (allVisible.size > 1) allVisible = allVisible - series
+                            } else {
+                                allVisible = allVisible + series
+                            }
+                        } else {
+                            selectedSeries = series
+                        }
+                        clearSelection()
+                    },
+                    onCumulativeClick = {
+                        spentCumulative = !spentCumulative
+                        clearSelection()
+                    },
+                )
+                SheetLabel(R.string.chart_options_interval)
+                ChartIntervalRow(
+                    timeFrame = timeFrame,
+                    showValuesButton = hasChartData,
+                    onFramePicked = { frame ->
+                        timeFrame = frame
+                        PreferenceHelper.setChartInterval(appContext, frame.name)
+                        clearSelection()
+                    },
+                    onShowValues = {
+                        optionsOpen = false
+                        showValuesDialog = true
+                    },
+                )
+                if (benchmarkAllowed) {
+                    SheetLabel(R.string.benchmark_label)
+                    BenchmarkRow(
+                        showLabel = false,
+                        selected = benchmark,
+                        onPick = ::pickBenchmark,
+                        onCustom = {
+                            optionsOpen = false
+                            showBenchmarkDialog = true
+                        },
+                    )
+                }
+                // Hidden when the ledger has no wallets at all (nothing to pick).
+                if (walletData.isNotEmpty()) {
+                    SheetLabel(R.string.chart_options_wallets)
+                    ChartScopeRow(
+                        partChoice = partChoice,
+                        activePart = activePart,
+                        activeScope = activeScope,
+                        wallets = walletData.keys,
+                        walletNames = walletNames,
+                        onPartClick = { chipPart ->
+                            onWalletScopeChanged(null)
+                            part = chipPart
+                            PreferenceHelper.setChartPart(appContext, chipPart.name)
+                            clearSelection()
+                        },
+                        onWalletClick = { currency ->
+                            onWalletScopeChanged(currency)
+                            clearSelection()
+                        },
+                    )
+                }
+            }
         }
     }
 
@@ -566,4 +629,14 @@ internal fun ChartPanel(
             onDismiss = { showValuesDialog = false },
         )
     }
+}
+
+@Composable
+private fun SheetLabel(@StringRes text: Int) {
+    Text(
+        text = stringResource(text),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
+    )
 }

@@ -175,6 +175,24 @@ class ComposeUiTest {
         }
     }
 
+    /** Opens the chart options sheet (series, interval, benchmark, wallets); no-op when open. */
+    private fun openChartOptions() {
+        if (device.findObject(By.text(str(R.string.chart_options_series))) != null) return
+        tap(waitForScrolling(By.text(str(R.string.chart_options)), "chart options button not visible"))
+        waitText(str(R.string.chart_options_series))
+        sleep(300)
+    }
+
+    /** Closes the chart options sheet; no-op when closed. */
+    private fun closeChartOptions() {
+        // A back press can land on an open menu or a sheet still animating in: retry.
+        repeat(3) {
+            if (device.findObject(By.text(str(R.string.chart_options_series))) == null) return
+            device.pressBack()
+            device.wait(Until.gone(By.text(str(R.string.chart_options_series))), 3_000)
+        }
+    }
+
     /** Visible texts for failure diagnostics (whole on-screen a11y tree). */
     private fun visibleTexts(max: Int = 25): String {
         val out = java.io.ByteArrayOutputStream()
@@ -340,8 +358,11 @@ class ComposeUiTest {
             "price attribution not posted",
         )
         waitForScrolling(By.text(str(R.string.overview_charts)), "chart panel header not posted")
-        // The chart panel: the default series selection is visible.
-        waitForScrolling(By.text(str(R.string.series_spent)), "default series chips not posted")
+        // The range row sits under the chart; the series chips are in the options sheet.
+        waitForScrolling(By.text(str(R.string.range_all)), "range row not posted")
+        openChartOptions()
+        waitText(str(R.string.series_spent))
+        closeChartOptions()
     }
 
     @Test
@@ -638,11 +659,16 @@ class ComposeUiTest {
         // control changes every tap (the data swaps on most of them).
         // A stale UiObject2 (chip recreated by a recomposition) just
         // misses that one click - the next iteration replaces it.
+        // Series and interval sit in the options sheet, the range row under
+        // the chart: the sheet opens and closes around every range tap.
         for (i in 0 until 36) {
             when (i % 3) {
-                0 -> device.findObject(By.text(series[i % series.size]))?.let {
-                    it.click()
-                    clicks++
+                0 -> {
+                    openChartOptions()
+                    device.findObject(By.text(series[i % series.size]))?.let {
+                        it.click()
+                        clicks++
+                    }
                 }
                 1 -> device.findObject(By.textStartsWith(intervalPrefix))?.let { chip ->
                     chip.click()
@@ -651,13 +677,17 @@ class ComposeUiTest {
                         clicks++
                     } ?: device.pressBack()
                 }
-                else -> device.findObject(By.text(ranges[i % ranges.size]))?.let {
-                    it.click()
-                    clicks++
+                else -> {
+                    closeChartOptions()
+                    device.findObject(By.text(ranges[i % ranges.size]))?.let {
+                        it.click()
+                        clicks++
+                    }
                 }
             }
         }
         assertTrue("too few taps landed ($clicks) - chips not found", clicks >= 12)
+        closeChartOptions()
         // The app survived: the activity is resumable and the chart panel
         // (title + its controls) is still there.
         waitText(str(R.string.overview_charts))
@@ -680,6 +710,7 @@ class ComposeUiTest {
         // (in view without scrolling); the interval chip is one control.
         val fixedChips = ranges.count { device.findObject(By.text(it)) != null }
         assertEquals("range row incomplete after rapid switching", ranges.size, fixedChips)
+        openChartOptions()
         assertTrue(
             "interval chip missing after rapid switching",
             device.findObject(By.textStartsWith(intervalPrefix)) != null,
@@ -701,6 +732,7 @@ class ComposeUiTest {
             seriesSelectors.size,
             union,
         )
+        closeChartOptions()
     }
 
     /**
@@ -715,8 +747,8 @@ class ComposeUiTest {
     fun chartWalletScopeRowSwitchesAndRestores() {
         ensureOnOverview()
         parseTestUpload()
-        // The scope row sits at the bottom of the panel (under the chart)
-        // - the same scroll target band as the attribution footer.
+        // The scope row sits in the chart options sheet.
+        openChartOptions()
         waitForScrolling(
             By.text(str(R.string.chart_wallet_total)),
             "wallet scope row not visible",
@@ -727,16 +759,13 @@ class ComposeUiTest {
         // series).
         tap(waitForScrolling(By.text("ETH"), "ETH wallet chip not visible"))
         sleep(500)
+        closeChartOptions()
         waitForScrolling(
             By.text(str(R.string.overview_charts)),
             "chart panel gone in wallet mode",
         )
-        waitForScrolling(
-            By.text(str(R.string.chart_wallet_total)),
-            "wallet scope row gone in wallet mode",
-        )
-
         // Back to the aggregate view via the total chip.
+        openChartOptions()
         tap(
             waitForScrolling(
                 By.text(str(R.string.chart_wallet_total)),
@@ -744,14 +773,17 @@ class ComposeUiTest {
             ),
         )
         sleep(500)
+        closeChartOptions()
         waitForScrolling(
             By.text(str(R.string.overview_charts)),
             "chart panel gone after restore",
         )
+        openChartOptions()
         waitForScrolling(
             By.text(str(R.string.chart_wallet_total)),
             "wallet scope row gone after restore",
         )
+        closeChartOptions()
     }
 
     /** Lines of [logFile] from byte [fromByte] on (ASCII markers only). */
