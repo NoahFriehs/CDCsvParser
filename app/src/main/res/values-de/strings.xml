@@ -618,6 +618,11 @@
         <item quantity="one">%1$d Zeile vom Typ %2$s ist von den Regeln nicht abgedeckt.</item>
         <item quantity="other">%1$d Zeilen vom Typ %2$s sind von den Regeln nicht abgedeckt.</item>
     </plurals>
+    <string name="tax_sec_estimate" formatted="false">Geschätzte KESt (27,5 %, Zinsen 25 %)</string>
+    <plurals name="tax_netsale">
+        <item quantity="one">%1$d: %2$d Verkauf mit Gewinn stammt aus dem Kontoauszug, der den Erlös nach einbehaltener Steuer zeigt - Gewinn und Steuer können zu niedrig sein. Für genaue Werte den Transaktionsexport (CSV) importieren.</item>
+        <item quantity="other">%1$d: %2$d Verkäufe mit Gewinn stammen aus dem Kontoauszug, der die Erlöse nach einbehaltener Steuer zeigt - Gewinne und Steuer können zu niedrig sein. Für genaue Werte den Transaktionsexport (CSV) importieren.</item>
+    </plurals>
     <string name="wallets_part_crypto">Krypto</string>
     <string name="wallets_part_securities">Wertpapiere</string>
     <string name="wallets_part_card">Karte</string>

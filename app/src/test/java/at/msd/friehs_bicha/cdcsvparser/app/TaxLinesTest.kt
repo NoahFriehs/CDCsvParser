@@ -99,4 +99,11 @@ class TaxLinesTest {
         assertNull(TaxLines.parseAmount("abc"))
         assertNull(TaxLines.parseAmount("NaN"))
     }
+
+    @Test
+    fun parsesTheStatementSaleWarningPerYear() {
+        val o = TaxLines.parse(listOf("TW;NETSALE;2026;1", "TW;NETSALE;2025;2", "TW;NETSALE;x;1"))
+        assertEquals(mapOf(2025 to 2, 2026 to 1), o.netSales)
+        assertEquals(listOf(2025, 2026), o.netSales.keys.toList())
+    }
 }

@@ -624,6 +624,11 @@
         <item quantity="one">%1$d row of type %2$s is not covered by the rules.</item>
         <item quantity="other">%1$d rows of type %2$s are not covered by the rules.</item>
     </plurals>
+    <string name="tax_sec_estimate" formatted="false">Estimated KESt (27.5 %, interest 25 %)</string>
+    <plurals name="tax_netsale">
+        <item quantity="one">%1$d: %2$d sale with a gain comes from the account statement, which shows its proceeds after any tax withheld - the gain and the tax may be too low. Import the transaction export (CSV) for exact figures.</item>
+        <item quantity="other">%1$d: %2$d sales with a gain come from the account statement, which shows their proceeds after any tax withheld - the gains and the tax may be too low. Import the transaction export (CSV) for exact figures.</item>
+    </plurals>
     <string name="wallets_part_crypto">Crypto</string>
     <string name="wallets_part_securities">Securities</string>
     <string name="wallets_part_card">Card</string>

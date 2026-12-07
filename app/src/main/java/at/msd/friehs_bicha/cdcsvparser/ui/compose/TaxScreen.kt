@@ -180,7 +180,7 @@ fun TaxScreen(
                     )
                     if (year.deemedEur != 0.0) TaxRow(stringResource(R.string.tax_deemed_row), eur(year.deemedEur))
                     TaxRow(stringResource(R.string.tax_net), eur(year.netEur), warn = year.netEur < 0.0)
-                    TaxRow(stringResource(R.string.tax_estimate), eur(year.kestEur))
+                    TaxRow(stringResource(R.string.tax_sec_estimate), eur(year.kestEur))
                     TaxRow(
                         stringResource(R.string.tax_withheld),
                         eur(year.withheldEur),
@@ -225,11 +225,16 @@ fun TaxScreen(
                 }
             }
         }
-        if (o.uncovered.isNotEmpty() || o.missingPrices.isNotEmpty() || o.skipped.isNotEmpty() || o.deemedYears.isNotEmpty()) {
+        if (o.uncovered.isNotEmpty() || o.missingPrices.isNotEmpty() || o.skipped.isNotEmpty() ||
+            o.deemedYears.isNotEmpty() || o.netSales.isNotEmpty()
+        ) {
             TaxCard(stringResource(R.string.tax_check)) {
                 val checkLabel = stringResource(R.string.tax_check)
                 o.deemedYears.forEach { year ->
                     TaxNote(stringResource(R.string.tax_deemed, year))
+                }
+                o.netSales.forEach { (year, count) ->
+                    TaxNote(pluralStringResource(R.plurals.tax_netsale, count, year, count))
                 }
                 o.uncovered.forEach { (coin, qty) ->
                     TaxNote(

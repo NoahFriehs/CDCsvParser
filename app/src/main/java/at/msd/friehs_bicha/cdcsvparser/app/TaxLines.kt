@@ -30,7 +30,7 @@ object TaxLines {
         val alt: Boolean,
     )
 
-    /** The securities side of a year (KESt 27.5 % on all of it). */
+    /** The securities side of a year (KESt 27.5 %, interest 25 %). */
     data class SecYear(
         val year: Int,
         val gainsEur: Double,
@@ -76,6 +76,8 @@ object TaxLines {
         val deemedFunds: List<DeemedFund> = emptyList(),
         /** The rows behind a figure ("SELL:2024", "DIV:2025", "SKIPPED:<kind>" -> transaction ids). */
         val rows: Map<String, List<Int>> = emptyMap(),
+        /** Year -> statement sales with a gain and no broker tax row (proceeds possibly net of tax). */
+        val netSales: Map<Int, Int> = emptyMap(),
     ) {
         /** Every year with a crypto or a securities figure, newest first. */
         val allYears: List<Int>
@@ -102,6 +104,7 @@ object TaxLines {
         val uncovered = LinkedHashMap<String, Double>()
         val missing = ArrayList<String>()
         val skipped = LinkedHashMap<String, Int>()
+        val netSales = sortedMapOf<Int, Int>()
         val secYears = ArrayList<SecYear>()
         val secDisposals = ArrayList<SecDisposal>()
         val deemed = ArrayList<Int>()
@@ -162,12 +165,17 @@ object TaxLines {
                     f.size == 4 && f[1] == "UNCOVERED" -> f[3].toDoubleOrNull()?.let { uncovered[f[2]] = it }
                     f.size == 4 && f[1] == "NOPRICE" -> missing.add("${f[2]} ${f[3]}")
                     f.size == 4 && f[1] == "SKIPPED" -> f[3].toIntOrNull()?.let { skipped[f[2]] = it }
+                    f.size == 4 && f[1] == "NETSALE" -> {
+                        val year = f[2].toIntOrNull()
+                        val count = f[3].toIntOrNull()
+                        if (year != null && count != null) netSales[year] = count
+                    }
                 }
             }
         }
         return Overview(
             years.sortedByDescending { it.year }, disposals, uncovered, missing, skipped,
-            secYears.sortedByDescending { it.year }, secDisposals, deemed, deemedFunds, rows,
+            secYears.sortedByDescending { it.year }, secDisposals, deemed, deemedFunds, rows, netSales,
         )
     }
 
