@@ -8,8 +8,6 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.File
 import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicLong
@@ -48,14 +46,18 @@ import java.util.concurrent.atomic.AtomicLong
  * intraday frames must never be worse than "daily prices held flat
  * intraday".
  */
-class IntradayHistory(private val prices: CryptoPricesCryptoCompare) {
+class IntradayHistory(
+    private val prices: CryptoPricesCryptoCompare,
+    /** Where `history_prices_intraday.json` lives (the app's files dir). */
+    private val cacheDir: () -> File = { App.instance.filesDir },
+) {
 
     /** One symbol's refined points; [anchorDay] is the epoch day the
      *  window ended at (today - the frames' end day). */
     data class IntradayData(val anchorDay: Long, val points: List<Pair<Long, Double>>)
 
     private val cacheFile: File
-        get() = File(App.instance.filesDir, "history_prices_intraday.json")
+        get() = File(cacheDir(), "history_prices_intraday.json")
 
     private val memo = HashMap<String, IntradayData>()
     private var loaded = false
@@ -261,21 +263,10 @@ class IntradayHistory(private val prices: CryptoPricesCryptoCompare) {
     private fun loadCache() {
         if (loaded) return
         loaded = true
-        if (!cacheFile.exists()) return
         try {
-            val root = JSONObject(cacheFile.readText())
-            for (key in root.keys()) {
-                val obj = root.optJSONObject(key) ?: continue
-                val day = obj.optLong("a", -1L) // "a" = the anchor epoch day
-                if (day < 0) continue
-                val arr = obj.optJSONArray("p") ?: continue
-                val points = ArrayList<Pair<Long, Double>>(arr.length())
-                for (i in 0 until arr.length()) {
-                    val pt = arr.optJSONArray(i) ?: continue
-                    if (pt.length() != 2) continue
-                    points.add(pt.getLong(0) to pt.getDouble(1))
-                }
-                memo[key] = IntradayData(day, points)
+            // "a" = the anchor epoch day
+            SeriesCacheFile.read(cacheFile, "a").forEach { (symbol, entry) ->
+                memo[symbol] = IntradayData(entry.stamp, entry.points)
             }
         } catch (e: Exception) {
             FileLog.w(TAG, "Failed to load the intraday cache: $e (fetching instead)")
@@ -284,20 +275,7 @@ class IntradayHistory(private val prices: CryptoPricesCryptoCompare) {
 
     private fun saveCache() {
         try {
-            val root = JSONObject()
-            memo.forEach { (symbol, entry) ->
-                val pts = JSONArray()
-                entry.points.forEach { (ts, price) ->
-                    pts.put(JSONArray().put(ts).put(price))
-                }
-                root.put(symbol, JSONObject().put("a", entry.anchorDay).put("p", pts))
-            }
-            val tmp = File(cacheFile.parentFile, cacheFile.name + ".tmp")
-            tmp.writeText(root.toString())
-            if (!tmp.renameTo(cacheFile)) {
-                tmp.copyTo(cacheFile, overwrite = true)
-                tmp.delete()
-            }
+            SeriesCacheFile.write(cacheFile, "a", memo.mapValues { SeriesCacheFile.Entry(it.value.anchorDay, it.value.points) })
         } catch (e: Exception) {
             FileLog.w(TAG, "Failed to save the intraday cache: $e")
         }

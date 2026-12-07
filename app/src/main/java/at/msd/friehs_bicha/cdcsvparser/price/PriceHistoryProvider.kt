@@ -6,8 +6,6 @@ import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.File
 
 /**
@@ -49,6 +47,10 @@ class PriceHistoryProvider(
             ),
         ),
     ),
+    /** Where `history_prices.json` lives (the app's files dir). */
+    private val cacheDir: () -> File = { App.instance.filesDir },
+    /** The phase-1b / phase-3 intraday refinement. */
+    private val newIntraday: () -> IntradayHistory = { IntradayHistory(prices) },
 ) {
 
     /** One symbol's daily prices; [fetchedDay] is the UTC day of the fetch. */
@@ -58,7 +60,7 @@ class PriceHistoryProvider(
     }
 
     private val cacheFile: File by lazy {
-        File(App.instance.filesDir, "history_prices.json")
+        File(cacheDir(), "history_prices.json")
     }
 
     /** In-memory copy of the cache file, loaded on demand. */
@@ -148,21 +150,9 @@ class PriceHistoryProvider(
     private fun loadCache() {
         if (cacheLoaded) return
         cacheLoaded = true
-        if (!cacheFile.exists()) return
         try {
-            val root = JSONObject(cacheFile.readText())
-            for (key in root.keys()) {
-                val obj = root.optJSONObject(key) ?: continue
-                val day = obj.optLong("d", -1L)
-                if (day < 0) continue
-                val arr = obj.optJSONArray("p") ?: continue
-                val points = ArrayList<Pair<Long, Double>>(arr.length())
-                for (i in 0 until arr.length()) {
-                    val pt = arr.optJSONArray(i) ?: continue
-                    if (pt.length() != 2) continue
-                    points.add(pt.getLong(0) to pt.getDouble(1))
-                }
-                memo[key] = DailyPrices(day, points)
+            SeriesCacheFile.read(cacheFile, "d").forEach { (symbol, entry) ->
+                memo[symbol] = DailyPrices(entry.stamp, entry.points)
             }
         } catch (e: Exception) {
             FileLog.w(TAG, "Failed to load the history cache: $e (refetching instead)")
@@ -171,20 +161,7 @@ class PriceHistoryProvider(
 
     private fun saveCache() {
         try {
-            val root = JSONObject()
-            memo.forEach { (symbol, entry) ->
-                val pts = JSONArray()
-                entry.points.forEach { (day, price) ->
-                    pts.put(JSONArray().put(day).put(price))
-                }
-                root.put(symbol, JSONObject().put("d", entry.fetchedDay).put("p", pts))
-            }
-            val tmp = File(cacheFile.parentFile, cacheFile.name + ".tmp")
-            tmp.writeText(root.toString())
-            if (!tmp.renameTo(cacheFile)) {
-                tmp.copyTo(cacheFile, overwrite = true)
-                tmp.delete()
-            }
+            SeriesCacheFile.write(cacheFile, "d", memo.mapValues { SeriesCacheFile.Entry(it.value.fetchedDay, it.value.points) })
         } catch (e: Exception) {
             FileLog.w(TAG, "Failed to save the history cache: $e")
         }
@@ -256,7 +233,7 @@ class PriceHistoryProvider(
         // network phases below take seconds per symbol; without this the
         // intraday frames showed only daily steps until phase 3 reached
         // each symbol, even with the sub-daily candles already on disk.
-        val intraday = if (onIntraday != null && anchorDay != null) IntradayHistory(prices) else null
+        val intraday = if (onIntraday != null && anchorDay != null) newIntraday() else null
         if (intraday != null) {
             for (symbol in intradaySymbols ?: symbols) {
                 intraday.cached(symbol)?.let { onIntraday?.invoke(symbol, it) }
