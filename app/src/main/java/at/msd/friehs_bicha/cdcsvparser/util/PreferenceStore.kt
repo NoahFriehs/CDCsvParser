@@ -1,0 +1,179 @@
+package at.msd.friehs_bicha.cdcsvparser.util
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * The storage behind [PreferenceHelper]: the DataStore, its in-memory cache
+ * (synchronous reads, async writes) and the one-shot legacy migration.
+ */
+internal object PreferenceStore {
+    private const val LOAD_TIMEOUT_MS = 500L
+    private const val DATASTORE_FILE = "settings.preferences_pb"
+
+    private val Context.dataStore by preferencesDataStore(name = DATASTORE_FILE)
+
+    private var dataStore: DataStore<Preferences>? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val cache = HashMap<String, Any?>()
+    private val cacheLock = Any()
+    private val loadDone = AtomicBoolean(false)
+    private val loaded = CountDownLatch(1)
+    private var initialized = false
+
+    /**
+     * Loads the DataStore into the in-memory cache and migrates the legacy
+     * SharedPreferences once. Safe to call more than once.
+     */
+    @Synchronized
+    fun init(context: Context) {
+        if (initialized) return
+        initialized = true
+        val appContext = context.applicationContext
+        val ds = appContext.dataStore
+        dataStore = ds
+        scope.launch {
+            val prefs = try {
+                ds.data.first()
+            } catch (_: Exception) {
+                emptyPreferences()
+            }
+            val migrated = HashMap<String, Any?>()
+            prefs.asMap().forEach { (key, value) ->
+                migrated[key.name] = value
+            }
+            // app_type is the only key that may exist under BOTH types in the
+            // store (legacy int ordinal vs. name string); the string is the
+            // newer format and wins.
+            prefs[stringPreferencesKey(PreferenceHelper.TYPE_KEY)]?.let { migrated[PreferenceHelper.TYPE_KEY] = it }
+            migrateLegacyPrefs(appContext, migrated)
+            synchronized(cacheLock) {
+                cache.clear()
+                cache.putAll(migrated)
+            }
+            loadDone.set(true)
+            loaded.countDown()
+        }
+    }
+
+    /**
+     * Copies legacy SharedPreferences values for keys the DataStore does
+     * not hold yet. Int values that were stored as strings (and vice
+     * versa) are normalized to Int where the key is known to be numeric.
+     */
+    private fun migrateLegacyPrefs(context: Context, target: HashMap<String, Any?>) {
+        val legacy = try {
+            context.getSharedPreferences(PreferenceHelper.PREFS_NAME, Context.MODE_PRIVATE)
+        } catch (_: Exception) {
+            return
+        }
+        for ((key, value) in legacy.all) {
+            if (target.containsKey(key)) continue
+            when (value) {
+                is Boolean -> target[key] = value
+                is Int -> target[key] = value
+                is Long -> target[key] = value.toInt()
+                is Float -> target[key] = value.toLong()
+                is String -> {
+                    // `app_type` stored the pre-name ordinal as an int under
+                    // the same key; keep it as an int so getSelectedType's
+                    // fallback can still read it.
+                    target[key] = if (key == PreferenceHelper.TYPE_KEY && value.toIntOrNull() != null) {
+                        value.toInt()
+                    } else {
+                        value
+                    }
+                }
+                else -> { /* unsupported type: drop */ }
+            }
+        }
+    }
+
+    fun awaitLoaded() {
+        if (!loadDone.get()) {
+            loaded.await(LOAD_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        }
+    }
+
+    fun cachedString(key: String): String? =
+        synchronized(cacheLock) { cache[key] as? String }
+
+    fun cachedInt(key: String): Int? =
+        synchronized(cacheLock) { (cache[key] as? Int) ?: (cache[key] as? Long)?.toInt() }
+
+    fun cachedBoolean(key: String): Boolean? =
+        synchronized(cacheLock) { cache[key] as? Boolean }
+
+    fun put(key: String, value: Any?) {
+        synchronized(cacheLock) { cache[key] = value }
+    }
+
+    fun persist(key: String, value: Any?) {
+        val ds = dataStore ?: return
+        scope.launch {
+            try {
+                ds.edit { prefs ->
+                    when (value) {
+                        is Boolean -> prefs[booleanPreferencesKey(key)] = value
+                        is Int -> prefs[intPreferencesKey(key)] = value
+                        is String -> {
+                            if (key == PreferenceHelper.TYPE_KEY) {
+                                // drop a legacy ordinal that survived migration
+                                prefs.remove(intPreferencesKey(PreferenceHelper.TYPE_KEY))
+                            }
+                            prefs[stringPreferencesKey(key)] = value
+                        }
+                        else -> Unit
+                    }
+                }
+            } catch (e: Exception) {
+                FileLog.e(TAG, "persist $key failed: $e")
+            }
+        }
+    }
+
+    /**
+     * The boolean the store has COMMITTED for [key] (not the in-memory
+     * cache, which a write updates first): the restart tests wait on it
+     * before the process is killed. null = not written yet. Blocking.
+     */
+    fun committedBoolean(key: String): Boolean? = runBlocking {
+        dataStore?.data?.first()?.get(booleanPreferencesKey(key))
+    }
+
+    /** Clears the store, the cache and the legacy SharedPreferences (see [PreferenceHelper.clearAllStored]). */
+    fun clearAll(context: Context) {
+        synchronized(cacheLock) { cache.clear() }
+        val ds = dataStore ?: context.dataStore
+        scope.launch {
+            try {
+                ds.edit { it.clear() }
+                // The interface clear() is gone in API 37 - the only
+                // reset left is the editor's.
+                context.getSharedPreferences(PreferenceHelper.PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit().clear().apply()
+            } catch (e: Exception) {
+                FileLog.e(TAG, "clearAll failed: $e")
+            }
+        }
+    }
+
+    private const val TAG = "PreferenceStore"
+}

@@ -370,7 +370,7 @@ class CoreCipherTest {
         assertSame(txs, payload["transactions"])
         // The re-encrypt write builds directly from this map: it must be
         // encodable as-is.
-        CoreCipher.encodePayload(payload)
+        CloudPayloadCodec.encodePayload(payload)
     }
 
     @Test
@@ -458,7 +458,7 @@ class CoreCipherTest {
         val payload = payloadFixture().toMutableMap().apply {
             put("transactions", listOf(hashMapOf<String, Any>("date" to Date(millis))))
         }
-        val decoded = CoreCipher.decodePayload(CoreCipher.encodePayload(payload))
+        val decoded = CloudPayloadCodec.decodePayload(CloudPayloadCodec.encodePayload(payload))
         val entry = (decoded["transactions"] as List<*>)[0] as Map<*, *>
         val date = entry["date"] as? com.google.firebase.Timestamp
             ?: error("expected a firebase Timestamp, got ${entry["date"]}")

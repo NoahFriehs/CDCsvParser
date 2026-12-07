@@ -17,23 +17,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenu
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,14 +33,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import at.msd.friehs_bicha.cdcsvparser.BuildConfig
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.AlertDirection
-import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.app.PriceAlertLine
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
@@ -59,7 +46,6 @@ import at.msd.friehs_bicha.cdcsvparser.work.PriceRefreshWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.UUID
 
 /** The dialog state: [initial] = null is an add, a parsed row is an edit. */
 data class AlertDialogState(val initial: PriceAlertLine?)
@@ -232,7 +218,7 @@ fun AlertsSection() {
     }
 
     val openDialog = dialog ?: return
-    AlertDialog(
+    PriceAlertDialog(
         state = openDialog,
         heldSymbols = heldSymbols,
         coreRejected = coreRejected,
@@ -313,204 +299,6 @@ private fun AlertEntryRow(
             }
         }
     }
-}
-
-/**
- * The add/edit dialog. Field validation is a thin app-side pre-check of
- * the same contract the core enforces (the core stays the source of
- * truth: a line the pre-check passes but the core rejects is reported
- * without losing the input). Saving builds the line with fired = 0 -
- * creation and a user edit are BOTH a deliberate re-arm (the automaton
- * owns everything else).
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun AlertDialog(
-    state: AlertDialogState,
-    heldSymbols: List<String>,
-    coreRejected: Boolean,
-    onCoreRejectedChange: (Boolean) -> Unit,
-    onDismiss: () -> Unit,
-    onSave: (String) -> Unit,
-) {
-    val symbolPlaceholder = stringResource(R.string.alerts_field_symbol)
-    val directionPlaceholder = stringResource(R.string.alerts_field_direction)
-    val thresholdPlaceholder = stringResource(R.string.alerts_field_threshold)
-    val saveLabel = stringResource(R.string.alerts_save)
-    val cancelLabel = stringResource(R.string.alerts_cancel)
-    val invalidHint = stringResource(R.string.alerts_invalid)
-    val noSymbolsHint = stringResource(R.string.alerts_no_symbols)
-
-    val initial = state.initial
-    // The held symbols; an edited alert on a symbol the core no longer
-    // holds keeps its stale entry selectable (the core will simply skip
-    // it until the user retargets or deletes it).
-    val symbolOptions = remember(heldSymbols, initial) {
-        val options = heldSymbols.toMutableList()
-        initial?.symbol?.let { if (!options.contains(it)) options.add(0, it) }
-        options
-    }
-    var symbol by remember(initial) {
-        mutableStateOf(initial?.symbol ?: symbolOptions.firstOrNull() ?: "")
-    }
-    var direction by remember(initial) {
-        mutableStateOf(initial?.direction ?: AlertDirection.Above)
-    }
-    var threshold by remember(initial) {
-        mutableStateOf(initial?.thresholdEur?.let { LiabilityLine.formatDecimal(it) } ?: "")
-    }
-    var symbolExpanded by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf(false) }
-
-    fun clearFlag() {
-        error = false
-        onCoreRejectedChange(false)
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.alerts_dialog_title)) },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                if (symbolOptions.isEmpty()) {
-                    // No held symbols yet: an alert needs a price, the
-                    // core has no state to price the alert against.
-                    Text(
-                        text = noSymbolsHint,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                }
-                ExposedDropdownMenuBox(
-                    expanded = symbolExpanded,
-                    onExpandedChange = { symbolExpanded = it },
-                ) {
-                    TextField(
-                        value = symbol,
-                        onValueChange = {},
-                        readOnly = true,
-                        enabled = symbolOptions.isNotEmpty(),
-                        label = { Text(symbolPlaceholder) },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(symbolExpanded) },
-                        modifier = Modifier
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                            .fillMaxWidth(),
-                    )
-                    ExposedDropdownMenu(
-                        expanded = symbolExpanded,
-                        onDismissRequest = { symbolExpanded = false },
-                    ) {
-                        symbolOptions.forEach { option ->
-                            DropdownMenuItem(
-                                text = { Text(option) },
-                                onClick = {
-                                    symbol = option
-                                    symbolExpanded = false
-                                    clearFlag()
-                                },
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                val aboveText = stringResource(R.string.alert_direction_above)
-                val belowText = stringResource(R.string.alert_direction_below)
-                Text(
-                    text = directionPlaceholder,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(4.dp))
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    SegmentedButton(
-                        selected = direction == AlertDirection.Above,
-                        onClick = {
-                            direction = AlertDirection.Above
-                            clearFlag()
-                        },
-                        shape = SegmentedButtonDefaults.itemShape(0, 2),
-                        modifier = Modifier.a11yTarget(),
-                    ) {
-                        Text(aboveText)
-                    }
-                    SegmentedButton(
-                        selected = direction == AlertDirection.Below,
-                        onClick = {
-                            direction = AlertDirection.Below
-                            clearFlag()
-                        },
-                        shape = SegmentedButtonDefaults.itemShape(1, 2),
-                        modifier = Modifier.a11yTarget(),
-                    ) {
-                        Text(belowText)
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                TextField(
-                    value = threshold,
-                    onValueChange = {
-                        threshold = it
-                        clearFlag()
-                    },
-                    label = { Text(thresholdPlaceholder) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                if (error) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = invalidHint,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                } else if (coreRejected) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = stringResource(R.string.alerts_save_failed),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = symbolOptions.isNotEmpty(),
-                onClick = {
-                    // The thin app-side pre-check of the core's contract,
-                    // then the exact line the core parses (fired = 0:
-                    // creation or a deliberate re-arm by edit).
-                    if (symbol.isBlank() || !validThreshold(threshold)) {
-                        error = true
-                    } else {
-                        val line = PriceAlertLine.buildLine(
-                            id = initial?.id ?: UUID.randomUUID().toString(),
-                            symbol = symbol,
-                            direction = direction,
-                            thresholdEur = threshold.toDouble(),
-                        )
-                        onSave(line)
-                    }
-                },
-                modifier = Modifier.a11yTarget(),
-            ) {
-                Text(saveLabel)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.a11yTarget()) {
-                Text(cancelLabel)
-            }
-        },
-    )
-}
-
-/** A finite, non-negative decimal (the core's threshold contract). */
-private fun validThreshold(value: String): Boolean {
-    if (value.isBlank()) return false
-    val d = value.toDoubleOrNull() ?: return false
-    return d.isFinite() && d >= 0.0
 }
 
 /**

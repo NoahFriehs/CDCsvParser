@@ -3,7 +3,6 @@ package at.msd.friehs_bicha.cdcsvparser.util
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
-import com.google.firebase.Timestamp
 import java.security.GeneralSecurityException
 import java.security.KeyStore
 import java.security.SecureRandom
@@ -15,15 +14,6 @@ import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 
 /**
  * Client-side encryption of the Firestore user document (AES-256-GCM).
@@ -93,10 +83,6 @@ object CoreCipher {
 
     /** The cipher failed to authenticate - tampered or foreign cipher. */
     class CipherDecryptException(message: String, cause: Throwable? = null) :
-        Exception(message, cause)
-
-    /** The payload bytes are not a well-formed payload document. */
-    class PayloadCodecException(message: String, cause: Throwable? = null) :
         Exception(message, cause)
 
     // ------------------------------------------------------------------
@@ -260,8 +246,8 @@ object CoreCipher {
                 return DocPayloadResult.Unreadable(UnreadableReason.DECRYPT_FAILED)
             }
             val payload = try {
-                decodePayload(plain)
-            } catch (e: PayloadCodecException) {
+                CloudPayloadCodec.decodePayload(plain)
+            } catch (e: CloudPayloadCodec.PayloadCodecException) {
                 return DocPayloadResult.Unreadable(UnreadableReason.PAYLOAD_MALFORMED)
             }
             // The user map with the cipher fields replaced by the
@@ -351,7 +337,7 @@ object CoreCipher {
             "password model and KDF metadata must both be present or both absent"
         }
         val fields = HashMap<String, Any>()
-        fields[FIELD_PAYLOAD] = encrypt(key, encodePayload(payload))
+        fields[FIELD_PAYLOAD] = encrypt(key, CloudPayloadCodec.encodePayload(payload))
         fields[FIELD_CIPHER_VERSION] = CIPHER_VERSION
         fields[FIELD_KEY_MODEL] = keyModel
         if (kdfSalt != null) {
@@ -359,117 +345,6 @@ object CoreCipher {
             fields[FIELD_KDF_ITERATIONS] = kdfIterations!!
         }
         return fields
-    }
-
-    // ------------------------------------------------------------------
-    // Payload codec (pure) - the firestore-shaped map <-> JSON bytes
-    // ------------------------------------------------------------------
-
-    /**
-     * Serializes the firestore-shaped payload map (the five collections
-     * of primitive-typed entry maps - exactly what the Firestore readers
-     * consume after a round trip) into UTF-8 JSON bytes. Dates ride as
-     * millisecond numbers (the values the app writes always have
-     * millisecond precision).
-     */
-    fun encodePayload(payload: Map<String, Any?>): ByteArray {
-        for (collection in PAYLOAD_COLLECTIONS) {
-            if (payload[collection] !is List<*>) {
-                throw PayloadCodecException("payload collection missing or wrong type: $collection")
-            }
-        }
-        val root = buildJsonObject {
-            for (collection in PAYLOAD_COLLECTIONS) {
-                put(
-                    collection,
-                    JsonArray((payload[collection] as List<*>).map { elementOf(it) }),
-                )
-            }
-        }
-        return root.toString().toByteArray(Charsets.UTF_8)
-    }
-
-    /** Reverses [encodePayload] into the firestore-shaped map (Java collections). */
-    fun decodePayload(bytes: ByteArray): HashMap<String, Any> {
-        val root = try {
-            Json.parseToJsonElement(bytes.toString(Charsets.UTF_8))
-        } catch (e: Exception) {
-            throw PayloadCodecException("payload is not well-formed JSON", e)
-        }
-        val rootObject = root as? JsonObject
-            ?: throw PayloadCodecException("payload root is not an object")
-        val out = HashMap<String, Any>()
-        for (collection in PAYLOAD_COLLECTIONS) {
-            val array = rootObject[collection] as? JsonArray
-                ?: throw PayloadCodecException("payload collection missing: $collection")
-            val list = java.util.ArrayList<HashMap<String, *>>()
-            for (element in array) {
-                list.add(objectToMap(element))
-            }
-            out[collection] = list
-        }
-        return out
-    }
-
-    private fun elementOf(value: Any?): JsonElement = when (value) {
-        null -> JsonNull
-        is String -> JsonPrimitive(value)
-        is Boolean -> JsonPrimitive(value)
-        is Byte, is Short, is Int, is Long -> JsonPrimitive((value as Number).toLong())
-        is Float -> JsonPrimitive(value.toDouble())
-        is Double -> JsonPrimitive(value)
-        is Number -> JsonPrimitive(value.toLong())
-        is Timestamp -> JsonPrimitive(value.toDate().time)
-        is java.util.Date -> JsonPrimitive(value.time)
-        is Map<*, *> -> buildJsonObject {
-            for ((key, entry) in value) put(key.toString(), elementOf(entry))
-        }
-
-        is List<*> -> JsonArray(value.map { elementOf(it) })
-        else -> throw PayloadCodecException(
-            "unsupported payload value type: ${value.javaClass.name}"
-        )
-    }
-
-    private fun objectToMap(element: JsonElement): HashMap<String, Any?> {
-        val obj = element as? JsonObject
-            ?: throw PayloadCodecException("payload entry is not an object")
-        val out = HashMap<String, Any?>()
-        for ((key, entry) in obj) {
-            out[key] = valueOf(entry)
-        }
-        // Transaction entries (top-level AND nested inside wallets) carry
-        // `date` as milliseconds; the restore readers expect the Firestore
-        // date object there. Wallet entries carry no `date` key, so the key
-        // test alone is sufficient.
-        (out["date"] as? Number)?.let { millis -> out["date"] = dateFromMillis(millis) }
-        return out
-    }
-
-    private fun valueOf(element: JsonElement): Any? = when {
-        element is JsonNull -> null
-        element is JsonObject -> objectToMap(element)
-        element is JsonArray -> {
-            val list = java.util.ArrayList<Any?>()
-            element.forEach { list.add(valueOf(it)) }
-            list
-        }
-
-        element is JsonPrimitive -> when {
-            element.isString -> element.content
-            element.booleanOrNull != null -> element.booleanOrNull!!
-            element.content.toIntOrNull() != null -> element.content.toInt()
-            element.content.toLongOrNull() != null -> element.content.toLong()
-            element.content.toDoubleOrNull() != null -> element.content.toDouble()
-            else -> throw PayloadCodecException(
-                "unsupported JSON primitive: ${element.content}"
-            )
-        }
-
-        // JsonLiteral subclasses that are not JsonPrimitive (the sealed
-        // JsonElement hierarchy leaves no other branch, but the check must
-        // be total).
-        else -> throw PayloadCodecException("unsupported JSON element: $element")
     }
 
     // ------------------------------------------------------------------
@@ -539,17 +414,5 @@ object CoreCipher {
         }
 
         else -> null
-    }
-
-    /** The Firestore date object for milliseconds since the epoch. */
-    private fun dateFromMillis(millis: Number): Timestamp {
-        val ms = millis.toLong()
-        var seconds = ms / 1000
-        var nanos = ((ms % 1000) * 1_000_000).toInt()
-        if (nanos < 0) {
-            nanos += 1_000_000_000
-            seconds -= 1
-        }
-        return Timestamp(seconds, nanos)
     }
 }
