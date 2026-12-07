@@ -1,9 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
-import java.time.format.ResolverStyle
 
 /**
  * The core's category vocabulary for non-financial assets (the C++ core
@@ -51,16 +49,9 @@ data class NonFinancialAssetLine(
         const val KIND = "A"
         private const val MAX_ID_LENGTH = 64
         private const val MAX_LABEL_LENGTH = 512
-        // STRICT + uuuu: the core validates the date as a real calendar
-        // day (SMART would CLAMP 2026-02-30 to 02-28, the core rejects
-        // it - the app's parse must be at least as strict).
-        private val UPDATED_FORMATTER: DateTimeFormatter =
-            DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss")
-                .withResolverStyle(ResolverStyle.STRICT)
-
         /** The core's wall-clock form `YYYY-MM-DDTHH:MM:SS`. */
         fun formatUpdated(value: LocalDateTime): String =
-            UPDATED_FORMATTER.format(value)
+            CORE_WALL_CLOCK.format(value)
 
         /**
          * Builds the line (there is no set/list distinction for assets -
@@ -105,7 +96,7 @@ data class NonFinancialAssetLine(
             // back as NaN or null, so both arms of the guard matter.
             if (!value.isFinite() || value < 0.0) return null
             val updated = try {
-                LocalDateTime.parse(f[5], UPDATED_FORMATTER)
+                LocalDateTime.parse(f[5], CORE_WALL_CLOCK)
             } catch (e: DateTimeParseException) {
                 return null
             }

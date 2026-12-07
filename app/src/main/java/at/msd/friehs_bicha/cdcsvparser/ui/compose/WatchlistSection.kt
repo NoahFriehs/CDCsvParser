@@ -161,7 +161,7 @@ private fun WatchRow(
                 Text(item.symbol, style = MaterialTheme.typography.bodyLarge)
                 Text(
                     text = change?.let {
-                        stringResource(R.string.watchlist_since, percent(it), item.added.format(dateFormat))
+                        stringResource(R.string.watchlist_since, StringHelper.formatTrendPercent(it), item.added.format(dateFormat))
                     } ?: stringResource(R.string.watchlist_no_price),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -286,7 +286,7 @@ private fun BacktestDialog(
                                 R.string.backtest_value,
                                 StringHelper.formatAmountToString(result.valueEur),
                                 StringHelper.formatAmountToString(result.profitEur, 2, "€", true),
-                                percent(result.change),
+                                StringHelper.formatTrendPercent(result.change),
                             ),
                             style = MaterialTheme.typography.titleMedium,
                         )
@@ -306,7 +306,7 @@ private fun BacktestDialog(
                 val twr = portfolio?.twrAbsolute
                 Text(
                     text = if (twr != null) {
-                        stringResource(R.string.backtest_portfolio, percent(twr))
+                        stringResource(R.string.backtest_portfolio, StringHelper.formatTrendPercent(twr))
                     } else {
                         stringResource(R.string.backtest_portfolio_none)
                     },
@@ -339,5 +339,3 @@ private fun BacktestDialog(
     }
 }
 
-/** Fraction -> "+21.00 %" (the house's trend format). */
-private fun percent(v: Double): String = StringHelper.formatAmountToString(v * 100.0, 2, "%", true)

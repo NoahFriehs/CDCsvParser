@@ -42,6 +42,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.ui.display.monthTitle
 import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.app.SpendingLines
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
@@ -53,7 +54,6 @@ import kotlinx.coroutines.withContext
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import java.util.Locale
 import java.util.UUID
 
 /** Everything one month of the screen shows, read from the core in one go. */
@@ -176,7 +176,7 @@ private fun MonthSelector(
     onNewer: () -> Unit,
 ) {
     val label = remember(month) {
-        month.format(DateTimeFormatter.ofPattern("LLLL yyyy", Locale.getDefault()))
+        monthTitle(month)
     }
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onOlder, enabled = canGoOlder) {

@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.transactions
 
-import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
 import com.google.firebase.Timestamp
 import java.io.Serializable
 import java.math.BigDecimal

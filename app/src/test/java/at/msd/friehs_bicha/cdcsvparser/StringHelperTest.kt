@@ -83,4 +83,12 @@ class StringHelperTest {
     fun finerQuantitiesStillDropTrailingZeros() {
         assertEquals("05BTC", h.formatAmountToString(0.5, 6, "BTC", respectPrivacy = false).replace(Regex("[.,\u00A0\u202F ]"), ""))
     }
+
+    @Test
+    fun trendPercentIsTheFractionTimesHundredWithASignOnGains() {
+        val bare = { v: Double -> h.formatTrendPercent(v).replace(Regex("[.,\u00A0\u202F ]"), "") }
+        assertEquals("+2100%", bare(0.21))
+        assertEquals("-550%", bare(-0.055))
+        assertEquals("000%", bare(0.0))
+    }
 }

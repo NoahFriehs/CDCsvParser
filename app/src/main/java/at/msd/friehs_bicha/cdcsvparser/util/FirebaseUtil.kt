@@ -4,11 +4,6 @@ import at.msd.friehs_bicha.cdcsvparser.App
 
 import android.content.Context
 import android.widget.Toast
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
-import at.msd.friehs_bicha.cdcsvparser.app.AppSettings
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.transactions.CCDBTransaction
@@ -17,7 +12,6 @@ import at.msd.friehs_bicha.cdcsvparser.wallet.CCDBWallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.DBWallet
 import com.google.android.gms.tasks.Task
 import com.google.firebase.Timestamp
-import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.Blob
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.firestore

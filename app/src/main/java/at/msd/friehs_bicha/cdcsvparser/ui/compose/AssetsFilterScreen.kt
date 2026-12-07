@@ -194,7 +194,7 @@ private fun WalletHeader(wallet: WalletRow, assets: WalletAssets) {
 @Composable
 private fun ReturnsLine(metrics: ReturnsMetrics, firstDay: LocalDate) {
     fun percent(v: Double?): String =
-        v?.let { StringHelper.formatAmountToString(it * 100.0, 2, "%", true) } ?: "–"
+        v?.let(StringHelper::formatTrendPercent) ?: "–"
     Column(modifier = Modifier.padding(top = 4.dp)) {
         Text(
             text = stringResource(R.string.wallet_returns_line, percent(metrics.twrAbsolute), percent(metrics.mwrAbsolute)),

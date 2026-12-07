@@ -58,6 +58,9 @@ object StringHelper {
         return result
     }
 
+    /** Fraction -> "+21.00 %" (the house's trend format: two decimals, a plus on gains). */
+    fun formatTrendPercent(fraction: Double): String = formatAmountToString(fraction * 100.0, 2, "%", true)
+
     /**
      * Formats an amount to a String: grouped digits, fixed decimals for
      * money (up to two), trailing zeros dropped for finer quantities.

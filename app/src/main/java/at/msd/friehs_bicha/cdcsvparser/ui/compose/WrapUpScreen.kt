@@ -37,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.ui.display.monthTitle
 import at.msd.friehs_bicha.cdcsvparser.app.LlmClient
 import at.msd.friehs_bicha.cdcsvparser.app.LlmSummary
 import at.msd.friehs_bicha.cdcsvparser.app.WrapUpLines
@@ -53,7 +54,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** How many months back the wrap-up reaches. */
@@ -107,7 +107,7 @@ fun WrapUpScreen() {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        val label = remember(month) { month.format(DateTimeFormatter.ofPattern("LLLL yyyy", Locale.getDefault())) }
+        val label = remember(month) { monthTitle(month) }
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { back++ }, enabled = back < WRAP_UP_MONTHS) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.spending_older_month))
@@ -133,7 +133,7 @@ fun WrapUpScreen() {
             )
             if (w.previousSpentEur > 0.0) {
                 Text(
-                    stringResource(R.string.wrapup_vs_previous, percent(w.spentEur / w.previousSpentEur - 1.0)),
+                    stringResource(R.string.wrapup_vs_previous, StringHelper.formatTrendPercent(w.spentEur / w.previousSpentEur - 1.0)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -166,7 +166,7 @@ fun WrapUpScreen() {
         if (allMovers.first.isNotEmpty()) {
             WrapCard(stringResource(R.string.wrapup_movers)) {
                 val fundNames = remember(movers) { Securities.fundNames(Core.walletsFeed.value.orEmpty()) }
-                movers.forEach { m -> ValueRow(Securities.label(m.currency, fundNames), percent(m.change), warn = m.change < 0.0) }
+                movers.forEach { m -> ValueRow(Securities.label(m.currency, fundNames), StringHelper.formatTrendPercent(m.change), warn = m.change < 0.0) }
                 if (movers.isEmpty()) {
                     Text(
                         stringResource(R.string.wrapup_movers_none_above),
@@ -293,5 +293,3 @@ private fun ValueRow(label: String, value: String, warn: Boolean = false) {
     }
 }
 
-/** Fraction -> "+21.00 %" (the house's trend format). */
-private fun percent(v: Double): String = StringHelper.formatAmountToString(v * 100.0, 2, "%", true)

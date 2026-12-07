@@ -52,9 +52,6 @@ data class ManualTxLine(
         private const val MAX_ID_LENGTH = 64
         private const val MAX_TEXT_LENGTH = 512
         private const val MAX_SYMBOL_LENGTH = 16
-        // STRICT + uuuu: the core rejects 2026-02-30T..., the app must too.
-        private val TIME_FORMATTER: DateTimeFormatter =
-            DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss").withResolverStyle(ResolverStyle.STRICT)
         /** The dialog's input form ("2026-11-30 14:05"). */
         val INPUT_FORMATTER: DateTimeFormatter =
             DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm").withResolverStyle(ResolverStyle.STRICT)
@@ -150,7 +147,7 @@ data class ManualTxLine(
         fun buildLine(t: ManualTxLine): String = buildString {
             append(KIND).append(';')
             append(t.id).append(';')
-            append(TIME_FORMATTER.format(t.time)).append(';')
+            append(CORE_WALL_CLOCK.format(t.time)).append(';')
             append(t.type.token).append(';')
             append(LiabilityLine.escapeField(t.symbol)).append(';')
             append(LiabilityLine.formatDecimal(t.amount)).append(';')
@@ -165,7 +162,7 @@ data class ManualTxLine(
             val id = f[1]
             if (id.isEmpty() || id.length > MAX_ID_LENGTH || id.any { !it.isLetterOrDigit() && it != '-' }) return null
             val time = try {
-                LocalDateTime.parse(f[2], TIME_FORMATTER)
+                LocalDateTime.parse(f[2], CORE_WALL_CLOCK)
             } catch (e: DateTimeParseException) {
                 return null
             }

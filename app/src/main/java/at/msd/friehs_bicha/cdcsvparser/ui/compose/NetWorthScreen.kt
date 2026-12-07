@@ -32,8 +32,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.ui.display.goalMetricLabelRes
 import at.msd.friehs_bicha.cdcsvparser.app.FireOverview
-import at.msd.friehs_bicha.cdcsvparser.app.GoalMetric
 import at.msd.friehs_bicha.cdcsvparser.app.GoalProgressRow
 import at.msd.friehs_bicha.cdcsvparser.app.NetWorthSnapshot
 import at.msd.friehs_bicha.cdcsvparser.app.networth.NetWorthSankey
@@ -278,19 +278,14 @@ internal fun ReturnsBlock(
     )
     val annSuffix = stringResource(R.string.networth_returns_annualized)
 
-    // Fraction -> "21.00 %" (the house's amount format with the percent
-    // symbol; the plus on gains is the display house rule for trends).
-    fun percent(v: Double): String =
-        StringHelper.formatAmountToString(v * 100.0, 2, "%", true)
-
     // One metric line: the absolute figure + the annualized one when the
     // core numbered it (the "-" marker / INSUFFICIENT both parse to a
     // null annualized); a null ABSOLUTE = the metric is marked and the
     // hint below takes over.
     fun metricText(absolute: Double?, annualized: Double?): String? {
         val abs = absolute ?: return null
-        if (annualized == null) return percent(abs)
-        return percent(abs) + " (" + percent(annualized) + " " + annSuffix + ")"
+        if (annualized == null) return StringHelper.formatTrendPercent(abs)
+        return StringHelper.formatTrendPercent(abs) + " (" + StringHelper.formatTrendPercent(annualized) + " " + annSuffix + ")"
     }
 
     val estimatedNote = stringResource(R.string.networth_returns_estimated_before)
@@ -487,16 +482,6 @@ private fun GoalRowEntry(row: GoalProgressRow) {
         }
     }
 }
-
-/**
- * The (en+de) string resource of a metric token - the display channel of
- * the core-vocabulary owner (same mapping as the settings section).
- */
-private fun goalMetricLabelRes(metric: GoalMetric): Int =
-    when (metric) {
-        GoalMetric.NetWorth -> R.string.goal_metric_net_worth
-        GoalMetric.Assets -> R.string.goal_metric_assets
-    }
 
 /**
  * One breakdown line: the label on the left, the amount on the right.
