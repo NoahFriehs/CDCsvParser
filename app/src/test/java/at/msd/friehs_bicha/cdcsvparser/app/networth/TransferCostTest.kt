@@ -51,10 +51,26 @@ class TransferCostTest {
 
     @Test
     fun anUnvaluedLegWithoutHistoryIsPending() {
-        val cost = TransferCost.price(listOf(leg("ETH", d1, 1.0, 20.0)), mapOf("ETH" to listOf(d1.toEpochDay() to 0.0)))
-            .getValue("ETH")
+        val cost = TransferCost.price(
+            listOf(leg("ETH", d1, 1.0, 20.0)),
+            mapOf("ETH" to listOf(d1.toEpochDay() to 0.0)),
+            historyLoading = true,
+        ).getValue("ETH")
         assertTrue(cost.pending)
         assertFalse(cost.known)
+    }
+
+    @Test
+    fun aFinishedPassWithoutHistoryFallsBackToTodaysPriceThenLeavesItOut() {
+        val legs = listOf(leg("XYZ", d1, 2.0), leg("NOPE", d1, 1.0))
+        val costs = TransferCost.price(legs, emptyMap(), historyLoading = false, todayPrices = mapOf("XYZ" to 3.0))
+        assertEquals(6.0, costs.getValue("XYZ").eur, 1e-9)
+        assertEquals(1, costs.getValue("XYZ").estimated)
+        assertTrue(costs.getValue("NOPE").known)
+        assertEquals(1, costs.getValue("NOPE").unpriced)
+        assertEquals("transfer cost: pending [], estimated [XYZ], unpriced [NOPE]", TransferCost.describe(costs))
+        // While the pass runs a missing history is only pending.
+        assertTrue(TransferCost.price(legs, emptyMap(), historyLoading = true).getValue("XYZ").pending)
     }
 
     @Test

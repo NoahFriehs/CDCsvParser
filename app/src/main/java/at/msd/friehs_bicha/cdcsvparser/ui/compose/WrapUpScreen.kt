@@ -37,24 +37,24 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
-import at.msd.friehs_bicha.cdcsvparser.ui.display.monthTitle
 import at.msd.friehs_bicha.cdcsvparser.app.LlmClient
 import at.msd.friehs_bicha.cdcsvparser.app.LlmSummary
 import at.msd.friehs_bicha.cdcsvparser.app.WrapUpLines
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
-import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
+import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
+import at.msd.friehs_bicha.cdcsvparser.ui.display.monthTitle
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.YearMonth
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** How many months back the wrap-up reaches. */
 private const val WRAP_UP_MONTHS = 24L
@@ -206,6 +206,7 @@ fun WrapUpScreen() {
         }
         val endpoint = remember { LlmClient.configured(context) }
         if (endpoint != null) {
+            val fundNames = Securities.fundNames(Core.walletsFeed.value.orEmpty())
             val facts = LlmSummary.Facts(
                 month = label,
                 spentEur = w.spentEur,
@@ -217,7 +218,7 @@ fun WrapUpScreen() {
                 investedEur = w.investedEur,
                 rewards = w.rewards,
                 rewardsEur = w.rewardsEur,
-                movers = movers.map { it.currency to it.change },
+                movers = movers.map { moverLabel(it.currency, fundNames) to it.change },
             )
             SummaryCard(month, endpoint, facts)
         }
@@ -293,3 +294,7 @@ private fun ValueRow(label: String, value: String, warn: Boolean = false) {
     }
 }
 
+
+/** What a mover is, for the summary: a fund by its name, a coin as crypto. */
+private fun moverLabel(currency: String, fundNames: Map<String, String>): String =
+    if (Securities.isIsin(currency)) "${fundNames[currency] ?: currency} (ETF or stock)" else "$currency (crypto)"

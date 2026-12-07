@@ -26,13 +26,14 @@ fun withTransferCost(data: ParseData, cost: TransferCost.Cost): ParseData {
             profitLoss = if (data.assetsEur == null) data.profitLoss else UNKNOWN_VALUE,
         )
     }
-    if (cost.eur == 0.0 && cost.estimated == 0) return data
+    if (cost.eur == 0.0 && cost.estimated == 0 && cost.unpriced == 0) return data
     val invested = spent + cost.eur
-    val prefix = if (cost.estimated > 0) APPROX_PREFIX else ""
+    val prefix = if (cost.estimated > 0 || cost.unpriced > 0) APPROX_PREFIX else ""
     return data.copy(
         moneySpent = prefix + StringHelper.formatAmountToString(invested),
         blendedMoneySpent = data.cardMoneySpentEur?.let { prefix + StringHelper.formatAmountToString(invested + it) },
         profitLoss = data.assetsEur?.let { prefix + StringHelper.formatAmountToString(it - invested) } ?: data.profitLoss,
         transferEstimated = cost.estimated,
+        transferUnpriced = cost.unpriced,
     )
 }

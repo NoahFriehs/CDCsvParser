@@ -118,6 +118,8 @@ data class ParseData(
     val cardMoneySpentEur: Double? = null,
     /** Coin movements valued at the oldest known price (before the price history): invested and P/L are approximate. */
     val transferEstimated: Int = 0,
+    /** Coin movements without any price, left out of invested and P/L (which are approximate then). */
+    val transferUnpriced: Int = 0,
 ) {
     companion object {
         /**

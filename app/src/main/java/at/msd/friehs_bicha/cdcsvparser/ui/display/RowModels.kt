@@ -113,7 +113,9 @@ private fun transactionRow(transaction: Transaction, dateFormat: DateFormat, mon
             },
         ),
         icon = transactionIcon(transaction.transactionType?.name),
-        kindLabel = transactionKindLabel(transaction.transactionType),
+        kindLabel = transactionLabel(
+            transaction.transactionType, transaction.currencyType, tokenAmount, transaction.description,
+        ),
     )
 }
 
@@ -227,7 +229,7 @@ fun walletRow(wallet: Wallet, transfer: TransferCost.Cost? = null): WalletRow {
         pnlEur = if (holding && !wallet.isOutsideWallet && !unpriced && !costUnknown) assetValue - cost else null,
         unpriced = unpriced,
         costUnknown = costUnknown,
-        costEstimated = (moved?.estimated ?: 0) > 0,
+        costEstimated = moved != null && (moved.estimated > 0 || moved.unpriced > 0),
     )
 }
 

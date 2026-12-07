@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser
 
 import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
+import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionType
@@ -17,6 +18,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.partSummaries
 import at.msd.friehs_bicha.cdcsvparser.ui.display.shownTransactionHash
 import at.msd.friehs_bicha.cdcsvparser.ui.display.sortWalletRows
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionIcon
+import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionLabel
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionRows
 import at.msd.friehs_bicha.cdcsvparser.ui.display.walletRow
@@ -98,6 +100,17 @@ class RowModelsTest {
         assertEquals("0.00 €", dust.nativeAmount)
         // No token amount: the EUR value keeps its own sign.
         assertEquals(-5.0, transactionRow(tx("Fee", 0.0, "EUR", native = -5.0)).nativeSigned, 1e-9)
+    }
+
+    @Test
+    fun securityAndSaleRowsGetTheirOwnLabel() {
+        val type = TransactionType.crypto_purchase
+        assertEquals(R.string.tx_kind_savings_plan, transactionLabel(type, "IE00B4L5Y983", 0.5, "Savings plan execution IE00B4L5Y983 X, quantity: 0.5"))
+        assertEquals(R.string.tx_kind_savings_plan, transactionLabel(type, "IE00B4L5Y983", 0.5, "Sparplanausführung IE00B4L5Y983 X, Menge: 0.5"))
+        assertEquals(R.string.tx_kind_security_buy, transactionLabel(type, "IE00B4L5Y983", 1.0, "Buy trade IE00B4L5Y983 X, quantity: 1"))
+        assertEquals(R.string.tx_kind_security_sell, transactionLabel(type, "IE00B4L5Y983", -1.0, "Sell trade"))
+        assertEquals(R.string.tx_kind_crypto_sale, transactionLabel(type, "BTC", -0.1, ""))
+        assertEquals(R.string.tx_kind_crypto_purchase, transactionLabel(type, "BTC", 0.1, ""))
     }
 
     @Test

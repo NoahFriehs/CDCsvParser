@@ -738,4 +738,12 @@
     <string name="tx_hash_copy">Hash kopieren</string>
     <string name="tx_hash_copied">Hash kopiert</string>
     <string name="search_clear">Suche leeren</string>
+    <plurals name="transfer_cost_unpriced">
+        <item quantity="one">Eine Coin-Bewegung hat gar keinen Kurs und bleibt außen vor: Investiert und Gewinn sind ungefähr.</item>
+        <item quantity="other">%d Coin-Bewegungen haben gar keinen Kurs und bleiben außen vor: Investiert und Gewinn sind ungefähr.</item>
+    </plurals>
+    <string name="tx_kind_crypto_sale">Krypto-Verkauf</string>
+    <string name="tx_kind_security_buy">Kauf</string>
+    <string name="tx_kind_security_sell">Verkauf</string>
+    <string name="tx_kind_savings_plan">Sparplan</string>
 </resources>

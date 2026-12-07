@@ -35,6 +35,26 @@ fun transactionKindLabel(type: TransactionType?): Int? = when (type) {
     TransactionType.STRING, null -> null
 }
 
+/**
+ * The label for one row: the core books every buy as a crypto purchase
+ * and a sale as a negative one, so a security (ISIN) row and a sale need
+ * their own words.
+ */
+fun transactionLabel(type: TransactionType?, currency: String, amount: Double, description: String): Int? {
+    if (type != TransactionType.crypto_purchase) return transactionKindLabel(type)
+    if (Securities.isIsin(currency)) {
+        return when {
+            amount < 0 -> R.string.tx_kind_security_sell
+            SAVINGS_PLAN.any { description.startsWith(it) } -> R.string.tx_kind_savings_plan
+            else -> R.string.tx_kind_security_buy
+        }
+    }
+    return if (amount < 0) R.string.tx_kind_crypto_sale else R.string.tx_kind_crypto_purchase
+}
+
+/** How the broker exports name a savings-plan execution (en / de). */
+private val SAVINGS_PLAN = listOf("Savings plan", "Sparplan")
+
 /** Fallback for a kind without a label: "crypto_earn_thing" -> "Crypto earn thing". */
 fun titleCaseKind(raw: String): String =
     raw.replace('_', ' ').trim().replaceFirstChar { it.uppercaseChar() }

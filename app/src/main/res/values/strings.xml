@@ -745,4 +745,12 @@
     <string name="tx_hash_copy">Copy hash</string>
     <string name="tx_hash_copied">Hash copied</string>
     <string name="search_clear">Clear search</string>
+    <plurals name="transfer_cost_unpriced">
+        <item quantity="one">A coin movement has no price at all and is left out: invested and profit are approximate.</item>
+        <item quantity="other">%d coin movements have no price at all and are left out: invested and profit are approximate.</item>
+    </plurals>
+    <string name="tx_kind_crypto_sale">Crypto sale</string>
+    <string name="tx_kind_security_buy">Buy</string>
+    <string name="tx_kind_security_sell">Sell</string>
+    <string name="tx_kind_savings_plan">Savings plan</string>
 </resources>

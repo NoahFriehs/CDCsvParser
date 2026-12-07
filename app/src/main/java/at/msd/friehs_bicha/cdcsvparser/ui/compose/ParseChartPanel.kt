@@ -149,9 +149,9 @@ internal fun ChartPanel(
     // frames no longer anchor to it; see the note's "data until").
     val lastTxDate = walletData.values.flatten().maxOfOrNull { it.date }
     // Coins moved without a cost count at their day's close, as on the P/L card.
-    val transferFlow = remember(uncostedSeries, history, aggregateWallets.keys) {
+    val transferFlow = remember(uncostedSeries, history, aggregateWallets.keys, currentPrices) {
         val legs = TransferCost.parse(uncostedSeries).filter { it.currency in aggregateWallets.keys }
-        TransferCost.dailyFlows(legs, history.mapValues { it.value.points }).map { DailyPoint(it.first, it.second) }
+        TransferCost.dailyFlows(legs, history.mapValues { it.value.points }, currentPrices).map { DailyPoint(it.first, it.second) }
     }
     val historical = remember(aggregateWallets, priceSeriesMap, aggregateSpent, transferFlow, timeFrame, currentPrices) {
         historicalStockSeries(

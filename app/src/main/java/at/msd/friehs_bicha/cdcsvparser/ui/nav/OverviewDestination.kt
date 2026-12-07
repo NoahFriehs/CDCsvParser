@@ -265,12 +265,22 @@ class OverviewViewModel : ViewModel() {
     }
 
     /** Prices the model's zero-cost movements with [history] (a newer pass re-prices them). */
-    fun priceTransfers(history: Map<String, PriceHistoryProvider.DailyPrices>) {
-        transferCost = TransferCost.total(
-            TransferCost.price(uncostedLegs, history.mapValues { it.value.points }).values,
+    fun priceTransfers(history: Map<String, PriceHistoryProvider.DailyPrices>, historyLoading: Boolean) {
+        val costs = TransferCost.price(
+            legs = uncostedLegs,
+            history = history.mapValues { it.value.points },
+            historyLoading = historyLoading,
+            todayPrices = HeldPrices.fromCache(uncostedLegs.map { it.currency }.distinct()),
         )
+        TransferCost.describe(costs)?.takeIf { it != lastTransferNote }?.let {
+            lastTransferNote = it
+            FileLog.i(TAG, it)
+        }
+        transferCost = TransferCost.total(costs.values)
         showCards()
     }
+
+    private var lastTransferNote: String? = null
 
     private fun showCards() {
         val cards = posted?.let { withTransferCost(it, transferCost) } ?: return
@@ -335,7 +345,8 @@ fun OverviewDestination(
     LaunchedEffect(hero.chartSeries, history, hero.basis, hero.sheetLines) {
         hero.rebuildSummary(history)
     }
-    LaunchedEffect(viewModel.walletSeries, history) { viewModel.priceTransfers(history) }
+    val historyLoading = PriceHistoryPass.running.value
+    LaunchedEffect(viewModel.walletSeries, history, historyLoading) { viewModel.priceTransfers(history, historyLoading) }
     val newestHistoryFile by ImportDispatch.newestHistoryFile.collectAsState()
     val fxUnconverted by CoreFx.unconverted.collectAsState()
 

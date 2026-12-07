@@ -41,7 +41,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletSortKey
 import at.msd.friehs_bicha.cdcsvparser.ui.display.formatTransactionDate
 import at.msd.friehs_bicha.cdcsvparser.ui.display.shownTransactionHash
 import at.msd.friehs_bicha.cdcsvparser.ui.display.titleCaseKind
-import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionKindLabel
+import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionLabel
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.walletDailyValues
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionDetailState
@@ -177,7 +177,11 @@ fun TransactionDetailDestination(transactionId: Int, onGone: () -> Unit) {
     val tx = found.transaction
     // A known CDC kind gets its label; card rows carry their own type text.
     val rawType = tx.getTxTypeString()?.toString().orEmpty()
-    val kindLabel = if (rawType == tx.transactionType?.name) transactionKindLabel(tx.transactionType) else null
+    val kindLabel = if (rawType == tx.transactionType?.name) {
+        transactionLabel(tx.transactionType, tx.currencyType, tx.amount.toDouble(), tx.description)
+    } else {
+        null
+    }
     TransactionDetailScreen(
         type = kindLabel?.let { stringResource(it) } ?: titleCaseKind(rawType),
         date = tx.date?.let { formatTransactionDate(it) }.orEmpty(),

@@ -52,6 +52,9 @@ object PriceHistoryPass {
     /** (done, total) of the current pass; null = no pass started yet. */
     val progress: MutableState<Pair<Int, Int>?> = mutableStateOf(null)
 
+    /** True while a pass fetches: a symbol missing now may still arrive. */
+    val running: MutableState<Boolean> = mutableStateOf(false)
+
     private var job: Job? = null
     private var passSymbols: List<String> = emptyList()
     private var passIntradaySymbols: List<String>? = null
@@ -167,6 +170,7 @@ object PriceHistoryPass {
         publishFaceSeries(symbols - fetchSymbols - securities.toSet(), days)
         publishSecurities(securities)
         if (fetchSymbols.isEmpty()) {
+            running.value = false
             // A fiat-only request never touches the chain.
             passCompletedDay = PriceHistoryProvider.todayUtcDay()
             passCompletedAtMs = System.currentTimeMillis()
@@ -175,10 +179,12 @@ object PriceHistoryPass {
         }
         val prices = AssetValue.getInstance().priceProvider as? CryptoPricesCryptoCompare
         if (prices == null) {
+            running.value = false
             FileLog.w(TAG, "Live price provider is not CryptoPricesCryptoCompare; no history pass.")
             return
         }
         progress.value = 0 to symbols.size
+        running.value = true
         job = scope.launch {
             try {
                 PriceHistoryProvider(prices).ensureAll(
@@ -195,10 +201,17 @@ object PriceHistoryPass {
                 // Superseded by a newer request: the replacement owns the
                 // counters now.
                 return@launch
+            } catch (e: Exception) {
+                // A failed pass publishes nothing more: say so, or the
+                // waiting screens would wait for good.
+                FileLog.e(TAG, "History pass failed: $e")
+                running.value = false
+                return@launch
             }
             passCompletedDay = PriceHistoryProvider.todayUtcDay()
             passCompletedAtMs = System.currentTimeMillis()
             progress.value = symbols.size to symbols.size
+            running.value = false
             FileLog.i(
                 TAG,
                 "History pass complete: ${history.value.size}/${symbols.size} symbols priced " +

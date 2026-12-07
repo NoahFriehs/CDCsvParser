@@ -40,7 +40,7 @@ class LlmSummaryTest {
             Top categories: Groceries 396.67 EUR, Dining 66.99 EUR
             Budgets: Groceries 396.67 EUR of 400.00 EUR
             Portfolio profit in the month: -669.24 EUR
-            Money put into crypto: 180.00 EUR
+            Money invested (crypto, ETFs and stocks): 180.00 EUR
             Rewards: 0 worth 0.00 EUR
             Biggest price moves: BTC -21.17 %
             """.trimIndent(),

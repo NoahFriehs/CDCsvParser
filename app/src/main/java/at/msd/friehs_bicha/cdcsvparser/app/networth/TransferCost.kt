@@ -13,6 +13,8 @@ import java.time.LocalDate
  * A movement before the coin's first close (the price history reaches back
  * about a year without an API key) is valued at that oldest close and
  * counted as estimated: the figure is shown as approximate, never as 0.
+ * A coin the finished history pass has no closes for at all is valued at
+ * today's price (estimated) or, without any price, left out (unpriced).
  */
 object TransferCost {
 
@@ -24,7 +26,7 @@ object TransferCost {
      * history for an unvalued qty is not loaded (yet), so the cost is
      * unknown for now.
      */
-    data class Cost(val eur: Double, val estimated: Int = 0, val pending: Boolean = false) {
+    data class Cost(val eur: Double, val estimated: Int = 0, val pending: Boolean = false, val unpriced: Int = 0) {
         val known: Boolean get() = !pending
     }
 
@@ -39,26 +41,41 @@ object TransferCost {
 
     /**
      * Per currency with movements: the EUR cost of the moved coins (in > 0,
-     * out < 0). [history] = currency -> ascending (epochDay, close).
+     * out < 0). [history] = currency -> ascending (epochDay, close);
+     * [historyLoading] = the pass may still publish a missing currency;
+     * [todayPrices] = the cached current prices, the last resort.
      */
-    fun price(legs: List<Leg>, history: Map<String, List<Pair<Long, Double>>>): Map<String, Cost> =
+    fun price(
+        legs: List<Leg>,
+        history: Map<String, List<Pair<Long, Double>>>,
+        historyLoading: Boolean = false,
+        todayPrices: Map<String, Double> = emptyMap(),
+    ): Map<String, Cost> =
         legs.groupBy { it.currency }.mapValues { (currency, own) ->
             val closes = history[currency]?.filter { it.second > 0.0 }.orEmpty()
+            val today = todayPrices[currency]?.takeIf { it > 0.0 }
             var eur = 0.0
             var estimated = 0
+            var unpriced = 0
             var pending = false
             for (leg in own) {
                 eur += leg.eur
                 if (leg.unvaluedQty == 0.0) continue
-                when (val close = valueOf(closes, leg.day)) {
-                    null -> pending = true
-                    else -> {
+                val close = valueOf(closes, leg.day)
+                when {
+                    close != null -> {
                         eur += leg.unvaluedQty * close.first
                         if (close.second) estimated++
                     }
+                    historyLoading -> pending = true
+                    today != null -> {
+                        eur += leg.unvaluedQty * today
+                        estimated++
+                    }
+                    else -> unpriced++
                 }
             }
-            Cost(eur, estimated, pending)
+            Cost(eur, estimated, pending, unpriced)
         }
 
     /**
@@ -66,11 +83,15 @@ object TransferCost {
      * so its P/L line ends where the P/L card does). A leg whose currency has
      * no history yet carries only its export value.
      */
-    fun dailyFlows(legs: List<Leg>, history: Map<String, List<Pair<Long, Double>>>): List<Pair<LocalDate, Double>> =
+    fun dailyFlows(
+        legs: List<Leg>,
+        history: Map<String, List<Pair<Long, Double>>>,
+        todayPrices: Map<String, Double> = emptyMap(),
+    ): List<Pair<LocalDate, Double>> =
         legs.map { leg ->
             val closes = history[leg.currency]?.filter { it.second > 0.0 }.orEmpty()
-            val priced = if (leg.unvaluedQty == 0.0) 0.0 else (valueOf(closes, leg.day)?.first ?: 0.0) * leg.unvaluedQty
-            leg.day to leg.eur + priced
+            val unit = valueOf(closes, leg.day)?.first ?: todayPrices[leg.currency]?.takeIf { it > 0.0 } ?: 0.0
+            leg.day to leg.eur + leg.unvaluedQty * unit
         }
 
     /** The sum over [costs]: estimated when one part is, unknown when one part is. */
@@ -79,7 +100,17 @@ object TransferCost {
             eur = costs.sumOf { it.eur },
             estimated = costs.sumOf { it.estimated },
             pending = costs.any { it.pending },
+            unpriced = costs.sumOf { it.unpriced },
         )
+
+    /** A log line naming the currencies whose cost is not exact; null when all are. */
+    fun describe(costs: Map<String, Cost>): String? {
+        val pending = costs.filterValues { it.pending }.keys.sorted()
+        val estimated = costs.filterValues { it.estimated > 0 }.keys.sorted()
+        val unpriced = costs.filterValues { it.unpriced > 0 }.keys.sorted()
+        if (pending.isEmpty() && estimated.isEmpty() && unpriced.isEmpty()) return null
+        return "transfer cost: pending $pending, estimated $estimated, unpriced $unpriced"
+    }
 
     /** The close at or before [day], else the oldest one (estimated = true); null without any. */
     private fun valueOf(closes: List<Pair<Long, Double>>, day: LocalDate): Pair<Double, Boolean>? {

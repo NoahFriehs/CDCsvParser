@@ -368,6 +368,15 @@ fun ParseScreen(
                 )
             }
 
+            data?.transferUnpriced?.takeIf { it > 0 }?.let { count ->
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = pluralStringResource(R.plurals.transfer_cost_unpriced, count, count),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
             if (fxUnconverted.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
                 Text(

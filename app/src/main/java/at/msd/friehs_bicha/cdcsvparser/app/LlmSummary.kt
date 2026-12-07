@@ -66,7 +66,7 @@ object LlmSummary {
         val investedEur: Double,
         val rewards: Int,
         val rewardsEur: Double,
-        /** Currency -> price change as a fraction. */
+        /** Asset label (what it is, e.g. "BTC (crypto)", "<fund> (ETF or stock)") -> price change as a fraction. */
         val movers: List<Pair<String, Double>>,
     )
 
@@ -88,7 +88,8 @@ object LlmSummary {
             appendLine("Budgets: " + f.budgets.joinToString { "${it.first} ${eur(it.second)} of ${eur(it.third)}" })
         }
         f.pnlEur?.let { appendLine("Portfolio profit in the month: ${eur(it)}") }
-        appendLine("Money put into crypto: ${eur(f.investedEur)}")
+        // The portfolio mixes coins and funds: never call it all "crypto".
+        appendLine("Money invested (crypto, ETFs and stocks): ${eur(f.investedEur)}")
         appendLine("Rewards: ${f.rewards} worth ${eur(f.rewardsEur)}")
         if (f.movers.isNotEmpty()) {
             appendLine("Biggest price moves: " + f.movers.joinToString { "${it.first} ${pct(it.second)}" })
