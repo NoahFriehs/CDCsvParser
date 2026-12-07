@@ -30,18 +30,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.text.LinkAnnotation
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
@@ -49,6 +49,8 @@ import at.msd.friehs_bicha.cdcsvparser.core.ParseData
 import at.msd.friehs_bicha.cdcsvparser.core.WalletAssets
 import at.msd.friehs_bicha.cdcsvparser.price.IntradayHistory
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.ScrollToTopOnReselect
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.TopTab
 
 
 /**
@@ -122,6 +124,8 @@ fun ParseScreen(
     // Single header bar: the tab shell's top app bar carries the title and
     // the actions; a header row here would double it and leave a dead band
     // between the bar and the cards.
+    val scrollState = rememberScrollState()
+    ScrollToTopOnReselect(TopTab.OVERVIEW, scrollState)
     Scaffold { padding ->
         // 001: the content is only guaranteed to fit in portrait phone
         // height - in landscape / split / small windows it must scroll
@@ -129,7 +133,7 @@ fun ParseScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(padding)
                 .padding(horizontal = 16.dp),
         ) {

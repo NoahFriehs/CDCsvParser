@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,6 +59,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun HistoryDialogContent(
     initialFiles: List<java.io.File>,
+    /** Applies to the list (a full screen gives it the remaining height). */
+    modifier: Modifier = Modifier,
     /** The "older than 30 days" set, computed by the dialog at creation. */
     purgeCandidates: List<java.io.File>,
     /**
@@ -70,6 +74,12 @@ fun HistoryDialogContent(
      * the import is only partially in the model.
      */
     partialNames: Set<String> = emptySet(),
+    /** The files the data on screen was built from (marked "in use"). */
+    inUseNames: Set<String> = emptySet(),
+    /** Shows the combined action only while rows are checked (the screen's FAB takes its place otherwise). */
+    combinedOnlyWhenChecked: Boolean = false,
+    /** The number of checked rows, after every change. */
+    onCheckedCount: (Int) -> Unit = {},
     /** Confirmed combined selection (in list order); the shell dismisses. */
     onSelectCombined: (List<java.io.File>) -> Unit,
     onSelect: (java.io.File) -> Unit,
@@ -90,6 +100,7 @@ fun HistoryDialogContent(
     // The per-row checkbox state (combined selection): toggling it never
     // imports - a row TAP still does a plain single-file re-import.
     var selectedNames by remember { mutableStateOf(initialSelected) }
+    LaunchedEffect(selectedNames) { onCheckedCount(selectedNames.size) }
 
     val sdf = remember { SimpleDateFormat(HISTORY_FILE_PATTERN, Locale.getDefault()) }
     val display = remember { DateFormats.dayTimeFormat() }
@@ -180,7 +191,7 @@ fun HistoryDialogContent(
                     .a11yTarget(),
             )
         }
-        LazyColumn(modifier = Modifier.fillMaxWidth()) {
+        LazyColumn(modifier = modifier.fillMaxWidth()) {
         itemsIndexed(files) { index, file ->
             val isSelected = file.name in selectedNames
             val state = rememberSwipeToDismissBoxState()
@@ -225,6 +236,20 @@ fun HistoryDialogContent(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            if (file.name in inUseNames) {
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = stringResource(R.string.history_in_use),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier
+                                        .background(
+                                            MaterialTheme.colorScheme.primaryContainer,
+                                            RoundedCornerShape(4.dp),
+                                        )
+                                        .padding(horizontal = 6.dp, vertical = 1.dp),
+                                )
+                            }
                             if (file.name in partialNames) {
                                 // The partial-import marker: an error-toned
                                 // chip (the data signal), not the row accent.
@@ -261,7 +286,7 @@ fun HistoryDialogContent(
                             Icon(
                                 imageVector = Icons.Filled.Delete,
                                 contentDescription = stringResource(R.string.a11y_delete_file, file.name),
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
@@ -271,22 +296,18 @@ fun HistoryDialogContent(
         }
         // The combined action: enabled at >=2 checked rows (a one-file
         // "union" is just a plain re-import, which the row tap already is).
-        Text(
-            text = stringResource(R.string.history_combined_open, selectedNames.size),
-            style = MaterialTheme.typography.titleSmall,
-            color = if (selectedNames.size >= 2) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(enabled = selectedNames.size >= 2) {
-                    onSelectCombined(files.filter { it.name in selectedNames })
-                }
-                .padding(horizontal = 24.dp, vertical = 8.dp)
-                .a11yTarget(),
-        )
+        if (!combinedOnlyWhenChecked || selectedNames.isNotEmpty()) {
+            FilledTonalButton(
+                onClick = { onSelectCombined(files.filter { it.name in selectedNames }) },
+                enabled = selectedNames.size >= 2,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .a11yTarget(),
+            ) {
+                Text(stringResource(R.string.history_combined_open, selectedNames.size))
+            }
+        }
     }
 }
 

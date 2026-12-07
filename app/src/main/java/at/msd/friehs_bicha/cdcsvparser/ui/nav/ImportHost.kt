@@ -20,7 +20,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -34,7 +33,15 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** The import entry points the shell hands to its destinations. */
-class ImportActions(val pickFile: () -> Unit, val openHistory: () -> Unit)
+class ImportActions(
+    val pickFile: () -> Unit,
+    val openHistory: () -> Unit,
+    /** Re-imports one history file; false = the file is gone. */
+    val importHistoryFile: (String) -> Unit,
+    val importCombined: (List<String>) -> Unit,
+    val onHistoryDeleted: () -> Unit,
+    val onHistoryPurged: (Int) -> Unit,
+)
 
 /**
  * Owns the SAF picker and the history dialog behind every import entry
@@ -47,12 +54,13 @@ fun ImportHost(
     snackbarHostState: SnackbarHostState,
     showProgress: (Boolean) -> Unit,
     onDispatched: () -> Unit,
+    /** Shows the import history screen. */
+    openHistory: () -> Unit,
     content: @Composable (ImportActions) -> Unit,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    var historyOpen by rememberSaveable { mutableStateOf(false) }
     /** A picked file whose type neither its content nor an earlier pick decides. */
     var typeQuestion by remember { mutableStateOf<Pair<File, Boolean>?>(null) }
     val fileMissing = stringResource(R.string.history_file_missing)
@@ -96,7 +104,21 @@ fun ImportHost(
                 showProgress(true)
                 pickFile.launch("*/*")
             },
-            openHistory = { historyOpen = true },
+            openHistory = openHistory,
+            importHistoryFile = { name ->
+                if (ImportDispatch.importHistoryFile(context, name)) onDispatched() else snack(fileMissing)
+            },
+            importCombined = { names ->
+                if (ImportDispatch.importCombined(context, names)) onDispatched() else snack(fileMissing)
+            },
+            onHistoryDeleted = {
+                ImportDispatch.refreshHistory(context)
+                snack(historyDeleted)
+            },
+            onHistoryPurged = { count ->
+                ImportDispatch.refreshHistory(context)
+                snack(resources.getQuantityString(R.plurals.history_purged_count, count, count))
+            },
         ),
     )
 
@@ -107,29 +129,6 @@ fun ImportHost(
                 typeQuestion = null
                 ImportDispatch.importStored(context, file, dedup, type)
                 onDispatched()
-            },
-        )
-    }
-
-    if (historyOpen) {
-        HistoryDialog(
-            prechecked = false,
-            onDismiss = { historyOpen = false },
-            onSelect = { name ->
-                historyOpen = false
-                if (ImportDispatch.importHistoryFile(context, name)) onDispatched() else snack(fileMissing)
-            },
-            onSelectCombined = { names ->
-                historyOpen = false
-                if (ImportDispatch.importCombined(context, names)) onDispatched() else snack(fileMissing)
-            },
-            onDeleted = {
-                ImportDispatch.refreshHistory(context)
-                snack(historyDeleted)
-            },
-            onPurged = { count ->
-                ImportDispatch.refreshHistory(context)
-                snack(resources.getQuantityString(R.plurals.history_purged_count, count, count))
             },
         )
     }

@@ -15,11 +15,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -50,6 +53,8 @@ import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ChipOrder
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionIcon
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionRow
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.ScrollToTopOnReselect
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.TopTab
 
 /**
  * Transactions screens (Compose): the all-transactions list with the
@@ -87,13 +92,14 @@ fun TransactionList(
     modifier: Modifier = Modifier,
     /** Items above the rows that scroll away with them (a screen's summary). */
     header: (LazyListScope.() -> Unit)? = null,
+    state: LazyListState = rememberLazyListState(),
 ) {
     val items = remember(rows) { groupTransactionItems(rows) }
     // MOD 2.6: rows stagger in during the initial settle only.
     val settleStartedAt = rememberListSettleStart()
     LazyColumn(
         modifier = modifier,
-        state = rememberLazyListState(),
+        state = state,
     ) {
         header?.invoke(this)
         // Month headers stick to the top while their rows scroll under them.
@@ -238,6 +244,7 @@ fun TransactionsScreen(
     var search by remember { mutableStateOf("") }
     var selectedAsset by remember { mutableStateOf<String?>(null) }
     var selectedTypes by remember { mutableStateOf<Set<TransactionIcon>>(emptySet()) }
+    var adding by remember { mutableStateOf(false) }
 
     // The chip options come from whatever is currently visible, most
     // valuable holding first; anything beyond the top N is still
@@ -273,7 +280,9 @@ fun TransactionsScreen(
         onRowClick = onRowClick,
         drillLabel = drillLabel,
         onDrillCleared = onDrillCleared,
+        onAddClick = { adding = true },
     )
+    if (adding) ManualAddDialog(onDone = { adding = false })
 }
 
 /**
@@ -296,8 +305,20 @@ fun TransactionScreen(
     showSearch: Boolean = true,
     drillLabel: String? = null,
     onDrillCleared: () -> Unit = {},
+    /** Adds a manual transaction; null = no add button. */
+    onAddClick: (() -> Unit)? = null,
 ) {
-    Scaffold { padding ->
+    Scaffold(
+        floatingActionButton = {
+            if (onAddClick != null) {
+                ExtendedFloatingActionButton(
+                    onClick = onAddClick,
+                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                    text = { Text(stringResource(R.string.activity_add)) },
+                )
+            }
+        },
+    ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -376,12 +397,15 @@ fun TransactionScreen(
                 }
             }
 
+            val listState = rememberLazyListState()
+            ScrollToTopOnReselect(TopTab.ACTIVITY, listState)
             TransactionList(
                 rows = rows,
                 onRowClick = onRowClick,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
+                state = listState,
             )
         }
     }

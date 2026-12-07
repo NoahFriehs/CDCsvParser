@@ -723,4 +723,18 @@
     <string name="chart_options_interval">Interval</string>
     <string name="chart_options_wallets">Wallets</string>
     <string name="chart_vs">vs %1$s</string>
+    <string name="more_group_insights">Insights</string>
+    <string name="more_group_data">Data</string>
+    <string name="more_group_app">App</string>
+    <string name="more_spending_hint">Card spending by category, budgets, recurring payments</string>
+    <string name="more_wrapup_hint">One month at a glance</string>
+    <string name="more_tax_hint">Gains, income and the estimated tax per year</string>
+    <string name="more_history_hint">Your imported files: open, combine or delete</string>
+    <string name="more_manual_hint">Transactions you enter by hand</string>
+    <string name="more_alerts_hint">Price and goal notifications</string>
+    <string name="activity_add">Add</string>
+    <string name="history_in_use">In use</string>
+    <string name="history_import_file">Import file</string>
+    <string name="history_title">Import history</string>
+    <string name="history_empty">No imported files yet. Import a CSV export to start.</string>
 </resources>

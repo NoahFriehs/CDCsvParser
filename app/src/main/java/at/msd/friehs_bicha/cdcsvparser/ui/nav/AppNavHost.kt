@@ -112,6 +112,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
         val from = tabOf(navController.currentDestination) ?: lastTab
         if (tab == from) {
             navController.popBackStack(tab.root, inclusive = false)
+            TabReselect.fire(tab)
             return
         }
         if (from != TopTab.OVERVIEW) {
@@ -133,6 +134,8 @@ fun AppNavHost(showLoginFirst: Boolean) {
 
     /** After an import started: the overview's root, where the run shows. */
     fun showOverview() {
+        // The history screen did its job: it must not come back with the tab's saved stack.
+        if (navController.currentDestination?.hasRoute(HistoryRoute::class) == true) navController.popBackStack()
         selectTab(TopTab.OVERVIEW)
         backToOverview()
     }
@@ -141,6 +144,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
         snackbarHostState = snackbarHostState,
         showProgress = { progressVisible = it },
         onDispatched = ::showOverview,
+        openHistory = { navController.navigate(HistoryRoute) },
     ) { imports ->
         Scaffold(
             // The activity root already pads for the system bars.
@@ -289,6 +293,8 @@ fun AppNavHost(showLoginFirst: Boolean) {
                     }
                     composable<AboutRoute> { AboutDestination() }
                 }
+                // Shared by the Overview (empty state) and More stacks.
+                composable<HistoryRoute> { HistoryScreen(imports) }
                 // Shared by the Holdings and Activity stacks.
                 composable<TransactionDetailRoute> { entry ->
                     SecureWhileShown()

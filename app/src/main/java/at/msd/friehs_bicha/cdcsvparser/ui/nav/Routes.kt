@@ -23,6 +23,10 @@ object AlertsRoute
 @Serializable
 object ManualRoute
 
+/** The import history (shared: the empty Overview and More open it). */
+@Serializable
+object HistoryRoute
+
 @Serializable
 object SpendingRoute
 

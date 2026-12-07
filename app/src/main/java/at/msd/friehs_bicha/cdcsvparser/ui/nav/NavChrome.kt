@@ -25,6 +25,7 @@ object NavChrome {
         AssetsFilterRoute::class to R.string.filter_by_asset,
         TransactionsRoute::class to R.string.tab_activity,
         TransactionDetailRoute::class to R.string.title_transaction,
+        HistoryRoute::class to R.string.history_title,
         MoreRoute::class to R.string.tab_more,
         SettingsRoute::class to R.string.settings,
         AlertsRoute::class to R.string.title_alerts,

@@ -138,6 +138,25 @@ fun ManualScreen() {
     )
 }
 
+/** The new-entry dialog on its own (the Activity tab's add button); [onDone] after a save or a cancel. */
+@Composable
+fun ManualAddDialog(onDone: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var coreRejected by remember { mutableStateOf(false) }
+    ManualDialog(
+        state = ManualDialogState(null),
+        coreRejected = coreRejected,
+        onCoreRejectedChange = { coreRejected = it },
+        onDismiss = onDone,
+        onSave = { line ->
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) { CoreService.manualUpsert(line) }
+                if (ok) onDone() else coreRejected = true
+            }
+        },
+    )
+}
+
 @Composable
 private fun typeLabel(type: ManualTxLine.Type): String = stringResource(
     when (type) {

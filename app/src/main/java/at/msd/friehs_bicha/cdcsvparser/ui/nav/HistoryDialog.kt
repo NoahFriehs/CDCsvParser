@@ -1,23 +1,33 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.general.HistoryFileUtil
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.HistoryDialogContent
-import at.msd.friehs_bicha.cdcsvparser.general.HistoryFileUtil
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import java.io.File
 
@@ -37,30 +47,7 @@ fun HistoryDialog(
     onDeleted: () -> Unit,
     onPurged: (count: Int) -> Unit,
 ) {
-    val context = LocalContext.current
-    // Computed once per open: the clock stays out of the content composable
-    // and the purge candidate list is fixed for the dialog's lifetime.
-    val setup = remember {
-        val fileList = (context.filesDir.listFiles() ?: emptyArray())
-            .filter { it.name.endsWith(".csv") && it.isFile }
-            .sortedByDescending { it.lastModified() }
-        val existingNames = fileList.mapTo(HashSet()) { it.name }
-        // Names no longer on disk fall out: the dialog never proposes a
-        // selection the files do not back.
-        val initialSelected = if (prechecked) {
-            PreferenceHelper.getCombinedSelection(context).filterTo(mutableSetOf()) { it in existingNames }
-        } else {
-            emptySet()
-        }
-        val partialNames = PreferenceHelper.getPartialImportedFiles(context)
-            .filterTo(mutableSetOf()) { it in existingNames }
-        HistorySetup(
-            files = fileList,
-            purgeCandidates = HistoryFileUtil.purgeCandidates(fileList, System.currentTimeMillis()),
-            initialSelected = initialSelected,
-            partialNames = partialNames,
-        )
-    }
+    val setup = rememberHistorySetup(prechecked)
     BasicAlertDialog(onDismissRequest = onDismiss) {
         Surface(
             shape = AlertDialogDefaults.shape,
@@ -78,20 +65,11 @@ fun HistoryDialog(
                     purgeCandidates = setup.purgeCandidates,
                     initialSelected = setup.initialSelected,
                     partialNames = setup.partialNames,
+                    inUseNames = setup.inUseNames,
                     onSelectCombined = { files -> onSelectCombined(files.map { it.name }) },
                     onSelect = { file -> onSelect(file.name) },
                     onDeleted = { onDeleted() },
-                    onPurge = { candidates ->
-                        // Rows already removed in-dialog are no-ops, not errors.
-                        val deleted = mutableListOf<File>()
-                        candidates.forEach { file ->
-                            if (!file.exists()) return@forEach
-                            if (file.delete()) deleted.add(file)
-                            else FileLog.w("HistoryDialog", "Purge: could not delete ${file.name}")
-                        }
-                        if (deleted.isNotEmpty()) onPurged(deleted.size)
-                        deleted
-                    },
+                    onPurge = { candidates -> purge(candidates, onPurged) },
                     // The list is empty now: nothing left to offer.
                     onEmpty = onDismiss,
                 )
@@ -100,9 +78,103 @@ fun HistoryDialog(
     }
 }
 
+/**
+ * The import history as a screen: the same list (tap = re-import, checkboxes
+ * = combined view, swipe or the bin = delete after a confirm) with the
+ * import action as its main button.
+ */
+@Composable
+fun HistoryScreen(imports: ImportActions) {
+    val setup = rememberHistorySetup(prechecked = false)
+    var empty by remember { mutableStateOf(setup.files.isEmpty()) }
+    var checked by remember { mutableIntStateOf(0) }
+    Scaffold(
+        floatingActionButton = {
+            // While rows are checked the combined action is the main one.
+            if (checked == 0) {
+                ExtendedFloatingActionButton(
+                    onClick = imports.pickFile,
+                    icon = { Icon(painterResource(R.drawable.ic_upload_24), contentDescription = null) },
+                    text = { Text(stringResource(R.string.history_import_file)) },
+                )
+            }
+        },
+    ) { padding ->
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            if (empty) {
+                Text(
+                    text = stringResource(R.string.history_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(16.dp),
+                )
+                return@Column
+            }
+            HistoryDialogContent(
+                initialFiles = setup.files,
+                purgeCandidates = setup.purgeCandidates,
+                partialNames = setup.partialNames,
+                inUseNames = setup.inUseNames,
+                modifier = Modifier.weight(1f),
+                combinedOnlyWhenChecked = true,
+                onCheckedCount = { checked = it },
+                onSelectCombined = { files -> imports.importCombined(files.map { it.name }) },
+                onSelect = { file -> imports.importHistoryFile(file.name) },
+                onDeleted = { imports.onHistoryDeleted() },
+                onPurge = { candidates -> purge(candidates, imports.onHistoryPurged) },
+                onEmpty = { empty = true },
+            )
+        }
+    }
+}
+
+/** Deletes [candidates]; returns the files actually removed (rows already gone are no-ops). */
+private fun purge(candidates: List<File>, onPurged: (Int) -> Unit): List<File> {
+    val deleted = mutableListOf<File>()
+    candidates.forEach { file ->
+        if (!file.exists()) return@forEach
+        if (file.delete()) deleted.add(file)
+        else FileLog.w("HistoryDialog", "Purge: could not delete ${file.name}")
+    }
+    if (deleted.isNotEmpty()) onPurged(deleted.size)
+    return deleted
+}
+
+/**
+ * Computed once per open: the clock stays out of the content composable and
+ * the purge candidate list is fixed for the list's lifetime.
+ */
+@Composable
+private fun rememberHistorySetup(prechecked: Boolean): HistorySetup {
+    val context = LocalContext.current
+    return remember {
+        val fileList = (context.filesDir.listFiles() ?: emptyArray())
+            .filter { it.name.endsWith(".csv") && it.isFile }
+            .sortedByDescending { it.lastModified() }
+        val existingNames = fileList.mapTo(HashSet()) { it.name }
+        // Names no longer on disk fall out: the list never proposes a
+        // selection the files do not back.
+        val initialSelected = if (prechecked) {
+            PreferenceHelper.getCombinedSelection(context).filterTo(mutableSetOf()) { it in existingNames }
+        } else {
+            emptySet()
+        }
+        val partialNames = PreferenceHelper.getPartialImportedFiles(context)
+            .filterTo(mutableSetOf()) { it in existingNames }
+        HistorySetup(
+            files = fileList,
+            purgeCandidates = HistoryFileUtil.purgeCandidates(fileList, System.currentTimeMillis()),
+            initialSelected = initialSelected,
+            partialNames = partialNames,
+            inUseNames = PreferenceHelper.getModelFiles(context).filterTo(mutableSetOf()) { it in existingNames },
+        )
+    }
+}
+
 private class HistorySetup(
     val files: List<File>,
     val purgeCandidates: List<File>,
     val initialSelected: Set<String>,
     val partialNames: Set<String>,
+    val inUseNames: Set<String>,
 )
