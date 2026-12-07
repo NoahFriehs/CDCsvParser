@@ -155,15 +155,12 @@
     <string name="user_needs_to_autheticate">User needs to reauthenticate.</string>
 
     <string name="filter_coin_list">Filter coin list</string>
-    <string name="sort_by">Sort by:</string>
     <string name="sort_amount">Amount €</string>
     <string name="sort_amount_asset">Amount (coins)</string>
     <string name="sort_percent">Percent</string>
     <string name="sort_transactions">Transactions</string>
     <string name="sort_asc">Ascending</string>
     <string name="sort_desc">Descending</string>
-    <string name="store_data_local_needed_for_faststart">Store data locally (needed for fast start)</string>
-    <string name="enable_faststart">Enable fast start</string>
     <string name="user_deleted">Account has been deleted</string>
 
     <string name="parsing_timeout">Parsing did not finish in time</string>
@@ -203,11 +200,9 @@
     <string name="data_saved_successfully">Data saved successfully</string>
     <string name="error_loading_data">Error loading data</string>
     <string name="cloud_backup_section">Cloud backup</string>
-    <string name="cloud_backup_help">Your cloud documents are encrypted on this device before upload (AES-256-GCM). Only this device - or your password, in password mode - can read them back.</string>
+    <string name="cloud_backup_help">Your cloud documents are encrypted on this device before upload. Only this device - or your password, in password mode - can read them back.</string>
     <string name="cloud_key_model_device">Device-bound</string>
     <string name="cloud_key_model_password">Password</string>
-    <string name="cloud_state_keystore">In force: device-bound key</string>
-    <string name="cloud_state_password">In force: password-derived key</string>
     <string name="cloud_password_label">Password for the cloud backup</string>
     <string name="cloud_password_apply">Apply to the cloud backup</string>
     <string name="cloud_cannot_decrypt">The cloud backup cannot be read with this device\'s key (the key may have been reset or changed). Wipe the app data and import your CSV files again.</string>
@@ -230,7 +225,7 @@
 
     <!-- Balance sheet (liabilities) -->
     <string name="liabilities_section">Liabilities</string>
-    <string name="liabilities_help">Debt entries you maintain here. The current balance is computed by the app core and stored in its own save.</string>
+    <string name="liabilities_help">Debts you keep track of here (loans, mortgages). The current balance is worked out for you and stays on this device.</string>
     <string name="liabilities_empty">No liabilities yet.</string>
     <string name="liabilities_add">Add</string>
     <string name="liabilities_edit">Edit</string>
@@ -245,10 +240,10 @@
     <string name="liabilities_save">Save</string>
     <string name="liabilities_cancel">Cancel</string>
     <string name="liabilities_invalid">Please check the inputs: numbers with at least one digit, dates as YYYY-MM-DD.</string>
-    <string name="liabilities_save_failed">Saving failed: the core was not ready or rejected the entry. Nothing was saved.</string>
+    <string name="liabilities_save_failed">Saving failed: the entry was not accepted. Nothing was saved.</string>
     <!-- Balance sheet (non-financial assets) -->
     <string name="assets_section">Other assets</string>
-    <string name="assets_help">Things you own that are not in a wallet - home, car, gold… The value is declared by you; the app core stores it and shows when you last updated it.</string>
+    <string name="assets_help">Things you own that are not in a wallet - home, car, gold… You enter the value; the app shows when you last updated it.</string>
     <string name="assets_empty">No assets yet.</string>
     <string name="assets_add">Add</string>
     <string name="assets_edit">Edit</string>
@@ -261,7 +256,7 @@
     <string name="assets_save">Save</string>
     <string name="assets_cancel">Cancel</string>
     <string name="assets_invalid">Please check the inputs: a label and a number with at least one digit.</string>
-    <string name="assets_save_failed">Saving failed: the core was not ready or rejected the entry. Nothing was saved.</string>
+    <string name="assets_save_failed">Saving failed: the entry was not accepted. Nothing was saved.</string>
     <string name="asset_category_real_estate">Real estate</string>
     <string name="asset_category_vehicle">Vehicle</string>
     <string name="asset_category_art">Art</string>
@@ -284,7 +279,7 @@
     <string name="sankey_assets">Assets</string>
     <string name="sankey_shortfall">Shortfall</string>
     <string name="sankey_other">Other (%1$d)</string>
-    <string name="networth_empty">No data yet - the core has no live state.</string>
+    <string name="networth_empty">No data yet - import a file first.</string>
     <!-- Net worth (returns block: core-computed portfolio return metrics) -->
     <string name="networth_returns_title">Returns</string>
     <string name="networth_returns_twr">Time-weighted return (TWR)</string>
@@ -319,7 +314,7 @@
     <string name="summary_delta_missing_a11y">no comparison data %1$s</string>
     <!-- Balance sheet (financial goals) -->
     <string name="goals_section">Financial goals</string>
-    <string name="goals_help">Targets you maintain here. The app core computes the progress from your net worth or your tracked assets and stores the goals in its own save.</string>
+    <string name="goals_help">Targets you set here. The progress is worked out from your net worth or your portfolio and cash.</string>
     <string name="goals_empty">No goals yet.</string>
     <string name="goals_add">Add</string>
     <string name="goals_edit">Edit</string>
@@ -332,7 +327,7 @@
     <string name="goals_save">Save</string>
     <string name="goals_cancel">Cancel</string>
     <string name="goals_invalid">Please check the inputs: numbers with at least one digit, dates as YYYY-MM-DD.</string>
-    <string name="goals_save_failed">Saving failed: the core was not ready or rejected the entry. Nothing was saved.</string>
+    <string name="goals_save_failed">Saving failed: the goal was not accepted. Nothing was saved.</string>
     <string name="goal_metric_net_worth">Net worth</string>
     <string name="goal_metric_assets">Portfolio &amp; cash</string>
     <string name="networth_goals_title">Goals</string>
@@ -341,7 +336,7 @@
     <string name="networth_goal_no_target">No target amount set</string>
     <!-- Balance sheet (price & goal alerts) -->
     <string name="alerts_section">Price &amp; goal alerts</string>
-    <string name="alerts_help">Fires once when a held symbol crosses its threshold, and once per goal that turns reached. The app core owns the state and evaluates it in the background price passes; the notifications follow the next pass after a crossing.</string>
+    <string name="alerts_help">An alert fires once when a coin you hold crosses its threshold, and once when a goal is reached. Prices are checked in the background, so a notification can come a little after the crossing.</string>
     <string name="alerts_empty">No alerts yet. Every goal gets its goal-achieved alert automatically.</string>
     <string name="alerts_add">Add</string>
     <string name="alerts_edit">Edit</string>
@@ -353,13 +348,13 @@
     <string name="alerts_save">Save</string>
     <string name="alerts_cancel">Cancel</string>
     <string name="alerts_invalid">Please check the inputs: a number with at least one digit.</string>
-    <string name="alerts_save_failed">Saving failed: the core was not ready or rejected the entry. Nothing was saved.</string>
+    <string name="alerts_save_failed">Saving failed: the alert was not accepted. Nothing was saved.</string>
     <string name="alerts_no_symbols">No symbols available yet: import data first (an alert needs a live price).</string>
     <string name="alerts_armed">armed</string>
     <string name="alerts_fired">fired at %1$s</string>
     <string name="alert_direction_above">above</string>
     <string name="alert_direction_below">below</string>
-    <string name="alerts_permission_hint">Notifications are blocked. Enable notifications in the system settings to receive the alerts - the state is still tracked in the core meanwhile.</string>
+    <string name="alerts_permission_hint">Notifications are blocked. Allow them in the system settings to receive alerts - the alerts are still checked meanwhile.</string>
     <string name="alerts_permission_open_settings">Open system settings</string>
     <string name="alerts_run_now_debug">Run the price &amp; alert pass now (debug)</string>
     <string name="alert_channel_name">Price &amp; goal alerts</string>
@@ -432,7 +427,7 @@
     <string name="chart_range_end">End</string>
     <string name="navigate_up">Navigate up</string>
     <string name="manual_title">Manual transactions</string>
-    <string name="manual_help">Transactions you enter by hand - purchases, sales, rewards, transfers and card-style payments. The app core keeps them in its own save and counts them like imported rows; they stay when you import a file again.</string>
+    <string name="manual_help">Transactions you enter by hand - purchases, sales, rewards, transfers and card payments. They count like imported rows and stay when you import a file again.</string>
     <string name="manual_empty">No manual transactions yet.</string>
     <string name="manual_dialog_title">Manual transaction</string>
     <string name="manual_type_buy">Buy</string>
@@ -756,4 +751,18 @@
     <string name="provider_trade_republic">Trade Republic</string>
     <string name="provider_own_export">CDCsvParser export</string>
     <string name="history_supported">Supported: Crypto.com app and card (CSV), Trade Republic (statement PDF, transaction CSV), Kraken, BlockPit, Curve (CSV) and this app\'s own export.</string>
+    <string name="keep_data_local">Keep data on this device (opens at once on the next start)</string>
+    <string name="settings_account">Account</string>
+    <string name="settings_signed_in">Signed in: your data can be backed up to the cloud.</string>
+    <string name="settings_sign_in_hint">Optional. Sign in to back up your data to the cloud and restore it on another device.</string>
+    <string name="settings_danger_zone">Danger zone</string>
+    <string name="settings_startup">Startup</string>
+    <string name="settings_display_privacy">Display and privacy</string>
+    <string name="export_data_hint">A CSV of everything imported and entered, to keep or import again</string>
+    <string name="delete_price_caches_hint">Prices are fetched again the next time they are needed</string>
+    <string name="entry_delete">Delete</string>
+    <string name="entry_delete_title">Delete this entry?</string>
+    <string name="wrapup_filter_on">Hiding positions below %1$s %%</string>
+    <string name="wrapup_filter_off">Showing all positions</string>
+    <string name="spending_no_card_data">No card payments yet. Import a Crypto.com card or Curve export to see your spending by category, budgets and recurring payments.</string>
 </resources>

@@ -73,31 +73,15 @@ fun ManualScreen() {
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
     ) {
-        // The top bar carries the title; the add action sits on its own row.
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-        ) {
-            OutlinedButton(
-                onClick = { dialog = ManualDialogState(null) },
-                modifier = Modifier.a11yTarget(),
-            ) {
-                Text(stringResource(R.string.assets_add))
-            }
-        }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = stringResource(R.string.manual_help),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        // The top bar carries the title.
+        SectionHeader(
+            title = null,
+            help = stringResource(R.string.manual_help),
+            addLabel = stringResource(R.string.assets_add),
+            onAdd = { dialog = ManualDialogState(null) },
         )
-        Spacer(Modifier.height(8.dp))
         if (rows.isEmpty()) {
-            Text(
-                text = stringResource(R.string.manual_empty),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            SectionEmpty(stringResource(R.string.manual_empty))
         }
         rows.forEach { row ->
             ManualEntryRow(
@@ -183,7 +167,7 @@ private fun ManualEntryRow(row: ManualTxLine, onEdit: () -> Unit, onDelete: () -
     } else {
         StringHelper.formatAmountToString(row.amount, 8, row.symbol)
     }
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+    EditableEntry(onEdit = onEdit, onDelete = onDelete) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -203,17 +187,6 @@ private fun ManualEntryRow(row: ManualTxLine, onEdit: () -> Unit, onDelete: () -
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-        ) {
-            TextButton(onClick = onEdit, modifier = Modifier.a11yTarget()) {
-                Text(stringResource(R.string.assets_edit))
-            }
-            TextButton(onClick = onDelete, modifier = Modifier.a11yTarget()) {
-                Text(stringResource(R.string.assets_delete))
-            }
-        }
     }
 }
 

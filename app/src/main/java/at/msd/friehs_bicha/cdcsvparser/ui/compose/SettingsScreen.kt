@@ -1,5 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import androidx.annotation.StringRes
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,36 +14,37 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.ScrollState
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Tab
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.setPrivacy
-import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceStore
+import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.SecureScreens
 
 /**
@@ -51,11 +55,9 @@ import at.msd.friehs_bicha.cdcsvparser.util.SecureScreens
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
-    dataLocal: Boolean,
-    onDataLocalChange: (Boolean) -> Unit,
-    fastStart: Boolean,
-    fastStartEnabled: Boolean,
-    onFastStartChange: (Boolean) -> Unit,
+    /** Keep the data on the device and open on it at the next start (one switch). */
+    keepLocal: Boolean,
+    onKeepLocalChange: (Boolean) -> Unit,
     /** The summary delta chip's basis: true = 30 days, false = 24 h. */
     deltaBasis30d: Boolean,
     onDeltaBasis30dChange: (Boolean) -> Unit,
@@ -130,18 +132,14 @@ fun SettingsScreen(
             ) {
                 when (selectedTab) {
                     0 -> {
+                    SectionTitle(R.string.settings_startup, top = 0)
                     SwitchRow(
-                        label = stringResource(R.string.store_data_local_needed_for_faststart),
-                        checked = dataLocal,
+                        label = stringResource(R.string.keep_data_local),
+                        checked = keepLocal,
                         enabled = true,
-                        onCheckedChange = onDataLocalChange,
+                        onCheckedChange = onKeepLocalChange,
                     )
-                    SwitchRow(
-                        label = stringResource(R.string.enable_faststart),
-                        checked = fastStart,
-                        enabled = fastStartEnabled,
-                        onCheckedChange = onFastStartChange,
-                    )
+                    SectionTitle(R.string.settings_display_privacy)
                     SwitchRow(
                         label = stringResource(R.string.summary_delta_basis_30d_title),
                         checked = deltaBasis30d,
@@ -229,29 +227,38 @@ fun SettingsScreen(
                     }
 
                     else -> {
-                    // The cloud backup encryption: the key model in force + the
-                    // model switch. The password field exists only while the
-                    // password model is selected.
-                    Text(
-                        text = stringResource(R.string.cloud_backup_section),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Spacer(Modifier.height(4.dp))
+                    // Account first: the backup below needs it.
+                    SectionTitle(R.string.settings_account)
+                    if (isSignedIn) {
+                        Text(
+                            text = stringResource(R.string.settings_signed_in),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = onLogout,
+                            modifier = Modifier.fillMaxWidth().a11yTarget(),
+                        ) { Text(stringResource(R.string.logout)) }
+                    } else {
+                        Text(
+                            text = stringResource(R.string.settings_sign_in_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Button(
+                            onClick = onLogin,
+                            modifier = Modifier.fillMaxWidth().a11yTarget(),
+                        ) { Text(stringResource(R.string.login)) }
+                    }
+
+                    // The cloud backup encryption: the key model + the switch.
+                    // The password field exists only while the password model is selected.
+                    SectionTitle(R.string.cloud_backup_section)
                     Text(
                         text = stringResource(R.string.cloud_backup_help),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = stringResource(
-                            if (cloudKeyModelSelected == 1) {
-                                R.string.cloud_state_password
-                            } else {
-                                R.string.cloud_state_keystore
-                            },
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
                     )
                     Spacer(Modifier.height(8.dp))
                     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -279,71 +286,35 @@ fun SettingsScreen(
                         }
                     }
 
-                    Spacer(Modifier.height(24.dp))
-
-                    // The data lifecycle: the CSV export (the copy the user keeps for
-                    // the re-import), the price-cache delete and the full wipe (the
-                    // in-app data-deletion entry point - one confirm dialog, the
-                    // localized wording states what goes and how to get it back).
-                    Text(
-                        text = stringResource(R.string.delete_all_data_section),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    // Data export: the core's own serializer builds the whole
-                    // file, the SAF picker (in the destination) picks the target -
-                    // the app keeps no copy.
-                    OutlinedButton(
+                    // The data lifecycle: the CSV export (the copy the user
+                    // keeps for a re-import) and the price-cache delete.
+                    SectionTitle(R.string.delete_all_data_section)
+                    SettingsAction(
+                        title = stringResource(R.string.export_data),
+                        supporting = stringResource(R.string.export_data_hint),
                         onClick = onExportData,
-                        modifier = Modifier.fillMaxWidth().a11yTarget(),
-                    ) {
-                        Text(stringResource(R.string.export_data))
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    OutlinedButton(
-                        onClick = { showDeleteCachesDialog = true },
-                        modifier = Modifier.fillMaxWidth().a11yTarget(),
-                    ) {
-                        Text(stringResource(R.string.delete_price_caches))
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = stringResource(R.string.delete_all_data_help),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(
+                    SettingsAction(
+                        title = stringResource(R.string.delete_price_caches),
+                        supporting = stringResource(R.string.delete_price_caches_hint),
+                        onClick = { showDeleteCachesDialog = true },
+                    )
+
+                    // Irreversible actions last, each behind a confirm dialog.
+                    SectionTitle(R.string.settings_danger_zone, MaterialTheme.colorScheme.error)
+                    SettingsAction(
+                        title = stringResource(R.string.delete_all_data),
+                        supporting = stringResource(R.string.delete_all_data_help),
                         onClick = { showDeleteAllDataDialog = true },
-                        modifier = Modifier.fillMaxWidth().a11yTarget(),
-                        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error,
-                        ),
-                    ) {
-                        Text(stringResource(R.string.delete_all_data))
-                    }
-
-                    Spacer(Modifier.height(24.dp))
-
+                        danger = true,
+                    )
                     if (isSignedIn) {
-                        OutlinedButton(
-                            onClick = onLogout,
-                            modifier = Modifier.fillMaxWidth().a11yTarget(),
-                        ) { Text(stringResource(R.string.logout)) }
-                        Spacer(Modifier.height(8.dp))
-                        Button(
+                        SettingsAction(
+                            title = stringResource(R.string.delete_account),
+                            supporting = null,
                             onClick = onDeleteAccount,
-                            modifier = Modifier.fillMaxWidth().a11yTarget(),
-                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.error,
-                                contentColor = MaterialTheme.colorScheme.onError,
-                            ),
-                        ) { Text(stringResource(R.string.delete_account)) }
-                    } else {
-                        OutlinedButton(
-                            onClick = onLogin,
-                            modifier = Modifier.fillMaxWidth().a11yTarget(),
-                        ) { Text(stringResource(R.string.login)) }
+                            danger = true,
+                        )
                     }
                     }
                 }
@@ -399,5 +370,41 @@ fun SettingsScreen(
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun SectionTitle(
+    @StringRes text: Int,
+    color: Color = MaterialTheme.colorScheme.primary,
+    top: Int = 24,
+) {
+    Text(
+        text = stringResource(text),
+        style = MaterialTheme.typography.titleSmall,
+        color = color,
+        modifier = Modifier.padding(top = top.dp, bottom = 8.dp),
+    )
+}
+
+/** One tappable settings line: a title, an optional explanation; error-toned when [danger]. */
+@Composable
+private fun SettingsAction(title: String, supporting: String?, onClick: () -> Unit, danger: Boolean = false) {
+    // The screen's column is already inset: a plain clickable block, not a padded ListItem.
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .a11yTarget()
+            .padding(vertical = 10.dp),
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+        )
+        supporting?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }

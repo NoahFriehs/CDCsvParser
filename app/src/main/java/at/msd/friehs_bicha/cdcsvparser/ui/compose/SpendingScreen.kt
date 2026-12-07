@@ -89,6 +89,8 @@ fun SpendingScreen() {
     var historyCategory by remember { mutableStateOf<String?>(null) }
     var history by remember { mutableStateOf(SpendingLines.SpendHistory(emptyList(), null)) }
     val month = months.getOrElse(monthIndex) { YearMonth.now() }
+    /** null = not read yet; false = the model has no card payments at all. */
+    var hasCardData by remember { mutableStateOf<Boolean?>(null) }
 
     LaunchedEffect(Unit) {
         val withData = withContext(Dispatchers.IO) { CoreService.query("MONTHS") }
@@ -96,6 +98,7 @@ fun SpendingScreen() {
         val (all, open) = SpendingLines.months(withData, YearMonth.now())
         months = all
         monthIndex = open
+        hasCardData = withData.isNotEmpty()
     }
     LaunchedEffect(month, reloadKey) {
         state = withContext(Dispatchers.IO) {
@@ -133,6 +136,11 @@ fun SpendingScreen() {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        // Without any card file there is nothing to break down: say what to import.
+        if (hasCardData == false) {
+            SectionEmpty(stringResource(R.string.spending_no_card_data))
+            return@Column
+        }
         MonthSelector(
             month = month,
             canGoOlder = monthIndex < months.lastIndex,

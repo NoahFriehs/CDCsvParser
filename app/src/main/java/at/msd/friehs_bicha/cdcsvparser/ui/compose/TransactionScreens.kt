@@ -172,16 +172,8 @@ private fun TransactionRowView(row: TransactionRow, onClick: () -> Unit) {
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // The asset's symbol, tinted by the transaction kind.
-            AssetAvatar(
-                symbol = row.currency,
-                tint = when (row.icon) {
-                    TransactionIcon.CREDIT -> MaterialTheme.colorScheme.primary
-                    TransactionIcon.DEBIT -> MaterialTheme.colorScheme.error
-                    TransactionIcon.PURCHASE -> MaterialTheme.colorScheme.secondary
-                    TransactionIcon.OTHER -> MaterialTheme.colorScheme.tertiary
-                },
-            )
+            // The asset's own colour (the same as in the wallet list); the title names the kind.
+            AssetAvatar(symbol = row.currency)
 
             Column(
                 modifier = Modifier
@@ -493,7 +485,7 @@ fun TransactionDetailScreen(
                 modifier = Modifier.padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                AssetAvatar(symbol = currency, tint = MaterialTheme.colorScheme.primary)
+                AssetAvatar(symbol = currency)
                 Column(modifier = Modifier.padding(start = 16.dp)) {
                     Text(type, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(amount, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)

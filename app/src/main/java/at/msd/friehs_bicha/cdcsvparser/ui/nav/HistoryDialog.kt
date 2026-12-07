@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -145,7 +146,7 @@ fun HistoryScreen(imports: ImportActions) {
 /** File name -> provider label, read off the main thread (the core reads each header). */
 @Composable
 private fun rememberProviders(files: List<File>): Map<String, String> {
-    val resources = LocalContext.current.resources
+    val resources = LocalResources.current
     val labels by produceState(emptyMap<String, String>(), files) {
         value = withContext(Dispatchers.IO) {
             files.mapNotNull { file ->

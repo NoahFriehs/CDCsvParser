@@ -85,34 +85,9 @@ fun GoalsSection(onChanged: () -> Unit = {}) {
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-            )
-            OutlinedButton(
-                onClick = { dialog = GoalDialogState(null) },
-                modifier = Modifier.a11yTarget(),
-            ) {
-                Text(addLabel)
-            }
-        }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = help,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(8.dp))
+        SectionHeader(title = title, help = help, addLabel = addLabel, onAdd = { dialog = GoalDialogState(null) })
         if (rows.isEmpty()) {
-            Text(
-                text = emptyText,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            SectionEmpty(emptyText)
         } else {
             rows.forEach { row ->
                 GoalEntryRow(
@@ -173,7 +148,7 @@ private fun GoalEntryRow(
     onDelete: () -> Unit,
 ) {
     val byDate = stringResource(R.string.goals_by_date)
-    Column(modifier = Modifier.fillMaxWidth()) {
+    EditableEntry(onEdit = onEdit, onDelete = onDelete) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -200,18 +175,6 @@ private fun GoalEntryRow(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(4.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-        ) {
-            TextButton(onClick = onEdit, modifier = Modifier.a11yTarget()) {
-                Text(editLabel)
-            }
-            TextButton(onClick = onDelete, modifier = Modifier.a11yTarget()) {
-                Text(deleteLabel)
-            }
-        }
     }
 }
 

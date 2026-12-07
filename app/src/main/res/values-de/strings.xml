@@ -147,7 +147,6 @@
     <string name="load_latest_from_database">Letzten Stand laden</string>
 
     <string name="filter_coin_list">Liste filtern</string>
-    <string name="sort_by">Sortieren nach:</string>
     <string name="sort_amount">Wert €</string>
     <string name="sort_amount_asset">Menge (Coins)</string>
     <string name="sort_percent">Prozent</string>
@@ -155,8 +154,6 @@
     <string name="sort_asc">Aufsteigend</string>
     <string name="sort_desc">Absteigend</string>
     <string name="user_needs_to_autheticate">Der Benutzer muss sich neu authentifizieren.</string>
-    <string name="store_data_local_needed_for_faststart">Daten lokal speichern (erforderlich für FastStart)</string>
-    <string name="enable_faststart">FastStart einschalten</string>
     <string name="user_deleted">Account wurde gelöscht</string>
 
 
@@ -197,11 +194,9 @@
     <string name="data_saved_successfully">Daten erfolgreich gespeichert</string>
     <string name="error_loading_data">Fehler beim Laden der Daten</string>
     <string name="cloud_backup_section">Cloud-Backup</string>
-    <string name="cloud_backup_help">Ihre Cloud-Dokumente werden auf diesem Gerät vor dem Upload verschlüsselt (AES-256-GCM). Nur dieses Gerät – oder im Passwort-Modus Ihr Passwort – kann sie wieder entschlüsseln.</string>
+    <string name="cloud_backup_help">Ihre Cloud-Dokumente werden auf diesem Gerät vor dem Upload verschlüsselt. Nur dieses Gerät – oder im Passwort-Modus Ihr Passwort – kann sie wieder entschlüsseln.</string>
     <string name="cloud_key_model_device">Gerätegebunden</string>
     <string name="cloud_key_model_password">Passwort</string>
-    <string name="cloud_state_keystore">Aktiv: gerätegebundener Schlüssel</string>
-    <string name="cloud_state_password">Aktiv: passwortabgeleiteter Schlüssel</string>
     <string name="cloud_password_label">Passwort für das Cloud-Backup</string>
     <string name="cloud_password_apply">Auf die Cloud-Sicherung anwenden</string>
     <string name="cloud_cannot_decrypt">Die Cloud-Sicherung kann mit dem Schlüssel dieses Geräts nicht gelesen werden (der Schlüssel wurde ggf. zurückgesetzt oder geändert). Löschen Sie die App-Daten und importieren Sie Ihre CSV-Dateien erneut.</string>
@@ -224,7 +219,7 @@
 
     <!-- Balance sheet (liabilities) -->
     <string name="liabilities_section">Schulden</string>
-    <string name="liabilities_help">Verbindlichkeiten, die Sie hier pflegen. Der aktuelle Restwert wird im App-Kern berechnet und in seinem eigenen Speicher abgelegt.</string>
+    <string name="liabilities_help">Schulden, die Sie hier erfassen (Kredite, Hypotheken). Der aktuelle Restwert wird für Sie berechnet und bleibt auf diesem Gerät.</string>
     <string name="liabilities_empty">Noch keine Schulden.</string>
     <string name="liabilities_add">Hinzufügen</string>
     <string name="liabilities_edit">Bearbeiten</string>
@@ -239,10 +234,10 @@
     <string name="liabilities_save">Speichern</string>
     <string name="liabilities_cancel">Abbrechen</string>
     <string name="liabilities_invalid">Bitte prüfen Sie die Eingaben: Zahlen mit mindestens einer Ziffer, Daten als JJJJ-MM-TT.</string>
-    <string name="liabilities_save_failed">Speichern fehlgeschlagen: Der Kern war nicht bereit oder hat den Eintrag verworfen. Es wurde nichts gespeichert.</string>
+    <string name="liabilities_save_failed">Speichern fehlgeschlagen: Der Eintrag wurde nicht angenommen. Es wurde nichts gespeichert.</string>
     <!-- Balance sheet (non-financial assets) -->
     <string name="assets_section">Sachwerte</string>
-    <string name="assets_help">Besitz, der nicht in einer Brieftasche ist - Haus, Auto, Gold… Der Wert wird von Ihnen angegeben; der App-Kern speichert ihn und zeigt, wann Sie ihn zuletzt aktualisiert haben.</string>
+    <string name="assets_help">Besitz, der nicht in einer Wallet ist - Haus, Auto, Gold… Sie geben den Wert an; die App zeigt, wann Sie ihn zuletzt aktualisiert haben.</string>
     <string name="assets_empty">Noch keine Vermögenswerte.</string>
     <string name="assets_add">Hinzufügen</string>
     <string name="assets_edit">Bearbeiten</string>
@@ -255,7 +250,7 @@
     <string name="assets_save">Speichern</string>
     <string name="assets_cancel">Abbrechen</string>
     <string name="assets_invalid">Bitte prüfen Sie die Eingaben: eine Bezeichnung und eine Zahl mit mindestens einer Ziffer.</string>
-    <string name="assets_save_failed">Speichern fehlgeschlagen: Der Kern war nicht bereit oder hat den Eintrag verworfen. Es wurde nichts gespeichert.</string>
+    <string name="assets_save_failed">Speichern fehlgeschlagen: Der Eintrag wurde nicht angenommen. Es wurde nichts gespeichert.</string>
     <string name="asset_category_real_estate">Immobilie</string>
     <string name="asset_category_vehicle">Fahrzeug</string>
     <string name="asset_category_art">Kunst</string>
@@ -278,7 +273,7 @@
     <string name="sankey_assets">Vermögen</string>
     <string name="sankey_shortfall">Fehlbetrag</string>
     <string name="sankey_other">Sonstige (%1$d)</string>
-    <string name="networth_empty">Noch keine Daten - der Kern hat keinen aktuellen Zustand.</string>
+    <string name="networth_empty">Noch keine Daten - importieren Sie zuerst eine Datei.</string>
     <!-- Vermögen (Rendite-Block: vom Kern berechnete Portfolio-Renditen) -->
     <string name="networth_returns_title">Renditen</string>
     <string name="networth_returns_twr">Zeitgewichtete Rendite (TWR)</string>
@@ -313,7 +308,7 @@
     <string name="summary_delta_missing_a11y">keine Vergleichsdaten %1$s</string>
     <!-- Balance sheet (financial goals) -->
     <string name="goals_section">Finanzielle Ziele</string>
-    <string name="goals_help">Ziele, die Sie hier pflegen. Der App-Kern berechnet den Fortschritt aus Ihrem Vermögen oder Ihren erfassten Vermögenswerten und legt die Ziele in seinem eigenen Speicher ab.</string>
+    <string name="goals_help">Ziele, die Sie hier festlegen. Der Fortschritt wird aus Ihrem Nettovermögen oder Depot &amp; Guthaben berechnet.</string>
     <string name="goals_empty">Noch keine Ziele.</string>
     <string name="goals_add">Hinzufügen</string>
     <string name="goals_edit">Bearbeiten</string>
@@ -326,7 +321,7 @@
     <string name="goals_save">Speichern</string>
     <string name="goals_cancel">Abbrechen</string>
     <string name="goals_invalid">Bitte prüfen Sie die Eingaben: Zahlen mit mindestens einer Ziffer, Daten als JJJJ-MM-TT.</string>
-    <string name="goals_save_failed">Speichern fehlgeschlagen: Der Kern war nicht bereit oder hat den Eintrag verworfen. Es wurde nichts gespeichert.</string>
+    <string name="goals_save_failed">Speichern fehlgeschlagen: Das Ziel wurde nicht angenommen. Es wurde nichts gespeichert.</string>
     <string name="goal_metric_net_worth">Nettovermögen</string>
     <string name="goal_metric_assets">Depot &amp; Guthaben</string>
     <string name="networth_goals_title">Ziele</string>
@@ -335,7 +330,7 @@
     <string name="networth_goal_no_target">Kein Zielbetrag festgelegt</string>
     <!-- Balance sheet (Preis- und Zielalarme) -->
     <string name="alerts_section">Preis- &amp; Zielalarme</string>
-    <string name="alerts_help">Löst einmal aus, wenn ein gehaltenes Symbol seinen Schwellenwert überquert, und einmal pro Ziel, das erreicht wird. Der App-Kern besitzt den Zustand und prüft ihn in den Hintergrund-Preispässen; die Benachrichtigungen folgen dem nächsten Pass nach einer Überquerung.</string>
+    <string name="alerts_help">Ein Alarm löst einmal aus, wenn ein gehaltener Coin seinen Schwellenwert überquert, und einmal, wenn ein Ziel erreicht wird. Kurse werden im Hintergrund geprüft, die Benachrichtigung kann also etwas später kommen.</string>
     <string name="alerts_empty">Noch keine Alarme. Jedes Ziel bekommt seinen Ziel-Erreichungs-Alarm automatisch.</string>
     <string name="alerts_add">Hinzufügen</string>
     <string name="alerts_edit">Bearbeiten</string>
@@ -347,13 +342,13 @@
     <string name="alerts_save">Speichern</string>
     <string name="alerts_cancel">Abbrechen</string>
     <string name="alerts_invalid">Bitte prüfen Sie die Eingaben: eine Zahl mit mindestens einer Ziffer.</string>
-    <string name="alerts_save_failed">Speichern fehlgeschlagen: Der Kern war nicht bereit oder hat den Eintrag verworfen. Es wurde nichts gespeichert.</string>
+    <string name="alerts_save_failed">Speichern fehlgeschlagen: Der Alarm wurde nicht angenommen. Es wurde nichts gespeichert.</string>
     <string name="alerts_no_symbols">Noch keine Symbole verfügbar: Zuerst Daten importieren (ein Alarm braucht einen aktuellen Preis).</string>
     <string name="alerts_armed">scharf</string>
     <string name="alerts_fired">ausgelöst um %1$s</string>
     <string name="alert_direction_above">über</string>
     <string name="alert_direction_below">unter</string>
-    <string name="alerts_permission_hint">Benachrichtigungen werden blockiert. Aktivieren Sie Benachrichtigungen in den Systemeinstellungen, um die Alarme zu erhalten - der Zustand wird derweil weiter im Kern erfasst.</string>
+    <string name="alerts_permission_hint">Benachrichtigungen sind blockiert. Erlauben Sie sie in den Systemeinstellungen, um Alarme zu erhalten - die Alarme werden weiterhin geprüft.</string>
     <string name="alerts_permission_open_settings">Systemeinstellungen öffnen</string>
     <string name="alerts_run_now_debug">Preis- &amp; Alarmprüfung jetzt ausführen (Debug)</string>
     <string name="alert_channel_name">Preis- &amp; Zielalarme</string>
@@ -426,7 +421,7 @@
     <string name="chart_range_end">Ende</string>
     <string name="navigate_up">Nach oben</string>
     <string name="manual_title">Manuelle Buchungen</string>
-    <string name="manual_help">Buchungen, die Sie von Hand erfassen - Käufe, Verkäufe, Belohnungen, Transfers und Kartenzahlungen. Der App-Kern speichert sie in seiner eigenen Sicherung und zählt sie wie importierte Zeilen; sie bleiben erhalten, wenn Sie eine Datei erneut einlesen.</string>
+    <string name="manual_help">Buchungen, die Sie von Hand erfassen - Käufe, Verkäufe, Belohnungen, Transfers und Kartenzahlungen. Sie zählen wie importierte Zeilen und bleiben erhalten, wenn Sie eine Datei erneut einlesen.</string>
     <string name="manual_empty">Noch keine manuellen Buchungen.</string>
     <string name="manual_dialog_title">Manuelle Buchung</string>
     <string name="manual_type_buy">Kauf</string>
@@ -719,14 +714,14 @@
     <string name="more_spending_hint">Kartenausgaben nach Kategorie, Budgets, wiederkehrende Zahlungen</string>
     <string name="more_wrapup_hint">Ein Monat auf einen Blick</string>
     <string name="more_tax_hint">Gewinne, Erträge und die geschätzte Steuer pro Jahr</string>
-    <string name="more_history_hint">Deine importierten Dateien: öffnen, kombinieren oder löschen</string>
-    <string name="more_manual_hint">Transaktionen, die du selbst einträgst</string>
+    <string name="more_history_hint">Ihre importierten Dateien: öffnen, kombinieren oder löschen</string>
+    <string name="more_manual_hint">Buchungen, die Sie selbst erfassen</string>
     <string name="more_alerts_hint">Kurs- und Zielbenachrichtigungen</string>
     <string name="activity_add">Hinzufügen</string>
     <string name="history_in_use">In Verwendung</string>
     <string name="history_import_file">Datei importieren</string>
     <string name="history_title">Importverlauf</string>
-    <string name="history_empty">Noch keine importierten Dateien. Importiere einen CSV-Export, um zu starten.</string>
+    <string name="history_empty">Noch keine importierten Dateien. Importieren Sie einen CSV-Export, um zu starten.</string>
     <plurals name="transfer_cost_estimated">
         <item quantity="one">Eine Coin-Bewegung liegt vor dem Kursverlauf und ist zum ältesten bekannten Kurs bewertet: Investiert und Gewinn sind ungefähr.</item>
         <item quantity="other">%d Coin-Bewegungen liegen vor dem Kursverlauf und sind zum ältesten bekannten Kurs bewertet: Investiert und Gewinn sind ungefähr.</item>
@@ -749,4 +744,18 @@
     <string name="provider_trade_republic">Trade Republic</string>
     <string name="provider_own_export">CDCsvParser-Export</string>
     <string name="history_supported">Unterstützt: Crypto.com App und Karte (CSV), Trade Republic (Kontoauszug-PDF, Transaktions-CSV), Kraken, BlockPit, Curve (CSV) und der eigene Export dieser App.</string>
+    <string name="keep_data_local">Daten auf diesem Gerät behalten (öffnet beim nächsten Start sofort)</string>
+    <string name="settings_account">Konto</string>
+    <string name="settings_signed_in">Angemeldet: Ihre Daten können in der Cloud gesichert werden.</string>
+    <string name="settings_sign_in_hint">Optional. Melden Sie sich an, um Ihre Daten in der Cloud zu sichern und auf einem anderen Gerät wiederherzustellen.</string>
+    <string name="settings_danger_zone">Gefahrenbereich</string>
+    <string name="settings_startup">Start</string>
+    <string name="settings_display_privacy">Anzeige und Privatsphäre</string>
+    <string name="export_data_hint">Eine CSV mit allem Importierten und Erfassten, zum Aufbewahren oder erneuten Import</string>
+    <string name="delete_price_caches_hint">Kurse werden beim nächsten Bedarf neu geladen</string>
+    <string name="entry_delete">Löschen</string>
+    <string name="entry_delete_title">Diesen Eintrag löschen?</string>
+    <string name="wrapup_filter_on">Positionen unter %1$s %% ausgeblendet</string>
+    <string name="wrapup_filter_off">Alle Positionen werden gezeigt</string>
+    <string name="spending_no_card_data">Noch keine Kartenzahlungen. Importieren Sie einen Crypto.com-Karten- oder Curve-Export, um Ausgaben nach Kategorie, Budgets und wiederkehrende Zahlungen zu sehen.</string>
 </resources>

@@ -87,34 +87,9 @@ fun AssetsSection() {
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-            )
-            OutlinedButton(
-                onClick = { dialog = AssetDialogState(null) },
-                modifier = Modifier.a11yTarget(),
-            ) {
-                Text(addLabel)
-            }
-        }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = help,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(8.dp))
+        SectionHeader(title = title, help = help, addLabel = addLabel, onAdd = { dialog = AssetDialogState(null) })
         if (rows.isEmpty()) {
-            Text(
-                text = emptyText,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            SectionEmpty(emptyText)
         } else {
             rows.forEach { row ->
                 AssetEntryRow(
@@ -188,7 +163,7 @@ private fun AssetEntryRow(
     val editLabel = stringResource(R.string.assets_edit)
     val deleteLabel = stringResource(R.string.assets_delete)
     val categoryLabel = stringResource(categoryLabelRes(row.category))
-    Column(modifier = Modifier.fillMaxWidth()) {
+    EditableEntry(onEdit = onEdit, onDelete = onDelete) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -213,18 +188,6 @@ private fun AssetEntryRow(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(4.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-        ) {
-            TextButton(onClick = onEdit, modifier = Modifier.a11yTarget()) {
-                Text(editLabel)
-            }
-            TextButton(onClick = onDelete, modifier = Modifier.a11yTarget()) {
-                Text(deleteLabel)
-            }
-        }
     }
 }
 

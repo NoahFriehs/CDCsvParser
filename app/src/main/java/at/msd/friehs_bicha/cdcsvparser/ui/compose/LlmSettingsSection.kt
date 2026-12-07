@@ -1,13 +1,13 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
@@ -44,22 +44,22 @@ fun LlmSettingsSection() {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(8.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val options = listOf(
-                null to R.string.llm_off,
-                LlmSummary.Provider.LOCAL to R.string.llm_local,
-                LlmSummary.Provider.ANTHROPIC to R.string.llm_anthropic,
-            )
-            options.forEach { (option, label) ->
-                FilterChip(
+        val options = listOf(
+            null to R.string.llm_off,
+            LlmSummary.Provider.LOCAL to R.string.llm_local,
+            LlmSummary.Provider.ANTHROPIC to R.string.llm_anthropic,
+        )
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            options.forEachIndexed { index, (option, label) ->
+                SegmentedButton(
                     selected = provider == option,
                     onClick = {
                         provider = option
                         PreferenceHelper.setLlmProvider(context, option)
                     },
-                    label = { Text(stringResource(label)) },
+                    shape = SegmentedButtonDefaults.itemShape(index, options.size),
                     modifier = Modifier.a11yTarget(),
-                )
+                ) { Text(stringResource(label)) }
             }
         }
         val current = provider ?: return@Column

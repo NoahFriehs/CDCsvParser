@@ -1,12 +1,13 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -49,9 +50,9 @@ fun DisplayCurrencySection() {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(8.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            DisplayCurrency.CODES.forEach { code ->
-                FilterChip(
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            DisplayCurrency.CODES.forEachIndexed { index, code ->
+                SegmentedButton(
                     selected = code == selected,
                     onClick = {
                         selected = code
@@ -61,9 +62,9 @@ fun DisplayCurrencySection() {
                             loading = false
                         }
                     },
-                    label = { Text(code) },
+                    shape = SegmentedButtonDefaults.itemShape(index, DisplayCurrency.CODES.size),
                     modifier = Modifier.a11yTarget(),
-                )
+                ) { Text(code) }
             }
         }
         val caption = when {

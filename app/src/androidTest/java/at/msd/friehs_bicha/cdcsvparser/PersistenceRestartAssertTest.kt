@@ -106,12 +106,8 @@ internal class PersistenceRestartAssertTest : PersistenceRestartSupport(wipesAtS
         ensureOnOverview()
         openSettings()
         assertTrue(
-            "'store data local' toggle lost across the restart - screen had: ${visibleTexts()}",
-            switchIsChecked(str(R.string.store_data_local_needed_for_faststart)),
-        )
-        assertTrue(
-            "'enable fast start' toggle lost across the restart - screen had: ${visibleTexts()}",
-            switchIsChecked(str(R.string.enable_faststart)),
+            "'keep data local' switch lost across the restart - screen had: ${visibleTexts()}",
+            switchIsChecked(str(R.string.keep_data_local)),
         )
     }
 

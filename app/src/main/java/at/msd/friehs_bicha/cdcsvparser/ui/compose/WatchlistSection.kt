@@ -77,26 +77,13 @@ fun WatchlistSection() {
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(stringResource(R.string.watchlist_title), style = MaterialTheme.typography.titleMedium)
-            OutlinedButton(onClick = { adding = true }, modifier = Modifier.a11yTarget()) {
-                Text(stringResource(R.string.assets_add))
-            }
-        }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            stringResource(R.string.watchlist_help),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        SectionHeader(
+            title = stringResource(R.string.watchlist_title),
+            help = stringResource(R.string.watchlist_help),
+            addLabel = stringResource(R.string.assets_add),
+            onAdd = { adding = true },
         )
-        Spacer(Modifier.height(8.dp))
-        if (items.isEmpty()) {
-            Text(
-                stringResource(R.string.watchlist_empty),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        if (items.isEmpty()) SectionEmpty(stringResource(R.string.watchlist_empty))
         items.forEach { item ->
             WatchRow(
                 item = item,

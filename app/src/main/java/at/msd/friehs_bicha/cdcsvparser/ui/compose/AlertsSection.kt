@@ -7,7 +7,6 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,6 +17,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -139,48 +140,34 @@ fun AlertsSection() {
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-            )
-            OutlinedButton(
-                onClick = { requestAdd() },
-                enabled = heldSymbols.isNotEmpty() || (dialog != null),
-                modifier = Modifier.a11yTarget(),
-            ) {
-                Text(addLabel)
-            }
-        }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = help,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        SectionHeader(
+            title = title,
+            help = help,
+            addLabel = addLabel,
+            onAdd = { requestAdd() },
+            addEnabled = heldSymbols.isNotEmpty() || (dialog != null),
         )
-        Spacer(Modifier.height(8.dp))
         if (!notificationsEnabled) {
-            // The delivery is blocked: the state still latches in the
-            // core, the CRUD works, the notifications wait for the grant.
-            Text(
-                text = permissionHint,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-            )
-            Spacer(Modifier.height(4.dp))
-            TextButton(onClick = { openNotificationSettings() }, modifier = Modifier.a11yTarget()) {
-                Text(openSettings)
+            // The delivery is blocked: the alerts are still checked, the
+            // notifications wait for the grant. A banner with its fix.
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = permissionHint,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                    )
+                    TextButton(onClick = { openNotificationSettings() }, modifier = Modifier.a11yTarget()) {
+                        Text(openSettings)
+                    }
+                }
             }
         }
         if (rows.isEmpty()) {
-            Text(
-                text = emptyText,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            SectionEmpty(emptyText)
         } else {
             rows.forEach { row ->
                 AlertEntryRow(
@@ -257,7 +244,7 @@ private fun AlertEntryRow(
     onDelete: () -> Unit,
 ) {
     val directionText = stringResource(alertDirectionLabelRes(row.direction))
-    Column(modifier = Modifier.fillMaxWidth()) {
+    EditableEntry(onEdit = onEdit, onDelete = onDelete) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -286,18 +273,6 @@ private fun AlertEntryRow(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(4.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-        ) {
-            TextButton(onClick = onEdit, modifier = Modifier.a11yTarget()) {
-                Text(editLabel)
-            }
-            TextButton(onClick = onDelete, modifier = Modifier.a11yTarget()) {
-                Text(deleteLabel)
-            }
-        }
     }
 }
 

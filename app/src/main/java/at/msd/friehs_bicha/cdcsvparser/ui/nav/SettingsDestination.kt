@@ -60,8 +60,7 @@ class SettingsViewModel : ViewModel() {
 
     private val context: Context get() = App.instance
 
-    var dataLocal by mutableStateOf(false); private set
-    var fastStart by mutableStateOf(false); private set
+    var keepLocal by mutableStateOf(false); private set
     var deltaBasis30d by mutableStateOf(false); private set
     var signedIn by mutableStateOf(FirebaseAuth.getInstance().currentUser != null); private set
     var cgKey by mutableStateOf(""); private set
@@ -86,8 +85,10 @@ class SettingsViewModel : ViewModel() {
     }
 
     fun readPreferences() {
-        dataLocal = PreferenceHelper.getIsDataLocal(context)
-        fastStart = PreferenceHelper.getFastStartEnabled(context)
+        // One switch for both stored flags; a state with only one of them on
+        // (from the two-switch screen) counts as on and is completed.
+        keepLocal = PreferenceHelper.getIsDataLocal(context) || PreferenceHelper.getFastStartEnabled(context)
+        if (keepLocal) changeKeepLocal(true)
         deltaBasis30d = PreferenceHelper.getDeltaBasis30d(context)
         cgKey = PreferenceHelper.getCoinGeckoApiKey(context)
         ccKey = PreferenceHelper.getCryptoCompareApiKey(context)
@@ -101,8 +102,11 @@ class SettingsViewModel : ViewModel() {
         signedIn = FirebaseAuth.getInstance().currentUser != null
     }
 
-    fun changeDataLocal(value: Boolean) { dataLocal = value; PreferenceHelper.setIsDataLocal(context, value) }
-    fun changeFastStart(value: Boolean) { fastStart = value; PreferenceHelper.setFastStartEnabled(context, value) }
+    fun changeKeepLocal(value: Boolean) {
+        keepLocal = value
+        PreferenceHelper.setIsDataLocal(context, value)
+        PreferenceHelper.setFastStartEnabled(context, value)
+    }
     fun changeDeltaBasis30d(value: Boolean) { deltaBasis30d = value; PreferenceHelper.setDeltaBasis30d(context, value) }
     fun changeCgKey(key: String) { cgKey = key; PreferenceHelper.setCoinGeckoApiKey(context, key) }
     fun changeCcKey(key: String) { ccKey = key; PreferenceHelper.setCryptoCompareApiKey(context, key) }
@@ -301,11 +305,8 @@ fun SettingsDestination(
     }
 
     SettingsScreen(
-        dataLocal = viewModel.dataLocal,
-        onDataLocalChange = viewModel::changeDataLocal,
-        fastStart = viewModel.fastStart,
-        fastStartEnabled = viewModel.dataLocal,
-        onFastStartChange = viewModel::changeFastStart,
+        keepLocal = viewModel.keepLocal,
+        onKeepLocalChange = viewModel::changeKeepLocal,
         deltaBasis30d = viewModel.deltaBasis30d,
         onDeltaBasis30dChange = viewModel::changeDeltaBasis30d,
         isSignedIn = viewModel.signedIn,

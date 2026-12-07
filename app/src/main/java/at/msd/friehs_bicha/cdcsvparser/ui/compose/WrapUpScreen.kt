@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -84,6 +85,7 @@ fun WrapUpScreen() {
         }
     }
     var hideSmall by remember { mutableStateOf(PreferenceHelper.getWrapUpHideSmall(context)) }
+    var moversOptions by remember { mutableStateOf(false) }
     var minPercentText by remember { mutableStateOf(PreferenceHelper.getWrapUpMinPercent(context)) }
     val minShare = WrapUpLines.parsePercent(minPercentText)
     val allMovers = remember(month, wrap, history) {
@@ -174,35 +176,58 @@ fun WrapUpScreen() {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                // The movers filter is a setting, not part of the report: a link opens it.
+                TextButton(onClick = { moversOptions = true }, modifier = Modifier.a11yTarget()) {
                     Text(
-                        stringResource(R.string.wrapup_hide_small),
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Switch(
-                        checked = hideSmall,
-                        onCheckedChange = {
-                            hideSmall = it
-                            PreferenceHelper.setWrapUpHideSmall(context, it)
+                        if (hideSmall) {
+                            stringResource(R.string.wrapup_filter_on, minPercentText)
+                        } else {
+                            stringResource(R.string.wrapup_filter_off)
                         },
-                    )
-                }
-                if (hideSmall) {
-                    OutlinedTextField(
-                        value = minPercentText,
-                        onValueChange = {
-                            minPercentText = it
-                            if (WrapUpLines.parsePercent(it) != null) PreferenceHelper.setWrapUpMinPercent(context, it)
-                        },
-                        label = { Text(stringResource(R.string.wrapup_min_percent)) },
-                        isError = minShare == null,
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
+        }
+        if (moversOptions) {
+            AlertDialog(
+                onDismissRequest = { moversOptions = false },
+                title = { Text(stringResource(R.string.wrapup_hide_small)) },
+                text = {
+                    Column {
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                stringResource(R.string.wrapup_hide_small),
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Switch(
+                                checked = hideSmall,
+                                onCheckedChange = {
+                                    hideSmall = it
+                                    PreferenceHelper.setWrapUpHideSmall(context, it)
+                                },
+                            )
+                        }
+                        if (hideSmall) {
+                            OutlinedTextField(
+                                value = minPercentText,
+                                onValueChange = {
+                                    minPercentText = it
+                                    if (WrapUpLines.parsePercent(it) != null) PreferenceHelper.setWrapUpMinPercent(context, it)
+                                },
+                                label = { Text(stringResource(R.string.wrapup_min_percent)) },
+                                isError = minShare == null,
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { moversOptions = false }) { Text(stringResource(android.R.string.ok)) }
+                },
+            )
         }
         val endpoint = remember { LlmClient.configured(context) }
         if (endpoint != null) {

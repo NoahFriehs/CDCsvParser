@@ -3,8 +3,8 @@ package at.msd.friehs_bicha.cdcsvparser.ui.compose
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,27 +16,28 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenu
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -242,13 +243,9 @@ private fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Stable per-currency hue so an avatar keeps its color across
-            // re-sorts. Short symbols have small, close hash codes: stepping
-            // by the golden angle spreads neighbours around the wheel.
-            val hue = (Math.floorMod(row.currencyType.hashCode(), 997) * 137.508f) % 360f
             AssetAvatar(
                 symbol = if (row.part == WalletPart.SECURITIES) name.take(2) else row.currencyType,
-                tint = Color.hsv(hue, 0.55f, if (isSystemInDarkTheme()) 0.85f else 0.55f),
+                colorKey = row.currencyType,
             )
             Column(
                 modifier = Modifier
@@ -456,46 +453,69 @@ fun WalletViewScreen(
                             value = search,
                             onValueChange = { search = it; onSearchChanged(it) },
                             placeholder = { Text(stringResource(R.string.filter_coin_list)) },
+                            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                             singleLine = true,
-                            modifier = Modifier.weight(1.3f),
-                        )
-                        ExposedDropdownMenuBox(
-                            expanded = sortKeyExpanded,
-                            onExpandedChange = { sortKeyExpanded = it },
+                            shape = RoundedCornerShape(28.dp),
+                            colors = TextFieldDefaults.colors(
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent,
+                            ),
                             modifier = Modifier.weight(1f),
-                        ) {
-                            TextField(
-                                value = sortValues[sortKey],
-                                onValueChange = {},
-                                readOnly = true,
-                                singleLine = true,
-                                label = { Text(stringResource(R.string.sort_by)) },
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(sortKeyExpanded) },
-                                modifier = Modifier
-                                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                                    .fillMaxWidth(),
+                        )
+                        // One chip says how the list is sorted and opens every list option.
+                        Box {
+                            FilterChip(
+                                selected = sortKeyExpanded,
+                                onClick = { sortKeyExpanded = true },
+                                label = { Text(sortValues[sortKey] + if (sortDirection == 0) " ↓" else " ↑") },
+                                modifier = Modifier.a11yTarget(),
                             )
-                            ExposedDropdownMenu(
+                            DropdownMenu(
                                 expanded = sortKeyExpanded,
                                 onDismissRequest = { sortKeyExpanded = false },
                             ) {
                                 sortValues.forEachIndexed { index, label ->
                                     DropdownMenuItem(
                                         text = { Text(label) },
+                                        leadingIcon = if (index == sortKey) {
+                                            { Icon(Icons.Filled.Check, contentDescription = null) }
+                                        } else {
+                                            null
+                                        },
                                         onClick = {
                                             if (index != sortKey) onSortKeySelected(index)
                                             sortKeyExpanded = false
                                         },
                                     )
                                 }
+                                HorizontalDivider()
+                                // 0 = descending, 1 = ascending (the view model's index).
+                                directions.forEachIndexed { index, label ->
+                                    DropdownMenuItem(
+                                        text = { Text(label) },
+                                        leadingIcon = if (index == sortDirection) {
+                                            { Icon(Icons.Filled.Check, contentDescription = null) }
+                                        } else {
+                                            null
+                                        },
+                                        onClick = {
+                                            if (index != sortDirection) onSortDirectionSelected(index)
+                                            sortKeyExpanded = false
+                                        },
+                                    )
+                                }
+                                if (hasOutside) {
+                                    HorizontalDivider()
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.wallets_show_outside)) },
+                                        leadingIcon = { Checkbox(checked = outsideShown, onCheckedChange = null) },
+                                        onClick = {
+                                            onOutsideShown(!outsideShown)
+                                            sortKeyExpanded = false
+                                        },
+                                    )
+                                }
                             }
-                        }
-                        // 0 = descending, 1 = ascending (the view model's index).
-                        IconButton(onClick = { onSortDirectionSelected(1 - sortDirection) }) {
-                            Icon(
-                                if (sortDirection == 0) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
-                                contentDescription = directions[sortDirection],
-                            )
                         }
                     }
 
@@ -529,23 +549,6 @@ fun WalletViewScreen(
             }
             items(rows, key = { it.walletId }) { row ->
                 WalletRowView(row) { onWalletClick(row.walletId) }
-            }
-            if (hasOutside) {
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            stringResource(R.string.wallets_show_outside),
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Switch(checked = outsideShown, onCheckedChange = onOutsideShown)
-                    }
-                }
             }
         }
     }

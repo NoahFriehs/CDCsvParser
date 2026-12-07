@@ -54,8 +54,7 @@ internal class PersistenceRestartSetupTest : PersistenceRestartSupport(wipesAtSt
         )
 
         openSettings()
-        toggleSwitch(str(R.string.store_data_local_needed_for_faststart))
-        toggleSwitch(str(R.string.enable_faststart))
+        toggleSwitch(str(R.string.keep_data_local))
         // The host kills the process right after this leg: an uncommitted
         // toggle would make the restart land on the main screen and the
         // assertion fail for the wrong reason.
@@ -63,7 +62,7 @@ internal class PersistenceRestartSetupTest : PersistenceRestartSupport(wipesAtSt
     }
 
     /**
-     * Leg 2 setup: the same two fast-start toggles flipped through the
+     * Leg 2 setup: the fast-start switch flipped through the
      * settings screen on an otherwise pristine install (no import) -
      * the plain settings-store-across-restart case.
      */
@@ -71,8 +70,7 @@ internal class PersistenceRestartSetupTest : PersistenceRestartSupport(wipesAtSt
     fun flipFastStartToggles() {
         ensureOnOverview()
         openSettings()
-        toggleSwitch(str(R.string.store_data_local_needed_for_faststart))
-        toggleSwitch(str(R.string.enable_faststart))
+        toggleSwitch(str(R.string.keep_data_local))
         awaitFastStartCommitted()
     }
 

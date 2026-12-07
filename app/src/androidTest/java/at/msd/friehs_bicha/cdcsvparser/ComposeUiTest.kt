@@ -412,8 +412,7 @@ class ComposeUiTest {
         ensureOnOverview()
         tap(waitText(str(R.string.tab_more)))
         tap(waitText(str(R.string.settings)))
-        waitText(str(R.string.store_data_local_needed_for_faststart))
-        waitText(str(R.string.enable_faststart))
+        waitText(str(R.string.keep_data_local))
     }
 
     @Test

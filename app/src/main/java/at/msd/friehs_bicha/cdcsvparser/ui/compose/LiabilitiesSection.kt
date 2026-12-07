@@ -77,34 +77,9 @@ fun LiabilitiesSection() {
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-            )
-            OutlinedButton(
-                onClick = { dialog = LiabilityDialogState(null) },
-                modifier = Modifier.a11yTarget(),
-            ) {
-                Text(addLabel)
-            }
-        }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = help,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(8.dp))
+        SectionHeader(title = title, help = help, addLabel = addLabel, onAdd = { dialog = LiabilityDialogState(null) })
         if (rows.isEmpty()) {
-            Text(
-                text = emptyText,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            SectionEmpty(emptyText)
         } else {
             rows.forEach { row ->
                 LiabilityEntryRow(
@@ -180,7 +155,7 @@ private fun LiabilityEntryRow(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
+    EditableEntry(onEdit = onEdit, onDelete = onDelete) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -198,7 +173,7 @@ private fun LiabilityEntryRow(
         val detail = buildString {
             append(LiabilityLine.formatDecimal(row.annualRatePct)).append(" % p.a.")
             append(" \u00B7 ").append(DateFormats.day(row.start))
-            row.end?.let { append(" \u00B7 ").append(it) }
+            row.end?.let { append(" \u00B7 ").append(DateFormats.day(it)) }
             row.monthlyPaymentEur?.let {
                 append(" \u00B7 ")
                 append(StringHelper.formatAmountToString(it))
@@ -210,18 +185,6 @@ private fun LiabilityEntryRow(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(4.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-        ) {
-            TextButton(onClick = onEdit, modifier = Modifier.a11yTarget()) {
-                Text(editLabel)
-            }
-            TextButton(onClick = onDelete, modifier = Modifier.a11yTarget()) {
-                Text(deleteLabel)
-            }
-        }
     }
 }
 
