@@ -12,6 +12,12 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -27,6 +33,9 @@ import androidx.compose.ui.res.stringResource
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.ExportGuideSheet
+import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportGuides
+import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -145,6 +154,8 @@ private val PICKABLE_TYPES = listOf(
 
 @Composable
 private fun ImportTypeDialog(onDismiss: () -> Unit, onPick: (AppType) -> Unit) {
+    var guide by remember { mutableStateOf<ExportSource?>(null) }
+    guide?.let { ExportGuideSheet(start = it, onDismiss = { guide = null }) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.import_type_title)) },
@@ -156,14 +167,26 @@ private fun ImportTypeDialog(onDismiss: () -> Unit, onPick: (AppType) -> Unit) {
                     modifier = Modifier.padding(bottom = 8.dp),
                 )
                 PICKABLE_TYPES.forEach { (type, label) ->
-                    Text(
-                        text = stringResource(label),
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onPick(type) }
-                            .padding(vertical = 12.dp),
-                    )
+                    val name = stringResource(label)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = name,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { onPick(type) }
+                                .padding(vertical = 12.dp),
+                        )
+                        // Unsure which export it is: the guide says where each comes from.
+                        ExportGuides.forType(type).firstOrNull()?.let { source ->
+                            IconButton(onClick = { guide = source }) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Info,
+                                    contentDescription = stringResource(R.string.guides_picker_link, name),
+                                )
+                            }
+                        }
+                    }
                 }
             }
         },

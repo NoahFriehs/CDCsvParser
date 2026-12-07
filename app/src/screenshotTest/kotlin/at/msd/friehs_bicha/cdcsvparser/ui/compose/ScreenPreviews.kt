@@ -11,6 +11,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.DeltaBasis
 import at.msd.friehs_bicha.cdcsvparser.app.SummaryDelta
+import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportSource
 import com.android.tools.screenshot.PreviewTest
 
 /** Every screenshot in both themes, at the local AVD's phone width. */
@@ -114,4 +115,18 @@ fun MetricCardPreview() = Themed {
 @Composable
 fun AboutScreenPreview() = Themed {
     AboutScreen(onMailClick = {})
+}
+
+@PreviewTest
+@LightDark
+@Composable
+fun ExportGuideListPreview() = Themed {
+    ExportGuideList(onOpen = {})
+}
+
+@PreviewTest
+@LightDark
+@Composable
+fun ExportGuidePreview() = Themed {
+    ExportGuide(ExportSource.TrCsv, onBack = {})
 }

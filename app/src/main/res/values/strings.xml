@@ -765,4 +765,88 @@
     <string name="wrapup_filter_on">Hiding positions below %1$s %%</string>
     <string name="wrapup_filter_off">Showing all positions</string>
     <string name="spending_no_card_data">No card payments yet. Import a Crypto.com card or Curve export to see your spending by category, budgets and recurring payments.</string>
+    <string name="guides_title">How to get your data</string>
+    <string name="guides_overview_link">How do I get my data?</string>
+    <string name="guides_picker_link">How to export %1$s</string>
+    <string name="guide_kind_csv">CSV file</string>
+    <string name="guide_kind_pdf">PDF file</string>
+    <string name="guide_steps">Steps</string>
+    <string name="guide_reads">What the app reads</string>
+    <string name="guide_tips">Tips</string>
+    <string name="guide_help_link">Open the provider\'s help page</string>
+    <string name="guide_checked">Steps checked: %1$s</string>
+    <string name="guide_unverified">Steps not yet confirmed by the provider\'s help pages - the labels in the app may differ.</string>
+    <string name="guide_back">Back to all guides</string>
+    <string name="guide_tr_csv_title">Trade Republic (transaction export)</string>
+    <string name="guide_tr_pdf_title">Trade Republic (account statement)</string>
+    <string name="guide_cdc_help_url">https://help.crypto.com/en/articles/3438579</string>
+    <string name="guide_kraken_help_url">https://support.kraken.com/articles/208267878</string>
+    <string name="guide_blockpit_help_url">https://intercom.help/blockpit/en/articles/12137149</string>
+    <string-array name="guide_cdc_app_steps">
+        <item>In the Crypto.com app open Accounts and tap the History icon (top right).</item>
+        <item>Tap Export (top right).</item>
+        <item>Pick Crypto Wallet, a start and an end date, then tap Export to CSV.</item>
+        <item>When the report is ready, tap Download and save the file.</item>
+        <item>Here: Import file and pick the CSV.</item>
+    </string-array>
+    <string name="guide_cdc_app_reads">Every crypto wallet row: buys, sells, exchanges, deposits, withdrawals and rewards. Wallets, invested amounts and P/L are built from them.</string>
+    <string name="guide_cdc_app_tips">One report holds at most 3 years - for a longer history export each span and open the files combined (check them in the import history). A download link expires 30 days after the export. The cash wallet is a separate export the app does not read.</string>
+    <string-array name="guide_cdc_card_steps">
+        <item>In the Crypto.com app open the Card tab, tap More, then Settings.</item>
+        <item>Tap Export Transaction History.</item>
+        <item>In the Transaction field pick Crypto.com Card and choose the date range.</item>
+        <item>Tap Export to CSV and download the file to your phone.</item>
+        <item>Here: Import file and pick the CSV.</item>
+    </string-array>
+    <string name="guide_cdc_card_reads">Card payments, refunds and top-ups: the Spending screen, categories, budgets and recurring payments.</string>
+    <string name="guide_cdc_card_tips">One report holds at most 3 years; download links expire after 30 days.</string>
+    <string-array name="guide_tr_csv_steps">
+        <item>In the Trade Republic app open your Profile.</item>
+        <item>Tap Account statements, then Transaction export.</item>
+        <item>Choose All transactions (or a period) and tap Create.</item>
+        <item>Save or share the CSV to your phone\'s files.</item>
+        <item>Here: Import file and pick the CSV.</item>
+    </string-array>
+    <string name="guide_tr_csv_reads">Buys, sells and savings plans with their fees and taxes, deposits, withdrawals, interest, dividends and card payments of the cash account.</string>
+    <string name="guide_tr_csv_tips">Prefer this over the PDF statement: it carries fees and taxes per row and covers the whole history. The export exists only in the mobile app - import the file unchanged.</string>
+    <string-array name="guide_tr_pdf_steps">
+        <item>In the Trade Republic app open your Profile.</item>
+        <item>Tap Account statements and open the account statement for the period you need.</item>
+        <item>Save or share the PDF to your phone\'s files.</item>
+        <item>Here: Import file and pick the PDF.</item>
+    </string-array>
+    <string name="guide_tr_pdf_reads">The cash account bookings: transfers, trades, interest and card payments.</string>
+    <string name="guide_tr_pdf_tips">Use the transaction export (CSV) when you can - the statement has no per-trade fees and taxes.</string>
+    <string-array name="guide_kraken_steps">
+        <item>Sign in on kraken.com, click your profile icon (top right) and choose Documents.</item>
+        <item>Click Create export and pick Trades.</item>
+        <item>Set a start and an end date, choose CSV and click Generate.</item>
+        <item>When its download icon turns active, download the file and copy it to your phone.</item>
+        <item>Here: Import file and pick the CSV.</item>
+    </string-array>
+    <string name="guide_kraken_reads">Every executed trade: pair, side, price, volume and fee.</string>
+    <string name="guide_kraken_tips">An export can take from a few minutes up to several days and Kraken sends no email - check the Documents page. Times are in UTC. Deposits and withdrawals are in the Ledgers export, which the app does not read.</string>
+    <string-array name="guide_blockpit_steps">
+        <item>Sign in to Blockpit and open Transactions.</item>
+        <item>Optionally filter, e.g. by tax year - without filters the whole history is exported.</item>
+        <item>Click Export and download the CSV.</item>
+        <item>Here: Import file and pick the CSV.</item>
+    </string-array>
+    <string name="guide_blockpit_reads">The transactions of every connected wallet and exchange, as Blockpit labels them.</string>
+    <string name="guide_blockpit_tips">Transactions you excluded from the tax report are not in the export. Transfers come out as separate deposit and withdrawal rows.</string>
+    <string-array name="guide_curve_steps">
+        <item>In the Curve app open your transactions.</item>
+        <item>Use the CSV export - it covers all cards added to Curve.</item>
+        <item>Save the file to your phone.</item>
+        <item>Here: Import file and pick the CSV.</item>
+    </string-array>
+    <string name="guide_curve_reads">Card payments and refunds through Curve: the Spending screen, categories and budgets.</string>
+    <string name="guide_curve_tips">If the app asks which export the file is, pick Curve.</string>
+    <string-array name="guide_own_export_steps">
+        <item>In this app open More, then Settings.</item>
+        <item>Under Data tap Export data and choose where to save the file.</item>
+        <item>To restore, import that file like any other export.</item>
+    </string-array>
+    <string name="guide_own_export_reads">Everything imported and entered by hand, in one file.</string>
+    <string name="guide_own_export_tips">Keep a copy outside the phone - it is the full restore point if the app data is lost.</string>
 </resources>

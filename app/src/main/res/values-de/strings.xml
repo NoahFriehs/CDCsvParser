@@ -758,4 +758,88 @@
     <string name="wrapup_filter_on">Positionen unter %1$s %% ausgeblendet</string>
     <string name="wrapup_filter_off">Alle Positionen werden gezeigt</string>
     <string name="spending_no_card_data">Noch keine Kartenzahlungen. Importieren Sie einen Crypto.com-Karten- oder Curve-Export, um Ausgaben nach Kategorie, Budgets und wiederkehrende Zahlungen zu sehen.</string>
+    <string name="guides_title">So kommen Sie zu Ihren Daten</string>
+    <string name="guides_overview_link">Wie bekomme ich meine Daten?</string>
+    <string name="guides_picker_link">So exportieren Sie %1$s</string>
+    <string name="guide_kind_csv">CSV-Datei</string>
+    <string name="guide_kind_pdf">PDF-Datei</string>
+    <string name="guide_steps">Schritte</string>
+    <string name="guide_reads">Was die App liest</string>
+    <string name="guide_tips">Tipps</string>
+    <string name="guide_help_link">Hilfeseite des Anbieters öffnen</string>
+    <string name="guide_checked">Schritte geprüft: %1$s</string>
+    <string name="guide_unverified">Schritte noch nicht durch die Hilfeseiten des Anbieters bestätigt - die Bezeichnungen in der App können abweichen.</string>
+    <string name="guide_back">Zurück zu allen Anleitungen</string>
+    <string name="guide_tr_csv_title">Trade Republic (Transaktionsexport)</string>
+    <string name="guide_tr_pdf_title">Trade Republic (Kontoauszug)</string>
+    <string name="guide_cdc_help_url">https://help.crypto.com/de/articles/3438579</string>
+    <string name="guide_kraken_help_url">https://support.kraken.com/de/articles/208267878</string>
+    <string name="guide_blockpit_help_url">https://intercom.help/blockpit/de/articles/12137149</string>
+    <string-array name="guide_cdc_app_steps">
+        <item>In der Crypto.com-App Konten öffnen und oben rechts das Verlauf-Symbol antippen.</item>
+        <item>Oben rechts Exportieren antippen.</item>
+        <item>Krypto Wallet sowie Start- und Enddatum wählen, dann Als CSV exportieren antippen.</item>
+        <item>Ist der Bericht fertig, Download antippen und die Datei speichern.</item>
+        <item>Hier: Datei importieren und die CSV wählen.</item>
+    </string-array>
+    <string name="guide_cdc_app_reads">Jede Zeile der Krypto-Wallet: Käufe, Verkäufe, Tausch, Ein- und Auszahlungen und Prämien. Daraus entstehen Wallets, investierte Beträge und G/V.</string>
+    <string name="guide_cdc_app_tips">Ein Bericht umfasst höchstens 3 Jahre - für eine längere Historie jeden Zeitraum exportieren und die Dateien kombiniert öffnen (im Importverlauf anhaken). Ein Download-Link läuft 30 Tage nach dem Export ab. Das Cash-Konto ist ein eigener Export, den die App nicht liest.</string>
+    <string-array name="guide_cdc_card_steps">
+        <item>In der Crypto.com-App den Tab Card öffnen, Mehr und dann Einstellungen antippen.</item>
+        <item>Transaktionsverlauf exportieren wählen.</item>
+        <item>Im Feld Transaktion Crypto.com Card wählen und den Zeitraum festlegen.</item>
+        <item>Als CSV exportieren wählen und die Datei aufs Handy laden.</item>
+        <item>Hier: Datei importieren und die CSV wählen.</item>
+    </string-array>
+    <string name="guide_cdc_card_reads">Kartenzahlungen, Erstattungen und Aufladungen: der Ausgaben-Bildschirm, Kategorien, Budgets und wiederkehrende Zahlungen.</string>
+    <string name="guide_cdc_card_tips">Ein Bericht umfasst höchstens 3 Jahre; Download-Links laufen nach 30 Tagen ab.</string>
+    <string-array name="guide_tr_csv_steps">
+        <item>In der Trade-Republic-App Ihr Profil öffnen.</item>
+        <item>Kontoauszüge und dann Transaktionsexport antippen.</item>
+        <item>Alle Transaktionen (oder einen Zeitraum) wählen und Erstellen antippen.</item>
+        <item>Die CSV in den Dateien des Handys speichern oder teilen.</item>
+        <item>Hier: Datei importieren und die CSV wählen.</item>
+    </string-array>
+    <string name="guide_tr_csv_reads">Käufe, Verkäufe und Sparpläne mit Gebühren und Steuern, Ein- und Auszahlungen, Zinsen, Dividenden und Kartenzahlungen des Verrechnungskontos.</string>
+    <string name="guide_tr_csv_tips">Besser als der PDF-Kontoauszug: Gebühren und Steuern je Zeile und die ganze Historie. Den Export gibt es nur in der Handy-App - die Datei unverändert importieren.</string>
+    <string-array name="guide_tr_pdf_steps">
+        <item>In der Trade-Republic-App Ihr Profil öffnen.</item>
+        <item>Kontoauszüge antippen und den Kontoauszug für den gewünschten Zeitraum öffnen.</item>
+        <item>Das PDF in den Dateien des Handys speichern oder teilen.</item>
+        <item>Hier: Datei importieren und das PDF wählen.</item>
+    </string-array>
+    <string name="guide_tr_pdf_reads">Die Buchungen des Verrechnungskontos: Überweisungen, Trades, Zinsen und Kartenzahlungen.</string>
+    <string name="guide_tr_pdf_tips">Wenn möglich den Transaktionsexport (CSV) verwenden - der Kontoauszug hat keine Gebühren und Steuern je Trade.</string>
+    <string-array name="guide_kraken_steps">
+        <item>Auf kraken.com anmelden, oben rechts auf das Profilsymbol klicken und Documents (Dokumente) wählen.</item>
+        <item>Create export klicken und Trades wählen.</item>
+        <item>Start- und Enddatum setzen, CSV wählen und Generate klicken.</item>
+        <item>Sobald das Download-Symbol aktiv ist, die Datei laden und aufs Handy kopieren.</item>
+        <item>Hier: Datei importieren und die CSV wählen.</item>
+    </string-array>
+    <string name="guide_kraken_reads">Jeder ausgeführte Trade: Paar, Richtung, Preis, Menge und Gebühr.</string>
+    <string name="guide_kraken_tips">Ein Export dauert wenige Minuten bis mehrere Tage, Kraken schickt keine E-Mail - auf der Documents-Seite nachsehen. Zeiten sind in UTC. Ein- und Auszahlungen stehen im Ledgers-Export, den die App nicht liest.</string>
+    <string-array name="guide_blockpit_steps">
+        <item>Bei Blockpit anmelden und Transaktionen öffnen.</item>
+        <item>Optional filtern, z. B. nach Steuerjahr - ohne Filter wird die ganze Historie exportiert.</item>
+        <item>Exportieren klicken und die CSV herunterladen.</item>
+        <item>Hier: Datei importieren und die CSV wählen.</item>
+    </string-array>
+    <string name="guide_blockpit_reads">Die Transaktionen aller verbundenen Wallets und Börsen, wie Blockpit sie einordnet.</string>
+    <string name="guide_blockpit_tips">Vom Steuerreport ausgeschlossene Transaktionen fehlen im Export. Transfers kommen als getrennte Ein- und Auszahlungszeilen.</string>
+    <string-array name="guide_curve_steps">
+        <item>In der Curve-App Ihre Transaktionen öffnen.</item>
+        <item>Den CSV-Export verwenden - er umfasst alle in Curve hinterlegten Karten.</item>
+        <item>Die Datei auf dem Handy speichern.</item>
+        <item>Hier: Datei importieren und die CSV wählen.</item>
+    </string-array>
+    <string name="guide_curve_reads">Kartenzahlungen und Erstattungen über Curve: der Ausgaben-Bildschirm, Kategorien und Budgets.</string>
+    <string name="guide_curve_tips">Fragt die App, welcher Export die Datei ist, Curve wählen.</string>
+    <string-array name="guide_own_export_steps">
+        <item>In dieser App Mehr und dann Einstellungen öffnen.</item>
+        <item>Unter Daten Daten exportieren antippen und den Speicherort wählen.</item>
+        <item>Zum Wiederherstellen die Datei wie jeden anderen Export importieren.</item>
+    </string-array>
+    <string name="guide_own_export_reads">Alles Importierte und von Hand Eingegebene in einer Datei.</string>
+    <string name="guide_own_export_tips">Eine Kopie außerhalb des Handys aufbewahren - sie ist der vollständige Wiederherstellungspunkt, falls die App-Daten verloren gehen.</string>
 </resources>
