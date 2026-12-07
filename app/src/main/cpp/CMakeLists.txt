@@ -20,6 +20,8 @@ add_library(${CMAKE_PROJECT_NAME} SHARED
         library.cpp
         BalanceSheet.h
         BalanceSheet.cpp
+        BalanceSheetEval.cpp
+        SheetSerde.cpp
         Fire.h
         Fire.cpp
         Spending.h
@@ -39,6 +41,9 @@ add_library(${CMAKE_PROJECT_NAME} SHARED
         TransactionParser.cpp
         TransactionParser.h
         TransactionManager.cpp
+        TransactionManagerImport.cpp
+        TransactionManagerSeries.cpp
+        TransactionManagerState.cpp
         TransactionManager.h
         Transaction/BaseTransaction.cpp
         Transaction/BaseTransaction.h
