@@ -1003,4 +1003,32 @@
     <string name="e1kv_pdf_sales">Verkäufe %1$d</string>
     <string name="e1kv_pdf_created">Erstellt am %1$s mit CDCsvParser. Nur zur Information, keine Steuerberatung.</string>
     <string name="mapping_domestic">Österreichische Bank oder Broker (behält die KESt ein)</string>
+    <string name="income_title">Erträge</string>
+    <string name="more_income_hint">Dividenden, Ausschüttungen und Zinsen; die nächsten 12 Monate</string>
+    <string name="income_empty">In den importierten Daten gibt es noch keine Dividenden, Ausschüttungen oder Zinsen.</string>
+    <string name="income_last_12m">Letzte 12 Monate, vor Steuern</string>
+    <string name="income_net_after_tax">%1$s nach Steuern</string>
+    <string name="income_next_12m">Nächste 12 Monate: etwa %1$s</string>
+    <string name="income_projection_note">Eine Schätzung: jede Zahlung der letzten 12 Monate ein Jahr später noch einmal, für die Stückzahl, die du heute hältst.</string>
+    <string name="income_per_month">Pro Monat</string>
+    <plurals name="income_chart_a11y">
+        <item quantity="one">Erträge vor Steuern pro Monat, %1$d Monat</item>
+        <item quantity="other">Erträge vor Steuern pro Monat, %1$d Monate</item>
+    </plurals>
+    <string name="income_by_position">Nach Position, letzte 12 Monate</string>
+    <string name="income_next_short">nächste 12 Monate etwa %1$s</string>
+    <string name="income_none_expected">nichts mehr erwartet</string>
+    <string name="income_expected">Erwartete Zahlungen</string>
+    <string name="income_source_cash">Zinsen auf Guthaben</string>
+    <string name="income_source_other">Sonstige Erträge</string>
+    <string name="income_cadence_monthly">Monatlich</string>
+    <string name="income_cadence_quarterly">Quartalsweise</string>
+    <string name="income_cadence_semiannual">Halbjährlich</string>
+    <string name="income_cadence_annual">Jährlich</string>
+    <string name="income_cadence_irregular">Unregelmäßig</string>
+    <plurals name="income_note_noprice">
+        <item quantity="one">%1$d Zahlung in einer anderen Währung hat noch keinen Wechselkurs und zählt als 0.</item>
+        <item quantity="other">%1$d Zahlungen in einer anderen Währung haben noch keinen Wechselkurs und zählen als 0.</item>
+    </plurals>
+    <string name="income_note_noqty">%1$s zahlte vor einem bekannten Kauf: mit dem gezahlten Betrag geschätzt.</string>
 </resources>

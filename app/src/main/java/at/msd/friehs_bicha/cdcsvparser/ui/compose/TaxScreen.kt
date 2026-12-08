@@ -520,12 +520,17 @@ private fun ForeignTaxDialog(year: Int, current: Double?, onDismiss: () -> Unit,
     )
 }
 
+/** The daily EUR rates of every currency in [needs]' FX lines (fetched when missing; blocking). */
+internal fun fxRatesFor(needs: List<String>): Map<String, List<Pair<Long, Double>>> {
+    val currencies = needs.filter { it.startsWith("FX;") }.map { it.split(';')[1] }.distinct()
+    currencies.forEach { StockPriceStore.refreshFxSync(it) }
+    return currencies.associateWith { StockPriceStore.fxRate(it)?.second.orEmpty() }
+}
+
 /** Asks the core what it needs, answers from the FX and coin histories, runs the overview. */
 private fun computeOverview(coins: Map<String, List<Pair<Long, Double>>>): TaxData {
     val needs = CoreService.query("TAXNEEDS")
-    val fxCurrencies = needs.filter { it.startsWith("FX;") }.map { it.split(';')[1] }.distinct()
-    fxCurrencies.forEach { StockPriceStore.refreshFxSync(it) }
-    val fx = fxCurrencies.associateWith { StockPriceStore.fxRate(it)?.second.orEmpty() }
+    val fx = fxRatesFor(needs)
     // Coins whose history does not reach back far enough join the shared
     // pass; its publish re-runs this screen.
     val today = LocalDate.now().toEpochDay()
@@ -547,7 +552,7 @@ private fun computeOverview(coins: Map<String, List<Pair<Long, Double>>>): TaxDa
 }
 
 @Composable
-private fun TaxCard(title: String, content: @Composable () -> Unit) {
+internal fun TaxCard(title: String, content: @Composable () -> Unit) {
     Card(shape = CardCorners, modifier = Modifier.fillMaxWidth()) {
         // The rows carry the touch-target height themselves: no extra gap.
         Column(modifier = Modifier.padding(16.dp)) {
@@ -563,7 +568,7 @@ private fun TaxCard(title: String, content: @Composable () -> Unit) {
  * so a card keeps one rhythm.
  */
 @Composable
-private fun TaxRow(
+internal fun TaxRow(
     label: String,
     value: String,
     warn: Boolean = false,
@@ -600,7 +605,7 @@ private fun TaxRow(
 }
 
 @Composable
-private fun TaxNote(text: String, onClick: (() -> Unit)? = null) {
+internal fun TaxNote(text: String, onClick: (() -> Unit)? = null) {
     Text(
         text,
         style = MaterialTheme.typography.bodySmall,

@@ -44,6 +44,7 @@ fun MoreScreen(
     onSpendingClick: () -> Unit,
     onWrapUpClick: () -> Unit,
     onTaxClick: () -> Unit,
+    onIncomeClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onAboutClick: () -> Unit,
 ) {
@@ -66,6 +67,12 @@ fun MoreScreen(
             stringResource(R.string.wrapup_title),
             stringResource(R.string.more_wrapup_hint),
             onWrapUpClick,
+        )
+        MoreEntry(
+            painterResource(R.drawable.ic_savings_24),
+            stringResource(R.string.income_title),
+            stringResource(R.string.more_income_hint),
+            onIncomeClick,
         )
         MoreEntry(
             painterResource(R.drawable.ic_receipt_24),

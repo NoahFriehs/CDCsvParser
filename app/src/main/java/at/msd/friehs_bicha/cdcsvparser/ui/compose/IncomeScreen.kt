@@ -1,0 +1,178 @@
+package at.msd.friehs_bicha.cdcsvparser.ui.compose
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.app.IncomeLines
+import at.msd.friehs_bicha.cdcsvparser.app.TaxLines
+import at.msd.friehs_bicha.cdcsvparser.core.Core
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
+import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
+import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.time.YearMonth
+
+/**
+ * What the portfolio pays: the core groups every dividend, fund distribution
+ * and interest payment and projects the next 12 months; this screen supplies
+ * the FX rates the core asks for and renders.
+ */
+@Composable
+fun IncomeScreen(
+    /** Opens Activity with the rows behind a figure ([label] names them). */
+    onOpenRows: (label: String, ids: List<Int>) -> Unit = { _, _ -> },
+) {
+    val data by produceState<IncomeLines.Data?>(null) {
+        value = withContext(Dispatchers.IO) { loadIncome() }
+    }
+    val names = remember(data) { Securities.fundNames(Core.walletsFeed.value.orEmpty()) }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        val d = data
+        if (d == null) {
+            Text(stringResource(R.string.tax_loading), style = MaterialTheme.typography.bodyMedium)
+            return@Column
+        }
+        IncomeContent(d, names, YearMonth.now(), onOpenRows)
+    }
+}
+
+/** The income view of [data] (stateless: the screenshot test renders it). */
+@Composable
+internal fun IncomeContent(
+    data: IncomeLines.Data,
+    names: Map<String, String>,
+    current: YearMonth,
+    onOpenRows: (label: String, ids: List<Int>) -> Unit,
+) {
+    if (data.isEmpty) {
+        SectionEmpty(stringResource(R.string.income_empty))
+        return
+    }
+    val cash = stringResource(R.string.income_source_cash)
+    val other = stringResource(R.string.income_source_other)
+    fun nameOf(source: String): String = when (source) {
+        IncomeLines.CASH -> cash
+        IncomeLines.OTHER -> other
+        else -> Securities.shortName(Securities.label(source, names), 32)
+    }
+    fun amount(eur: Double) = StringHelper.formatAmountToString(eur)
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Card(
+            shape = CardCorners,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(stringResource(R.string.income_last_12m), style = MaterialTheme.typography.labelLarge)
+                Text(amount(data.gross12mEur), style = MaterialTheme.typography.headlineSmall)
+                Text(
+                    stringResource(R.string.income_net_after_tax, amount(data.net12mEur)),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    stringResource(R.string.income_next_12m, amount(data.projectedEur)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                Text(
+                    stringResource(R.string.income_projection_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+        }
+
+        val months = remember(data, current) { IncomeLines.chartMonths(data.months, current) }
+        TaxCard(stringResource(R.string.income_per_month)) {
+            SpendingHistoryChart(
+                months = months,
+                limitEur = null,
+                barColor = toArgbInt(MaterialTheme.colorScheme.secondary),
+                overColor = toArgbInt(MaterialTheme.colorScheme.secondary),
+                limitColor = toArgbInt(MaterialTheme.colorScheme.tertiary),
+                labelColor = toArgbInt(MaterialTheme.colorScheme.onSurfaceVariant),
+                gridColor = toArgbInt(MaterialTheme.colorScheme.outlineVariant),
+                a11yDescription = pluralStringResource(R.plurals.income_chart_a11y, months.size, months.size),
+            )
+            // The newest months with a payment: gross, tax, net, tap = the rows.
+            data.months.takeLast(6).reversed().forEach { m ->
+                val label = m.month.format(DateFormats.axisMonth())
+                TaxRow(
+                    label = label,
+                    value = amount(m.grossEur),
+                    onClick = data.rows["M:${m.month}"]?.let { ids -> { onOpenRows(label, ids) } },
+                )
+            }
+        }
+
+        TaxCard(stringResource(R.string.income_by_position)) {
+            data.sources.forEach { s ->
+                val name = nameOf(s.source)
+                val detail = stringResource(cadenceLabel(s.cadence)) + " · " +
+                    if (s.projectedEur > 0.0) {
+                        stringResource(R.string.income_next_short, amount(s.projectedEur))
+                    } else {
+                        stringResource(R.string.income_none_expected)
+                    }
+                TaxRow(
+                    label = "$name\n$detail",
+                    value = amount(s.gross12mEur),
+                    muted = s.projectedEur <= 0.0,
+                    onClick = data.rows["S:${s.source}"]?.let { ids -> { onOpenRows(name, ids) } },
+                )
+            }
+        }
+
+        if (data.expected.isNotEmpty()) {
+            TaxCard(stringResource(R.string.income_expected)) {
+                data.expected.forEach { e ->
+                    TaxRow(label = DateFormats.day(e.day) + "  " + nameOf(e.source), value = amount(e.grossEur))
+                }
+            }
+        }
+
+        if (data.unpriced > 0) TaxNote(pluralStringResource(R.plurals.income_note_noprice, data.unpriced, data.unpriced))
+        data.noQty.forEach { TaxNote(stringResource(R.string.income_note_noqty, nameOf(it))) }
+    }
+}
+
+private fun cadenceLabel(c: IncomeLines.Cadence): Int = when (c) {
+    IncomeLines.Cadence.MONTHLY -> R.string.income_cadence_monthly
+    IncomeLines.Cadence.QUARTERLY -> R.string.income_cadence_quarterly
+    IncomeLines.Cadence.SEMIANNUAL -> R.string.income_cadence_semiannual
+    IncomeLines.Cadence.ANNUAL -> R.string.income_cadence_annual
+    IncomeLines.Cadence.IRREGULAR -> R.string.income_cadence_irregular
+}
+
+/** Asks the core which FX rates its rows need, answers them, runs the income query. */
+private fun loadIncome(): IncomeLines.Data {
+    val needs = CoreService.query("TAXNEEDS").filter { it.startsWith("FX;") }
+    val spec = TaxLines.priceSpec(needs, fxRatesFor(needs), emptyMap())
+    return IncomeLines.parse(CoreService.query("INCOME;$spec"))
+}

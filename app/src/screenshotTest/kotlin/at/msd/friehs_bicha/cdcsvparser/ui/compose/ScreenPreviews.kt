@@ -60,6 +60,7 @@ fun MoreScreenPreview() = Themed {
         onSpendingClick = {},
         onWrapUpClick = {},
         onTaxClick = {},
+        onIncomeClick = {},
         onSettingsClick = {},
         onAboutClick = {},
     )
@@ -151,5 +152,28 @@ fun E1kvSectionPreview() = Themed {
         onExportPdf = {},
         onExportCsv = {},
         onCopied = {},
+    )
+}
+
+@PreviewTest
+@LightDark
+@Composable
+fun IncomeContentPreview() = Themed {
+    IncomeContent(
+        data = at.msd.friehs_bicha.cdcsvparser.app.IncomeLines.parse(
+            listOf(
+                "IM;2025-09;5;1.38;3.62",
+                "IM;2025-12;7;1.88;5.12",
+                "IM;2026-03;5;1.38;3.62",
+                "IS;IE00B3XXRP09;15;15;3;QUARTERLY;2026-03-15;20",
+                "IS;CASH;2;2;1;IRREGULAR;2025-12-01;2",
+                "IT;17;12.36;22",
+                "IX;2026-09-15;IE00B3XXRP09;6.67",
+                "IX;2026-12-01;CASH;2",
+            ),
+        ),
+        names = mapOf("IE00B3XXRP09" to "Vanguard FTSE All-World UCITS ETF"),
+        current = java.time.YearMonth.of(2026, 4),
+        onOpenRows = { _, _ -> },
     )
 }

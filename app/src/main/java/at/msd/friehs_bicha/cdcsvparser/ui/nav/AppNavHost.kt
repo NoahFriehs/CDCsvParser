@@ -54,6 +54,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.HoldingsSection
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ManualScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.Motion
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SpendingScreen
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.IncomeScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TaxScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionsDrill
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.WrapUpScreen
@@ -259,6 +260,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                             onSpending = { navController.navigate(SpendingRoute) },
                             onWrapUp = { navController.navigate(WrapUpRoute) },
                             onTax = { navController.navigate(TaxRoute) },
+                            onIncome = { navController.navigate(IncomeRoute) },
                             onSettings = { navController.navigate(SettingsRoute) },
                             onAbout = { navController.navigate(AboutRoute) },
                         )
@@ -287,6 +289,13 @@ fun AppNavHost(showLoginFirst: Boolean) {
                     composable<TaxRoute> {
                         SecureWhileShown()
                         TaxScreen(onOpenRows = { label, ids ->
+                            TransactionsDrill.open(label, ids)
+                            selectTab(TopTab.ACTIVITY)
+                        })
+                    }
+                    composable<IncomeRoute> {
+                        SecureWhileShown()
+                        IncomeScreen(onOpenRows = { label, ids ->
                             TransactionsDrill.open(label, ids)
                             selectTab(TopTab.ACTIVITY)
                         })

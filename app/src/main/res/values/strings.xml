@@ -1011,4 +1011,32 @@
     <string name="e1kv_pdf_sales">Sales %1$d</string>
     <string name="e1kv_pdf_created">Created %1$s by CDCsvParser. Informational, not tax advice.</string>
     <string name="mapping_domestic">Austrian bank or broker (it withholds the KESt)</string>
+    <string name="income_title">Income</string>
+    <string name="more_income_hint">Dividends, distributions and interest; the next 12 months</string>
+    <string name="income_empty">No dividends, distributions or interest in the imported data yet.</string>
+    <string name="income_last_12m">Last 12 months, before tax</string>
+    <string name="income_net_after_tax">%1$s after tax</string>
+    <string name="income_next_12m">Next 12 months: about %1$s</string>
+    <string name="income_projection_note">An estimate: each payment of the last 12 months again a year later, for the shares you hold today.</string>
+    <string name="income_per_month">Per month</string>
+    <plurals name="income_chart_a11y">
+        <item quantity="one">Income before tax per month, %1$d month</item>
+        <item quantity="other">Income before tax per month, %1$d months</item>
+    </plurals>
+    <string name="income_by_position">By position, last 12 months</string>
+    <string name="income_next_short">next 12 months about %1$s</string>
+    <string name="income_none_expected">nothing more expected</string>
+    <string name="income_expected">Expected payments</string>
+    <string name="income_source_cash">Interest on cash</string>
+    <string name="income_source_other">Other income</string>
+    <string name="income_cadence_monthly">Monthly</string>
+    <string name="income_cadence_quarterly">Quarterly</string>
+    <string name="income_cadence_semiannual">Twice a year</string>
+    <string name="income_cadence_annual">Yearly</string>
+    <string name="income_cadence_irregular">Irregular</string>
+    <plurals name="income_note_noprice">
+        <item quantity="one">%1$d payment in another currency has no exchange rate yet and counts as 0.</item>
+        <item quantity="other">%1$d payments in another currency have no exchange rate yet and count as 0.</item>
+    </plurals>
+    <string name="income_note_noqty">%1$s paid before any known purchase: projected at the amount paid.</string>
 </resources>

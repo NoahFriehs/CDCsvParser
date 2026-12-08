@@ -33,6 +33,7 @@ object NavChrome {
         SpendingRoute::class to R.string.spending_title,
         WrapUpRoute::class to R.string.wrapup_title,
         TaxRoute::class to R.string.tax_title,
+        IncomeRoute::class to R.string.income_title,
         AboutRoute::class to R.string.about_us,
         LoginRoute::class to R.string.login,
         SignUpRoute::class to R.string.signup,
