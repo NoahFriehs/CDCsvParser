@@ -15,6 +15,8 @@ class ImportCompositionTest {
         "tr1.csv" to AppType.TradeRepublic,
         "tr2.csv" to AppType.TradeRepublic,
         "mapped.csv" to AppType.Custom,
+        "flatex1.csv" to AppType.Flatex,
+        "flatex2.csv" to AppType.Flatex,
     )
     private fun compose(model: List<String>, file: String) =
         ImportComposition.compose(model, file) { types[it]?.let { t -> ImportComposition.partOf(t) } }
@@ -57,5 +59,15 @@ class ImportCompositionTest {
     fun mappedFilesAccumulateLikeBrokerStatements() {
         assertEquals(listOf("tr1.csv", "mapped.csv"), compose(listOf("tr1.csv"), "mapped.csv"))
         assertEquals(listOf("cdc.csv", "mapped.csv", "tr1.csv"), compose(listOf("cdc.csv", "mapped.csv"), "tr1.csv"))
+    }
+
+    @Test
+    fun flatexNotesAccumulateNextToEverything() {
+        // One note per order: every note stays, and so do the other files.
+        assertEquals(listOf("flatex1.csv", "flatex2.csv"), compose(listOf("flatex1.csv"), "flatex2.csv"))
+        assertEquals(
+            listOf("cdc.csv", "tr1.csv", "flatex1.csv", "flatex2.csv"),
+            compose(listOf("cdc.csv", "tr1.csv", "flatex1.csv"), "flatex2.csv"),
+        )
     }
 }

@@ -8,7 +8,7 @@ package at.msd.friehs_bicha.cdcsvparser.app
  * shows both instead of replacing the portfolio. The app's own export is a
  * whole model: importing it replaces everything, and it stays the base
  * (first file) of whatever is added after it. Broker statements (Trade
- * Republic) and mapped files accumulate: every one is kept, the core skips
+ * Republic), flatex trade notes and mapped files accumulate: every one is kept, the core skips
  * rows an earlier file already booked.
  */
 object ImportComposition {
@@ -19,7 +19,7 @@ object ImportComposition {
         AppType.CdCsvParser, AppType.Kraken, AppType.BlockPit -> Part.CRYPTO
         AppType.CroCard, AppType.CurveCard -> Part.CARD
         AppType.OwnExport -> Part.FULL
-        AppType.TradeRepublic, AppType.Custom -> Part.BROKER
+        AppType.TradeRepublic, AppType.Flatex, AppType.Custom -> Part.BROKER
         AppType.Default -> null
     }
 

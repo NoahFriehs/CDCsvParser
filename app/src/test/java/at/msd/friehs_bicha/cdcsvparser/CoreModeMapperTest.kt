@@ -16,6 +16,7 @@ class CoreModeMapperTest {
         assertEquals(4, CoreModeMapper.toCoreMode(AppType.Kraken))
         assertEquals(5, CoreModeMapper.toCoreMode(AppType.BlockPit))
         assertEquals(6, CoreModeMapper.toCoreMode(AppType.CurveCard))
+        assertEquals(9, CoreModeMapper.toCoreMode(AppType.Flatex))
     }
 
     @Test
@@ -29,7 +30,7 @@ class CoreModeMapperTest {
 
     @Test
     fun detectedModesRoundTripToTheirTypes() {
-        for (type in listOf(AppType.CdCsvParser, AppType.CroCard, AppType.Kraken, AppType.BlockPit, AppType.CurveCard, AppType.OwnExport, AppType.TradeRepublic, AppType.Custom)) {
+        for (type in listOf(AppType.CdCsvParser, AppType.CroCard, AppType.Kraken, AppType.BlockPit, AppType.CurveCard, AppType.OwnExport, AppType.TradeRepublic, AppType.Flatex, AppType.Custom)) {
             assertEquals(type, CoreModeMapper.fromCoreMode(CoreModeMapper.toCoreMode(type)!!))
         }
     }
@@ -37,7 +38,7 @@ class CoreModeMapperTest {
     @Test
     fun undecidedAndNonImportModesFallBackToTheSettings() {
         // -1 = the core's "undecided"; 2 = Default is no parse mode.
-        for (mode in listOf(-1, 2, 9)) assertNull(CoreModeMapper.fromCoreMode(mode))
+        for (mode in listOf(-1, 2, 10)) assertNull(CoreModeMapper.fromCoreMode(mode))
     }
 }
 

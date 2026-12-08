@@ -323,11 +323,13 @@ fun sortWalletRows(
 
 /**
  * The transaction hash as the detail screen shows it: the core tags Trade
- * Republic rows with their source - a statement row's tag carries nothing
- * to show, an export row's is the broker's transaction id.
+ * Republic and flatex rows with their source - a statement row's tag
+ * carries nothing to show, an export row's is the broker's transaction id,
+ * a flatex row's the order number.
  */
 fun shownTransactionHash(hash: String?): String? = when {
     hash.isNullOrBlank() || hash == "trs:" -> null
     hash.startsWith("trc:") -> hash.removePrefix("trc:").ifBlank { null }
+    hash.startsWith("flx:") -> hash.removePrefix("flx:").ifBlank { null }
     else -> hash
 }

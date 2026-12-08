@@ -336,6 +336,7 @@ class RowModelsTest {
     fun tradeRepublicSourceTagsAreNotShownAsAHash() {
         assertEquals(null, shownTransactionHash("trs:"))
         assertEquals("1a2b-3c", shownTransactionHash("trc:1a2b-3c"))
+        assertEquals("351573328/1", shownTransactionHash("flx:351573328/1"))
         assertEquals(null, shownTransactionHash("trc:"))
         assertEquals(null, shownTransactionHash(null))
         assertEquals("0xabc", shownTransactionHash("0xabc"))

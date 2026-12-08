@@ -25,8 +25,11 @@ import java.io.IOException
 
 private const val TAG = "CoreService"
 
-/** Lines read to decide a file's type (header + the first data rows). */
-private const val HEAD_LINES = 5
+/**
+ * Lines a PDF's text may need before it names its bank: a flatex trade
+ * confirmation's text starts with the page footer and the letterhead.
+ */
+private const val PDF_HEAD_LINES = 200
 
 /**
  * A plain single import or a cloud restore REPLACES the live model:
@@ -46,12 +49,12 @@ internal fun CoreService.replaceClearsCombinedState() {
  */
 internal fun CoreService.typeOfFile(fileName: String): AppType? {
     val head = try {
-        File(App.instance.filesDir, fileName).useLines { lines -> lines.take(MappedImport.HEAD_LINES).toList() }
+        File(App.instance.filesDir, fileName).useLines { lines -> lines.take(PDF_HEAD_LINES).toList() }
     } catch (e: IOException) {
         return null
     }
-    return detectedType(head.take(HEAD_LINES)) ?: PreferenceHelper.getFileType(App.instance, fileName)
-        ?: if (isCoreInitialized) MappedImport.typeOf(fileName, head) else null
+    return detectedType(head) ?: PreferenceHelper.getFileType(App.instance, fileName)
+        ?: if (isCoreInitialized) MappedImport.typeOf(fileName, head.take(MappedImport.HEAD_LINES)) else null
 }
 
 /** The type the content decides (header + first data row); null = undecided. */
@@ -61,7 +64,11 @@ internal fun CoreService.detectedType(data: List<String>): AppType? {
         data.firstOrNull(),
         data.asSequence().drop(1).firstOrNull { it.isNotBlank() },
     )
-    return CoreModeMapper.fromCoreMode(detectMode(head.toTypedArray()))
+    CoreModeMapper.fromCoreMode(detectMode(head.toTypedArray()))?.let { return it }
+    // Only the flatex note is read from deeper lines: every other format
+    // keeps its header-only detection.
+    return CoreModeMapper.fromCoreMode(detectMode(data.take(PDF_HEAD_LINES).toTypedArray()))
+        .takeIf { it == AppType.Flatex }
 }
 
 /**
@@ -230,11 +237,7 @@ internal fun CoreService.detectAppType(
     fileName: String? = null,
 ): AppType {
     if (!isCoreInitialized) return appTypeFromSettings
-    val head = listOfNotNull(
-        data.firstOrNull(),
-        data.asSequence().drop(1).firstOrNull { it.isNotBlank() },
-    )
-    return CoreModeMapper.fromCoreMode(detectMode(head.toTypedArray()))
+    return detectedType(data)
         ?: MappedImport.typeOf(fileName, data.take(MappedImport.HEAD_LINES))
         ?: appTypeFromSettings
 }

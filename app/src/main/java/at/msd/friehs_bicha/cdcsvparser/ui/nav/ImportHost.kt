@@ -83,29 +83,44 @@ fun ImportHost(
         }
     }
 
-    val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
-        if (uri == null) {
+    // Several files at once: one trade confirmation per order (flatex) adds up.
+    val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris: List<Uri> ->
+        if (uris.isEmpty()) {
             showProgress(false)
             return@rememberLauncherForActivityResult
         }
-        try {
-            val (file, dedup) = ImportDispatch.storePicked(context, uri)
-            scope.launch {
-                // The type check joins the core thread (busy during an
-                // import): off the main thread.
-                val undecided = withContext(Dispatchers.IO) { ImportDispatch.typeUndecided(file) }
-                showProgress(false)
-                if (undecided) {
-                    mapping = file to dedup
-                } else {
-                    ImportDispatch.importStored(context, file, dedup)
-                    onDispatched()
+        scope.launch {
+            var failed: String? = null
+            // Reading a PDF's text and the type check (it joins the core
+            // thread, busy during an import) run off the main thread.
+            val picked = withContext(Dispatchers.IO) {
+                uris.mapNotNull { uri ->
+                    try {
+                        val (file, dedup) = ImportDispatch.storePicked(context, uri)
+                        Triple(file, dedup, ImportDispatch.typeUndecided(file))
+                    } catch (e: Exception) {
+                        FileLog.e("ImportHost", "Error handling selected file: $e")
+                        failed = e.message ?: parseError
+                        null
+                    }
                 }
             }
-        } catch (e: Exception) {
             showProgress(false)
-            FileLog.e("ImportHost", "Error handling selected file: $e")
-            snack(e.message ?: parseError, long = true)
+            failed?.let { snack(it, long = true) }
+            val single = picked.singleOrNull()
+            if (uris.size == 1 && single != null && single.third) {
+                mapping = single.first to single.second
+                return@launch
+            }
+            // An unknown file needs the mapping editor, which maps one file at a time.
+            val unknown = picked.filter { it.third }
+            unknown.forEach { (file, dedup) -> ImportDispatch.discardPick(context, file, dedup) }
+            if (unknown.isNotEmpty()) {
+                snack(resources.getQuantityString(R.plurals.import_unrecognized_count, unknown.size, unknown.size), long = true)
+            }
+            val known = picked.filterNot { it.third }
+            known.forEach { (file, dedup) -> ImportDispatch.importStored(context, file, dedup) }
+            if (known.isNotEmpty()) onDispatched()
         }
     }
 
@@ -113,7 +128,7 @@ fun ImportHost(
         ImportActions(
             pickFile = {
                 showProgress(true)
-                pickFile.launch("*/*")
+                pickFiles.launch("*/*")
             },
             openHistory = openHistory,
             importHistoryFile = { name ->

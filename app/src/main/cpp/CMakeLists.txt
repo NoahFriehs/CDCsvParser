@@ -31,6 +31,8 @@ add_library(${CMAKE_PROJECT_NAME} SHARED
         Tax.cpp
         TradeRepublic.h
         TradeRepublic.cpp
+        FlatexNote.h
+        FlatexNote.cpp
         Wallet/Wallet.cpp
         Util/Util.h
         DataHolder.cpp

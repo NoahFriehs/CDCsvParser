@@ -25,6 +25,10 @@
         <item quantity="one">This deletes %1$d upload older than 30 days. It is removed from this device and cannot be restored.</item>
         <item quantity="other">This deletes %1$d uploads older than 30 days. They are removed from this device and cannot be restored.</item>
     </plurals>
+    <plurals name="import_unrecognized_count">
+        <item quantity="one">%1$d file was not recognized - import it on its own to map its columns.</item>
+        <item quantity="other">%1$d files were not recognized - import them one at a time to map their columns.</item>
+    </plurals>
     <plurals name="history_purged_count">
         <item quantity="one">%1$d file deleted</item>
         <item quantity="other">%1$d files deleted</item>
@@ -939,6 +943,16 @@
     </string-array>
     <string name="guide_flatex_reads">Buys and sales per ISIN with quantity and price. Dividends, fees and taxes are in the account transactions - import that file as any other CSV.</string>
     <string name="guide_flatex_tips">The flatex profile was written from public descriptions, not from a real file: compare the result with your depot.</string>
+    <string name="provider_flatex">flatex</string>
+    <string name="guide_flatex_pdf_title">flatex (trade confirmations, PDF)</string>
+    <string-array name="guide_flatex_pdf_steps">
+        <item>Sign in to flatex online banking.</item>
+        <item>Open your mailbox (documents) and find the trade confirmations (Wertpapierabrechnung) - one PDF per order.</item>
+        <item>Download the PDFs and copy them to your phone.</item>
+        <item>Here: Import file and select all the PDFs at once - each order is booked once, so picking one again changes nothing.</item>
+    </string-array>
+    <string name="guide_flatex_pdf_reads">Each order: ISIN, quantity, price, fees and the total paid or received. The flatex cash account is not read: a buy counts as money put in.</string>
+    <string name="guide_flatex_pdf_tips">Buy confirmations were checked with a real PDF; sale confirmations are read the same way but were not checked yet - compare the result with your depot. Dividends are not read yet.</string>
     <string name="guide_other_title">Any other CSV</string>
     <string-array name="guide_other_steps">
         <item>Export the transactions from your bank, broker or exchange as CSV.</item>

@@ -26,6 +26,10 @@
         <item quantity="one">Dies löscht %1$d Upload älter als 30 Tage. Er wird von diesem Gerät entfernt und kann nicht wiederhergestellt werden.</item>
         <item quantity="other">Dies löscht %1$d Uploads älter als 30 Tage. Sie werden von diesem Gerät entfernt und können nicht wiederhergestellt werden.</item>
     </plurals>
+    <plurals name="import_unrecognized_count">
+        <item quantity="one">%1$d Datei wurde nicht erkannt - einzeln importieren, um ihre Spalten zuzuordnen.</item>
+        <item quantity="other">%1$d Dateien wurden nicht erkannt - einzeln importieren, um ihre Spalten zuzuordnen.</item>
+    </plurals>
     <plurals name="history_purged_count">
         <item quantity="one">%1$d Datei gelöscht</item>
         <item quantity="other">%1$d Dateien gelöscht</item>
@@ -931,6 +935,16 @@
     </string-array>
     <string name="guide_flatex_reads">Käufe und Verkäufe je ISIN mit Stückzahl und Kurs. Dividenden, Gebühren und Steuern stehen in den Kontoumsätzen - diese Datei wie jede andere CSV importieren.</string>
     <string name="guide_flatex_tips">Das flatex-Profil entstand aus öffentlichen Beschreibungen, nicht aus einer echten Datei: vergleichen Sie das Ergebnis mit Ihrem Depot.</string>
+    <string name="provider_flatex">flatex</string>
+    <string name="guide_flatex_pdf_title">flatex (Wertpapierabrechnungen, PDF)</string>
+    <string-array name="guide_flatex_pdf_steps">
+        <item>Im flatex-Onlinebanking anmelden.</item>
+        <item>Die Postbox (Dokumente) öffnen und die Wertpapierabrechnungen suchen - ein PDF je Auftrag.</item>
+        <item>Die PDFs herunterladen und aufs Handy kopieren.</item>
+        <item>Hier: Datei importieren und alle PDFs auf einmal auswählen - jeder Auftrag wird nur einmal gebucht, erneutes Auswählen ändert nichts.</item>
+    </string-array>
+    <string name="guide_flatex_pdf_reads">Je Auftrag: ISIN, Stückzahl, Kurs, Gebühren und der bezahlte oder erhaltene Endbetrag. Das flatex-Verrechnungskonto wird nicht gelesen: ein Kauf zählt als eingezahltes Geld.</string>
+    <string name="guide_flatex_pdf_tips">Kaufabrechnungen wurden mit einem echten PDF geprüft; Verkaufsabrechnungen werden gleich gelesen, aber noch nicht geprüft - vergleichen Sie das Ergebnis mit Ihrem Depot. Dividenden werden noch nicht gelesen.</string>
     <string name="guide_other_title">Jede andere CSV</string>
     <string-array name="guide_other_steps">
         <item>Die Umsätze bei Bank, Broker oder Börse als CSV exportieren.</item>

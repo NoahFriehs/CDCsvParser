@@ -130,7 +130,7 @@ object ImportDispatch {
             FileLog.i(TAG, "Dedup: re-upload content-identical to ${duplicate.name}; refreshing the entry.")
             duplicate
         } else {
-            val filename = SimpleDateFormat(HISTORY_FILE_PATTERN).format(Date()) + ".csv"
+            val filename = freeHistoryName(context)
             try {
                 context.openFileOutput(filename, Context.MODE_PRIVATE).use { fos ->
                     for (element in lines) {
@@ -145,6 +145,18 @@ object ImportDispatch {
         }
         refreshHistory(context)
         return importFile to (duplicate != null)
+    }
+
+    /**
+     * The upload time as a history file name; several files picked at once
+     * land in the same second, so a taken name moves on to the next second.
+     */
+    @SuppressLint("SimpleDateFormat")
+    private fun freeHistoryName(context: Context): String {
+        val format = SimpleDateFormat(HISTORY_FILE_PATTERN)
+        var time = System.currentTimeMillis()
+        while (File(context.filesDir, format.format(Date(time)) + ".csv").exists()) time += 1000
+        return format.format(Date(time)) + ".csv"
     }
 
     /**

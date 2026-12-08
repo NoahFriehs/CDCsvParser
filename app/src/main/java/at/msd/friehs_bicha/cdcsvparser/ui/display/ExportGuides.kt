@@ -68,6 +68,11 @@ enum class ExportSource(
         R.string.guide_flatex_reads, R.string.guide_flatex_tips, null,
         YearMonth.of(2026, 12), verified = false,
     ),
+    FlatexPdf(
+        R.string.guide_flatex_pdf_title, R.string.guide_kind_pdf, R.array.guide_flatex_pdf_steps,
+        R.string.guide_flatex_pdf_reads, R.string.guide_flatex_pdf_tips, null,
+        YearMonth.of(2026, 12), verified = false,
+    ),
     OtherCsv(
         R.string.guide_other_title, R.string.guide_kind_csv, R.array.guide_other_steps,
         R.string.guide_other_reads, R.string.guide_other_tips, null,
@@ -86,6 +91,7 @@ object ExportGuides {
         // The CSV first: it carries the per-trade fees and taxes the PDF lacks.
         AppType.TradeRepublic -> listOf(ExportSource.TrCsv, ExportSource.TrPdf)
         AppType.OwnExport -> listOf(ExportSource.OwnExport)
+        AppType.Flatex -> listOf(ExportSource.FlatexPdf)
         // A mapped file: the generic mapping, and the built-in profiles it covers.
         AppType.Custom -> listOf(ExportSource.OtherCsv, ExportSource.Flatex)
         AppType.Default -> emptyList()

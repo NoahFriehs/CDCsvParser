@@ -40,6 +40,11 @@ class ExportGuidesTest {
     }
 
     @Test
+    fun flatexReadsItsTradeConfirmations() {
+        assertEquals(listOf(ExportSource.FlatexPdf), ExportGuides.forType(AppType.Flatex))
+    }
+
+    @Test
     fun tradeRepublicLeadsWithTheCsv() {
         assertEquals(ExportSource.TrCsv, ExportGuides.forType(AppType.TradeRepublic).first())
     }
