@@ -139,7 +139,10 @@ object ImportDispatch {
                     }
                 }
             } catch (e: IOException) {
+                // A partial file must not be imported or listed: the picker reports the error.
                 FileLog.e(TAG, "Error while writing to file: $e")
+                File(context.filesDir, filename).delete()
+                throw e
             }
             File(context.filesDir, filename)
         }

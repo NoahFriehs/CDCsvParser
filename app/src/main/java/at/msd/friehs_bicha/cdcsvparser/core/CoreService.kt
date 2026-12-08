@@ -550,6 +550,11 @@ class CoreService private constructor() {
                 when (step) {
                     DataWipe.Step.CORE_STATE ->
                         coreStateCleared = onCoreThread {
+                            // The user's sheet (liabilities, goals, alerts,
+                            // manual rows, ...) lives beside the import
+                            // state, which clearAll keeps it through: it
+                            // is emptied on its own, also without an import.
+                            if (isCoreInitialized) sheetClear()
                             if (isCoreInitialized && isRunning) {
                                 instance.clearAll()
                                 // The mode flags mirror the core's
@@ -643,6 +648,8 @@ class CoreService private constructor() {
         private external fun sheetSet(line: String): Boolean
 
         private external fun sheetDelete(kindId: String): Boolean
+
+        private external fun sheetClear()
 
         private external fun sheetList(kind: String): Array<String>?
 

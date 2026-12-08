@@ -70,19 +70,9 @@ internal suspend fun CoreService.handleSaveDataToFirebase() {
  * Loads the data from Firebase
  */
 internal suspend fun CoreService.handleLoadFromCloud() {
-    loadFromFirebase()
-    try {
-        withTimeout(90_000) {
-            while (!isRunning) {
-                FileLog.d(TAG, "Waiting for FB initialization to finish.")
-                delay(500)
-            }
-        }
-    } catch (e: TimeoutCancellationException) {
-        FileLog.e(TAG, "Timed out waiting for Firebase load to finish.")
-        errorCounter.post((errorCounter.value ?: 0) + 1)
-        return
-    }
+    // A failed load leaves the live model as it was: its file list and
+    // combined selection still describe it.
+    if (!loadFromFirebase()) return
     replaceClearsCombinedState()
     provideDataToActivity()
 }
@@ -92,12 +82,12 @@ internal suspend fun CoreService.handleLoadFromCloud() {
  * Runs the (JNI-touching) loadFromMap on the cpp-core thread by
  * suspending here instead of hopping to the Firestore callback thread.
  */
-internal suspend fun CoreService.loadFromFirebase() {
+internal suspend fun CoreService.loadFromFirebase(): Boolean {
     val uid = FirebaseAuth.getInstance().currentUser?.uid
     if (uid == null) {
         FileLog.e(TAG, "loadFromFirebase: user is null")
         errorCounter.post((errorCounter.value ?: 0) + 1)
-        return
+        return false
     }
     val db = Firebase.firestore
 
@@ -118,37 +108,38 @@ internal suspend fun CoreService.loadFromFirebase() {
     } catch (e: TimeoutCancellationException) {
         FileLog.e(TAG, "Timed out waiting for the Firestore user document.")
         errorCounter.post((errorCounter.value ?: 0) + 1)
-        return
+        return false
     }
     if (userMap == null) {
         FileLog.e(TAG, "Firebase user document missing or unreadable.")
         errorCounter.post((errorCounter.value ?: 0) + 1)
-        return
+        return false
     }
     // The SDK byte fields (the cipher payload + salt) cross into the
     // cipher layer as plain byte arrays.
-    loadFromMap(FirebaseUtil.toPlainByteDoc(userMap))
+    if (!loadFromMap(FirebaseUtil.toPlainByteDoc(userMap))) return false
     FileLog.i("FirebaseUtil", "User data loaded successfully")
+    return true
 }
 
 /**
  * Loads the data from the fetched user document (the HashMap).
  */
-internal suspend fun CoreService.loadFromMap(userMap: HashMap<String, Any>) {
+internal suspend fun CoreService.loadFromMap(userMap: HashMap<String, Any>): Boolean {
     userMap.let {
         @Suppress("UNCHECKED_CAST") // Firestore maps: the generics are erased
         val appSettingsMap = it["appSettings"] as? HashMap<String, Any>
         if (appSettingsMap == null) {
             FileLog.e(TAG, "loadFromMap: appSettings missing in user document")
             errorCounter.post((errorCounter.value ?: 0) + 1)
-            return
+            return false
         }
         val appSettings = AppSettings().fromHashMap(appSettingsMap)
         // The dbVersion gate runs on the CLEAR settings, before any
         // decrypt attempt.
         if (!appSettings.compareVersionsWithDefault()) {
             FileLog.e(TAG, "Version mismatch")
-            return
+            return false
         }
         // The cipher layer, next to the version gate: a document with
         // the current cipher version is decrypted on the IO pool
@@ -173,7 +164,7 @@ internal suspend fun CoreService.loadFromMap(userMap: HashMap<String, Any>) {
                 FileLog.e(TAG, "loadFromMap: cloud document unreadable: ${resolved.reason}")
                 Toasts.show(App.instance, text, Toast.LENGTH_LONG)
                 errorCounter.post((errorCounter.value ?: 0) + 1)
-                return
+                return false
             }
         }
         hasCryptoTx = appSettings.hasCryptoTx == "true"
@@ -255,7 +246,7 @@ internal suspend fun CoreService.loadFromMap(userMap: HashMap<String, Any>) {
                     // document cannot be applied - the guarded refusal.
                     FileLog.e(TAG, "Cloud restore needs the C++ core, which is unavailable.")
                     errorCounter.post((errorCounter.value ?: 0) + 1)
-                    return
+                    return false
                 }
             }
         }
@@ -293,7 +284,9 @@ internal suspend fun CoreService.loadFromMap(userMap: HashMap<String, Any>) {
                 false -> {}
             }
         }
-        if (hasCardTx) {
+        // Card data alone: with crypto next to it the branch above already
+        // added the card half, and the clearAll below would drop the crypto.
+        if (hasCardTx && !hasCryptoTx) {
             when (isCoreInitialized) {
                 true -> {
 
@@ -338,11 +331,12 @@ internal suspend fun CoreService.loadFromMap(userMap: HashMap<String, Any>) {
                     // refusal (the old island rehydrate is retired).
                     FileLog.e(TAG, "Cloud restore needs the C++ core, which is unavailable.")
                     errorCounter.post((errorCounter.value ?: 0) + 1)
-                    return
+                    return false
                 }
             }
         }
         isInitialized = true
         isRunning = true
     }
+    return true
 }
