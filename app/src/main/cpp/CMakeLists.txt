@@ -36,6 +36,7 @@ add_library(${CMAKE_PROJECT_NAME} SHARED
         DataHolder.cpp
         E1kv.cpp
         Income.cpp
+        LookThrough.cpp
         DataHolder.h
         ExportCsv.h
         ExportCsv.cpp
