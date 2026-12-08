@@ -12,8 +12,8 @@ import org.junit.Test
 /** Every import type a provider export produces has a guide, and every guide belongs to a type. */
 class ExportGuidesTest {
 
-    /** The types no provider file produces: the fallback and the not-yet-mapped custom mode. */
-    private val noExport = setOf(AppType.Default, AppType.Custom)
+    /** The type no provider file produces: the fallback. */
+    private val noExport = setOf(AppType.Default)
 
     @Test
     fun everyImportedTypeHasAGuide() {

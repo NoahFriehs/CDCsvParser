@@ -45,11 +45,12 @@ internal fun CoreService.replaceClearsCombinedState() {
  */
 internal fun CoreService.typeOfFile(fileName: String): AppType? {
     val head = try {
-        File(App.instance.filesDir, fileName).useLines { lines -> lines.take(HEAD_LINES).toList() }
+        File(App.instance.filesDir, fileName).useLines { lines -> lines.take(MappedImport.HEAD_LINES).toList() }
     } catch (e: IOException) {
         return null
     }
-    return detectedType(head) ?: PreferenceHelper.getFileType(App.instance, fileName)
+    return detectedType(head.take(HEAD_LINES)) ?: PreferenceHelper.getFileType(App.instance, fileName)
+        ?: if (isCoreInitialized) MappedImport.typeOf(fileName, head) else null
 }
 
 /** The type the content decides (header + first data row); null = undecided. */
@@ -110,7 +111,7 @@ internal fun CoreService.handleImport(lines: ArrayList<String>?, fileName: Strin
     }
     val appTypeFromSettings = fileName?.let { PreferenceHelper.getFileType(App.instance, it) }
         ?: AppType.safeFromOrdinal(mode)
-    val appType = detectAppType(data, appTypeFromSettings)
+    val appType = detectAppType(data, appTypeFromSettings, fileName)
     if (appType != appTypeFromSettings) {
         FileLog.i(TAG, "File content indicates $appType; using it instead of the selected type $appTypeFromSettings.")
     }
@@ -144,10 +145,11 @@ internal fun CoreService.handleImport(lines: ArrayList<String>?, fileName: Strin
             }
             keepStoredSheet()
             CoreFx.handCachedRates()
-            val dataArray = Array<String>(data.size) { i -> data[i] }
-            if (initWithData(dataArray, data.size, coreMode, logFilePath, PARSE_BUDGET_MS)) {
+            val dataArray = coreInput(appType, fileName, data)
+            if (initWithData(dataArray, dataArray.size, coreMode, logFilePath, PARSE_BUDGET_MS)) {
                 FileLog.d(TAG, "Initialization with data successful.")
                 isRunning = true
+                if (appType == AppType.Custom) MappedImport.committed(fileName)
                 lastFailedLines = getFailedLines().coerceAtLeast(0)
                 // Read right after the parse, still on the core thread:
                 // the cut state is per-thread and must be consumed
@@ -216,14 +218,24 @@ internal fun CoreService.handleImport(lines: ArrayList<String>?, fileName: Strin
  * exports, the first data row), independent of the possibly stale type
  * selected in the settings. Undecided content: the settings decide.
  */
-internal fun CoreService.detectAppType(data: List<String>, appTypeFromSettings: AppType): AppType {
+internal fun CoreService.detectAppType(
+    data: List<String>,
+    appTypeFromSettings: AppType,
+    fileName: String? = null,
+): AppType {
     if (!isCoreInitialized) return appTypeFromSettings
     val head = listOfNotNull(
         data.firstOrNull(),
         data.asSequence().drop(1).firstOrNull { it.isNotBlank() },
     )
-    return CoreModeMapper.fromCoreMode(detectMode(head.toTypedArray())) ?: appTypeFromSettings
+    return CoreModeMapper.fromCoreMode(detectMode(head.toTypedArray()))
+        ?: MappedImport.typeOf(fileName, data.take(MappedImport.HEAD_LINES))
+        ?: appTypeFromSettings
 }
+
+/** The lines the core gets for [appType]: a mapped file leads with its profile line. */
+internal fun coreInput(appType: AppType, fileName: String?, data: List<String>): Array<String> =
+    if (appType == AppType.Custom) MappedImport.input(fileName, data) else data.toTypedArray()
 
 /**
  * Checks which modes are available and sets the variables accordingly (cpp)
@@ -343,15 +355,15 @@ internal fun CoreService.rebuildCppStateFrom(csvFile: File) {
         // family, whose summary cards read the core post).
         val appTypeFromSettings = PreferenceHelper.getFileType(App.instance, csvFile.name)
             ?: PreferenceHelper.getSelectedType(App.instance)
-        val appType = detectAppType(data, appTypeFromSettings)
+        val appType = detectAppType(data, appTypeFromSettings, csvFile.name)
         val coreMode = CoreModeMapper.toCoreMode(appType)
         if (coreMode == null) {
             FileLog.w(TAG, "Fast-start rebuild: $appType unsupported by the C++ core, keeping the local values.")
             return@launch
         }
         CoreFx.handCachedRates()
-        val dataArray = Array<String>(data.size) { i -> data[i] }
-        if (initWithData(dataArray, data.size, coreMode, logFilePath, PARSE_BUDGET_MS)) {
+        val dataArray = coreInput(appType, csvFile.name, data)
+        if (initWithData(dataArray, dataArray.size, coreMode, logFilePath, PARSE_BUDGET_MS)) {
             // Consume the cut state of THIS re-parse: the fast-start leg
             // re-derives everything from the CSV, so the note must
             // describe this parse, not the pre-restart import.
@@ -424,7 +436,8 @@ internal fun CoreService.parseCombinedSelection(fileNames: List<String>, setting
 
     // File 1: the normal init path (REPLACE semantics).
     fun fallbackFor(name: String) = PreferenceHelper.getFileType(App.instance, name) ?: appTypeFromSettings
-    val firstMode = CoreModeMapper.toCoreMode(detectAppType(contents[0], fallbackFor(fileNames[0])))
+    val firstType = detectAppType(contents[0], fallbackFor(fileNames[0]), fileNames[0])
+    val firstMode = CoreModeMapper.toCoreMode(firstType)
     if (firstMode == null) {
         FileLog.e(TAG, "Combined selection: the first file has no supported core mode.")
         errorCounter.post(errorCounter.value?.plus(1) ?: 1)
@@ -432,12 +445,13 @@ internal fun CoreService.parseCombinedSelection(fileNames: List<String>, setting
     }
     keepStoredSheet()
     CoreFx.handCachedRates()
-    val firstArray = Array(contents[0].size) { i -> contents[0][i] }
-    if (!initWithData(firstArray, contents[0].size, firstMode, logFilePath, PARSE_BUDGET_MS)) {
+    val firstArray = coreInput(firstType, fileNames[0], contents[0])
+    if (!initWithData(firstArray, firstArray.size, firstMode, logFilePath, PARSE_BUDGET_MS)) {
         FileLog.w(TAG, "Combined selection: initialization with the first file failed; aborting.")
         errorCounter.post(errorCounter.value?.plus(1) ?: 1)
         return
     }
+    if (firstType == AppType.Custom) MappedImport.committed(fileNames[0])
     var totalFailedLines = getFailedLines().coerceAtLeast(0)
     // Per-file budget units: every entry point gets the full budget, so
     // more than one file of the selection can be cut - accumulate. The
@@ -458,14 +472,16 @@ internal fun CoreService.parseCombinedSelection(fileNames: List<String>, setting
     var skippedFiles = 0
     for (i in 1 until fileNames.size) {
         val data = contents[i]
-        val coreMode = CoreModeMapper.toCoreMode(detectAppType(data, fallbackFor(fileNames[i])))
+        val type = detectAppType(data, fallbackFor(fileNames[i]), fileNames[i])
+        val coreMode = CoreModeMapper.toCoreMode(type)
         if (coreMode == null) {
             FileLog.e(TAG, "Combined selection: ${fileNames[i]} has no supported core mode, skipped.")
             skippedFiles++
             continue
         }
-        val array = Array(data.size) { j -> data[j] }
-        if (appendWithData(array, data.size, coreMode, logFilePath, PARSE_BUDGET_MS)) {
+        val array = coreInput(type, fileNames[i], data)
+        if (appendWithData(array, array.size, coreMode, logFilePath, PARSE_BUDGET_MS)) {
+            if (type == AppType.Custom) MappedImport.committed(fileNames[i])
             totalFailedLines += getFailedLines().coerceAtLeast(0)
             parsedFileNames += fileNames[i]
             if (wasLastParseBudgetCut()) {

@@ -743,7 +743,7 @@
     <string name="tx_kind_savings_plan">Sparplan</string>
     <string name="provider_trade_republic">Trade Republic</string>
     <string name="provider_own_export">CDCsvParser-Export</string>
-    <string name="history_supported">Unterstützt: Crypto.com App und Karte (CSV), Trade Republic (Kontoauszug-PDF, Transaktions-CSV), Kraken, BlockPit, Curve (CSV) und der eigene Export dieser App.</string>
+    <string name="history_supported">Unterstützt: Crypto.com App und Karte (CSV), Trade Republic (Kontoauszug-PDF, Transaktions-CSV), Kraken, BlockPit, Curve (CSV), der eigene Export dieser App und jede andere CSV, sobald ihre Spalten zugeordnet sind.</string>
     <string name="keep_data_local">Daten auf diesem Gerät behalten (öffnet beim nächsten Start sofort)</string>
     <string name="settings_account">Konto</string>
     <string name="settings_signed_in">Angemeldet: Ihre Daten können in der Cloud gesichert werden.</string>
@@ -842,4 +842,115 @@
     </string-array>
     <string name="guide_own_export_reads">Alles Importierte und von Hand Eingegebene in einer Datei.</string>
     <string name="guide_own_export_tips">Eine Kopie außerhalb des Handys aufbewahren - sie ist der vollständige Wiederherstellungspunkt, falls die App-Daten verloren gehen.</string>
+    <string name="mapping_title">Spalten zuordnen</string>
+    <string name="mapping_intro">Die App kennt diese Datei noch nicht. Ordnen Sie zu, welche Spalte was enthält - die Vorschau zeigt, wie die Zeilen gebucht werden. Die Zuordnung wird gespeichert und für Dateien mit derselben Kopfzeile wieder verwendet.</string>
+    <string name="mapping_import">Importieren</string>
+    <string name="mapping_supported">Es ist ein unterstützter Export</string>
+    <string name="mapping_suggest">Mit KI vorschlagen</string>
+    <string name="mapping_name">Name</string>
+    <string name="mapping_default_name">Eigene CSV</string>
+    <string name="mapping_section_target">Was die Datei enthält</string>
+    <string name="mapping_target_crypto">Krypto</string>
+    <string name="mapping_target_securities">Wertpapiere</string>
+    <string name="mapping_target_card">Karte</string>
+    <string name="mapping_target_cash">Konto</string>
+    <string name="mapping_section_format">Dateiformat</string>
+    <string name="mapping_delimiter">Trennzeichen</string>
+    <string name="mapping_delimiter_tab">Tab</string>
+    <string name="mapping_decimal">Dezimalzeichen</string>
+    <string name="mapping_auto">Auto</string>
+    <string name="mapping_date_format" formatted="false">Datumsformat (auto oder z. B. %d.%m.%Y)</string>
+    <string name="mapping_header_row">Kopfzeile in Zeile %1$d</string>
+    <string name="mapping_charset">Zeichensatz</string>
+    <string name="mapping_section_columns">Spalten</string>
+    <string name="mapping_field_date">Datum</string>
+    <string name="mapping_field_amount">Betrag (Geld)</string>
+    <string name="mapping_field_kind">Art</string>
+    <string name="mapping_field_asset">Coin-Symbol</string>
+    <string name="mapping_field_isin">ISIN</string>
+    <string name="mapping_field_name">Bezeichnung</string>
+    <string name="mapping_field_quantity">Stückzahl</string>
+    <string name="mapping_field_price">Kurs</string>
+    <string name="mapping_field_fee">Gebühr</string>
+    <string name="mapping_field_tax">Steuer</string>
+    <string name="mapping_field_currency">Währung</string>
+    <string name="mapping_field_description">Beschreibung</string>
+    <string name="mapping_field_id">Zeilen-ID</string>
+    <string name="mapping_section_amounts">Beträge</string>
+    <string name="mapping_sign_asis">Vorzeichen wie in der Datei</string>
+    <string name="mapping_sign_negate">Vorzeichen umgekehrt</string>
+    <string name="mapping_sign_bykind">Art entscheidet</string>
+    <string name="mapping_book_cash">Geldbewegungen buchen</string>
+    <string name="mapping_currency">Währung, wenn keine Spalte sie nennt</string>
+    <string name="mapping_section_kinds">Arten</string>
+    <string name="mapping_kind_default">Alle anderen Zeilen</string>
+    <string name="mapping_kind_buy">Kauf</string>
+    <string name="mapping_kind_sell">Verkauf</string>
+    <string name="mapping_kind_deposit">Einzahlung</string>
+    <string name="mapping_kind_withdrawal">Auszahlung</string>
+    <string name="mapping_kind_dividend">Dividende</string>
+    <string name="mapping_kind_interest">Zinsen</string>
+    <string name="mapping_kind_fee">Gebühr</string>
+    <string name="mapping_kind_tax">Steuer</string>
+    <string name="mapping_kind_card">Kartenzahlung</string>
+    <string name="mapping_kind_reward">Prämie</string>
+    <string name="mapping_kind_transfer_in">Transfer ein</string>
+    <string name="mapping_kind_transfer_out">Transfer aus</string>
+    <string name="mapping_kind_ignore">Ignorieren</string>
+    <string name="mapping_section_preview">Vorschau</string>
+    <string name="mapping_preview_summary">Zeilen: %1$d · unlesbar: %2$d · ignoriert: %3$d · Werte: %4$d</string>
+    <string name="mapping_preview_none">Noch keine Zeile lesbar - ordnen Sie mindestens Datum und Betrag zu.</string>
+    <string name="mapping_error_line">Zeile %1$d: %2$s</string>
+    <string name="mapping_reason_date">Datum nicht lesbar</string>
+    <string name="mapping_reason_amount">kein Betrag</string>
+    <string name="mapping_reason_quantity">keine Stückzahl</string>
+    <string name="mapping_reason_columns">eine Spalte fehlt</string>
+    <string name="mapping_suggest_title">An %1$s senden?</string>
+    <plurals name="mapping_suggest_text">
+        <item quantity="one">Die Kopfzeile und bis zu %1$d Zeile gehen an das von Ihnen eingestellte Modell. Ist der Schalter aus, wird jede Ziffer durch eine zufällige ersetzt.</item>
+        <item quantity="other">Die Kopfzeile und bis zu %1$d Zeilen gehen an das von Ihnen eingestellte Modell. Ist der Schalter aus, wird jede Ziffer durch eine zufällige ersetzt.</item>
+    </plurals>
+    <string name="mapping_suggest_real">Echte Zeilen senden</string>
+    <string name="mapping_suggest_send">Senden</string>
+    <string name="mapping_suggest_running">Modell wird gefragt…</string>
+    <string name="mapping_suggest_failed">Kein brauchbarer Vorschlag: %1$s</string>
+    <string name="mapping_unverified">Eingebautes Profil ohne echte Datei erstellt - prüfen Sie die Vorschau.</string>
+    <string name="provider_mapped">Zugeordnete CSV</string>
+    <string name="guide_flatex_title">flatex (Depotumsätze)</string>
+    <string-array name="guide_flatex_steps">
+        <item>Im Browser beim flatex Online-Banking anmelden.</item>
+        <item>Die Depotumsätze öffnen und den Zeitraum festlegen.</item>
+        <item>Als CSV exportieren und die Datei aufs Handy kopieren.</item>
+        <item>Hier: Datei importieren und die CSV wählen - die App erkennt sie an ihren Spalten.</item>
+    </string-array>
+    <string name="guide_flatex_reads">Käufe und Verkäufe je ISIN mit Stückzahl und Kurs. Dividenden, Gebühren und Steuern stehen in den Kontoumsätzen - diese Datei wie jede andere CSV importieren.</string>
+    <string name="guide_flatex_tips">Das flatex-Profil entstand aus öffentlichen Beschreibungen, nicht aus einer echten Datei: vergleichen Sie das Ergebnis mit Ihrem Depot.</string>
+    <string name="guide_other_title">Jede andere CSV</string>
+    <string-array name="guide_other_steps">
+        <item>Die Umsätze bei Bank, Broker oder Börse als CSV exportieren.</item>
+        <item>Hier: Datei importieren und sie wählen - eine unbekannte Datei öffnet Spalten zuordnen.</item>
+        <item>Zuordnen, welche Spalte Datum, Betrag und den Rest enthält; die Vorschau zeigt die gebuchten Zeilen.</item>
+        <item>Importieren: Die Zuordnung wird gespeichert, die nächste Datei mit derselben Kopfzeile wird direkt importiert.</item>
+    </string-array>
+    <string name="guide_other_reads">Was Sie zuordnen: Käufe, Verkäufe, Ein- und Auszahlungen, Dividenden, Zinsen, Gebühren, Steuern, Kartenzahlungen, Prämien und Transfers.</string>
+    <string name="guide_other_tips">Mit einem in den Einstellungen eingerichteten KI-Modell füllt Mit KI vorschlagen die Zuordnung aus; Ziffern werden vor dem Senden verwürfelt, außer Sie schalten das ab.</string>
+    <string name="profiles_title">Importprofile</string>
+    <string name="profiles_hint">Gespeicherte Spaltenzuordnungen für CSV-Dateien ohne eigenen Parser</string>
+    <string name="profiles_empty">Noch keine Profile. Der Import einer unbekannten CSV legt eines an.</string>
+    <string name="profiles_builtin">Eingebaut</string>
+    <string name="profiles_unverified">nicht an einer echten Datei geprüft</string>
+    <plurals name="profiles_columns">
+        <item quantity="one">%1$d Spalte</item>
+        <item quantity="other">%1$d Spalten</item>
+    </plurals>
+    <string name="profiles_rename">Umbenennen</string>
+    <string name="profiles_delete">Löschen</string>
+    <string name="profiles_delete_title">Dieses Profil löschen?</string>
+    <string name="profiles_delete_text">Damit importierte Zeilen bleiben. Eine Datei mit seiner Kopfzeile fragt nach einer neuen Zuordnung.</string>
+    <string name="profiles_share">Als Text kopieren</string>
+    <string name="profiles_paste">Profil einfügen</string>
+    <string name="profiles_paste_invalid">Das ist kein gültiges Profil.</string>
+    <string name="profiles_copied">Profil kopiert</string>
+    <string name="profiles_duplicate">In meine Profile kopieren</string>
+    <string name="profiles_copy_suffix"> (Kopie)</string>
 </resources>

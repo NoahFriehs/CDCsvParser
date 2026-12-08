@@ -20,16 +20,17 @@ object CoreModeMapper {
         AppType.CurveCard -> 6   // CurveCard
         AppType.OwnExport -> 7   // OwnExport (the app's own CSV export)
         AppType.TradeRepublic -> 8 // TradeRepublic (statement PDF text)
+        AppType.Custom -> 3      // Custom (a CSV read through a mapping profile)
 
-        // Not implemented in the C++ core - never pass these through.
+        // Not implemented in the C++ core - never pass it through.
         AppType.Default -> null
-        AppType.Custom -> null
     }
 
     /** The inverse for a detected core mode; null = undecided or not an import type. */
     fun fromCoreMode(mode: Int): AppType? = when (mode) {
         0 -> AppType.CdCsvParser
         1 -> AppType.CroCard
+        3 -> AppType.Custom
         4 -> AppType.Kraken
         5 -> AppType.BlockPit
         6 -> AppType.CurveCard

@@ -1,0 +1,158 @@
+package at.msd.friehs_bicha.cdcsvparser.app
+
+/**
+ * The first draft of a profile for an unknown CSV: delimiter, header row,
+ * the columns by their header names (English and German), the kind words
+ * by keyword. The user corrects it on the preview; nothing here books.
+ */
+object MappingGuess {
+
+    private val DELIMITERS = listOf(';', ',', '\t', '|')
+
+    /** Header-name keywords per field, most specific first. */
+    private val COLUMN_WORDS: List<Pair<String, List<String>>> = listOf(
+        "isin" to listOf("isin"),
+        "date" to listOf("date", "datum", "buchtag", "buchungsdatum", "buchungstag", "timestamp", "time", "zeit"),
+        "quantity" to listOf("quantity", "qty", "stück", "stueck", "anzahl", "nominal", "units", "shares", "menge", "volume"),
+        "price" to listOf("price", "kurs", "preis", "rate"),
+        "fee" to listOf("fee", "gebühr", "gebuehr", "provision", "commission", "spesen"),
+        "tax" to listOf("tax", "steuer"),
+        "kind" to listOf("type", "typ", "kind", "art", "buchungsinformationen", "transaktionsart", "operation"),
+        "currency" to listOf("currency", "währung", "waehrung", "ccy"),
+        "asset" to listOf("asset", "coin", "symbol", "ticker", "crypto"),
+        "name" to listOf("name", "bezeichnung", "wertpapier", "security", "instrument"),
+        "amount" to listOf("amount", "betrag", "total", "value", "wert", "umsatz", "summe"),
+        "description" to listOf("description", "beschreibung", "verwendungszweck", "empfänger", "merchant", "text", "details"),
+        "id" to listOf("txid", "transaction id", "id", "reference", "referenz", "order"),
+    )
+
+    private val KIND_WORDS: List<Pair<String, RowKind>> = listOf(
+        "verkauf" to RowKind.SELL, "sell" to RowKind.SELL, "sale" to RowKind.SELL,
+        "kauf" to RowKind.BUY, "buy" to RowKind.BUY, "purchase" to RowKind.BUY, "sparplan" to RowKind.BUY,
+        "einzahlung" to RowKind.DEPOSIT, "deposit" to RowKind.DEPOSIT, "top up" to RowKind.DEPOSIT, "top-up" to RowKind.DEPOSIT,
+        "auszahlung" to RowKind.WITHDRAWAL, "withdraw" to RowKind.WITHDRAWAL, "payout" to RowKind.WITHDRAWAL,
+        "dividend" to RowKind.DIVIDEND, "ausschüttung" to RowKind.DIVIDEND, "ertrag" to RowKind.DIVIDEND,
+        "interest" to RowKind.INTEREST, "zins" to RowKind.INTEREST,
+        "steuer" to RowKind.TAX, "tax" to RowKind.TAX,
+        "gebühr" to RowKind.FEE, "fee" to RowKind.FEE,
+        "karte" to RowKind.CARD, "card" to RowKind.CARD,
+        "reward" to RowKind.REWARD, "staking" to RowKind.REWARD, "bonus" to RowKind.REWARD, "cashback" to RowKind.REWARD,
+        "receive" to RowKind.TRANSFER_IN, "send" to RowKind.TRANSFER_OUT,
+    )
+
+    /** RFC-4180-style split: quotes open a field only at its start, "" is a quote. */
+    fun split(line: String, delimiter: Char): List<String> {
+        val out = mutableListOf<String>()
+        val cell = StringBuilder()
+        var quoted = false
+        var i = 0
+        val s = line.removePrefix("\uFEFF").trimEnd('\r', '\n')
+        while (i < s.length) {
+            val c = s[i]
+            when {
+                quoted && c == '"' && i + 1 < s.length && s[i + 1] == '"' -> { cell.append('"'); i++ }
+                quoted && c == '"' -> quoted = false
+                !quoted && c == '"' && cell.isEmpty() -> quoted = true
+                !quoted && c == delimiter -> { out += cell.toString(); cell.clear() }
+                else -> cell.append(c)
+            }
+            i++
+        }
+        out += cell.toString()
+        return out.map { it.trim() }
+    }
+
+    fun delimiterOf(lines: List<String>): Char {
+        val sample = lines.take(10).filter { it.isNotBlank() }
+        return DELIMITERS.maxByOrNull { d -> sample.sumOf { line -> split(line, d).size - 1 } } ?: ','
+    }
+
+    /** The first of the leading lines with the most cells: a title block above it is skipped. */
+    fun headerRowOf(lines: List<String>, delimiter: Char): Int {
+        val head = lines.take(15)
+        val widest = head.maxOfOrNull { split(it, delimiter).size } ?: return 0
+        return head.indexOfFirst { split(it, delimiter).size == widest }.coerceAtLeast(0)
+    }
+
+    fun headerCells(lines: List<String>, profile: MappingProfile): List<String> =
+        lines.getOrNull(profile.headerRows)?.let { split(it, profile.delimiter) }.orEmpty().filter { it.isNotEmpty() }
+
+    /** The distinct non-empty cells of the kind column (at most [limit]), in file order. */
+    fun kindWords(lines: List<String>, profile: MappingProfile, limit: Int = 40): List<String> {
+        val column = profile.columns["kind"] ?: return emptyList()
+        val header = lines.getOrNull(profile.headerRows)?.let { split(it, profile.delimiter) } ?: return emptyList()
+        val index = header.indexOfFirst { it.equals(column, ignoreCase = true) }
+        if (index < 0) return emptyList()
+        return lines.drop(profile.headerRows + 1).asSequence()
+            .map { split(it, profile.delimiter).getOrNull(index).orEmpty() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .take(limit)
+            .toList()
+    }
+
+    fun kindOf(word: String): RowKind? {
+        val w = word.lowercase()
+        return KIND_WORDS.firstOrNull { (k, _) -> k in w }?.second
+    }
+
+    fun columnsOf(cells: List<String>): Map<String, String> {
+        val used = mutableSetOf<String>()
+        val out = mutableMapOf<String, String>()
+        // Exact names first, then names holding a keyword as a word ("EUR Amount").
+        for (exact in listOf(true, false)) {
+            for ((field, words) in COLUMN_WORDS) {
+                if (field in out) continue
+                val hit = cells.firstOrNull { cell ->
+                    val c = cell.lowercase()
+                    val tokens = c.split(Regex("[^\\p{L}0-9]+"))
+                    cell !in used && words.any { w ->
+                        if (exact) c == w else if (' ' in w) w in c else w in tokens
+                    }
+                } ?: continue
+                out[field] = hit
+                used += hit
+            }
+        }
+        return out
+    }
+
+    fun guess(lines: List<String>, id: String, name: String): MappingProfile {
+        val delimiter = delimiterOf(lines)
+        val headerRows = headerRowOf(lines, delimiter)
+        val cells = split(lines.getOrElse(headerRows) { "" }, delimiter).filter { it.isNotEmpty() }
+        val columns = columnsOf(cells)
+        val target = when {
+            "isin" in columns -> MappingTarget.SECURITIES
+            "asset" in columns || "quantity" in columns -> MappingTarget.CRYPTO
+            else -> MappingTarget.CASH
+        }
+        val base = MappingProfile(
+            id = id,
+            name = name,
+            delimiter = delimiter,
+            headerRows = headerRows,
+            columns = columns,
+            target = target,
+            defaultKind = if ("kind" in columns) RowKind.IGNORE else RowKind.DEPOSIT,
+            sign = SignMode.AS_IS,
+            bookCash = target != MappingTarget.CRYPTO || "amount" in columns,
+        )
+        val kinds = kindWords(lines, base).mapNotNull { w -> kindOf(w)?.let { w to it } }
+        // Broker files list magnitudes and let the kind say the direction.
+        val sign = if ("kind" in columns && !hasNegativeAmounts(lines, base)) SignMode.BY_KIND else SignMode.AS_IS
+        return base.copy(kinds = kinds, sign = sign)
+    }
+
+    /** Any amount cell written negative ("-5", "5-", "(5)"). */
+    fun hasNegativeAmounts(lines: List<String>, profile: MappingProfile): Boolean {
+        val column = profile.columns["amount"] ?: return false
+        val header = lines.getOrNull(profile.headerRows)?.let { split(it, profile.delimiter) } ?: return false
+        val index = header.indexOfFirst { it.equals(column, ignoreCase = true) }
+        if (index < 0) return false
+        return lines.drop(profile.headerRows + 1).any { line ->
+            val cell = split(line, profile.delimiter).getOrNull(index).orEmpty()
+            cell.startsWith('-') || cell.endsWith('-') || cell.startsWith('(')
+        }
+    }
+}

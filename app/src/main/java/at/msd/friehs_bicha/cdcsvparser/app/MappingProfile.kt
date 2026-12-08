@@ -1,0 +1,157 @@
+package at.msd.friehs_bicha.cdcsvparser.app
+
+/** The row kinds a mapping profile turns the file's kind words into (the core's tokens). */
+enum class RowKind(val token: String) {
+    BUY("BUY"), SELL("SELL"), DEPOSIT("DEPOSIT"), WITHDRAWAL("WITHDRAWAL"), DIVIDEND("DIVIDEND"),
+    INTEREST("INTEREST"), FEE("FEE"), TAX("TAX"), CARD("CARD"), REWARD("REWARD"),
+    TRANSFER_IN("TRANSFER_IN"), TRANSFER_OUT("TRANSFER_OUT"), IGNORE("IGNORE");
+
+    companion object {
+        fun of(token: String): RowKind? = entries.firstOrNull { it.token == token }
+    }
+}
+
+/** Where the file's amounts carry the cash direction (see the core's MappedCsv::Sign). */
+enum class SignMode(val token: String) {
+    AS_IS("asis"), NEGATE("negate"), BY_KIND("bykind");
+
+    companion object {
+        fun of(token: String): SignMode? = entries.firstOrNull { it.token == token }
+    }
+}
+
+/** Where an asset row books: a coin wallet, a wallet per ISIN, or none (card / cash files). */
+enum class MappingTarget(val token: String) {
+    CRYPTO("crypto"), SECURITIES("securities"), CARD("card"), CASH("cash");
+
+    companion object {
+        fun of(token: String): MappingTarget? = entries.firstOrNull { it.token == token }
+    }
+}
+
+/**
+ * A mapping profile: how the core reads a CSV it has no parser for. The
+ * line form (`MP;<id>;<name>;<k=v|...>`) is the core's sheet line; the core
+ * validates and normalizes it, this side only builds and reads it.
+ */
+data class MappingProfile(
+    val id: String,
+    val name: String,
+    val delimiter: Char = ',',
+    /** '.' or ','; null = auto. */
+    val decimal: Char? = null,
+    val dateFormat: String = "auto",
+    val headerRows: Int = 0,
+    val signature: String = "",
+    val matchByColumns: Boolean = false,
+    /** field -> the header name of its column */
+    val columns: Map<String, String> = emptyMap(),
+    /** file kind word -> kind */
+    val kinds: List<Pair<String, RowKind>> = emptyList(),
+    val defaultKind: RowKind = RowKind.IGNORE,
+    val sign: SignMode = SignMode.AS_IS,
+    val currency: String = "EUR",
+    val target: MappingTarget = MappingTarget.SECURITIES,
+    val bookCash: Boolean = true,
+    val verified: Boolean = true,
+    val extra: Map<String, String> = emptyMap(),
+) {
+    fun toLine(): String {
+        val kv = buildList {
+            add("d" to delimiter.toString())
+            add("dc" to (decimal?.toString() ?: "auto"))
+            add("df" to dateFormat)
+            add("hr" to headerRows.toString())
+            if (signature.isNotEmpty()) add("sig" to signature)
+            if (matchByColumns) add("mc" to "1")
+            columns.toSortedMap().forEach { (field, name) -> add("c.$field" to name) }
+            kinds.forEach { (word, kind) -> add("k.$word" to kind.token) }
+            add("kd" to defaultKind.token)
+            add("sg" to sign.token)
+            add("cu" to currency)
+            add("t" to target.token)
+            add("cl" to if (bookCash) "1" else "0")
+            if (!verified) add("v" to "0")
+            extra.forEach { (k, v) -> add(k to v) }
+        }
+        return "MP;$id;${encode(name)};" + kv.joinToString("|") { (k, v) -> encode(k) + "=" + encode(v) }
+    }
+
+    companion object {
+        /** The fields a profile can map, in the order the editor shows them. */
+        val FIELDS = listOf(
+            "date", "amount", "kind", "asset", "isin", "name", "quantity", "price", "fee", "tax",
+            "currency", "description", "id",
+        )
+
+        private val ID = Regex("[A-Za-z0-9-]{1,64}")
+
+        fun fromLine(line: String): MappingProfile? {
+            val parts = line.split(';', limit = 4)
+            if (parts.size != 4 || parts[0] != "MP" || !ID.matches(parts[1])) return null
+            val name = decode(parts[2])
+            if (name.isEmpty()) return null
+            var p = MappingProfile(id = parts[1], name = name)
+            val columns = mutableMapOf<String, String>()
+            val kinds = mutableListOf<Pair<String, RowKind>>()
+            val extra = mutableMapOf<String, String>()
+            for (pair in parts[3].split('|')) {
+                if (pair.isEmpty()) continue
+                val eq = pair.indexOf('=')
+                if (eq < 0) return null
+                val key = decode(pair.substring(0, eq))
+                val value = decode(pair.substring(eq + 1))
+                p = when {
+                    key == "d" -> p.copy(delimiter = value.singleOrNull() ?: return null)
+                    key == "dc" -> p.copy(decimal = if (value == "auto") null else value.singleOrNull() ?: return null)
+                    key == "df" -> p.copy(dateFormat = value)
+                    key == "hr" -> p.copy(headerRows = value.toIntOrNull() ?: return null)
+                    key == "sig" -> p.copy(signature = value)
+                    key == "mc" -> p.copy(matchByColumns = value == "1")
+                    key.startsWith("c.") -> p.also {
+                        if (key.substring(2) in FIELDS) columns[key.substring(2)] = value else extra[key] = value
+                    }
+                    key.startsWith("k.") -> p.also { kinds.add(key.substring(2) to (RowKind.of(value) ?: return null)) }
+                    key == "kd" -> p.copy(defaultKind = RowKind.of(value) ?: return null)
+                    key == "sg" -> p.copy(sign = SignMode.of(value) ?: return null)
+                    key == "cu" -> p.copy(currency = value)
+                    key == "t" -> p.copy(target = MappingTarget.of(value) ?: return null)
+                    key == "cl" -> p.copy(bookCash = value != "0")
+                    key == "v" -> p.copy(verified = value != "0")
+                    else -> p.also { extra[key] = value }
+                }
+            }
+            if ("date" !in columns) return null
+            return p.copy(columns = columns, kinds = kinds, extra = extra)
+        }
+
+        private val ENCODED = setOf(';', '|', '=', '%', '\n', '\r', '\t')
+
+        fun encode(s: String): String = buildString {
+            for (c in s) {
+                if (c in ENCODED) append('%').append(String.format(java.util.Locale.ROOT, "%02X", c.code))
+                else append(c)
+            }
+        }
+
+        fun decode(s: String): String {
+            val bytes = java.io.ByteArrayOutputStream()
+            var i = 0
+            val raw = s.toByteArray(Charsets.UTF_8)
+            while (i < raw.size) {
+                val b = raw[i]
+                if (b == '%'.code.toByte() && i + 2 < raw.size) {
+                    val hex = String(raw, i + 1, 2, Charsets.US_ASCII).toIntOrNull(16)
+                    if (hex != null) {
+                        bytes.write(hex)
+                        i += 3
+                        continue
+                    }
+                }
+                bytes.write(b.toInt())
+                i++
+            }
+            return bytes.toString(Charsets.UTF_8.name())
+        }
+    }
+}

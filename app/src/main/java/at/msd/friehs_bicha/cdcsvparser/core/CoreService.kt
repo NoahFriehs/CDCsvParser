@@ -3,6 +3,8 @@ package at.msd.friehs_bicha.cdcsvparser.core
 import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
+import at.msd.friehs_bicha.cdcsvparser.app.MappingPreview
+import at.msd.friehs_bicha.cdcsvparser.app.MappingProfile
 import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.app.ManualTxLine
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
@@ -310,6 +312,9 @@ class CoreService private constructor() {
             if (isCoreInitialized) instance.ensureLiveCore()
             sheetSet(line)
         }
+
+        /** [sheetUpsert] into the core an import just built: no stored state is loaded over it. */
+        internal fun sheetUpsertBuilt(line: String): Boolean = onCoreThread { sheetSet(line) }
 
         fun sheetDeleteEntry(kindId: String): Boolean = onCoreThread {
             if (isCoreInitialized) instance.ensureLiveCore()
@@ -631,6 +636,26 @@ class CoreService private constructor() {
         private external fun alertCheck(): Array<String>?
 
         private external fun computeReturns(series: String): String?
+
+        private external fun previewMapped(lines: Array<String>, profile: String): Array<String>?
+
+        private external fun mappedBuiltins(): Array<String>?
+
+        /** [lines] read through [profile] as the core would import them; null = the core rejected the profile. */
+        fun mappingPreview(lines: List<String>, profile: MappingProfile): MappingPreview? = onCoreThread {
+            if (!isCoreInitialized) return@onCoreThread null
+            MappingPreview.parse(previewMapped(lines.toTypedArray(), profile.toLine())?.toList().orEmpty())
+        }
+
+        /** The core's built-in mapping profiles. */
+        fun builtinProfiles(): List<MappingProfile> = onCoreThread {
+            if (!isCoreInitialized) return@onCoreThread emptyList()
+            mappedBuiltins()?.mapNotNull { MappingProfile.fromLine(it) }.orEmpty()
+        }
+
+        /** The user's saved mapping profiles (the core's sheet). */
+        fun userProfiles(): List<MappingProfile> =
+            if (isCoreInitialized) sheetLines("MP").mapNotNull { MappingProfile.fromLine(it) } else emptyList()
 
         /**
          * All core work - and in particular every JNI call into the C++

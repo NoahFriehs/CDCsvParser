@@ -750,7 +750,7 @@
     <string name="tx_kind_savings_plan">Savings plan</string>
     <string name="provider_trade_republic">Trade Republic</string>
     <string name="provider_own_export">CDCsvParser export</string>
-    <string name="history_supported">Supported: Crypto.com app and card (CSV), Trade Republic (statement PDF, transaction CSV), Kraken, BlockPit, Curve (CSV) and this app\'s own export.</string>
+    <string name="history_supported">Supported: Crypto.com app and card (CSV), Trade Republic (statement PDF, transaction CSV), Kraken, BlockPit, Curve (CSV), this app\'s own export and any other CSV once its columns are mapped.</string>
     <string name="keep_data_local">Keep data on this device (opens at once on the next start)</string>
     <string name="settings_account">Account</string>
     <string name="settings_signed_in">Signed in: your data can be backed up to the cloud.</string>
@@ -849,4 +849,115 @@
     </string-array>
     <string name="guide_own_export_reads">Everything imported and entered by hand, in one file.</string>
     <string name="guide_own_export_tips">Keep a copy outside the phone - it is the full restore point if the app data is lost.</string>
+    <string name="mapping_title">Map the columns</string>
+    <string name="mapping_intro">The app does not know this file yet. Say which column holds what - the preview shows how the rows will be booked. The mapping is saved and used again for files with the same header.</string>
+    <string name="mapping_import">Import</string>
+    <string name="mapping_supported">It is a supported export</string>
+    <string name="mapping_suggest">Suggest with AI</string>
+    <string name="mapping_name">Name</string>
+    <string name="mapping_default_name">Own CSV</string>
+    <string name="mapping_section_target">What the file holds</string>
+    <string name="mapping_target_crypto">Crypto</string>
+    <string name="mapping_target_securities">Securities</string>
+    <string name="mapping_target_card">Card</string>
+    <string name="mapping_target_cash">Account</string>
+    <string name="mapping_section_format">File format</string>
+    <string name="mapping_delimiter">Separator</string>
+    <string name="mapping_delimiter_tab">Tab</string>
+    <string name="mapping_decimal">Decimal mark</string>
+    <string name="mapping_auto">Auto</string>
+    <string name="mapping_date_format" formatted="false">Date format (auto or e.g. %d.%m.%Y)</string>
+    <string name="mapping_header_row">Header in line %1$d</string>
+    <string name="mapping_charset">Encoding</string>
+    <string name="mapping_section_columns">Columns</string>
+    <string name="mapping_field_date">Date</string>
+    <string name="mapping_field_amount">Amount (money)</string>
+    <string name="mapping_field_kind">Kind</string>
+    <string name="mapping_field_asset">Coin symbol</string>
+    <string name="mapping_field_isin">ISIN</string>
+    <string name="mapping_field_name">Name</string>
+    <string name="mapping_field_quantity">Quantity</string>
+    <string name="mapping_field_price">Price</string>
+    <string name="mapping_field_fee">Fee</string>
+    <string name="mapping_field_tax">Tax</string>
+    <string name="mapping_field_currency">Currency</string>
+    <string name="mapping_field_description">Description</string>
+    <string name="mapping_field_id">Row id</string>
+    <string name="mapping_section_amounts">Amounts</string>
+    <string name="mapping_sign_asis">Sign as in the file</string>
+    <string name="mapping_sign_negate">Sign inverted</string>
+    <string name="mapping_sign_bykind">Kind decides</string>
+    <string name="mapping_book_cash">Book money movements</string>
+    <string name="mapping_currency">Currency when no column says</string>
+    <string name="mapping_section_kinds">Kinds</string>
+    <string name="mapping_kind_default">All other rows</string>
+    <string name="mapping_kind_buy">Buy</string>
+    <string name="mapping_kind_sell">Sell</string>
+    <string name="mapping_kind_deposit">Money in</string>
+    <string name="mapping_kind_withdrawal">Money out</string>
+    <string name="mapping_kind_dividend">Dividend</string>
+    <string name="mapping_kind_interest">Interest</string>
+    <string name="mapping_kind_fee">Fee</string>
+    <string name="mapping_kind_tax">Tax</string>
+    <string name="mapping_kind_card">Card payment</string>
+    <string name="mapping_kind_reward">Reward</string>
+    <string name="mapping_kind_transfer_in">Transfer in</string>
+    <string name="mapping_kind_transfer_out">Transfer out</string>
+    <string name="mapping_kind_ignore">Ignore</string>
+    <string name="mapping_section_preview">Preview</string>
+    <string name="mapping_preview_summary">Rows: %1$d · unreadable: %2$d · ignored: %3$d · assets: %4$d</string>
+    <string name="mapping_preview_none">No row can be read yet - map at least the date and the amount.</string>
+    <string name="mapping_error_line">Line %1$d: %2$s</string>
+    <string name="mapping_reason_date">date not readable</string>
+    <string name="mapping_reason_amount">no amount</string>
+    <string name="mapping_reason_quantity">no quantity</string>
+    <string name="mapping_reason_columns">a column is missing</string>
+    <string name="mapping_suggest_title">Send to %1$s?</string>
+    <plurals name="mapping_suggest_text">
+        <item quantity="one">The header and up to %1$d row go to the model you configured. With the switch off every digit is replaced by a random one.</item>
+        <item quantity="other">The header and up to %1$d rows go to the model you configured. With the switch off every digit is replaced by a random one.</item>
+    </plurals>
+    <string name="mapping_suggest_real">Send the real rows</string>
+    <string name="mapping_suggest_send">Send</string>
+    <string name="mapping_suggest_running">Asking the model…</string>
+    <string name="mapping_suggest_failed">No usable suggestion: %1$s</string>
+    <string name="mapping_unverified">Built-in profile written without a real file - check the preview.</string>
+    <string name="provider_mapped">Mapped CSV</string>
+    <string name="guide_flatex_title">flatex (depot transactions)</string>
+    <string-array name="guide_flatex_steps">
+        <item>Sign in to flatex online banking in the browser.</item>
+        <item>Open the depot transactions and set the period.</item>
+        <item>Export them as CSV and copy the file to your phone.</item>
+        <item>Here: Import file and pick the CSV - the app recognizes it by its columns.</item>
+    </string-array>
+    <string name="guide_flatex_reads">Buys and sales per ISIN with quantity and price. Dividends, fees and taxes are in the account transactions - import that file as any other CSV.</string>
+    <string name="guide_flatex_tips">The flatex profile was written from public descriptions, not from a real file: compare the result with your depot.</string>
+    <string name="guide_other_title">Any other CSV</string>
+    <string-array name="guide_other_steps">
+        <item>Export the transactions from your bank, broker or exchange as CSV.</item>
+        <item>Here: Import file and pick it - an unknown file opens Map the columns.</item>
+        <item>Say which column holds the date, the amount and the rest; the preview shows the booked rows.</item>
+        <item>Import: the mapping is saved, the next file with the same header imports directly.</item>
+    </string-array>
+    <string name="guide_other_reads">What you map: buys, sales, money in and out, dividends, interest, fees, taxes, card payments, rewards and transfers.</string>
+    <string name="guide_other_tips">With an AI model set up in Settings, Suggest with AI fills in the mapping; digits are scrambled before sending unless you switch that off.</string>
+    <string name="profiles_title">Import profiles</string>
+    <string name="profiles_hint">Saved column mappings for CSV files the app has no parser for</string>
+    <string name="profiles_empty">No profiles yet. Importing an unknown CSV creates one.</string>
+    <string name="profiles_builtin">Built-in</string>
+    <string name="profiles_unverified">not checked against a real file</string>
+    <plurals name="profiles_columns">
+        <item quantity="one">%1$d column</item>
+        <item quantity="other">%1$d columns</item>
+    </plurals>
+    <string name="profiles_rename">Rename</string>
+    <string name="profiles_delete">Delete</string>
+    <string name="profiles_delete_title">Delete this profile?</string>
+    <string name="profiles_delete_text">Rows already imported with it stay. A file with its header asks for a new mapping.</string>
+    <string name="profiles_share">Copy as text</string>
+    <string name="profiles_paste">Paste a profile</string>
+    <string name="profiles_paste_invalid">That is not a valid profile.</string>
+    <string name="profiles_copied">Profile copied</string>
+    <string name="profiles_duplicate">Copy to my profiles</string>
+    <string name="profiles_copy_suffix"> (copy)</string>
 </resources>

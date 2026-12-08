@@ -23,20 +23,21 @@ class CoreModeMapperTest {
         // Null means "reject with an error", not "guess a mode" - the old
         // ordinal passthrough silently used the wrong parser here.
         assertNull(CoreModeMapper.toCoreMode(AppType.Default))
-        assertNull(CoreModeMapper.toCoreMode(AppType.Custom))
+        // A mapped CSV: the core reads it through its profile line.
+        assertEquals(3, CoreModeMapper.toCoreMode(AppType.Custom))
     }
 
     @Test
     fun detectedModesRoundTripToTheirTypes() {
-        for (type in listOf(AppType.CdCsvParser, AppType.CroCard, AppType.Kraken, AppType.BlockPit, AppType.CurveCard, AppType.OwnExport, AppType.TradeRepublic)) {
+        for (type in listOf(AppType.CdCsvParser, AppType.CroCard, AppType.Kraken, AppType.BlockPit, AppType.CurveCard, AppType.OwnExport, AppType.TradeRepublic, AppType.Custom)) {
             assertEquals(type, CoreModeMapper.fromCoreMode(CoreModeMapper.toCoreMode(type)!!))
         }
     }
 
     @Test
     fun undecidedAndNonImportModesFallBackToTheSettings() {
-        // -1 = the core's "undecided"; 2/3 = Default/Custom are no parse modes.
-        for (mode in listOf(-1, 2, 3, 9)) assertNull(CoreModeMapper.fromCoreMode(mode))
+        // -1 = the core's "undecided"; 2 = Default is no parse mode.
+        for (mode in listOf(-1, 2, 9)) assertNull(CoreModeMapper.fromCoreMode(mode))
     }
 }
 

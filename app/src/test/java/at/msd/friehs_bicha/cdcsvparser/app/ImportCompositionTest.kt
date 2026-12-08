@@ -14,6 +14,7 @@ class ImportCompositionTest {
         "backup.csv" to AppType.OwnExport,
         "tr1.csv" to AppType.TradeRepublic,
         "tr2.csv" to AppType.TradeRepublic,
+        "mapped.csv" to AppType.Custom,
     )
     private fun compose(model: List<String>, file: String) =
         ImportComposition.compose(model, file) { types[it]?.let { t -> ImportComposition.partOf(t) } }
@@ -50,5 +51,11 @@ class ImportCompositionTest {
         assertEquals(listOf("tr1.csv", "tr2.csv"), compose(listOf("tr1.csv"), "tr2.csv"))
         assertEquals(listOf("tr1.csv", "curve.csv", "cdc.csv"), compose(listOf("tr1.csv", "blockpit.csv", "curve.csv"), "cdc.csv"))
         assertEquals(listOf("backup.csv", "tr1.csv"), compose(listOf("backup.csv"), "tr1.csv"))
+    }
+
+    @Test
+    fun mappedFilesAccumulateLikeBrokerStatements() {
+        assertEquals(listOf("tr1.csv", "mapped.csv"), compose(listOf("tr1.csv"), "mapped.csv"))
+        assertEquals(listOf("cdc.csv", "mapped.csv", "tr1.csv"), compose(listOf("cdc.csv", "mapped.csv"), "tr1.csv"))
     }
 }

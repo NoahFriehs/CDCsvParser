@@ -24,6 +24,7 @@ add_library(${CMAKE_PROJECT_NAME} SHARED
         SheetSerde.cpp
         Fire.h
         Fire.cpp
+        MappedCsv.cpp
         Spending.h
         Spending.cpp
         Tax.h

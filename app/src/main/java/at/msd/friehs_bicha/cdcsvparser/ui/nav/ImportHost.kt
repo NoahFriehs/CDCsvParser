@@ -72,6 +72,8 @@ fun ImportHost(
     val scope = rememberCoroutineScope()
     /** A picked file whose type neither its content nor an earlier pick decides. */
     var typeQuestion by remember { mutableStateOf<Pair<File, Boolean>?>(null) }
+    /** The same, shown the mapping editor first (an unknown file is most likely a new format). */
+    var mapping by remember { mutableStateOf<Pair<File, Boolean>?>(null) }
     val fileMissing = stringResource(R.string.history_file_missing)
     val parseError = stringResource(R.string.error_while_parsing)
     val historyDeleted = stringResource(R.string.history_deleted)
@@ -94,7 +96,7 @@ fun ImportHost(
                 val undecided = withContext(Dispatchers.IO) { ImportDispatch.typeUndecided(file) }
                 showProgress(false)
                 if (undecided) {
-                    typeQuestion = file to dedup
+                    mapping = file to dedup
                 } else {
                     ImportDispatch.importStored(context, file, dedup)
                     onDispatched()
@@ -130,6 +132,22 @@ fun ImportHost(
             },
         ),
     )
+
+    mapping?.let { (file, dedup) ->
+        MappingHost(
+            file = file,
+            dedupNote = dedup,
+            onDispatched = {
+                mapping = null
+                onDispatched()
+            },
+            onSupportedExport = {
+                typeQuestion = file to dedup
+                mapping = null
+            },
+            onDismiss = { mapping = null },
+        )
+    }
 
     typeQuestion?.let { (file, dedup) ->
         ImportTypeDialog(

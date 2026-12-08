@@ -14,5 +14,6 @@ fun providerLabel(type: AppType?): Int? = when (type) {
     AppType.BlockPit -> R.string.import_type_blockpit
     AppType.TradeRepublic -> R.string.provider_trade_republic
     AppType.OwnExport -> R.string.provider_own_export
-    AppType.Default, AppType.Custom, null -> null
+    AppType.Custom -> R.string.provider_mapped
+    AppType.Default, null -> null
 }

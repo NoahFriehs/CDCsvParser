@@ -94,6 +94,8 @@ fun SettingsScreen(
     snackbarHostState: SnackbarHostState,
 ) {
     var showDeleteCachesDialog by remember { mutableStateOf(false) }
+    var showProfiles by remember { mutableStateOf(false) }
+    if (showProfiles) ImportProfilesSheet(onDismiss = { showProfiles = false })
     var showDeleteAllDataDialog by remember { mutableStateOf(false) }
 
     // Opens on General every time (the persistence UI tests toggle its
@@ -293,6 +295,11 @@ fun SettingsScreen(
                         title = stringResource(R.string.export_data),
                         supporting = stringResource(R.string.export_data_hint),
                         onClick = onExportData,
+                    )
+                    SettingsAction(
+                        title = stringResource(R.string.profiles_title),
+                        supporting = stringResource(R.string.profiles_hint),
+                        onClick = { showProfiles = true },
                     )
                     SettingsAction(
                         title = stringResource(R.string.delete_price_caches),
