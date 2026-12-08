@@ -33,6 +33,7 @@ import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportGuides
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportSource
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -71,7 +72,7 @@ fun ExportGuideSheet(start: ExportSource? = null, onDismiss: () -> Unit) {
 @Composable
 fun ExportGuideList(onOpen: (ExportSource) -> Unit) {
     Column {
-        ExportSource.entries.forEach { source ->
+        ExportGuides.shown.forEach { source ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

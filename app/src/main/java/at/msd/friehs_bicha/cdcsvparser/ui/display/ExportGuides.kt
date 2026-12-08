@@ -81,6 +81,16 @@ enum class ExportSource(
 }
 
 object ExportGuides {
+    /**
+     * Guides kept but not shown: flatex.at offers no transaction CSV (its
+     * trade confirmation PDFs are read instead), so the provisional flatex
+     * CSV profile is disabled in the core and its guide hidden.
+     */
+    val disabled: Set<ExportSource> = setOf(ExportSource.Flatex)
+
+    /** The guides the app lists. */
+    val shown: List<ExportSource> get() = ExportSource.entries.filterNot { it in disabled }
+
     /** The guides of the exports an import type reads; empty for the types no export produces. */
     fun forType(type: AppType): List<ExportSource> = when (type) {
         AppType.CdCsvParser -> listOf(ExportSource.CdcApp)
@@ -93,7 +103,7 @@ object ExportGuides {
         AppType.OwnExport -> listOf(ExportSource.OwnExport)
         AppType.Flatex -> listOf(ExportSource.FlatexPdf)
         // A mapped file: the generic mapping, and the built-in profiles it covers.
-        AppType.Custom -> listOf(ExportSource.OtherCsv, ExportSource.Flatex)
+        AppType.Custom -> listOf(ExportSource.OtherCsv)
         AppType.Default -> emptyList()
     }
 }

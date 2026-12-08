@@ -26,7 +26,9 @@ class ExportGuidesTest {
     @Test
     fun everyGuideIsReachableFromAType() {
         val reachable = AppType.entries.flatMap { ExportGuides.forType(it) }.toSet()
-        assertEquals(ExportSource.entries.toSet(), reachable)
+        assertEquals(ExportGuides.shown.toSet(), reachable)
+        // A disabled guide is neither listed nor offered for a type.
+        ExportGuides.disabled.forEach { assertFalse(it in reachable || it in ExportGuides.shown) }
     }
 
     @Test
