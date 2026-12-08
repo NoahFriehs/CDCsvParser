@@ -1038,7 +1038,10 @@
     <string name="lookthrough_dim_holding">Größte Positionen</string>
     <string name="lookthrough_refreshing">Die Bestände der Fonds werden aktualisiert…</string>
     <string name="lookthrough_empty">Noch nichts im Bestand, das sich aufschlüsseln lässt.</string>
-    <string name="lookthrough_more">und %1$d weitere</string>
+    <plurals name="lookthrough_more">
+        <item quantity="one">und %1$d weitere</item>
+        <item quantity="other">und %1$d weitere</item>
+    </plurals>
     <string name="lookthrough_funds">Fonds und ihre Daten</string>
     <string name="lookthrough_note">Fonds werden nach den Beständen aufgeteilt, die ihre Anbieter veröffentlichen, oder nach deiner eigenen Aufteilung. Krypto und Guthaben sind eigene Anteile; eine einzelne Aktie zählt als sie selbst.</string>
     <string name="lookthrough_source_manual">deine Aufteilung</string>

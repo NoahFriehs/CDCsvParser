@@ -27,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
@@ -150,7 +151,7 @@ internal fun LookThroughContent(
             val rest = s.data.slices.size - shown.size
             if (rest > 0) {
                 Text(
-                    stringResource(R.string.lookthrough_more, rest),
+                    pluralStringResource(R.plurals.lookthrough_more, rest, rest),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -174,11 +175,13 @@ private const val MAX_SLICES = 20
 
 @Composable
 private fun SliceRow(label: String, slice: LookThroughLines.Slice) {
+    // A per-app locale switch recreates the activity: captured once is truthful.
+    val locale = remember { Locale.getDefault() }
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             Text(
-                String.format(Locale.getDefault(), "%.1f %%", slice.percent) + "  " +
+                String.format(locale, "%.1f %%", slice.percent) + "  " +
                     StringHelper.formatAmountToString(slice.eur),
                 style = MaterialTheme.typography.bodyMedium,
             )
