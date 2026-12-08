@@ -6,6 +6,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreModeMapper
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import java.io.IOException
 
 /**
  * Syncs the connected sources (the settings' "Sync now" and every worker
@@ -22,7 +23,7 @@ object SyncRunner {
         var total = 0
         for (source in SyncStore.sources().filter { only == null || it.id == only }) {
             val result = runCatching { syncOne(source) }
-                .getOrElse { Outcome(0, emptyList(), it.javaClass.simpleName) }
+                .getOrElse { Outcome(0, emptyList(), if (it is IOException) "network" else it.javaClass.simpleName) }
             SyncStore.update(source.id) {
                 it.copy(lastSyncMs = System.currentTimeMillis(), lastAdded = result.added, error = result.error)
             }

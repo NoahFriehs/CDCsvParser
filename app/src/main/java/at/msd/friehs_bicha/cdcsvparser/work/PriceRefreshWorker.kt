@@ -14,6 +14,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.QuoteStores
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.FundHoldings
+import at.msd.friehs_bicha.cdcsvparser.sync.SyncRunner
 import at.msd.friehs_bicha.cdcsvparser.widget.WidgetStore
 import java.util.concurrent.TimeUnit
 
@@ -51,6 +52,9 @@ class PriceRefreshWorker(context: Context, params: WorkerParameters) :
         // Every quote store (crypto, stocks): a warm process refreshes what
         // it already priced, a cold one (the app was closed) what the
         // persisted core holds; each store keeps its own TTL + cooldown.
+        // Connected sources first: new rows join the price pass below.
+        runCatching { SyncRunner.syncAll() }
+            .onFailure { FileLog.e(TAG, "Source sync failed: $it") }
         val ok = QuoteStores.refreshAll()
         FileLog.d(TAG, "Background price refresh done, ok=$ok")
         if (shouldRunAlertCheck(ok)) {

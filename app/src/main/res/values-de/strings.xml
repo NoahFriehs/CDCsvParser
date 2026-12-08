@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">CDCsvParser</string>
     <string name="welcome_message">Willkommen bei CDCsvParser</string>
     <string name="upload_file">Datei einlesen</string>
@@ -1088,4 +1088,30 @@
     <string name="assistant_q_spending">Wofür habe ich im %1$s Geld ausgegeben?</string>
     <string name="assistant_q_dividends">Welche Position hat die meisten Dividenden gezahlt?</string>
     <string name="assistant_q_tax">Wie viel Steuer schulde ich für %1$d?</string>
+    <string name="sync_title">Verbundene Quellen</string>
+    <string name="sync_help">Halte ein Kraken-Konto und deine eigenen Wallets aktuell, ohne Dateien zu exportieren. Sie synchronisieren hier und alle paar Stunden im Hintergrund; ihre Zeilen erscheinen neben deinen Importen.</string>
+    <string name="sync_add_kraken">Kraken verbinden</string>
+    <string name="sync_add_address">Wallet-Adresse hinzufügen</string>
+    <string name="sync_all">Alle synchronisieren</string>
+    <string name="sync_now">Jetzt synchronisieren</string>
+    <string name="sync_remove">Entfernen</string>
+    <string name="sync_remove_question">%1$s entfernen? Die synchronisierten Zeilen verlassen damit die App (öffne deine Dateien im Verlauf neu, um neu aufzubauen).</string>
+    <string name="sync_running">Wird synchronisiert…</string>
+    <string name="sync_never">Noch nicht synchronisiert</string>
+    <plurals name="sync_status">
+        <item quantity="one">Synchronisiert %1$s, %2$d neu</item>
+        <item quantity="other">Synchronisiert %1$s, %2$d neu</item>
+    </plurals>
+    <string name="sync_failed">Synchronisierung fehlgeschlagen: %1$s</string>
+    <string name="sync_error_key">Kraken hat den Schlüssel abgelehnt - prüfe ihn und seine Berechtigungen</string>
+    <string name="sync_error_network">keine Verbindung</string>
+    <string name="sync_error_rate">der Explorer ist ausgelastet, die nächste Synchronisierung versucht es erneut</string>
+    <string name="sync_kraken_help">Auf kraken.com: Einstellungen, API, einen Schlüssel NUR mit Query Funds, Query Closed Orders &amp; Trades und Query Ledger Entries anlegen. Kein Handeln, keine Ein- oder Auszahlungen erlauben - die App kann die Berechtigungen nicht prüfen. Der Schlüssel bleibt verschlüsselt auf diesem Gerät und geht nur an Kraken.</string>
+    <string name="sync_kraken_key">API-Schlüssel</string>
+    <string name="sync_kraken_secret">Privater Schlüssel</string>
+    <string name="sync_label">Name</string>
+    <string name="sync_address">Adresse oder erweiterter öffentlicher Schlüssel</string>
+    <string name="sync_address_help_btc" tools:ignore="Typos">Eine Adresse (1…, 3…, bc1…) oder der xpub / ypub / zpub eines Kontos: die App leitet die Adressen selbst ab, der Explorer (mempool.space) sieht nur Adressen.</string>
+    <string name="sync_address_help_eth">Eine Adresse (0x…): ETH und ERC-20-Token, gelesen von Blockscout.</string>
+    <string name="sync_address_help_bch">Eine Adresse (q…, bitcoincash:q… oder 1…) oder ein xpub: gelesen von Blockchair.</string>
 </resources>

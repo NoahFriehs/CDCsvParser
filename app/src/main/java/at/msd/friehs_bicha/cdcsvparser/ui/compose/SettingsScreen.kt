@@ -307,6 +307,9 @@ fun SettingsScreen(
                         onClick = { showDeleteCachesDialog = true },
                     )
 
+                    SectionTitle(R.string.sync_title)
+                    ConnectedSourcesSection()
+
                     // Irreversible actions last, each behind a confirm dialog.
                     SectionTitle(R.string.settings_danger_zone, MaterialTheme.colorScheme.error)
                     SettingsAction(

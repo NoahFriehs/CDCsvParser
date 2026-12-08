@@ -3,6 +3,7 @@ package at.msd.friehs_bicha.cdcsvparser.sync
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
@@ -17,7 +18,9 @@ object ChainSync {
     const val GAP = 20
     private const val MAX_ADDRESSES = 400
     private const val MEMPOOL = "https://mempool.space"
-    private const val PACE_MS = 300L
+    private const val PACE_MS = 500L
+    /** Waits after a rate-limit reply before the next try. */
+    private val BACKOFF_MS = longArrayOf(10_000L, 30_000L)
     private const val BLOCKCHAIR_PACE_MS = 2_500L
 
     private val client = OkHttpClient.Builder()
@@ -81,20 +84,27 @@ object ChainSync {
             setOf(source.address.trim()).let { it to it }
         }
         val txs = LinkedHashMap<String, ChainApi.UtxoTx>()
-        for (address in used) {
-            var after: String? = null
-            while (true) {
-                pace(PACE_MS)
-                val page = ChainApi.mempoolTxs(get(ChainApi.mempoolTxsUrl(MEMPOOL, address, after)))
-                    ?: throw ExplorerException("mempool.space reply unreadable")
-                page.forEach { txs[it.txid] = it }
-                val oldest = page.lastOrNull()
-                // 25 per page; stop at the last synced block.
-                if (page.size < 25 || oldest == null || (oldest.time ?: 0) <= source.cursor) break
-                after = oldest.txid
+        // Rows fetched before a failure are kept; the cursor stays, so the next sync fills the gap.
+        val error = try {
+            for (address in used) {
+                var after: String? = null
+                while (true) {
+                    pace(PACE_MS)
+                    val page = ChainApi.mempoolTxs(get(ChainApi.mempoolTxsUrl(MEMPOOL, address, after)))
+                        ?: throw ExplorerException("mempool.space reply unreadable")
+                    page.forEach { txs[it.txid] = it }
+                    val oldest = page.lastOrNull()
+                    // 25 per page; stop at the last synced block.
+                    if (page.size < 25 || oldest == null || (oldest.time ?: 0) <= source.cursor) break
+                    after = oldest.txid
+                }
             }
+            null
+        } catch (e: ExplorerException) {
+            e.message
         }
-        return write(source, ChainApi.renderUtxo(txs.values, own, "BTC", source.label), txs.values.mapNotNull { it.time }.maxOrNull())
+        val newest = if (error == null) txs.values.mapNotNull { it.time }.maxOrNull() else null
+        return write(source, ChainApi.renderUtxo(txs.values, own, "BTC", source.label), newest).copy(error = error)
     }
 
     private fun count(address: String): Int? {
@@ -174,11 +184,21 @@ object ChainSync {
 
     private fun get(url: String): String {
         val request = Request.Builder().url(url).header("Accept", "application/json").get().build()
-        return client.newCall(request).execute().use { r ->
-            if (r.code == 429) throw ExplorerException("explorer rate limit, try later")
-            if (!r.isSuccessful) throw ExplorerException("explorer HTTP ${r.code}")
-            r.body.string()
+        // "rate" / "network" are the codes the settings row shows translated.
+        var last = "rate"
+        for (attempt in 0..BACKOFF_MS.size) {
+            try {
+                client.newCall(request).execute().use { r ->
+                    if (r.isSuccessful) return r.body.string()
+                    if (r.code != 429) throw ExplorerException("explorer HTTP ${r.code}")
+                }
+            } catch (e: IOException) {
+                // A slow or dropped reply: the same patience as a rate limit.
+                last = "network"
+            }
+            if (attempt < BACKOFF_MS.size) pace(BACKOFF_MS[attempt])
         }
+        throw ExplorerException(last)
     }
 
     private fun pace(ms: Long) = Thread.sleep(ms)

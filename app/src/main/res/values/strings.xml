@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">CDCsvParser</string>
     <string name="welcome_message">Welcome to CDCsvParser</string>
     <string name="upload_file">Upload new File</string>
@@ -1096,4 +1096,30 @@
     <string name="assistant_q_spending">Where did my money go in %1$s?</string>
     <string name="assistant_q_dividends">Which position paid the most dividends?</string>
     <string name="assistant_q_tax">How much tax do I owe for %1$d?</string>
+    <string name="sync_title">Connected sources</string>
+    <string name="sync_help">Keep a Kraken account and your own wallets up to date without exporting files. They sync here and every few hours in the background; their rows show up next to your imports.</string>
+    <string name="sync_add_kraken">Connect Kraken</string>
+    <string name="sync_add_address">Add a wallet address</string>
+    <string name="sync_all">Sync all</string>
+    <string name="sync_now">Sync now</string>
+    <string name="sync_remove">Remove</string>
+    <string name="sync_remove_question">Remove %1$s? Its synced rows leave the app with it (re-open your files in History to rebuild).</string>
+    <string name="sync_running">Syncing…</string>
+    <string name="sync_never">Not synced yet</string>
+    <plurals name="sync_status">
+        <item quantity="one">Synced %1$s, %2$d new</item>
+        <item quantity="other">Synced %1$s, %2$d new</item>
+    </plurals>
+    <string name="sync_failed">Sync failed: %1$s</string>
+    <string name="sync_error_key">Kraken refused the key - check it and its permissions</string>
+    <string name="sync_error_network">no connection</string>
+    <string name="sync_error_rate">the explorer is busy, the next sync retries</string>
+    <string name="sync_kraken_help">On kraken.com: Settings, API, create a key with ONLY Query Funds, Query Closed Orders &amp; Trades and Query Ledger Entries. Do not allow trading, deposits or withdrawals - the app cannot check the permissions. The key stays encrypted on this device and is sent only to Kraken.</string>
+    <string name="sync_kraken_key">API key</string>
+    <string name="sync_kraken_secret">Private key</string>
+    <string name="sync_label">Name</string>
+    <string name="sync_address">Address or extended public key</string>
+    <string name="sync_address_help_btc" tools:ignore="Typos">An address (1…, 3…, bc1…) or an account\'s xpub / ypub / zpub: the app derives its addresses itself, the explorer (mempool.space) only sees addresses.</string>
+    <string name="sync_address_help_eth">An address (0x…): ETH and ERC-20 tokens, read from Blockscout.</string>
+    <string name="sync_address_help_bch">An address (q…, bitcoincash:q… or 1…) or an xpub: read from Blockchair.</string>
 </resources>
