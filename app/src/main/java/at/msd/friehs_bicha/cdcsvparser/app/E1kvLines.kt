@@ -16,7 +16,14 @@ object E1kvLines {
     data class Year(val year: Int, val kz: List<Kz>, val notes: List<Note>)
 
     /** The form order of the Kennzahlen this app fills. */
-    val ORDER = listOf(862, 863, 981, 994, 891, 892, 897, 898, 936, 937, 174, 176, 860, 861, 899, 998)
+    val ORDER = listOf(862, 863, 981, 994, 891, 892, 897, 898, 936, 937, 174, 176, 860, 861, 899, 998, E1_SPECULATION)
+
+    /** The E1's speculation-income Kennzahl (2021 / 2022, point 20.2): its own block, not on the E1kv. */
+    const val E1_SPECULATION = 801
+
+    /** The sheet entry that turns on the 2022 option (Neu sold 1.1.-28.2.2022 at 27.5 %). */
+    const val OPTION_2022_LINE = "TO;o2022;2022"
+    const val OPTION_2022_KEY = "TOo2022"
 
     fun parse(lines: List<String>): Map<Int, Year> {
         val kz = mutableListOf<Kz>()
@@ -109,7 +116,12 @@ object E1kvLines {
         append("section;kennzahl;date;asset;quantity;proceeds_eur;basis_eur;gain_eur;amount_eur\n")
         year.kz.forEach { append("kennzahl;${it.code};;;;;;;${plain(it.amountEur)}\n") }
         cryptoSales.filter { it.date.year == year.year }.forEach { d ->
-            val code = if (d.alt) "" else if (d.gainEur >= 0) "174" else "176"
+            val code = when {
+                d.alt -> ""
+                d.spec -> E1_SPECULATION.toString()
+                d.gainEur >= 0 -> "174"
+                else -> "176"
+            }
             append("crypto_sale;$code;${d.date};${d.coin};${plain(d.qty)};${plain(d.proceedsEur)};${plain(d.basisEur)};${plain(d.gainEur)};\n")
         }
         securitySales.filter { it.date.year == year.year }.forEach { d ->

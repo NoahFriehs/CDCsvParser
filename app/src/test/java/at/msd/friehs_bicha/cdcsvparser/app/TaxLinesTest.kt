@@ -37,6 +37,29 @@ class TaxLinesTest {
     }
 
     @Test
+    fun parsesTheOldRegimesSpeculationFields() {
+        val o = TaxLines.parse(
+            listOf(
+                "TY;2021;0;0;40000;0;0;3;1;24190.47619;0",
+                "TY;2022;5000;0;0;5000;1375;2;0;0;1500",
+                "TD;2021-01-15;BTC;1;30000;8000;22000;SPEC",
+                "TD;2021-12-15;BTC;1;40000;15000;25000;ALT",
+                "TY;2023;1;0;0;1;0.275;1;0;x;0",
+            ),
+        )
+        assertEquals(listOf(2022, 2021), o.years.map { it.year })
+        assertEquals(24190.47619, o.years[1].specNetEur, 1e-9)
+        assertTrue(o.years[1].hasSpec)
+        assertEquals(-1500.0, o.years[0].specNetEur, 0.0)
+        assertTrue(o.disposals[0].spec)
+        assertFalse(o.disposals[0].alt)
+        assertFalse(o.disposals[1].spec)
+        // A 9-field line (an older core) still parses, with no speculation.
+        val old = TaxLines.parse(listOf("TY;2024;7800;0;0;7800;2145;2;0"))
+        assertFalse(old.years.single().hasSpec)
+    }
+
+    @Test
     fun answersEachNeedWithTheLastCloseAtOrBeforeItsDay() {
         val day = { s: String -> LocalDate.parse(s).toEpochDay() }
         val fx = mapOf("USD" to listOf(day("2022-01-07") to 0.88, day("2022-01-11") to 0.9))

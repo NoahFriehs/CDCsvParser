@@ -564,7 +564,7 @@
     <string name="wrapup_summary_refused">Das Modell hat diese Zusammenfassung abgelehnt.</string>
     <string name="wrapup_summary_failed">Keine Zusammenfassung: %1$s</string>
     <string name="tax_title">Steuerübersicht (Österreich)</string>
-    <string name="tax_disclaimer" formatted="false">Nur zur Information, keine Steuerberatung. Österreichische Regeln wie eingestellt: ab 1. März 2021 gekaufte Coins (Neuvermögen) werden mit 27,5 % auf Basis ihres Durchschnittspreises besteuert, ältere (Altvermögen) sind steuerfrei; die ältesten Coins gelten als zuerst verkauft; Tausch zwischen Coins ist steuerneutral; Belohnungen zählen mit Anschaffungskosten 0.</string>
+    <string name="tax_disclaimer" formatted="false">Nur zur Information, keine Steuerberatung. Österreichische Regeln wie eingestellt: ab 1. März 2021 gekaufte Coins (Neuvermögen) werden mit 27,5 % auf Basis ihres Durchschnittspreises besteuert, ältere (Altvermögen) sind steuerfrei; die ältesten Coins gelten als zuerst verkauft; Tausch zwischen Coins ist steuerneutral; Belohnungen zählen mit Anschaffungskosten 0. Bis 28. Februar 2022 gilt stattdessen die alte Regel: Ein innerhalb eines Jahres nach dem Kauf verkaufter oder getauschter Coin ist Spekulationseinkunft (Formular E1), danach steuerfrei.</string>
     <string name="tax_loading">Wird berechnet …</string>
     <string name="tax_empty">Keine Verkäufe oder Belohnungen gefunden.</string>
     <string name="tax_gains">Gewinne (Neuvermögen)</string>
@@ -578,6 +578,8 @@
     <string name="tax_sale_label">%1$s · %2$s · %3$s</string>
     <string name="tax_alt">steuerfrei</string>
     <string name="tax_neu">steuerpflichtig</string>
+    <string name="tax_spec">Spekulation</string>
+    <string name="tax_spec_row">Spekulationseinkünfte (§ 31, Formular E1)</string>
     <string name="tax_check">Bitte prüfen</string>
     <string name="tax_crypto">Krypto</string>
     <string name="tax_crypto_year">Krypto %1$d</string>
@@ -991,6 +993,24 @@
     <string name="e1kv_note_incomplete">Einige Kurse dieses Jahres fehlen: Die Beträge sind unvollständig.</string>
     <string name="e1kv_note_deemed">Für einen zum Jahresende gehaltenen Fonds fehlen die ausschüttungsgleichen Erträge (Reiter Übersicht).</string>
     <string name="e1kv_note_netsale">Einige Verkäufe zeigen den Gewinn eventuell nach Steuer (Kontoauszug): bitte prüfen.</string>
+    <string name="e1kv_kz_801" formatted="false">E1 Punkt 20.2: Einkünfte aus Spekulationsgeschäften (§ 31)</string>
+    <string name="e1kv_e1_heading">Formular E1 (nicht E1kv)</string>
+    <string name="e1kv_note_spec">Krypto, das vor dem 1. März 2022 innerhalb eines Jahres nach dem Kauf verkauft wurde, ist Spekulationseinkunft: Sie gehört ins E1 (KZ 801) und wird mit Ihrem übrigen Einkommen zum Tarif besteuert - hier ohne Schätzung.</string>
+    <string name="e1kv_note_spec_frei">Spekulationseinkünfte von %1$s € liegen nicht über 440 €: Sie bleiben steuerfrei (§ 31 Abs. 3).</string>
+    <string name="e1kv_note_spec_loss">Ein Spekulationsverlust von %1$s €: Er ist mit keinen anderen Einkünften ausgleichbar, in KZ 801 kommt nichts.</string>
+    <plurals name="e1kv_note_opt2022">
+        <item quantity="one">%1$d Verkauf von Neuvermögen im Jänner oder Februar 2022 zählt als Spekulationseinkunft. Auf Antrag (§ 124b Z 384 lit. c EStG) wird er stattdessen mit 27,5 %% besteuert - Schalter unten.</item>
+        <item quantity="other">%1$d Verkäufe von Neuvermögen im Jänner oder Februar 2022 zählen als Spekulationseinkünfte. Auf Antrag (§ 124b Z 384 lit. c EStG) werden sie stattdessen mit 27,5 %% besteuert - Schalter unten.</item>
+    </plurals>
+    <plurals name="e1kv_note_opt2022_on">
+        <item quantity="one">%1$d Verkauf von Neuvermögen im Jänner oder Februar 2022 ist mit 27,5 %% besteuert (Option nach § 124b Z 384 lit. c): Stellen Sie den Antrag mit der Erklärung.</item>
+        <item quantity="other">%1$d Verkäufe von Neuvermögen im Jänner oder Februar 2022 sind mit 27,5 %% besteuert (Option nach § 124b Z 384 lit. c): Stellen Sie den Antrag mit der Erklärung.</item>
+    </plurals>
+    <plurals name="e1kv_note_oldreward">
+        <item quantity="one">%1$d vor März 2022 erhaltene Prämie ist mit Anschaffungskosten 0 gebucht und wird beim Verkauf versteuert; ihre Behandlung nach altem Recht ist umstritten - fragen Sie eine Beratung.</item>
+        <item quantity="other">%1$d vor März 2022 erhaltene Prämien sind mit Anschaffungskosten 0 gebucht und werden beim Verkauf versteuert; ihre Behandlung nach altem Recht ist umstritten - fragen Sie eine Beratung.</item>
+    </plurals>
+    <string name="e1kv_option_2022" formatted="false">Verkäufe Jänner-Februar 2022 mit 27,5 % besteuern (Option § 124b Z 384 lit. c)</string>
     <string name="e1kv_wht_row">Ausländische Quellensteuer (Jahresauszug)</string>
     <string name="e1kv_wht_enter">Eintragen</string>
     <string name="e1kv_wht_title">Ausländische Quellensteuer %1$d</string>

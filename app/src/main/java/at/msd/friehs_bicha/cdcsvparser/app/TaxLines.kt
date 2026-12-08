@@ -18,7 +18,13 @@ object TaxLines {
         val estimateEur: Double,
         val disposals: Int,
         val rewards: Int,
-    )
+        /** Speculation income (§ 31, E1 KZ 801) of sales before 1.3.2022: progressive rate, not in net. */
+        val specGainsEur: Double = 0.0,
+        val specLossesEur: Double = 0.0,
+    ) {
+        val specNetEur: Double get() = specGainsEur - specLossesEur
+        val hasSpec: Boolean get() = specGainsEur > 0.0 || specLossesEur > 0.0
+    }
 
     data class Disposal(
         val date: LocalDate,
@@ -28,6 +34,8 @@ object TaxLines {
         val basisEur: Double,
         val gainEur: Double,
         val alt: Boolean,
+        /** Held at most a year and sold before 1.3.2022: speculation income. */
+        val spec: Boolean = false,
     )
 
     /** The securities side of a year (KESt 27.5 %, interest 25 %). */
@@ -122,20 +130,21 @@ object TaxLines {
             }
             val f = line.split(';')
             when (f.firstOrNull()) {
-                "TY" -> if (f.size == 9) {
+                "TY" -> if (f.size == 9 || f.size == 11) {
                     val n = f.subList(2, 7).map { it.toDoubleOrNull() }
                     val year = f[1].toIntOrNull()
                     val d = f[7].toIntOrNull()
                     val r = f[8].toIntOrNull()
-                    if (year != null && d != null && r != null && n.all { it != null }) {
-                        years.add(Year(year, n[0]!!, n[1]!!, n[2]!!, n[3]!!, n[4]!!, d, r))
+                    val spec = if (f.size == 11) listOf(f[9].toDoubleOrNull(), f[10].toDoubleOrNull()) else listOf(0.0, 0.0)
+                    if (year != null && d != null && r != null && n.all { it != null } && spec.all { it != null }) {
+                        years.add(Year(year, n[0]!!, n[1]!!, n[2]!!, n[3]!!, n[4]!!, d, r, spec[0]!!, spec[1]!!))
                     }
                 }
                 "TD" -> if (f.size == 8) {
                     val date = runCatching { LocalDate.parse(f[1]) }.getOrNull()
                     val n = f.subList(3, 7).map { it.toDoubleOrNull() }
-                    if (date != null && n.all { it != null } && (f[7] == "ALT" || f[7] == "NEU")) {
-                        disposals.add(Disposal(date, f[2], n[0]!!, n[1]!!, n[2]!!, n[3]!!, f[7] == "ALT"))
+                    if (date != null && n.all { it != null } && f[7] in setOf("ALT", "NEU", "SPEC")) {
+                        disposals.add(Disposal(date, f[2], n[0]!!, n[1]!!, n[2]!!, n[3]!!, f[7] == "ALT", f[7] == "SPEC"))
                     }
                 }
                 "TS" -> if (f.size == 12) {

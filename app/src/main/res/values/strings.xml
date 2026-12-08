@@ -571,7 +571,7 @@
     <string name="wrapup_summary_refused">The model declined to write this summary.</string>
     <string name="wrapup_summary_failed">No summary: %1$s</string>
     <string name="tax_title">Tax overview (Austria)</string>
-    <string name="tax_disclaimer" formatted="false">Informational only, not tax advice. Austrian rules as set up: coins bought from 1 March 2021 (Neuvermögen) are taxed at 27.5 % against their average cost, older ones (Altvermögen) are tax-free; the oldest coins count as sold first; swaps between coins are tax-neutral; rewards count at zero cost.</string>
+    <string name="tax_disclaimer" formatted="false">Informational only, not tax advice. Austrian rules as set up: coins bought from 1 March 2021 (Neuvermögen) are taxed at 27.5 % against their average cost, older ones (Altvermögen) are tax-free; the oldest coins count as sold first; swaps between coins are tax-neutral; rewards count at zero cost. Until 28 February 2022 the old rule applies instead: a coin sold or swapped within a year of buying is speculation income (form E1), later tax-free.</string>
     <string name="tax_loading">Calculating …</string>
     <string name="tax_empty">No sales or rewards found.</string>
     <string name="tax_gains">Gains (Neuvermögen)</string>
@@ -585,6 +585,8 @@
     <string name="tax_sale_label">%1$s · %2$s · %3$s</string>
     <string name="tax_alt">tax-free</string>
     <string name="tax_neu">taxable</string>
+    <string name="tax_spec">speculation</string>
+    <string name="tax_spec_row">Speculation income (§ 31, form E1)</string>
     <string name="tax_check">Please check</string>
     <string name="tax_crypto">Crypto</string>
     <string name="tax_crypto_year">Crypto %1$d</string>
@@ -999,6 +1001,24 @@
     <string name="e1kv_note_incomplete">Some prices of this year are missing: the amounts are incomplete.</string>
     <string name="e1kv_note_deemed">A fund held at the end of this year has no deemed distribution entered (Overview tab).</string>
     <string name="e1kv_note_netsale">Some sales may show a gain after tax (statement rows): check them.</string>
+    <string name="e1kv_kz_801" formatted="false">E1 point 20.2: income from speculative transactions (§ 31)</string>
+    <string name="e1kv_e1_heading">Form E1 (not the E1kv)</string>
+    <string name="e1kv_note_spec">Crypto sold before 1 March 2022 within a year of buying is speculation income: it goes on the E1 (KZ 801) and is taxed at your progressive rate together with your other income - no estimate here.</string>
+    <string name="e1kv_note_spec_frei">Speculation income of %1$s € is at most 440 €: it stays tax-free (§ 31 Abs. 3).</string>
+    <string name="e1kv_note_spec_loss">A net speculation loss of %1$s €: it offsets no other income, so nothing goes into KZ 801.</string>
+    <plurals name="e1kv_note_opt2022">
+        <item quantity="one">%1$d sale of Neuvermögen in January or February 2022 counts as speculation income. On application (§ 124b Z 384 lit. c EStG) it is taxed at 27.5 %% instead - switch below.</item>
+        <item quantity="other">%1$d sales of Neuvermögen in January or February 2022 count as speculation income. On application (§ 124b Z 384 lit. c EStG) they are taxed at 27.5 %% instead - switch below.</item>
+    </plurals>
+    <plurals name="e1kv_note_opt2022_on">
+        <item quantity="one">%1$d sale of Neuvermögen in January or February 2022 is taxed at 27.5 %% (the § 124b Z 384 lit. c option): file the application with the return.</item>
+        <item quantity="other">%1$d sales of Neuvermögen in January or February 2022 are taxed at 27.5 %% (the § 124b Z 384 lit. c option): file the application with the return.</item>
+    </plurals>
+    <plurals name="e1kv_note_oldreward">
+        <item quantity="one">%1$d reward received before March 2022 is booked at a cost of 0 and taxed when sold; its treatment under the old rules is disputed - check with an advisor.</item>
+        <item quantity="other">%1$d rewards received before March 2022 are booked at a cost of 0 and taxed when sold; their treatment under the old rules is disputed - check with an advisor.</item>
+    </plurals>
+    <string name="e1kv_option_2022" formatted="false">Tax January-February 2022 sales at 27.5 % (§ 124b Z 384 lit. c option)</string>
     <string name="e1kv_wht_row">Foreign withholding tax (annual statement)</string>
     <string name="e1kv_wht_enter">Enter</string>
     <string name="e1kv_wht_title">Foreign withholding tax %1$d</string>

@@ -75,4 +75,17 @@ class E1kvLinesTest {
         assertTrue("crypto_sale;174;2024-03-01;BTC;0.1;5000;4000;1000;" in lines)
         assertTrue("security_sale;;2024-04-01;IE00B4L5Y983;4;349;320.4;28.6;" in lines)
     }
+
+    @Test
+    fun speculationLandsOnTheE1LineAfterTheE1kvRows() {
+        val year = E1kvLines.parse(listOf("KZ;2021;801;300.00;SELL:2021", "KZ;2021;994;10.00;SSELL:2021", "KN;2021;SPEC;-"))
+            .getValue(2021)
+        assertEquals(listOf(994, E1kvLines.E1_SPECULATION), year.kz.map { it.code })
+        val csv = E1kvLines.rowsCsv(
+            year,
+            listOf(TaxLines.Disposal(LocalDate.of(2021, 1, 15), "BTC", 1.0, 30000.0, 8000.0, 22000.0, alt = false, spec = true)),
+            emptyList(),
+        )
+        assertTrue("crypto_sale;801;2021-01-15;BTC;1;30000;8000;22000;" in csv.trim().lines())
+    }
 }

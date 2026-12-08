@@ -184,6 +184,22 @@ fun TaxScreen(
                         csvTarget.launch("E1kv-$shown-rows.csv")
                     },
                     onCopied = ::toast,
+                    option2022 = data?.notes?.firstNotNullOfOrNull {
+                        when (it.code) {
+                            "OPT2022" -> false
+                            "OPT2022ON" -> true
+                            else -> null
+                        }
+                    },
+                    onOption2022 = { on ->
+                        scope.launch {
+                            withContext(Dispatchers.IO) {
+                                if (on) CoreService.sheetUpsert(E1kvLines.OPTION_2022_LINE)
+                                else CoreService.sheetDeleteEntry(E1kvLines.OPTION_2022_KEY)
+                            }
+                            revision++
+                        }
+                    },
                 )
                 return@Column
             }
@@ -203,6 +219,9 @@ fun TaxScreen(
                     TaxRow(stringResource(R.string.tax_net), eur(year.netEur), warn = year.netEur < 0.0)
                     TaxRow(stringResource(R.string.tax_estimate), estimate(year.estimateEur, missingInYear), muted = missingInYear != null)
                     TaxRow(stringResource(R.string.tax_free), eur(year.taxFreeAltEur), onClick = open(sells, salesLabel))
+                    if (year.hasSpec) {
+                        TaxRow(stringResource(R.string.tax_spec_row), eur(year.specNetEur), warn = year.specNetEur < 0.0, onClick = open(sells, salesLabel))
+                    }
                     TaxRow(stringResource(R.string.tax_disposals), year.disposals.toString(), onClick = open(sells, salesLabel))
                     TaxRow(
                         stringResource(R.string.tax_rewards),
@@ -222,7 +241,13 @@ fun TaxScreen(
                                     R.string.tax_sale_label,
                                     d.date.toString(),
                                     StringHelper.formatAmountToString(d.qty, 8, d.coin),
-                                    stringResource(if (d.alt) R.string.tax_alt else R.string.tax_neu),
+                                    stringResource(
+                                        when {
+                                            d.alt -> R.string.tax_alt
+                                            d.spec -> R.string.tax_spec
+                                            else -> R.string.tax_neu
+                                        },
+                                    ),
                                 ),
                                 eur(d.gainEur),
                                 warn = d.gainEur < 0.0,
@@ -442,7 +467,12 @@ private fun e1kvReport(year: Int, data: E1kvLines.Year?, o: TaxLines.Overview): 
     lines += E1kvLines.ReportLine.Heading(stringResource(R.string.e1kv_pdf_title, year))
     E1kvLines.wrap(stringResource(R.string.e1kv_hint), 95).forEach { lines += E1kvLines.ReportLine.Text(it) }
     lines += E1kvLines.ReportLine.Text(stringResource(R.string.e1kv_pdf_created, LocalDate.now().toString()))
-    data?.kz.orEmpty().forEach { kz ->
+    val (e1Rows, kvRows) = data?.kz.orEmpty().partition { it.code == E1kvLines.E1_SPECULATION }
+    kvRows.forEach { kz ->
+        lines += E1kvLines.ReportLine.Row("KZ ${kz.code}  " + stringResource(kzLabel(kz.code)), E1kvLines.formAmount(kz.amountEur))
+    }
+    if (e1Rows.isNotEmpty()) lines += E1kvLines.ReportLine.Heading(stringResource(R.string.e1kv_e1_heading))
+    e1Rows.forEach { kz ->
         lines += E1kvLines.ReportLine.Row("KZ ${kz.code}  " + stringResource(kzLabel(kz.code)), E1kvLines.formAmount(kz.amountEur))
     }
     data?.notes.orEmpty().forEach { note ->
