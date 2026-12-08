@@ -45,19 +45,42 @@ object LlmClient {
     fun send(endpoint: LlmSummary.Endpoint, system: String, user: String): LlmSummary.Reply {
         val request = LlmSummary.request(endpoint, system, user)
             .getOrElse { return LlmSummary.Reply.Failed(it.message ?: "bad endpoint") }
-        val http = Request.Builder()
-            .url(request.url)
-            .apply { request.headers.forEach { (k, v) -> header(k, v) } }
-            .post(request.body.toRequestBody("application/json".toMediaType()))
-            .build()
-        return try {
-            client.newCall(http).execute().use { response ->
-                LlmSummary.parse(endpoint.provider, response.code, response.body.string())
-            }
-        } catch (e: IOException) {
-            LlmSummary.Reply.Failed(e.message ?: e.javaClass.simpleName)
+        return post(request).fold(
+            { (code, body) -> LlmSummary.parse(endpoint.provider, code, body) },
+            { LlmSummary.Reply.Failed(it.message ?: it.javaClass.simpleName) },
+        )
+    }
+
+    /** One round of a tool-calling conversation ([LlmWire]). */
+    fun sendTurn(
+        endpoint: LlmSummary.Endpoint,
+        system: String,
+        messages: List<LlmWire.Message>,
+        tools: List<LlmWire.Tool>,
+    ): LlmWire.Turn {
+        val request = LlmWire.request(endpoint, system, messages, tools)
+            .getOrElse { return LlmWire.Turn.Failed(it.message ?: "bad endpoint") }
+        return post(request).fold(
+            { (code, body) -> LlmWire.parse(endpoint.provider, code, body) },
+            { LlmWire.Turn.Failed(it.message ?: it.javaClass.simpleName) },
+        )
+    }
+
+    /** The status code and body of [request]; a transport error as a failure. */
+    private fun post(request: LlmSummary.Request): Result<Pair<Int, String>> {
+        val http = try {
+            Request.Builder()
+                .url(request.url)
+                .apply { request.headers.forEach { (k, v) -> header(k, v) } }
+                .post(request.body.toRequestBody("application/json".toMediaType()))
+                .build()
         } catch (e: IllegalArgumentException) {
-            LlmSummary.Reply.Failed(e.message ?: "bad endpoint")
+            return Result.failure(IllegalArgumentException(e.message ?: "bad endpoint"))
+        }
+        return try {
+            client.newCall(http).execute().use { response -> Result.success(response.code to response.body.string()) }
+        } catch (e: IOException) {
+            Result.failure(e)
         }
     }
 }

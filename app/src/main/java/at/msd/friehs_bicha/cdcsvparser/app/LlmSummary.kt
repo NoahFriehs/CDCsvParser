@@ -38,8 +38,8 @@ object LlmSummary {
 
     const val ANTHROPIC_BASE = "https://api.anthropic.com"
     const val ANTHROPIC_DEFAULT_MODEL = "claude-opus-5-5"
-    private const val ANTHROPIC_VERSION = "2023-06-01"
-    private const val FALLBACK_BETA = "server-side-fallback-2026-07-01"
+    internal const val ANTHROPIC_VERSION = "2023-06-01"
+    internal const val FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
     // Room for the model's thinking (Anthropic) or a local reasoning
     // model's think block before the few sentences of the answer.
@@ -47,8 +47,8 @@ object LlmSummary {
 
     // Models that take output_config.effort, and the ones Anthropic serves
     // server-side refusal fallbacks for.
-    private val EFFORT_MODELS = Regex("^claude-(opus|sonnet|haiku|fable|mythos)-[5-9].*")
-    private val FALLBACK_MODELS = Regex("^claude-(opus-5|fable-5|sonnet-5-5).*")
+    internal val EFFORT_MODELS = Regex("^claude-(opus|sonnet|haiku|fable|mythos)-[5-9].*")
+    internal val FALLBACK_MODELS = Regex("^claude-(opus-5|fable-5|sonnet-5-5).*")
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -97,11 +97,27 @@ object LlmSummary {
     }.trimEnd()
 
     /**
-     * The request for [endpoint], or null with the reason when the endpoint
-     * is unusable. Plain http is only accepted for hosts on the device's own
-     * network, so a key never crosses the internet unencrypted.
+     * The request for [endpoint], or the reason it is unusable ([target]).
      */
     fun request(endpoint: Endpoint, system: String, user: String): Result<Request> {
+        val t = target(endpoint).getOrElse { return Result.failure(it) }
+        return Result.success(
+            when (endpoint.provider) {
+                Provider.LOCAL -> localRequest(t.url, t.model, t.key, system, user)
+                Provider.ANTHROPIC -> anthropicRequest(t.url, t.host, t.model, t.key, system, user)
+            },
+        )
+    }
+
+    /** A checked endpoint: the full URL, its host, the model and the key. */
+    internal data class Target(val url: String, val host: String, val model: String, val key: String)
+
+    /**
+     * The checked target of [endpoint], or the reason it is unusable. Plain
+     * http is only accepted for hosts on the device's own network, so a key
+     * never crosses the internet unencrypted; Anthropic needs a key.
+     */
+    internal fun target(endpoint: Endpoint): Result<Target> {
         val base = endpoint.baseUrl.trim().trimEnd('/')
         val model = endpoint.model.trim()
         if (model.isEmpty()) return Result.failure(IllegalArgumentException("no model"))
@@ -127,15 +143,10 @@ object LlmSummary {
             return Result.failure(IllegalArgumentException("bad endpoint"))
         }
         val key = endpoint.apiKey.trim()
-        return Result.success(
-            when (endpoint.provider) {
-                Provider.LOCAL -> localRequest(url, model, key, system, user)
-                Provider.ANTHROPIC -> {
-                    if (key.isEmpty()) return Result.failure(IllegalArgumentException("no key"))
-                    anthropicRequest(url, host, model, key, system, user)
-                }
-            },
-        )
+        if (endpoint.provider == Provider.ANTHROPIC && key.isEmpty()) {
+            return Result.failure(IllegalArgumentException("no key"))
+        }
+        return Result.success(Target(url, host, model, key))
     }
 
     private fun localRequest(url: String, model: String, key: String, system: String, user: String): Request {

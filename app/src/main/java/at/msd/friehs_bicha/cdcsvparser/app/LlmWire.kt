@@ -1,0 +1,241 @@
+package at.msd.friehs_bicha.cdcsvparser.app
+
+import at.msd.friehs_bicha.cdcsvparser.app.LlmSummary.Provider
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+
+/**
+ * Multi-turn conversations with tool calling, in the two protocols the app
+ * speaks: the OpenAI-compatible chat API (`tools`, `tool_calls`, `role: tool`)
+ * and Anthropic's Messages API (`tools`, `tool_use` / `tool_result` blocks).
+ * The endpoint rules are [LlmSummary]'s. Pure, so the JVM tests pin every
+ * byte that leaves the device.
+ */
+object LlmWire {
+
+    data class Tool(val name: String, val description: String, val schema: JsonObject)
+
+    /** A tool call of the model; [arguments] is a JSON object as text. */
+    data class ToolCall(val id: String, val name: String, val arguments: String)
+
+    data class ToolResult(val callId: String, val name: String, val content: String, val isError: Boolean = false)
+
+    sealed interface Message {
+        data class User(val text: String) : Message
+        data class Assistant(val text: String, val calls: List<ToolCall> = emptyList()) : Message
+        data class Results(val results: List<ToolResult>) : Message
+    }
+
+    sealed interface Turn {
+        /** The model's final text. */
+        data class Answer(val text: String) : Turn
+        /** The model asks for tools ([text] = what it said alongside, often empty). */
+        data class Calls(val text: String, val calls: List<ToolCall>) : Turn
+        data object Refused : Turn
+        data class Failed(val message: String) : Turn
+    }
+
+    private const val MAX_TOKENS = 4096
+    private val json = Json { ignoreUnknownKeys = true }
+
+    fun request(
+        endpoint: LlmSummary.Endpoint,
+        system: String,
+        messages: List<Message>,
+        tools: List<Tool>,
+    ): Result<LlmSummary.Request> {
+        val t = LlmSummary.target(endpoint).getOrElse { return Result.failure(it) }
+        return Result.success(
+            when (endpoint.provider) {
+                Provider.LOCAL -> localRequest(t, system, messages, tools)
+                Provider.ANTHROPIC -> anthropicRequest(t, system, messages, tools)
+            },
+        )
+    }
+
+    private fun localRequest(
+        t: LlmSummary.Target,
+        system: String,
+        messages: List<Message>,
+        tools: List<Tool>,
+    ): LlmSummary.Request {
+        val body = buildJsonObject {
+            put("model", t.model)
+            putJsonArray("messages") {
+                addJsonObject { put("role", "system"); put("content", system) }
+                for (m in messages) when (m) {
+                    is Message.User -> addJsonObject { put("role", "user"); put("content", m.text) }
+                    is Message.Assistant -> addJsonObject {
+                        put("role", "assistant")
+                        put("content", m.text)
+                        if (m.calls.isNotEmpty()) putJsonArray("tool_calls") {
+                            for (c in m.calls) addJsonObject {
+                                put("id", c.id)
+                                put("type", "function")
+                                putJsonObject("function") {
+                                    put("name", c.name)
+                                    put("arguments", c.arguments)
+                                }
+                            }
+                        }
+                    }
+                    is Message.Results -> for (r in m.results) addJsonObject {
+                        put("role", "tool")
+                        put("tool_call_id", r.callId)
+                        put("content", if (r.isError) "error: ${r.content}" else r.content)
+                    }
+                }
+            }
+            if (tools.isNotEmpty()) {
+                putJsonArray("tools") {
+                    for (tool in tools) addJsonObject {
+                        put("type", "function")
+                        putJsonObject("function") {
+                            put("name", tool.name)
+                            put("description", tool.description)
+                            put("parameters", tool.schema)
+                        }
+                    }
+                }
+                put("tool_choice", "auto")
+            }
+            put("max_tokens", MAX_TOKENS)
+            put("stream", false)
+        }
+        val headers = buildMap {
+            put("content-type", "application/json")
+            if (t.key.isNotEmpty()) put("authorization", "Bearer ${t.key}")
+        }
+        return LlmSummary.Request(t.url, headers, body.toString())
+    }
+
+    private fun anthropicRequest(
+        t: LlmSummary.Target,
+        system: String,
+        messages: List<Message>,
+        tools: List<Tool>,
+    ): LlmSummary.Request {
+        val fallback = t.host == "api.anthropic.com" && LlmSummary.FALLBACK_MODELS.matches(t.model)
+        val body = buildJsonObject {
+            put("model", t.model)
+            put("max_tokens", MAX_TOKENS)
+            put("system", system)
+            putJsonArray("messages") {
+                for (m in messages) when (m) {
+                    is Message.User -> addJsonObject { put("role", "user"); put("content", m.text) }
+                    is Message.Assistant -> addJsonObject {
+                        put("role", "assistant")
+                        putJsonArray("content") {
+                            if (m.text.isNotBlank()) addJsonObject { put("type", "text"); put("text", m.text) }
+                            for (c in m.calls) addJsonObject {
+                                put("type", "tool_use")
+                                put("id", c.id)
+                                put("name", c.name)
+                                put("input", argumentsObject(c.arguments))
+                            }
+                        }
+                    }
+                    is Message.Results -> addJsonObject {
+                        put("role", "user")
+                        putJsonArray("content") {
+                            for (r in m.results) addJsonObject {
+                                put("type", "tool_result")
+                                put("tool_use_id", r.callId)
+                                put("content", r.content)
+                                if (r.isError) put("is_error", true)
+                            }
+                        }
+                    }
+                }
+            }
+            if (tools.isNotEmpty()) {
+                putJsonArray("tools") {
+                    for (tool in tools) addJsonObject {
+                        put("name", tool.name)
+                        put("description", tool.description)
+                        put("input_schema", tool.schema)
+                    }
+                }
+            }
+            if (LlmSummary.EFFORT_MODELS.matches(t.model)) putJsonObject("output_config") { put("effort", "medium") }
+            if (fallback) put("fallbacks", "default")
+        }
+        val headers = buildMap {
+            put("content-type", "application/json")
+            put("x-api-key", t.key)
+            put("anthropic-version", LlmSummary.ANTHROPIC_VERSION)
+            if (fallback) put("anthropic-beta", LlmSummary.FALLBACK_BETA)
+        }
+        return LlmSummary.Request(t.url, headers, body.toString())
+    }
+
+    /** Reads one reply of [provider] (any status code). */
+    fun parse(provider: Provider, status: Int, body: String): Turn {
+        val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull()
+        if (status !in 200..299 || root == null) {
+            val message = root?.get("error")?.let { e ->
+                (e as? JsonObject)?.get("message")?.jsonPrimitive?.contentOrNull
+                    ?: (e as? JsonPrimitive)?.contentOrNull
+            }
+            return Turn.Failed(message ?: "HTTP $status")
+        }
+        return when (provider) {
+            Provider.ANTHROPIC -> {
+                if (root["stop_reason"]?.jsonPrimitive?.contentOrNull == "refusal") return Turn.Refused
+                val blocks = (root["content"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+                val text = blocks.filter { it.str("type") == "text" }.mapNotNull { it.str("text") }.joinToString("")
+                val calls = blocks.filter { it.str("type") == "tool_use" }.mapNotNull { b ->
+                    ToolCall(
+                        id = b.str("id") ?: return@mapNotNull null,
+                        name = b.str("name") ?: return@mapNotNull null,
+                        arguments = (b["input"] as? JsonObject ?: JsonObject(emptyMap())).toString(),
+                    )
+                }
+                turnOf(text, calls)
+            }
+            Provider.LOCAL -> {
+                val message = (root["choices"] as? JsonArray)?.firstOrNull()
+                    ?.let { (it as? JsonObject)?.get("message") as? JsonObject }
+                    ?: return Turn.Failed("empty answer")
+                val text = LlmSummary.stripThinking(message.str("content").orEmpty())
+                val calls = (message["tool_calls"] as? JsonArray).orEmpty().mapIndexedNotNull { i, el ->
+                    val c = el as? JsonObject ?: return@mapIndexedNotNull null
+                    val fn = c["function"] as? JsonObject ?: return@mapIndexedNotNull null
+                    // Some local servers omit the id; the result must still pair with its call.
+                    ToolCall(
+                        id = c.str("id")?.ifEmpty { null } ?: "call_$i",
+                        name = fn.str("name") ?: return@mapIndexedNotNull null,
+                        arguments = when (val a = fn["arguments"]) {
+                            is JsonObject -> a.toString()
+                            is JsonPrimitive -> a.contentOrNull?.ifBlank { null } ?: "{}"
+                            else -> "{}"
+                        },
+                    )
+                }
+                turnOf(text, calls)
+            }
+        }
+    }
+
+    private fun turnOf(text: String, calls: List<ToolCall>): Turn = when {
+        calls.isNotEmpty() -> Turn.Calls(text.trim(), calls)
+        text.isBlank() -> Turn.Failed("empty answer")
+        else -> Turn.Answer(text.trim())
+    }
+
+    /** A call's arguments as an object; text that is no JSON object becomes {}. */
+    fun argumentsObject(arguments: String): JsonObject =
+        runCatching { json.parseToJsonElement(arguments) as? JsonObject }.getOrNull() ?: JsonObject(emptyMap())
+
+    private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
+}
