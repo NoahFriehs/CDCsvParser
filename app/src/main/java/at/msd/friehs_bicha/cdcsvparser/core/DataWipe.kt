@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
+import at.msd.friehs_bicha.cdcsvparser.price.FundHoldings
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 
 /**
@@ -82,6 +83,7 @@ object DataWipe {
         "history_prices_intraday.json",
         "stock_prices.json",
         AssetValue.CACHE_FILE_NAME,
+        FundHoldings.CACHE_FILE_NAME,
     )
 
     /**

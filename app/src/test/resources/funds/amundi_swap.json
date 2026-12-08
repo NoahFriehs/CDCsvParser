@@ -1,0 +1,47 @@
+{
+ "products": [
+  {
+   "productId": "LU1829220216",
+   "characteristics": {
+    "FUND_REPLICATION_METHODOLOGY": "Indirect(Swap Based)"
+   },
+   "productType": "PRODUCT",
+   "currencies": {
+    "CURRENCY": "EUR",
+    "BASE_CURRENCY": "EUR",
+    "INDEX_CURRENCY": "USD"
+   },
+   "metrics": [],
+   "historics": [],
+   "passportingCountries": null,
+   "composition": {
+    "totalNumberOfInstruments": 89,
+    "compositionData": [
+     {
+      "compositionCharacteristics": {
+       "name": "AMAZON.COM INC",
+       "weight": 0.0874608257046869,
+       "type": "EQUITY_ORDINARY",
+       "sector": "Consumer Discretionary",
+       "isin": "US0231351067",
+       "countryOfRisk": "United States"
+      },
+      "weight": 0.0874608257046869
+     },
+     {
+      "compositionCharacteristics": {
+       "name": "APPLE INC",
+       "weight": 0.08741044628554571,
+       "type": "EQUITY_ORDINARY",
+       "sector": "Information Technology",
+       "isin": "US0378331005",
+       "countryOfRisk": "United States"
+      },
+      "weight": 0.08741044628554571
+     }
+    ]
+   },
+   "breakDowns": []
+  }
+ ]
+}

@@ -1,0 +1,6 @@
+ShareClass ISIN;Constituent ISIN;Constituent Name;Constituent Country;Constituent Currency ISO Code;Constituent Weighting;Constituent Rating;Constituent Main Exchange Name;Constituent Industry Classification Name
+LU0380865021;NL0010273215;ASML HOLDING;Netherlands;EUR;0.0860158206;Baa2;Euronext Amsterdam;Technology
+LU0380865021;DE0007236101;SIEMENS N AG;Germany;EUR;0.0443187319;Aa3;XETRA;Industrials
+LU0380865021;DE0007164600;SAP;Germany;EUR;0.0419827292;;XETRA;Technology
+LU0380865021;FR0000120271;TOTALENERGIES;France;EUR;0.0414047818;Aa1;Euronext Paris;Energy
+LU0380865021;DE0008404005;ALLIANZ;Germany;EUR;0.0396017030;Aa3;XETRA;Financials

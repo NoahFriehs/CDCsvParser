@@ -1,0 +1,91 @@
+{
+ "products": [
+  {
+   "productId": "IE0003XJA0J9",
+   "characteristics": {
+    "FUND_REPLICATION_METHODOLOGY": "Direct(Physical)"
+   },
+   "productType": "PRODUCT",
+   "currencies": {
+    "CURRENCY": "USD",
+    "BASE_CURRENCY": "USD",
+    "INDEX_CURRENCY": "USD"
+   },
+   "metrics": [],
+   "historics": [],
+   "passportingCountries": null,
+   "composition": {
+    "totalNumberOfInstruments": 6,
+    "compositionData": [
+     {
+      "compositionCharacteristics": {
+       "name": "APPLE INC",
+       "weight": 0.05076392924226786,
+       "type": "EQUITY_ORDINARY",
+       "sector": "Information Technology",
+       "isin": "US0378331005",
+       "countryOfRisk": "United States"
+      },
+      "weight": 0.05076392924226786
+     },
+     {
+      "compositionCharacteristics": {
+       "name": "MICROSOFT CORP",
+       "weight": 0.0336765966466003,
+       "type": "EQUITY_ORDINARY",
+       "sector": "Information Technology",
+       "isin": "US5949181045",
+       "countryOfRisk": "United States"
+      },
+      "weight": 0.0336765966466003
+     },
+     {
+      "compositionCharacteristics": {
+       "name": "NVIDIA CORP",
+       "weight": 0.03283230565464023,
+       "type": "EQUITY_ORDINARY",
+       "sector": "Information Technology",
+       "isin": "US67066G1040",
+       "countryOfRisk": "United States"
+      },
+      "weight": 0.03283230565464023
+     },
+     {
+      "compositionCharacteristics": {
+       "name": "AMAZON.COM INC",
+       "weight": 0.025049450282829035,
+       "type": "EQUITY_ORDINARY",
+       "sector": "Consumer Discretionary",
+       "isin": "US0231351067",
+       "countryOfRisk": "United States"
+      },
+      "weight": 0.025049450282829035
+     },
+     {
+      "compositionCharacteristics": {
+       "name": null,
+       "weight": 0.004812509987437463,
+       "type": "CASH",
+       "sector": null,
+       "isin": null,
+       "countryOfRisk": null
+      },
+      "weight": 0.004812509987437463
+     },
+     {
+      "compositionCharacteristics": {
+       "name": null,
+       "weight": 0.004812509987437463,
+       "type": "CASH",
+       "sector": null,
+       "isin": null,
+       "countryOfRisk": null
+      },
+      "weight": 0.004812509987437463
+     }
+    ]
+   },
+   "breakDowns": []
+  }
+ ]
+}

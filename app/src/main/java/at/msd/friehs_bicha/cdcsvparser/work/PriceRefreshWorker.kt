@@ -13,6 +13,7 @@ import at.msd.friehs_bicha.cdcsvparser.alerting.Notifier
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.QuoteStores
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.price.FundHoldings
 import at.msd.friehs_bicha.cdcsvparser.widget.WidgetStore
 import java.util.concurrent.TimeUnit
 
@@ -58,6 +59,9 @@ class PriceRefreshWorker(context: Context, params: WorkerParameters) :
             runCatching { WidgetStore.fromCore(applicationContext) }
                 .onFailure { FileLog.e(TAG, "Widget snapshot failed: $it") }
         }
+        // The fund compositions of the held ETFs: each is due once a month.
+        runCatching { FundHoldings.refresh(CoreService.openSecurities()) }
+            .onFailure { FileLog.e(TAG, "Fund holdings refresh failed: $it") }
         // Periodic + always success: the next tick retries, and the
         // 429 fast-fail gates inside the provider make a throttled retry
         // a cheap no-op instead of a network storm (an alert-pass

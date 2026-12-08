@@ -1,0 +1,46 @@
+{
+ "data": {
+  "borHoldings": [
+   {
+    "holdings": {
+     "totalHoldings": 3934,
+     "lastItemKey": "{\"pkey\":\"fundBorHoldings-9679-3e96664719f2d3c98b66783bd6fe1b03cf1f4dcb\",\"portIdKey\":\"fundBorHoldings-9679-2026-10-31\",\"skey\":0.00675}",
+     "items": [
+      {
+       "issuerName": "Apple Inc",
+       "gicsSectorDescription": "Information Technology",
+       "marketValuePercentage": 4.74363,
+       "bloombergIsoCountry": "US",
+       "securityType": "EQ.STOCK",
+       "isin": "US0378331005"
+      },
+      {
+       "issuerName": "NVIDIA Corp",
+       "gicsSectorDescription": "Information Technology",
+       "marketValuePercentage": 4.54553,
+       "bloombergIsoCountry": "US",
+       "securityType": "EQ.STOCK",
+       "isin": "US67066G1040"
+      },
+      {
+       "issuerName": "Microsoft Corp",
+       "gicsSectorDescription": "Information Technology",
+       "marketValuePercentage": 3.6916,
+       "bloombergIsoCountry": "US",
+       "securityType": "EQ.STOCK",
+       "isin": "US5949181045"
+      },
+      {
+       "issuerName": "Amazon.com Inc",
+       "gicsSectorDescription": "Consumer Discretionary",
+       "marketValuePercentage": 2.21951,
+       "bloombergIsoCountry": "US",
+       "securityType": "EQ.STOCK",
+       "isin": "US0231351067"
+      }
+     ]
+    }
+   }
+  ]
+ }
+}
