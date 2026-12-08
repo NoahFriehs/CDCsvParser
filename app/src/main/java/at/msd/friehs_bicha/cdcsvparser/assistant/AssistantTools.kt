@@ -1,0 +1,269 @@
+package at.msd.friehs_bicha.cdcsvparser.assistant
+
+import at.msd.friehs_bicha.cdcsvparser.app.LlmWire
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+import java.time.LocalDate
+import java.time.YearMonth
+import java.util.Locale
+
+/**
+ * The assistant's read-only tools: the catalogue the model sees and what
+ * each tool returns - the core's own figures as compact text lines with a
+ * legend. Nothing here writes. Pure (JVM-tested against a fake [ToolSource]).
+ */
+object AssistantTools {
+
+    /** What the tools read; the app's implementation goes through the cpp-core thread. */
+    interface ToolSource {
+        val today: LocalDate
+        fun query(q: String): List<String>
+        fun netWorthLine(): String?
+        fun wallets(): List<WalletRow>
+        fun transactions(): List<TxRow>
+        /** The tax / income price lines ([at.msd.friehs_bicha.cdcsvparser.app.TaxLines.priceSpec]). */
+        fun priceSpec(): String
+        /** The look-through's fund composition lines. */
+        fun fundLines(): String
+    }
+
+    data class WalletRow(val symbol: String, val name: String?, val amount: Double, val valueEur: Double?, val investedEur: Double)
+
+    data class TxRow(
+        val id: Int,
+        val date: LocalDate?,
+        val type: String,
+        val currency: String,
+        val amount: Double,
+        /** The amount in the row's native currency (EUR for most rows). */
+        val native: Double,
+        val description: String,
+    )
+
+    /** One tool's output: [label] names it under the answer, [content] is what the model got. */
+    data class Output(val label: String, val content: String, val isError: Boolean = false)
+
+    const val MAX_RESULT_CHARS = 4000
+    const val MAX_TRANSACTIONS = 50
+
+    private val monthArg = obj("month", "string", "Month as YYYY-MM")
+    private val yearArg = obj("year", "integer", "Tax year, e.g. 2025")
+
+    val catalogue: List<LlmWire.Tool> = listOf(
+        tool("net_worth", "Current net worth: tracked assets (wallets incl. cash), other assets, liabilities.", schema()),
+        tool("holdings", "Every wallet held now: symbol, name, amount, value and money invested in EUR.", schema()),
+        tool(
+            "transactions",
+            "Imported transactions, newest first (max $MAX_TRANSACTIONS). Filters are optional.",
+            schema(
+                obj("asset", "string", "Currency, coin or ISIN, e.g. BTC"),
+                obj("contains", "string", "Text in the description"),
+                obj("from", "string", "First day YYYY-MM-DD"),
+                obj("to", "string", "Last day YYYY-MM-DD"),
+                obj("limit", "integer", "Rows, at most $MAX_TRANSACTIONS"),
+            ),
+        ),
+        tool("spending", "Card spending of one month by category, plus the top merchants.", schema(monthArg, required = listOf("month"))),
+        tool(
+            "spending_history",
+            "Card spending per month for every month with data; optionally one category token (e.g. GROCERIES).",
+            schema(obj("category", "string", "Category token; omit for all")),
+        ),
+        tool("budgets", "The budgets of a month: limit, spent, percent.", schema(monthArg, required = listOf("month"))),
+        tool("recurring", "Recurring payments (subscriptions, rent) detected in the card spending.", schema()),
+        tool("monthly_wrapup", "One month at a glance: spending, categories, investments, rewards, price moves.", schema(monthArg, required = listOf("month"))),
+        tool("tax_year", "Austrian tax overview of a year: crypto and securities gains, dividends, interest, estimated tax.", schema(yearArg, required = listOf("year"))),
+        tool("e1kv", "The E1kv form figures (Kennzahlen) of a tax year.", schema(yearArg, required = listOf("year"))),
+        tool("income", "Dividends, distributions and interest: per month, per position, last 12 months and the next 12 months estimated.", schema()),
+        tool(
+            "look_through",
+            "What the portfolio holds through its funds in one dimension.",
+            schema(
+                buildJsonObject {
+                    put("name", "dimension")
+                    put("type", "string")
+                    putJsonArray("enum") { listOf("REGION", "COUNTRY", "SECTOR", "HOLDING").forEach { add(JsonPrimitive(it)) } }
+                },
+                required = listOf("dimension"),
+            ),
+        ),
+    )
+
+    fun names(): Set<String> = catalogue.map { it.name }.toSet()
+
+    /** Runs [name] with [arguments] (a JSON object as text) against [source]; never throws. */
+    fun run(name: String, arguments: String, source: ToolSource): Output {
+        val args = LlmWire.argumentsObject(arguments)
+        return try {
+            val (label, content) = when (name) {
+                "net_worth" -> "net worth" to netWorth(source)
+                "holdings" -> "holdings" to holdings(source)
+                "transactions" -> "transactions" to transactions(args, source)
+                "spending" -> month(args).let { "spending ($it)" to spending(it, source) }
+                "spending_history" -> "spending history" to spendingHistory(args.str("category"), source)
+                "budgets" -> month(args).let { "budgets ($it)" to lines("BUD;id;category;limitEur;spentEur;percent", source.query("BUDGETS;$it")) }
+                "recurring" -> "recurring" to lines(
+                    "REC;merchant;category;typicalEur;cadence;...",
+                    source.query("RECURRING"),
+                )
+                "monthly_wrapup" -> month(args).let { "wrap-up ($it)" to lines(WRAPUP_LEGEND, source.query("WRAPUP;$it")) }
+                "tax_year" -> year(args).let { "tax ($it)" to taxYear(it, source) }
+                "e1kv" -> year(args).let { "E1kv ($it)" to e1kv(it, source) }
+                "income" -> "income" to income(source)
+                "look_through" -> args.str("dimension").orEmpty().uppercase(Locale.ROOT).let { d ->
+                    require(d in setOf("REGION", "COUNTRY", "SECTOR", "HOLDING")) { "dimension must be REGION, COUNTRY, SECTOR or HOLDING" }
+                    "look-through (${d.lowercase(Locale.ROOT)})" to lookThrough(d, source)
+                }
+                else -> return Output(name, "unknown tool $name", isError = true)
+            }
+            Output(label, cap(content))
+        } catch (e: IllegalArgumentException) {
+            Output(name, e.message ?: "bad arguments", isError = true)
+        } catch (e: Exception) {
+            Output(name, "failed: ${e.javaClass.simpleName}", isError = true)
+        }
+    }
+
+    // ---- the tools ----------------------------------------------------------
+
+    private fun netWorth(source: ToolSource): String {
+        val f = source.netWorthLine()?.split(';') ?: return "no data imported"
+        if (f.size != 5) return "no data imported"
+        return "tracked assets (wallets incl. cash) ${f[1]} EUR\nother assets ${f[2]} EUR\nliabilities ${f[3]} EUR\nnet worth ${f[4]} EUR"
+    }
+
+    private fun holdings(source: ToolSource): String {
+        val rows = source.wallets().filter { it.amount != 0.0 }
+        if (rows.isEmpty()) return "no holdings"
+        return "symbol;name;amount;valueEur;investedEur\n" + rows.sortedByDescending { it.valueEur ?: 0.0 }.joinToString("\n") {
+            listOf(it.symbol, it.name.orEmpty(), num(it.amount), it.valueEur?.let(::num) ?: "no price", num(it.investedEur)).joinToString(";")
+        }
+    }
+
+    private fun transactions(args: JsonObject, source: ToolSource): String {
+        val asset = args.str("asset")?.uppercase(Locale.ROOT)
+        val text = args.str("contains")?.lowercase(Locale.ROOT)
+        val from = args.str("from")?.let(::day)
+        val to = args.str("to")?.let(::day)
+        val limit = ((args["limit"] as? JsonPrimitive)?.intOrNull ?: MAX_TRANSACTIONS).coerceIn(1, MAX_TRANSACTIONS)
+        val matches = source.transactions().filter { t ->
+            (asset == null || t.currency.equals(asset, ignoreCase = true)) &&
+                (text == null || t.description.lowercase(Locale.ROOT).contains(text)) &&
+                (from == null || (t.date != null && t.date >= from)) &&
+                (to == null || (t.date != null && t.date <= to))
+        }.sortedByDescending { it.date }
+        if (matches.isEmpty()) return "no matching transactions"
+        val shown = matches.take(limit)
+        return "date;type;currency;amount;nativeAmount;description\n" + shown.joinToString("\n") {
+            listOf(it.date?.toString() ?: "-", it.type, it.currency, num(it.amount), num(it.native), it.description.replace('\n', ' ')).joinToString(";")
+        } + if (matches.size > shown.size) "\n(${matches.size - shown.size} more not shown)" else ""
+    }
+
+    private fun spending(month: YearMonth, source: ToolSource): String {
+        val categories = source.query("SPEND;$month")
+        if (categories.isEmpty()) return "no card spending in $month"
+        val merchants = source.query("MERCHANTS;$month").take(10)
+        return lines("CAT;category;eur;payments", categories) + "\n" + lines("MER;merchant;category;eur;payments;overridden", merchants)
+    }
+
+    private fun spendingHistory(category: String?, source: ToolSource): String {
+        val arg = category?.trim()?.uppercase(Locale.ROOT)?.ifEmpty { null } ?: "ALL"
+        return lines("HIS;month;eur (LIM;budget)", source.query("HISTORY;$arg"))
+    }
+
+    private fun taxYear(year: Int, source: ToolSource): String {
+        val all = source.query("TAX;${source.priceSpec()}")
+        val y = year.toString()
+        val picked = all.filter { l ->
+            val f = l.split(';')
+            when (f[0]) {
+                "TY", "TS", "TK", "TDF" -> f.getOrNull(1) == y
+                "TW" -> true
+                else -> false
+            }
+        }
+        if (picked.none { it.startsWith("TY;") || it.startsWith("TS;") }) return "no taxable events in $year"
+        return lines(TAX_LEGEND, picked)
+    }
+
+    private fun e1kv(year: Int, source: ToolSource): String {
+        val picked = source.query("E1KV;${source.priceSpec()}").filter { it.split(';').getOrNull(1) == year.toString() }
+        if (picked.isEmpty()) return "no E1kv figures for $year"
+        return lines("KZ;year;kennzahl;amountEur;ref  KN;year;note;arg", picked)
+    }
+
+    private fun income(source: ToolSource): String {
+        val picked = source.query("INCOME;${source.priceSpec()}").filter { !it.startsWith("II;") }
+        if (picked.none { it.startsWith("IM;") }) return "no dividends, distributions or interest"
+        return lines(INCOME_LEGEND, picked)
+    }
+
+    private fun lookThrough(dimension: String, source: ToolSource): String =
+        lines(
+            "LT;key;eur;percent  LF;isin;eur;source(MANUAL|FETCHED|NONE|DIRECT)  LTOT;eur",
+            source.query("LOOKTHROUGH;$dimension;${source.fundLines()}"),
+        )
+
+    // ---- helpers ----------------------------------------------------------
+
+    private const val WRAPUP_LEGEND =
+        "WSP;spent;payments;spentPreviousMonth  WCR;invested;rewardsEur;rewards  WMV;currency;balanceChange  (other lines: categories, budgets)"
+    private const val TAX_LEGEND =
+        "TY;year;gainsNeu;lossesNeu;taxFreeAlt;net;estimate;disposals;rewards (crypto)  " +
+            "TS;year;gains;losses;dividends;interest;net;kest;withheld;WITHHELD|OWED;disposals;deemed (securities)  " +
+            "TW;code;subject;value (warnings)"
+    private const val INCOME_LEGEND =
+        "IM;month;gross;tax;net  IS;source;gross12m;grossAll;payments;cadence;lastDay;projected12m  " +
+            "IT;gross12m;net12m;projected12m  IX;day;source;gross (expected)  IW;code;arg"
+
+    private fun lines(legend: String, lines: List<String>): String =
+        if (lines.isEmpty()) "no data" else "columns: $legend\n" + lines.joinToString("\n")
+
+    private fun cap(text: String): String =
+        if (text.length <= MAX_RESULT_CHARS) text else text.take(MAX_RESULT_CHARS) + "\n(truncated)"
+
+    private fun month(args: JsonObject): YearMonth {
+        val m = args.str("month") ?: throw IllegalArgumentException("month (YYYY-MM) is required")
+        return runCatching { YearMonth.parse(m.trim()) }.getOrElse { throw IllegalArgumentException("month must be YYYY-MM") }
+    }
+
+    private fun year(args: JsonObject): Int {
+        val y = (args["year"] as? JsonPrimitive)?.contentOrNull?.trim()?.toIntOrNull()
+            ?: throw IllegalArgumentException("year is required")
+        require(y in 1990..2100) { "year out of range" }
+        return y
+    }
+
+    private fun day(s: String): LocalDate =
+        runCatching { LocalDate.parse(s.trim()) }.getOrElse { throw IllegalArgumentException("dates must be YYYY-MM-DD") }
+
+    private fun num(v: Double): String = String.format(Locale.ROOT, "%.8f", v).trimEnd('0').trimEnd('.')
+
+    private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
+
+    private fun tool(name: String, description: String, schema: JsonObject) = LlmWire.Tool(name, description, schema)
+
+    private fun obj(name: String, type: String, description: String): JsonObject = buildJsonObject {
+        put("name", name)
+        put("type", type)
+        put("description", description)
+    }
+
+    /** A JSON schema of an object whose properties are [props] (each carries its "name"). */
+    private fun schema(vararg props: JsonObject, required: List<String> = emptyList()): JsonObject = buildJsonObject {
+        put("type", "object")
+        putJsonObject("properties") {
+            for (p in props) {
+                val name = (p["name"] as JsonPrimitive).content
+                put(name, JsonObject(p.filterKeys { it != "name" }))
+            }
+        }
+        if (required.isNotEmpty()) putJsonArray("required") { required.forEach { add(JsonPrimitive(it)) } }
+    }
+}

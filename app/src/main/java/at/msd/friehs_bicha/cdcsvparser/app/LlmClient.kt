@@ -57,8 +57,9 @@ object LlmClient {
         system: String,
         messages: List<LlmWire.Message>,
         tools: List<LlmWire.Tool>,
+        allowTools: Boolean = true,
     ): LlmWire.Turn {
-        val request = LlmWire.request(endpoint, system, messages, tools)
+        val request = LlmWire.request(endpoint, system, messages, tools, allowTools)
             .getOrElse { return LlmWire.Turn.Failed(it.message ?: "bad endpoint") }
         return post(request).fold(
             { (code, body) -> LlmWire.parse(endpoint.provider, code, body) },

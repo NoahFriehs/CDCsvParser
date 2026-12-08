@@ -53,12 +53,14 @@ object LlmWire {
         system: String,
         messages: List<Message>,
         tools: List<Tool>,
+        /** false = the tools stay defined (the history refers to them) but may not be called. */
+        allowTools: Boolean = true,
     ): Result<LlmSummary.Request> {
         val t = LlmSummary.target(endpoint).getOrElse { return Result.failure(it) }
         return Result.success(
             when (endpoint.provider) {
-                Provider.LOCAL -> localRequest(t, system, messages, tools)
-                Provider.ANTHROPIC -> anthropicRequest(t, system, messages, tools)
+                Provider.LOCAL -> localRequest(t, system, messages, tools, allowTools)
+                Provider.ANTHROPIC -> anthropicRequest(t, system, messages, tools, allowTools)
             },
         )
     }
@@ -68,6 +70,7 @@ object LlmWire {
         system: String,
         messages: List<Message>,
         tools: List<Tool>,
+        allowTools: Boolean,
     ): LlmSummary.Request {
         val body = buildJsonObject {
             put("model", t.model)
@@ -107,7 +110,7 @@ object LlmWire {
                         }
                     }
                 }
-                put("tool_choice", "auto")
+                put("tool_choice", if (allowTools) "auto" else "none")
             }
             put("max_tokens", MAX_TOKENS)
             put("stream", false)
@@ -124,6 +127,7 @@ object LlmWire {
         system: String,
         messages: List<Message>,
         tools: List<Tool>,
+        allowTools: Boolean,
     ): LlmSummary.Request {
         val fallback = t.host == "api.anthropic.com" && LlmSummary.FALLBACK_MODELS.matches(t.model)
         val body = buildJsonObject {
@@ -166,6 +170,7 @@ object LlmWire {
                         put("input_schema", tool.schema)
                     }
                 }
+                if (!allowTools) putJsonObject("tool_choice") { put("type", "none") }
             }
             if (LlmSummary.EFFORT_MODELS.matches(t.model)) putJsonObject("output_config") { put("effort", "medium") }
             if (fallback) put("fallbacks", "default")
