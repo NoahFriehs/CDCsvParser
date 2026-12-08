@@ -34,6 +34,7 @@ add_library(${CMAKE_PROJECT_NAME} SHARED
         Wallet/Wallet.cpp
         Util/Util.h
         DataHolder.cpp
+        E1kv.cpp
         DataHolder.h
         ExportCsv.h
         ExportCsv.cpp

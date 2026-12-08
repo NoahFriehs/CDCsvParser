@@ -44,6 +44,7 @@ class MappingTest {
             target = MappingTarget.CASH,
             bookCash = false,
             verified = false,
+            domestic = true,
             extra = mapOf("zz" to "later;field"),
         )
         val line = p.toLine()

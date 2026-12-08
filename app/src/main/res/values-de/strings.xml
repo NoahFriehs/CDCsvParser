@@ -953,4 +953,50 @@
     <string name="profiles_copied">Profil kopiert</string>
     <string name="profiles_duplicate">In meine Profile kopieren</string>
     <string name="profiles_copy_suffix"> (Kopie)</string>
+    <string name="tax_tab_overview">Übersicht</string>
+    <string name="tax_tab_e1kv">E1kv (Erklärung)</string>
+    <string name="e1kv_title">E1kv %1$d</string>
+    <string name="e1kv_hint">Die Kennzahlen zum Eintragen in FinanzOnline (Formular E1kv), aus den importierten Daten. Nur zur Information, keine Steuerberatung - prüfen Sie sie mit den Jahresauszügen Ihres Brokers.</string>
+    <string name="e1kv_none">Für dieses Jahr ist nichts einzutragen.</string>
+    <string name="e1kv_kz">KZ %1$d</string>
+    <string name="e1kv_copy">Betrag von KZ %1$d kopieren</string>
+    <string name="e1kv_copied">Kopiert: KZ %1$d</string>
+    <string name="e1kv_kz_862" formatted="false">Einkünfte aus der Überlassung von Kapital (insb. Dividenden), mit KESt-Abzug (27,5 %)</string>
+    <string name="e1kv_kz_863" formatted="false">Einkünfte aus der Überlassung von Kapital (insb. Dividenden), ohne KESt-Abzug (27,5 %)</string>
+    <string name="e1kv_kz_981" formatted="false">Überschüsse aus realisierten Wertsteigerungen, mit KESt-Abzug (27,5 %)</string>
+    <string name="e1kv_kz_994" formatted="false">Überschüsse aus realisierten Wertsteigerungen, ohne KESt-Abzug (27,5 %)</string>
+    <string name="e1kv_kz_891" formatted="false">Verluste aus realisierten Wertsteigerungen, mit KESt-Abzug</string>
+    <string name="e1kv_kz_892" formatted="false">Verluste aus realisierten Wertsteigerungen, ohne KESt-Abzug</string>
+    <string name="e1kv_kz_897" formatted="false">Investmentfonds: Ausschüttungen, mit KESt-Abzug (27,5 %)</string>
+    <string name="e1kv_kz_898" formatted="false">Investmentfonds: Ausschüttungen, ohne KESt-Abzug (27,5 %)</string>
+    <string name="e1kv_kz_936" formatted="false">Investmentfonds: ausschüttungsgleiche Erträge, mit KESt-Abzug (27,5 %)</string>
+    <string name="e1kv_kz_937" formatted="false">Investmentfonds: ausschüttungsgleiche Erträge, ohne KESt-Abzug (27,5 %)</string>
+    <string name="e1kv_kz_174" formatted="false">Kryptowährungen: Überschüsse aus realisierten Wertsteigerungen, ohne KESt-Abzug (27,5 %)</string>
+    <string name="e1kv_kz_176" formatted="false">Kryptowährungen: Verluste, ohne KESt-Abzug</string>
+    <string name="e1kv_kz_860" formatted="false">Zinsen aus Geldeinlagen bei Kreditinstituten, mit KESt-Abzug (25 %)</string>
+    <string name="e1kv_kz_861" formatted="false">Zinsen aus Geldeinlagen bei Kreditinstituten, ohne KESt-Abzug (25 %)</string>
+    <string name="e1kv_kz_899" formatted="false">Einbehaltene Kapitalertragsteuer auf die inländischen Kapitaleinkünfte</string>
+    <string name="e1kv_kz_998" formatted="false">Anzurechnende ausländische (Quellen)Steuer auf Einkünfte mit 27,5 %, ohne KESt-Abzug</string>
+    <string name="e1kv_note_form">Für dieses Jahr gibt es noch kein geprüftes Formular: Die Beträge stehen nach dem Formular %1$s.</string>
+    <string name="e1kv_note_noform">Jahre vor %1$s werden hier nicht dem Formular zugeordnet.</string>
+    <string name="e1kv_note_withheld">Die Beträge \"mit KESt-Abzug\" sind endbesteuert: Nur für einen Verlustausgleich eintragen (dann alle, mit KZ 899).</string>
+    <string name="e1kv_note_foreign_wht">Ausländische Dividenden ohne eingetragene Quellensteuer: unten aus dem Jahresauszug des Brokers ergänzen.</string>
+    <string name="e1kv_note_wht_capped">Die eingetragenen %1$s € Quellensteuer werden nur bis 15 %% der ausländischen Dividenden angerechnet.</string>
+    <string name="e1kv_note_crypto_income">Krypto-Prämien sind mit Anschaffungskosten 0 gebucht und werden beim Verkauf versteuert; in KZ 172 gehörten nur Lending-Zinsen.</string>
+    <string name="e1kv_note_freigrenze">Die selbst zu erklärenden Einkünfte von %1$s € liegen nicht über 22 €: Es ist nichts zu erklären.</string>
+    <string name="e1kv_note_incomplete">Einige Kurse dieses Jahres fehlen: Die Beträge sind unvollständig.</string>
+    <string name="e1kv_note_deemed">Für einen zum Jahresende gehaltenen Fonds fehlen die ausschüttungsgleichen Erträge (Reiter Übersicht).</string>
+    <string name="e1kv_note_netsale">Einige Verkäufe zeigen den Gewinn eventuell nach Steuer (Kontoauszug): bitte prüfen.</string>
+    <string name="e1kv_wht_row">Ausländische Quellensteuer (Jahresauszug)</string>
+    <string name="e1kv_wht_enter">Eintragen</string>
+    <string name="e1kv_wht_title">Ausländische Quellensteuer %1$d</string>
+    <string name="e1kv_wht_hint" formatted="false">Die ausländische Quellensteuer auf Dividenden dieses Jahres laut Jahresauszug Ihres Brokers (in EUR). Angerechnet wird nur der anrechenbare Teil bis 15 % der Dividenden.</string>
+    <string name="e1kv_export_pdf">PDF exportieren</string>
+    <string name="e1kv_export_csv">Zeilen exportieren (CSV)</string>
+    <string name="e1kv_exported">Exportiert</string>
+    <string name="e1kv_export_failed">Export fehlgeschlagen</string>
+    <string name="e1kv_pdf_title">E1kv %1$d - Kennzahlen</string>
+    <string name="e1kv_pdf_sales">Verkäufe %1$d</string>
+    <string name="e1kv_pdf_created">Erstellt am %1$s mit CDCsvParser. Nur zur Information, keine Steuerberatung.</string>
+    <string name="mapping_domestic">Österreichische Bank oder Broker (behält die KESt ein)</string>
 </resources>

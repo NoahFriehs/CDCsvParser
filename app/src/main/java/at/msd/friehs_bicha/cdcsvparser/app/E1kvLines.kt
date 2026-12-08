@@ -1,0 +1,121 @@
+package at.msd.friehs_bicha.cdcsvparser.app
+
+import java.util.Locale
+
+/**
+ * The core's E1kv placement (`coreQuery("E1KV;<prices>")`): per year the
+ * Kennzahlen with their amounts and the notes. Also the export's text model
+ * (the PDF table and the rows CSV), pure so the JVM tests pin it.
+ */
+object E1kvLines {
+
+    data class Kz(val year: Int, val code: Int, val amountEur: Double, val ref: String?)
+
+    data class Note(val year: Int, val code: String, val arg: String?)
+
+    data class Year(val year: Int, val kz: List<Kz>, val notes: List<Note>)
+
+    /** The form order of the Kennzahlen this app fills. */
+    val ORDER = listOf(862, 863, 981, 994, 891, 892, 897, 898, 936, 937, 174, 176, 860, 861, 899, 998)
+
+    fun parse(lines: List<String>): Map<Int, Year> {
+        val kz = mutableListOf<Kz>()
+        val notes = mutableListOf<Note>()
+        for (line in lines) {
+            val f = line.split(';')
+            val year = f.getOrNull(1)?.toIntOrNull() ?: continue
+            when (f[0]) {
+                "KZ" -> if (f.size >= 5) {
+                    val code = f[2].toIntOrNull() ?: continue
+                    val amount = f[3].toDoubleOrNull() ?: continue
+                    kz += Kz(year, code, amount, f[4].takeIf { it != "-" })
+                }
+                "KN" -> if (f.size >= 4) notes += Note(year, f[2], f[3].takeIf { it != "-" })
+            }
+        }
+        return (kz.map { it.year } + notes.map { it.year }).distinct().sortedDescending().associateWith { y ->
+            Year(
+                year = y,
+                kz = kz.filter { it.year == y }.sortedBy { ORDER.indexOf(it.code).let { i -> if (i < 0) Int.MAX_VALUE else i } },
+                notes = notes.filter { it.year == y },
+            )
+        }
+    }
+
+    /** The amount as FinanzOnline takes it: two decimals, a decimal comma, no grouping. */
+    fun formAmount(v: Double): String = String.format(Locale.ROOT, "%.2f", v).replace('.', ',')
+
+    /** The foreign withholding tax entry of [year]: one per year, its id fixed by the year. */
+    fun foreignTaxLine(year: Int, eur: Double): String =
+        "QW;y$year;$year;" + String.format(Locale.ROOT, "%.2f", eur)
+
+    fun foreignTaxKey(year: Int): String = "QWy$year"
+
+    /** The entered foreign withholding tax per year from the sheet's QW lines. */
+    fun foreignTax(lines: List<String>): Map<Int, Double> = lines.mapNotNull { line ->
+        val f = line.split(';')
+        if (f.size != 4 || f[0] != "QW") return@mapNotNull null
+        val year = f[2].toIntOrNull() ?: return@mapNotNull null
+        val eur = f[3].toDoubleOrNull() ?: return@mapNotNull null
+        year to eur
+    }.groupBy({ it.first }, { it.second }).mapValues { it.value.sum() }
+
+    /** One printed line of the report: a heading, a label/value row, or plain text. */
+    sealed interface ReportLine {
+        data class Heading(val text: String) : ReportLine
+        data class Row(val label: String, val value: String) : ReportLine
+        data class Text(val text: String) : ReportLine
+    }
+
+    /** [text] as lines of at most [width] characters, broken between words. */
+    fun wrap(text: String, width: Int): List<String> {
+        val out = mutableListOf<String>()
+        var line = StringBuilder()
+        for (word in text.split(' ').filter { it.isNotEmpty() }) {
+            if (line.isNotEmpty() && line.length + 1 + word.length > width) {
+                out += line.toString()
+                line = StringBuilder()
+            }
+            if (line.isNotEmpty()) line.append(' ')
+            line.append(word)
+        }
+        if (line.isNotEmpty()) out += line.toString()
+        return out
+    }
+
+    /** Splits [lines] into pages of at most [perPage] lines; a heading never ends a page. */
+    fun paginate(lines: List<ReportLine>, perPage: Int): List<List<ReportLine>> {
+        require(perPage >= 2)
+        val pages = mutableListOf<List<ReportLine>>()
+        var page = mutableListOf<ReportLine>()
+        for (line in lines) {
+            val full = page.size >= perPage || (line is ReportLine.Heading && page.size >= perPage - 1)
+            if (full && page.isNotEmpty()) {
+                pages += page
+                page = mutableListOf()
+            }
+            page += line
+        }
+        if (page.isNotEmpty()) pages += page
+        return pages
+    }
+
+    /** The rows CSV: the Kennzahlen, then every sale of the year behind them. */
+    fun rowsCsv(
+        year: Year,
+        cryptoSales: List<TaxLines.Disposal>,
+        securitySales: List<TaxLines.SecDisposal>,
+    ): String = buildString {
+        append("section;kennzahl;date;asset;quantity;proceeds_eur;basis_eur;gain_eur;amount_eur\n")
+        year.kz.forEach { append("kennzahl;${it.code};;;;;;;${plain(it.amountEur)}\n") }
+        cryptoSales.filter { it.date.year == year.year }.forEach { d ->
+            val code = if (d.alt) "" else if (d.gainEur >= 0) "174" else "176"
+            append("crypto_sale;$code;${d.date};${d.coin};${plain(d.qty)};${plain(d.proceedsEur)};${plain(d.basisEur)};${plain(d.gainEur)};\n")
+        }
+        securitySales.filter { it.date.year == year.year }.forEach { d ->
+            append("security_sale;;${d.date};${d.isin};${plain(d.qty)};${plain(d.proceedsEur)};${plain(d.basisEur)};${plain(d.gainEur)};\n")
+        }
+    }
+
+    private fun plain(v: Double): String = java.math.BigDecimal.valueOf(v).stripTrailingZeros().toPlainString()
+}

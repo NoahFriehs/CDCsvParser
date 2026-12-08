@@ -1,0 +1,78 @@
+package at.msd.friehs_bicha.cdcsvparser.app
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+/** The E1kv lines as the app reads and exports them. */
+class E1kvLinesTest {
+
+    private val core = listOf(
+        "KN;2021;NOFORM;2023",
+        "KZ;2024;174;100.00;SELL:2024",
+        "KZ;2024;863;40.00;DIV:2024",
+        "KZ;2024;998;15.00;-",
+        "KZ;2024;994;200.00;SSELL:2024",
+        "KN;2024;WHT_CAPPED;20.00",
+        "KN;2024;FOREIGN_WHT;-",
+        "KZ;bad;1;2;3",
+    )
+
+    @Test
+    fun parsesYearsInFormOrder() {
+        val years = E1kvLines.parse(core)
+        assertEquals(listOf(2024, 2021), years.keys.toList())
+        assertEquals(listOf(863, 994, 174, 998), years.getValue(2024).kz.map { it.code })
+        assertNull(years.getValue(2024).kz.first { it.code == 998 }.ref)
+        assertEquals("SSELL:2024", years.getValue(2024).kz.first { it.code == 994 }.ref)
+        assertEquals(E1kvLines.Note(2024, "WHT_CAPPED", "20.00"), years.getValue(2024).notes.first())
+        assertNull(years.getValue(2024).notes[1].arg)
+        assertTrue(years.getValue(2021).kz.isEmpty())
+    }
+
+    @Test
+    fun amountsAndEntries() {
+        assertEquals("1234,50", E1kvLines.formAmount(1234.5))
+        assertEquals("0,01", E1kvLines.formAmount(0.005))
+        assertEquals("QW;y2025;2025;3.50", E1kvLines.foreignTaxLine(2025, 3.5))
+        assertEquals("QWy2025", E1kvLines.foreignTaxKey(2025))
+        assertEquals(mapOf(2025 to 3.5), E1kvLines.foreignTax(listOf("QW;y2025;2025;3.5", "DD;x;2025;IE00B4L5Y983;1")))
+    }
+
+    @Test
+    fun paginatesWithoutAnOrphanHeading() {
+        val lines = (1..5).map { E1kvLines.ReportLine.Text("t$it") } +
+            E1kvLines.ReportLine.Heading("H") + E1kvLines.ReportLine.Text("after")
+        val pages = E1kvLines.paginate(lines, 6)
+        assertEquals(2, pages.size)
+        assertEquals(5, pages[0].size)
+        assertEquals(E1kvLines.ReportLine.Heading("H"), pages[1].first())
+        assertEquals(listOf(listOf<E1kvLines.ReportLine>()).drop(1), E1kvLines.paginate(emptyList(), 4))
+    }
+
+    @Test
+    fun wrapsBetweenWords() {
+        assertEquals(listOf("aaa bb", "cccc d"), E1kvLines.wrap("aaa bb cccc d", 6))
+        assertEquals(listOf("averyverylongword"), E1kvLines.wrap("averyverylongword", 4))
+    }
+
+    @Test
+    fun rowsCsvListsTheYearsSales() {
+        val year = E1kvLines.parse(core).getValue(2024)
+        val csv = E1kvLines.rowsCsv(
+            year,
+            listOf(
+                TaxLines.Disposal(LocalDate.of(2024, 3, 1), "BTC", 0.1, 5000.0, 4000.0, 1000.0, false),
+                TaxLines.Disposal(LocalDate.of(2023, 3, 1), "BTC", 0.1, 5000.0, 4000.0, 1000.0, false),
+            ),
+            listOf(TaxLines.SecDisposal(LocalDate.of(2024, 4, 1), "IE00B4L5Y983", 4.0, 349.0, 320.4, 28.6)),
+        )
+        val lines = csv.trim().lines()
+        assertEquals(1 + 4 + 1 + 1, lines.size)
+        assertTrue("kennzahl;994;;;;;;;200" in lines)
+        assertTrue("crypto_sale;174;2024-03-01;BTC;0.1;5000;4000;1000;" in lines)
+        assertTrue("security_sale;;2024-04-01;IE00B4L5Y983;4;349;320.4;28.6;" in lines)
+    }
+}

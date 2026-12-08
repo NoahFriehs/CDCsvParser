@@ -960,4 +960,50 @@
     <string name="profiles_copied">Profile copied</string>
     <string name="profiles_duplicate">Copy to my profiles</string>
     <string name="profiles_copy_suffix"> (copy)</string>
+    <string name="tax_tab_overview">Overview</string>
+    <string name="tax_tab_e1kv">E1kv (filing)</string>
+    <string name="e1kv_title">E1kv %1$d</string>
+    <string name="e1kv_hint">The Kennzahlen to type into FinanzOnline (form E1kv), from the imported data. Informational, not tax advice - check them against your broker\'s annual statements.</string>
+    <string name="e1kv_none">Nothing to enter for this year.</string>
+    <string name="e1kv_kz">KZ %1$d</string>
+    <string name="e1kv_copy">Copy the amount of KZ %1$d</string>
+    <string name="e1kv_copied">Copied: KZ %1$d</string>
+    <string name="e1kv_kz_862" formatted="false">Dividends and interest from securities, KESt withheld (27.5 %)</string>
+    <string name="e1kv_kz_863" formatted="false">Dividends and interest from securities, without KESt (27.5 %)</string>
+    <string name="e1kv_kz_981" formatted="false">Realized gains, KESt withheld (27.5 %)</string>
+    <string name="e1kv_kz_994" formatted="false">Realized gains, without KESt (27.5 %)</string>
+    <string name="e1kv_kz_891" formatted="false">Realized losses, KESt withheld</string>
+    <string name="e1kv_kz_892" formatted="false">Realized losses, without KESt</string>
+    <string name="e1kv_kz_897" formatted="false">Fund distributions, KESt withheld (27.5 %)</string>
+    <string name="e1kv_kz_898" formatted="false">Fund distributions, without KESt (27.5 %)</string>
+    <string name="e1kv_kz_936" formatted="false">Deemed distributions of funds, KESt withheld (27.5 %)</string>
+    <string name="e1kv_kz_937" formatted="false">Deemed distributions of funds, without KESt (27.5 %)</string>
+    <string name="e1kv_kz_174" formatted="false">Crypto: gains from disposals (27.5 %)</string>
+    <string name="e1kv_kz_176" formatted="false">Crypto: losses from disposals</string>
+    <string name="e1kv_kz_860" formatted="false">Interest on deposits at banks, KESt withheld (25 %)</string>
+    <string name="e1kv_kz_861" formatted="false">Interest on deposits at banks, without KESt (25 %)</string>
+    <string name="e1kv_kz_899" formatted="false">KESt withheld on the income above</string>
+    <string name="e1kv_kz_998" formatted="false">Creditable foreign withholding tax (27.5 % income, without KESt)</string>
+    <string name="e1kv_note_form">There is no checked form for this year yet: the amounts are placed per the %1$s form.</string>
+    <string name="e1kv_note_noform">Years before %1$s are not mapped to the form here.</string>
+    <string name="e1kv_note_withheld">The \"KESt withheld\" amounts are final: enter them only to offset losses (then all of them, with KZ 899).</string>
+    <string name="e1kv_note_foreign_wht">Foreign dividends without a withholding tax entered: add it from the broker\'s annual statement below.</string>
+    <string name="e1kv_note_wht_capped">The entered %1$s € foreign tax is credited only up to 15 %% of the foreign dividends.</string>
+    <string name="e1kv_note_crypto_income">Crypto rewards are booked at a cost of 0 and taxed when sold; only lending interest would belong in KZ 172.</string>
+    <string name="e1kv_note_freigrenze">Self-declared income of %1$s € is not above 22 €: nothing needs declaring.</string>
+    <string name="e1kv_note_incomplete">Some prices of this year are missing: the amounts are incomplete.</string>
+    <string name="e1kv_note_deemed">A fund held at the end of this year has no deemed distribution entered (Overview tab).</string>
+    <string name="e1kv_note_netsale">Some sales may show a gain after tax (statement rows): check them.</string>
+    <string name="e1kv_wht_row">Foreign withholding tax (annual statement)</string>
+    <string name="e1kv_wht_enter">Enter</string>
+    <string name="e1kv_wht_title">Foreign withholding tax %1$d</string>
+    <string name="e1kv_wht_hint" formatted="false">The foreign tax withheld on dividends this year, as your broker\'s annual statement shows it (in EUR). Only the creditable part, up to 15 % of the dividends, counts.</string>
+    <string name="e1kv_export_pdf">Export PDF</string>
+    <string name="e1kv_export_csv">Export rows (CSV)</string>
+    <string name="e1kv_exported">Exported</string>
+    <string name="e1kv_export_failed">Export failed</string>
+    <string name="e1kv_pdf_title">E1kv %1$d - Kennzahlen</string>
+    <string name="e1kv_pdf_sales">Sales %1$d</string>
+    <string name="e1kv_pdf_created">Created %1$s by CDCsvParser. Informational, not tax advice.</string>
+    <string name="mapping_domestic">Austrian bank or broker (it withholds the KESt)</string>
 </resources>

@@ -130,3 +130,26 @@ fun ExportGuideListPreview() = Themed {
 fun ExportGuidePreview() = Themed {
     ExportGuide(ExportSource.TrCsv, onBack = {})
 }
+
+@PreviewTest
+@LightDark
+@Composable
+fun E1kvSectionPreview() = Themed {
+    E1kvSection(
+        year = 2025,
+        data = at.msd.friehs_bicha.cdcsvparser.app.E1kvLines.parse(
+            listOf(
+                "KZ;2025;994;28.60;SSELL:2025",
+                "KZ;2025;898;12.50;DIV:2025",
+                "KZ;2025;861;2.00;INT:2025",
+                "KN;2025;FOREIGN_WHT;-",
+            ),
+        )[2025],
+        foreignTaxEur = null,
+        onOpen = { _, _ -> null },
+        onEditForeignTax = {},
+        onExportPdf = {},
+        onExportCsv = {},
+        onCopied = {},
+    )
+}

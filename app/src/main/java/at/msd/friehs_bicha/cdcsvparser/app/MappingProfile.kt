@@ -54,6 +54,8 @@ data class MappingProfile(
     val target: MappingTarget = MappingTarget.SECURITIES,
     val bookCash: Boolean = true,
     val verified: Boolean = true,
+    /** An Austrian bank or broker: it withholds the KESt (the E1kv's "mit KESt-Abzug" column). */
+    val domestic: Boolean = false,
     val extra: Map<String, String> = emptyMap(),
 ) {
     fun toLine(): String {
@@ -72,6 +74,7 @@ data class MappingProfile(
             add("t" to target.token)
             add("cl" to if (bookCash) "1" else "0")
             if (!verified) add("v" to "0")
+            if (domestic) add("dm" to "1")
             extra.forEach { (k, v) -> add(k to v) }
         }
         return "MP;$id;${encode(name)};" + kv.joinToString("|") { (k, v) -> encode(k) + "=" + encode(v) }
@@ -118,6 +121,7 @@ data class MappingProfile(
                     key == "t" -> p.copy(target = MappingTarget.of(value) ?: return null)
                     key == "cl" -> p.copy(bookCash = value != "0")
                     key == "v" -> p.copy(verified = value != "0")
+                    key == "dm" -> p.copy(domestic = value == "1")
                     else -> p.also { extra[key] = value }
                 }
             }

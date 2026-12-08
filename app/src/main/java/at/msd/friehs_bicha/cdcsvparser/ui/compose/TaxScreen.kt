@@ -1,5 +1,9 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,6 +24,9 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -33,11 +40,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.app.E1kvLines
+import at.msd.friehs_bicha.cdcsvparser.app.E1kvPdf
 import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.app.TaxLines
 import at.msd.friehs_bicha.cdcsvparser.core.Core
@@ -65,11 +75,39 @@ fun TaxScreen(
     // or an entered deemed distribution changed.
     val history = PriceHistoryPass.history.value
     var revision by remember { mutableIntStateOf(0) }
-    val overview by produceState<TaxLines.Overview?>(null, history, revision) {
+    val taxData by produceState<TaxData?>(null, history, revision) {
         value = withContext(Dispatchers.IO) { computeOverview(history.mapValues { it.value.points }) }
     }
+    val overview = taxData?.overview
     var selected by remember { mutableStateOf<Int?>(null) }
     var editing by remember { mutableStateOf<TaxLines.DeemedFund?>(null) }
+    var filing by remember { mutableStateOf(false) }
+    var editingForeignTax by remember { mutableStateOf<Int?>(null) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val exported = stringResource(R.string.e1kv_exported)
+    val exportFailed = stringResource(R.string.e1kv_export_failed)
+    // The export's content, built in the composition (strings) and written once a target is picked.
+    var pendingPdf by remember { mutableStateOf<List<E1kvLines.ReportLine>?>(null) }
+    var pendingCsv by remember { mutableStateOf<String?>(null) }
+    fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+    fun writeTo(uri: Uri?, write: (java.io.OutputStream) -> Unit) {
+        if (uri == null) return
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching { context.contentResolver.openOutputStream(uri)?.use(write) != null }.getOrDefault(false)
+            }
+            toast(if (ok) exported else exportFailed)
+        }
+    }
+    val pdfTarget = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        pendingPdf?.let { lines -> writeTo(uri) { E1kvPdf.write(lines, it) } }
+        pendingPdf = null
+    }
+    val csvTarget = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        pendingCsv?.let { text -> writeTo(uri) { it.write(text.toByteArray(Charsets.UTF_8)) } }
+        pendingCsv = null
+    }
     val fundNames = remember(overview) { Securities.fundNames(Core.walletsFeed.value.orEmpty()) }
 
     Column(
@@ -108,6 +146,16 @@ fun TaxScreen(
             )
         } else {
             val shown = selected?.takeIf { it in years } ?: years.first()
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                listOf(R.string.tax_tab_overview, R.string.tax_tab_e1kv).forEachIndexed { index, label ->
+                    SegmentedButton(
+                        selected = filing == (index == 1),
+                        onClick = { filing = index == 1 },
+                        shape = SegmentedButtonDefaults.itemShape(index, 2),
+                        modifier = Modifier.weight(1f),
+                    ) { Text(stringResource(label)) }
+                }
+            }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 years.forEach { y ->
                     FilterChip(
@@ -117,6 +165,27 @@ fun TaxScreen(
                         modifier = Modifier.a11yTarget(),
                     )
                 }
+            }
+            if (filing) {
+                val data = taxData?.e1kv?.get(shown)
+                val report = e1kvReport(shown, data, o)
+                E1kvSection(
+                    year = shown,
+                    data = data,
+                    foreignTaxEur = taxData?.foreignTax?.get(shown),
+                    onOpen = { ref, label -> open(ref, label) },
+                    onEditForeignTax = { editingForeignTax = shown },
+                    onExportPdf = {
+                        pendingPdf = report
+                        pdfTarget.launch("E1kv-$shown.pdf")
+                    },
+                    onExportCsv = {
+                        pendingCsv = data?.let { E1kvLines.rowsCsv(it, o.disposals, o.secDisposals) }
+                        csvTarget.launch("E1kv-$shown-rows.csv")
+                    },
+                    onCopied = ::toast,
+                )
+                return@Column
             }
             val missingInYear = o.incomplete[shown]
             if (missingInYear != null) {
@@ -264,6 +333,17 @@ fun TaxScreen(
             }
         }
     }
+    editingForeignTax?.let { year ->
+        ForeignTaxDialog(
+            year = year,
+            current = taxData?.foreignTax?.get(year),
+            onDismiss = { editingForeignTax = null },
+            onChanged = {
+                editingForeignTax = null
+                revision++
+            },
+        )
+    }
     editing?.let { fund ->
         DeemedDialog(
             fund = fund,
@@ -348,8 +428,100 @@ private fun DeemedDialog(
     )
 }
 
+/** The overview, its E1kv placement and the entered foreign withholding tax per year. */
+private class TaxData(
+    val overview: TaxLines.Overview,
+    val e1kv: Map<Int, E1kvLines.Year>,
+    val foreignTax: Map<Int, Double>,
+)
+
+/** The year's E1kv as printed lines: the Kennzahlen, the notes, the year's sales. */
+@Composable
+private fun e1kvReport(year: Int, data: E1kvLines.Year?, o: TaxLines.Overview): List<E1kvLines.ReportLine> {
+    val lines = mutableListOf<E1kvLines.ReportLine>()
+    lines += E1kvLines.ReportLine.Heading(stringResource(R.string.e1kv_pdf_title, year))
+    E1kvLines.wrap(stringResource(R.string.e1kv_hint), 95).forEach { lines += E1kvLines.ReportLine.Text(it) }
+    lines += E1kvLines.ReportLine.Text(stringResource(R.string.e1kv_pdf_created, LocalDate.now().toString()))
+    data?.kz.orEmpty().forEach { kz ->
+        lines += E1kvLines.ReportLine.Row("KZ ${kz.code}  " + stringResource(kzLabel(kz.code)), E1kvLines.formAmount(kz.amountEur))
+    }
+    data?.notes.orEmpty().forEach { note ->
+        noteText(note)?.let { text -> E1kvLines.wrap(text, 95).forEach { lines += E1kvLines.ReportLine.Text(it) } }
+    }
+    val crypto = o.disposals.filter { it.date.year == year }
+    val securities = o.secDisposals.filter { it.date.year == year }
+    if (crypto.isNotEmpty() || securities.isNotEmpty()) {
+        lines += E1kvLines.ReportLine.Heading(stringResource(R.string.e1kv_pdf_sales, year))
+        crypto.forEach { d ->
+            lines += E1kvLines.ReportLine.Row(
+                "${d.date}  ${d.coin} ${StringHelper.formatAmountToString(d.qty, 8, "", false, respectPrivacy = false).trim()}" +
+                    "  (${E1kvLines.formAmount(d.proceedsEur)} - ${E1kvLines.formAmount(d.basisEur)})",
+                E1kvLines.formAmount(d.gainEur),
+            )
+        }
+        securities.forEach { d ->
+            lines += E1kvLines.ReportLine.Row(
+                "${d.date}  ${d.isin} ${StringHelper.formatAmountToString(d.qty, 4, "", false, respectPrivacy = false).trim()}" +
+                    "  (${E1kvLines.formAmount(d.proceedsEur)} - ${E1kvLines.formAmount(d.basisEur)})",
+                E1kvLines.formAmount(d.gainEur),
+            )
+        }
+    }
+    return lines
+}
+
+/** A year's foreign withholding tax (one entry per year): save, or remove an entered one. */
+@Composable
+private fun ForeignTaxDialog(year: Int, current: Double?, onDismiss: () -> Unit, onChanged: () -> Unit) {
+    var text by remember { mutableStateOf(current?.let { E1kvLines.formAmount(it) }.orEmpty()) }
+    var invalid by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    fun write(block: () -> Boolean) {
+        scope.launch {
+            if (withContext(Dispatchers.IO) { block() }) onChanged() else invalid = true
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.e1kv_wht_title, year)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.e1kv_wht_hint), style = MaterialTheme.typography.bodySmall)
+                TextField(
+                    value = text,
+                    onValueChange = {
+                        text = it
+                        invalid = false
+                    },
+                    label = { Text(stringResource(R.string.tax_deemed_amount)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    isError = invalid,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val eur = TaxLines.parseAmount(text)
+                if (eur == null) invalid = true
+                else write { CoreService.sheetUpsert(E1kvLines.foreignTaxLine(year, eur)) }
+            }) { Text(stringResource(R.string.tax_deemed_save)) }
+        },
+        dismissButton = {
+            Row {
+                if (current != null) {
+                    TextButton(onClick = { write { CoreService.sheetDeleteEntry(E1kvLines.foreignTaxKey(year)) } }) {
+                        Text(stringResource(R.string.tax_deemed_remove))
+                    }
+                }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.tax_deemed_cancel)) }
+            }
+        },
+    )
+}
+
 /** Asks the core what it needs, answers from the FX and coin histories, runs the overview. */
-private fun computeOverview(coins: Map<String, List<Pair<Long, Double>>>): TaxLines.Overview {
+private fun computeOverview(coins: Map<String, List<Pair<Long, Double>>>): TaxData {
     val needs = CoreService.query("TAXNEEDS")
     val fxCurrencies = needs.filter { it.startsWith("FX;") }.map { it.split(';')[1] }.distinct()
     fxCurrencies.forEach { StockPriceStore.refreshFxSync(it) }
@@ -366,7 +538,12 @@ private fun computeOverview(coins: Map<String, List<Pair<Long, Double>>>): TaxLi
             val first = coins[coin]?.firstOrNull()?.first
             if (first == null || first > oldest) PriceHistoryPass.ensureAlso(coin, (today - oldest + 1).toInt())
         }
-    return TaxLines.parse(CoreService.query("TAX;" + TaxLines.priceSpec(needs, fx, coins)))
+    val spec = TaxLines.priceSpec(needs, fx, coins)
+    return TaxData(
+        overview = TaxLines.parse(CoreService.query("TAX;$spec")),
+        e1kv = E1kvLines.parse(CoreService.query("E1KV;$spec")),
+        foreignTax = E1kvLines.foreignTax(CoreService.sheetLines("QW")),
+    )
 }
 
 @Composable

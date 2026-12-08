@@ -264,6 +264,12 @@ fun MappingDialog(
                     onSelect = { profile = profile.copy(sign = it) },
                 )
                 SwitchRow(
+                    label = stringResource(R.string.mapping_domestic),
+                    checked = profile.domestic,
+                    enabled = true,
+                    onCheckedChange = { profile = profile.copy(domestic = it) },
+                )
+                SwitchRow(
                     label = stringResource(R.string.mapping_book_cash),
                     checked = profile.bookCash,
                     enabled = true,
