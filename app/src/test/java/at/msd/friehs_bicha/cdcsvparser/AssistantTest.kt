@@ -28,6 +28,9 @@ class AssistantTest {
                     "TS;2025;10;0;4;2;16;4.4;0;OWED;1;0",
                     "TD;2025-03-01;BTC;0.1;500;400;100;NEU",
                     "TW;NOPRICE;ETH;2025-02-01",
+                    "TW;NOPRICE;SOL;2024-05-01",
+                    "TW;DEEMED;2024;0",
+                    "TW;UNCOVERED;ADA;3",
                 )
                 q.startsWith("INCOME;") -> listOf("IM;2026-03;4;1.1;2.9", "IT;4;2.9;2", "II;M:2026-03;9")
                 q.startsWith("LOOKTHROUGH;REGION;") -> listOf("LT;EUROPE;100;100", "LTOT;100")
@@ -66,10 +69,12 @@ class AssistantTest {
         assertEquals("spending (2026-05)", spending.label)
         assertTrue(spending.content.contains("CAT;GROCERIES;212.40;14"))
         assertEquals(10, spending.content.lines().count { it.startsWith("MER;") })   // top 10 merchants
-        // The year's lines only; the warnings always.
+        // The year's lines only; a warning of another year stays out, one without a year stays in.
         val tax = AssistantTools.run("tax_year", """{"year":2025}""", source).content
-        assertTrue(tax.contains("TY;2025;") && tax.contains("TS;2025;") && tax.contains("TW;NOPRICE"))
+        assertTrue(tax.contains("TY;2025;") && tax.contains("TS;2025;") && tax.contains("TW;NOPRICE;ETH"))
+        assertTrue(tax.contains("TW;UNCOVERED;ADA"))
         assertFalse(tax.contains("TY;2024") || tax.contains("TD;"))
+        assertFalse(tax.contains("TW;NOPRICE;SOL") || tax.contains("TW;DEEMED;2024"))
         assertTrue(source.queries.contains("TAX;FX;USD;2025-01-01;0.9"))
         // The drill-down ids stay home.
         assertFalse(AssistantTools.run("income", "{}", source).content.contains("II;"))
