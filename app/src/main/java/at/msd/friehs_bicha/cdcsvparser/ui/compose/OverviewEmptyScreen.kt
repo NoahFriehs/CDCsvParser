@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.DeltaBasis
 import at.msd.friehs_bicha.cdcsvparser.app.SummaryDelta
+import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import java.util.Locale
 
@@ -201,7 +202,8 @@ fun HeroCard(summary: SummaryDelta, onClick: () -> Unit, modifier: Modifier = Mo
             Text(
                 text = StringHelper.formatAmountToString(headline),
                 style = HeroValueStyle,
-                color = if (headline < 0) {
+                // No percent sits next to the hero, so a tinted mask would leak the sign.
+                color = if (headline < 0 && !Privacy.hidden) {
                     MaterialTheme.colorScheme.error
                 } else {
                     MaterialTheme.colorScheme.onPrimaryContainer
