@@ -1066,4 +1066,26 @@
     <string name="lookthrough_region_asia_pacific">Asien-Pazifik</string>
     <string name="lookthrough_region_latin_america">Lateinamerika</string>
     <string name="lookthrough_region_middle_east_africa">Naher Osten und Afrika</string>
+    <string name="assistant_title">Assistent</string>
+    <string name="more_assistant_hint">Fragen zu deinem Geld; beantwortet aus deinen eigenen Zahlen</string>
+    <string name="assistant_no_endpoint">Richte zuerst einen KI-Endpunkt ein: Einstellungen, Monatsrückblick-Zusammenfassung (KI) - ein lokaler Server oder Anthropic.</string>
+    <string name="assistant_consent">Der Assistent antwortet mit dem Modell unter %1$s. Für die Antwort schlägt das Modell deine Zahlen nach - Vermögen, Bestände, Ausgaben, Transaktionen (höchstens 50 auf einmal), Steuern und Erträge - und diese Ergebnisse werden dorthin gesendet. Nichts wird gesendet, bevor du fragst, und der Chat wird vergessen, wenn du diesen Bildschirm verlässt.</string>
+    <string name="assistant_consent_agree">Verstanden</string>
+    <string name="assistant_sent_to">Antworten von %1$s</string>
+    <string name="assistant_clear">Chat leeren</string>
+    <string name="assistant_intro">Frag zu deinem Geld. Jede Zahl kommt aus der App; die Chips unter einer Antwort zeigen, was nachgeschlagen wurde.</string>
+    <string name="assistant_hint">Deine Frage</string>
+    <string name="assistant_send">Fragen</string>
+    <string name="assistant_close">Schließen</string>
+    <string name="assistant_thinking">Wird nachgeschlagen…</string>
+    <string name="assistant_hidden">Antwort verborgen (Privatsphäre-Modus) - zum Anzeigen tippen</string>
+    <string name="assistant_limited">Eingeschränkte Antwort: dieses Modell kann nichts nachschlagen, es bekam nur eine Zusammenfassung deiner Zahlen.</string>
+    <string name="assistant_limit">Das Nachschlage-Limit wurde erreicht; die Antwort nutzt, was bis dahin gefunden wurde.</string>
+    <string name="assistant_refused">Das Modell hat die Antwort abgelehnt.</string>
+    <string name="assistant_failed">Keine Antwort: %1$s</string>
+    <string name="assistant_used">Nachgeschlagen</string>
+    <string name="assistant_q_net_worth">Woraus besteht mein Vermögen?</string>
+    <string name="assistant_q_spending">Wofür habe ich im %1$s Geld ausgegeben?</string>
+    <string name="assistant_q_dividends">Welche Position hat die meisten Dividenden gezahlt?</string>
+    <string name="assistant_q_tax">Wie viel Steuer schulde ich für %1$d?</string>
 </resources>

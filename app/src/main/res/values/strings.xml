@@ -1074,4 +1074,26 @@
     <string name="lookthrough_region_asia_pacific">Asia Pacific</string>
     <string name="lookthrough_region_latin_america">Latin America</string>
     <string name="lookthrough_region_middle_east_africa">Middle East and Africa</string>
+    <string name="assistant_title">Assistant</string>
+    <string name="more_assistant_hint">Ask about your money; answered from your own figures</string>
+    <string name="assistant_no_endpoint">Set up an AI endpoint first: Settings, Wrap-up summary (AI) - a local server or Anthropic.</string>
+    <string name="assistant_consent">The assistant answers with the model at %1$s. To answer, the model looks up your figures - net worth, holdings, spending, transactions (at most 50 at a time), tax and income - and those results are sent there. Nothing is sent before you ask, and the chat is forgotten when you leave this screen.</string>
+    <string name="assistant_consent_agree">I understand</string>
+    <string name="assistant_sent_to">Answers by %1$s</string>
+    <string name="assistant_clear">Clear chat</string>
+    <string name="assistant_intro">Ask about your money. Every figure comes from the app; the chips under an answer show what was looked up.</string>
+    <string name="assistant_hint">Your question</string>
+    <string name="assistant_send">Ask</string>
+    <string name="assistant_close">Close</string>
+    <string name="assistant_thinking">Looking it up…</string>
+    <string name="assistant_hidden">Answer hidden (privacy mode) - tap to show</string>
+    <string name="assistant_limited">Limited answer: this model cannot look things up, it only got a summary of your figures.</string>
+    <string name="assistant_limit">The lookup limit was reached; the answer uses what was found so far.</string>
+    <string name="assistant_refused">The model declined to answer.</string>
+    <string name="assistant_failed">No answer: %1$s</string>
+    <string name="assistant_used">Looked up</string>
+    <string name="assistant_q_net_worth">What is my net worth made of?</string>
+    <string name="assistant_q_spending">Where did my money go in %1$s?</string>
+    <string name="assistant_q_dividends">Which position paid the most dividends?</string>
+    <string name="assistant_q_tax">How much tax do I owe for %1$d?</string>
 </resources>

@@ -1,0 +1,269 @@
+package at.msd.friehs_bicha.cdcsvparser.ui.compose
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.app.LlmClient
+import at.msd.friehs_bicha.cdcsvparser.app.LlmSummary
+import at.msd.friehs_bicha.cdcsvparser.assistant.AssistantLoop
+import at.msd.friehs_bicha.cdcsvparser.assistant.AssistantViewModel
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceStore
+import at.msd.friehs_bicha.cdcsvparser.util.Privacy
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
+import java.time.YearMonth
+import java.util.Locale
+
+/**
+ * More → Assistant: questions about the user's own money, answered by the
+ * configured model from the app's figures (it looks them up with read-only
+ * tools). The chat lives as long as the screen.
+ */
+@Composable
+fun AssistantScreen(vm: AssistantViewModel = viewModel()) {
+    val context = LocalContext.current
+    var endpoint by remember { mutableStateOf<LlmSummary.Endpoint?>(null) }
+    var consent by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(Unit) {
+        val (ep, agreed) = withContext(Dispatchers.IO) {
+            LlmClient.configured(context) to PreferenceHelper.getAssistantConsent(context)
+        }
+        endpoint = ep
+        consent = agreed
+    }
+    val language = remember { Locale.getDefault().getDisplayLanguage(Locale.ENGLISH) }
+    val e = endpoint
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .imePadding()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (consent == null) return@Column
+        if (e == null) {
+            SectionEmpty(stringResource(R.string.assistant_no_endpoint))
+            return@Column
+        }
+        val host = remember(e) { LlmSummary.request(e, "", "").getOrNull()?.let { LlmSummary.hostOf(it.url) } ?: e.baseUrl }
+        if (consent != true) {
+            ConsentCard(host) {
+                consent = true
+                val app = context.applicationContext
+                PreferenceStore.saveInBackground { PreferenceHelper.setAssistantConsent(app, true) }
+            }
+            return@Column
+        }
+        AssistantContent(
+            entries = vm.entries,
+            busy = vm.busy,
+            host = host,
+            onAsk = { q -> vm.ask(e, q, language) },
+            onClear = vm::clear,
+        )
+    }
+}
+
+/** The chat (stateless: the screenshot test renders it). */
+@Composable
+internal fun AssistantContent(
+    entries: List<AssistantViewModel.Entry>,
+    busy: Boolean,
+    host: String,
+    onAsk: (String) -> Unit,
+    onClear: () -> Unit,
+) {
+    var input by rememberSaveable { mutableStateOf("") }
+    var shown by remember { mutableStateOf<AssistantLoop.Used?>(null) }
+    val scroll = rememberScrollState()
+    LaunchedEffect(entries.size, entries.lastOrNull()?.pending) { scroll.animateScrollTo(scroll.maxValue) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.assistant_sent_to, host),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            if (entries.isNotEmpty()) {
+                TextButton(onClick = onClear, enabled = !busy, modifier = Modifier.a11yTarget()) {
+                    Text(stringResource(R.string.assistant_clear))
+                }
+            }
+        }
+        Column(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .verticalScroll(scroll),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (entries.isEmpty()) {
+                Text(stringResource(R.string.assistant_intro), style = MaterialTheme.typography.bodyMedium)
+                StarterQuestions(enabled = !busy, onAsk = onAsk)
+            }
+            entries.forEach { entry -> EntryView(entry) { shown = it } }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = input,
+                onValueChange = { input = it },
+                placeholder = { Text(stringResource(R.string.assistant_hint)) },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = {
+                    if (!busy && input.isNotBlank()) {
+                        onAsk(input)
+                        input = ""
+                    }
+                }),
+                modifier = Modifier.weight(1f),
+            )
+            Button(
+                onClick = {
+                    onAsk(input)
+                    input = ""
+                },
+                enabled = !busy && input.isNotBlank(),
+                modifier = Modifier.a11yTarget(),
+            ) { Text(stringResource(R.string.assistant_send)) }
+        }
+    }
+    shown?.let { used ->
+        AlertDialog(
+            onDismissRequest = { shown = null },
+            title = { Text(used.label) },
+            text = {
+                Text(
+                    Privacy.mask(used.content),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                )
+            },
+            confirmButton = { TextButton(onClick = { shown = null }) { Text(stringResource(R.string.assistant_close)) } },
+        )
+    }
+}
+
+@Composable
+private fun StarterQuestions(enabled: Boolean, onAsk: (String) -> Unit) {
+    val (lastMonth, lastYear) = remember {
+        YearMonth.now().minusMonths(1).month.getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault()) to
+            LocalDate.now().year - 1
+    }
+    val questions = listOf(
+        stringResource(R.string.assistant_q_net_worth),
+        stringResource(R.string.assistant_q_spending, lastMonth),
+        stringResource(R.string.assistant_q_dividends),
+        stringResource(R.string.assistant_q_tax, lastYear),
+    )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        questions.forEach { q ->
+            SuggestionChip(onClick = { onAsk(q) }, enabled = enabled, label = { Text(q) })
+        }
+    }
+}
+
+@Composable
+private fun EntryView(entry: AssistantViewModel.Entry, onShowUsed: (AssistantLoop.Used) -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+            modifier = Modifier.align(Alignment.End).widthIn(max = 320.dp),
+        ) {
+            Text(entry.question, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(10.dp))
+        }
+        // In privacy mode an answer stays hidden until tapped.
+        var revealed by remember(entry) { mutableStateOf(!Privacy.hidden) }
+        Card(shape = CardCorners, modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                when (val o = entry.outcome) {
+                    null -> Text(stringResource(R.string.assistant_thinking), style = MaterialTheme.typography.bodyMedium)
+                    is AssistantLoop.Outcome.Answer -> {
+                        if (o.limited) Note(stringResource(R.string.assistant_limited))
+                        if (revealed) {
+                            Text(o.text, style = MaterialTheme.typography.bodyMedium)
+                        } else {
+                            Text(
+                                stringResource(R.string.assistant_hidden),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.clickable { revealed = true }.a11yTarget(),
+                            )
+                        }
+                        o.limit?.let { Note(stringResource(R.string.assistant_limit)) }
+                    }
+                    is AssistantLoop.Outcome.Failed -> Text(
+                        if (o.refused) stringResource(R.string.assistant_refused) else stringResource(R.string.assistant_failed, o.reason),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                val used = entry.outcome?.used.orEmpty()
+                if (used.isNotEmpty()) {
+                    Text(stringResource(R.string.assistant_used), style = MaterialTheme.typography.labelSmall)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        used.forEach { u ->
+                            AssistChip(
+                                onClick = { if (revealed) onShowUsed(u) else revealed = true },
+                                label = { Text(u.label) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Note(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun ConsentCard(host: String, onAgree: () -> Unit) {
+    Card(shape = CardCorners, modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.assistant_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.assistant_consent, host), style = MaterialTheme.typography.bodyMedium)
+            Button(onClick = onAgree, modifier = Modifier.a11yTarget()) { Text(stringResource(R.string.assistant_consent_agree)) }
+        }
+    }
+}

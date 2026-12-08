@@ -54,6 +54,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.HoldingsSection
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ManualScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.Motion
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SpendingScreen
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.AssistantScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.IncomeScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TaxScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionsDrill
@@ -261,6 +262,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                             onWrapUp = { navController.navigate(WrapUpRoute) },
                             onTax = { navController.navigate(TaxRoute) },
                             onIncome = { navController.navigate(IncomeRoute) },
+                            onAssistant = { navController.navigate(AssistantRoute) },
                             onSettings = { navController.navigate(SettingsRoute) },
                             onAbout = { navController.navigate(AboutRoute) },
                         )
@@ -299,6 +301,10 @@ fun AppNavHost(showLoginFirst: Boolean) {
                             TransactionsDrill.open(label, ids)
                             selectTab(TopTab.ACTIVITY)
                         })
+                    }
+                    composable<AssistantRoute> {
+                        SecureWhileShown()
+                        AssistantScreen()
                     }
                     composable<AboutRoute> { AboutDestination() }
                 }

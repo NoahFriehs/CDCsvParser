@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -45,6 +46,7 @@ fun MoreScreen(
     onWrapUpClick: () -> Unit,
     onTaxClick: () -> Unit,
     onIncomeClick: () -> Unit,
+    onAssistantClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onAboutClick: () -> Unit,
 ) {
@@ -79,6 +81,12 @@ fun MoreScreen(
             stringResource(R.string.tax_title),
             stringResource(R.string.more_tax_hint),
             onTaxClick,
+        )
+        MoreEntry(
+            rememberVectorPainter(Icons.Filled.Search),
+            stringResource(R.string.assistant_title),
+            stringResource(R.string.more_assistant_hint),
+            onAssistantClick,
         )
         HorizontalDivider()
         GroupHeader(R.string.more_group_data)

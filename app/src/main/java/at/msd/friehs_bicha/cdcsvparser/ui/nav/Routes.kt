@@ -39,6 +39,9 @@ object TaxRoute
 @Serializable
 object IncomeRoute
 
+@Serializable
+object AssistantRoute
+
 /** One wallet's aggregates + transactions; -1 = the first wallet. */
 @Serializable
 data class AssetsFilterRoute(val walletId: Int = -1)

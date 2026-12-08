@@ -61,6 +61,7 @@ fun MoreScreenPreview() = Themed {
         onWrapUpClick = {},
         onTaxClick = {},
         onIncomeClick = {},
+        onAssistantClick = {},
         onSettingsClick = {},
         onAboutClick = {},
     )
@@ -217,6 +218,30 @@ fun LookThroughContentPreview() = Themed {
         refreshing = false,
         onDimension = {},
         onEditSplit = {},
+    )
+}
+
+@PreviewTest
+@LightDark
+@Composable
+fun AssistantContentPreview() = Themed {
+    val used = at.msd.friehs_bicha.cdcsvparser.assistant.AssistantLoop.Used("spending (2026-05)", "CAT;GROCERIES;212.40;14", false)
+    AssistantContent(
+        entries = listOf(
+            at.msd.friehs_bicha.cdcsvparser.assistant.AssistantViewModel.Entry(
+                "Where did my money go in May?",
+                at.msd.friehs_bicha.cdcsvparser.assistant.AssistantLoop.Outcome.Answer(
+                    "You spent 292.40 EUR on the card in May: groceries 212.40 EUR (14 payments) and dining 80.00 EUR.",
+                    emptyList(),
+                    listOf(used),
+                ),
+            ),
+            at.msd.friehs_bicha.cdcsvparser.assistant.AssistantViewModel.Entry("And in April?"),
+        ),
+        busy = true,
+        host = "192.168.1.20",
+        onAsk = {},
+        onClear = {},
     )
 }
 
