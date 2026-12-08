@@ -14,6 +14,7 @@ import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
+import at.msd.friehs_bicha.cdcsvparser.sync.SyncStore
 import at.msd.friehs_bicha.cdcsvparser.widget.WidgetStore
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
@@ -619,6 +620,12 @@ class CoreService private constructor() {
 
                     DataWipe.Step.PRICE_CACHE_MEMORY -> QuoteStores.clearAll()
 
+                    DataWipe.Step.SYNC_SOURCES ->
+                        withContext(Dispatchers.IO) {
+                            filesDeleted += listOf(SyncStore.STATE_FILE, SyncStore.SECRET_FILE)
+                                .count { File(App.instance.filesDir, it).delete() }
+                        }
+
                     DataWipe.Step.WIDGET_SNAPSHOT ->
                         withContext(Dispatchers.IO) {
                             if (WidgetStore.clear(App.instance)) filesDeleted++
@@ -825,6 +832,12 @@ class CoreService private constructor() {
         fun importFile(fileName: String, mode: Int) {
             FileLog.i(TAG, "Core dispatch: file import $fileName")
             instance.scope.launch { instance.handleFileImport(fileName, mode) }
+        }
+
+        /** [importFile], waiting for it (a background sync: the process may end right after). */
+        fun importFileBlocking(fileName: String, mode: Int) = onCoreThread {
+            FileLog.i(TAG, "Core dispatch: file import $fileName (sync)")
+            instance.handleFileImport(fileName, mode)
         }
 
         /** True when neither [fileName]'s content nor an earlier pick decides its type (core thread). */

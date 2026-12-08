@@ -14,6 +14,7 @@ import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.app.ImportComposition
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.sync.SyncStore
 import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import com.google.firebase.Firebase
@@ -73,7 +74,12 @@ internal fun CoreService.handleFileImport(fileName: String, mode: Int) {
     val dir = App.instance.filesDir
     val model = PreferenceHelper.getModelFiles(App.instance).filter { File(dir, it).exists() }
     val files = ImportComposition.compose(model, fileName) { name ->
-        typeOfFile(name)?.let { ImportComposition.partOf(it) }
+        // Synced sources accumulate next to the user's own imports.
+        if (name.startsWith(SyncStore.FILE_PREFIX)) {
+            ImportComposition.Part.BROKER
+        } else {
+            typeOfFile(name)?.let { ImportComposition.partOf(it) }
+        }
     }
     if (files.size >= 2) {
         FileLog.i(TAG, "Import of $fileName keeps ${files.size - 1} file(s) of the other part: combined model")

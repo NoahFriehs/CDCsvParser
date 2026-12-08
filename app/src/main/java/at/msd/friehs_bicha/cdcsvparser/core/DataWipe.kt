@@ -57,6 +57,8 @@ object DataWipe {
         HISTORY_FILES,
         /** The home-screen widget's snapshot (the widget then shows its empty state). */
         WIDGET_SNAPSHOT,
+        /** The connected sources: their state and the Kraken key (their history files go with HISTORY_FILES). */
+        SYNC_SOURCES,
     }
 
     /** The exact deletion order the executor runs, one side effect per step. */
@@ -69,6 +71,7 @@ object DataWipe {
         Step.PRICE_CACHE_MEMORY,
         Step.HISTORY_FILES,
         Step.WIDGET_SNAPSHOT,
+        Step.SYNC_SOURCES,
     )
 
     /**

@@ -1,0 +1,52 @@
+package at.msd.friehs_bicha.cdcsvparser.sync
+
+import at.msd.friehs_bicha.cdcsvparser.App
+import at.msd.friehs_bicha.cdcsvparser.app.AppType
+import at.msd.friehs_bicha.cdcsvparser.core.CoreModeMapper
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+
+/**
+ * Syncs the connected sources (the settings' "Sync now" and every worker
+ * tick): each source fetches on the calling (IO) thread, then each history
+ * file that gained rows is imported into the model on the cpp-core thread.
+ * A failing source never stops the others; its error stays on its row.
+ */
+object SyncRunner {
+    private const val TAG = "SyncRunner"
+
+    /** Syncs [only] (an id) or every source; returns the rows added. */
+    @Synchronized
+    fun syncAll(only: String? = null): Int {
+        var total = 0
+        for (source in SyncStore.sources().filter { only == null || it.id == only }) {
+            val result = runCatching { syncOne(source) }
+                .getOrElse { Outcome(0, emptyList(), it.javaClass.simpleName) }
+            SyncStore.update(source.id) {
+                it.copy(lastSyncMs = System.currentTimeMillis(), lastAdded = result.added, error = result.error)
+            }
+            for (file in result.changedFiles) {
+                val type = typeOf(source.kind)
+                PreferenceHelper.setFileType(App.instance, file, type)
+                CoreService.importFileBlocking(file, CoreModeMapper.toCoreMode(type) ?: continue)
+            }
+            total += result.added
+        }
+        if (total > 0) FileLog.i(TAG, "Sync: $total new row(s)")
+        return total
+    }
+
+    private data class Outcome(val added: Int, val changedFiles: List<String>, val error: String?)
+
+    private fun syncOne(source: SyncStore.Source): Outcome = when (source.kind) {
+        SyncStore.Kind.KRAKEN -> KrakenSync.sync(source).let { Outcome(it.added, it.changedFiles, it.error) }
+        else -> Outcome(0, emptyList(), "unsupported")
+    }
+
+    /** The import type of a source's history files. */
+    fun typeOf(kind: SyncStore.Kind): AppType = when (kind) {
+        SyncStore.Kind.KRAKEN -> AppType.Kraken
+        else -> AppType.Custom
+    }
+}

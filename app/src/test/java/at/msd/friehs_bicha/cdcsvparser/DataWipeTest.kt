@@ -25,6 +25,7 @@ class DataWipeTest {
             DataWipe.Step.PRICE_CACHE_MEMORY,
             DataWipe.Step.HISTORY_FILES,
             DataWipe.Step.WIDGET_SNAPSHOT,
+            DataWipe.Step.SYNC_SOURCES,
         )
         assertEquals(expected, DataWipe.STEPS.toSet())
         // No duplicate step: a store wiped twice is a bug, a store
