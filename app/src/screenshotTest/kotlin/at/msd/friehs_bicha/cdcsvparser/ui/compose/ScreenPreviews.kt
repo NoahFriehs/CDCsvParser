@@ -177,3 +177,46 @@ fun IncomeContentPreview() = Themed {
         onOpenRows = { _, _ -> },
     )
 }
+
+@PreviewTest
+@LightDark
+@Composable
+fun LookThroughContentPreview() = Themed {
+    val data = at.msd.friehs_bicha.cdcsvparser.app.LookThroughLines.parse(
+        listOf(
+            "LT;NORTH_AMERICA;6120;61.2",
+            "LT;EUROPE;1730;17.3",
+            "LT;CRYPTO;900;9",
+            "LT;JAPAN;480;4.8",
+            "LT;UNKNOWN;420;4.2",
+            "LT;CASH;350;3.5",
+            "LF;IE0003XJA0J9;5800;FETCHED",
+            "LF;LU1829220216;420;NONE",
+            "LTOT;10000",
+        ),
+    )
+    LookThroughContent(
+        state = LookThroughState(
+            data = data,
+            funds = mapOf(
+                "IE0003XJA0J9" to at.msd.friehs_bicha.cdcsvparser.price.FundSources.Fund(
+                    "IE0003XJA0J9",
+                    at.msd.friehs_bicha.cdcsvparser.price.FundSources.Issuer.AMUNDI,
+                    fetchedDay = 20_795,
+                ),
+                "LU1829220216" to at.msd.friehs_bicha.cdcsvparser.price.FundSources.Fund("LU1829220216", swap = true),
+            ),
+            splits = emptyMap(),
+            holdingNames = emptyMap(),
+            fundNames = mapOf(
+                "IE0003XJA0J9" to "Amundi Prime All Country World",
+                "LU1829220216" to "Amundi MSCI All Country World",
+            ),
+        ),
+        dimension = at.msd.friehs_bicha.cdcsvparser.app.LookThroughLines.Dimension.REGION,
+        refreshing = false,
+        onDimension = {},
+        onEditSplit = {},
+    )
+}
+

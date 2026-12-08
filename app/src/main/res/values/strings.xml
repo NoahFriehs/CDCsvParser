@@ -1039,4 +1039,36 @@
         <item quantity="other">%1$d payments in another currency have no exchange rate yet and count as 0.</item>
     </plurals>
     <string name="income_note_noqty">%1$s paid before any known purchase: projected at the amount paid.</string>
+    <string name="holdings_tab_look_through">Look-through</string>
+    <string name="lookthrough_dim_region">Regions</string>
+    <string name="lookthrough_dim_country">Countries</string>
+    <string name="lookthrough_dim_sector">Sectors</string>
+    <string name="lookthrough_dim_holding">Top holdings</string>
+    <string name="lookthrough_refreshing">Updating the funds\' holdings…</string>
+    <string name="lookthrough_empty">Nothing held yet to look through.</string>
+    <string name="lookthrough_more">and %1$d more</string>
+    <string name="lookthrough_funds">Funds and their data</string>
+    <string name="lookthrough_note">Funds are split by the holdings their issuers publish, or by your own split. Crypto and cash are slices of their own; a single stock counts as itself.</string>
+    <string name="lookthrough_source_manual">your split</string>
+    <string name="lookthrough_source_issuer">%1$s, %2$s</string>
+    <string name="lookthrough_source_stale">update failed, last good copy</string>
+    <string name="lookthrough_source_swap">swap-based: the issuer\'s list is not the index - set a split</string>
+    <string name="lookthrough_source_broken">issuer not reachable - set a split</string>
+    <string name="lookthrough_source_none">no published holdings found - set a split</string>
+    <string name="lookthrough_set_split">Set split</string>
+    <string name="lookthrough_split_title">Split of %1$s</string>
+    <string name="lookthrough_split_hint_country" formatted="false">Country codes with their share in %, e.g. US 60, JP 6, DE 3. The rest counts as other.</string>
+    <string name="lookthrough_split_hint_region" formatted="false">Regions with their share in %, e.g. North America 65, Europe 15, Japan 6, Asia Pacific 10.</string>
+    <string name="lookthrough_split_hint_sector" formatted="false">Sectors with their share in %, e.g. Information Technology 25, Financials 15.</string>
+    <string name="lookthrough_split_invalid" formatted="false">Use name and share pairs, each once, together at most 100 %.</string>
+    <string name="lookthrough_cash">Cash</string>
+    <string name="lookthrough_crypto">Crypto</string>
+    <string name="lookthrough_unknown">Unknown (no fund data)</string>
+    <string name="lookthrough_other">Other</string>
+    <string name="lookthrough_region_north_america">North America</string>
+    <string name="lookthrough_region_europe">Europe</string>
+    <string name="lookthrough_region_japan">Japan</string>
+    <string name="lookthrough_region_asia_pacific">Asia Pacific</string>
+    <string name="lookthrough_region_latin_america">Latin America</string>
+    <string name="lookthrough_region_middle_east_africa">Middle East and Africa</string>
 </resources>

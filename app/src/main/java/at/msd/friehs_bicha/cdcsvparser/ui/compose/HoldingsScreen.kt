@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 
 /** The Holdings tab's inner tabs, in display order. */
-enum class HoldingsSection { WALLETS, ASSETS, LIABILITIES, WATCHLIST }
+enum class HoldingsSection { WALLETS, LOOK_THROUGH, ASSETS, LIABILITIES, WATCHLIST }
 
 /**
  * The Holdings tab: the imported wallets and the user-maintained balance
@@ -33,6 +33,7 @@ enum class HoldingsSection { WALLETS, ASSETS, LIABILITIES, WATCHLIST }
 fun HoldingsScreen(selected: HoldingsSection, onSelected: (HoldingsSection) -> Unit, wallets: @Composable () -> Unit) {
     val labels = mapOf(
         HoldingsSection.WALLETS to stringResource(R.string.holdings_tab_wallets),
+        HoldingsSection.LOOK_THROUGH to stringResource(R.string.holdings_tab_look_through),
         HoldingsSection.ASSETS to stringResource(R.string.holdings_tab_assets),
         HoldingsSection.LIABILITIES to stringResource(R.string.holdings_tab_liabilities),
         HoldingsSection.WATCHLIST to stringResource(R.string.holdings_tab_watchlist),
@@ -64,6 +65,7 @@ fun HoldingsScreen(selected: HoldingsSection, onSelected: (HoldingsSection) -> U
                 .padding(16.dp),
         ) {
             when (selected) {
+                HoldingsSection.LOOK_THROUGH -> LookThroughSection()
                 HoldingsSection.ASSETS -> AssetsSection()
                 HoldingsSection.WATCHLIST -> WatchlistSection()
                 else -> LiabilitiesSection()

@@ -1031,4 +1031,36 @@
         <item quantity="other">%1$d Zahlungen in einer anderen Währung haben noch keinen Wechselkurs und zählen als 0.</item>
     </plurals>
     <string name="income_note_noqty">%1$s zahlte vor einem bekannten Kauf: mit dem gezahlten Betrag geschätzt.</string>
+    <string name="holdings_tab_look_through">Durchblick</string>
+    <string name="lookthrough_dim_region">Regionen</string>
+    <string name="lookthrough_dim_country">Länder</string>
+    <string name="lookthrough_dim_sector">Sektoren</string>
+    <string name="lookthrough_dim_holding">Größte Positionen</string>
+    <string name="lookthrough_refreshing">Die Bestände der Fonds werden aktualisiert…</string>
+    <string name="lookthrough_empty">Noch nichts im Bestand, das sich aufschlüsseln lässt.</string>
+    <string name="lookthrough_more">und %1$d weitere</string>
+    <string name="lookthrough_funds">Fonds und ihre Daten</string>
+    <string name="lookthrough_note">Fonds werden nach den Beständen aufgeteilt, die ihre Anbieter veröffentlichen, oder nach deiner eigenen Aufteilung. Krypto und Guthaben sind eigene Anteile; eine einzelne Aktie zählt als sie selbst.</string>
+    <string name="lookthrough_source_manual">deine Aufteilung</string>
+    <string name="lookthrough_source_issuer">%1$s, %2$s</string>
+    <string name="lookthrough_source_stale">Aktualisierung fehlgeschlagen, letzter guter Stand</string>
+    <string name="lookthrough_source_swap">Swap-basiert: die Liste des Anbieters ist nicht der Index - Aufteilung festlegen</string>
+    <string name="lookthrough_source_broken">Anbieter nicht erreichbar - Aufteilung festlegen</string>
+    <string name="lookthrough_source_none">keine veröffentlichten Bestände gefunden - Aufteilung festlegen</string>
+    <string name="lookthrough_set_split">Aufteilung</string>
+    <string name="lookthrough_split_title">Aufteilung von %1$s</string>
+    <string name="lookthrough_split_hint_country" formatted="false">Ländercodes mit ihrem Anteil in %, z. B. US 60, JP 6, DE 3. Der Rest zählt als Sonstiges.</string>
+    <string name="lookthrough_split_hint_region" formatted="false">Regionen mit ihrem Anteil in %, z. B. North America 65, Europe 15, Japan 6, Asia Pacific 10.</string>
+    <string name="lookthrough_split_hint_sector" formatted="false">Sektoren mit ihrem Anteil in %, z. B. Information Technology 25, Financials 15.</string>
+    <string name="lookthrough_split_invalid" formatted="false">Paare aus Name und Anteil, jedes einmal, zusammen höchstens 100 %.</string>
+    <string name="lookthrough_cash">Guthaben</string>
+    <string name="lookthrough_crypto">Krypto</string>
+    <string name="lookthrough_unknown">Unbekannt (keine Fondsdaten)</string>
+    <string name="lookthrough_other">Sonstiges</string>
+    <string name="lookthrough_region_north_america">Nordamerika</string>
+    <string name="lookthrough_region_europe">Europa</string>
+    <string name="lookthrough_region_japan">Japan</string>
+    <string name="lookthrough_region_asia_pacific">Asien-Pazifik</string>
+    <string name="lookthrough_region_latin_america">Lateinamerika</string>
+    <string name="lookthrough_region_middle_east_africa">Naher Osten und Afrika</string>
 </resources>
