@@ -171,7 +171,7 @@ object PriceApi {
          * seconds) so the intraday refinement can be anchored to the
          * export's last transaction day instead of "now".
          */
-        @GET("coins/{id}/market_chart")
+        @GET("coins/{id}/market_chart/range")
         fun marketChartRange(
             @Path("id") id: String,
             @Query("vs_currency") vsCurrency: String,

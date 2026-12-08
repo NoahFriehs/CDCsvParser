@@ -56,6 +56,24 @@ class ChainApiTest {
     }
 
     @Test
+    fun ethereumInternalTransfersAreRowsOfTheirOwn() {
+        val me = "0x00000000000000000000000000000000000000aa"
+        val internal = ChainApi.blockscoutRows(
+            """
+            {"message":"OK","result":[
+             {"hash":"0x9","timeStamp":"1709800000","from":"0x00000000000000000000000000000000000000dd","to":"$me","value":"250000000000000000","isError":"0","traceId":"0_1","blockNumber":"100"},
+             {"hash":"0x9","timeStamp":"1709800000","from":"0x00000000000000000000000000000000000000dd","to":"$me","value":"1","isError":"1","traceId":"0_2","blockNumber":"100"},
+             {"hash":"0xa","timeStamp":"1709800000","from":"0x00000000000000000000000000000000000000dd","to":"0x00000000000000000000000000000000000000ee","value":"5","isError":"0","traceId":"0","blockNumber":"100"}
+            ]}
+            """.trimIndent(),
+        )!!
+        val rows = ChainApi.renderInternal(internal, me)
+        // A failed trace moved nothing; another address's trace is not ours; the id never collides with the outer hash.
+        assertEquals(listOf("2024-03-07 08:26:40,in,ETH,0.25,0x9:internal:0_1,internal"), rows)
+        assertEquals("0x9:internal:0_1", ChainApi.idOf(rows.single()))
+    }
+
+    @Test
     fun ethereumNativeTokensGasAndFailedCalls() {
         val me = "0x00000000000000000000000000000000000000aa"
         val native = ChainApi.blockscoutRows(

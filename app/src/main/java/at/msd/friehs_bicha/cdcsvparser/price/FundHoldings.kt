@@ -40,6 +40,7 @@ object FundHoldings {
     private val json = Json { ignoreUnknownKeys = true }
     private val serializer = MapSerializer(String.serializer(), Fund.serializer())
     private val lock = Any()
+    private val refreshLock = Any()
 
     private fun file() = File(App.instance.filesDir, CACHE_FILE_NAME)
 
@@ -71,7 +72,8 @@ object FundHoldings {
      * Refreshes the due funds among [isins] (IE/LU ISINs; others are stocks).
      * Returns true when a composition changed.
      */
-    fun refresh(isins: Collection<String>, today: Long = PriceHistoryProvider.todayUtcDay()): Boolean {
+    fun refresh(isins: Collection<String>, today: Long = PriceHistoryProvider.todayUtcDay()): Boolean = synchronized(refreshLock) {
+        // The worker and the tab may refresh at once: the second waits and finds today's tries done.
         val funds = isins.filter { it.startsWith("IE") || it.startsWith("LU") }.distinct()
         if (funds.isEmpty()) return false
         val all = cached().toMutableMap()
@@ -97,14 +99,19 @@ object FundHoldings {
     /** The fund's composition from its issuer ([known] first, then each in turn); null = none. */
     private fun fetch(isin: String, known: Issuer?, today: Long): Fund? {
         val order = listOfNotNull(known) + Issuer.entries.filter { it != known }
+        var error: Throwable? = null
         for (issuer in order) {
-            val fund = when (issuer) {
-                Issuer.VANGUARD -> vanguard(isin, today)
-                Issuer.AMUNDI -> amundi(isin, today)
-                Issuer.XTRACKERS -> xtrackers(isin, today)
-            }
+            // One issuer's dropped call must not keep the others from being asked.
+            val fund = runCatching {
+                when (issuer) {
+                    Issuer.VANGUARD -> vanguard(isin, today)
+                    Issuer.AMUNDI -> amundi(isin, today)
+                    Issuer.XTRACKERS -> xtrackers(isin, today)
+                }
+            }.onFailure { error = it }.getOrNull()
             if (fund != null) return fund
         }
+        error?.let { throw it }
         return null
     }
 

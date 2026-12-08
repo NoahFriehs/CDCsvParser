@@ -283,7 +283,8 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     walletNames.post(walletNames_)
     val assetMaps_ = ArrayList<AssetEntry>()
     wallets_.forEach {
-        assetMaps_.add(AssetEntry(it.walletId, getAssetMap(it.walletId)))
+        // The core keeps no balance for an outside wallet: its figures would read as 0 €.
+        assetMaps_.add(AssetEntry(it.walletId, if (it.isOutsideWallet) WalletAssets() else getAssetMap(it.walletId)))
     }
     cardWallets_.forEach {
         assetMaps_.add(AssetEntry(it.walletId, getCardAssetMap(it.walletId)))

@@ -19,6 +19,7 @@ import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionData
 import at.msd.friehs_bicha.cdcsvparser.util.FirebaseUtil
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.Toasts
 import at.msd.friehs_bicha.cdcsvparser.wallet.CDCWallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.WalletData
@@ -170,7 +171,7 @@ internal suspend fun CoreService.loadFromMap(userMap: HashMap<String, Any>) {
                     App.instance.getString(R.string.cloud_cannot_decrypt)
                 }
                 FileLog.e(TAG, "loadFromMap: cloud document unreadable: ${resolved.reason}")
-                Toast.makeText(App.instance, text, Toast.LENGTH_LONG).show()
+                Toasts.show(App.instance, text, Toast.LENGTH_LONG)
                 errorCounter.post((errorCounter.value ?: 0) + 1)
                 return
             }

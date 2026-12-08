@@ -147,7 +147,6 @@ object ImportDispatch {
         return importFile to (duplicate != null)
     }
 
-    /** True when the picked file's type must be asked (content and earlier picks undecided). Blocking: off the main thread. */
     /**
      * Drops a pick the user backed out of before it was imported: an
      * undecided file left in the history could never be opened from there.
@@ -159,6 +158,7 @@ object ImportDispatch {
         refreshHistory(context)
     }
 
+    /** True when the picked file's type must be asked (content and earlier picks undecided). Blocking: off the main thread. */
     fun typeUndecided(file: File): Boolean = CoreService.fileTypeUndecided(file.name)
 
     /** Imports a stored pick, with [type] when the user had to choose it. */

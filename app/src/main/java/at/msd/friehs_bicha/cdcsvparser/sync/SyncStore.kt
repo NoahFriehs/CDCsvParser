@@ -95,8 +95,13 @@ object SyncStore {
     fun remove(id: String) = synchronized(lock) {
         val source = sources().firstOrNull { it.id == id } ?: return
         save(sources().filter { it.id != id })
-        source.files.forEach { File(dir(), it).delete() }
+        deleteFiles(source)
         if (source.kind == Kind.KRAKEN) File(dir(), SECRET_FILE).delete()
+    }
+
+    /** Deletes [source]'s history files. */
+    fun deleteFiles(source: Source) = synchronized(lock) {
+        source.files.forEach { File(dir(), it).delete() }
     }
 
     fun saveKrakenKey(key: KrakenKey) {

@@ -24,6 +24,11 @@ object SyncRunner {
         for (source in SyncStore.sources().filter { only == null || it.id == only }) {
             val result = runCatching { syncOne(source) }
                 .getOrElse { Outcome(0, emptyList(), if (it is IOException) "network" else it.javaClass.simpleName) }
+            if (SyncStore.sources().none { it.id == source.id }) {
+                // Removed while it synced (the worker's pass): what it wrote must not come back.
+                SyncStore.deleteFiles(source)
+                continue
+            }
             SyncStore.update(source.id) {
                 it.copy(lastSyncMs = System.currentTimeMillis(), lastAdded = result.added, error = result.error)
             }

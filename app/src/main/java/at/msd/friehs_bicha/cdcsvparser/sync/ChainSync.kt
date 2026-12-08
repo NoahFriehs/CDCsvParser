@@ -153,21 +153,39 @@ object ChainSync {
     private fun ethereum(source: SyncStore.Source): Result {
         val own = source.address.trim().lowercase()
         require(Regex("^0x[0-9a-f]{40}$").matches(own)) { "not an Ethereum address" }
-        val start = if (source.cursor > 0) source.cursor else 0
         val rows = ArrayList<String>()
-        var newestBlock = source.cursor
-        for (action in listOf("txlist", "tokentx")) {
+        // Per list: the newest block read and whether the page cap stopped it.
+        val reached = HashMap<String, Pair<Long, Boolean>>()
+        for (action in listOf("txlist", "tokentx", "txlistinternal")) {
+            // The internal transfers keep their own cursor: a source synced before they were read starts them at block 0.
+            val start = if (action == "txlistinternal") source.cursor2 else source.cursor
+            var newest = start
             var page = 1
-            while (page <= 10) {
+            var capped = false
+            while (true) {
+                if (page > 10) {
+                    capped = true
+                    break
+                }
                 pace(PACE_MS)
                 val items = ChainApi.blockscoutRows(get(ChainApi.blockscoutUrl(action, own, start, page)))
                     ?: throw ExplorerException("Blockscout reply unreadable")
-                rows += if (action == "txlist") ChainApi.renderEth(items, own) else ChainApi.renderTokens(items, own)
-                items.mapNotNull { it["blockNumber"]?.toString()?.trim('"')?.toLongOrNull() }.maxOrNull()?.let { newestBlock = maxOf(newestBlock, it) }
+                rows += when (action) {
+                    "txlist" -> ChainApi.renderEth(items, own)
+                    "tokentx" -> ChainApi.renderTokens(items, own)
+                    else -> ChainApi.renderInternal(items, own)
+                }
+                items.mapNotNull { it["blockNumber"]?.toString()?.trim('"')?.toLongOrNull() }.maxOrNull()?.let { newest = maxOf(newest, it) }
                 if (items.size < 1000) break
                 page++
             }
+            reached[action] = newest to capped
         }
+        val (internal, _) = reached.getValue("txlistinternal")
+        if (internal > source.cursor2) SyncStore.update(source.id) { it.copy(cursor2 = maxOf(it.cursor2, internal)) }
+        // A capped list resumes at its last block (inclusive, the file skips the overlap); the other list waits for it.
+        val main = listOf("txlist", "tokentx").map(reached::getValue)
+        val newestBlock = main.filter { it.second }.minOfOrNull { it.first } ?: main.maxOf { it.first }
         return write(source, rows, null, newestBlock)
     }
 

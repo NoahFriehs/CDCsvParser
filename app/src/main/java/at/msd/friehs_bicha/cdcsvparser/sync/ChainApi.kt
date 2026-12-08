@@ -173,6 +173,30 @@ object ChainApi {
         row(time, if (wei.signum() > 0) "in" else "out", "ETH", BigDecimal(wei.abs(), 18), hash, if (failed) "failed call, gas" else "ethereum")
     }
 
+    /**
+     * ETH a contract moved to / from [own] inside a transaction (a WETH
+     * unwrap, a bridge or exchange payout): the plain list does not show
+     * it. No gas - the outer transaction paid it. The id carries the trace,
+     * since the hash is the outer transaction's.
+     */
+    fun renderInternal(rows: List<JsonObject>, own: String): List<String> = rows.mapNotNull { r ->
+        if (r.str("isError") == "1") return@mapNotNull null
+        val from = r.str("from")?.lowercase()
+        val to = r.str("to")?.lowercase()
+        val time = r.str("timeStamp")?.toLongOrNull() ?: return@mapNotNull null
+        val value = r.str("value")?.toBigIntegerOrNull() ?: return@mapNotNull null
+        val direction = when {
+            from == own && to == own -> return@mapNotNull null
+            from == own -> "out"
+            to == own -> "in"
+            else -> return@mapNotNull null
+        }
+        if (value.signum() == 0) return@mapNotNull null
+        val trace = r.str("traceId")?.ifEmpty { null } ?: r.str("index")?.ifEmpty { null } ?: "0"
+        val id = (r.str("hash") ?: return@mapNotNull null) + ":internal:" + trace
+        row(time, direction, "ETH", BigDecimal(value, 18), id, "internal")
+    }
+
     /** ERC-20 transfers to / from [own] (the gas is on the native row of the same hash). */
     fun renderTokens(rows: List<JsonObject>, own: String): List<String> = rows.mapNotNull { r ->
         val from = r.str("from")?.lowercase()

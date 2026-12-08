@@ -1,7 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
 import at.msd.friehs_bicha.cdcsvparser.App
-import android.widget.Toast
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.AppSettings
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
@@ -9,6 +8,7 @@ import at.msd.friehs_bicha.cdcsvparser.transactions.CCDBTransaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.DBTransaction
 import at.msd.friehs_bicha.cdcsvparser.util.FirebaseUtil
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.Toasts
 import at.msd.friehs_bicha.cdcsvparser.wallet.CCDBWallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.DBWallet
 import at.msd.friehs_bicha.cdcsvparser.util.buildCollectionsMap
@@ -34,7 +34,7 @@ internal suspend fun CoreService.Companion.saveToFireBase() {
     val uid = FirebaseAuth.getInstance().currentUser?.uid
     if (uid == null) {
         FileLog.e(TAG, "saveToFireBase: user is null")
-        Toast.makeText(App.instance, R.string.error_saving_data, Toast.LENGTH_SHORT).show()
+        Toasts.show(App.instance, R.string.error_saving_data)
         return
     }
     val appSettings = AppSettings(
@@ -74,6 +74,6 @@ internal suspend fun CoreService.Companion.saveToFireBase() {
         )
     } catch (e: Exception) {
         FileLog.e(TAG, "saveToFireBase: failed to build the encrypted document: ${e.message}")
-        Toast.makeText(App.instance, R.string.error_saving_data, Toast.LENGTH_SHORT).show()
+        Toasts.show(App.instance, R.string.error_saving_data)
     }
 }

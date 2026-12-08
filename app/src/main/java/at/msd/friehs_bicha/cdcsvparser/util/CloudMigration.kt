@@ -269,9 +269,7 @@ object CloudMigration {
             // password while in password mode) - a state the user can
             // fix and that the next run retries.
             FileLog.e(TAG, "Re-encrypt: no local key for the key model in force (${e.message})")
-            Toast.makeText(
-                context, context.getString(R.string.cloud_reencrypt_failed), Toast.LENGTH_LONG
-            ).show()
+            Toasts.show(context, context.getString(R.string.cloud_reencrypt_failed), Toast.LENGTH_LONG)
             onFailure()
             return Outcome.FAILED
         }
@@ -298,11 +296,7 @@ object CloudMigration {
     /** The one toast for the switch run's readable failure states. */
     private fun toastReEncryptFailure(detail: String) {
         FileLog.e(TAG, "Re-encrypt: document left unchanged ($detail)")
-        Toast.makeText(
-            App.instance,
-            App.instance.getString(R.string.cloud_reencrypt_failed),
-            Toast.LENGTH_LONG,
-        ).show()
+        Toasts.show(App.instance, App.instance.getString(R.string.cloud_reencrypt_failed), Toast.LENGTH_LONG)
     }
 
     /**
