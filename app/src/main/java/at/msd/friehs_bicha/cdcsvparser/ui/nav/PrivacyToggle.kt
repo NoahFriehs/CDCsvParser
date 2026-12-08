@@ -12,6 +12,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceStore
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
+import at.msd.friehs_bicha.cdcsvparser.widget.WidgetStore
 
 /** The top-bar eye: hides or shows every amount; the choice persists. */
 @Composable
@@ -34,5 +35,7 @@ fun setPrivacy(context: Context, on: Boolean) {
     PreferenceStore.saveInBackground {
         PreferenceHelper.setPrivacyMode(context, on)
         CoreService.repostForDisplay()
+        // The widget reads the setting when it draws.
+        WidgetStore.redraw(context)
     }
 }

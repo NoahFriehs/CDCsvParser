@@ -24,6 +24,9 @@ object DisplayRates {
         if (DisplayCurrency.state.value != before) CoreService.repostForDisplay()
     }
 
+    /** The saved display currency at its cached rate (no network): a background pass formats with it. */
+    fun applySaved(context: Context) = applyCached(PreferenceHelper.getDisplayCurrency(context))
+
     /** Switches the display to [code] (saved) and fetches its rate if needed. */
     fun select(context: Context, code: String) {
         PreferenceHelper.setDisplayCurrency(context, code)

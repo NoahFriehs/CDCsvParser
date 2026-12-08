@@ -6,4 +6,5 @@
 <full-backup-content>
     <exclude domain="file" path="CDCsvParser.log" />
     <exclude domain="file" path="log/" />
+    <exclude domain="file" path="widget.json" />
 </full-backup-content>

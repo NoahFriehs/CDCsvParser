@@ -375,4 +375,32 @@ class SummaryDeltaTest {
         assertEquals(-250.0, d!!.deltaEur!!, 1e-9)
         assertEquals(-50.0, d.deltaPercent!!, 1e-9)
     }
+
+    @Test
+    fun dailyValuesSparklineUsesTheDeltaPriceRule() {
+        // 11-20: 100 + 0.5 * 900 = 550; 11-21: 100 + 0.6 * 1000 = 700;
+        // 11-22 (live pin): 100 + 0.6 * 1100 = 760 - the hero's two points.
+        val spark = SummaryDelta.dailyValues(wallet, btcHistory, mapOf("BTC" to 1100.0), today, 30)
+        assertEquals(listOf(550.0, 700.0, 760.0), spark)
+    }
+
+    @Test
+    fun dailyValuesKeepsOnlyTheLastDays() {
+        val spark = SummaryDelta.dailyValues(wallet, btcHistory, mapOf("BTC" to 1100.0), today, 2)
+        assertEquals(listOf(700.0, 760.0), spark)
+    }
+
+    @Test
+    fun dailyValuesLeavesOutASymbolWithoutHistory() {
+        // ETH has a live price but no daily closes: counting it only on the
+        // pin day would draw a cliff, so it stays out of every point.
+        val withEth = wallet + "ETH;2026-11-20;1.0;0.0"
+        val spark = SummaryDelta.dailyValues(withEth, btcHistory, mapOf("BTC" to 1100.0, "ETH" to 3000.0), today, 30)
+        assertEquals(listOf(550.0, 700.0, 760.0), spark)
+    }
+
+    @Test
+    fun dailyValuesWithoutSeriesIsEmpty() {
+        assertTrue(SummaryDelta.dailyValues(emptyList(), btcHistory, emptyMap(), today, 30).isEmpty())
+    }
 }

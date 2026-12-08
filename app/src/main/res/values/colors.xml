@@ -38,4 +38,7 @@
 
     <!-- Fixed (theme-independent) brand color for the splash screen -->
     <color name="splash_background">#5B21B6</color>
+    <!-- The widget card (primaryContainer / onPrimaryContainer of the theme). -->
+    <color name="widget_card">#E9E2FB</color>
+    <color name="widget_on_card">#27116B</color>
 </resources>

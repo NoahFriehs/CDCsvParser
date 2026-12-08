@@ -30,4 +30,6 @@
     <color name="white">#FF000000</color>
     <color name="trend_positive">#7DD48A</color>
     <color name="trend_negative">#F2B8B5</color>
+    <color name="widget_card">#433085</color>
+    <color name="widget_on_card">#E9E0FF</color>
 </resources>

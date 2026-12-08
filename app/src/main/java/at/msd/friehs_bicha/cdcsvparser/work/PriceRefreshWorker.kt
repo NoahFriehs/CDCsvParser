@@ -13,6 +13,7 @@ import at.msd.friehs_bicha.cdcsvparser.alerting.Notifier
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.QuoteStores
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.widget.WidgetStore
 import java.util.concurrent.TimeUnit
 
 /**
@@ -53,6 +54,9 @@ class PriceRefreshWorker(context: Context, params: WorkerParameters) :
         FileLog.d(TAG, "Background price refresh done, ok=$ok")
         if (shouldRunAlertCheck(ok)) {
             runAlertPass()
+            // Fresh prices: the home-screen widget repeats the new figures.
+            runCatching { WidgetStore.fromCore(applicationContext) }
+                .onFailure { FileLog.e(TAG, "Widget snapshot failed: $it") }
         }
         // Periodic + always success: the next tick retries, and the
         // 429 fast-fail gates inside the provider make a throttled retry

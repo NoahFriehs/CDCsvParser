@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
+import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 
 /**
  * The "delete all data" action (the in-app data-deletion entry point):
@@ -53,6 +54,8 @@ object DataWipe {
         PRICE_CACHE_MEMORY,
         /** The imported CSV history files (the upload history list). */
         HISTORY_FILES,
+        /** The home-screen widget's snapshot (the widget then shows its empty state). */
+        WIDGET_SNAPSHOT,
     }
 
     /** The exact deletion order the executor runs, one side effect per step. */
@@ -64,6 +67,7 @@ object DataWipe {
         Step.PRICE_CACHE_FILES,
         Step.PRICE_CACHE_MEMORY,
         Step.HISTORY_FILES,
+        Step.WIDGET_SNAPSHOT,
     )
 
     /**
@@ -73,7 +77,7 @@ object DataWipe {
      * (so adding a cache file can never drift between the two).
      */
     val PRICE_CACHE_FILE_NAMES: List<String> = listOf(
-        "history_prices.json",
+        PriceHistoryProvider.CACHE_FILE_NAME,
         "symbol_id_cache.json",
         "history_prices_intraday.json",
         "stock_prices.json",

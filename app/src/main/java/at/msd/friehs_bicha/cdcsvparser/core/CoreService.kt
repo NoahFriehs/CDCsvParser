@@ -14,6 +14,7 @@ import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
+import at.msd.friehs_bicha.cdcsvparser.widget.WidgetStore
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import java.io.File
@@ -402,6 +403,11 @@ class CoreService private constructor() {
             sheetSnapshot()?.toList() ?: emptyList()
         }
 
+        /** The per-wallet daily series of the live core (empty without one); joins the cpp-core thread. */
+        fun walletSeries(): List<String> = onCoreThread {
+            if (isRunning) getDailyWalletSeries()?.toList() ?: emptyList() else emptyList()
+        }
+
         /** The securities still held (a position sold to 0 needs no quote); joins the cpp-core thread. */
         fun openSecurities(): List<String> =
             runCatching { query("OPEN") }.getOrDefault(emptyList()).filter(Securities::isIsin)
@@ -612,6 +618,11 @@ class CoreService private constructor() {
                     DataWipe.Step.DATASTORE -> PreferenceHelper.clearAllStored(App.instance)
 
                     DataWipe.Step.PRICE_CACHE_MEMORY -> QuoteStores.clearAll()
+
+                    DataWipe.Step.WIDGET_SNAPSHOT ->
+                        withContext(Dispatchers.IO) {
+                            if (WidgetStore.clear(App.instance)) filesDeleted++
+                        }
                 }
             }
             FileLog.i(

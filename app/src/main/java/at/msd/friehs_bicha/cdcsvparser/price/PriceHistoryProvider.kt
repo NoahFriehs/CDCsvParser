@@ -60,7 +60,7 @@ class PriceHistoryProvider(
     }
 
     private val cacheFile: File by lazy {
-        File(cacheDir(), "history_prices.json")
+        File(cacheDir(), CACHE_FILE_NAME)
     }
 
     /** In-memory copy of the cache file, loaded on demand. */
@@ -69,6 +69,9 @@ class PriceHistoryProvider(
 
     companion object {
         private const val TAG = "PriceHistory"
+
+        /** The daily-close cache in the app's files dir. */
+        const val CACHE_FILE_NAME = "history_prices.json"
         private const val DAY_MS = 86_400_000L
         /**
          * A cached series is reused while it was fetched today or yesterday:

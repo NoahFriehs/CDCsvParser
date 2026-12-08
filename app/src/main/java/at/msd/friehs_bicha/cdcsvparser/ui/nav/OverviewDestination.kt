@@ -342,10 +342,11 @@ fun OverviewDestination(
     // New stock quotes move the core's net worth: re-read the snapshot lines.
     val stockVersion by StockPriceStore.version.collectAsState()
     LaunchedEffect(stockVersion) { hero.refreshSheetLines() }
-    LaunchedEffect(hero.chartSeries, history, hero.basis, hero.sheetLines) {
+    val historyLoading = PriceHistoryPass.running.value
+    // The pass's end re-runs it too: the widget takes the hero's settled state.
+    LaunchedEffect(hero.chartSeries, history, hero.basis, hero.sheetLines, historyLoading) {
         hero.rebuildSummary(history)
     }
-    val historyLoading = PriceHistoryPass.running.value
     LaunchedEffect(viewModel.walletSeries, history, historyLoading) { viewModel.priceTransfers(history, historyLoading) }
     val newestHistoryFile by ImportDispatch.newestHistoryFile.collectAsState()
     val fxUnconverted by CoreFx.unconverted.collectAsState()

@@ -1,7 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
-import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import android.content.Context
+import at.msd.friehs_bicha.cdcsvparser.App
+import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -18,9 +19,13 @@ import at.msd.friehs_bicha.cdcsvparser.core.SheetSource
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.widget.WidgetSnapshot
+import at.msd.friehs_bicha.cdcsvparser.widget.WidgetStore
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
@@ -35,6 +40,12 @@ class HeroViewModel(
     private val sheet: SheetSource = CoreSheet,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val signedIn: () -> Boolean = { FirebaseAuth.getInstance().currentUser != null },
+    /** True while the history pass still publishes (the hero is not final yet). */
+    private val historyRunning: () -> Boolean = { PriceHistoryPass.running.value },
+    /** Receives the hero's figures + the sparkline for the home-screen widget. */
+    private val widgetSink: (SummaryDelta, List<Double>) -> Unit = { summary, spark ->
+        WidgetStore.writeFromHero(App.instance, summary, spark)
+    },
 ) : ViewModel() {
 
     var chartSeries by mutableStateOf<ChartSeries?>(null)
@@ -49,6 +60,8 @@ class HeroViewModel(
         private set
 
     val seriesCursor = CoreFeed.Cursor()
+
+    private var widgetJob: Job? = null
 
     init {
         refreshSheetLines()
@@ -103,13 +116,43 @@ class HeroViewModel(
             summary = null
             return
         }
-        summary = SummaryDelta.deltaChipSnapshot(
+        val points = history.mapValues { it.value.points }
+        val livePrices = HeldPrices.fromCache(currencies)
+        val today = LocalDate.now()
+        val built = SummaryDelta.deltaChipSnapshot(
             walletSeries = series.wallet,
-            history = history.mapValues { it.value.points },
-            livePrices = HeldPrices.fromCache(currencies),
-            today = LocalDate.now(),
+            history = points,
+            livePrices = livePrices,
+            today = today,
             basis = basis,
             sheetLines = sheetLines,
         )
+        summary = built
+        if (built != null) publishToWidget(built, series.wallet, points, livePrices, today)
+    }
+
+    /**
+     * Hands the shown figures to the widget once the history pass settles:
+     * every published symbol rebuilds the hero, the widget needs only the
+     * final state (a half-priced chip would replace a good one).
+     */
+    private fun publishToWidget(
+        built: SummaryDelta,
+        wallet: List<String>,
+        points: Map<String, List<Pair<Long, Double>>>,
+        livePrices: Map<String, Double>,
+        today: LocalDate,
+    ) {
+        widgetJob?.cancel()
+        widgetJob = viewModelScope.launch(io) {
+            delay(WIDGET_SETTLE_MS)
+            if (historyRunning()) return@launch
+            val spark = SummaryDelta.dailyValues(wallet, points, livePrices, today, WidgetSnapshot.SPARK_DAYS)
+            widgetSink(built, spark)
+        }
+    }
+
+    private companion object {
+        const val WIDGET_SETTLE_MS = 2_000L
     }
 }

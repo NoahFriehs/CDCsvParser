@@ -304,6 +304,11 @@
     <!-- Main summary: headline + delta chip on the point-in-time tracked series -->
     <string name="summary_delta_basis_day">vs yesterday</string>
     <string name="summary_delta_basis_30d">vs 30 days ago</string>
+    <string name="widget_label">Net worth</string>
+    <string name="widget_description">Your net worth, the day\'s change and the last 30 days</string>
+    <string name="widget_empty">Open the app to show your net worth here.</string>
+    <string name="widget_updated">Updated %1$s</string>
+    <string name="widget_preview_amount" translatable="false">•••• €</string>
     <string name="summary_delta_basis_30d_title">30-day change on the summary instead of 24 hours</string>
     <string name="summary_hint_networth">Add liabilities for net worth</string>
     <string name="summary_delta_up_a11y">up %1$s percent, %2$s %3$s</string>
@@ -705,7 +710,7 @@
     <string name="privacy_hide">Hide amounts</string>
     <string name="privacy_show">Show amounts</string>
     <string name="privacy_mode_title">Privacy mode (hide amounts)</string>
-    <string name="secure_screens_title">Screen protection (no screenshots of screens with amounts, blank in recent apps)</string>
+    <string name="secure_screens_title">Screen protection (no screenshots of screens with amounts, blank in recent apps; the home-screen widget is not covered)</string>
     <string name="value_unknown" translatable="false">–</string>
     <string name="invested_label">Invested</string>
     <string name="wallets_cash_negative_note">Not counted in net worth: the export shows this money leaving, but not where it came from.</string>

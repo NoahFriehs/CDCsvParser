@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.sp
  * violet-tinted neutrals). Static palette - no dynamic color, matching
  * the decision for the XML theme.
  */
-private val LightColors = lightColorScheme(
+internal val LightColors = lightColorScheme(
     primary = Color(0xFF5B21B6),
     onPrimary = Color(0xFFFFFFFF),
     primaryContainer = Color(0xFFE9E2FB),
@@ -42,7 +42,7 @@ private val LightColors = lightColorScheme(
     onError = Color(0xFFFFFFFF),
 )
 
-private val DarkColors = darkColorScheme(
+internal val DarkColors = darkColorScheme(
     primary = Color(0xFFCBBDFB),
     onPrimary = Color(0xFF34126B),
     primaryContainer = Color(0xFF433085),

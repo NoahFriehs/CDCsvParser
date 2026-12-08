@@ -144,6 +144,41 @@ data class SummaryDelta(
         }
 
         /**
+         * The tracked value of each of the last [days] days up to the pin
+         * day (oldest first; fewer when the series starts later): the
+         * widget's sparkline. Same inputs and price rule as
+         * [deltaChipSnapshot]. Only symbols with a daily history and a
+         * pin-day price count, on EVERY day - a symbol priced today but
+         * not before would otherwise add a cliff on the last point.
+         * Empty = no wallet series.
+         */
+        fun dailyValues(
+            walletSeries: List<String>,
+            history: Map<String, List<Pair<Long, Double>>>,
+            livePrices: Map<String, Double>,
+            today: LocalDate,
+            days: Int,
+        ): List<Double> {
+            val walletDays = parseWalletSeries(walletSeries)
+            val series = history.mapValues { PriceSeries(it.value) }
+            val dates = walletDays.values.flatten().map { it.date }
+            val firstDate = dates.minOrNull() ?: return emptyList()
+            val pinDay = if (today >= firstDate) today else dates.max()
+            val start = maxOf(firstDate, pinDay.minusDays(days - 1L))
+            val priced = walletDays.keys.filter { cur ->
+                cur == "EUR" || (series[cur] != null && priceAt(cur, pinDay, true, series, livePrices) != null)
+            }.toSet()
+            val out = ArrayList<Double>()
+            var day = start
+            while (day <= pinDay) {
+                val balances = balancesAtEnd(walletDays, day).filterKeys { it in priced }
+                out.add(valueAt(balances, day, day == pinDay, series, livePrices))
+                day = day.plusDays(1)
+            }
+            return out
+        }
+
+        /**
          * The headline decision (pure): an EMPTY sheet (no liabilities, no
          * non-financial assets) cannot claim a net worth - it degrades to
          * the tracked-assets figure (the hint row is the caller's);

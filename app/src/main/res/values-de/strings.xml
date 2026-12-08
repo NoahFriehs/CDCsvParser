@@ -298,6 +298,10 @@
     <!-- Übersicht: Headline + Delta-Chip auf der Zeitpunkt-Reihe der erfassten Assets -->
     <string name="summary_delta_basis_day">seit gestern</string>
     <string name="summary_delta_basis_30d">seit 30 Tagen</string>
+    <string name="widget_label">Nettovermögen</string>
+    <string name="widget_description">Dein Nettovermögen, die Änderung seit gestern und die letzten 30 Tage</string>
+    <string name="widget_empty">Öffne die App, um hier dein Nettovermögen zu sehen.</string>
+    <string name="widget_updated">Stand %1$s</string>
     <string name="summary_delta_basis_30d_title">30-Tage-Veränderung an der Übersicht statt 24 Stunden</string>
     <string name="summary_hint_networth">Schulden erfassen für das Nettovermögen</string>
     <string name="summary_delta_up_a11y">gestiegen um %1$s Prozent, %2$s %3$s</string>
@@ -699,7 +703,7 @@
     <string name="privacy_hide">Beträge ausblenden</string>
     <string name="privacy_show">Beträge anzeigen</string>
     <string name="privacy_mode_title">Privatsphäre-Modus (Beträge ausblenden)</string>
-    <string name="secure_screens_title">Bildschirmschutz (keine Screenshots von Seiten mit Beträgen, leer in den letzten Apps)</string>
+    <string name="secure_screens_title">Bildschirmschutz (keine Screenshots von Seiten mit Beträgen, leer in den letzten Apps; gilt nicht für das Startbildschirm-Widget)</string>
     <string name="invested_label">Investiert</string>
     <string name="wallets_cash_negative_note">Zählt nicht zum Vermögen: Der Export zeigt das Geld abfließen, aber nicht, woher es kam.</string>
     <string name="liabilities_total">Schulden gesamt</string>
