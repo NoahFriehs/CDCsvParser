@@ -110,6 +110,15 @@ object ChainApi {
         }
     }.getOrNull()
 
+    /**
+     * A Bitcoin address as the explorer lists it: bech32 in lower case (QR
+     * codes carry it upper case; mixed case is not an address), others as given.
+     */
+    fun btcKey(address: String): String {
+        val a = address.trim()
+        return if (a.startsWith("bc1", ignoreCase = true) && (a == a.uppercase() || a == a.lowercase())) a.lowercase() else a
+    }
+
     /** Bitcoin Cash addresses as Blockchair lists them: cashaddr without the prefix. */
     fun bchKey(address: String): String {
         val a = address.trim().removePrefix("bitcoincash:")

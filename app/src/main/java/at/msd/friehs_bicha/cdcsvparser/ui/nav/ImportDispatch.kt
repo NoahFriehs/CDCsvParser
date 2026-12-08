@@ -69,6 +69,26 @@ object ImportDispatch {
     /** The fast start reloads the saved model without a dispatch: the overview waits for it like an import. */
     fun restoreStarted() = publish(dedupNote = false)
 
+    /**
+     * Rebuilds the model from its remaining files after [removed] were
+     * deleted (a deleted file's rows stay in the saved model otherwise).
+     * [model] = the model's files before the deletion. Blocking: call on IO.
+     */
+    fun rebuildWithout(context: Context, model: List<String>, removed: Collection<String>) {
+        if (model.none { it in removed }) return
+        val existing = historyFiles(context).mapTo(HashSet()) { it.name }
+        val remaining = model.filter { it !in removed && it in existing }
+        FileLog.i(TAG, "Model rebuild without ${removed.size} removed file(s): ${remaining.size} left")
+        when (remaining.size) {
+            0 -> {
+                CoreService.clearImported()
+                saveToCloudIfSignedIn()
+            }
+            1 -> importHistoryFile(context, remaining.single())
+            else -> importCombined(context, remaining)
+        }
+    }
+
     /** Imports a history file; false = it is gone. */
     fun importHistoryFile(context: Context, fileName: String, cloudSync: Boolean = true): Boolean {
         val file = historyFiles(context).find { it.name == fileName } ?: return false

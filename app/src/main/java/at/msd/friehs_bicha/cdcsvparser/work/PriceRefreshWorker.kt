@@ -52,9 +52,6 @@ class PriceRefreshWorker(context: Context, params: WorkerParameters) :
         // Every quote store (crypto, stocks): a warm process refreshes what
         // it already priced, a cold one (the app was closed) what the
         // persisted core holds; each store keeps its own TTL + cooldown.
-        // Connected sources first: new rows join the price pass below.
-        runCatching { SyncRunner.syncAll() }
-            .onFailure { FileLog.e(TAG, "Source sync failed: $it") }
         val ok = QuoteStores.refreshAll()
         FileLog.d(TAG, "Background price refresh done, ok=$ok")
         if (shouldRunAlertCheck(ok)) {
@@ -66,6 +63,11 @@ class PriceRefreshWorker(context: Context, params: WorkerParameters) :
         // The fund compositions of the held ETFs: each is due once a month.
         runCatching { FundHoldings.refresh(CoreService.openSecurities()) }
             .onFailure { FileLog.e(TAG, "Fund holdings refresh failed: $it") }
+        // Connected sources last: their paced calls can take minutes, and
+        // the prices, alerts and widget above must not wait for them. A
+        // coin new from the sync is priced on the next pass.
+        runCatching { SyncRunner.syncAll() }
+            .onFailure { FileLog.e(TAG, "Source sync failed: $it") }
         // Periodic + always success: the next tick retries, and the
         // 429 fast-fail gates inside the provider make a throttled retry
         // a cheap no-op instead of a network storm (an alert-pass

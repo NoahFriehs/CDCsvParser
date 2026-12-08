@@ -47,10 +47,14 @@ object KrakenApi {
         return Base64.getEncoder().encodeToString(mac.doFinal(sha))
     }
 
-    /** The form body of one page; [start] = exclusive lower bound (epoch seconds), [ofs] = the page offset. */
-    fun body(nonce: String, start: Long?, ofs: Int, withLedgers: Boolean): String = buildList {
+    /**
+     * The form body of one page; [start] = exclusive lower bound, [end] =
+     * inclusive upper bound (epoch seconds), [ofs] = the page offset.
+     */
+    fun body(nonce: String, start: Long?, ofs: Int, withLedgers: Boolean, end: Long? = null): String = buildList {
         add("nonce=$nonce")
         if (start != null) add("start=$start")
+        if (end != null) add("end=$end")
         add("ofs=$ofs")
         if (withLedgers) add("ledgers=true")
     }.joinToString("&")

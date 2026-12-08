@@ -37,7 +37,7 @@ object KrakenSync {
         var added = 0
         val changed = mutableListOf<String>()
 
-        val trades = fetchAll(KrakenApi.TRADES_PATH, source.cursor, key, withLedgers = true, KrakenApi::parseTrades)
+        val trades = fetchAll(KrakenApi.TRADES_PATH, source.cursor, source.backfill?.end, key, withLedgers = true, KrakenApi::parseTrades)
         if (trades.rows.isNotEmpty()) {
             val n = SyncStore.appendRows(tradesFile, KrakenApi.TRADES_HEADER, trades.rows.sortedBy { it.first }.map { it.second })
             if (n > 0) changed += tradesFile
@@ -45,28 +45,53 @@ object KrakenSync {
         }
         if (trades.error != null) return Result(added, changed, trades.error)
 
-        val ledger = fetchAll(KrakenApi.LEDGERS_PATH, source.cursor2, key, withLedgers = false, KrakenApi::parseLedger)
+        val ledger = fetchAll(KrakenApi.LEDGERS_PATH, source.cursor2, source.backfill2?.end, key, withLedgers = false, KrakenApi::parseLedger)
         if (ledger.rows.isNotEmpty()) {
             val n = SyncStore.appendRows(ledgerFile, KrakenApi.LEDGER_HEADER, ledger.rows.sortedBy { it.first }.map { it.second })
             if (n > 0) changed += ledgerFile
             added += n
         }
         SyncStore.update(source.id) {
-            it.copy(
-                cursor = if (trades.complete) maxOf(it.cursor, trades.newest) else it.cursor,
-                cursor2 = if (ledger.complete) maxOf(it.cursor2, ledger.newest) else it.cursor2,
-            )
+            val (cursor, backfill) = advance(it.cursor, it.backfill, trades)
+            val (cursor2, backfill2) = advance(it.cursor2, it.backfill2, ledger)
+            it.copy(cursor = cursor, backfill = backfill, cursor2 = cursor2, backfill2 = backfill2)
         }
         FileLog.i(TAG, "Kraken sync: $added new row(s)")
         return Result(added, changed, ledger.error)
     }
 
-    private class Fetched(val rows: List<Pair<Double, String>>, val complete: Boolean, val newest: Long, val error: String?)
+    /** One fetch: [complete] = every row of the window; [capped] = stopped at [MAX_PAGES] (the newest rows only). */
+    internal class Fetched(
+        val rows: List<Pair<Double, String>>,
+        val complete: Boolean,
+        val error: String?,
+        val capped: Boolean = false,
+    )
 
-    /** Every row after [since] (epoch s; one second of overlap, the files skip known ids). */
+    /**
+     * The cursor and backfill after [fetched] (pure, JVM-tested). A complete
+     * pass moves the cursor to its newest row (or a finished backfill's
+     * top); a capped pass leaves the cursor and continues below its oldest
+     * row next time, so a long history is fetched once, not again each sync.
+     */
+    internal fun advance(cursor: Long, backfill: SyncStore.Backfill?, fetched: Fetched): Pair<Long, SyncStore.Backfill?> {
+        val newest = fetched.rows.maxOfOrNull { it.first }?.toLong() ?: 0L
+        return when {
+            fetched.complete -> maxOf(cursor, newest, backfill?.top ?: 0L) to null
+            fetched.capped && fetched.rows.isNotEmpty() -> {
+                // Inclusive end at the oldest row's second: rows sharing it are re-read, the files skip them.
+                val oldest = kotlin.math.ceil(fetched.rows.minOf { it.first }).toLong()
+                cursor to SyncStore.Backfill(end = oldest, top = backfill?.top ?: newest)
+            }
+            else -> cursor to backfill
+        }
+    }
+
+    /** Every row after [since] up to [end] (epoch s; one second of overlap, the files skip known ids). */
     private fun fetchAll(
         path: String,
         since: Long,
+        end: Long?,
         key: SyncStore.KrakenKey,
         withLedgers: Boolean,
         parse: (String) -> KrakenApi.Reply,
@@ -77,8 +102,8 @@ object KrakenSync {
         var rateWaited = false
         repeat(MAX_PAGES) {
             if (ofs > 0) Thread.sleep(PAGE_GAP_MS)
-            val text = post(path, key, start, ofs, withLedgers)
-                ?: return Fetched(rows, false, 0, "network")
+            val text = post(path, key, start, end, ofs, withLedgers)
+                ?: return Fetched(rows, false, "network")
             when (val reply = parse(text)) {
                 is KrakenApi.Reply.Error -> {
                     if (reply.rateLimited && !rateWaited) {
@@ -87,24 +112,23 @@ object KrakenSync {
                         return@repeat
                     }
                     FileLog.w(TAG, "Kraken: ${reply.errors.joinToString()}")
-                    return Fetched(rows, false, 0, if (reply.badKey) "key" else reply.errors.firstOrNull())
+                    return Fetched(rows, false, if (reply.badKey) "key" else reply.errors.firstOrNull())
                 }
                 is KrakenApi.Reply.Ok -> {
                     rows += reply.page.rows
                     ofs += reply.page.rows.size
-                    if (reply.page.rows.size < PAGE || ofs >= reply.page.count) {
-                        val newest = rows.maxOfOrNull { it.first }?.toLong() ?: since
-                        return Fetched(rows, true, newest, null)
-                    }
+                    if (reply.page.rows.size < PAGE || ofs >= reply.page.count) return Fetched(rows, true, null)
                 }
             }
         }
-        return Fetched(rows, false, 0, "too many pages")
+        // Not an error: the next sync continues below the oldest row fetched.
+        FileLog.i(TAG, "Kraken: $MAX_PAGES pages fetched, the rest follows on the next sync")
+        return Fetched(rows, false, null, capped = true)
     }
 
-    private fun post(path: String, key: SyncStore.KrakenKey, start: Long?, ofs: Int, withLedgers: Boolean): String? {
+    private fun post(path: String, key: SyncStore.KrakenKey, start: Long?, end: Long?, ofs: Int, withLedgers: Boolean): String? {
         val nonce = System.currentTimeMillis().toString()
-        val body = KrakenApi.body(nonce, start, ofs, withLedgers)
+        val body = KrakenApi.body(nonce, start, ofs, withLedgers, end)
         val request = Request.Builder()
             .url(KrakenApi.BASE + path)
             .header("API-Key", key.key)

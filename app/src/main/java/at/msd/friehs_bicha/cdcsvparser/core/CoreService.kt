@@ -840,6 +840,24 @@ class CoreService private constructor() {
             instance.handleFileImport(fileName, mode)
         }
 
+        /**
+         * Empties the imported ledger when the model's last file is gone;
+         * the balance sheet and its manual rows stay (core thread).
+         */
+        fun clearImported() = onCoreThread {
+            if (!isCoreInitialized || !isRunning) return@onCoreThread
+            FileLog.i(TAG, "Core dispatch: imported data cleared (no model file left)")
+            instance.clearAll()
+            // Re-mirrors the sheet's manual rows into the emptied ledger.
+            instance.calculateWalletBalances()
+            hasCryptoTx = false
+            hasCardTx = false
+            instance.checkAndSetModes()
+            instance.replaceClearsCombinedState()
+            if (!instance.save(savePath)) FileLog.w(TAG, "Saving the cleared C++ state failed.")
+            instance.provideDataToActivity()
+        }
+
         /** True when neither [fileName]'s content nor an earlier pick decides its type (core thread). */
         fun fileTypeUndecided(fileName: String): Boolean = onCoreThread {
             isCoreInitialized && instance.typeOfFile(fileName) == null

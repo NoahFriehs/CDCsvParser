@@ -1,7 +1,10 @@
 package at.msd.friehs_bicha.cdcsvparser
 
 import at.msd.friehs_bicha.cdcsvparser.sync.ChainApi
+import at.msd.friehs_bicha.cdcsvparser.sync.SyncStore
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.isValidAddress
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -79,5 +82,17 @@ class ChainApiTest {
         assertEquals(emptyList<Any>(), ChainApi.blockscoutRows("""{"message":"No transactions found","result":[]}"""))
         assertNull(ChainApi.blockscoutRows("""{"message":"NOTOK","result":"Invalid address format"}"""))
         assertTrue(ChainApi.HEADER.startsWith("chain_time,direction"))
+    }
+
+    @Test
+    fun upperCaseBech32IsAcceptedAndStoredAsTheExplorerListsIt() {
+        val lower = "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu"
+        assertEquals(lower, ChainApi.btcKey(" ${lower.uppercase()} "))
+        assertEquals(lower, ChainApi.btcKey(lower))
+        // Mixed case is no bech32 address: left as typed, so the check rejects it.
+        assertEquals("bc1Qcr8", ChainApi.btcKey("bc1Qcr8"))
+        assertEquals("1BoatSLRHtKNngkdXEeobR76b53LETtpyT", ChainApi.btcKey("1BoatSLRHtKNngkdXEeobR76b53LETtpyT"))
+        assertTrue(isValidAddress(SyncStore.Kind.BTC, lower.uppercase()))
+        assertFalse(isValidAddress(SyncStore.Kind.BTC, "bc1Q" + lower.drop(4)))
     }
 }

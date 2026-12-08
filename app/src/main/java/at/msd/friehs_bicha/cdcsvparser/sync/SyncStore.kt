@@ -40,6 +40,10 @@ object SyncStore {
         val cursor: Long = 0,
         /** Kraken: the newest synced ledger time. */
         val cursor2: Long = 0,
+        /** Kraken: an unfinished first pass over a long trade history (older rows still to fetch). */
+        val backfill: Backfill? = null,
+        /** Kraken: the same for the ledger. */
+        val backfill2: Backfill? = null,
         val lastSyncMs: Long = 0,
         val lastAdded: Int = 0,
         val error: String? = null,
@@ -51,6 +55,14 @@ object SyncStore {
                 else -> listOf("$FILE_PREFIX${kind.name.lowercase()}-$id.csv")
             }
     }
+
+    /**
+     * A pass that hit the page cap: the next sync continues below [end]
+     * (epoch s, inclusive), and once it is complete the cursor moves to
+     * [top], the newest row the capped pass fetched.
+     */
+    @Serializable
+    data class Backfill(val end: Long, val top: Long)
 
     @Serializable
     data class KrakenKey(val key: String, val secret: String)

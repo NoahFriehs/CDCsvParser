@@ -81,7 +81,7 @@ object ChainSync {
         val (own, used) = if (key != null) {
             scan(key) { batch -> batch.filter { (count(it) ?: 0) > 0 }.toSet() }
         } else {
-            setOf(source.address.trim()).let { it to it }
+            setOf(ChainApi.btcKey(source.address)).let { it to it }
         }
         val txs = LinkedHashMap<String, ChainApi.UtxoTx>()
         // Rows fetched before a failure are kept; the cursor stays, so the next sync fills the gap.

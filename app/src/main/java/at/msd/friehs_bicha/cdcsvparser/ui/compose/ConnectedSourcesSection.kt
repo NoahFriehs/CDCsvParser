@@ -23,15 +23,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.sync.ChainApi
 import at.msd.friehs_bicha.cdcsvparser.sync.ChainKeys
 import at.msd.friehs_bicha.cdcsvparser.sync.SyncRunner
 import at.msd.friehs_bicha.cdcsvparser.sync.SyncStore
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.ImportDispatch
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -46,6 +50,7 @@ import java.util.UUID
 @Composable
 fun ConnectedSourcesSection() {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current.applicationContext
     var revision by remember { mutableIntStateOf(0) }
     var sources by remember { mutableStateOf<List<SyncStore.Source>>(emptyList()) }
     var syncing by remember { mutableStateOf<String?>(null) }
@@ -74,7 +79,11 @@ fun ConnectedSourcesSection() {
                 onSync = { sync(s.id) },
                 onRemove = {
                     scope.launch {
-                        withContext(Dispatchers.IO) { SyncStore.remove(s.id) }
+                        withContext(Dispatchers.IO) {
+                            val model = PreferenceHelper.getModelFiles(context)
+                            SyncStore.remove(s.id)
+                            ImportDispatch.rebuildWithout(context, model, s.files)
+                        }
                         revision++
                     }
                 },
@@ -120,7 +129,8 @@ fun ConnectedSourcesSection() {
                 adding = null
                 scope.launch {
                     val id = UUID.randomUUID().toString().take(8)
-                    withContext(Dispatchers.IO) { SyncStore.add(SyncStore.Source(id, kind, label, address.trim())) }
+                    val stored = if (kind == SyncStore.Kind.BTC) ChainApi.btcKey(address) else address.trim()
+                    withContext(Dispatchers.IO) { SyncStore.add(SyncStore.Source(id, kind, label, stored)) }
                     revision++
                     sync(id)
                 }
@@ -266,7 +276,7 @@ internal fun isValidAddress(kind: SyncStore.Kind, text: String): Boolean {
         SyncStore.Kind.ETH -> Regex("^0x[0-9a-fA-F]{40}$").matches(a)
         SyncStore.Kind.BTC -> when {
             a.startsWith("xpub") || a.startsWith("ypub") || a.startsWith("zpub") -> runCatching { ChainKeys.parseExtended(a) }.isSuccess
-            a.startsWith("bc1") -> Regex("^bc1[02-9ac-hj-np-z]{11,71}$").matches(a.lowercase())
+            a.startsWith("bc1", ignoreCase = true) -> Regex("^bc1[02-9ac-hj-np-z]{11,71}$").matches(ChainApi.btcKey(a))
             else -> runCatching { ChainKeys.Base58.decodeChecked(a).size == 21 }.getOrDefault(false)
         }
         SyncStore.Kind.BCH -> when {
