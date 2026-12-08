@@ -41,7 +41,7 @@ object SyncRunner {
 
     private fun syncOne(source: SyncStore.Source): Outcome = when (source.kind) {
         SyncStore.Kind.KRAKEN -> KrakenSync.sync(source).let { Outcome(it.added, it.changedFiles, it.error) }
-        else -> Outcome(0, emptyList(), "unsupported")
+        else -> ChainSync.sync(source).let { Outcome(it.added, it.changedFiles, it.error) }
     }
 
     /** The import type of a source's history files. */

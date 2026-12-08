@@ -36,7 +36,7 @@ object SyncStore {
         val label: String,
         /** A chain source's address or xpub; empty for Kraken. */
         val address: String = "",
-        /** Kraken: the newest synced trade time (epoch s); chains: the newest synced block time. */
+        /** Kraken: the newest synced trade time (epoch s); BTC / BCH: the newest synced block time; ETH: the newest block number. */
         val cursor: Long = 0,
         /** Kraken: the newest synced ledger time. */
         val cursor2: Long = 0,
@@ -117,17 +117,28 @@ object SyncStore {
 
     /**
      * Appends [rows] (export lines) to [fileName] under [header], skipping
-     * rows whose first field (the source's id) the file already holds.
-     * Returns how many were new.
+     * rows whose id ([idOf], default the first field) the file already
+     * holds. Returns how many were new.
      */
-    fun appendRows(fileName: String, header: String, rows: List<String>): Int = synchronized(lock) {
+    fun appendRows(
+        fileName: String,
+        header: String,
+        rows: List<String>,
+        idOf: (String) -> String = ::firstField,
+    ): Int = synchronized(lock) {
         val f = File(dir(), fileName)
-        val existing = if (f.exists()) f.readLines().drop(1).map(::firstField).toHashSet() else hashSetOf()
-        val fresh = rows.filter { firstField(it) !in existing }.distinctBy(::firstField)
+        val existing = if (f.exists()) f.readLines().drop(1).map(idOf).toHashSet() else hashSetOf()
+        val fresh = rows.filter { idOf(it) !in existing }.distinctBy(idOf)
         if (fresh.isEmpty()) return 0
         if (!f.exists()) f.writeText(header + "\n")
         f.appendText(fresh.joinToString("\n", postfix = "\n"))
         fresh.size
+    }
+
+    /** The ids ([idOf]) of the rows [fileName] already holds. */
+    fun knownIds(fileName: String, idOf: (String) -> String): Set<String> = synchronized(lock) {
+        val f = File(dir(), fileName)
+        if (!f.exists()) emptySet() else f.readLines().drop(1).map(idOf).toHashSet()
     }
 
     internal fun firstField(line: String): String = line.substringBefore(',').trim('"')

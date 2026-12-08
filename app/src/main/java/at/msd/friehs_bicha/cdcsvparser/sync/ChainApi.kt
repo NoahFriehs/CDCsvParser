@@ -1,0 +1,192 @@
+package at.msd.friehs_bicha.cdcsvparser.sync
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.longOrNull
+import java.math.BigDecimal
+import java.math.BigInteger
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+
+/**
+ * The public explorers' replies (pure, JVM-tested) and the rows the
+ * on-chain profile books: mempool.space (Bitcoin), Blockchair (Bitcoin
+ * Cash) and Blockscout (Ethereum, Etherscan-compatible). A transaction
+ * becomes one row per wallet: what it moved in or out of the user's own
+ * addresses; an outgoing quantity includes the network fee the wallet paid.
+ */
+object ChainApi {
+
+    const val HEADER = "chain_time,direction,asset,quantity,txid,note"
+    private val TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneOffset.UTC)
+    private val json = Json { ignoreUnknownKeys = true }
+
+    /** A UTXO transaction: inputs / outputs as (address, satoshis). */
+    data class UtxoTx(
+        val txid: String,
+        val time: Long?,
+        val inputs: List<Pair<String, Long>>,
+        val outputs: List<Pair<String, Long>>,
+    )
+
+    /** The txid column of a rendered row (the files dedup on it). */
+    fun idOf(row: String): String = row.split(',').getOrNull(4).orEmpty()
+
+    // ---- mempool.space ------------------------------------------------------------
+
+    fun mempoolAddressUrl(base: String, address: String) = "$base/api/address/$address"
+    fun mempoolTxsUrl(base: String, address: String, after: String?) =
+        "$base/api/address/$address/txs/chain" + (after?.let { "/$it" } ?: "")
+
+    /** Confirmed + pending transactions of an address; null = unreadable. */
+    fun mempoolTxCount(text: String): Int? = runCatching {
+        val o = json.parseToJsonElement(text).jsonObject
+        listOf("chain_stats", "mempool_stats").sumOf { (o[it] as? JsonObject)?.long("tx_count")?.toInt() ?: 0 }
+    }.getOrNull()
+
+    /** A page of confirmed transactions (newest first, 25 per page). */
+    fun mempoolTxs(text: String): List<UtxoTx>? = runCatching {
+        (json.parseToJsonElement(text) as JsonArray).mapNotNull { el ->
+            val t = el as? JsonObject ?: return@mapNotNull null
+            val status = t["status"] as? JsonObject
+            if (status?.get("confirmed")?.let { (it as? JsonPrimitive)?.contentOrNull } != "true") return@mapNotNull null
+            UtxoTx(
+                txid = t.str("txid") ?: return@mapNotNull null,
+                time = status.long("block_time"),
+                inputs = (t["vin"] as? JsonArray).orEmpty().mapNotNull { v ->
+                    val prev = (v as? JsonObject)?.get("prevout") as? JsonObject ?: return@mapNotNull null
+                    (prev.str("scriptpubkey_address") ?: return@mapNotNull null) to (prev.long("value") ?: 0)
+                },
+                outputs = (t["vout"] as? JsonArray).orEmpty().mapNotNull { v ->
+                    val o = v as? JsonObject ?: return@mapNotNull null
+                    (o.str("scriptpubkey_address") ?: return@mapNotNull null) to (o.long("value") ?: 0)
+                },
+            )
+        }
+    }.getOrNull()
+
+    // ---- Blockchair (Bitcoin Cash) --------------------------------------------------
+
+    const val BLOCKCHAIR = "https://api.blockchair.com/bitcoin-cash"
+
+    fun blockchairAddressesUrl(addresses: List<String>) = "$BLOCKCHAIR/dashboards/addresses/${addresses.joinToString(",")}?limit=0"
+    fun blockchairAddressUrl(address: String, offset: Int) = "$BLOCKCHAIR/dashboards/address/$address?limit=100&offset=$offset"
+    fun blockchairTxsUrl(hashes: List<String>) = "$BLOCKCHAIR/dashboards/transactions/${hashes.joinToString(",")}"
+
+    /** address -> its transaction count, from the addresses dashboard. */
+    fun blockchairCounts(text: String): Map<String, Int>? = runCatching {
+        val addresses = (json.parseToJsonElement(text).jsonObject["data"] as JsonObject)["addresses"] as JsonObject
+        addresses.mapValues { (_, v) -> (v as JsonObject).long("transaction_count")?.toInt() ?: 0 }
+    }.getOrNull()
+
+    /** One address dashboard: its transaction hashes (newest first) and the total. */
+    fun blockchairAddressTxs(text: String, address: String): Pair<List<String>, Int>? = runCatching {
+        val entry = (json.parseToJsonElement(text).jsonObject["data"] as JsonObject)[address] as JsonObject
+        val total = (entry["address"] as JsonObject).long("transaction_count")?.toInt() ?: 0
+        (entry["transactions"] as JsonArray).mapNotNull { (it as? JsonPrimitive)?.contentOrNull } to total
+    }.getOrNull()
+
+    fun blockchairTxs(text: String): List<UtxoTx>? = runCatching {
+        (json.parseToJsonElement(text).jsonObject["data"] as JsonObject).values.mapNotNull { v ->
+            val o = v as? JsonObject ?: return@mapNotNull null
+            val tx = o["transaction"] as? JsonObject ?: return@mapNotNull null
+            if ((tx["block_id"] as? JsonPrimitive)?.longOrNull?.let { it > 0 } != true) return@mapNotNull null
+            fun legs(key: String) = (o[key] as? JsonArray).orEmpty().mapNotNull { l ->
+                val leg = l as? JsonObject ?: return@mapNotNull null
+                (leg.str("recipient") ?: return@mapNotNull null) to (leg.long("value") ?: 0)
+            }
+            UtxoTx(
+                txid = tx.str("hash") ?: return@mapNotNull null,
+                time = tx.str("time")?.let { runCatching { LocalDateTime.parse(it.replace(' ', 'T')).toEpochSecond(ZoneOffset.UTC) }.getOrNull() },
+                inputs = legs("inputs"),
+                outputs = legs("outputs"),
+            )
+        }
+    }.getOrNull()
+
+    /** Bitcoin Cash addresses as Blockchair lists them: cashaddr without the prefix. */
+    fun bchKey(address: String): String {
+        val a = address.trim().removePrefix("bitcoincash:")
+        return if (a.startsWith("1")) ChainKeys.legacyToCashAddr(a) else a.lowercase()
+    }
+
+    // ---- UTXO rendering -------------------------------------------------------------
+
+    /** One row per transaction that moved coins in or out of [own]; satoshis -> coins. */
+    fun renderUtxo(txs: Collection<UtxoTx>, own: Set<String>, asset: String, label: String): List<String> =
+        txs.distinctBy { it.txid }.mapNotNull { tx ->
+            val received = tx.outputs.filter { it.first in own }.sumOf { it.second }
+            val sent = tx.inputs.filter { it.first in own }.sumOf { it.second }
+            val net = received - sent
+            if (net == 0L || tx.time == null) return@mapNotNull null
+            val note = if (net < 0) "$label send incl. fee" else "$label receive"
+            row(tx.time, if (net > 0) "in" else "out", asset, BigDecimal.valueOf(kotlin.math.abs(net), 8), tx.txid, note)
+        }
+
+    // ---- Blockscout (Ethereum) --------------------------------------------------------
+
+    const val BLOCKSCOUT = "https://eth.blockscout.com/api"
+
+    fun blockscoutUrl(action: String, address: String, startBlock: Long, page: Int) =
+        "$BLOCKSCOUT?module=account&action=$action&address=$address&startblock=$startBlock&sort=asc&page=$page&offset=1000"
+
+    /** Etherscan-style "result" rows; an empty list for "No transactions found"; null = an error reply. */
+    fun blockscoutRows(text: String): List<JsonObject>? = runCatching {
+        val o = json.parseToJsonElement(text).jsonObject
+        when (val r = o["result"]) {
+            is JsonArray -> r.mapNotNull { it as? JsonObject }
+            else -> if (o.str("message")?.startsWith("No ") == true) emptyList() else null
+        }
+    }.getOrNull()
+
+    /** Native ETH: in when sent to [own], out (value + gas) when sent from it; a failed call still costs gas. */
+    fun renderEth(rows: List<JsonObject>, own: String): List<String> = rows.mapNotNull { r ->
+        val from = r.str("from")?.lowercase()
+        val to = r.str("to")?.lowercase()
+        val time = r.str("timeStamp")?.toLongOrNull() ?: return@mapNotNull null
+        val hash = r.str("hash") ?: return@mapNotNull null
+        val failed = r.str("isError") == "1"
+        val value = if (failed) BigInteger.ZERO else (r.str("value")?.toBigIntegerOrNull() ?: BigInteger.ZERO)
+        val gas = (r.str("gasUsed")?.toBigIntegerOrNull() ?: BigInteger.ZERO) * (r.str("gasPrice")?.toBigIntegerOrNull() ?: BigInteger.ZERO)
+        val wei = when {
+            from == own && to == own -> -gas
+            from == own -> -(value + gas)
+            to == own -> value
+            else -> BigInteger.ZERO
+        }
+        if (wei.signum() == 0) return@mapNotNull null
+        row(time, if (wei.signum() > 0) "in" else "out", "ETH", BigDecimal(wei.abs(), 18), hash, if (failed) "failed call, gas" else "ethereum")
+    }
+
+    /** ERC-20 transfers to / from [own] (the gas is on the native row of the same hash). */
+    fun renderTokens(rows: List<JsonObject>, own: String): List<String> = rows.mapNotNull { r ->
+        val from = r.str("from")?.lowercase()
+        val to = r.str("to")?.lowercase()
+        val time = r.str("timeStamp")?.toLongOrNull() ?: return@mapNotNull null
+        val symbol = r.str("tokenSymbol")?.replace(Regex("[^A-Za-z0-9.]"), "")?.ifEmpty { null } ?: return@mapNotNull null
+        val decimals = r.str("tokenDecimal")?.toIntOrNull() ?: return@mapNotNull null
+        val raw = r.str("value")?.toBigIntegerOrNull() ?: return@mapNotNull null
+        val direction = when {
+            from == own && to == own -> return@mapNotNull null
+            from == own -> "out"
+            to == own -> "in"
+            else -> return@mapNotNull null
+        }
+        if (raw.signum() == 0) return@mapNotNull null
+        val id = (r.str("hash") ?: return@mapNotNull null) + ":" + symbol + ":" + (r.str("logIndex") ?: "0")
+        row(time, direction, symbol, BigDecimal(raw, decimals), id, "token")
+    }
+
+    private fun row(time: Long, direction: String, asset: String, quantity: BigDecimal, id: String, note: String): String =
+        listOf(TIME.format(Instant.ofEpochSecond(time)), direction, asset, quantity.stripTrailingZeros().toPlainString(), id, note.replace(',', ' '))
+            .joinToString(",")
+
+    private fun JsonObject.str(k: String): String? = (this[k] as? JsonPrimitive)?.contentOrNull
+    private fun JsonObject.long(k: String): Long? = (this[k] as? JsonPrimitive)?.let { it.longOrNull ?: it.contentOrNull?.toLongOrNull() }
+}
