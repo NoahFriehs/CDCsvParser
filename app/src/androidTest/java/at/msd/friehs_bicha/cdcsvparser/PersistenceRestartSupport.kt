@@ -174,7 +174,16 @@ internal abstract class PersistenceRestartSupport(private val wipesAtStart: Bool
     /** Settings via the More tab from the current screen; waits for the first row. */
     protected fun openSettings() {
         tap(waitText(str(R.string.tab_more)))
-        tap(waitText(str(R.string.settings)))
+        // The More list runs past the fold on a phone: swipe up until Settings shows.
+        var row = device.wait(Until.findObject(By.text(str(R.string.settings))), 3_000)
+        repeat(4) {
+            if (row != null) return@repeat
+            val w = device.getDisplayWidth()
+            val h = device.getDisplayHeight()
+            device.swipe(w / 2, (h * 0.7).toInt(), w / 2, (h * 0.3).toInt(), 12)
+            row = device.wait(Until.findObject(By.text(str(R.string.settings))), 2_000)
+        }
+        tap(row ?: waitText(str(R.string.settings)))
         waitText(str(R.string.keep_data_local))
     }
 

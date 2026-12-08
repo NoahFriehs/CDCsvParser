@@ -128,6 +128,17 @@ object ImportDispatch {
     }
 
     /** True when the picked file's type must be asked (content and earlier picks undecided). Blocking: off the main thread. */
+    /**
+     * Drops a pick the user backed out of before it was imported: an
+     * undecided file left in the history could never be opened from there.
+     * A dedup hit is an older entry and stays.
+     */
+    fun discardPick(context: Context, file: File, dedupNote: Boolean) {
+        if (dedupNote) return
+        if (!file.delete()) FileLog.w(TAG, "Discarding the cancelled pick ${file.name} failed")
+        refreshHistory(context)
+    }
+
     fun typeUndecided(file: File): Boolean = CoreService.fileTypeUndecided(file.name)
 
     /** Imports a stored pick, with [type] when the user had to choose it. */

@@ -1,5 +1,9 @@
 package at.msd.friehs_bicha.cdcsvparser
 
+import android.content.ContentValues
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -15,6 +19,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.File
@@ -256,6 +261,23 @@ class ComposeUiTest {
         throw AssertionError("$message - screen had: ${visibleTexts()}")
     }
 
+    /**
+     * A tab of a scrollable tab row, swiping the row left from [anchor]
+     * (a tab that is on screen) until [text] shows up.
+     */
+    private fun waitForTab(text: String, anchor: String): UiObject2 {
+        // The anchor may scroll away with the row: take its height once.
+        val y = waitText(anchor).visibleBounds.centerY()
+        repeat(4) {
+            if (device.wait(Until.findObject(By.text(text)), 2_000) != null) return@repeat
+            device.swipe(device.getDisplayWidth() * 4 / 5, y, device.getDisplayWidth() / 5, y, 10)
+        }
+        // A swiped row may still be settling: find the tab again once it stopped.
+        device.waitForIdle()
+        sleep(500)
+        return waitText(text)
+    }
+
     /** One long upward swipe in the card/chip area (well above the chart). */
     private fun scrollUpOnce() {
         // UiAutomator 2.3: no UiDevice.screenResolution anymore.
@@ -411,7 +433,7 @@ class ComposeUiTest {
     fun settingsScreenShowsControls() {
         ensureOnOverview()
         tap(waitText(str(R.string.tab_more)))
-        tap(waitText(str(R.string.settings)))
+        tap(waitForScrolling(By.text(str(R.string.settings)), "Settings row not on More"))
         waitText(str(R.string.keep_data_local))
     }
 
@@ -459,7 +481,10 @@ class ComposeUiTest {
     fun watchlistTabOpensTheBacktest() {
         ensureOnOverview()
         tap(waitText(str(R.string.tab_holdings)))
-        tap(waitText(str(R.string.holdings_tab_watchlist)))
+        tap(waitForTab(str(R.string.holdings_tab_watchlist), str(R.string.holdings_tab_wallets)))
+        if (device.wait(Until.findObject(By.text(str(R.string.watchlist_help))), 5_000) == null) {
+            tap(waitText(str(R.string.holdings_tab_watchlist)))
+        }
         waitText(str(R.string.watchlist_help))
         tap(waitText(str(R.string.backtest_open)))
         waitText(str(R.string.backtest_title))
@@ -507,7 +532,7 @@ class ComposeUiTest {
     fun settingsOfferTheWrapUpSummaryModel() {
         ensureOnOverview()
         tap(waitText(str(R.string.tab_more)))
-        tap(waitText(str(R.string.settings)))
+        tap(waitForScrolling(By.text(str(R.string.settings)), "Settings row not on More"))
         waitForScrolling(By.text(str(R.string.llm_title)), "expected the summary section")
         listOf(R.string.llm_off, R.string.llm_local, R.string.llm_anthropic).forEach {
             waitForScrolling(By.text(str(it)), "expected the summary option '${str(it)}'")
@@ -518,7 +543,7 @@ class ComposeUiTest {
     fun settingsOfferTheDisplayCurrency() {
         ensureOnOverview()
         tap(waitText(str(R.string.tab_more)))
-        tap(waitText(str(R.string.settings)))
+        tap(waitForScrolling(By.text(str(R.string.settings)), "Settings row not on More"))
         waitText(str(R.string.display_currency_title))
         listOf("EUR", "USD", "CHF", "GBP").forEach { waitText(it) }
     }
@@ -535,10 +560,10 @@ class ComposeUiTest {
     fun moreTabReachesAboutAndBack() {
         ensureOnOverview()
         tap(waitText(str(R.string.tab_more)))
-        tap(waitText(str(R.string.about_us)))
+        tap(waitForScrolling(By.text(str(R.string.about_us)), "About row not on More"))
         waitText(str(R.string.about_developer))
         device.pressBack()
-        waitText(str(R.string.settings))
+        waitForScrolling(By.text(str(R.string.settings)), "More not shown after back")
     }
 
     @Test
@@ -786,6 +811,77 @@ class ComposeUiTest {
     }
 
     /** Lines of [logFile] from byte [fromByte] on (ASCII markers only). */
+    /**
+     * A CSV no parser knows, picked through the system picker: the mapping
+     * editor opens with the core's preview; cancelling leaves no history
+     * entry behind; a second pick imports it as a mapped file.
+     */
+    @Test
+    fun unknownCsvOpensTheMappingEditorAndImports() {
+        // MediaStore.Downloads (the picker's Downloads root) is API 29+.
+        assumeTrue(Build.VERSION.SDK_INT >= 29)
+        val name = "ui-mapped-${System.currentTimeMillis()}.csv"
+        val download = writeDownload(
+            name,
+            "\"Date\",\"Type\",\"Asset\",\"Quantity\",\"EUR Amount\",\"Fee\",\"Description\",\"TxID\"\n" +
+                "\"2025-02-01 10:00:00\",\"Deposit\",\"EUR\",\"\",\"500.00\",\"\",\"UI mapped deposit\",\"UIM1\"\n" +
+                "\"2025-02-02 11:00:00\",\"Buy\",\"BTC\",\"0.005\",\"250.00\",\"1.25\",\"UI mapped buy\",\"UIM2\"\n",
+        )
+        try {
+            ensureOnOverview()
+            val before = historyCsvs()
+
+            pickDownload(name)
+            waitText(str(R.string.mapping_title), 30_000)
+            // The core's preview line: the guess mapped the columns.
+            waitForScrolling(
+                By.textStartsWith(str(R.string.mapping_preview_summary).substringBefore("%1")),
+                "mapping preview not shown",
+            )
+            tap(waitFor(By.desc(str(R.string.assets_cancel)), "mapping close button"))
+            waitTextGone(str(R.string.mapping_title), 10_000)
+            assertEquals("a cancelled pick stays in the history", before, historyCsvs())
+
+            pickDownload(name)
+            waitText(str(R.string.mapping_title), 30_000)
+            tap(waitFor(By.text(str(R.string.mapping_import)).enabled(true), "import button not enabled"))
+            waitTextGone(str(R.string.mapping_title), 10_000)
+            assertEquals("the mapped pick is one new history entry", before.size + 1, historyCsvs().size)
+            waitTextGone(str(R.string.parsing_text), 180_000)
+            tap(waitText(str(R.string.tab_activity)))
+            // Other models may list newer rows first: search for the file's own text.
+            waitFor(By.clazz("android.widget.EditText"), "transaction search field").text = "UI mapped buy"
+            waitFor(transactionRow("UI mapped buy"), "mapped row not listed", 30_000)
+        } finally {
+            target.contentResolver.delete(download, null, null)
+        }
+    }
+
+    private fun historyCsvs(): Set<String> =
+        target.filesDir.listFiles { f -> f.name.endsWith(".csv") }.orEmpty().mapTo(HashSet()) { it.name }
+
+    private fun writeDownload(name: String, text: String): Uri {
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, "text/csv")
+        }
+        val uri = target.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+        assertNotNull("Downloads insert refused", uri)
+        target.contentResolver.openOutputStream(uri!!)!!.use { it.write(text.toByteArray()) }
+        return uri
+    }
+
+    /** The app-bar upload action, then [name] in the system picker (its Downloads root if not listed first). */
+    private fun pickDownload(name: String) {
+        tap(waitFor(By.desc(str(R.string.upload_file)), "upload action not visible"))
+        val row = device.wait(Until.findObject(By.text(name)), 8_000) ?: run {
+            tap(waitFor(By.desc("Show roots"), "picker roots button"))
+            tap(waitFor(By.text(Pattern.compile("Downloads?")), "picker Downloads root"))
+            waitFor(By.text(name), "picked file not listed", 15_000)
+        }
+        tap(row)
+    }
+
     private fun readLogTail(logFile: File, fromByte: Long): List<String> {
         if (!logFile.exists()) return emptyList()
         val bytes = logFile.readBytes()

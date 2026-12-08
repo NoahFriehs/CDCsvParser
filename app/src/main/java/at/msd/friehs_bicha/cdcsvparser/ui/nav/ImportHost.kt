@@ -145,13 +145,19 @@ fun ImportHost(
                 typeQuestion = file to dedup
                 mapping = null
             },
-            onDismiss = { mapping = null },
+            onDismiss = {
+                mapping = null
+                ImportDispatch.discardPick(context, file, dedup)
+            },
         )
     }
 
     typeQuestion?.let { (file, dedup) ->
         ImportTypeDialog(
-            onDismiss = { typeQuestion = null },
+            onDismiss = {
+                typeQuestion = null
+                ImportDispatch.discardPick(context, file, dedup)
+            },
             onPick = { type ->
                 typeQuestion = null
                 ImportDispatch.importStored(context, file, dedup, type)
