@@ -127,6 +127,12 @@ class CoreService private constructor() {
                 hasCryptoTx = true
                 hasCardTx = true
             }
+
+            // No rows left (the last manual entry deleted): no scope.
+            else -> {
+                hasCryptoTx = false
+                hasCardTx = false
+            }
         }
     }
 
@@ -558,10 +564,8 @@ class CoreService private constructor() {
                             if (isCoreInitialized && isRunning) {
                                 instance.clearAll()
                                 // The mode flags mirror the core's
-                                // getModes(); the "no data at all" value
-                                // has no when-arm there, so after the
-                                // reset both scopes are gone and are
-                                // dropped explicitly (companion state -
+                                // getModes(): after the reset both
+                                // scopes are gone (companion state -
                                 // [checkAndSetModes] sets them the same way).
                                 hasCryptoTx = false
                                 hasCardTx = false

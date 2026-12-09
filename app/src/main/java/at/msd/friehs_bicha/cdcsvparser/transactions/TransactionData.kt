@@ -228,7 +228,17 @@ class TransactionData(
                 cal?.get(Calendar.DAY_OF_MONTH) ?: 0,
                 cal?.get(Calendar.MONTH) ?: 0,
                 (cal?.get(Calendar.YEAR) ?: 1900) - 1900
-            )
+            ).apply {
+                // The core reads the source from the hash prefix, a sale's
+                // proceeds from the to-side and a card row's merchant from
+                // its type text: a restored row must keep them.
+                transHash = transaction.transHash.orEmpty()
+                toCurrency = transaction.toCurrency.orEmpty()
+                toAmount = transaction.toAmount?.toDouble() ?: 0.0
+                isOutsideTransaction = transaction.isOutsideTransaction
+                notes = transaction.notes
+                if (transaction is CroCardTransaction) transactionTypeString = transaction.transactionTypeString
+            }
         }
     }
 }

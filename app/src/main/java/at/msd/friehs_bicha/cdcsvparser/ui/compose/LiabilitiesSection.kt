@@ -327,14 +327,14 @@ private fun LiabilityDialog(
                         val line = LiabilityLine.buildLine(
                             id = initial?.id ?: UUID.randomUUID().toString(),
                             label = label.trim(),
-                            principalEur = principal.toDouble(),
-                            annualRatePct = rate.toDouble(),
+                            principalEur = decimalOf(principal) ?: 0.0,
+                            annualRatePct = decimalOf(rate) ?: 0.0,
                             start = LocalDate.parse(start),
                             end = if (end.isBlank()) null else LocalDate.parse(end),
                             monthlyPaymentEur = if (payment.isBlank()) {
                                 null
                             } else {
-                                payment.toDouble()
+                                decimalOf(payment)
                             },
                         )
                         onSave(line)
@@ -364,7 +364,7 @@ private fun errorOf(
 ): InvalidField? {
     if (label.isBlank()) return InvalidField.Label
     for (v in listOf(principal, rate)) {
-        val d = v.toDoubleOrNull() ?: return InvalidField.Number
+        val d = decimalOf(v) ?: return InvalidField.Number
         if (!d.isFinite() || d < 0.0) return InvalidField.Number
     }
     try {
@@ -380,7 +380,7 @@ private fun errorOf(
         }
     }
     if (payment.isNotBlank()) {
-        val d = payment.toDoubleOrNull() ?: return InvalidField.Number
+        val d = decimalOf(payment) ?: return InvalidField.Number
         if (!d.isFinite() || d < 0.0) return InvalidField.Number
     }
     return null

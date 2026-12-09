@@ -327,7 +327,7 @@ private fun AssetDialog(
                             id = initial?.id ?: UUID.randomUUID().toString(),
                             label = label.trim(),
                             category = category,
-                            valueEur = value.toDouble(),
+                            valueEur = decimalOf(value) ?: 0.0,
                             updated = LocalDateTime.now(),
                             note = if (note.isBlank()) {
                                 null
@@ -357,7 +357,7 @@ private fun errorOf(
     value: String,
 ): AssetInvalidField? {
     if (label.isBlank()) return AssetInvalidField.Label
-    val d = value.toDoubleOrNull() ?: return AssetInvalidField.Number
+    val d = decimalOf(value) ?: return AssetInvalidField.Number
     if (!d.isFinite() || d < 0.0) return AssetInvalidField.Number
     return null
 }

@@ -302,7 +302,11 @@ internal fun CoreService.handleStartService() {
                 // file alone would drop the other part (card vs crypto).
                 val dir = App.instance.filesDir
                 val modelFiles = PreferenceHelper.getModelFiles(App.instance).filter { File(dir, it).exists() }
-                val csvFile = modelFiles.singleOrNull()?.let { File(dir, it) } ?: latestImportedCsv()
+                // The newest CSV only stands in when no record exists: a
+                // model from no file (a cloud restore) or from a deleted file
+                // must not be replaced by an unrelated history file.
+                val csvFile = modelFiles.singleOrNull()?.let { File(dir, it) }
+                    ?: if (PreferenceHelper.hasModelFilesRecord(App.instance)) null else latestImportedCsv()
                 when {
                     modelFiles.size >= 2 -> scope.launch {
                         parseCombinedSelection(modelFiles, PreferenceHelper.getSelectedType(App.instance).ordinal)

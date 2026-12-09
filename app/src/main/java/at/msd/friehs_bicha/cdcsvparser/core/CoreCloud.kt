@@ -6,6 +6,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.hasCardTx
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.isCoreInitialized
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.user
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.logFilePath
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.savePath
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.isRunning
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.walletNames
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.isInitialized
@@ -75,6 +76,10 @@ internal suspend fun CoreService.handleLoadFromCloud() {
     if (!loadFromFirebase()) return
     replaceClearsCombinedState()
     provideDataToActivity()
+    // The restored model is the fast-start state from now on: without the
+    // save the next cold start loads the model it replaced.
+    checkAndSetModes()
+    if (!save(savePath)) FileLog.w(TAG, "Saving the restored C++ state failed.")
 }
 
 /**

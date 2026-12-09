@@ -312,7 +312,7 @@ private fun GoalDialog(
                         val line = GoalLine.buildLine(
                             id = initial?.id ?: UUID.randomUUID().toString(),
                             label = label.trim(),
-                            targetEur = target.toDouble(),
+                            targetEur = decimalOf(target) ?: 0.0,
                             targetDate = if (date.isBlank()) null else LocalDate.parse(date),
                             metric = metric,
                         )
@@ -335,7 +335,7 @@ private fun GoalDialog(
 /** A finite, non-negative decimal (the core's target contract). */
 private fun validNumber(value: String): Boolean {
     if (value.isBlank()) return false
-    val d = value.toDoubleOrNull() ?: return false
+    val d = decimalOf(value) ?: return false
     return d.isFinite() && d >= 0.0
 }
 

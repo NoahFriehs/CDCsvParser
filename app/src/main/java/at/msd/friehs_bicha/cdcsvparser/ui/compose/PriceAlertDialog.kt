@@ -209,7 +209,7 @@ internal fun PriceAlertDialog(
                             id = initial?.id ?: UUID.randomUUID().toString(),
                             symbol = symbol,
                             direction = direction,
-                            thresholdEur = threshold.toDouble(),
+                            thresholdEur = decimalOf(threshold) ?: 0.0,
                         )
                         onSave(line)
                     }
@@ -230,6 +230,6 @@ internal fun PriceAlertDialog(
 /** A finite, non-negative decimal (the core's threshold contract). */
 private fun validThreshold(value: String): Boolean {
     if (value.isBlank()) return false
-    val d = value.toDoubleOrNull() ?: return false
+    val d = decimalOf(value) ?: return false
     return d.isFinite() && d >= 0.0
 }

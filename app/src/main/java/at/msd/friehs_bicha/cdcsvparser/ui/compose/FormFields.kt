@@ -26,3 +26,9 @@ internal fun LabeledField(
         modifier = Modifier.fillMaxWidth(),
     )
 }
+
+/**
+ * A typed decimal: the decimal keyboard of a German locale writes a comma,
+ * so "0,5" and "0.5" are the same number. null = no number.
+ */
+internal fun decimalOf(text: String): Double? = text.trim().replace(',', '.').toDoubleOrNull()

@@ -582,6 +582,16 @@ object PreferenceHelper {
         return cachedString(MODEL_FILES).orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
     }
 
+    /**
+     * False only for an install that never recorded its model files (built
+     * before the record existed); an empty record means the model came from
+     * no history file (a cloud restore) or its files were deleted.
+     */
+    fun hasModelFilesRecord(context: Context): Boolean {
+        awaitLoaded()
+        return cachedString(MODEL_FILES) != null
+    }
+
     fun setModelFiles(context: Context, fileNames: List<String>) {
         awaitLoaded()
         val value = fileNames.distinct().joinToString(",")

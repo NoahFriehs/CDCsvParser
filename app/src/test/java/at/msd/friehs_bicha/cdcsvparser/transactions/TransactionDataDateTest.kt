@@ -45,4 +45,28 @@ class TransactionDataDateTest {
         val original = tx(2023, Calendar.DECEMBER, 31, 23, 59, 59)
         assertEquals(original.date, Transaction(TransactionData.fromTransaction(original)).date)
     }
+
+    @Test
+    fun keepsTheFieldsTheCoreReadsBeyondTheDate() {
+        val sale = tx(2024, Calendar.MAY, 2, 10, 0, 0).apply {
+            transHash = "trs:"
+            toCurrency = "EUR"
+            toAmount = BigDecimal("123.45")
+            isOutsideTransaction = true
+            notes = "USD"
+        }
+        val data = TransactionData.fromTransaction(sale)
+        assertEquals("trs:", data.transHash)
+        assertEquals("EUR", data.toCurrency)
+        assertEquals(123.45, data.toAmount, 1e-9)
+        assertEquals(true, data.isOutsideTransaction)
+        assertEquals("USD", data.notes)
+        assertEquals("", data.transactionTypeString)
+    }
+
+    @Test
+    fun aCardRowKeepsItsTypeText() {
+        val card = CroCardTransaction(null, "Coffee", "EUR", BigDecimal.ONE, BigDecimal.ONE, "Coffee shop")
+        assertEquals("Coffee shop", TransactionData.fromTransaction(card).transactionTypeString)
+    }
 }
