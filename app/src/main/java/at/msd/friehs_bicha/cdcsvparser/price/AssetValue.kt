@@ -181,9 +181,7 @@ class AssetValue private constructor() : Serializable {
     fun getPrice(symbol_: String): Double {
         if (symbol_ == "EUR") return 1.0 //euro is always 1, replace with api if needed
 
-        if (cache.testCache(symbol_)) {
-            return cache.checkCache(symbol_)
-        }
+        cache.freshPrice(symbol_)?.let { return it }
 
         if (Looper.myLooper() == Looper.getMainLooper()) {
             // Row-building on the UI thread must never hit the network (a
@@ -273,7 +271,7 @@ class AssetValue private constructor() : Serializable {
         for (symbol in symbols) {
             when {
                 symbol == "EUR" -> prices[symbol] = 1.0
-                cache.testCache(symbol) -> prices[symbol] = cache.checkCache(symbol)
+                // A fresh or a stale entry: the newest known price either way.
                 else -> cache.getStale(symbol)?.let { prices[symbol] = it }
                     ?: run {
                         // No cache entry at all: the static baseline.
@@ -451,11 +449,9 @@ class AssetValue private constructor() : Serializable {
      */
     fun refreshSync(symbols: List<String>): Boolean {
         if (symbols.isEmpty()) return false
-        if (!isConnected) {
-            FileLog.e("AssetValue", "No internet connection")
-            isRunning = false
-            return false
-        }
+        // No early return on the offline flag: this call is the probe that
+        // clears it (a flag left by an earlier failure would otherwise keep
+        // every background pass of a warm process from fetching).
         val bulk = priceProvider.getPricesBulk(symbols)
         bulk.forEach { (symbol, price) ->
             if (price != 0.0) cache.addPrice(symbol, price)

@@ -36,27 +36,14 @@ class PriceCache : Serializable {
     fun generation(): Long = generation.get()
 
     /**
-     * Checks if the price of the symbol is stored
-     *
-     * @param symbol the symbol to be checked for
-     * @return a price if it has it it else -1
+     * The price of [symbol] while its entry is inside the TTL; null = none
+     * or aged out. One read: an aged entry stays as the stale fallback.
      */
-    fun checkCache(symbol: String): Double {
-        val cacheToCheck = cache[symbol]
-        if (cacheToCheck != null)
-        {
-            if (cacheToCheck.isOlderThanFiveMinutes) {
-                FileLog.d("PriceCache", "removed cache for ${cacheToCheck.id}")
-                if (cache.remove(symbol) != null) generation.incrementAndGet()
-                return -1.0
-            }
-            return cacheToCheck.price
-        }
-        return -1.0
-    }
+    fun freshPrice(symbol: String): Double? =
+        cache[symbol]?.takeIf { !it.isOlderThanFiveMinutes }?.price
 
     fun testCache(symbol: String): Boolean {
-        // One read: checkCache may remove the entry between two lookups.
+        // One read of the concurrent map.
         return cache[symbol]?.let { !it.isOlderThanFiveMinutes } ?: false
     }
 

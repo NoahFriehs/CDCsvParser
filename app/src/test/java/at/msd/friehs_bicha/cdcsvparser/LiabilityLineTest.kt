@@ -127,4 +127,11 @@ class LiabilityLineTest {
         // the line (the field count breaks) - it is not a literal here.
         assertNull(LiabilityLine.parse("L;uuid-1;Mor;t;100;1;2020-01-01;-;-"))
     }
+
+    @Test
+    fun formatDecimalWritesPlainDigits() {
+        assertEquals("0.00000123", LiabilityLine.formatDecimal(0.00000123))
+        assertEquals("12345678900", LiabilityLine.formatDecimal(12_345_678_901.0))
+        assertEquals("1.5", LiabilityLine.formatDecimal(1.5))
+    }
 }

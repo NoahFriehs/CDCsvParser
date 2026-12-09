@@ -139,7 +139,8 @@ data class LiabilityLine(
         fun formatDecimal(value: Double): String {
             val v = if (value.isFinite() && value >= 0.0) value else 0.0
             val s = String.format(java.util.Locale.US, "%.10g", v)
-            if (s.contains('e') || s.contains('E')) return s
+            // Plain digits also for tiny amounts: the line feeds edit fields.
+            if (s.contains('e') || s.contains('E')) return java.math.BigDecimal(s).stripTrailingZeros().toPlainString()
             return s.trimEnd('0').trimEnd('.')
         }
     }

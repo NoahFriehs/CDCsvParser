@@ -35,7 +35,9 @@ fun LoginDestination(
     val noEmail = stringResource(R.string.error_noEmail)
     val resetSent = stringResource(R.string.password_reset_email_sent)
     LoginScreen(
-        onLogin = { email, password ->
+        onLogin = { typed, password ->
+            // A keyboard suggestion ends the address with a space Firebase rejects.
+            val email = typed.trim()
             if (email.isEmpty() || password.isEmpty()) {
                 errorMessage = emptyFields
             } else {
@@ -55,7 +57,8 @@ fun LoginDestination(
             onDone()
         },
         onSignup = onSignUp,
-        onForgotPassword = { email ->
+        onForgotPassword = { typed ->
+            val email = typed.trim()
             if (email.isEmpty()) {
                 errorMessage = noEmail
             } else {
@@ -80,7 +83,8 @@ fun SignUpDestination(onDone: () -> Unit) {
     val pwShort = stringResource(R.string.error_signup_pw_to_short)
     val failed = stringResource(R.string.error_signup_failed)
     SignUpScreen(
-        onSignup = { email, password ->
+        onSignup = { typed, password ->
+            val email = typed.trim()
             when {
                 email.isEmpty() -> errorMessage = emailEmpty
                 password.isEmpty() -> errorMessage = pwEmpty

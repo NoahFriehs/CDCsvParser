@@ -317,7 +317,8 @@ class CoreService private constructor() {
         // (a launch that showed the persisted snapshot only): otherwise the
         // core has no sheet and every edit is refused.
         fun sheetUpsert(line: String): Boolean = onCoreThread {
-            if (isCoreInitialized) instance.ensureLiveCore()
+            if (!isCoreInitialized) return@onCoreThread false
+            instance.ensureLiveCore()
             sheetSet(line)
         }
 
@@ -325,12 +326,14 @@ class CoreService private constructor() {
         internal fun sheetUpsertBuilt(line: String): Boolean = onCoreThread { sheetSet(line) }
 
         fun sheetDeleteEntry(kindId: String): Boolean = onCoreThread {
-            if (isCoreInitialized) instance.ensureLiveCore()
+            if (!isCoreInitialized) return@onCoreThread false
+            instance.ensureLiveCore()
             sheetDelete(kindId)
         }
 
         fun sheetLines(kind: String): List<String> = onCoreThread {
-            if (isCoreInitialized) instance.ensureLiveCore()
+            if (!isCoreInitialized) return@onCoreThread emptyList()
+            instance.ensureLiveCore()
             sheetList(kind)?.toList() ?: emptyList()
         }
 
@@ -407,6 +410,7 @@ class CoreService private constructor() {
          * not-ready window, the screen hides its card then).
          */
         fun netWorthSnapshot(): List<String> = onCoreThread {
+            if (!isCoreInitialized) return@onCoreThread emptyList()
             sheetSnapshot()?.toList() ?: emptyList()
         }
 
@@ -457,6 +461,7 @@ class CoreService private constructor() {
          * EMPTY when no live core (the not-ready window).
          */
         fun csvExport(): String? = onCoreThread {
+            if (!isCoreInitialized) return@onCoreThread null
             exportCsv()
         }
 
