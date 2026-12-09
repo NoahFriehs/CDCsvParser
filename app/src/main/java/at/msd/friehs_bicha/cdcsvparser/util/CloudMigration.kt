@@ -73,11 +73,14 @@ object CloudMigration {
         FETCH_FAILED,
         /** The write is queued (offline): Firestore keeps it and sends
          * it when the device is back online. */
-        PENDING;
+        PENDING,
+        /** The document is already under the new password (nothing written). */
+        ALREADY_UNDER_NEW;
 
         /** After this outcome the cloud holds no document under the old password. */
         val passwordLanded: Boolean
-            get() = this == RE_ENCRYPTED || this == PENDING || this == SIGNED_OUT || this == NO_DOCUMENT
+            get() = this == RE_ENCRYPTED || this == PENDING || this == SIGNED_OUT || this == NO_DOCUMENT ||
+                this == ALREADY_UNDER_NEW
     }
 
     /**
@@ -237,6 +240,12 @@ object CloudMigration {
                     }
 
                     is CoreCipher.DocPayloadResult.Unreadable -> {
+                        if (newPassword != null && readableUnder(doc, newPassword)) {
+                            // The typed password is the one the document is
+                            // already under (a new install entering it).
+                            FileLog.i(TAG, "Re-encrypt: the document is already under the typed password")
+                            return Outcome.ALREADY_UNDER_NEW
+                        }
                         toastReEncryptFailure("${resolved.reason.name.lowercase()}")
                         return Outcome.UNREADABLE
                     }
@@ -323,6 +332,17 @@ object CloudMigration {
             Outcome.FAILED
         }
     }
+
+    /** True when [doc] is a password document [password] decrypts. */
+    private fun readableUnder(doc: Map<String, Any?>, password: String): Boolean =
+        password.isNotEmpty() &&
+            CoreCipher.resolveDocPayload(doc) { model, salt, iterations ->
+                if (model == CoreCipher.KEY_MODEL_PASSWORD && salt != null && iterations != null) {
+                    CoreCipher.derivePasswordKey(password, salt, iterations)
+                } else {
+                    null
+                }
+            } is CoreCipher.DocPayloadResult.Ready
 
     /** The one toast for the switch run's readable failure states. */
     private fun toastReEncryptFailure(detail: String) {

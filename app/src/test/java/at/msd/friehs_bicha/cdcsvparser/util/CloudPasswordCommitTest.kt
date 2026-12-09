@@ -19,6 +19,7 @@ class CloudPasswordCommitTest {
                 CloudMigration.Outcome.PENDING,
                 CloudMigration.Outcome.SIGNED_OUT,
                 CloudMigration.Outcome.NO_DOCUMENT,
+                CloudMigration.Outcome.ALREADY_UNDER_NEW,
             ),
             landed,
         )
