@@ -51,7 +51,7 @@ class FirebaseUtil(private val context: Context) {
                     } else {
                         FileLog.i("FirebaseUtil", "User document does not exist: $uid")
                         callbackMethod(
-                            Result.failure(Exception("User document does not exist: $uid"))
+                            Result.failure(NoSuchElementException("User document does not exist: $uid"))
                         )
                     }
                 }
@@ -83,19 +83,19 @@ class FirebaseUtil(private val context: Context) {
         /**
          * Resolves the local key for a document's key metadata from
          * device + settings: the device-bound keystore key, or the key
-         * derived from the stored cloud password. null = the device has
-         * no key for this document (the explicit "cannot read" state,
-         * the documented fallback is wipe + re-import).
+         * derived from [password] (default: the stored cloud password).
+         * null = the device has no key for this document (the explicit
+         * "cannot read" state, the documented fallback is wipe + re-import).
          */
         fun keyForDocMetadata(
             keyModel: String,
             kdfSalt: ByteArray?,
             kdfIterations: Int?,
+            password: String = PreferenceHelper.getCloudPassword(App.instance),
         ): SecretKey? = when (keyModel) {
             CoreCipher.KEY_MODEL_KEYSTORE -> CoreCipher.getOrCreateKeystoreKey()
 
             CoreCipher.KEY_MODEL_PASSWORD -> {
-                val password = PreferenceHelper.getCloudPassword(App.instance)
                 if (password.isEmpty() || kdfSalt == null || kdfIterations == null) {
                     null
                 } else {
@@ -112,7 +112,8 @@ class FirebaseUtil(private val context: Context) {
          * + the payload ciphertext + the cipher metadata (version, key
          * model, a fresh random salt + the iteration count for the
          * password model). The key model comes from the settings
-         * preference.
+         * preference; [password] overrides the stored one (a password
+         * change writes under the new one before storing it).
          *
          * @throws IllegalStateException when the device has no key for
          * the selected model (e.g. empty password while in password
@@ -121,13 +122,19 @@ class FirebaseUtil(private val context: Context) {
         fun buildEncryptedUserDoc(
             appSettings: HashMap<String, Any>,
             payload: Map<String, Any?>,
+            password: String? = null,
         ): HashMap<String, Any> {
             val keyModel = PreferenceHelper.getCloudKeyModel(App.instance)
             val kdfSalt: ByteArray? =
                 if (keyModel == CoreCipher.KEY_MODEL_PASSWORD) CoreCipher.randomKdfSalt() else null
             val kdfIterations: Int? =
                 if (kdfSalt != null) CoreCipher.KDF_ITERATIONS else null
-            val key = keyForDocMetadata(keyModel, kdfSalt, kdfIterations)
+            val key = keyForDocMetadata(
+                keyModel,
+                kdfSalt,
+                kdfIterations,
+                password ?: PreferenceHelper.getCloudPassword(App.instance),
+            )
                 ?: throw IllegalStateException("no local encryption key for model: $keyModel")
             val doc = HashMap<String, Any>()
             doc["appSettings"] = appSettings

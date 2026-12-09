@@ -70,8 +70,10 @@ class SettingsViewModel : ViewModel() {
     var cloudPassword by mutableStateOf(""); private set
     /** The password the cloud document is encrypted under (null = none stored). */
     private var cloudPasswordLastCommitted by mutableStateOf<String?>(null)
+    /** A password change is being written to the cloud (Apply waits for it). */
+    private var cloudPasswordApplying by mutableStateOf(false)
     val cloudPasswordApplyEnabled: Boolean
-        get() = cloudPasswordLastCommitted != null && cloudPasswordLastCommitted != cloudPassword
+        get() = !cloudPasswordApplying && cloudPasswordLastCommitted != null && cloudPasswordLastCommitted != cloudPassword
 
     var logVisible by mutableStateOf(false); private set
     var logFileIndex by mutableIntStateOf(0); private set
@@ -124,18 +126,28 @@ class SettingsViewModel : ViewModel() {
         cloudReEncryptScope.launch { CloudMigration.reEncryptUnderCurrentSettings(oldPassword) }
     }
 
+    /** The typed password stays in the screen until Apply lands it: the stored one is the document's key. */
     fun changeCloudPassword(password: String) {
         cloudPassword = password
-        PreferenceHelper.setCloudPassword(context, password)
     }
 
-    /** Re-encrypts under the edited password; the committed one is the read key. */
+    /**
+     * Re-encrypts under the typed password (the committed one is the
+     * read key) and stores it only once the cloud holds no document
+     * under the old one; a failed run keeps the old password and Apply.
+     */
     fun applyCloudPassword() {
-        val committed = cloudPasswordLastCommitted
-        val current = cloudPassword
-        if (committed != null && committed != current) {
-            cloudReEncryptScope.launch { CloudMigration.reEncryptUnderCurrentSettings(committed) }
-            cloudPasswordLastCommitted = current
+        val committed = cloudPasswordLastCommitted ?: return
+        val typed = cloudPassword
+        if (committed == typed || cloudPasswordApplying) return
+        cloudPasswordApplying = true
+        cloudReEncryptScope.launch {
+            val outcome = CloudMigration.reEncryptUnderCurrentSettings(committed, newPassword = typed)
+            if (outcome.passwordLanded) {
+                PreferenceHelper.setCloudPassword(context, typed)
+                cloudPasswordLastCommitted = typed
+            }
+            cloudPasswordApplying = false
         }
     }
 

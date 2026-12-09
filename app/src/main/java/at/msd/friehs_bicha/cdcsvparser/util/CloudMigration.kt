@@ -11,6 +11,8 @@ import com.google.firebase.Firebase
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 /**
  * Cloud-document maintenance runs (both are best-effort and NEVER
@@ -29,8 +31,9 @@ import kotlinx.coroutines.withTimeout
  * check does not retry forever.
  *
  * [reEncryptUnderCurrentSettings] - immediately after a key-model
- * switch or a password change (the settings already hold the NEW state
- * when this runs): fetch-old -> read under the OLD credentials (the
+ * switch (the settings already hold the new model) or on a password
+ * Apply (the new password is passed in and stored only once the write
+ * landed or is queued): fetch-old -> read under the OLD credentials (the
  * document's own key metadata, but the supplied pre-change password
  * for the password model) -> write under the NEW settings, so there is
  * no window in which the document is unreadable to its owner on
@@ -42,6 +45,9 @@ object CloudMigration {
 
     /** Bounded: maintenance must not pin a start-up coroutine forever. */
     private const val FETCH_TIMEOUT_MS = 60_000L
+
+    /** A write not acknowledged by then is queued (offline). */
+    private const val WRITE_TIMEOUT_MS = 30_000L
 
     /** What a maintenance run did (log-first; only the re-encrypt run toasts). */
     enum class Outcome {
@@ -62,6 +68,16 @@ object CloudMigration {
         /** No local key for the write (e.g. empty password in password
          * mode) - retriable on the next start. */
         FAILED,
+        /** The document could not be fetched (offline, server error) -
+         * it may exist under the old credentials. */
+        FETCH_FAILED,
+        /** The write is queued (offline): Firestore keeps it and sends
+         * it when the device is back online. */
+        PENDING;
+
+        /** After this outcome the cloud holds no document under the old password. */
+        val passwordLanded: Boolean
+            get() = this == RE_ENCRYPTED || this == PENDING || this == SIGNED_OUT || this == NO_DOCUMENT
     }
 
     /**
@@ -120,6 +136,7 @@ object CloudMigration {
                     user.uid,
                     appSettings,
                     payload,
+                    null,
                     context.getString(R.string.cloud_reencrypt_success),
                     context.getString(R.string.cloud_reencrypt_failed),
                     context,
@@ -146,14 +163,19 @@ object CloudMigration {
      * ops (nothing exists to update); a document that cannot be read
      * is surfaced with a toast and left exactly as found.
      */
-    suspend fun reEncryptUnderCurrentSettings(oldPassword: String): Outcome {
+    suspend fun reEncryptUnderCurrentSettings(oldPassword: String, newPassword: String? = null): Outcome {
         val context = App.instance
         val user = FirebaseAuth.getInstance().currentUser
         if (user == null) {
             FileLog.i(TAG, "Re-encrypt: not signed in, nothing on file to update")
             return Outcome.SIGNED_OUT
         }
-        val doc = fetchUserDoc(user.uid)?.let { FirebaseUtil.toPlainByteDoc(it) }
+        val fetched = fetchUserDocResult(user.uid)
+        if (fetched.isFailure) {
+            toastReEncryptFailure("fetch failed: ${fetched.exceptionOrNull()?.message}")
+            return Outcome.FETCH_FAILED
+        }
+        val doc = fetched.getOrNull()?.let { FirebaseUtil.toPlainByteDoc(it) }
         if (doc == null) {
             FileLog.i(TAG, "Re-encrypt: no document, nothing to update")
             return Outcome.NO_DOCUMENT
@@ -225,6 +247,7 @@ object CloudMigration {
             user.uid,
             appSettings,
             payload,
+            newPassword,
             context.getString(R.string.cloud_reencrypt_success),
             context.getString(R.string.cloud_reencrypt_failed),
             context,
@@ -254,6 +277,7 @@ object CloudMigration {
         uid: String,
         appSettings: HashMap<String, Any>?,
         payload: Map<String, Any>,
+        password: String?,
         successMessage: String,
         errorMessage: String,
         context: App,
@@ -263,7 +287,7 @@ object CloudMigration {
         val settings = appSettings
             ?: return Outcome.UNREADABLE
         val docFields = try {
-            FirebaseUtil.buildEncryptedUserDoc(settings, payload)
+            FirebaseUtil.buildEncryptedUserDoc(settings, payload, password)
         } catch (e: Exception) {
             // No local key for the settings' model (e.g. an empty
             // password while in password mode) - a state the user can
@@ -282,10 +306,17 @@ object CloudMigration {
                     context,
                     successMessage,
                     errorMessage,
-                )
+                ),
+                WRITE_TIMEOUT_MS,
+                TimeUnit.MILLISECONDS,
             )
             onWritten()
             Outcome.RE_ENCRYPTED
+        } catch (e: TimeoutException) {
+            // Offline: Firestore keeps the write (also across restarts)
+            // and sends it once online.
+            FileLog.w(TAG, "Re-encrypt: the write is queued until the device is online")
+            Outcome.PENDING
         } catch (e: Exception) {
             FileLog.e(TAG, "Re-encrypt: the write failed (${e.message})")
             onFailure()
@@ -305,16 +336,24 @@ object CloudMigration {
      * does not exist (the funnel lumps the last two together; both
      * mean "nothing to act on, retry later").
      */
-    private suspend fun fetchUserDoc(uid: String): HashMap<String, Any>? {
-        val deferred = CompletableDeferred<HashMap<String, Any>?>()
+    private suspend fun fetchUserDoc(uid: String): HashMap<String, Any>? = fetchUserDocResult(uid).getOrNull()
+
+    /** success(null) = no document; failure = the fetch itself failed. */
+    private suspend fun fetchUserDocResult(uid: String): Result<HashMap<String, Any>?> {
+        val deferred = CompletableDeferred<Result<HashMap<String, Any>?>>()
         FirebaseUtil.getUserDataFromFirestore(uid, Firebase.firestore) { result ->
-            deferred.complete(result.getOrNull())
+            deferred.complete(
+                result.fold(
+                    { Result.success(it) },
+                    { if (it is NoSuchElementException) Result.success(null) else Result.failure(it) },
+                )
+            )
         }
         return try {
             withTimeout(FETCH_TIMEOUT_MS) { deferred.await() }
         } catch (e: TimeoutCancellationException) {
             FileLog.e(TAG, "Timed out fetching the user document")
-            null
+            Result.failure(e)
         }
     }
 }
