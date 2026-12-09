@@ -92,11 +92,22 @@ class ChainApiTest {
         val tokens = ChainApi.blockscoutRows(
             """
             {"message":"OK","result":[
-             {"hash":"0x2","timeStamp":"1709900000","from":"0x00000000000000000000000000000000000000cc","to":"$me","value":"2500000","tokenSymbol":"USDC","tokenDecimal":"6","logIndex":"7"}
+             {"hash":"0x2","timeStamp":"1709900000","from":"0x00000000000000000000000000000000000000cc","to":"$me","value":"2500000","tokenSymbol":"USDC","tokenDecimal":"6","logIndex":"7","contractAddress":"0xA0b86991c6218b36c1d19d4a2e9eB0cE3606eB48"}
             ]}
             """.trimIndent(),
         )!!
         assertEquals("2024-03-08 12:13:20,in,USDC,2.5,0x2:USDC:7,token", ChainApi.renderTokens(tokens, me).single())
+        val fake = ChainApi.blockscoutRows(
+            """
+            {"message":"OK","result":[
+             {"hash":"0x4","timeStamp":"1709900000","from":"0x00000000000000000000000000000000000000cc","to":"$me","value":"1000000000","tokenSymbol":"USDT","tokenDecimal":"6","logIndex":"1","contractAddress":"0x1234567890abcdef1234567890abcdef12345678"},
+             {"hash":"0x5","timeStamp":"1709900000","from":"0x00000000000000000000000000000000000000cc","to":"$me","value":"1","tokenSymbol":"USDT","tokenDecimal":"6","logIndex":"2"}
+            ]}
+            """.trimIndent(),
+        )!!
+        // A "USDT" from another contract never takes the real coin's price;
+        // a row without a contract is not booked at all.
+        assertEquals(listOf("2024-03-08 12:13:20,in,USDT@123456,1000,0x4:USDT:1,token"), ChainApi.renderTokens(fake, me))
         assertEquals(emptyList<Any>(), ChainApi.blockscoutRows("""{"message":"No transactions found","result":[]}"""))
         assertNull(ChainApi.blockscoutRows("""{"message":"NOTOK","result":"Invalid address format"}"""))
         assertTrue(ChainApi.HEADER.startsWith("chain_time,direction"))

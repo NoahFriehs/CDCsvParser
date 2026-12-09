@@ -197,12 +197,50 @@ object ChainApi {
         row(time, direction, "ETH", BigDecimal(value, 18), id, "internal")
     }
 
+    /**
+     * The mainnet contracts of well-known tokens, by symbol. A token's
+     * symbol is self-declared: airdropped fakes named "USDT" or "ETH" are
+     * common, so only these contracts book under the plain symbol.
+     */
+    val KNOWN_TOKENS: Map<String, String> = mapOf(
+        "USDT" to "0xdac17f958d2ee523a2206206994597c13d831ec7",
+        "USDC" to "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+        "DAI" to "0x6b175474e89094c44da98b954eedeac495271d0f",
+        "WETH" to "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+        "WBTC" to "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599",
+        "LINK" to "0x514910771af9ca656af840dff83e8264ecf986ca",
+        "UNI" to "0x1f9840a85d5af5bf1d1762f925bdaddc4201f984",
+        "SHIB" to "0x95ad61b0a150d79219dcf64e1e6cc01f0b64c4ce",
+        "MATIC" to "0x7d1afa7b718fb893db30a3abc0cfc608aacfebb0",
+        "AAVE" to "0x7fc66500c84a76ad7e9c93437bfc5ac33e2ddae9",
+        "CRO" to "0xa0b73e1ff0b80914ab6fe0444e65848c4c34450b",
+        "PEPE" to "0x6982508145454ce325ddbe47a25d4ec3d2311933",
+        "STETH" to "0xae7ab96520de3a18e5e111b5eaab095312d7fe84",
+        "MKR" to "0x9f8f72aa9304c8b593d555f12ef6589cc3a579a2",
+        "LDO" to "0x5a98fcbea516cf06857215779fd812ca3bef1b32",
+        "APE" to "0x4d224452801aced8b2f0aebe155379bb5d594381",
+        "GRT" to "0xc944e90c64b2c07662a292be6244bdf05cda44a7",
+        "SAND" to "0x3845badade8e6dff049820680d1f14bd3903a5d0",
+        "MANA" to "0x0f5d2fb29fb7d3cfee444a200298f468908cc942",
+        "BUSD" to "0x4fabb145d64652a948d72533023f6e7a623c7c53",
+    )
+
+    /**
+     * The asset a token books under: the plain symbol for its known
+     * contract, otherwise the symbol tagged with the contract
+     * ("USDT@a1b2c3"), which no price source knows - a fake never takes
+     * the real coin's price.
+     */
+    fun tokenAsset(symbol: String, contract: String): String =
+        if (KNOWN_TOKENS[symbol.uppercase()] == contract) symbol else symbol + "@" + contract.removePrefix("0x").take(6)
+
     /** ERC-20 transfers to / from [own] (the gas is on the native row of the same hash). */
     fun renderTokens(rows: List<JsonObject>, own: String): List<String> = rows.mapNotNull { r ->
         val from = r.str("from")?.lowercase()
         val to = r.str("to")?.lowercase()
         val time = r.str("timeStamp")?.toLongOrNull() ?: return@mapNotNull null
         val symbol = r.str("tokenSymbol")?.replace(Regex("[^A-Za-z0-9.]"), "")?.ifEmpty { null } ?: return@mapNotNull null
+        val contract = r.str("contractAddress")?.lowercase() ?: return@mapNotNull null
         val decimals = r.str("tokenDecimal")?.toIntOrNull() ?: return@mapNotNull null
         val raw = r.str("value")?.toBigIntegerOrNull() ?: return@mapNotNull null
         val direction = when {
@@ -213,7 +251,7 @@ object ChainApi {
         }
         if (raw.signum() == 0) return@mapNotNull null
         val id = (r.str("hash") ?: return@mapNotNull null) + ":" + symbol + ":" + (r.str("logIndex") ?: "0")
-        row(time, direction, symbol, BigDecimal(raw, decimals), id, "token")
+        row(time, direction, tokenAsset(symbol, contract), BigDecimal(raw, decimals), id, "token")
     }
 
     private fun row(time: Long, direction: String, asset: String, quantity: BigDecimal, id: String, note: String): String =
