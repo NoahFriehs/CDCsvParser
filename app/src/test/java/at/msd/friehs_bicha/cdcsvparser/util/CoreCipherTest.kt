@@ -466,6 +466,17 @@ class CoreCipherTest {
     }
 
     @Test
+    fun theOwnExportRidesThePayloadAndIsOptional() {
+        val export = "CDCsvParser export v3\nrow;1\n#sheet\nLB;1;Loan"
+        val withExport = payloadFixture().toMutableMap().apply { put(CloudPayloadCodec.OWN_EXPORT, export) }
+        val decoded = CloudPayloadCodec.decodePayload(CloudPayloadCodec.encodePayload(withExport))
+        assertEquals(export, decoded[CloudPayloadCodec.OWN_EXPORT])
+        // An older document has none: the collections path restores it.
+        val legacy = CloudPayloadCodec.decodePayload(CloudPayloadCodec.encodePayload(payloadFixture()))
+        assertEquals(null, legacy[CloudPayloadCodec.OWN_EXPORT])
+    }
+
+    @Test
     fun byteishRepresentationsResolveToPlainArrays() {
         val bytes = byteArrayOf(1, -2, 3)
         assertArrayEquals(bytes, CoreCipher.bytesOrNull(bytes))

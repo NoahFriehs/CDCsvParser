@@ -14,10 +14,12 @@ import at.msd.friehs_bicha.cdcsvparser.App
 import android.widget.Toast
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.AppSettings
+import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionData
+import at.msd.friehs_bicha.cdcsvparser.util.CloudPayloadCodec
 import at.msd.friehs_bicha.cdcsvparser.util.FirebaseUtil
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.util.Toasts
@@ -35,6 +37,8 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
+import java.io.File
+import java.io.IOException
 import java.util.function.Consumer
 
 
@@ -73,7 +77,11 @@ internal suspend fun CoreService.handleSaveDataToFirebase() {
 internal suspend fun CoreService.handleLoadFromCloud() {
     // A failed load leaves the live model as it was: its file list and
     // combined selection still describe it.
+    restoredFromExport = false
     if (!loadFromFirebase()) return
+    // A document with the app's export was imported as a model file (the
+    // import set the file record and saved); one without restored rows only.
+    if (restoredFromExport) return
     replaceClearsCombinedState()
     provideDataToActivity()
     // The restored model is the fast-start state from now on: without the
@@ -171,6 +179,9 @@ internal suspend fun CoreService.loadFromMap(userMap: HashMap<String, Any>): Boo
                 errorCounter.post((errorCounter.value ?: 0) + 1)
                 return false
             }
+        }
+        (effective[CloudPayloadCodec.OWN_EXPORT] as? String)?.takeIf { e -> e.isNotBlank() }?.let { export ->
+            return restoreFromExport(export)
         }
         hasCryptoTx = appSettings.hasCryptoTx == "true"
         hasCardTx = appSettings.hasCardTx == "true"
@@ -344,4 +355,37 @@ internal suspend fun CoreService.loadFromMap(userMap: HashMap<String, Any>): Boo
         isRunning = true
     }
     return true
+}
+
+/** The history file a cloud restore writes the document's export to. */
+internal const val CLOUD_EXPORT_FILE = "cloud-backup.csv"
+
+/** The last restore came back through the document's export (cpp-core thread only). */
+private var restoredFromExport = false
+
+/**
+ * The cloud document's own export becomes a model file and is imported
+ * like the user's own export: every row field and the balance sheet come
+ * back, and the next start rebuilds from the file. Runs on the cpp-core
+ * thread.
+ */
+private fun CoreService.restoreFromExport(export: String): Boolean {
+    if (!isCoreInitialized) {
+        FileLog.e(TAG, "Cloud restore needs the C++ core, which is unavailable.")
+        errorCounter.post((errorCounter.value ?: 0) + 1)
+        return false
+    }
+    try {
+        File(App.instance.filesDir, CLOUD_EXPORT_FILE).writeText(export)
+    } catch (e: IOException) {
+        FileLog.e(TAG, "Writing the cloud export failed: $e")
+        errorCounter.post((errorCounter.value ?: 0) + 1)
+        return false
+    }
+    PreferenceHelper.setFileType(App.instance, CLOUD_EXPORT_FILE, AppType.OwnExport)
+    handleImport(null, CLOUD_EXPORT_FILE, AppType.OwnExport.ordinal)
+    val restored = PreferenceHelper.getModelFiles(App.instance) == listOf(CLOUD_EXPORT_FILE)
+    restoredFromExport = restored
+    if (restored) FileLog.i(TAG, "Cloud restore: the full model came back from the document's export")
+    return restored
 }

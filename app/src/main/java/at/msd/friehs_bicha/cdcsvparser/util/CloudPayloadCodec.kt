@@ -13,10 +13,17 @@ import kotlinx.serialization.json.put
 
 /**
  * The cloud document payload codec (pure): the firestore-shaped map of the
- * [CoreCipher.PAYLOAD_COLLECTIONS] <-> UTF-8 JSON bytes, the plaintext that
- * [CoreCipher] encrypts.
+ * [CoreCipher.PAYLOAD_COLLECTIONS] (+ the optional [OWN_EXPORT] text) <->
+ * UTF-8 JSON bytes, the plaintext that [CoreCipher] encrypts.
  */
 object CloudPayloadCodec {
+
+    /**
+     * The app's own CSV export (every row field + the balance sheet): a
+     * restore that finds it rebuilds the full model from it. Older
+     * versions read the collections and skip it.
+     */
+    const val OWN_EXPORT = "ownExport"
 
     /** The payload bytes are not a well-formed payload document. */
     class PayloadCodecException(message: String, cause: Throwable? = null) :
@@ -43,6 +50,7 @@ object CloudPayloadCodec {
                     JsonArray((payload[collection] as List<*>).map { elementOf(it) }),
                 )
             }
+            (payload[OWN_EXPORT] as? String)?.let { put(OWN_EXPORT, it) }
         }
         return root.toString().toByteArray(Charsets.UTF_8)
     }
@@ -66,6 +74,7 @@ object CloudPayloadCodec {
             }
             out[collection] = list
         }
+        ((rootObject[OWN_EXPORT] as? JsonPrimitive)?.takeIf { it.isString })?.let { out[OWN_EXPORT] = it.content }
         return out
     }
 

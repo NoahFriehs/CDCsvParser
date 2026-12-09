@@ -6,6 +6,8 @@ import at.msd.friehs_bicha.cdcsvparser.app.AppSettings
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.transactions.CCDBTransaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.DBTransaction
+import at.msd.friehs_bicha.cdcsvparser.util.CloudPayloadCodec
+import at.msd.friehs_bicha.cdcsvparser.util.CoreCipher
 import at.msd.friehs_bicha.cdcsvparser.util.FirebaseUtil
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.util.Toasts
@@ -46,6 +48,7 @@ internal suspend fun CoreService.Companion.saveToFireBase() {
     if (hasCryptoTx) appSettings.hasCryptoTx = "true"
 
     try {
+        val ownExport = csvExport()
         val docFields = withContext(Dispatchers.IO) {
             val dbWallets = java.util.ArrayList<DBWallet>()
             val dbOutsideWallets = java.util.ArrayList<DBWallet>()
@@ -62,7 +65,7 @@ internal suspend fun CoreService.Companion.saveToFireBase() {
             val collections = buildCollectionsMap(
                 dbWallets, dbOutsideWallets, dbTransactions, dbCardWallets, cardTransactions
             )
-            FirebaseUtil.buildEncryptedUserDoc(appSettings.toHashMap(), collections)
+            FirebaseUtil.buildEncryptedUserDoc(appSettings.toHashMap(), withOwnExport(collections, ownExport))
         }
         FirebaseUtil.writeUserDoc(
             uid,
@@ -75,5 +78,24 @@ internal suspend fun CoreService.Companion.saveToFireBase() {
     } catch (e: Exception) {
         FileLog.e(TAG, "saveToFireBase: failed to build the encrypted document: ${e.message}")
         Toasts.show(App.instance, R.string.error_saving_data)
+    }
+}
+
+/** A Firestore document holds at most 1 MiB; the encrypted payload stays below this. */
+private const val PAYLOAD_LIMIT_BYTES = 900_000
+
+/**
+ * [collections] + the app's own export: a restore rebuilds the full model
+ * from the export. When both would not fit one document the collections
+ * (only older versions read them) are left empty.
+ */
+internal fun withOwnExport(collections: HashMap<String, Any>, ownExport: String?): HashMap<String, Any> {
+    if (ownExport.isNullOrEmpty()) return collections
+    val full = HashMap(collections).apply { this[CloudPayloadCodec.OWN_EXPORT] = ownExport }
+    if (CloudPayloadCodec.encodePayload(full).size <= PAYLOAD_LIMIT_BYTES) return full
+    FileLog.w(TAG, "Cloud save: the document carries the export only (the collections would not fit)")
+    return HashMap<String, Any>().apply {
+        CoreCipher.PAYLOAD_COLLECTIONS.forEach { this[it] = java.util.ArrayList<Any>() }
+        this[CloudPayloadCodec.OWN_EXPORT] = ownExport
     }
 }

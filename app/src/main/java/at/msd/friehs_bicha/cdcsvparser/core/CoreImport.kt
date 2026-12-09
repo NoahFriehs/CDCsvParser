@@ -73,8 +73,8 @@ internal fun CoreService.detectedType(data: List<String>): AppType? {
 
 /**
  * Imports one history file INTO the model: the files [ImportComposition]
- * keeps stay, so a card export next to a crypto export shows both. [mode] = the fallback type for a file neither
- * its content nor the user decided.
+ * keeps stay, so a card export next to a crypto export shows both. [mode] =
+ * the fallback type for a file neither its content nor the user decided.
  */
 internal fun CoreService.handleFileImport(fileName: String, mode: Int) {
     val dir = App.instance.filesDir
