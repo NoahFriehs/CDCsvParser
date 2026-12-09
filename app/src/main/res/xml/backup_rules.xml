@@ -8,5 +8,6 @@
     <exclude domain="file" path="log/" />
     <exclude domain="file" path="widget.json" />
     <exclude domain="file" path="sync_secret.bin" />
+    <exclude domain="file" path="app_secrets.bin" />
     <exclude domain="file" path="sync_state.json" />
 </full-backup-content>

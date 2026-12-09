@@ -49,7 +49,7 @@ object DataWipe {
         CORE_SAVE_FILES,
         /** The retired Room database file an older install may have left behind. */
         LEGACY_DB,
-        /** All stored app settings (the DataStore store + the in-process cache). */
+        /** All stored app settings (the DataStore store + the in-process cache) and the secrets file. */
         DATASTORE,
         /** The on-disk price caches (deep history, symbol map, intraday refinement). */
         PRICE_CACHE_FILES,

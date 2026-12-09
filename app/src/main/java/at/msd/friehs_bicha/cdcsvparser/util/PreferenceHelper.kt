@@ -434,33 +434,19 @@ object PreferenceHelper {
      * sets the user-supplied CoinGecko API key (blank = unset,
      * the provider falls back to the build-time key / keyless).
      */
-    fun setCoinGeckoApiKey(context: Context, apiKey: String) {
-        awaitLoaded()
-        put(CG_API_KEY, apiKey)
-        persist(CG_API_KEY, apiKey)
-    }
+    fun setCoinGeckoApiKey(context: Context, apiKey: String) = setSecret(CG_API_KEY, apiKey)
 
     /** Returns the user-supplied CoinGecko API key ("" = unset). */
-    fun getCoinGeckoApiKey(context: Context): String {
-        awaitLoaded()
-        return cachedString(CG_API_KEY).orEmpty()
-    }
+    fun getCoinGeckoApiKey(context: Context): String = secret(CG_API_KEY)
 
     /**
      * sets the user-supplied CryptoCompare API key (blank =
      * unset, the deep source is then disabled).
      */
-    fun setCryptoCompareApiKey(context: Context, apiKey: String) {
-        awaitLoaded()
-        put(CC_API_KEY, apiKey)
-        persist(CC_API_KEY, apiKey)
-    }
+    fun setCryptoCompareApiKey(context: Context, apiKey: String) = setSecret(CC_API_KEY, apiKey)
 
     /** Returns the user-supplied CryptoCompare API key ("" = unset). */
-    fun getCryptoCompareApiKey(context: Context): String {
-        awaitLoaded()
-        return cachedString(CC_API_KEY).orEmpty()
-    }
+    fun getCryptoCompareApiKey(context: Context): String = secret(CC_API_KEY)
 
     /** The wrap-up summary's model provider; null = the summary is off. */
     fun getLlmProvider(context: Context): LlmSummary.Provider? {
@@ -498,16 +484,9 @@ object PreferenceHelper {
     }
 
     /** The key for the summary endpoint ("" = none; a local server may need none). */
-    fun getLlmApiKey(context: Context): String {
-        awaitLoaded()
-        return cachedString(LLM_API_KEY).orEmpty()
-    }
+    fun getLlmApiKey(context: Context): String = secret(LLM_API_KEY)
 
-    fun setLlmApiKey(context: Context, apiKey: String) {
-        awaitLoaded()
-        put(LLM_API_KEY, apiKey)
-        persist(LLM_API_KEY, apiKey)
-    }
+    fun setLlmApiKey(context: Context, apiKey: String) = setSecret(LLM_API_KEY, apiKey)
 
     /**
      * Returns the key model for the cloud documents ("keystore" or
@@ -531,19 +510,32 @@ object PreferenceHelper {
     }
 
     /** Returns the cloud password in password mode ("" = unset). */
-    fun getCloudPassword(context: Context): String {
-        awaitLoaded()
-        return cachedString(CLOUD_PASSWORD).orEmpty()
-    }
+    fun getCloudPassword(context: Context): String = secret(CLOUD_PASSWORD)
 
     /**
      * Sets the cloud password (an empty string clears it). Written only
      * from the settings entry, which exists solely in password mode.
      */
-    fun setCloudPassword(context: Context, password: String) {
+    fun setCloudPassword(context: Context, password: String) = setSecret(CLOUD_PASSWORD, password)
+
+    /**
+     * A secret from [SecretStore]. An older install kept it in this
+     * (backed-up) store in plain text: the first read moves it over.
+     */
+    private fun secret(key: String): String {
         awaitLoaded()
-        put(CLOUD_PASSWORD, password)
-        persist(CLOUD_PASSWORD, password)
+        val plain = cachedString(key)
+        if (plain != null) {
+            if (plain.isNotEmpty() && SecretStore.get(key).isEmpty()) SecretStore.set(key, plain)
+            PreferenceStore.remove(key)
+        }
+        return SecretStore.get(key)
+    }
+
+    private fun setSecret(key: String, value: String) {
+        awaitLoaded()
+        SecretStore.set(key, value)
+        if (cachedString(key) != null) PreferenceStore.remove(key)
     }
 
     /**
@@ -693,7 +685,10 @@ object PreferenceHelper {
      * defaults at once); the store file itself is cleared on the
      * facade's IO lane, like every other write here.
      */
-    fun clearAllStored(context: Context) = PreferenceStore.clearAll(context)
+    fun clearAllStored(context: Context) {
+        PreferenceStore.clearAll(context)
+        SecretStore.clear()
+    }
 
     private const val TAG = "PreferenceHelper"
 }

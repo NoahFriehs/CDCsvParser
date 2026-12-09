@@ -4,8 +4,10 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import at.msd.friehs_bicha.cdcsvparser.util.CoreCipher
+import at.msd.friehs_bicha.cdcsvparser.util.SecretStore
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,6 +52,16 @@ class KeystoreCipherCheck {
         assertNotNull(key)
         val plain = "cloud document".toByteArray()
         assertArrayEquals(plain, CoreCipher.decrypt(key!!, CoreCipher.encrypt(key, plain)))
+    }
+
+    @Test
+    fun theSecretsFileRoundTrips() {
+        SecretStore.set("cipher_check", "secret value")
+        SecretStore.dropCache()
+        assertEquals("secret value", SecretStore.get("cipher_check"))
+        SecretStore.set("cipher_check", "")
+        SecretStore.dropCache()
+        assertEquals("", SecretStore.get("cipher_check"))
     }
 
     @Test

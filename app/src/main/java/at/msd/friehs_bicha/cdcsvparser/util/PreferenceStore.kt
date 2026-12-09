@@ -158,6 +158,19 @@ internal object PreferenceStore {
         }
     }
 
+    /** Drops the string [key] from the cache and the store. */
+    fun remove(key: String) {
+        synchronized(cacheLock) { cache.remove(key) }
+        val ds = dataStore ?: return
+        scope.launch {
+            try {
+                ds.edit { it.remove(stringPreferencesKey(key)) }
+            } catch (e: Exception) {
+                FileLog.e(TAG, "remove $key failed: $e")
+            }
+        }
+    }
+
     /**
      * The boolean the store has COMMITTED for [key] (not the in-memory
      * cache, which a write updates first): the restart tests wait on it
