@@ -166,6 +166,8 @@
     <string name="sort_transactions">Transactions</string>
     <string name="sort_asc">Ascending</string>
     <string name="sort_desc">Descending</string>
+    <string name="account_delete_offline">No connection - the account was not deleted. Try again when online.</string>
+    <string name="account_delete_failed">The account could not be deleted. Try again later.</string>
     <string name="user_deleted">Account has been deleted</string>
 
     <string name="parsing_timeout">Parsing did not finish in time</string>

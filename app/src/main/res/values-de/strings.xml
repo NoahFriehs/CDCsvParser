@@ -159,6 +159,8 @@
     <string name="sort_asc">Aufsteigend</string>
     <string name="sort_desc">Absteigend</string>
     <string name="user_needs_to_autheticate">Der Benutzer muss sich neu authentifizieren.</string>
+    <string name="account_delete_offline">Keine Verbindung - der Account wurde nicht gelöscht. Versuche es online erneut.</string>
+    <string name="account_delete_failed">Der Account konnte nicht gelöscht werden. Versuche es später erneut.</string>
     <string name="user_deleted">Account wurde gelöscht</string>
 
 

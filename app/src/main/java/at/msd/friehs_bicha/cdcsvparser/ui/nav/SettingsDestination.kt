@@ -39,9 +39,12 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.SettingsScreen
 import at.msd.friehs_bicha.cdcsvparser.util.CloudMigration
 import at.msd.friehs_bicha.cdcsvparser.util.CoreCipher
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.firestore
 import com.google.firebase.Firebase
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -252,36 +255,55 @@ class SettingsViewModel : ViewModel() {
         logLines = emptyList()
     }
 
-    /** Deletes the cloud document + the account; the snackbar resource of the outcome. */
-    fun deleteAccount(onResult: (Int?) -> Unit) {
+    /** What a delete-account run did: the snackbar text and whether to sign out. */
+    data class AccountDeletion(val message: Int, val signOut: Boolean)
+
+    /**
+     * Deletes the cloud document, then the account: the document delete
+     * needs the user's auth, and an account that cannot be deleted
+     * (re-authentication needed) must not keep a document nobody can
+     * reach. A retry after signing in again re-runs both (the document
+     * delete is idempotent).
+     */
+    suspend fun deleteAccount(): AccountDeletion? = withContext(Dispatchers.IO) {
         val user = FirebaseAuth.getInstance().currentUser
         if (user == null) {
             FileLog.e("Settings-DeleteUser", "deleteUser: user is null")
-            return
+            return@withContext null
         }
-        Firebase.firestore.collection("user").document(user.uid).delete().addOnCompleteListener {
-            if (it.isSuccessful) FileLog.d("Settings-DeleteUser", "User deleted from database.")
-            else FileLog.e("Settings-DeleteUser", "User could not be deleted from database: ${it.exception}")
+        try {
+            // Offline, Firestore acknowledges a delete only once it reached the server.
+            Tasks.await(
+                Firebase.firestore.collection("user").document(user.uid).delete(),
+                ACCOUNT_DELETE_TIMEOUT_S,
+                TimeUnit.SECONDS,
+            )
+            FileLog.d("Settings-DeleteUser", "User deleted from database.")
+        } catch (e: TimeoutException) {
+            FileLog.w("Settings-DeleteUser", "Document delete not acknowledged: offline")
+            return@withContext AccountDeletion(R.string.account_delete_offline, signOut = false)
+        } catch (e: Exception) {
+            FileLog.e("Settings-DeleteUser", "User could not be deleted from database: $e")
+            return@withContext AccountDeletion(R.string.account_delete_failed, signOut = false)
         }
-        user.delete().addOnCompleteListener { task ->
-            if (task.isSuccessful) {
-                FileLog.d("Settings-DeleteUser", "User account deleted.")
-                onResult(R.string.user_deleted)
+        try {
+            Tasks.await(user.delete(), ACCOUNT_DELETE_TIMEOUT_S, TimeUnit.SECONDS)
+            FileLog.d("Settings-DeleteUser", "User account deleted.")
+            AccountDeletion(R.string.user_deleted, signOut = true)
+        } catch (e: Exception) {
+            FileLog.d("Settings-DeleteUser", e.toString())
+            if (e.toString().contains("requires recent authentication")) {
+                FileLog.d("Settings-DeleteUser", "User needs to reauthenticate.")
+                AccountDeletion(R.string.user_needs_to_autheticate, signOut = true)
             } else {
-                val exception = task.exception
-                if (exception != null) FileLog.d("Settings-DeleteUser", exception.toString())
-                if (exception?.toString()?.contains("requires recent authentication") == true) {
-                    FileLog.d("Settings-DeleteUser", "User needs to reauthenticate.")
-                    onResult(R.string.user_needs_to_autheticate)
-                } else {
-                    onResult(null)
-                }
+                AccountDeletion(R.string.account_delete_failed, signOut = false)
             }
         }
     }
 
     private companion object {
         const val LOG_TAIL_LINES = 2000
+        const val ACCOUNT_DELETE_TIMEOUT_S = 20L
     }
 }
 
@@ -396,9 +418,10 @@ fun SettingsDestination(
                             snack(R.string.log_cleared)
                         }
                         SettingsConfirm.LOGOUT -> logout()
-                        SettingsConfirm.DELETE_ACCOUNT -> {
-                            viewModel.deleteAccount { res -> if (res != null) snack(res, long = true) }
-                            logout()
+                        SettingsConfirm.DELETE_ACCOUNT -> scope.launch {
+                            val result = viewModel.deleteAccount() ?: return@launch
+                            snack(result.message, long = true)
+                            if (result.signOut) logout()
                         }
                     }
                 }) { Text(stringResource(R.string.yes)) }
