@@ -72,15 +72,14 @@ internal fun CoreService.detectedType(data: List<String>): AppType? {
 }
 
 /**
- * Imports one history file INTO the model: the files of the other part
- * (crypto vs card, [ImportComposition]) stay, so a card export next to a
- * crypto export shows both. [mode] = the fallback type for a file neither
+ * Imports one history file INTO the model: the files [ImportComposition]
+ * keeps stay, so a card export next to a crypto export shows both. [mode] = the fallback type for a file neither
  * its content nor the user decided.
  */
 internal fun CoreService.handleFileImport(fileName: String, mode: Int) {
     val dir = App.instance.filesDir
     val model = PreferenceHelper.getModelFiles(App.instance).filter { File(dir, it).exists() }
-    val files = ImportComposition.compose(model, fileName) { name ->
+    val files = ImportComposition.compose(model, fileName, { a, b -> typeOfFile(a)?.let { it == typeOfFile(b) } == true }) { name ->
         // Synced sources accumulate next to the user's own imports.
         if (name.startsWith(SyncStore.FILE_PREFIX)) {
             ImportComposition.Part.BROKER
@@ -89,7 +88,7 @@ internal fun CoreService.handleFileImport(fileName: String, mode: Int) {
         }
     }
     if (files.size >= 2) {
-        FileLog.i(TAG, "Import of $fileName keeps ${files.size - 1} file(s) of the other part: combined model")
+        FileLog.i(TAG, "Import of $fileName keeps ${files.size - 1} other file(s): combined model")
         parseCombinedSelection(files, mode)
     } else {
         handleImport(null, fileName, mode)

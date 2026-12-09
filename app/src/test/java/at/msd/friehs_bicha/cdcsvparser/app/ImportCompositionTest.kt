@@ -11,6 +11,8 @@ class ImportCompositionTest {
         "curve.csv" to AppType.CurveCard,
         "card.csv" to AppType.CroCard,
         "cdc.csv" to AppType.CdCsvParser,
+        "cdc2.csv" to AppType.CdCsvParser,
+        "curve2.csv" to AppType.CurveCard,
         "backup.csv" to AppType.OwnExport,
         "tr1.csv" to AppType.TradeRepublic,
         "tr2.csv" to AppType.TradeRepublic,
@@ -19,7 +21,9 @@ class ImportCompositionTest {
         "flatex2.csv" to AppType.Flatex,
     )
     private fun compose(model: List<String>, file: String) =
-        ImportComposition.compose(model, file) { types[it]?.let { t -> ImportComposition.partOf(t) } }
+        ImportComposition.compose(model, file, { a, b -> types[a] != null && types[a] == types[b] }) {
+            types[it]?.let { t -> ImportComposition.partOf(t) }
+        }
 
     @Test
     fun aCardFileJoinsTheCryptoPart() {
@@ -28,10 +32,22 @@ class ImportCompositionTest {
     }
 
     @Test
-    fun aFileReplacesItsOwnPart() {
-        // A new crypto export replaces BOTH old crypto files, the card part stays.
-        assertEquals(listOf("curve.csv", "cdc.csv"), compose(listOf("blockpit.csv", "kraken.csv", "curve.csv"), "cdc.csv"))
+    fun cryptoExportsAccumulate() {
+        // Kraken next to Crypto.com, a second Crypto.com span, BlockPit next to both:
+        // the core drops what two files share.
+        assertEquals(listOf("cdc.csv", "kraken.csv"), compose(listOf("cdc.csv"), "kraken.csv"))
+        assertEquals(listOf("cdc.csv", "cdc2.csv"), compose(listOf("cdc.csv"), "cdc2.csv"))
+        assertEquals(
+            listOf("blockpit.csv", "kraken.csv", "curve.csv", "cdc.csv"),
+            compose(listOf("blockpit.csv", "kraken.csv", "curve.csv"), "cdc.csv"),
+        )
+    }
+
+    @Test
+    fun aCardExportReplacesTheOtherCardType() {
         assertEquals(listOf("blockpit.csv", "card.csv"), compose(listOf("blockpit.csv", "curve.csv"), "card.csv"))
+        // Two spans of the same card export stay together.
+        assertEquals(listOf("curve.csv", "curve2.csv"), compose(listOf("curve.csv"), "curve2.csv"))
     }
 
     @Test
@@ -45,13 +61,13 @@ class ImportCompositionTest {
     fun theOwnExportIsAWholeModelAndStaysTheBase() {
         assertEquals(listOf("backup.csv"), compose(listOf("blockpit.csv", "curve.csv"), "backup.csv"))
         assertEquals(listOf("backup.csv", "curve.csv"), compose(listOf("backup.csv"), "curve.csv"))
-        assertEquals(listOf("backup.csv", "curve.csv", "cdc.csv"), compose(listOf("curve.csv", "backup.csv", "blockpit.csv"), "cdc.csv"))
+        assertEquals(listOf("backup.csv", "curve.csv", "blockpit.csv", "cdc.csv"), compose(listOf("curve.csv", "backup.csv", "blockpit.csv"), "cdc.csv"))
     }
 
     @Test
     fun brokerStatementsAccumulate() {
         assertEquals(listOf("tr1.csv", "tr2.csv"), compose(listOf("tr1.csv"), "tr2.csv"))
-        assertEquals(listOf("tr1.csv", "curve.csv", "cdc.csv"), compose(listOf("tr1.csv", "blockpit.csv", "curve.csv"), "cdc.csv"))
+        assertEquals(listOf("tr1.csv", "blockpit.csv", "curve.csv", "cdc.csv"), compose(listOf("tr1.csv", "blockpit.csv", "curve.csv"), "cdc.csv"))
         assertEquals(listOf("backup.csv", "tr1.csv"), compose(listOf("backup.csv"), "tr1.csv"))
     }
 
