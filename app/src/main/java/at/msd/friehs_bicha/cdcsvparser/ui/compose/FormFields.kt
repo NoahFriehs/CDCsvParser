@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
@@ -27,8 +28,5 @@ internal fun LabeledField(
     )
 }
 
-/**
- * A typed decimal: the decimal keyboard of a German locale writes a comma,
- * so "0,5" and "0.5" are the same number. null = no number.
- */
-internal fun decimalOf(text: String): Double? = text.trim().replace(',', '.').toDoubleOrNull()
+/** A typed decimal ([TypedNumber]: "0,5" = "0.5", German "1.500" = 1500). null = no number. */
+internal fun decimalOf(text: String): Double? = TypedNumber.parse(text)

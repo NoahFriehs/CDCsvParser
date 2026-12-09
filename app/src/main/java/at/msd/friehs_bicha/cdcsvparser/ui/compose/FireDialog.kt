@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -105,7 +106,7 @@ internal fun fireSettingsFrom(
     retire: String,
     currentYear: Int = LocalDate.now().year,
 ): FireSettings? {
-    fun num(s: String) = s.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() }
+    fun num(s: String) = TypedNumber.parse(s)?.takeIf { it.isFinite() }
     fun optNum(s: String): Result<Double?> =
         if (s.isBlank()) Result.success(null) else num(s)?.takeIf { it >= 0 }?.let { Result.success(it) } ?: Result.failure(IllegalArgumentException())
     fun optInt(s: String, range: IntRange): Result<Int?> =

@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
+import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import java.time.LocalDate
 
 /**
@@ -106,7 +107,7 @@ object TaxLines {
 
     /** A typed EUR amount ("12,50" or "12.50"); null = not a finite amount >= 0. */
     fun parseAmount(text: String): Double? =
-        text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 }
+        TypedNumber.parse(text)?.takeIf { it.isFinite() && it >= 0.0 }
 
     fun parse(lines: List<String>): Overview {
         val years = ArrayList<Year>()

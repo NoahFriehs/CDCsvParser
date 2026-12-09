@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
+import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeParseException
@@ -155,7 +156,7 @@ object SpendingLines {
      * positive amount (decimal comma accepted).
      */
     fun budgetLine(id: String, category: String, limit: String): String? {
-        val value = limit.replace(',', '.').trim().toDoubleOrNull() ?: return null
+        val value = TypedNumber.parse(limit) ?: return null
         if (!value.isFinite() || value <= 0.0 || category !in CATEGORIES) return null
         return "$KIND_BUDGET;$id;$category;${LiabilityLine.formatDecimal(value)}"
     }

@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
+import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
@@ -86,9 +87,9 @@ data class ManualTxLine(
         ): String? {
             val code = isin.trim().uppercase()
             if (!isIsin(code)) return null
-            val qty = quantity.replace(',', '.').trim().toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
+            val qty = TypedNumber.parse(quantity)?.takeIf { it.isFinite() && it > 0.0 }
                 ?: return null
-            val perShare = price.replace(',', '.').trim().toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 }
+            val perShare = TypedNumber.parse(price)?.takeIf { it.isFinite() && it >= 0.0 }
                 ?: return null
             return build(
                 id = id,
@@ -131,12 +132,12 @@ data class ManualTxLine(
             } else if (!isValidCurrency(sym)) {
                 return null
             }
-            val eurValue = eur.replace(',', '.').trim().toDoubleOrNull() ?: return null
+            val eurValue = TypedNumber.parse(eur) ?: return null
             if (!eurValue.isFinite() || eurValue < 0.0 || (type.isSpend && eurValue <= 0.0)) return null
             val qty = if (type.isSpend) {
                 eurValue
             } else {
-                amount.replace(',', '.').trim().toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
+                TypedNumber.parse(amount)?.takeIf { it.isFinite() && it > 0.0 }
                     ?: return null
             }
             val n = note.trim()

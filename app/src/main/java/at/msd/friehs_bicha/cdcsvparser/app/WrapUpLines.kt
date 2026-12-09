@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
+import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import java.time.YearMonth
 
 /**
@@ -108,5 +109,5 @@ object WrapUpLines {
 
     /** The threshold input ("1", "0,5") as a fraction; null = not a percentage in [0, 100]. */
     fun parsePercent(text: String): Double? =
-        text.replace(',', '.').trim().toDoubleOrNull()?.takeIf { it.isFinite() && it in 0.0..100.0 }?.div(100.0)
+        TypedNumber.parse(text)?.takeIf { it.isFinite() && it in 0.0..100.0 }?.div(100.0)
 }

@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -220,7 +221,7 @@ private fun BacktestDialog(
     var day by remember { mutableStateOf(LocalDate.now().minusYears(1)) }
     var picking by remember { mutableStateOf(false) }
     val symbol = ChartBenchmark.normalize(symbolText)
-    val amount = amountText.replace(',', '.').trim().toDoubleOrNull()
+    val amount = TypedNumber.parse(amountText)
     val dateFormat = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
 
     val closes by produceState<List<Pair<Long, Double>>?>(null, symbol, day, history) {
