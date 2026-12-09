@@ -146,8 +146,8 @@
     <string name="prices_loading">Prices are loading…</string>
     <string name="prices_busy">Price service busy, retrying…</string>
     <plurals name="fx_unconverted_note">
-        <item quantity="one">%1$d Crypto.com row in %2$s is shown without conversion: no EUR exchange rate yet. It converts once a rate can be loaded (needs a connection).</item>
-        <item quantity="other">%1$d Crypto.com rows in %2$s are shown without conversion: no EUR exchange rate yet. They convert once a rate can be loaded (needs a connection).</item>
+        <item quantity="one">%1$d imported row in %2$s is shown without conversion: no EUR exchange rate yet. It converts once a rate can be loaded (needs a connection).</item>
+        <item quantity="other">%1$d imported rows in %2$s are shown without conversion: no EUR exchange rate yet. They convert once a rate can be loaded (needs a connection).</item>
     </plurals>
     <string name="unpriced_symbols_note">No price yet for %1$s: valued at the baseline price where there is one, otherwise not counted.</string>
     <string name="offline_cached_prices_hours">Offline – last cached prices in use (oldest ≈ %1$d h)</string>

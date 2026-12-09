@@ -208,8 +208,11 @@ void TransactionManager::addCDCTransactionsToWallets(size_t begin, size_t count)
 
         switch (tx.getTransactionType()) {
             case dust_conversion_credited:
+                wallet->addTransaction(tx);
+                break;
             case crypto_purchase:
                 wallet->addTransaction(tx);
+                if (tx.getTransactionTypeString() == "buy") drawExchangeCash(tx);
                 break;
             case supercharger_deposit:
             case crypto_earn_program_created:
@@ -261,11 +264,15 @@ void TransactionManager::addCDCTransactionsToWallets(size_t begin, size_t count)
             case crypto_viban_exchange: {
                 // The export's coin amount is negative, its native positive:
                 // the coin leaves, the EUR proceeds (the native, EUR after
-                // the import conversion) arrive in the cash wallet.
+                // the import conversion) arrive in the cash wallet. A sale
+                // with no EUR rate yet keeps its quote's code in the notes:
+                // its proceeds stay in that currency's cash wallet.
                 wallet->book(tx, sellDelta(tx));
-                auto &eur = getOrCreateWallet(wallets, "EUR");
-                tx.setWalletId(eur.getWalletId());
-                eur.book(tx, proceedsDelta(tx));
+                const std::string quote = tx.getNotes();
+                auto &cash = getOrCreateWallet(
+                        wallets, BaseTransaction::isFiatCurrency(quote) ? quote : std::string("EUR"));
+                tx.setWalletId(cash.getWalletId());
+                cash.book(tx, proceedsDelta(tx));
                 break;
             }
             case dust_conversion_debited:
@@ -292,6 +299,24 @@ void TransactionManager::addCDCTransactionsToWallets(size_t begin, size_t count)
         }
 
     }
+}
+
+void TransactionManager::drawExchangeCash(const BaseTransaction &tx) {
+    // A Kraken trade-history buy is paid from the account's cash, which
+    // only its sales fill (the ledger's fiat deposits stay out): the cash
+    // there pays first, so reinvested proceeds are not counted twice. The
+    // coin keeps its full cost. The quote is EUR, or the code of a cost
+    // not converted yet.
+    const std::string &quote = tx.getNotes();
+    auto &cash = getOrCreateWallet(wallets, BaseTransaction::isFiatCurrency(quote) ? quote : std::string("EUR"));
+    const long double draw = std::min(std::max(cash.getBalance(), 0.0L), std::fabs(tx.getNativeAmount()));
+    if (draw <= 0.0L) return;
+    // A stored copy on the cash wallet, like a BlockPit trade's fiat side
+    // (the ledger rebuild reads it the same way).
+    BaseTransaction cashTx = tx;
+    cashTx.setAmount(draw);
+    cashTx.setNativeAmount(draw);
+    cash.withdraw(cashTx);
 }
 
 void TransactionManager::bookSwap(BaseTransaction &tx) {
@@ -383,10 +408,11 @@ void TransactionManager::addBlockPitTransactionsToWallets(size_t begin, size_t c
             }
 
             case crypto_earn_interest_paid: {
-                // Interest/Staking: incoming credit
+                // Interest/Staking: a reward, like CDC earn and Kraken staking
                 auto *wallet = &getOrCreateWallet(wallets, tx.getCurrencyType());
                 tx.setWalletId(wallet->getWalletId());
                 tx.setFromWalletId(wallet->getWalletId());
+                tx.setAmountToAmountBonus();
                 wallet->addTransaction(tx);
                 break;
             }
@@ -848,6 +874,7 @@ size_t TransactionManager::appendTransactions(std::vector<BaseTransaction> &txs,
         }
         fresh.push_back(tx);
     }
+    if (dedup && !card) duplicates += dropBlockPitOverlaps(fresh, mode == Mode::BlockPit);
     appendedDuplicateSkips_ += duplicates;
     if (fresh.empty()) {
         FileLog::i("TransactionManager",
@@ -882,6 +909,97 @@ size_t TransactionManager::appendTransactions(std::vector<BaseTransaction> &txs,
     FileLog::i("TransactionManager", "Append: added " + std::to_string(fresh.size()) +
              " row(s), skipped " + std::to_string(duplicates) + " duplicate(s)");
     return fresh.size();
+}
+
+namespace {
+
+// A BlockPit row: its parser keeps the source in the notes (after a
+// currency code when the row was in another fiat).
+bool isBlockPitRow(const BaseTransaction &tx) {
+    return tx.getNotes().find("Source: ") != std::string::npos &&
+           tx.getTransactionHash().rfind("manual:", 0) != 0;
+}
+
+struct Leg {
+    std::string coin;
+    long double amount;
+    long long time;
+};
+
+// The coin movements of a row (fiat sides left out): the row's own coin,
+// and the to-side of a swap (out) or a fiat purchase into a coin (in).
+std::vector<Leg> coinLegs(const BaseTransaction &tx) {
+    std::tm date = tx.getTransactionData().transactionDate;
+    const long long time = static_cast<long long>(timegm(&date));
+    std::vector<Leg> legs;
+    if (!BaseTransaction::isFiatCurrency(tx.getCurrencyType()) && tx.getAmount() != 0.0L)
+        legs.push_back({tx.getCurrencyType(), tx.getAmount(), time});
+    const std::string &to = tx.getToCurrencyType();
+    if (!to.empty() && !BaseTransaction::isFiatCurrency(to) && tx.getToAmount() > 0.0L) {
+        if (tx.getTransactionType() == STRING) legs.push_back({to, -tx.getToAmount(), time});
+        else if (tx.getTransactionType() == viban_purchase) legs.push_back({to, tx.getToAmount(), time});
+    }
+    return legs;
+}
+
+bool sameLeg(const Leg &a, const Leg &b) {
+    const long double tolerance = std::max(1e-8L, std::fabs(a.amount) * 1e-6L);
+    return a.coin == b.coin && std::llabs(a.time - b.time) <= 60 && std::fabs(a.amount - b.amount) <= tolerance;
+}
+
+} // namespace
+
+size_t TransactionManager::dropBlockPitOverlaps(std::vector<BaseTransaction> &fresh, bool freshIsBlockPit) {
+    // BlockPit gathers the exchanges' rows: next to an exchange's own
+    // export every trade would count twice. An exchange row goes when
+    // every coin leg of it has a BlockPit leg of the same coin and signed
+    // amount within a minute (each BlockPit leg matches once); a row only
+    // partly matched stays whole.
+    std::vector<Leg> blockPit;
+    for (const auto &tx: freshIsBlockPit ? fresh : transactions)
+        if (freshIsBlockPit || isBlockPitRow(tx))
+            for (const auto &leg: coinLegs(tx)) blockPit.push_back(leg);
+    if (blockPit.empty()) return 0;
+    std::vector<bool> used(blockPit.size(), false);
+    auto covered = [&](const BaseTransaction &tx) {
+        const auto legs = coinLegs(tx);
+        if (legs.empty()) return false;
+        std::vector<size_t> taken;
+        for (const auto &leg: legs) {
+            size_t hit = blockPit.size();
+            for (size_t i = 0; i < blockPit.size(); ++i) {
+                if (used[i] || std::find(taken.begin(), taken.end(), i) != taken.end()) continue;
+                if (sameLeg(leg, blockPit[i])) {
+                    hit = i;
+                    break;
+                }
+            }
+            if (hit == blockPit.size()) return false;
+            taken.push_back(hit);
+        }
+        for (size_t i: taken) used[i] = true;
+        return true;
+    };
+    size_t dropped = 0;
+    if (freshIsBlockPit) {
+        std::set<int> ids;
+        for (const auto &tx: transactions)
+            if (!isBlockPitRow(tx) && covered(tx)) ids.insert(tx.getTransactionId());
+        if (!ids.empty()) {
+            dropped = removeTransactionsWhere(
+                    [&](const BaseTransaction &tx) { return ids.count(tx.getTransactionId()) > 0; },
+                    "already in the BlockPit export");
+        }
+    } else {
+        const auto before = fresh.size();
+        fresh.erase(std::remove_if(fresh.begin(), fresh.end(), covered), fresh.end());
+        dropped = before - fresh.size();
+    }
+    if (dropped > 0) {
+        FileLog::i("TransactionManager", std::to_string(dropped) +
+                                                 " exchange row(s) left out: the BlockPit export holds them");
+    }
+    return dropped;
 }
 
 size_t TransactionManager::removeTransactionsByHashPrefix(const std::string &prefix) {

@@ -15,11 +15,11 @@ import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Crypto.com exports whose native currency is not EUR: the core books them
- * in EUR at each day's `<CUR>EUR=X` close. The rates come from the stock
- * price cache, handed over before every parse; a parse that met a currency
- * without rates fetches them in the background and parses the model files
- * once more.
+ * Rows in another currency than EUR (Crypto.com, Kraken, BlockPit, mapped
+ * CSVs): the core books them in EUR at each day's `<CUR>EUR=X` close. The
+ * rates come from the stock price cache, handed over before every parse; a
+ * parse that met a currency without rates fetches them in the background
+ * and parses the model files once more.
  */
 object CoreFx {
     private const val TAG = "CoreFx"
