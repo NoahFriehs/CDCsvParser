@@ -46,12 +46,11 @@ import at.msd.friehs_bicha.cdcsvparser.app.Backtest
 import at.msd.friehs_bicha.cdcsvparser.app.WatchItemLine
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -73,7 +72,7 @@ fun WatchlistSection() {
     val history = PriceHistoryPass.history.value
 
     LaunchedEffect(reloadKey) {
-        items = withContext(Dispatchers.IO) { CoreService.sheetLines(WatchItemLine.KIND) }
+        items = (coreOrBusy { CoreService.sheetLines(WatchItemLine.KIND) } ?: return@LaunchedEffect)
             .mapNotNull { WatchItemLine.parse(it) }
     }
 
@@ -92,7 +91,7 @@ fun WatchlistSection() {
                 onClick = { backtest = item.symbol },
                 onDelete = {
                     scope.launch {
-                        withContext(Dispatchers.IO) { CoreService.sheetDeleteEntry(WatchItemLine.KIND + item.id) }
+                        coreOrBusy { CoreService.sheetDeleteEntry(WatchItemLine.KIND + item.id) } ?: return@launch
                         reloadKey++
                     }
                 },
@@ -110,9 +109,9 @@ fun WatchlistSection() {
             onDismiss = { adding = false },
             onAdd = { symbol, onRejected ->
                 scope.launch {
-                    val ok = withContext(Dispatchers.IO) {
+                    val ok = coreOrBusy {
                         CoreService.sheetUpsert(WatchItemLine.buildLine(UUID.randomUUID().toString(), symbol, LocalDate.now()))
-                    }
+                    } ?: return@launch
                     if (ok) {
                         adding = false
                         reloadKey++
@@ -232,7 +231,7 @@ private fun BacktestDialog(
         }
     }
     val portfolio by produceState<ReturnsMetrics?>(null, day, history) {
-        value = withContext(Dispatchers.IO) { portfolioWindowMetrics(day, null, history) }
+        value = coreOrBusy { portfolioWindowMetrics(day, null, history) } ?: value
     }
     val result = closes?.let { c -> amount?.let { Backtest.run(it, day, c) } }
 

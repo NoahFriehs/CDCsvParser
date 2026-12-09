@@ -33,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.general.HistoryFileUtil
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ExportGuideSheet
@@ -40,8 +41,6 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.HistoryDialogContent
 import at.msd.friehs_bicha.cdcsvparser.ui.display.providerLabel
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import java.io.File
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
  * The upload history: pick an old upload to parse (single or combined), or
@@ -176,11 +175,11 @@ fun HistoryScreen(imports: ImportActions) {
 private fun rememberProviders(files: List<File>): Map<String, String> {
     val resources = LocalResources.current
     val labels by produceState(emptyMap<String, String>(), files) {
-        value = withContext(Dispatchers.IO) {
+        value = coreOrBusy {
             files.mapNotNull { file ->
                 providerLabel(CoreService.fileType(file.name))?.let { file.name to resources.getString(it) }
             }.toMap()
-        }
+        } ?: value
     }
     return labels
 }

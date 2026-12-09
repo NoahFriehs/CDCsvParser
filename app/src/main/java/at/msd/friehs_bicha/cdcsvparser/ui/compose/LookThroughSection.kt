@@ -35,6 +35,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.LookThroughLines
 import at.msd.friehs_bicha.cdcsvparser.app.LookThroughLines.Dimension
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.price.FundHoldings
 import at.msd.friehs_bicha.cdcsvparser.price.FundSources
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
@@ -76,7 +77,7 @@ fun LookThroughSection() {
         if (changed) revision++
     }
     val state by produceState<LookThroughState?>(null, dimension, revision) {
-        value = withContext(Dispatchers.IO) { loadLookThrough(dimension) }
+        value = coreOrBusy { loadLookThrough(dimension) } ?: value
     }
     var editing by remember { mutableStateOf<String?>(null) }
 
@@ -94,14 +95,14 @@ fun LookThroughSection() {
             existing = { dim -> s.splits[isin to dim] },
             onSave = { dim, weights ->
                 scope.launch {
-                    withContext(Dispatchers.IO) { CoreService.sheetUpsert(LookThroughLines.splitLine(isin, dim, weights)) }
+                    coreOrBusy { CoreService.sheetUpsert(LookThroughLines.splitLine(isin, dim, weights)) } ?: return@launch
                     editing = null
                     revision++
                 }
             },
             onRemove = { dim ->
                 scope.launch {
-                    withContext(Dispatchers.IO) { CoreService.sheetDeleteEntry("FS" + LookThroughLines.splitId(isin, dim)) }
+                    coreOrBusy { CoreService.sheetDeleteEntry("FS" + LookThroughLines.splitId(isin, dim)) } ?: return@launch
                     editing = null
                     revision++
                 }

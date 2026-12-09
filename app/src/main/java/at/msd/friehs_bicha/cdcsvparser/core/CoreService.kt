@@ -736,6 +736,10 @@ class CoreService private constructor() {
         /**
          * Runs [block] on the core thread, blocking the caller until it
          * returns. Passes through when already on the core thread.
+         *
+         * @throws CoreBusyException when the core thread did not answer
+         *   in 30 s (a long import holds it); a block that had not
+         *   started yet is dropped. Screen callers go through [coreOrBusy].
          */
         fun <T> onCoreThread(block: () -> T): T {
             if (Thread.currentThread().name == CORE_THREAD_NAME) return block()
@@ -744,6 +748,9 @@ class CoreService private constructor() {
                 return future.get(30, java.util.concurrent.TimeUnit.SECONDS)
             } catch (e: java.util.concurrent.ExecutionException) {
                 e.cause ?: e
+            } catch (e: java.util.concurrent.TimeoutException) {
+                future.cancel(false)
+                CoreBusyException(e)
             }
             throw error
         }

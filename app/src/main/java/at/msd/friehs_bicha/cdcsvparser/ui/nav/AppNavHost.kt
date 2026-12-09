@@ -50,6 +50,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import androidx.lifecycle.viewmodel.compose.viewModel
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.core.CoreBusy
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.HoldingsSection
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ManualScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.Motion
@@ -94,6 +95,11 @@ fun AppNavHost(showLoginFirst: Boolean) {
 
     LaunchedEffect(Unit) {
         if (showLoginFirst) navController.navigate(LoginRoute)
+    }
+
+    val coreBusyText = stringResource(R.string.core_busy)
+    LaunchedEffect(Unit) {
+        CoreBusy.events.collect { snackbarHostState.showSnackbar(coreBusyText) }
     }
 
     // Motion: fade each destination in, direction-neutral (the text-based

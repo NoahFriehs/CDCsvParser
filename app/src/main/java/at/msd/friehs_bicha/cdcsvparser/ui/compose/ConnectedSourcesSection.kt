@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -79,7 +80,7 @@ fun ConnectedSourcesSection() {
                 onSync = { sync(s.id) },
                 onRemove = {
                     scope.launch {
-                        withContext(Dispatchers.IO) {
+                        coreOrBusy {
                             val model = PreferenceHelper.getModelFiles(context)
                             SyncStore.remove(s.id)
                             ImportDispatch.rebuildWithout(context, model, s.files)

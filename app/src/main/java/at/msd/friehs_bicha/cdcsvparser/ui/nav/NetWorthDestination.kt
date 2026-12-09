@@ -12,6 +12,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import at.msd.friehs_bicha.cdcsvparser.core.orBusy
 import at.msd.friehs_bicha.cdcsvparser.app.FireOverview
 import at.msd.friehs_bicha.cdcsvparser.app.FireSettings
 import at.msd.friehs_bicha.cdcsvparser.app.GoalLine
@@ -118,55 +119,59 @@ class NetWorthViewModel(
      */
     fun refreshSnapshot() {
         viewModelScope.launch {
-            val lines = withContext(io) { sheet.netWorthSnapshot() }
-            val goals = withContext(io) {
-                sheet.sheetLines(GoalLine.KIND).mapNotNull { GoalLine.parse(it) }
-            }
-            val inputs = withContext(io) {
-                val wallets = wallets()
-                val held = wallets
-                    .filter { it !is CroCardWallet && !it.isOutsideWallet && it.currencyType != "EUR" }
-                    .groupBy { it.currencyType }
-                // Cache only (fresh, stale or static): a resume must not fetch per coin.
-                val prices = HeldPrices.fromCache(held.keys.toList())
-                val (securities, crypto) = held.entries.partition { Securities.isIsin(it.key) }
-                fun valueOf(cur: String, ws: List<Wallet>) = (prices[cur] ?: 0.0) * ws.sumOf { it.amount.toDouble() }
-                SankeyInputs(
-                    cryptoValues = crypto.associate { (cur, ws) -> cur to valueOf(cur, ws) },
-                    cashEur = cashOnExchange(wallets),
-                    // Securities held as wallets, by fund name.
-                    stocks = securities.map { (isin, ws) ->
-                        val name = Securities.nameFrom(ws.flatMap { w -> w.transactions.mapNotNull { it?.description } })
-                        (name ?: isin) to valueOf(isin, ws)
-                    },
-                    otherAssets = sheet.sheetLines(NonFinancialAssetLine.KIND)
-                        .mapNotNull { NonFinancialAssetLine.parse(it) }
-                        .map { it.label to it.valueEur },
-                    liabilities = sheet.sheetLines(LiabilityLine.KIND)
-                        .mapNotNull { LiabilityLine.parse(it) }
-                        .map { it.label to (it.balanceEur ?: 0.0) },
-                )
-            }
-            snapshot = lines.firstOrNull()?.let { NetWorthSnapshot.parse(it) }
-            goalRows = GoalProgressRow.from(goals, lines.mapNotNull { GoalProgress.parse(it) })
-            sankeyInputs = inputs
-            refreshFire()
+            orBusy { readSnapshot() }
         }
+    }
+
+    private suspend fun readSnapshot() {
+        val lines = withContext(io) { sheet.netWorthSnapshot() }
+        val goals = withContext(io) {
+            sheet.sheetLines(GoalLine.KIND).mapNotNull { GoalLine.parse(it) }
+        }
+        val inputs = withContext(io) {
+            val wallets = wallets()
+            val held = wallets
+                .filter { it !is CroCardWallet && !it.isOutsideWallet && it.currencyType != "EUR" }
+                .groupBy { it.currencyType }
+            // Cache only (fresh, stale or static): a resume must not fetch per coin.
+            val prices = HeldPrices.fromCache(held.keys.toList())
+            val (securities, crypto) = held.entries.partition { Securities.isIsin(it.key) }
+            fun valueOf(cur: String, ws: List<Wallet>) = (prices[cur] ?: 0.0) * ws.sumOf { it.amount.toDouble() }
+            SankeyInputs(
+                cryptoValues = crypto.associate { (cur, ws) -> cur to valueOf(cur, ws) },
+                cashEur = cashOnExchange(wallets),
+                // Securities held as wallets, by fund name.
+                stocks = securities.map { (isin, ws) ->
+                    val name = Securities.nameFrom(ws.flatMap { w -> w.transactions.mapNotNull { it?.description } })
+                    (name ?: isin) to valueOf(isin, ws)
+                },
+                otherAssets = sheet.sheetLines(NonFinancialAssetLine.KIND)
+                    .mapNotNull { NonFinancialAssetLine.parse(it) }
+                    .map { it.label to it.valueEur },
+                liabilities = sheet.sheetLines(LiabilityLine.KIND)
+                    .mapNotNull { LiabilityLine.parse(it) }
+                    .map { it.label to (it.balanceEur ?: 0.0) },
+            )
+        }
+        snapshot = lines.firstOrNull()?.let { NetWorthSnapshot.parse(it) }
+        goalRows = GoalProgressRow.from(goals, lines.mapNotNull { GoalProgress.parse(it) })
+        sankeyInputs = inputs
+        refreshFire()
     }
 
     /** Re-reads the FIRE lines (prices, spending or the series moved). */
     fun refreshFire() {
         viewModelScope.launch {
             val series = fireSeries
-            fire = withContext(io) { FireOverview.parse(sheet.fire(series)) }
+            fire = withContext(io) { orBusy { FireOverview.parse(sheet.fire(series)) } } ?: fire
         }
     }
 
     /** Stores the FIRE inputs; null resets them to the defaults. false = rejected. */
     suspend fun saveFire(settings: FireSettings?): Boolean {
         val ok = withContext(io) {
-            if (settings == null) sheet.delete(FireSettings.KIND) else sheet.upsert(settings.toLine())
-        }
+            orBusy { if (settings == null) sheet.delete(FireSettings.KIND) else sheet.upsert(settings.toLine()) }
+        } ?: return false
         refreshFire()
         return ok
     }
@@ -235,9 +240,14 @@ class NetWorthViewModel(
         if (lines.isNotEmpty()) {
             FileLog.d("NetWorthReturns", "Returns series ${lines.size} lines:\n" + lines.joinToString("\n"))
         }
+        val metricLines = if (firstDay == null || lines.isEmpty()) {
+            null
+        } else {
+            // Busy core: the shown returns stay.
+            withContext(io) { orBusy { sheet.returnMetrics(lines) } } ?: return
+        }
         returns = firstDay?.let {
-            lines.takeIf { l -> l.isNotEmpty() }
-                ?.let { withContext(io) { sheet.returnMetrics(it) } }
+            metricLines
                 ?.let { ReturnsMetrics.fromLines(it) }
                 ?.let { ReturnsState(it, firstDay, if (benchmarkDaily != null) benchmark else "", estimatedBefore) }
         }

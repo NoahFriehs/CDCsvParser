@@ -87,6 +87,7 @@
     <string name="delete_price_caches_question">Löscht den heruntergeladenen Preisverlauf und den Symbol-Cache. Der nächste Parse lädt den Verlauf neu; die CSV-Importe bleiben erhalten.</string>
     <string name="caches_deleted">Preis-Caches gelöscht.</string>
     <string name="caches_already_empty">Keine zu löschenden Preis-Caches.</string>
+    <string name="core_busy">Die App importiert gerade - versuche es gleich noch einmal.</string>
     <string name="delete_all_data_section">Daten</string>
     <string name="delete_all_data_help">Entfernt die App-Daten auf diesem Gerät – die importierten Daten und die Upload-Historie, die Einstellungen, die Preis-Caches und die Logs. Importiere die Original-CSV-Exporte oder den CSV-Export dieser App erneut, um sie wiederherzustellen.</string>
     <string name="delete_all_data">Alle Daten löschen</string>

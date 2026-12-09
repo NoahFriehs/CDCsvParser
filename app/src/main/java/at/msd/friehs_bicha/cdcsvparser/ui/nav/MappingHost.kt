@@ -17,6 +17,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.MappingGuess
 import at.msd.friehs_bicha.cdcsvparser.app.MappingProfile
 import at.msd.friehs_bicha.cdcsvparser.app.MappingSuggest
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.core.MappedImport
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.MappingActions
@@ -73,7 +74,7 @@ fun MappingHost(
     val endpoint = remember { LlmClient.configured(context) }
     val actions = remember(lines, endpoint) {
         MappingActions(
-            preview = { profile -> withContext(Dispatchers.IO) { CoreService.mappingPreview(lines, profile) } },
+            preview = { profile -> coreOrBusy { CoreService.mappingPreview(lines, profile) } },
             suggest = endpoint?.let { e ->
                 { system, user ->
                     withContext(Dispatchers.IO) {

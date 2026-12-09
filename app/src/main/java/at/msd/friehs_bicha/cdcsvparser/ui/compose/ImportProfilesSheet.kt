@@ -37,9 +37,8 @@ import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.MappingProfile
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
-import kotlinx.coroutines.Dispatchers
+import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * The saved mapping profiles: rename, delete (rows imported with one stay),
@@ -61,14 +60,14 @@ fun ImportProfilesSheet(onDismiss: () -> Unit) {
     val invalid = stringResource(R.string.profiles_paste_invalid)
     val copySuffix = stringResource(R.string.profiles_copy_suffix)
     LaunchedEffect(version) {
-        withContext(Dispatchers.IO) {
-            user = CoreService.userProfiles()
-            builtins = CoreService.builtinProfiles()
+        coreOrBusy { CoreService.userProfiles() to CoreService.builtinProfiles() }?.let {
+            user = it.first
+            builtins = it.second
         }
     }
     fun save(profile: MappingProfile, after: () -> Unit = {}) {
         scope.launch {
-            val ok = withContext(Dispatchers.IO) { CoreService.sheetUpsert(profile.toLine()) }
+            val ok = coreOrBusy { CoreService.sheetUpsert(profile.toLine()) } ?: return@launch
             if (ok) after() else message = invalid
             version++
         }
@@ -155,7 +154,7 @@ fun ImportProfilesSheet(onDismiss: () -> Unit) {
                 TextButton(onClick = {
                     deleting = null
                     scope.launch {
-                        withContext(Dispatchers.IO) { CoreService.sheetDeleteEntry("MP${profile.id}") }
+                        coreOrBusy { CoreService.sheetDeleteEntry("MP${profile.id}") } ?: return@launch
                         version++
                     }
                 }) { Text(stringResource(R.string.profiles_delete), color = MaterialTheme.colorScheme.error) }

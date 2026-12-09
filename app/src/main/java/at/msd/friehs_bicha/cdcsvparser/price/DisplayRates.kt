@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
+import at.msd.friehs_bicha.cdcsvparser.core.orBusy
 import android.content.Context
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
@@ -21,7 +22,7 @@ object DisplayRates {
         applyCached(code)
         if (code != "EUR" && StockPriceStore.refreshFxSync(code)) applyCached(code)
         // The posted overview / wallet texts were formatted with the old rate.
-        if (DisplayCurrency.state.value != before) CoreService.repostForDisplay()
+        if (DisplayCurrency.state.value != before) orBusy { CoreService.repostForDisplay() }
     }
 
     /** The saved display currency at its cached rate (no network): a background pass formats with it. */

@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
 import android.content.Context
+import at.msd.friehs_bicha.cdcsvparser.core.orBusy
 import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import androidx.compose.runtime.getValue
@@ -74,7 +75,7 @@ class HeroViewModel(
      */
     fun refreshSheetLines() {
         viewModelScope.launch {
-            sheetLines = withContext(io) { sheet.netWorthSnapshot() }
+            sheetLines = withContext(io) { orBusy { sheet.netWorthSnapshot() } } ?: sheetLines
         }
     }
 

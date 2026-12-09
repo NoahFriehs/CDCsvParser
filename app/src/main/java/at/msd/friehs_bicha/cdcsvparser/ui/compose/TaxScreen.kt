@@ -52,6 +52,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.app.TaxLines
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
@@ -76,7 +77,7 @@ fun TaxScreen(
     val history = PriceHistoryPass.history.value
     var revision by remember { mutableIntStateOf(0) }
     val taxData by produceState<TaxData?>(null, history, revision) {
-        value = withContext(Dispatchers.IO) { computeOverview(history.mapValues { it.value.points }) }
+        value = coreOrBusy { computeOverview(history.mapValues { it.value.points }) } ?: value
     }
     val overview = taxData?.overview
     var selected by remember { mutableStateOf<Int?>(null) }
@@ -193,10 +194,10 @@ fun TaxScreen(
                     },
                     onOption2022 = { on ->
                         scope.launch {
-                            withContext(Dispatchers.IO) {
+                            coreOrBusy {
                                 if (on) CoreService.sheetUpsert(E1kvLines.OPTION_2022_LINE)
                                 else CoreService.sheetDeleteEntry(E1kvLines.OPTION_2022_KEY)
-                            }
+                            } ?: return@launch
                             revision++
                         }
                     },
@@ -397,7 +398,8 @@ private fun DeemedDialog(
 
     fun write(block: () -> Boolean) {
         scope.launch {
-            if (withContext(Dispatchers.IO) { block() }) onChanged() else failed = true
+            val ok = coreOrBusy { block() } ?: return@launch
+            if (ok) onChanged() else failed = true
         }
     }
 
@@ -508,7 +510,8 @@ private fun ForeignTaxDialog(year: Int, current: Double?, onDismiss: () -> Unit,
     val scope = rememberCoroutineScope()
     fun write(block: () -> Boolean) {
         scope.launch {
-            if (withContext(Dispatchers.IO) { block() }) onChanged() else invalid = true
+            val ok = coreOrBusy { block() } ?: return@launch
+            if (ok) onChanged() else invalid = true
         }
     }
     AlertDialog(

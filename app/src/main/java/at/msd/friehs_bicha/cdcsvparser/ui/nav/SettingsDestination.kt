@@ -30,6 +30,7 @@ import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.util.ExportFileNaming
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.core.DataWipe
 import at.msd.friehs_bicha.cdcsvparser.core.QuoteStores
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
@@ -161,7 +162,7 @@ class SettingsViewModel : ViewModel() {
      * export is kept for [exportTo], so the core serializes it once.
      */
     suspend fun exportReady(): Boolean {
-        pendingExport = withContext(Dispatchers.IO) { CoreService.csvExport() }
+        pendingExport = coreOrBusy { CoreService.csvExport() }
         return pendingExport != null
     }
 
@@ -173,7 +174,7 @@ class SettingsViewModel : ViewModel() {
     /** Writes the core's CSV export; the result string resource for the snackbar. */
     suspend fun exportTo(uri: Uri): Int {
         val csv = pendingExport.also { pendingExport = null }
-            ?: withContext(Dispatchers.IO) { CoreService.csvExport() }
+            ?: coreOrBusy { CoreService.csvExport() }
             ?: return R.string.export_not_ready
         return try {
             withContext(Dispatchers.IO) {

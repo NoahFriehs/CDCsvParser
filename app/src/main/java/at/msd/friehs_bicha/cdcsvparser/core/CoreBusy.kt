@@ -1,0 +1,32 @@
+package at.msd.friehs_bicha.cdcsvparser.core
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.withContext
+
+/** The core thread did not answer in time: a long import holds it. */
+class CoreBusyException(cause: Throwable) : RuntimeException("core thread busy", cause)
+
+/** The "busy, try again" signal the app shell shows as a snackbar. */
+object CoreBusy {
+    private val _events = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val events: SharedFlow<Unit> = _events.asSharedFlow()
+
+    fun report() {
+        _events.tryEmit(Unit)
+    }
+}
+
+/** [block]; null when the core thread was busy, after the busy snackbar was asked for. */
+inline fun <T> orBusy(block: () -> T): T? =
+    try {
+        block()
+    } catch (_: CoreBusyException) {
+        CoreBusy.report()
+        null
+    }
+
+/** [orBusy] off the main thread. Screens keep their old state on null. */
+suspend fun <T> coreOrBusy(block: suspend () -> T): T? = withContext(Dispatchers.IO) { orBusy { block() } }

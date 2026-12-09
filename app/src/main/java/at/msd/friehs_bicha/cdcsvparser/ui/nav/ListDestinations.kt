@@ -15,6 +15,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnSeriesBuilder
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
 import at.msd.friehs_bicha.cdcsvparser.core.Core
@@ -52,9 +53,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import com.google.firebase.auth.FirebaseAuth
 import java.math.BigDecimal
 import java.time.LocalDate
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.withContext
 
 private const val EMAIL_ADDRESS = "cdcsvparser@gmail.com"
 
@@ -273,13 +272,13 @@ fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> U
     val history = PriceHistoryPass.history.value
     LaunchedEffect(selected?.currencyType, history) {
         val currency = selected?.currencyType
-        returns = if (currency == null) null else withContext(Dispatchers.IO) { walletReturns(currency, history) }
+        returns = if (currency == null) null else coreOrBusy { walletReturns(currency, history) } ?: returns
     }
     LaunchedEffect(selected?.walletId, wallets) {
         val id = selected?.walletId ?: return@LaunchedEffect
         selectedFlow.value = id
         // The read joins the cpp-core thread (busy during an import): off the main thread.
-        assets = withContext(Dispatchers.IO) { Core.onCoreThread { Core.getAssetMap(id) } }
+        assets = coreOrBusy { Core.onCoreThread { Core.getAssetMap(id) } } ?: assets
         FileLog.d("AssetsFilter", "showing aggregates for wallet $id (${selected.name})")
     }
     // The wallet's value per day: its ledger quantity at that day's close

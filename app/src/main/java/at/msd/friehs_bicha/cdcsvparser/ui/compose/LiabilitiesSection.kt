@@ -26,14 +26,13 @@ import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 import java.util.UUID
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** The dialog state: [initial] = null is an add, a parsed row is an edit. */
 data class LiabilityDialogState(val initial: LiabilityLine?)
@@ -69,11 +68,11 @@ fun LiabilitiesSection() {
     LaunchedEffect(Unit) {
         // The sheet read hops the cpp-core thread (a blocking join):
         // keep it off the UI thread.
-        lines = withContext(Dispatchers.IO) { CoreService.sheetLines(LiabilityLine.KIND) }
+        lines = coreOrBusy { CoreService.sheetLines(LiabilityLine.KIND) } ?: lines
     }
 
     suspend fun reload() {
-        lines = withContext(Dispatchers.IO) { CoreService.sheetLines(LiabilityLine.KIND) }
+        lines = coreOrBusy { CoreService.sheetLines(LiabilityLine.KIND) } ?: lines
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -92,9 +91,9 @@ fun LiabilitiesSection() {
                         scope.launch {
                             // Delete = core upsert + auto-save (a full state
                             // file write): the blocking hop stays off the UI.
-                            val ok = withContext(Dispatchers.IO) {
+                            val ok = coreOrBusy {
                                 CoreService.sheetDeleteEntry(LiabilityLine.KIND + row.id)
-                            }
+                            } ?: return@launch
                             if (ok) reload()
                         }
                     },
@@ -131,7 +130,7 @@ fun LiabilitiesSection() {
             scope.launch {
                 // The core hop blocks on the caller (upsert + auto-save,
                 // a full state file write): run it off the UI thread.
-                val ok = withContext(Dispatchers.IO) { CoreService.sheetUpsert(line) }
+                val ok = coreOrBusy { CoreService.sheetUpsert(line) } ?: return@launch
                 if (ok) {
                     dialog = null
                     coreRejected = false

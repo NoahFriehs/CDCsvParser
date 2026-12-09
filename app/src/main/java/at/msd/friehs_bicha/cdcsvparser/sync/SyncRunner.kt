@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.sync
 
+import at.msd.friehs_bicha.cdcsvparser.core.orBusy
 import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.core.CoreModeMapper
@@ -35,7 +36,10 @@ object SyncRunner {
             for (file in result.changedFiles) {
                 val type = typeOf(source.kind)
                 PreferenceHelper.setFileType(App.instance, file, type)
-                CoreService.importFileBlocking(file, CoreModeMapper.toCoreMode(type) ?: continue)
+                val mode = CoreModeMapper.toCoreMode(type) ?: continue
+                // A busy core (a long import) must not fail the whole sync; the file stays stored.
+                orBusy { CoreService.importFileBlocking(file, mode) }
+                    ?: FileLog.w(TAG, "Sync: core busy, $file not imported this time")
             }
             total += result.added
         }

@@ -35,10 +35,9 @@ import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.app.ManualTxLine
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -62,7 +61,7 @@ fun ManualScreen() {
     }
 
     suspend fun reload() {
-        lines = withContext(Dispatchers.IO) { CoreService.manualLines() }
+        lines = coreOrBusy { CoreService.manualLines() } ?: lines
     }
 
     LaunchedEffect(Unit) { reload() }
@@ -89,7 +88,7 @@ fun ManualScreen() {
                 onEdit = { dialog = ManualDialogState(row) },
                 onDelete = {
                     scope.launch {
-                        val ok = withContext(Dispatchers.IO) { CoreService.manualDelete(row.id) }
+                        val ok = coreOrBusy { CoreService.manualDelete(row.id) } ?: return@launch
                         if (ok) reload()
                     }
                 },
@@ -109,7 +108,7 @@ fun ManualScreen() {
         },
         onSave = { line ->
             scope.launch {
-                val ok = withContext(Dispatchers.IO) { CoreService.manualUpsert(line) }
+                val ok = coreOrBusy { CoreService.manualUpsert(line) } ?: return@launch
                 if (ok) {
                     dialog = null
                     coreRejected = false
@@ -134,7 +133,7 @@ fun ManualAddDialog(onDone: () -> Unit) {
         onDismiss = onDone,
         onSave = { line ->
             scope.launch {
-                val ok = withContext(Dispatchers.IO) { CoreService.manualUpsert(line) }
+                val ok = coreOrBusy { CoreService.manualUpsert(line) } ?: return@launch
                 if (ok) onDone() else coreRejected = true
             }
         },

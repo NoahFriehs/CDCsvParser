@@ -30,6 +30,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import at.msd.friehs_bicha.cdcsvparser.core.CoreBusy
+import at.msd.friehs_bicha.cdcsvparser.core.CoreBusyException
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
@@ -98,6 +100,9 @@ fun ImportHost(
                     try {
                         val (file, dedup) = ImportDispatch.storePicked(context, uri)
                         Triple(file, dedup, ImportDispatch.typeUndecided(file))
+                    } catch (e: CoreBusyException) {
+                        CoreBusy.report()
+                        null
                     } catch (e: Exception) {
                         FileLog.e("ImportHost", "Error handling selected file: $e")
                         failed = e.message ?: parseError

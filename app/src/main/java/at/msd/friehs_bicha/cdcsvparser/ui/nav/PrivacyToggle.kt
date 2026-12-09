@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
+import at.msd.friehs_bicha.cdcsvparser.core.orBusy
 import android.content.Context
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,7 +35,7 @@ fun setPrivacy(context: Context, on: Boolean) {
     Privacy.set(on)
     PreferenceStore.saveInBackground {
         PreferenceHelper.setPrivacyMode(context, on)
-        CoreService.repostForDisplay()
+        orBusy { CoreService.repostForDisplay() }
         // The widget reads the setting when it draws.
         WidgetStore.redraw(context)
     }

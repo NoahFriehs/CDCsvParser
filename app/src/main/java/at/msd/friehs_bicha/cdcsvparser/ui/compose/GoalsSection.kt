@@ -36,10 +36,9 @@ import at.msd.friehs_bicha.cdcsvparser.app.GoalLine
 import at.msd.friehs_bicha.cdcsvparser.app.GoalMetric
 import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 import java.util.UUID
@@ -76,11 +75,11 @@ fun GoalsSection(onChanged: () -> Unit = {}) {
     LaunchedEffect(Unit) {
         // The sheet read hops the cpp-core thread (a blocking join):
         // keep it off the UI thread.
-        lines = withContext(Dispatchers.IO) { CoreService.sheetLines(GoalLine.KIND) }
+        lines = coreOrBusy { CoreService.sheetLines(GoalLine.KIND) } ?: lines
     }
 
     suspend fun reload() {
-        lines = withContext(Dispatchers.IO) { CoreService.sheetLines(GoalLine.KIND) }
+        lines = coreOrBusy { CoreService.sheetLines(GoalLine.KIND) } ?: lines
         onChanged()
     }
 
@@ -99,9 +98,9 @@ fun GoalsSection(onChanged: () -> Unit = {}) {
                         scope.launch {
                             // Delete = core upsert + auto-save (a full state
                             // file write): the blocking hop stays off the UI.
-                            val ok = withContext(Dispatchers.IO) {
+                            val ok = coreOrBusy {
                                 CoreService.sheetDeleteEntry(GoalLine.KIND + row.id)
-                            }
+                            } ?: return@launch
                             if (ok) reload()
                         }
                     },
@@ -124,7 +123,7 @@ fun GoalsSection(onChanged: () -> Unit = {}) {
             scope.launch {
                 // The core hop blocks on the caller (upsert + auto-save,
                 // a full state file write): run it off the UI thread.
-                val ok = withContext(Dispatchers.IO) { CoreService.sheetUpsert(line) }
+                val ok = coreOrBusy { CoreService.sheetUpsert(line) } ?: return@launch
                 if (ok) {
                     dialog = null
                     coreRejected = false

@@ -44,6 +44,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.WrapUpLines
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
@@ -77,12 +78,12 @@ fun WrapUpScreen() {
     val resources = LocalResources.current
 
     val wrap by produceState<WrapUpLines.Month?>(null, month) {
-        value = withContext(Dispatchers.IO) { WrapUpLines.parse(CoreService.query("WRAPUP;$month")) }
+        value = coreOrBusy { WrapUpLines.parse(CoreService.query("WRAPUP;$month")) } ?: value
     }
     val portfolio by produceState<ReturnsMetrics?>(null, month, history) {
-        value = withContext(Dispatchers.IO) {
+        value = coreOrBusy {
             portfolioWindowMetrics(month.atDay(1).minusDays(1), month.atEndOfMonth(), history)
-        }
+        } ?: value
     }
     var hideSmall by remember { mutableStateOf(PreferenceHelper.getWrapUpHideSmall(context)) }
     var moversOptions by remember { mutableStateOf(false) }

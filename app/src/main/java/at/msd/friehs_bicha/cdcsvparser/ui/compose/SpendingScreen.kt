@@ -46,11 +46,10 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.monthTitle
 import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.app.SpendingLines
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -93,7 +92,7 @@ fun SpendingScreen() {
     var hasCardData by remember { mutableStateOf<Boolean?>(null) }
 
     LaunchedEffect(Unit) {
-        val withData = withContext(Dispatchers.IO) { CoreService.query("MONTHS") }
+        val withData = (coreOrBusy { CoreService.query("MONTHS") } ?: return@LaunchedEffect)
             .mapNotNull { runCatching { YearMonth.parse(it) }.getOrNull() }
         val (all, open) = SpendingLines.months(withData, YearMonth.now())
         months = all
@@ -101,7 +100,7 @@ fun SpendingScreen() {
         hasCardData = withData.isNotEmpty()
     }
     LaunchedEffect(month, reloadKey) {
-        state = withContext(Dispatchers.IO) {
+        state = coreOrBusy {
             val ym = month.toString()
             SpendingState(
                 categories = CoreService.query("SPEND;$ym").mapNotNull { SpendingLines.parseCategory(it) },
@@ -109,21 +108,21 @@ fun SpendingScreen() {
                 merchants = CoreService.query("MERCHANTS;$ym").mapNotNull { SpendingLines.parseMerchant(it) },
                 recurring = CoreService.query("RECURRING").mapNotNull { SpendingLines.parseRecurring(it) },
             )
-        }
+        } ?: state
     }
 
     LaunchedEffect(historyCategory, reloadKey) {
-        history = withContext(Dispatchers.IO) {
+        history = coreOrBusy {
             SpendingLines.parseHistory(CoreService.query("HISTORY;" + (historyCategory ?: "ALL")))
-        }
+        } ?: history
     }
 
     fun edit(line: String?, deleteId: String?) {
         scope.launch {
-            withContext(Dispatchers.IO) {
+            coreOrBusy {
                 if (line != null) CoreService.sheetUpsert(line)
                 if (deleteId != null) CoreService.sheetDeleteEntry(deleteId)
-            }
+            } ?: return@launch
             dialog = null
             reloadKey++
         }

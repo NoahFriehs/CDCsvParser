@@ -24,11 +24,10 @@ import at.msd.friehs_bicha.cdcsvparser.app.IncomeLines
 import at.msd.friehs_bicha.cdcsvparser.app.TaxLines
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.time.YearMonth
 
 /**
@@ -42,7 +41,7 @@ fun IncomeScreen(
     onOpenRows: (label: String, ids: List<Int>) -> Unit = { _, _ -> },
 ) {
     val data by produceState<IncomeLines.Data?>(null) {
-        value = withContext(Dispatchers.IO) { loadIncome() }
+        value = coreOrBusy { loadIncome() } ?: value
     }
     val names = remember(data) { Securities.fundNames(Core.walletsFeed.value.orEmpty()) }
     Column(

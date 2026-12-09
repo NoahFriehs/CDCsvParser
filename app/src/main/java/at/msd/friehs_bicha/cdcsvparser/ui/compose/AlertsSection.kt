@@ -42,11 +42,10 @@ import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.AlertDirection
 import at.msd.friehs_bicha.cdcsvparser.app.PriceAlertLine
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.work.PriceRefreshWorker
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** The dialog state: [initial] = null is an add, a parsed row is an edit. */
 data class AlertDialogState(val initial: PriceAlertLine?)
@@ -93,14 +92,14 @@ fun AlertsSection() {
     LaunchedEffect(Unit) {
         // The sheet reads hop the cpp-core thread (a blocking join):
         // keep them off the UI thread.
-        withContext(Dispatchers.IO) {
-            lines = CoreService.sheetLines(PriceAlertLine.KIND)
-            heldSymbols = CoreService.heldAlertSymbols()
+        coreOrBusy { CoreService.sheetLines(PriceAlertLine.KIND) to CoreService.heldAlertSymbols() }?.let {
+            lines = it.first
+            heldSymbols = it.second
         }
     }
 
     suspend fun reload() {
-        lines = withContext(Dispatchers.IO) { CoreService.sheetLines(PriceAlertLine.KIND) }
+        lines = coreOrBusy { CoreService.sheetLines(PriceAlertLine.KIND) } ?: lines
     }
 
     // The POST_NOTIFICATIONS request (API 33+): fired contextually on the
@@ -181,9 +180,9 @@ fun AlertsSection() {
                         scope.launch {
                             // Delete = core upsert + auto-save (a full state
                             // file write): the blocking hop stays off the UI.
-                            val ok = withContext(Dispatchers.IO) {
+                            val ok = coreOrBusy {
                                 CoreService.sheetDeleteEntry(PriceAlertLine.KIND + row.id)
-                            }
+                            } ?: return@launch
                             if (ok) reload()
                         }
                     },
@@ -218,7 +217,7 @@ fun AlertsSection() {
             scope.launch {
                 // The core hop blocks on the caller (upsert + auto-save,
                 // a full state file write): run it off the UI thread.
-                val ok = withContext(Dispatchers.IO) { CoreService.sheetUpsert(line) }
+                val ok = coreOrBusy { CoreService.sheetUpsert(line) } ?: return@launch
                 if (ok) {
                     dialog = null
                     coreRejected = false
