@@ -291,8 +291,11 @@ object CoreCipher {
      */
     fun encrypt(key: SecretKey, plaintext: ByteArray): ByteArray {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        val iv = ByteArray(GCM_IV_BYTES).also { SecureRandom().nextBytes(it) }
-        cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(GCM_TAG_BITS, iv))
+        // The cipher draws the IV: an AndroidKeyStore key refuses a
+        // caller-provided one ("Caller-provided IV not permitted").
+        cipher.init(Cipher.ENCRYPT_MODE, key)
+        val iv = cipher.iv
+        check(iv != null && iv.size == GCM_IV_BYTES) { "unexpected GCM IV length ${iv?.size}" }
         return iv + cipher.doFinal(plaintext)
     }
 

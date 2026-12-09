@@ -70,6 +70,7 @@ adb -s "$SERIAL" shell am force-stop "$PKG"
 #    run as part of it - the lane orchestrates their kills).
 instrument plain-compose "$PKG.ComposeUiTest" || { fail "plain suite (ComposeUiTest)"; exit 1; }
 instrument plain-context "$PKG.AppContextCheck" || { fail "plain suite (AppContextCheck)"; exit 1; }
+instrument plain-cipher "$PKG.KeystoreCipherCheck" || { fail "plain suite (KeystoreCipherCheck)"; exit 1; }
 
 # 2: persistence across a full process restart.
 #    Leg 1: the imported model (the C++ state blob + fast-start marker) survives.
