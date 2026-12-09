@@ -32,6 +32,8 @@ import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
  *    the window in which a stale in-memory entry could land in a freshly
  *    deleted cache file is the shortest one (the same property the
  *    settings' cache-delete action has).
+ * 4. The logs come last: they name imported rows, and emptying them
+ *    after every other step also takes the lines the wipe itself wrote.
  *
  * Deliberately NOT part of the wipe (the client-side-state-only scope):
  * the Firebase account and its cloud document (the account-delete path
@@ -59,6 +61,8 @@ object DataWipe {
         WIDGET_SNAPSHOT,
         /** The connected sources: their state and the Kraken key (their history files go with HISTORY_FILES). */
         SYNC_SOURCES,
+        /** The app log and the core log (they name imported rows). Last, so the wipe's own lines go too. */
+        LOGS,
     }
 
     /** The exact deletion order the executor runs, one side effect per step. */
@@ -72,6 +76,7 @@ object DataWipe {
         Step.HISTORY_FILES,
         Step.WIDGET_SNAPSHOT,
         Step.SYNC_SOURCES,
+        Step.LOGS,
     )
 
     /**

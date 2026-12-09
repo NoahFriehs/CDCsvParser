@@ -644,13 +644,19 @@ class CoreService private constructor() {
                         withContext(Dispatchers.IO) {
                             if (WidgetStore.clear(App.instance)) filesDeleted++
                         }
+
+                    // Emptied, not deleted: both writers append to the
+                    // open path, so a truncated file keeps working.
+                    DataWipe.Step.LOGS ->
+                        withContext(Dispatchers.IO) {
+                            runCatching { FileLog.clearLog() }
+                            runCatching {
+                                val coreLog = File(logFilePath)
+                                if (coreLog.exists()) coreLog.writeText("")
+                            }
+                        }
                 }
             }
-            FileLog.i(
-                TAG,
-                "deleteAllData done: core=${if (coreStateCleared) "cleared" else "no live core"}, " +
-                    "files deleted=$filesDeleted",
-            )
             return DataWipe.Result(coreStateCleared, filesDeleted)
         }
 

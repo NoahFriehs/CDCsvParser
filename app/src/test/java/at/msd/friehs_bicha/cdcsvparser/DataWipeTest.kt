@@ -26,6 +26,7 @@ class DataWipeTest {
             DataWipe.Step.HISTORY_FILES,
             DataWipe.Step.WIDGET_SNAPSHOT,
             DataWipe.Step.SYNC_SOURCES,
+            DataWipe.Step.LOGS,
         )
         assertEquals(expected, DataWipe.STEPS.toSet())
         // No duplicate step: a store wiped twice is a bug, a store
@@ -44,6 +45,13 @@ class DataWipeTest {
             "the core reset must not repeat after the derivatives start",
             DataWipe.STEPS.drop(1).none { it == DataWipe.Step.CORE_STATE },
         )
+    }
+
+    @Test
+    fun `the logs are emptied last`() {
+        // The logs name imported rows; any step after them could write
+        // such a line again.
+        assertEquals(DataWipe.Step.LOGS, DataWipe.STEPS.last())
     }
 
     @Test
