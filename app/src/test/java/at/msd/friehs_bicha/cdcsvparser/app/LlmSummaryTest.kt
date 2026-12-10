@@ -112,6 +112,23 @@ class LlmSummaryTest {
         fails(LlmSummary.Endpoint(Provider.LOCAL, "ftp://192.168.1.2/v1", "m", ""))
         fails(LlmSummary.Endpoint(Provider.ANTHROPIC, "", "claude-opus-5-5", ""))
         fails(LlmSummary.Endpoint(Provider.ANTHROPIC, "http://api.anthropic.com", "claude-opus-5-5", "sk"))
+        // Credentials would turn `lan` into the host the check sees.
+        fails(LlmSummary.Endpoint(Provider.LOCAL, "http://lan:pw@llm.example.com/v1", "m", ""))
+        fails(LlmSummary.Endpoint(Provider.LOCAL, "http://192.168.1.2:8080/v1?x=1", "m", ""))
+        fails(LlmSummary.Endpoint(Provider.LOCAL, "http://192.168.1.2:70000/v1", "m", ""))
+        fails(LlmSummary.Endpoint(Provider.LOCAL, "http://192.168.1.2:/v1", "m", ""))
+    }
+
+    @Test
+    fun pastedServerUrlsReduceToTheChatEndpoint() {
+        fun url(base: String) =
+            LlmSummary.request(LlmSummary.Endpoint(Provider.LOCAL, base, "m", ""), "s", "u").getOrThrow().url
+        assertEquals("http://192.168.1.2:8080/v1/chat/completions", url("http://192.168.1.2:8080/v1/models"))
+        assertEquals("http://192.168.1.2:8080/v1/chat/completions", url("http://192.168.1.2:8080/v1/completions/"))
+        assertEquals("http://llama:8080/chat/completions", url("http://llama:8080/health"))
+        assertEquals("http://192.168.1.2:8080/V1/Chat/Completions", url("http://192.168.1.2:8080/V1/Chat/Completions"))
+        assertEquals("http://nas.lan:8080/v1/chat/completions", url("nas.lan:8080/v1"))
+        assertEquals("http://[fd12::1]:8080/v1/chat/completions", url("http://[fd12::1]:8080/v1"))
     }
 
     @Test
@@ -120,7 +137,11 @@ class LlmSummaryTest {
             "100.101.102.103", "nas.local", "box.lan", "::1", "fd12::1", "fe80::1").forEach {
             assertTrue(it, LlmSummary.isLocalHost(it))
         }
-        listOf("8.8.8.8", "172.32.0.1", "192.169.1.1", "api.anthropic.com", "fdroid.org", "2001:db8::1").forEach {
+        listOf("169.254.1.1", "llama", "nas.internal", "box.home.arpa", "febf::1").forEach {
+            assertTrue(it, LlmSummary.isLocalHost(it))
+        }
+        listOf("8.8.8.8", "172.32.0.1", "192.169.1.1", "api.anthropic.com", "fdroid.org", "2001:db8::1",
+            "10.evil.example", "fec0::1", "fe8x.example").forEach {
             assertFalse(it, LlmSummary.isLocalHost(it))
         }
         assertEquals("fd12::1", LlmSummary.hostOf("http://[fd12::1]:8080/v1"))

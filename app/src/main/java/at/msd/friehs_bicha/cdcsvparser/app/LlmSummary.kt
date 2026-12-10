@@ -119,13 +119,15 @@ object LlmSummary {
      */
     internal fun target(endpoint: Endpoint): Result<Target> {
         val base = endpoint.baseUrl.trim().trimEnd('/')
+            .let { if (it.isNotEmpty() && !it.contains("://")) "http://$it" else it }
         val model = endpoint.model.trim()
         if (model.isEmpty()) return Result.failure(IllegalArgumentException("no model"))
         val url = when (endpoint.provider) {
             Provider.LOCAL -> when {
                 base.isEmpty() -> return Result.failure(IllegalArgumentException("no endpoint"))
-                base.endsWith("/chat/completions") -> base
-                else -> "$base/chat/completions"
+                base.endsWith("/chat/completions", ignoreCase = true) -> base
+                // A pasted URL of another server endpoint reduces to its base.
+                else -> "${PASTED_ENDPOINTS.replace(base, "").trimEnd('/')}/chat/completions"
             }
             Provider.ANTHROPIC -> {
                 val b = base.ifEmpty { ANTHROPIC_BASE }
@@ -136,7 +138,17 @@ object LlmSummary {
                 }
             }
         }
+        // Checked before the host: `http://lan:x@evil.com` would otherwise
+        // read as the single-label (local) host `lan`.
+        val authority = url.substringAfter("://").substringBefore('/')
+        if ('@' in authority) return Result.failure(IllegalArgumentException("no credentials in the URL"))
+        if ('?' in url || '#' in url) return Result.failure(IllegalArgumentException("no query in the URL"))
         val host = hostOf(url) ?: return Result.failure(IllegalArgumentException("bad endpoint"))
+        // OkHttp throws on a port outside 1..65535 instead of failing the request.
+        val hostPort = authority.substringAfter("]")
+        if (':' in hostPort && hostPort.substringAfter(':').toIntOrNull() !in 1..65535) {
+            return Result.failure(IllegalArgumentException("bad port"))
+        }
         if (url.startsWith("http://", ignoreCase = true)) {
             if (!isLocalHost(host)) return Result.failure(IllegalArgumentException("http only on the local network"))
         } else if (!url.startsWith("https://", ignoreCase = true)) {
@@ -236,18 +248,33 @@ object LlmSummary {
         Regex("^[a-zA-Z]+://(\\[[^]]+]|[^/:?#]+)").find(url)?.groupValues?.get(1)
             ?.removePrefix("[")?.removeSuffix("]")?.lowercase()
 
-    /** Loopback, private ranges (incl. CGNAT / Tailscale) and mDNS names. */
+    /** Server endpoints other than chat whose URL gets pasted as the base. */
+    private val PASTED_ENDPOINTS = Regex("/(completions|models|health)/*$", RegexOption.IGNORE_CASE)
+
+    /**
+     * Loopback, private ranges (incl. CGNAT / Tailscale), link-local, LAN
+     * suffixes and single-label names (`llama`, `nas` - only the LAN's
+     * mDNS / search domains resolve those). IPv4 literals are matched
+     * octet by octet, so `10.evil.example` is a public name.
+     */
     internal fun isLocalHost(host: String): Boolean {
         val h = host
-        if (h == "localhost" || h.endsWith(".local") || h.endsWith(".lan") || h.endsWith(".home.arpa")) return true
-        if (h.contains(':')) return h == "::1" || h.startsWith("fd") || h.startsWith("fc") || h.startsWith("fe80:")
+        if (h == "localhost" || LOCAL_SUFFIXES.any { h.endsWith(it) }) return true
+        if (h.isNotEmpty() && '.' !in h && ':' !in h) return true
+        if (h.contains(':')) {
+            return h == "::1" || h.startsWith("fd") || h.startsWith("fc") ||
+                (h.length >= 3 && h.startsWith("fe") && h[2] in '8'..'b')
+        }
         val o = h.split('.').map { it.toIntOrNull() ?: return false }
         if (o.size != 4 || o.any { it !in 0..255 }) return false
         return o[0] == 127 || o[0] == 10 ||
             (o[0] == 172 && o[1] in 16..31) ||
             (o[0] == 192 && o[1] == 168) ||
+            (o[0] == 169 && o[1] == 254) ||
             (o[0] == 100 && o[1] in 64..127)
     }
+
+    private val LOCAL_SUFFIXES = listOf(".local", ".lan", ".home.arpa", ".internal")
 
     private fun eur(v: Double) = String.format(Locale.ROOT, "%.2f EUR", v)
     private fun pct(v: Double) = String.format(Locale.ROOT, "%+.2f %%", v * 100.0)
