@@ -190,4 +190,36 @@ class MappingTest {
         // A reply without a date column keeps the guessed columns.
         assertEquals(base.columns, MappingSuggest.parseReply("""{"columns": {"amount": "Betrag"}}""", base, cells)!!.columns)
     }
+
+    @Test
+    fun aSavedProfileEditsWithoutItsFile() {
+        val saved = MappingProfile(
+            id = "u1", name = "Bank", delimiter = ';', headerRows = 2,
+            signature = "Datum;Betrag;Art;Text",
+            columns = mapOf("date" to "Datum", "amount" to "Betrag"),
+            kinds = listOf("Kauf" to RowKind.BUY),
+        )
+        val lines = MappingGuess.linesOf(saved)
+        assertEquals(listOf("", "", "Datum;Betrag;Art;Text"), lines)
+        // Every column of the saved header stays pickable, not only the mapped ones.
+        assertEquals(listOf("Datum", "Betrag", "Art", "Text"), MappingGuess.headerCells(lines, saved))
+        // Without a signature the mapped column names stand in.
+        assertEquals(listOf("Datum", "Betrag"), MappingGuess.headerCells(MappingGuess.linesOf(saved.copy(signature = "")), saved))
+    }
+
+    @Test
+    fun startFromCopiesTheTemplateButKeepsTheIdAndTheFoundHeader() {
+        val current = MappingProfile(id = "u9", name = "Mine", signature = "a,b")
+        val template = MappingProfile(
+            id = "flatex", name = "flatex", delimiter = ';', decimal = ',',
+            columns = mapOf("date" to "Valuta"), target = MappingTarget.SECURITIES, domestic = true,
+        )
+        val next = MappingGuess.startFrom(current, template)
+        assertEquals("u9", next.id)
+        assertEquals("a,b", next.signature)
+        assertEquals("flatex", next.name)
+        assertEquals(';', next.delimiter)
+        assertEquals(mapOf("date" to "Valuta"), next.columns)
+        assertTrue(next.domestic)
+    }
 }

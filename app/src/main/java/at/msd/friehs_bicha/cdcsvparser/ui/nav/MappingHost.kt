@@ -72,7 +72,10 @@ fun MappingHost(
     val defaultName = stringResource(R.string.mapping_default_name)
     val initial = remember(raw) { MappingGuess.guess(lines, "u${System.currentTimeMillis()}", defaultName) }
     val endpoint = remember { LlmClient.configured(context) }
-    val actions = remember(lines, endpoint) {
+    val templates by produceState(emptyList<MappingProfile>()) {
+        value = coreOrBusy { CoreService.builtinProfiles() + CoreService.userProfiles() }.orEmpty()
+    }
+    val actions = remember(lines, endpoint, templates) {
         MappingActions(
             preview = { profile -> coreOrBusy { CoreService.mappingPreview(lines, profile) } },
             suggest = endpoint?.let { e ->
@@ -87,6 +90,7 @@ fun MappingHost(
                 }
             },
             suggestHost = endpoint?.let { MappingSuggest.hostOf(it) },
+            templates = templates,
         )
     }
     MappingDialog(

@@ -915,8 +915,10 @@
     <string name="guide_own_export_tips">Keep a copy outside the phone - it is the full restore point if the app data is lost.</string>
     <string name="mapping_title">Map the columns</string>
     <string name="mapping_intro">The app does not know this file yet. Say which column holds what - the preview shows how the rows will be booked. The mapping is saved and used again for files with the same header.</string>
+    <string name="mapping_edit_intro">Change which column holds what. The saved header lists the columns; the changes apply to the next import of a file with this header.</string>
     <string name="mapping_import">Import</string>
     <string name="mapping_supported">It is a supported export</string>
+    <string name="mapping_start_from">Start from…</string>
     <string name="mapping_suggest">Suggest with AI</string>
     <string name="mapping_name">Name</string>
     <string name="mapping_default_name">Own CSV</string>
@@ -1025,6 +1027,7 @@
         <item quantity="other">%1$d columns</item>
     </plurals>
     <string name="profiles_rename">Rename</string>
+    <string name="profiles_edit">Edit columns</string>
     <string name="profiles_delete">Delete</string>
     <string name="profiles_delete_title">Delete this profile?</string>
     <string name="profiles_delete_text">Rows already imported with it stay. A file with its header asks for a new mapping.</string>
@@ -1033,7 +1036,7 @@
     <string name="profiles_paste_invalid">That is not a valid profile.</string>
     <string name="profiles_copied">Profile copied</string>
     <string name="profiles_duplicate">Copy to my profiles</string>
-    <string name="profiles_copy_suffix"> (copy)</string>
+    <string name="profiles_copy_suffix">"\u0020(copy)"</string>
     <string name="tax_tab_overview">Overview</string>
     <string name="tax_tab_e1kv">E1kv (filing)</string>
     <string name="e1kv_title">E1kv %1$d</string>

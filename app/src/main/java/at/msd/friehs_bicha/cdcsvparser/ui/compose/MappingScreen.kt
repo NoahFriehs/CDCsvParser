@@ -3,6 +3,7 @@ package at.msd.friehs_bicha.cdcsvparser.ui.compose
 import androidx.annotation.StringRes
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenu
@@ -70,6 +72,8 @@ class MappingActions(
     val suggest: (suspend (system: String, user: String) -> Result<String>)?,
     /** The host the suggestion goes to (the consent sheet names it). */
     val suggestHost: String?,
+    /** Profiles the "Start from" menu copies the settings of (built-ins first). */
+    val templates: List<MappingProfile> = emptyList(),
 )
 
 /**
@@ -90,21 +94,27 @@ fun MappingDialog(
     onImport: (MappingProfile) -> Unit,
     onSupportedExport: () -> Unit,
     onDismiss: () -> Unit,
+    /** A saved profile without its file: Save instead of Import, no preview, no suggestion. */
+    editOnly: Boolean = false,
 ) {
     var profile by remember { mutableStateOf(initial) }
+    var templatesOpen by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<MappingPreview?>(null) }
     var consent by remember { mutableStateOf(false) }
     var suggesting by remember { mutableStateOf(false) }
     var suggestError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(profile, lines) {
+        if (editOnly) return@LaunchedEffect
         delay(250)
         preview = actions.preview(profile)
     }
     val cells = remember(lines, profile.delimiter, profile.headerRows) { MappingGuess.headerCells(lines, profile) }
-    val words = remember(lines, profile.delimiter, profile.headerRows, profile.columns["kind"]) {
+    val fileWords = remember(lines, profile.delimiter, profile.headerRows, profile.columns["kind"]) {
         MappingGuess.kindWords(lines, profile)
     }
+    // The words the profile already maps stay editable without the file.
+    val words = (fileWords + profile.kinds.map { it.first }).distinct()
 
     if (consent) {
         SuggestConsent(
@@ -142,10 +152,17 @@ fun MappingDialog(
                         }
                     },
                     actions = {
-                        TextButton(
-                            onClick = { onImport(profile.copy(signature = preview?.header.orEmpty())) },
-                            enabled = (preview?.total ?: 0) > 0,
-                        ) { Text(stringResource(R.string.mapping_import)) }
+                        if (editOnly) {
+                            TextButton(
+                                onClick = { onImport(profile) },
+                                enabled = "date" in profile.columns && profile.name.isNotBlank(),
+                            ) { Text(stringResource(R.string.assets_save)) }
+                        } else {
+                            TextButton(
+                                onClick = { onImport(profile.copy(signature = preview?.header.orEmpty())) },
+                                enabled = (preview?.total ?: 0) > 0,
+                            ) { Text(stringResource(R.string.mapping_import)) }
+                        }
                     },
                 )
             },
@@ -158,7 +175,7 @@ fun MappingDialog(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
                 Text(
-                    stringResource(R.string.mapping_intro),
+                    stringResource(if (editOnly) R.string.mapping_edit_intro else R.string.mapping_intro),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -170,13 +187,31 @@ fun MappingDialog(
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp)) {
-                    if (actions.suggest != null) {
-                        OutlinedButton(onClick = { consent = true }, enabled = !suggesting) {
-                            Text(stringResource(if (suggesting) R.string.mapping_suggest_running else R.string.mapping_suggest))
+                if (!editOnly) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp)) {
+                        if (actions.suggest != null) {
+                            OutlinedButton(onClick = { consent = true }, enabled = !suggesting) {
+                                Text(stringResource(if (suggesting) R.string.mapping_suggest_running else R.string.mapping_suggest))
+                            }
+                        }
+                        TextButton(onClick = onSupportedExport) { Text(stringResource(R.string.mapping_supported)) }
+                    }
+                    if (actions.templates.isNotEmpty()) {
+                        Box {
+                            TextButton(onClick = { templatesOpen = true }) { Text(stringResource(R.string.mapping_start_from)) }
+                            DropdownMenu(expanded = templatesOpen, onDismissRequest = { templatesOpen = false }) {
+                                actions.templates.forEach { template ->
+                                    DropdownMenuItem(
+                                        text = { Text(template.name) },
+                                        onClick = {
+                                            templatesOpen = false
+                                            profile = MappingGuess.startFrom(profile, template)
+                                        },
+                                    )
+                                }
+                            }
                         }
                     }
-                    TextButton(onClick = onSupportedExport) { Text(stringResource(R.string.mapping_supported)) }
                 }
                 suggestError?.let {
                     Text(
@@ -304,8 +339,10 @@ fun MappingDialog(
                     )
                 }
 
-                Heading(R.string.mapping_section_preview)
-                PreviewBlock(preview)
+                if (!editOnly) {
+                    Heading(R.string.mapping_section_preview)
+                    PreviewBlock(preview)
+                }
                 Spacer(Modifier.height(24.dp))
             }
         }

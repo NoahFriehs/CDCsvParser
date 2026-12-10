@@ -74,6 +74,24 @@ object MappingGuess {
         return head.indexOfFirst { split(it, delimiter).size == widest }.coerceAtLeast(0)
     }
 
+    /**
+     * [current] with the settings of [template] ("Start from"): the file
+     * format, columns, kinds, target and sign; the id and the found header
+     * stay, the name comes from the template.
+     */
+    fun startFrom(current: MappingProfile, template: MappingProfile): MappingProfile =
+        template.copy(id = current.id, signature = current.signature)
+
+    /**
+     * The lines the editor shows for a saved profile without its file: the
+     * skipped rows, then its header (the saved signature, else the mapped
+     * column names), so every column it knows stays pickable.
+     */
+    fun linesOf(profile: MappingProfile): List<String> {
+        val header = profile.signature.ifEmpty { profile.columns.values.distinct().joinToString(profile.delimiter.toString()) }
+        return List(profile.headerRows) { "" } + header
+    }
+
     fun headerCells(lines: List<String>, profile: MappingProfile): List<String> =
         lines.getOrNull(profile.headerRows)?.let { split(it, profile.delimiter) }.orEmpty().filter { it.isNotEmpty() }
 

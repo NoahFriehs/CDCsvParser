@@ -4,7 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,13 +28,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.app.MappingGuess
 import at.msd.friehs_bicha.cdcsvparser.app.MappingProfile
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
@@ -54,6 +54,7 @@ fun ImportProfilesSheet(onDismiss: () -> Unit) {
     var builtins by remember { mutableStateOf(emptyList<MappingProfile>()) }
     var renaming by remember { mutableStateOf<MappingProfile?>(null) }
     var deleting by remember { mutableStateOf<MappingProfile?>(null) }
+    var editing by remember { mutableStateOf<MappingProfile?>(null) }
     var pasting by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val copied = stringResource(R.string.profiles_copied)
@@ -96,6 +97,7 @@ fun ImportProfilesSheet(onDismiss: () -> Unit) {
             }
             user.forEach { profile ->
                 ProfileRow(profile, builtIn = false) {
+                    TextButton(onClick = { editing = profile }) { Text(stringResource(R.string.profiles_edit)) }
                     TextButton(onClick = { renaming = profile }) { Text(stringResource(R.string.profiles_rename)) }
                     TextButton(onClick = {
                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -122,6 +124,24 @@ fun ImportProfilesSheet(onDismiss: () -> Unit) {
         }
     }
 
+    editing?.let { profile ->
+        // The saved profile without its file: its header keeps the columns pickable.
+        MappingDialog(
+            lines = remember(profile) { MappingGuess.linesOf(profile) },
+            initial = profile,
+            charsets = listOf("UTF-8"),
+            charset = "UTF-8",
+            onCharset = {},
+            actions = remember { MappingActions(preview = { null }, suggest = null, suggestHost = null) },
+            onImport = { edited ->
+                editing = null
+                save(edited)
+            },
+            onSupportedExport = {},
+            onDismiss = { editing = null },
+            editOnly = true,
+        )
+    }
     renaming?.let { profile ->
         TextDialog(
             title = stringResource(R.string.profiles_rename),
@@ -180,7 +200,8 @@ private fun ProfileRow(profile: MappingProfile, builtIn: Boolean, actions: @Comp
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Row(verticalAlignment = Alignment.CenterVertically) { actions() }
+        // Four actions do not fit one phone row: they wrap instead of losing Delete off the edge.
+        FlowRow { actions() }
         HorizontalDivider()
     }
 }

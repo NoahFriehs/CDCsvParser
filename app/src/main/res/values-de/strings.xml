@@ -907,8 +907,10 @@
     <string name="guide_own_export_tips">Eine Kopie außerhalb des Handys aufbewahren - sie ist der vollständige Wiederherstellungspunkt, falls die App-Daten verloren gehen.</string>
     <string name="mapping_title">Spalten zuordnen</string>
     <string name="mapping_intro">Die App kennt diese Datei noch nicht. Ordnen Sie zu, welche Spalte was enthält - die Vorschau zeigt, wie die Zeilen gebucht werden. Die Zuordnung wird gespeichert und für Dateien mit derselben Kopfzeile wieder verwendet.</string>
+    <string name="mapping_edit_intro">Ändern Sie, welche Spalte was enthält. Die gespeicherte Kopfzeile listet die Spalten; die Änderung gilt ab dem nächsten Import einer Datei mit dieser Kopfzeile.</string>
     <string name="mapping_import">Importieren</string>
     <string name="mapping_supported">Es ist ein unterstützter Export</string>
+    <string name="mapping_start_from">Vorlage übernehmen…</string>
     <string name="mapping_suggest">Mit KI vorschlagen</string>
     <string name="mapping_name">Name</string>
     <string name="mapping_default_name">Eigene CSV</string>
@@ -1017,6 +1019,7 @@
         <item quantity="other">%1$d Spalten</item>
     </plurals>
     <string name="profiles_rename">Umbenennen</string>
+    <string name="profiles_edit">Spalten bearbeiten</string>
     <string name="profiles_delete">Löschen</string>
     <string name="profiles_delete_title">Dieses Profil löschen?</string>
     <string name="profiles_delete_text">Damit importierte Zeilen bleiben. Eine Datei mit seiner Kopfzeile fragt nach einer neuen Zuordnung.</string>
@@ -1025,7 +1028,7 @@
     <string name="profiles_paste_invalid">Das ist kein gültiges Profil.</string>
     <string name="profiles_copied">Profil kopiert</string>
     <string name="profiles_duplicate">In meine Profile kopieren</string>
-    <string name="profiles_copy_suffix"> (Kopie)</string>
+    <string name="profiles_copy_suffix">"\u0020(Kopie)"</string>
     <string name="tax_tab_overview">Übersicht</string>
     <string name="tax_tab_e1kv">E1kv (Erklärung)</string>
     <string name="e1kv_title">E1kv %1$d</string>
