@@ -178,15 +178,24 @@ object PreferenceHelper {
     }
 
     /**
-     * returns if the data is to be stored local
+     * returns if the data is to be stored local: the stored choice, else
+     * the fast-start default ([dataLocalDefault]).
      *
      * @param context the context
      * @return the data is local
      */
     fun getIsDataLocal(context: Context): Boolean {
         awaitLoaded()
-        return cachedBoolean(IS_DATA_LOCAL) ?: false
+        return dataLocalDefault(cachedBoolean(IS_DATA_LOCAL), getFastStartEnabled(context))
     }
+
+    /**
+     * One Settings switch sets both flags, and fast start needs the local
+     * model: without a stored choice the local flag follows fast start
+     * (else a fresh install, fast start on by default, never fast-starts
+     * until Settings is opened once).
+     */
+    internal fun dataLocalDefault(stored: Boolean?, fastStart: Boolean): Boolean = stored ?: fastStart
 
     /**
      * sets if the fast start is enabled

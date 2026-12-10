@@ -19,4 +19,12 @@ class FastStartDefaultTest {
         assertTrue(PreferenceHelper.fastStartDefault(stored = null, firstStart = true))
         assertFalse(PreferenceHelper.fastStartDefault(stored = null, firstStart = false))
     }
+
+    @Test
+    fun withoutAStoredChoiceTheLocalModelFollowsFastStart() {
+        assertTrue(PreferenceHelper.dataLocalDefault(stored = null, fastStart = true))
+        assertFalse(PreferenceHelper.dataLocalDefault(stored = null, fastStart = false))
+        assertFalse(PreferenceHelper.dataLocalDefault(stored = false, fastStart = true))
+        assertTrue(PreferenceHelper.dataLocalDefault(stored = true, fastStart = false))
+    }
 }
