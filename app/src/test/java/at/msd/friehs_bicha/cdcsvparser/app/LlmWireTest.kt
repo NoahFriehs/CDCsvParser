@@ -142,6 +142,7 @@ class LlmWireTest {
             LlmWire.parse(Provider.LOCAL, 400, """{"error":{"message":"tools are not supported"}}"""),
         )
         assertEquals(Turn.Failed("HTTP 502"), LlmWire.parse(Provider.LOCAL, 502, "<html>"))
+        assertEquals(Turn.Failed("HTTP 200, not a JSON reply"), LlmWire.parse(Provider.LOCAL, 200, "data: {\"choices\":[]}\n\ndata: [DONE]"))
         assertEquals(Turn.Failed("empty answer"), LlmWire.parse(Provider.LOCAL, 200, """{"choices":[{"message":{"content":""}}]}"""))
         assertFalse(LlmWire.argumentsObject("not json").containsKey("x"))
     }

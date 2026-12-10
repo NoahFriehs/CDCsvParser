@@ -203,7 +203,9 @@ object LlmSummary {
                 (e as? JsonObject)?.get("message")?.jsonPrimitive?.contentOrNull
                     ?: (e as? JsonPrimitive)?.contentOrNull
             }
-            return Reply.Failed(message ?: "HTTP $status")
+            // A 2xx that is not JSON (e.g. a server that streams despite
+            // "stream": false) would otherwise read as a bare "HTTP 200".
+            return Reply.Failed(message ?: if (status in 200..299) "HTTP $status, not a JSON reply" else "HTTP $status")
         }
         return when (provider) {
             Provider.ANTHROPIC -> {

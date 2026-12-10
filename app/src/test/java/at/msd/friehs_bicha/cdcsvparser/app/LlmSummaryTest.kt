@@ -150,6 +150,7 @@ class LlmSummaryTest {
             ),
         )
         assertEquals(Reply.Failed("HTTP 502"), LlmSummary.parse(Provider.ANTHROPIC, 502, "<html>bad gateway</html>"))
+        assertEquals(Reply.Failed("HTTP 200, not a JSON reply"), LlmSummary.parse(Provider.LOCAL, 200, "data: {\"choices\":[]}\n\ndata: [DONE]"))
     }
 
     @Test
