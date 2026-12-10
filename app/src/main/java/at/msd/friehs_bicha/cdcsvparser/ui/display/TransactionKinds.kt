@@ -49,6 +49,9 @@ fun transactionLabel(type: TransactionType?, currency: String, amount: Double, d
             else -> R.string.tx_kind_security_buy
         }
     }
+    // The cash side of a trade carries the trade's kind: cash paid out is
+    // a purchase, cash coming in the proceeds of a sale.
+    if (currency == "EUR") return if (amount < 0) R.string.tx_kind_crypto_purchase else R.string.tx_kind_crypto_sale
     return if (amount < 0) R.string.tx_kind_crypto_sale else R.string.tx_kind_crypto_purchase
 }
 

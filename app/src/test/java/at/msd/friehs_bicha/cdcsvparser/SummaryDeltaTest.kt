@@ -150,6 +150,36 @@ class SummaryDeltaTest {
         assertEquals(3260.0, d!!.headlineEur, 1e-9)
         assertTrue(d.isNetWorth)
         assertEquals(60.0, d.deltaEur!!, 1e-9)
+        // The percent is over the previous NET WORTH (3260 - 60), not the
+        // tracked part's 700.
+        assertEquals(60.0 / 3200.0 * 100.0, d.deltaPercent!!, 1e-9)
+    }
+
+    @Test
+    fun negativeNetWorthHasNoPercent() {
+        // 760 tracked, 1000 loan: -240 € net worth; the € change stands.
+        val d = SummaryDelta.deltaChipSnapshot(
+            walletSeries = wallet,
+            history = btcHistory,
+            livePrices = mapOf("BTC" to 1100.0),
+            today = today,
+            basis = DeltaBasis.DAY,
+            sheetLines = listOf("NW;760.0;0.0;1000.0;-240.0"),
+        )
+        assertNotNull(d)
+        assertEquals(-240.0, d!!.headlineEur, 1e-9)
+        assertEquals(60.0, d.deltaEur!!, 1e-9)
+        assertNull(d.deltaPercent)
+    }
+
+    @Test
+    fun netWorthCrossingZeroHasNoPercent() {
+        // Today +30, yesterday -30: a percent of a negative base reads backwards.
+        assertNull(SummaryDelta.netWorthPercent(30.0, 60.0))
+        // Today -10, yesterday +50.
+        assertNull(SummaryDelta.netWorthPercent(-10.0, -60.0))
+        assertEquals(-10.0, SummaryDelta.netWorthPercent(90.0, -10.0)!!, 1e-9)
+        assertNull(SummaryDelta.netWorthPercent(90.0, null))
     }
 
     @Test

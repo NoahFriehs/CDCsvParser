@@ -43,7 +43,7 @@ class TransactionsViewModel(
             .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     val rows: StateFlow<List<TransactionRow>> =
-        allTransactions.map { transactionRows(it) }
+        pricedRows(allTransactions.map { transactionRows(it) })
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
@@ -113,9 +113,11 @@ class TransactionsViewModel(
 
     /** Rows of the transaction list for whatever wallet the [selectedWalletId] flow points to. */
     fun rowsForWallet(selectedWalletId: Flow<Int>): StateFlow<List<TransactionRow>> =
-        combine(allTransactions, selectedWalletId) { all, walletId ->
-            transactionRows(all.filter { it.walletId == walletId })
-        }
+        pricedRows(
+            combine(allTransactions, selectedWalletId) { all, walletId ->
+                transactionRows(all.filter { it.walletId == walletId })
+            },
+        )
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 }

@@ -1,9 +1,9 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">CDCsvParser</string>
     <string name="welcome_message">Welcome to CDCsvParser</string>
-    <string name="upload_file">Upload new File</string>
-    <string name="history_text">Or select one of your old uploads:</string>
-    <string name="history">History</string>
+    <string name="upload_file">Import file</string>
+    <string name="history_text">Or open one of your imported files:</string>
+    <string name="history">Imported files</string>
     <string name="assets_value_label">Portfolio value</string>
     <string name="assets_value_cash">+ %1$s cash</string>
     <string name="money_spent_label">Money spent</string>
@@ -20,10 +20,10 @@
     <string name="history_delete_message">The file is removed from this device and cannot be restored.</string>
     <string name="history_deleted">File deleted</string>
     <string name="history_purge_all_old">Delete all older than 30 days</string>
-    <string name="history_purge_confirm_title">Delete old uploads?</string>
+    <string name="history_purge_confirm_title">Delete old imported files?</string>
     <plurals name="history_purge_confirm_message">
-        <item quantity="one">This deletes %1$d upload older than 30 days. It is removed from this device and cannot be restored.</item>
-        <item quantity="other">This deletes %1$d uploads older than 30 days. They are removed from this device and cannot be restored.</item>
+        <item quantity="one">This deletes %1$d imported file older than 30 days. It is removed from this device and cannot be restored.</item>
+        <item quantity="other">This deletes %1$d imported files older than 30 days. They are removed from this device and cannot be restored.</item>
     </plurals>
     <plurals name="import_unrecognized_count">
         <item quantity="one">%1$d file was not recognized - import it on its own to map its columns.</item>
@@ -33,8 +33,8 @@
         <item quantity="one">%1$d file deleted</item>
         <item quantity="other">%1$d files deleted</item>
     </plurals>
-    <string name="history_updated_existing">Same file as an existing upload - entry updated</string>
-    <string name="history_file_missing">The file for this upload no longer exists</string>
+    <string name="history_updated_existing">Same file as an existing import - entry updated</string>
+    <string name="history_file_missing">The file for this import no longer exists</string>
     <string name="history_partial_imported">Partially imported</string>
     <string name="history_combined_open" formatted="false">Open combined · %1$d selected</string>
     <string name="combined_view_badge" formatted="false">Combined view · %1$d files</string>
@@ -90,9 +90,9 @@
     <string name="caches_already_empty">No price caches to delete.</string>
     <string name="core_busy">The app is busy importing - try again in a moment.</string>
     <string name="delete_all_data_section">Data</string>
-    <string name="delete_all_data_help">Removes the app\'s data on this device - the imported data and the upload history, the settings, the price caches and the logs. Re-import the original CSV exports, or this app\'s own CSV export, to restore it.</string>
+    <string name="delete_all_data_help">Removes the app\'s data on this device - the imported data and files, the settings, the price caches and the logs. Re-import the original CSV exports, or this app\'s own CSV export, to restore it.</string>
     <string name="delete_all_data">Delete all data</string>
-    <string name="delete_all_data_question">Deletes all imported data and the upload history, all settings, the price caches and the logs on this device. The data can only be restored by re-importing the original CSV exports or this app\'s own CSV export.</string>
+    <string name="delete_all_data_question">Deletes all imported data and files, all settings, the price caches and the logs on this device. The data can only be restored by re-importing the original CSV exports or this app\'s own CSV export.</string>
     <string name="all_data_deleted">All data deleted.</string>
     <string name="export_data">Export data</string>
     <string name="export_written">CSV export written to the selected file. Importing it restores this state.</string>
@@ -298,13 +298,13 @@
     <string name="networth_returns_benchmark_irr_explain">What your deposits and withdrawals would have earned had each one gone into %1$s on the same day. Higher than your own IRR above means %1$s would have done better with your money.</string>
     <string name="networth_returns_annualized">p.a.</string>
     <plurals name="networth_returns_since">
-        <item quantity="one">since %1$s (%2$d day)</item>
-        <item quantity="other">since %1$s (%2$d days)</item>
+        <item quantity="one">since %1$s · %2$d day</item>
+        <item quantity="other">since %1$s · %2$d days</item>
     </plurals>
     <string name="networth_returns_estimated_before">Earlier prices are estimated (no price history back then) and not counted.</string>
     <plurals name="networth_returns_no_valuation">
-        <item quantity="one">(%1$d day without valuation)</item>
-        <item quantity="other">(%1$d days without valuation)</item>
+        <item quantity="one">%1$d day without a price</item>
+        <item quantity="other">%1$d days without a price</item>
     </plurals>
     <string name="networth_returns_insufficient">Return figures need at least 30 days of history.</string>
     <string name="networth_returns_valuation_gap">Not enough valued history for return figures: prices are missing for much of the period, or the export is incomplete (negative balances).</string>
@@ -489,7 +489,7 @@
     <string name="wrapup_budget_value">%1$s of %2$s</string>
     <string name="wrapup_portfolio">Portfolio</string>
     <string name="wrapup_pnl">Profit / loss this month</string>
-    <string name="wrapup_invested">Money put in</string>
+    <string name="wrapup_invested">Invested</string>
     <plurals name="wrapup_rewards">
         <item quantity="one">%1$d reward</item>
         <item quantity="other">%1$d rewards</item>
@@ -560,8 +560,8 @@
         <item quantity="one">/ %1$d day</item>
         <item quantity="other">/ %1$d days</item>
     </plurals>
-    <string name="llm_title">Wrap-up summary (AI)</string>
-    <string name="llm_help">Writes a few sentences about a month on the wrap-up screen. Only the month\'s totals are sent — no merchants, no transactions. A local server (llama.cpp, Ollama, LM Studio) needs its OpenAI-compatible address; plain http works only on your own network.</string>
+    <string name="llm_title">AI</string>
+    <string name="llm_help">Used for three things: the wrap-up summary, the Assistant and column suggestions for an unknown file. The wrap-up sends only the month\'s totals; the Assistant sends the figures a question needs. A local server (llama.cpp, Ollama, LM Studio) needs its OpenAI-compatible address; plain http works only on your own network.</string>
     <string name="llm_off">Off</string>
     <string name="llm_local">Local model</string>
     <string name="llm_anthropic">Anthropic</string>
@@ -643,7 +643,7 @@
     <string name="wallets_part_securities">Securities</string>
     <string name="wallets_part_card">Card</string>
     <string name="wallets_part_cash">Cash</string>
-    <string name="wallets_cost_and_pnl">Paid in %1$s · %2$s</string>
+    <string name="wallets_cost_and_pnl">Invested %1$s · %2$s</string>
     <string name="wallets_cash_note">Euros held in the app and at the broker.</string>
     <string name="wallets_open_spending">Open spending</string>
     <string name="wallets_show_outside">Show transfer bookkeeping (coins moved out)</string>
@@ -1113,7 +1113,7 @@
     <string name="lookthrough_region_middle_east_africa">Middle East and Africa</string>
     <string name="assistant_title">Assistant</string>
     <string name="more_assistant_hint">Ask about your money; answered from your own figures</string>
-    <string name="assistant_no_endpoint">Set up an AI endpoint first: Settings, Wrap-up summary (AI) - a local server or Anthropic.</string>
+    <string name="assistant_no_endpoint">Set up an AI endpoint first: Settings, AI - a local server or Anthropic.</string>
     <string name="assistant_consent">The assistant answers with the model at %1$s. To answer, the model looks up your figures - net worth, holdings, spending, transactions (at most 50 at a time), tax and income - and those results are sent there. Nothing is sent before you ask, and the chat is forgotten when you leave this screen.</string>
     <string name="assistant_consent_agree">I understand</string>
     <string name="assistant_sent_to">Answers by %1$s</string>

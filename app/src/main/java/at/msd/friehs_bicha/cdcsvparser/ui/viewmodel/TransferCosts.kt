@@ -5,6 +5,8 @@ import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
+import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionRow
+import at.msd.friehs_bicha.cdcsvparser.ui.display.priceRows
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -26,4 +28,26 @@ fun transferCosts(core: CoreSource): Flow<Map<String, TransferCost.Cost>> =
             historyLoading = loading,
             todayPrices = HeldPrices.fromCache(legs.map { it.currency }.distinct()),
         )
+    }
+
+/**
+ * The rows with their EUR value filled from the shared history pass where
+ * the export has none; re-emits when the pass publishes.
+ */
+fun pricedRows(rows: Flow<List<TransactionRow>>): Flow<List<TransactionRow>> =
+    combine(
+        rows,
+        snapshotFlow { PriceHistoryPass.history.value to PriceHistoryPass.running.value },
+    ) { list, (history, loading) ->
+        val symbols = list.filter { it.needsPrice }.map { it.currency }.distinct()
+        if (symbols.isEmpty()) {
+            list
+        } else {
+            priceRows(
+                rows = list,
+                history = history.filterKeys { it in symbols }.mapValues { it.value.points },
+                historyLoading = loading,
+                todayPrices = HeldPrices.fromCache(symbols),
+            )
+        }
     }

@@ -35,9 +35,11 @@ enum class DeltaBasis(val days: Long) {
  * @property deltaEur the headline's tracked part vs the [basis] point in
  *   EUR (signed); null = no honest delta can be shown (the chip renders
  *   "–", never a fabricated 0.0 %).
- * @property deltaPercent the change over the previous point in percent of
- *   |previous| (signed); null = [deltaEur] is null or the previous point
- *   is exactly 0.0 (a percent over zero is undefined, not zero).
+ * @property deltaPercent the change in percent of the previous HEADLINE
+ *   (signed): the previous net worth under a net-worth headline (null when
+ *   today's or the previous net worth is not positive), else |previous
+ *   tracked value| (null when it is exactly 0.0); null whenever [deltaEur]
+ *   is null.
  * @property basis the active comparison basis.
  */
 data class SummaryDelta(
@@ -191,13 +193,27 @@ data class SummaryDelta(
             deltaPercent: Double?,
         ): SummaryDelta {
             val sheetEmpty = snap.nonFinancialEur == 0.0 && snap.liabilitiesEur == 0.0
+            val headline = if (sheetEmpty) snap.trackedAssetsEur else snap.netWorthEur
             return SummaryDelta(
-                headlineEur = if (sheetEmpty) snap.trackedAssetsEur else snap.netWorthEur,
+                headlineEur = headline,
                 isNetWorth = !sheetEmpty,
                 deltaEur = deltaEur,
-                deltaPercent = deltaPercent,
+                deltaPercent = if (sheetEmpty) deltaPercent else netWorthPercent(headline, deltaEur),
                 basis = basis,
             )
+        }
+
+        /**
+         * The chip percent under a net-worth headline: the change over the
+         * previous NET WORTH (headline - delta; the sheet entries have no
+         * daily series, so the delta is the whole net-worth change). A
+         * percent of a zero or negative net worth reads backwards, so it is
+         * left out (null) when either side is not positive.
+         */
+        internal fun netWorthPercent(headlineEur: Double, deltaEur: Double?): Double? {
+            if (deltaEur == null || headlineEur <= 0.0) return null
+            val previous = headlineEur - deltaEur
+            return if (previous > 0.0) deltaEur / previous * 100.0 else null
         }
 
         /**

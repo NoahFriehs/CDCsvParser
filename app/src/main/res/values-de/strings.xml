@@ -2,9 +2,9 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">CDCsvParser</string>
     <string name="welcome_message">Willkommen bei CDCsvParser</string>
-    <string name="upload_file">Datei einlesen</string>
-    <string name="history_text">oder wähle einen Upload aus dem Verlauf:</string>
-    <string name="history">Upload Verlauf</string>
+    <string name="upload_file">Datei importieren</string>
+    <string name="history_text">oder öffne eine importierte Datei:</string>
+    <string name="history">Importierte Dateien</string>
     <string name="assets_value_label">Depotwert</string>
     <string name="assets_value_cash">+ %1$s Guthaben</string>
     <string name="money_spent_label">Geld ausgegeben</string>
@@ -21,10 +21,10 @@
     <string name="history_delete_message">Die Datei wird von diesem Gerät gelöscht und kann nicht wiederhergestellt werden.</string>
     <string name="history_deleted">Datei gelöscht</string>
     <string name="history_purge_all_old">Alle älter als 30 Tage löschen</string>
-    <string name="history_purge_confirm_title">Ältere Uploads löschen?</string>
+    <string name="history_purge_confirm_title">Ältere importierte Dateien löschen?</string>
     <plurals name="history_purge_confirm_message">
-        <item quantity="one">Dies löscht %1$d Upload älter als 30 Tage. Er wird von diesem Gerät entfernt und kann nicht wiederhergestellt werden.</item>
-        <item quantity="other">Dies löscht %1$d Uploads älter als 30 Tage. Sie werden von diesem Gerät entfernt und können nicht wiederhergestellt werden.</item>
+        <item quantity="one">Dies löscht %1$d importierte Datei älter als 30 Tage. Sie wird von diesem Gerät entfernt und kann nicht wiederhergestellt werden.</item>
+        <item quantity="other">Dies löscht %1$d importierte Dateien älter als 30 Tage. Sie werden von diesem Gerät entfernt und können nicht wiederhergestellt werden.</item>
     </plurals>
     <plurals name="import_unrecognized_count">
         <item quantity="one">%1$d Datei wurde nicht erkannt - einzeln importieren, um ihre Spalten zuzuordnen.</item>
@@ -34,8 +34,8 @@
         <item quantity="one">%1$d Datei gelöscht</item>
         <item quantity="other">%1$d Dateien gelöscht</item>
     </plurals>
-    <string name="history_updated_existing">Gleicher Upload wie bereits vorhanden - Eintrag aktualisiert</string>
-    <string name="history_file_missing">Die Datei dieses Uploads existiert nicht mehr</string>
+    <string name="history_updated_existing">Gleiche Datei wie ein vorhandener Import - Eintrag aktualisiert</string>
+    <string name="history_file_missing">Die Datei dieses Imports existiert nicht mehr</string>
     <string name="history_partial_imported">Teilweise importiert</string>
     <string name="history_combined_open" formatted="false">Kombiniert öffnen · %1$d ausgewählt</string>
     <string name="combined_view_badge" formatted="false">Kombinierte Ansicht · %1$d Dateien</string>
@@ -89,9 +89,9 @@
     <string name="caches_already_empty">Keine zu löschenden Preis-Caches.</string>
     <string name="core_busy">Die App importiert gerade - versuche es gleich noch einmal.</string>
     <string name="delete_all_data_section">Daten</string>
-    <string name="delete_all_data_help">Entfernt die App-Daten auf diesem Gerät – die importierten Daten und die Upload-Historie, die Einstellungen, die Preis-Caches und die Logs. Importiere die Original-CSV-Exporte oder den CSV-Export dieser App erneut, um sie wiederherzustellen.</string>
+    <string name="delete_all_data_help">Entfernt die App-Daten auf diesem Gerät – die importierten Daten und Dateien, die Einstellungen, die Preis-Caches und die Logs. Importiere die Original-CSV-Exporte oder den CSV-Export dieser App erneut, um sie wiederherzustellen.</string>
     <string name="delete_all_data">Alle Daten löschen</string>
-    <string name="delete_all_data_question">Löscht alle importierten Daten und die Upload-Historie, alle Einstellungen, die Preis-Caches und die Logs auf diesem Gerät. Die Daten sind nur durch erneuten Import der Original-CSV-Exporte oder des CSV-Exports dieser App wiederherstellbar.</string>
+    <string name="delete_all_data_question">Löscht alle importierten Daten und Dateien, alle Einstellungen, die Preis-Caches und die Logs auf diesem Gerät. Die Daten sind nur durch erneuten Import der Original-CSV-Exporte oder des CSV-Exports dieser App wiederherstellbar.</string>
     <string name="all_data_deleted">Alle Daten gelöscht.</string>
     <string name="export_data">Daten exportieren</string>
     <string name="export_written">CSV-Export in die gewählte Datei geschrieben. Ein Import stellt diesen Stand wieder her.</string>
@@ -292,13 +292,13 @@
     <string name="networth_returns_benchmark_irr_explain">Was Ihre Ein- und Auszahlungen verdient hätten, wäre jede am selben Tag in %1$s geflossen. Liegt der Wert über Ihrer eigenen IRR oben, hätte %1$s mit Ihrem Geld besser abgeschnitten.</string>
     <string name="networth_returns_annualized">p. a.</string>
     <plurals name="networth_returns_since">
-        <item quantity="one">seit %1$s (%2$d Tag)</item>
-        <item quantity="other">seit %1$s (%2$d Tage)</item>
+        <item quantity="one">seit %1$s · %2$d Tag</item>
+        <item quantity="other">seit %1$s · %2$d Tagen</item>
     </plurals>
     <string name="networth_returns_estimated_before">Frühere Preise sind geschätzt (damals keine Preisgeschichte) und nicht mitgerechnet.</string>
     <plurals name="networth_returns_no_valuation">
-        <item quantity="one">(%1$d Tag ohne Bewertung)</item>
-        <item quantity="other">(%1$d Tage ohne Bewertung)</item>
+        <item quantity="one">%1$d Tag ohne Kurs</item>
+        <item quantity="other">%1$d Tage ohne Kurs</item>
     </plurals>
     <string name="networth_returns_insufficient">Für Rendite-Zahlen sind mindestens 30 Tage Historie nötig.</string>
     <string name="networth_returns_valuation_gap">Zu wenig bewertete Historie für Renditezahlen: Für einen Großteil des Zeitraums fehlen Kurse oder der Export ist unvollständig (negative Bestände).</string>
@@ -482,7 +482,7 @@
     <string name="wrapup_budget_value">%1$s von %2$s</string>
     <string name="wrapup_portfolio">Portfolio</string>
     <string name="wrapup_pnl">Gewinn / Verlust in diesem Monat</string>
-    <string name="wrapup_invested">Eingezahlt</string>
+    <string name="wrapup_invested">Investiert</string>
     <plurals name="wrapup_rewards">
         <item quantity="one">%1$d Belohnung</item>
         <item quantity="other">%1$d Belohnungen</item>
@@ -553,8 +553,8 @@
         <item quantity="one">/ %1$d Tag</item>
         <item quantity="other">/ %1$d Tage</item>
     </plurals>
-    <string name="llm_title">Monatsrückblick-Zusammenfassung (KI)</string>
-    <string name="llm_help">Schreibt im Monatsrückblick ein paar Sätze zu einem Monat. Gesendet werden nur die Monatssummen — keine Händler, keine Transaktionen. Ein lokaler Server (llama.cpp, Ollama, LM Studio) braucht seine OpenAI-kompatible Adresse; reines http funktioniert nur im eigenen Netz.</string>
+    <string name="llm_title">KI</string>
+    <string name="llm_help">Für drei Dinge: die Monatsrückblick-Zusammenfassung, den Assistenten und Spaltenvorschläge für eine unbekannte Datei. Der Rückblick sendet nur die Monatssummen; der Assistent die Zahlen, die eine Frage braucht. Ein lokaler Server (llama.cpp, Ollama, LM Studio) braucht seine OpenAI-kompatible Adresse; reines http funktioniert nur im eigenen Netz.</string>
     <string name="llm_off">Aus</string>
     <string name="llm_local">Lokales Modell</string>
     <string name="llm_anthropic">Anthropic</string>
@@ -636,7 +636,7 @@
     <string name="wallets_part_securities">Wertpapiere</string>
     <string name="wallets_part_card">Karte</string>
     <string name="wallets_part_cash">Guthaben</string>
-    <string name="wallets_cost_and_pnl">Eingezahlt %1$s · %2$s</string>
+    <string name="wallets_cost_and_pnl">Investiert %1$s · %2$s</string>
     <string name="wallets_cash_note">Euro-Guthaben in der App und beim Broker.</string>
     <string name="wallets_open_spending">Ausgaben öffnen</string>
     <string name="wallets_show_outside">Transfer-Buchhaltung anzeigen (ausgehende Coins)</string>
@@ -1105,7 +1105,7 @@
     <string name="lookthrough_region_middle_east_africa">Naher Osten und Afrika</string>
     <string name="assistant_title">Assistent</string>
     <string name="more_assistant_hint">Fragen zu deinem Geld; beantwortet aus deinen eigenen Zahlen</string>
-    <string name="assistant_no_endpoint">Richte zuerst einen KI-Endpunkt ein: Einstellungen, Monatsrückblick-Zusammenfassung (KI) - ein lokaler Server oder Anthropic.</string>
+    <string name="assistant_no_endpoint">Richte zuerst einen KI-Endpunkt ein: Einstellungen, KI - ein lokaler Server oder Anthropic.</string>
     <string name="assistant_consent">Der Assistent antwortet mit dem Modell unter %1$s. Für die Antwort schlägt das Modell deine Zahlen nach - Vermögen, Bestände, Ausgaben, Transaktionen (höchstens 50 auf einmal), Steuern und Erträge - und diese Ergebnisse werden dorthin gesendet. Nichts wird gesendet, bevor du fragst, und der Chat wird vergessen, wenn du diesen Bildschirm verlässt.</string>
     <string name="assistant_consent_agree">Verstanden</string>
     <string name="assistant_sent_to">Antworten von %1$s</string>

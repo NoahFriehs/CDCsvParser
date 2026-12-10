@@ -313,7 +313,7 @@ internal fun ReturnsBlock(
     }
 
     val estimatedNote = stringResource(R.string.networth_returns_estimated_before)
-    val caption = since + (if (returns.twrSkipped > 0) " " + noValuation else "") +
+    val caption = since + (if (returns.twrSkipped > 0) " · $noValuation" else "") +
         (if (estimatedBefore) "\n" + estimatedNote else "")
 
     Card(

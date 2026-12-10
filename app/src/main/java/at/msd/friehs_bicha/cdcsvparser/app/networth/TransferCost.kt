@@ -79,6 +79,26 @@ object TransferCost {
         }
 
     /**
+     * One movement's EUR value by the same rule as [price]: the day's close,
+     * else the oldest close (estimated), else today's price once the pass is
+     * done (estimated). Returns (eur, estimated); null = still loading or no
+     * price at all.
+     */
+    fun valueOne(
+        currency: String,
+        day: LocalDate,
+        qty: Double,
+        history: Map<String, List<Pair<Long, Double>>>,
+        historyLoading: Boolean = false,
+        todayPrices: Map<String, Double> = emptyMap(),
+    ): Pair<Double, Boolean>? {
+        val closes = history[currency]?.filter { it.second > 0.0 }.orEmpty()
+        valueOf(closes, day)?.let { return qty * it.first to it.second }
+        if (historyLoading) return null
+        return todayPrices[currency]?.takeIf { it > 0.0 }?.let { qty * it to true }
+    }
+
+    /**
      * The legs as EUR flows per day (the chart adds them to the spent flow,
      * so its P/L line ends where the P/L card does). A leg whose currency has
      * no history yet carries only its export value.

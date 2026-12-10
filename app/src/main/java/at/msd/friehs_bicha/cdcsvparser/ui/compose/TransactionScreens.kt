@@ -195,23 +195,28 @@ private fun TransactionRowView(row: TransactionRow, onClick: () -> Unit) {
                 )
             }
 
+            // The moved amount leads (what changed hands); its EUR value
+            // follows. A cash row's amount is its value: shown once.
+            val mainSigned = if (row.isCash) row.nativeSigned else row.tokenSigned
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = row.nativeAmount,
+                    text = if (row.isCash) row.nativeAmount else row.assetAmount,
                     style = MaterialTheme.typography.titleMedium.tabular(),
                     color = when {
-                        row.nativeSigned > 0 ->
+                        mainSigned > 0 ->
                             Color(ContextCompat.getColor(context, R.color.trend_positive))
-                        row.nativeSigned < 0 ->
+                        mainSigned < 0 ->
                             Color(ContextCompat.getColor(context, R.color.trend_negative))
                         else -> MaterialTheme.colorScheme.onSurface
                     },
                 )
-                Text(
-                    text = row.assetAmount,
-                    style = MaterialTheme.typography.bodySmall.tabular(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (!row.isCash) {
+                    Text(
+                        text = row.nativeAmount,
+                        style = MaterialTheme.typography.bodySmall.tabular(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
         HorizontalDivider(

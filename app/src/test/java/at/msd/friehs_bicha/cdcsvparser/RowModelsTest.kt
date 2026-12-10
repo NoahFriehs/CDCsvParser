@@ -15,6 +15,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.avatarLabel
 import at.msd.friehs_bicha.cdcsvparser.ui.display.cashOnExchange
 import at.msd.friehs_bicha.cdcsvparser.ui.display.donutSlices
 import at.msd.friehs_bicha.cdcsvparser.ui.display.partSummaries
+import at.msd.friehs_bicha.cdcsvparser.ui.display.priceRows
 import at.msd.friehs_bicha.cdcsvparser.ui.display.shownTransactionHash
 import at.msd.friehs_bicha.cdcsvparser.ui.display.sortWalletRows
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionIcon
@@ -123,6 +124,60 @@ class RowModelsTest {
         val cash = transactionRow(tx("Withdrawal", -50.0, "EUR", native = 0.0))
         assertEquals(-50.0, cash.nativeSigned, 1e-9)
         assertTrue(cash.nativeAmount.startsWith("-50"))
+    }
+
+    @Test
+    fun aDepositIsPricedAtItsDayClose() {
+        val row = transactionRow(tx("Deposit", 0.1, "ETH", native = 0.0))
+        assertTrue(row.needsPrice)
+        assertFalse(row.isCash)
+        val day = row.day!!.toEpochDay()
+        val history = mapOf("ETH" to listOf(day - 1 to 1000.0, day to 2000.0))
+        val priced = priceRows(listOf(row), history, historyLoading = false, todayPrices = emptyMap()).single()
+        assertEquals("200.00 €", priced.nativeAmount)
+        assertEquals(200.0, priced.nativeSigned, 1e-9)
+    }
+
+    @Test
+    fun aDepositBeforeTheHistoryIsEstimated() {
+        val row = transactionRow(tx("Deposit", 0.1, "ETH", native = 0.0))
+        val day = row.day!!.toEpochDay()
+        val history = mapOf("ETH" to listOf(day + 10 to 3000.0))
+        val priced = priceRows(listOf(row), history, historyLoading = false, todayPrices = emptyMap()).single()
+        assertEquals("≈ 300.00 €", priced.nativeAmount)
+        // A withdrawal keeps its outflow sign.
+        val out = transactionRow(tx("Withdrawal", -0.1, "ETH", native = 0.0))
+        assertEquals(-300.0, priceRows(listOf(out), history, false, emptyMap()).single().nativeSigned, 1e-9)
+    }
+
+    @Test
+    fun aDepositStaysUnknownWhileTheHistoryLoads() {
+        val row = transactionRow(tx("Deposit", 0.1, "ETH", native = 0.0))
+        val pending = priceRows(listOf(row), emptyMap(), historyLoading = true, todayPrices = mapOf("ETH" to 3000.0))
+        assertEquals(UNKNOWN_VALUE, pending.single().nativeAmount)
+        // Once the pass is done without closes, today's price stands in (estimated).
+        val done = priceRows(listOf(row), emptyMap(), historyLoading = false, todayPrices = mapOf("ETH" to 3000.0))
+        assertEquals("≈ 300.00 €", done.single().nativeAmount)
+        // Without any price it stays "–".
+        assertEquals(UNKNOWN_VALUE, priceRows(listOf(row), emptyMap(), false, emptyMap()).single().nativeAmount)
+    }
+
+    @Test
+    fun exportValuedAndCashRowsAreNotRepriced() {
+        val bought = transactionRow(tx("Buy", 0.1, "ETH", native = 150.0))
+        val cash = transactionRow(tx("Withdrawal", -50.0, "EUR", native = 0.0))
+        assertFalse(bought.needsPrice)
+        assertTrue(cash.isCash)
+        assertFalse(cash.needsPrice)
+        val history = mapOf("ETH" to listOf(bought.day!!.toEpochDay() to 9999.0))
+        assertEquals(listOf(bought, cash), priceRows(listOf(bought, cash), history, false, emptyMap()))
+    }
+
+    @Test
+    fun theCashSideOfATradeReadsAsTheTrade() {
+        val type = TransactionType.crypto_purchase
+        assertEquals(R.string.tx_kind_crypto_purchase, transactionLabel(type, "EUR", -50.0, ""))
+        assertEquals(R.string.tx_kind_crypto_sale, transactionLabel(type, "EUR", 50.0, ""))
     }
 
     @Test

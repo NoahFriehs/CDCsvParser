@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
 import at.msd.friehs_bicha.cdcsvparser.core.IncompleteWalletNote
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
+import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
@@ -12,6 +13,8 @@ import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import java.text.DateFormat
 import java.text.DecimalFormat
 import java.text.SimpleDateFormat
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 
@@ -31,7 +34,40 @@ data class TransactionRow(
     val icon: TransactionIcon,
     /** The kind's label (Deposit, Purchase, …); null = no known kind, the description leads. */
     @StringRes val kindLabel: Int? = null,
+    /** The token amount (signed): the row's main figure for a coin or security. */
+    val tokenSigned: Double = 0.0,
+    /** A EUR row: its amount is its value, shown once. */
+    val isCash: Boolean = false,
+    /** The row's day; null = no date. */
+    val day: LocalDate? = null,
+    /** No EUR value from the export: [nativeAmount] is priced from the history ([priceRows]). */
+    val needsPrice: Boolean = false,
 )
+
+/**
+ * Fills the value of every row without an EUR value from the export with
+ * the price history ([TransferCost.valueOne], the rule Invested uses):
+ * "≈" when the day predates the history, "–" while the history is loading
+ * or without any price. Display only - no aggregate reads these values.
+ */
+fun priceRows(
+    rows: List<TransactionRow>,
+    history: Map<String, List<Pair<Long, Double>>>,
+    historyLoading: Boolean,
+    todayPrices: Map<String, Double>,
+): List<TransactionRow> = rows.map { row ->
+    val day = row.day
+    if (!row.needsPrice || day == null) return@map row
+    val (eur, estimated) = TransferCost.valueOne(
+        row.currency, day, row.tokenSigned, history, historyLoading, todayPrices,
+    ) ?: return@map row
+    val shown = if (Math.abs(eur) < 0.005) 0.0 else eur
+    val text = StringHelper.formatAmountToString(shown)
+    row.copy(
+        nativeAmount = if (estimated && !Privacy.hidden) "≈ $text" else text,
+        nativeSigned = shown,
+    )
+}
 
 private val INCOME_TYPES = setOf(
     "crypto_deposit", "crypto_transfer", "crypto_earn_interest_paid",
@@ -83,6 +119,7 @@ private fun transactionRow(transaction: Transaction, dateFormat: DateFormat, mon
     // A EUR row is its own EUR value. Any other row without an EUR column
     // (a deposit, a withdrawal) has no known value: "–", not 0 €.
     val ownValue = transaction.currencyType == "EUR" && tokenAmount != 0.0
+    val isCash = transaction.currencyType == "EUR" || transaction is CroCardTransaction
     val known = ownValue || transaction.nativeAmount.signum() != 0
     // Below a cent the row shows a neutral 0 (no "-0 €", no colour).
     val native = (if (ownValue) tokenAmount else transaction.nativeAmount.toDouble()).let { eur ->
@@ -116,6 +153,10 @@ private fun transactionRow(transaction: Transaction, dateFormat: DateFormat, mon
         kindLabel = transactionLabel(
             transaction.transactionType, transaction.currencyType, tokenAmount, transaction.description,
         ),
+        tokenSigned = tokenAmount,
+        isCash = isCash,
+        day = transaction.date?.let { it.toInstant().atZone(ZoneId.systemDefault()).toLocalDate() },
+        needsPrice = !known && !isCash && tokenAmount != 0.0,
     )
 }
 
