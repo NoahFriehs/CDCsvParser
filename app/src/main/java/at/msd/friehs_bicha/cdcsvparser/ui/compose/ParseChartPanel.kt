@@ -137,13 +137,10 @@ internal fun ChartPanel(
     /** The touched bucket in "All" mode (which series + which bucket). */
     var overlaySelection by remember { mutableStateOf<Pair<ChartSeries, ChartPoint>?>(null) }
     var showRangeDialog by remember { mutableStateOf(false) }
-    /** The benchmark symbol ("" = off), persisted across launches. */
-    var benchmark by remember { mutableStateOf(PreferenceHelper.getChartBenchmark(appContext)) }
+    /** The benchmark symbol ("" = off), shared with the Performance card. */
+    val benchmark = BenchmarkChoice.symbol
     var showBenchmarkDialog by remember { mutableStateOf(false) }
-    fun pickBenchmark(symbol: String) {
-        benchmark = symbol
-        PreferenceHelper.setChartBenchmark(appContext, symbol)
-    }
+    fun pickBenchmark(symbol: String) = BenchmarkChoice.set(symbol)
     var showValuesDialog by remember { mutableStateOf(false) }
     var optionsOpen by remember { mutableStateOf(false) }
     val today = remember { LocalDate.now() }

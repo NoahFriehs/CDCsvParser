@@ -42,6 +42,7 @@ import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.AllocationCard
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.BenchmarkChoice
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.HeroCard
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.HoldingsSection
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.OverviewEmptyScreen
@@ -371,8 +372,7 @@ fun OverviewDestination(
     // The Performance card: the returns over the live series with the value chart's benchmark.
     val performance: PerformanceViewModel = viewModel()
     CollectWhileStarted(Core.chartSeriesFeed, performance.seriesCursor, performance::onChartSeries)
-    val appContext = context.applicationContext
-    var benchmark by remember { mutableStateOf(PreferenceHelper.getChartBenchmark(appContext)) }
+    val benchmark = BenchmarkChoice.symbol
     LaunchedEffect(performance.chartSeries, history, benchmark) { performance.rebuild(history, benchmark) }
     val wallets: WalletsViewModel = viewModel()
     val walletRows by wallets.allRows.collectAsState()
@@ -448,10 +448,7 @@ fun OverviewDestination(
                 PerformanceSection(
                     returns = returns,
                     selectedBenchmark = benchmark,
-                    onBenchmarkPick = { symbol ->
-                        benchmark = symbol
-                        PreferenceHelper.setChartBenchmark(appContext, symbol)
-                    },
+                    onBenchmarkPick = BenchmarkChoice::set,
                 )
             }
             if (top.isNotEmpty()) {
