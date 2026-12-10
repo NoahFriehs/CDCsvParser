@@ -129,6 +129,8 @@ fun AssetsFilterScreen(
                             gridColor = toArgbInt(MaterialTheme.colorScheme.outlineVariant),
                             a11yDescription = stringResource(R.string.wallet_value_chart_a11y),
                             extras = extras,
+                            // A trade dot opens that day's trade (the list keeps every row).
+                            onMarkerTap = { day -> walletTransactions.firstOrNull { it.day == day }?.let { onRowClick(it.id) } },
                         )
                         if (extras.invested != null) ChartLegendLine()
                         ChartRangeRow(range = range, customRange = null, onPresetClick = { range = it })

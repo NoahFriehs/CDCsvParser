@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -16,7 +18,9 @@ import com.github.mikephil.charting.data.Entry
 import com.github.mikephil.charting.data.LineData
 import com.github.mikephil.charting.data.LineDataSet
 import com.github.mikephil.charting.formatter.ValueFormatter
+import com.github.mikephil.charting.highlight.Highlight
 import com.github.mikephil.charting.interfaces.datasets.ILineDataSet
+import com.github.mikephil.charting.listener.OnChartValueSelectedListener
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -46,14 +50,31 @@ internal fun WalletValueChart(
     gridColor: Int,
     a11yDescription: String,
     extras: WalletChartExtras = WalletChartExtras(),
+    /** A tap on a trade dot, with its day; null = the dots are not tappable. */
+    onMarkerTap: ((LocalDate) -> Unit)? = null,
 ) {
     val display by DisplayCurrency.state.collectAsState()
+    val markerTap by rememberUpdatedState(onMarkerTap)
+    // Reads the current points and callback at tap time, not the ones of
+    // the last data rebuild (the tag guard skips most updates).
+    val currentPoints by rememberUpdatedState(points)
+    val listener = remember {
+        object : OnChartValueSelectedListener {
+            override fun onValueSelected(e: Entry?, h: Highlight?) {
+                val day = e?.let { currentPoints.getOrNull(it.x.toInt())?.first }
+                if (day != null) markerTap?.invoke(day)
+            }
+
+            override fun onNothingSelected() = Unit
+        }
+    }
     val signature = System.identityHashCode(points).toString() + "|" + display.code + display.perEur +
         "|" + lineColor + "|" + labelColor + "|" + gridColor + "|" + extras.hashCode()
     AndroidView(
         factory = { context ->
             LineChart(context).apply {
-                applyValues(points, lineColor, labelColor, gridColor, extras)
+                setOnChartValueSelectedListener(listener)
+                applyValues(points, lineColor, labelColor, gridColor, extras, onMarkerTap != null)
                 contentDescription = a11yDescription
                 setTag(signature)
             }
@@ -61,7 +82,7 @@ internal fun WalletValueChart(
         update = { chart ->
             chart.followPrivacy()
             if (chart.getTag() != signature) {
-                chart.applyValues(points, lineColor, labelColor, gridColor, extras)
+                chart.applyValues(points, lineColor, labelColor, gridColor, extras, onMarkerTap != null)
                 chart.contentDescription = a11yDescription
                 chart.setTag(signature)
             }
@@ -78,14 +99,17 @@ private fun LineChart.applyValues(
     labelColor: Int,
     gridColor: Int,
     extras: WalletChartExtras,
+    markersTappable: Boolean,
 ) {
     description.isEnabled = false
     legend.isEnabled = false
     axisRight.isEnabled = false
     setScaleEnabled(false)
     setPinchZoom(false)
-    isHighlightPerTapEnabled = false
+    // Only the trade dots answer a tap, and only one under the finger.
+    isHighlightPerTapEnabled = markersTappable
     isHighlightPerDragEnabled = false
+    maxHighlightDistance = 24f
     setNoDataTextColor(labelColor)
 
     val locale = Locale.getDefault()
@@ -117,6 +141,7 @@ private fun LineChart.applyValues(
         setDrawCircles(false)
         setDrawValues(false)
         setDrawFilled(false)
+        isHighlightEnabled = false
     })
     extras.invested?.takeIf { it.size == points.size }?.let { invested ->
         val investedEntries = investedStepIndexes(invested).map { i ->
@@ -143,7 +168,8 @@ private fun LineChart.applyValues(
             circleRadius = 3.5f
             setDrawCircleHole(false)
             setDrawValues(false)
-            isHighlightEnabled = false
+            isHighlightEnabled = markersTappable
+            setDrawHighlightIndicators(false)
         })
     }
     data = LineData(sets)
