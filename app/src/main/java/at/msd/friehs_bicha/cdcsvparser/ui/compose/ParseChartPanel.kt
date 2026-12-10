@@ -9,7 +9,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -25,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
@@ -418,23 +420,25 @@ internal fun ChartPanel(
         benchmark.takeIf { benchmarkAllowed && it.isNotEmpty() }?.let {
             stringResource(R.string.chart_vs, if (it == ChartBenchmark.MSCI_WORLD) stringResource(R.string.benchmark_msci_world) else it)
         },
+        customRange?.let { stringResource(R.string.range_active, shortDate(it.first), shortDate(it.second)) },
     ).joinToString(" · ")
 
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            // What the chart shows; the touched point's value + date below it.
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(R.string.overview_charts),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
                     text = summary,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.titleSmall,
                 )
+                if (useOverlay) {
+                    ChartSelectionCaption(overlaySelection?.first, overlaySelection?.second, timeFrame)
+                } else {
+                    ChartSelectionCaption(null, selectedPoint, timeFrame)
+                }
             }
-            FilledTonalButton(onClick = { optionsOpen = true }, modifier = Modifier.a11yTarget()) {
-                Text(stringResource(R.string.chart_options))
+            IconButton(onClick = { optionsOpen = true }) {
+                Icon(painterResource(R.drawable.ic_tune_24), contentDescription = stringResource(R.string.chart_options))
             }
         }
         ChartNotes(
@@ -457,8 +461,6 @@ internal fun ChartPanel(
             useOverlay -> {
                 val (overlayGrid, overlayAligned) =
                     overlay ?: (emptyList<String>() to emptyList<AlignedSeries>())
-                // The overlay caption says WHICH series was hit.
-                ChartSelectionCaption(overlaySelection?.first, overlaySelection?.second, timeFrame)
                 ChartMultiLine(
                     grid = overlayGrid,
                     series = overlayAligned,
@@ -473,7 +475,6 @@ internal fun ChartPanel(
             }
 
             else -> {
-                ChartSelectionCaption(null, selectedPoint, timeFrame)
                 ChartLine(
                     points = points,
                     timeFrame = timeFrame,
@@ -501,7 +502,6 @@ internal fun ChartPanel(
                 customRange = null
                 clearSelection()
             },
-            onCustomClick = { showRangeDialog = true },
         )
     }
 
@@ -546,6 +546,11 @@ internal fun ChartPanel(
                         clearSelection()
                     },
                 )
+                SheetLabel(R.string.range_custom)
+                ChartCustomRangeChip(customRange) {
+                    optionsOpen = false
+                    showRangeDialog = true
+                }
                 SheetLabel(R.string.chart_options_interval)
                 ChartIntervalRow(
                     timeFrame = timeFrame,

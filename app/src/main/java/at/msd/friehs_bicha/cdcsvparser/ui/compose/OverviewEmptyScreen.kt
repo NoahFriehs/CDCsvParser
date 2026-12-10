@@ -97,7 +97,7 @@ fun OverviewEmptyScreen(
                 modifier = Modifier.fillMaxWidth().a11yTarget(),
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_upload_24),
+                    painter = painterResource(R.drawable.ic_file_open_24),
                     contentDescription = null,
                     modifier = Modifier
                         .size(20.dp)

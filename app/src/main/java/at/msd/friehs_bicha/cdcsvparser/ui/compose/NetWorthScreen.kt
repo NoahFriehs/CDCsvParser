@@ -63,19 +63,6 @@ fun NetWorthScreen(
     snapshot: NetWorthSnapshot?,
     /** The goals card rows (goal line + core GP progress line). */
     goalRows: List<GoalProgressRow>,
-    /** The Returns block (the core's metric lines, parsed thin); null =
-     * nothing to show yet (no series, or the core returned nothing). */
-    returns: ReturnsMetrics?,
-    /** The priced series' first day (the caption's "since" date); null
-     * with [returns] null. */
-    returnsFirstDay: LocalDate?,
-    /** The benchmark the returns are compared with (its symbol); "" = none picked. */
-    returnsBenchmark: String = "",
-    /** The picked benchmark (shared with the value chart), even before its prices are in. */
-    selectedBenchmark: String = "",
-    onBenchmarkPick: (String) -> Unit = {},
-    /** The returns window starts after the first activity (earlier prices estimated). */
-    returnsEstimatedBefore: Boolean = false,
     /** Tracked assets row tap: the existing per-wallet screen. */
     onTrackedAssetsClick: () -> Unit,
     /** Liabilities, assets & stocks row tap: that section of the Holdings tab. */
@@ -96,7 +83,6 @@ fun NetWorthScreen(
     val stocksLabel = stringResource(R.string.networth_row_stocks)
     val emptyText = stringResource(R.string.networth_empty)
     val goalsTitle = stringResource(R.string.networth_goals_title)
-    val returnsTitle = stringResource(R.string.networth_returns_title)
 
     Scaffold { padding ->
         Column(
@@ -203,25 +189,6 @@ fun NetWorthScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 NetWorthSankeyChart(model = sankey, modifier = Modifier.fillMaxWidth())
-            }
-            // The Returns block: hidden until the core has answered with
-            // a metric result (same no-silent-figures rule - nothing to
-            // show, no placeholder numbers).
-            if (returns != null && returnsFirstDay != null) {
-                Spacer(Modifier.height(24.dp))
-                Text(
-                    text = returnsTitle,
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Spacer(Modifier.height(8.dp))
-                ReturnsBlock(
-                    returns = returns,
-                    firstDay = returnsFirstDay,
-                    benchmark = returnsBenchmark,
-                    estimatedBefore = returnsEstimatedBefore,
-                    selectedBenchmark = selectedBenchmark,
-                    onBenchmarkPick = onBenchmarkPick,
-                )
             }
             // The goals card: hidden until the user has a goal (no goals
             // = nothing to show, no empty-state noise on the headline

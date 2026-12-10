@@ -176,7 +176,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                         PrivacyToggle()
                         if (routeClass == OverviewRoute::class) {
                             IconButton(onClick = imports.pickFile) {
-                                Icon(painterResource(R.drawable.ic_upload_24), contentDescription = stringResource(R.string.upload_file))
+                                Icon(painterResource(R.drawable.ic_file_open_24), contentDescription = stringResource(R.string.upload_file))
                             }
                         }
                     },
@@ -213,6 +213,9 @@ fun AppNavHost(showLoginFirst: Boolean) {
                             snackbarHostState = snackbarHostState,
                             imports = imports,
                             onNetWorth = { navController.navigate(NetWorthRoute) },
+                            onHoldings = ::showHoldings,
+                            onWalletClick = { navController.navigate(AssetsFilterRoute(it)) },
+                            onSpending = { navController.navigate(SpendingRoute) },
                         )
                     }
                     composable<NetWorthRoute> {

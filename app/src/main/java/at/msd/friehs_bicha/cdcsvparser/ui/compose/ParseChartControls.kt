@@ -21,6 +21,9 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -98,37 +101,42 @@ internal fun ChartSeriesRow(
 }
 
 /**
- * The range row: the presets + the custom range, which shows its dates
- * once set (tap again to change them).
+ * The range row: one segmented row of the presets ([ChartRange.presets]),
+ * Max last. A custom range (picked in the options sheet) deselects every
+ * segment; a segment tap clears it.
  */
 @Composable
 internal fun ChartRangeRow(
     range: ChartRange,
     customRange: Pair<LocalDate, LocalDate>?,
     onPresetClick: (ChartRange) -> Unit,
-    onCustomClick: () -> Unit,
+    presets: List<ChartRange> = ChartRange.presets,
 ) {
-    Row(
-        modifier = Modifier
-            .selectableGroup()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        ChartRange.entries.forEach { r ->
-            PanelChip(
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+        presets.forEachIndexed { index, r ->
+            SegmentedButton(
                 selected = customRange == null && range == r,
                 onClick = { onPresetClick(r) },
-                label = stringResource(r.labelRes),
-            )
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = presets.size),
+                // No check mark: six segments share a phone width.
+                icon = {},
+            ) {
+                Text(stringResource(r.labelRes), maxLines = 1)
+            }
         }
-        PanelChip(
-            selected = customRange != null,
-            onClick = onCustomClick,
-            label = customRange?.let {
-                stringResource(R.string.range_active, shortDate(it.first), shortDate(it.second))
-            } ?: stringResource(R.string.range_custom),
-        )
     }
+}
+
+/** The custom-range chip of the options sheet: its dates once set (tap again to change them). */
+@Composable
+internal fun ChartCustomRangeChip(customRange: Pair<LocalDate, LocalDate>?, onClick: () -> Unit) {
+    PanelChip(
+        selected = customRange != null,
+        onClick = onClick,
+        label = customRange?.let {
+            stringResource(R.string.range_active, shortDate(it.first), shortDate(it.second))
+        } ?: stringResource(R.string.range_custom),
+    )
 }
 
 /**
@@ -263,9 +271,9 @@ internal fun ChartEmptyState(text: String) {
 }
 
 /**
- * The touched bucket as a caption row ABOVE the chart (fixed height, so
- * the chart never jumps while it shows). [series] names the hit series in
- * the "All" overlay; null in single mode.
+ * The touched bucket as the header's second line ("134.23 € · Dec 10, 2026";
+ * fixed height, so nothing jumps while it shows). [series] names the hit
+ * series in the "All" overlay; null in single mode.
  */
 @Composable
 internal fun ChartSelectionCaption(series: ChartSeries?, point: ChartPoint?, timeFrame: TimeFrame) {
@@ -273,9 +281,9 @@ internal fun ChartSelectionCaption(series: ChartSeries?, point: ChartPoint?, tim
         if (point == null) return@Box
         val prefix = series?.let { "${stringResource(it.labelRes)}  ·  " }.orEmpty()
         Text(
-            text = prefix + "${bucketLabel(point.key, timeFrame)}  ·  " +
-                formatAmountToString(point.value, 2, DisplayCurrency.symbol),
-            style = MaterialTheme.typography.bodySmall,
+            text = prefix + formatAmountToString(point.value, 2, DisplayCurrency.symbol) +
+                "  ·  ${bucketLabel(point.key, timeFrame)}",
+            style = MaterialTheme.typography.bodyMedium.tabular(),
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.align(Alignment.CenterStart),
         )
@@ -376,6 +384,9 @@ internal val TimeFrame.labelRes: Int
 internal val ChartRange.labelRes: Int
     get() = when (this) {
         ChartRange.ALL -> R.string.range_all
+        ChartRange.ONE_WEEK -> R.string.range_one_week
+        ChartRange.ONE_MONTH -> R.string.range_one_month
+        ChartRange.YEAR_TO_DATE -> R.string.range_ytd
         ChartRange.THREE_MONTHS -> R.string.range_three_months
         ChartRange.SIX_MONTHS -> R.string.range_six_months
         ChartRange.ONE_YEAR -> R.string.range_one_year

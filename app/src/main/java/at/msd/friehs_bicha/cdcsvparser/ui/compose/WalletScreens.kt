@@ -299,7 +299,7 @@ private fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
 }
 
 @Composable
-private fun trendColor(context: android.content.Context, value: Double?): Color = when {
+internal fun trendColor(context: android.content.Context, value: Double?): Color = when {
     value == null || value == 0.0 -> MaterialTheme.colorScheme.onSurfaceVariant
     value > 0.0 -> Color(ContextCompat.getColor(context, R.color.trend_positive))
     else -> Color(ContextCompat.getColor(context, R.color.trend_negative))

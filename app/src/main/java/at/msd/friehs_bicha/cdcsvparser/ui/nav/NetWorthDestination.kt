@@ -190,67 +190,105 @@ class NetWorthViewModel(
     }
 
     /**
-     * Rebuilds the returns block: the builder prices the core's unpriced
-     * per-wallet series with the pass's published cache (no network), the
-     * core computes the metric lines on the cpp-core thread. With a
-     * [benchmark] (the value chart's pick) the lines carry its closes, and
-     * the core adds the same money's returns in it.
+     * Rebuilds the returns block (see [buildReturns]); the priced lines
+     * also feed the FIRE tracker.
      */
     suspend fun rebuildReturns(
         series: ChartSeries?,
         history: Map<String, at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider.DailyPrices>,
         benchmark: String = "",
     ) {
-        if (series == null) {
-            returns = null
-            return
-        }
-        val currencies = parseWalletSeries(series.wallet).keys.toList()
-        if (currencies.isEmpty()) {
-            returns = null
-            fireSeries = emptyList()
-            refreshFire()
-            return
-        }
-        // The same source the core's price push uses, so the last V equals the tracked-assets figure.
-        val livePrices = HeldPrices.fromCache(currencies)
-        val priced = ReturnSeriesBuilder.build(
-            walletSeries = series.wallet,
-            history = history.mapValues { it.value.points },
-            livePrices = livePrices,
-            today = LocalDate.now(),
-        )
-        // The metric starts where the prices back the value; FIRE keeps the
-        // full value history.
-        val firstDay = priced.backedFrom
-        val estimatedBefore = firstDay != null && firstDay != priced.firstDay
-        if (priced.lines != fireSeries) {
-            fireSeries = priced.lines
+        val built = buildReturns(series, history, benchmark, sheet, io) ?: return
+        returns = built.state
+        if (built.pricedLines != fireSeries) {
+            fireSeries = built.pricedLines
             refreshFire()
         }
-        val benchmarkDaily = if (benchmark.isEmpty() || firstDay == null) {
-            null
-        } else {
-            val days = (LocalDate.now().toEpochDay() - firstDay.toEpochDay() + 1).toInt().coerceAtLeast(1)
-            benchmarkPrices(benchmark, history, days)
-        }
-        val backed = priced.backedLines
-        val lines = benchmarkDaily?.let { ReturnSeriesBuilder.withBenchmark(backed, it) } ?: backed
-        // The exact lines sent to the core metric (host re-verification); DEBUG so it never floods the log.
-        if (lines.isNotEmpty()) {
-            FileLog.d("NetWorthReturns", "Returns series ${lines.size} lines:\n" + lines.joinToString("\n"))
-        }
-        val metricLines = if (firstDay == null || lines.isEmpty()) {
-            null
-        } else {
-            // Busy core: the shown returns stay.
-            withContext(io) { orBusy { sheet.returnMetrics(lines) } } ?: return
-        }
-        returns = firstDay?.let {
-            metricLines
-                ?.let { ReturnsMetrics.fromLines(it) }
-                ?.let { ReturnsState(it, firstDay, if (benchmarkDaily != null) benchmark else "", estimatedBefore) }
-        }
+    }
+}
+
+/** The returns block's state + the priced value lines it was computed from. */
+class ReturnsBuild(val state: NetWorthViewModel.ReturnsState?, val pricedLines: List<String>)
+
+/**
+ * The returns block: the builder prices the core's unpriced per-wallet
+ * series with the pass's published cache (no network), the core computes
+ * the metric lines on the cpp-core thread. With a [benchmark] (the value
+ * chart's pick) the lines carry its closes, and the core adds the same
+ * money's returns in it. null = the core is busy (the shown returns stay).
+ */
+suspend fun buildReturns(
+    series: ChartSeries?,
+    history: Map<String, at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider.DailyPrices>,
+    benchmark: String,
+    sheet: SheetSource,
+    io: CoroutineDispatcher,
+): ReturnsBuild? {
+    if (series == null) return ReturnsBuild(null, emptyList())
+    val currencies = parseWalletSeries(series.wallet).keys.toList()
+    if (currencies.isEmpty()) return ReturnsBuild(null, emptyList())
+    // The same source the core's price push uses, so the last V equals the tracked-assets figure.
+    val livePrices = HeldPrices.fromCache(currencies)
+    val priced = ReturnSeriesBuilder.build(
+        walletSeries = series.wallet,
+        history = history.mapValues { it.value.points },
+        livePrices = livePrices,
+        today = LocalDate.now(),
+    )
+    // The metric starts where the prices back the value; FIRE keeps the
+    // full value history.
+    val firstDay = priced.backedFrom
+    val estimatedBefore = firstDay != null && firstDay != priced.firstDay
+    val benchmarkDaily = if (benchmark.isEmpty() || firstDay == null) {
+        null
+    } else {
+        val days = (LocalDate.now().toEpochDay() - firstDay.toEpochDay() + 1).toInt().coerceAtLeast(1)
+        benchmarkPrices(benchmark, history, days)
+    }
+    val backed = priced.backedLines
+    val lines = benchmarkDaily?.let { ReturnSeriesBuilder.withBenchmark(backed, it) } ?: backed
+    // The exact lines sent to the core metric (host re-verification); DEBUG so it never floods the log.
+    if (lines.isNotEmpty()) {
+        FileLog.d("NetWorthReturns", "Returns series ${lines.size} lines:\n" + lines.joinToString("\n"))
+    }
+    val metricLines = if (firstDay == null || lines.isEmpty()) {
+        null
+    } else {
+        withContext(io) { orBusy { sheet.returnMetrics(lines) } } ?: return null
+    }
+    val state = firstDay?.let {
+        metricLines
+            ?.let { ReturnsMetrics.fromLines(it) }
+            ?.let {
+                NetWorthViewModel.ReturnsState(it, firstDay, if (benchmarkDaily != null) benchmark else "", estimatedBefore)
+            }
+    }
+    return ReturnsBuild(state, priced.lines)
+}
+
+/**
+ * The Overview's Performance card: the returns block over the live chart
+ * series, with the value chart's benchmark pick.
+ */
+class PerformanceViewModel(
+    private val sheet: SheetSource = CoreSheet,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+) : ViewModel() {
+    var returns by mutableStateOf<NetWorthViewModel.ReturnsState?>(null)
+        private set
+    var chartSeries by mutableStateOf<ChartSeries?>(null)
+        private set
+    val seriesCursor = CoreFeed.Cursor()
+
+    fun onChartSeries(series: ChartSeries) {
+        chartSeries = series
+    }
+
+    suspend fun rebuild(
+        history: Map<String, at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider.DailyPrices>,
+        benchmark: String,
+    ) {
+        buildReturns(chartSeries, history, benchmark, sheet, io)?.let { returns = it.state }
     }
 }
 
@@ -273,22 +311,11 @@ fun NetWorthDestination(
     // New stock quotes move the core's net worth and the stocks chart.
     val stockVersion by StockPriceStore.version.collectAsState()
     LaunchedEffect(stockVersion) { viewModel.refreshSnapshot() }
-    // One benchmark pick for the value chart and the returns (a stored pref).
-    val appContext = LocalContext.current.applicationContext
-    var benchmark by remember { mutableStateOf(PreferenceHelper.getChartBenchmark(appContext)) }
-    LaunchedEffect(series, history, benchmark) { viewModel.rebuildReturns(series, history, benchmark) }
+    // The priced value lines feed the FIRE tracker (the returns themselves live on the Overview).
+    LaunchedEffect(series, history) { viewModel.rebuildReturns(series, history) }
     NetWorthScreen(
         snapshot = viewModel.snapshot,
         goalRows = viewModel.goalRows,
-        returns = viewModel.returns?.metrics,
-        returnsFirstDay = viewModel.returns?.firstDay,
-        returnsEstimatedBefore = viewModel.returns?.estimatedBefore == true,
-        returnsBenchmark = viewModel.returns?.benchmark.orEmpty(),
-        selectedBenchmark = benchmark,
-        onBenchmarkPick = { symbol ->
-            benchmark = symbol
-            PreferenceHelper.setChartBenchmark(appContext, symbol)
-        },
         onTrackedAssetsClick = onTrackedAssetsClick,
         onHoldingsClick = onHoldingsClick,
         onGoalsChanged = viewModel::refreshSnapshot,

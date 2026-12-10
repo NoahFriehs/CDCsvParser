@@ -117,6 +117,8 @@ fun ParseScreen(
     fxUnconverted: Map<String, Int> = emptyMap(),
     /** Content above the cards (the overview's net-worth hero). */
     header: @Composable () -> Unit = {},
+    /** Content under the tiles (performance, top holdings, allocation, spending). */
+    footer: @Composable () -> Unit = {},
     /** The core surface the chart frames read. */
     core: CoreSource = Core,
 ) {
@@ -296,6 +298,8 @@ fun ParseScreen(
                     )
                 }
                 Spacer(Modifier.height(8.dp))
+                // A model without any reward drops the tile; P/L then spans the row.
+                val showRewards = remember(dailySeries) { hasRewardActivity(dailySeries) }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -308,15 +312,19 @@ fun ParseScreen(
                         value = displayValue(context, data?.profitLoss),
                         valueColor = if (data?.profitLoss != null) profitLossColor else null,
                     )
-                    MetricCard(
-                        modifier = Modifier.weight(1f),
-                        iconRes = R.drawable.ic_rewards_24,
-                        tint = MaterialTheme.colorScheme.tertiary,
-                        label = stringResource(R.string.rewards_earned),
-                        value = displayValue(context, data?.rewards),
-                    )
+                    if (showRewards) {
+                        MetricCard(
+                            modifier = Modifier.weight(1f),
+                            iconRes = R.drawable.ic_rewards_24,
+                            tint = MaterialTheme.colorScheme.tertiary,
+                            label = stringResource(R.string.rewards_earned),
+                            value = displayValue(context, data?.rewards),
+                        )
+                    }
                 }
             }
+
+            footer()
 
             // Offline valuation note (two stages): last cached prices
             // (with the age of the oldest entry) and/or the static

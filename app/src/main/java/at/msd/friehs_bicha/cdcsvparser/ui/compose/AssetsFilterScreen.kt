@@ -136,16 +136,7 @@ fun AssetsFilterScreen(
                             gridColor = toArgbInt(MaterialTheme.colorScheme.outlineVariant),
                             a11yDescription = stringResource(R.string.wallet_value_chart_a11y),
                         )
-                        Row(
-                            modifier = Modifier
-                                .selectableGroup()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            ChartRange.entries.forEach { r ->
-                                PanelChip(selected = range == r, onClick = { range = r }, label = stringResource(r.labelRes))
-                            }
-                        }
+                        ChartRangeRow(range = range, customRange = null, onPresetClick = { range = it })
                     }
                 }
                 returns?.let { (metrics, firstDay) ->

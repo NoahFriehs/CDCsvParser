@@ -13,7 +13,6 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -71,7 +70,7 @@ fun MoreScreen(
             onWrapUpClick,
         )
         MoreEntry(
-            painterResource(R.drawable.ic_savings_24),
+            painterResource(R.drawable.ic_payments_24),
             stringResource(R.string.income_title),
             stringResource(R.string.more_income_hint),
             onIncomeClick,
@@ -83,7 +82,7 @@ fun MoreScreen(
             onTaxClick,
         )
         MoreEntry(
-            rememberVectorPainter(Icons.Filled.Search),
+            painterResource(R.drawable.ic_auto_awesome_24),
             stringResource(R.string.assistant_title),
             stringResource(R.string.more_assistant_hint),
             onAssistantClick,
@@ -91,7 +90,7 @@ fun MoreScreen(
         HorizontalDivider()
         GroupHeader(R.string.more_group_data)
         MoreEntry(
-            painterResource(R.drawable.ic_upload_24),
+            painterResource(R.drawable.ic_folder_open_24),
             stringResource(R.string.history),
             stringResource(R.string.more_history_hint),
             onHistoryClick,

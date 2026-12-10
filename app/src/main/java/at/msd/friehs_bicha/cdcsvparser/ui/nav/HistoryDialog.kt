@@ -108,7 +108,7 @@ fun HistoryScreen(imports: ImportActions) {
             if (checked == 0) {
                 ExtendedFloatingActionButton(
                     onClick = imports.pickFile,
-                    icon = { Icon(painterResource(R.drawable.ic_upload_24), contentDescription = null) },
+                    icon = { Icon(painterResource(R.drawable.ic_file_open_24), contentDescription = null) },
                     text = { Text(stringResource(R.string.history_import_file)) },
                 )
             }

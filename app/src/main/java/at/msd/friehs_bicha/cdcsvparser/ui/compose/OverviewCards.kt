@@ -1,0 +1,198 @@
+package at.msd.friehs_bicha.cdcsvparser.ui.compose
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.app.SpendingLines
+import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
+import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
+import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow
+import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.NetWorthViewModel
+import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/** How many positions the Overview lists before "See all". */
+const val TOP_HOLDINGS = 5
+
+/**
+ * The Overview's biggest positions: crypto and securities held at a value,
+ * biggest first (outside bookkeeping wallets, cash and card wallets stay
+ * out, like on the donut).
+ */
+fun topHoldings(rows: List<WalletRow>, count: Int = TOP_HOLDINGS): List<WalletRow> =
+    rows.filter {
+        (it.part == WalletPart.CRYPTO || it.part == WalletPart.SECURITIES) &&
+            !it.isOutside && it.assetValue > 0.0
+    }
+        .sortedByDescending { it.assetValue }
+        .take(count)
+
+@Composable
+private fun OverviewCard(content: @Composable () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = CardCorners,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) { content() }
+    }
+}
+
+/** A card title row with an optional trailing text action. */
+@Composable
+private fun CardTitle(title: String, action: String? = null, onAction: () -> Unit = {}) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        if (action != null) {
+            TextButton(onClick = onAction, modifier = Modifier.a11yTarget()) { Text(action) }
+        } else {
+            Spacer(Modifier.height(48.dp))
+        }
+    }
+}
+
+/** The Overview's Performance section: TWR, IRR, since, benchmark (the returns block). */
+@Composable
+fun PerformanceSection(
+    returns: NetWorthViewModel.ReturnsState,
+    selectedBenchmark: String,
+    onBenchmarkPick: (String) -> Unit,
+) {
+    Text(
+        text = stringResource(R.string.performance_title),
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
+    )
+    ReturnsBlock(
+        returns = returns.metrics,
+        firstDay = returns.firstDay,
+        benchmark = returns.benchmark,
+        estimatedBefore = returns.estimatedBefore,
+        selectedBenchmark = selectedBenchmark,
+        onBenchmarkPick = onBenchmarkPick,
+    )
+}
+
+/** The biggest positions with their value and P/L; a row opens its detail, "See all" the Positions tab. */
+@Composable
+fun TopHoldingsCard(rows: List<WalletRow>, onRowClick: (Int) -> Unit, onSeeAll: () -> Unit) {
+    val context = LocalContext.current
+    Spacer(Modifier.height(16.dp))
+    OverviewCard {
+        CardTitle(stringResource(R.string.top_holdings_title), stringResource(R.string.see_all), onSeeAll)
+        rows.forEach { row ->
+            val name = row.title?.let(Securities::shortName) ?: row.name
+            val pnl = row.pnlEur?.let { formatAmountToString(it, 2, "€", true) + (row.percentText?.let { p -> " · $p" } ?: "") }
+            val value = if (row.unpriced) stringResource(R.string.stocks_no_price) else row.assetValueText
+            val a11y = listOfNotNull(name, value, pnl).joinToString(", ")
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onRowClick(row.walletId) }
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .semantics(mergeDescendants = true) { contentDescription = a11y },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AssetAvatar(
+                    symbol = if (row.part == WalletPart.SECURITIES) name.take(2) else row.currencyType,
+                    colorKey = row.currencyType,
+                )
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+                )
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(value, style = MaterialTheme.typography.bodyLarge.tabular())
+                    if (pnl != null) {
+                        Text(
+                            text = pnl,
+                            style = MaterialTheme.typography.bodySmall.tabular(),
+                            color = trendColor(context, row.pnlEur),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The allocation donut (the Holdings one, compact); tap = the Allocation tab. */
+@Composable
+fun AllocationCard(rows: List<WalletRow>, onOpen: () -> Unit) {
+    Spacer(Modifier.height(16.dp))
+    OverviewCard {
+        CardTitle(stringResource(R.string.allocation_title), stringResource(R.string.see_all), onOpen)
+        AllocationDonut(rows = rows, modifier = Modifier.padding(horizontal = 8.dp))
+    }
+}
+
+/** This month's card spending at a glance; tap = Spending. */
+@Composable
+fun SpendingSummaryCard(glance: SpendingLines.MonthGlance, onOpen: () -> Unit) {
+    // Locale captured once per composition (a per-app locale switch recreates the activity).
+    val locale = remember { Locale.getDefault() }
+    val monthName = glance.month.format(DateTimeFormatter.ofPattern("LLLL yyyy", locale))
+    val delta = glance.deltaEur?.let { d ->
+        when {
+            d > 0.005 -> stringResource(R.string.overview_spending_more, formatAmountToString(d))
+            d < -0.005 -> stringResource(R.string.overview_spending_less, formatAmountToString(-d))
+            else -> stringResource(R.string.overview_spending_same)
+        }
+    }
+    val top = glance.topCategory?.let { stringResource(R.string.overview_spending_top, stringResource(categoryLabelRes(it))) }
+    Spacer(Modifier.height(16.dp))
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen),
+        shape = CardCorners,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            Text(
+                text = stringResource(R.string.overview_spending_title, monthName),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = formatAmountToString(glance.totalEur),
+                style = CardValueStyle,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            listOfNotNull(delta, top).takeIf { it.isNotEmpty() }?.let {
+                Text(
+                    text = it.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+        }
+    }
+}

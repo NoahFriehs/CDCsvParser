@@ -116,7 +116,10 @@ fun intradayWindow(
  */
 enum class ChartRange {
     ALL,
+    ONE_WEEK,
+    ONE_MONTH,
     THREE_MONTHS,
+    YEAR_TO_DATE,
     SIX_MONTHS,
     ONE_YEAR,
     TWO_YEARS,
@@ -125,11 +128,19 @@ enum class ChartRange {
     /** The oldest date still shown, relative to [today]; null = unlimited. */
     fun startDate(today: LocalDate): LocalDate? = when (this) {
         ALL -> null
+        ONE_WEEK -> today.minusWeeks(1)
+        ONE_MONTH -> today.minusMonths(1)
+        YEAR_TO_DATE -> today.withDayOfYear(1)
         THREE_MONTHS -> today.minusMonths(3)
         SIX_MONTHS -> today.minusMonths(6)
         ONE_YEAR -> today.minusYears(1)
         TWO_YEARS -> today.minusYears(2)
         FIVE_YEARS -> today.minusYears(5)
+    }
+
+    companion object {
+        /** The segmented row, shortest first, Max last (6M / 2Y / 5Y stay off it). */
+        val presets: List<ChartRange> = listOf(ONE_WEEK, ONE_MONTH, THREE_MONTHS, YEAR_TO_DATE, ONE_YEAR, ALL)
     }
 }
 
@@ -238,6 +249,14 @@ fun parseDailySeries(rows: List<String>): Map<ChartSeries, List<DailyPoint>> {
     }
     return result
 }
+
+/**
+ * True while the Rewards tile has something to say: the core's series are
+ * not posted yet, or the reward series has a non-zero day. A model without
+ * any reward leaves the tile out instead of showing 0.00 €.
+ */
+fun hasRewardActivity(dailyRows: List<String>): Boolean =
+    dailyRows.isEmpty() || parseDailySeries(dailyRows)[ChartSeries.BONUS].orEmpty().any { it.value != 0.0 }
 
 /**
  * Buckets daily [points] (in ascending date order, as the core emits them)

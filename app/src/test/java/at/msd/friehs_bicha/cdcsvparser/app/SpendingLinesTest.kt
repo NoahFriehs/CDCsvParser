@@ -77,4 +77,22 @@ class SpendingLinesTest {
         assertNull(SpendingLines.parseHistory(listOf("HIS;2026-01;1", "LIM;0")).limitEur)
         assertTrue(SpendingLines.parseHistory(emptyList()).months.isEmpty())
     }
+
+    @Test
+    fun glanceSumsTheMonthAndComparesWithTheOneBefore() {
+        val month = YearMonth.of(2026, 12)
+        val now = listOf(
+            SpendingLines.CategorySpend("GROCERIES", 120.0, 5),
+            SpendingLines.CategorySpend("DINING", 80.0, 2),
+        )
+        val before = listOf(SpendingLines.CategorySpend("GROCERIES", 150.0, 6))
+        val g = SpendingLines.glance(month, now, before)
+        assertEquals(200.0, g.totalEur, 1e-9)
+        assertEquals(50.0, g.deltaEur!!, 1e-9)
+        assertEquals("GROCERIES", g.topCategory)
+        // No payments the month before: no comparison; nothing spent: no top category.
+        val first = SpendingLines.glance(month, emptyList(), emptyList())
+        assertNull(first.deltaEur)
+        assertNull(first.topCategory)
+    }
 }

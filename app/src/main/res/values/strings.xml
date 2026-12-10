@@ -67,6 +67,9 @@
     <string name="chart_history_estimated_note">Dashed section: estimated — the free price history only goes back ~1 year.</string>
     <string name="chart_wallet_total">Total</string>
     <string name="range_all">Max</string>
+    <string name="range_one_week">1W</string>
+    <string name="range_one_month">1M</string>
+    <string name="range_ytd">YTD</string>
     <string name="range_three_months">3M</string>
     <string name="range_six_months">6M</string>
     <string name="range_one_year">1Y</string>
@@ -288,7 +291,14 @@
     <string name="sankey_other">Other (%1$d)</string>
     <string name="networth_empty">No data yet - import a file first.</string>
     <!-- Net worth (returns block: core-computed portfolio return metrics) -->
-    <string name="networth_returns_title">Returns</string>
+    <string name="performance_title">Performance</string>
+    <string name="top_holdings_title">Top holdings</string>
+    <string name="see_all">See all</string>
+    <string name="overview_spending_title">Card spending · %1$s</string>
+    <string name="overview_spending_more">%1$s more than the month before</string>
+    <string name="overview_spending_less">%1$s less than the month before</string>
+    <string name="overview_spending_same">Same as the month before</string>
+    <string name="overview_spending_top">Most on %1$s</string>
     <string name="networth_returns_twr">Time-weighted return (TWR)</string>
     <string name="networth_returns_irr">Money-weighted return (IRR)</string>
     <string name="networth_returns_twr_explain">How well your investments performed, independent of when and how much you paid in or took out. Each period\'s gain is chained together, so a large deposit right before a drop does not distort it. Use it to compare with an index or a fund.</string>

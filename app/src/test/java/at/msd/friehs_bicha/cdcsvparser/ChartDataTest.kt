@@ -27,6 +27,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.WalletWindow
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.alignOverlay
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.flattenIntraday
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.historicalWindowState
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.hasRewardActivity
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseDailySeries
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseSubDailySpent
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
@@ -37,6 +38,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.walletValueSeries
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.windowedSpentFlow
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -547,6 +549,13 @@ class ChartDataTest {
     }
 
     @Test
+    fun `the rewards tile shows only with a non-zero reward day`() {
+        assertTrue(hasRewardActivity(emptyList()))
+        assertFalse(hasRewardActivity(listOf("spent;2026-03-15;50.0", "bonus;2026-03-15;0.0")))
+        assertTrue(hasRewardActivity(listOf("bonus;2026-03-15;0.0", "bonus;2026-03-16;1.5")))
+    }
+
+    @Test
     fun `preset ranges are start-only limits relative to today`() {
         val today = day(2025, 6, 15)
         assertNull(ChartRange.ALL.startDate(today))
@@ -555,6 +564,12 @@ class ChartDataTest {
         assertEquals(day(2024, 6, 15), ChartRange.ONE_YEAR.startDate(today))
         assertEquals(day(2023, 6, 15), ChartRange.TWO_YEARS.startDate(today))
         assertEquals(day(2020, 6, 15), ChartRange.FIVE_YEARS.startDate(today))
+        assertEquals(day(2025, 6, 8), ChartRange.ONE_WEEK.startDate(today))
+        assertEquals(day(2025, 5, 15), ChartRange.ONE_MONTH.startDate(today))
+        assertEquals(day(2025, 1, 1), ChartRange.YEAR_TO_DATE.startDate(today))
+        // On Jan 1 the year to date is that one day.
+        assertEquals(day(2026, 1, 1), ChartRange.YEAR_TO_DATE.startDate(day(2026, 1, 1)))
+        assertEquals(ChartRange.ALL, ChartRange.presets.last())
     }
 
     // ------------------------------------------------------------------

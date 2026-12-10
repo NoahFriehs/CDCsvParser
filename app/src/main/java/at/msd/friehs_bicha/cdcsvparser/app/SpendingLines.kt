@@ -75,6 +75,24 @@ object SpendingLines {
         return months to open
     }
 
+    /**
+     * The Overview's card-spending glance: [month]'s total, the change vs
+     * the month before (null when that month has no payments) and the
+     * category with the most spent (null = nothing spent).
+     */
+    data class MonthGlance(val month: YearMonth, val totalEur: Double, val deltaEur: Double?, val topCategory: String?)
+
+    fun glance(month: YearMonth, current: List<CategorySpend>, previous: List<CategorySpend>): MonthGlance {
+        val total = current.sumOf { it.eur }
+        val before = previous.sumOf { it.eur }
+        return MonthGlance(
+            month = month,
+            totalEur = total,
+            deltaEur = if (previous.any { it.payments > 0 }) total - before else null,
+            topCategory = current.filter { it.eur > 0.0 }.maxByOrNull { it.eur }?.category,
+        )
+    }
+
     fun parseCategory(line: String): CategorySpend? {
         val f = LiabilityLine.splitLine(line)
         if (f.size != 4 || f[0] != "CAT" || f[1] !in CATEGORIES) return null

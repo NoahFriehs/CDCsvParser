@@ -66,6 +66,9 @@
     <string name="chart_history_estimated_note">Gestrichelter Abschnitt: geschätzt – die kostenlose Preisgeschichte reicht nur ~1 Jahr zurück.</string>
     <string name="chart_wallet_total">Gesamt</string>
     <string name="range_all">Max</string>
+    <string name="range_one_week">1 W</string>
+    <string name="range_one_month">1 M</string>
+    <string name="range_ytd">YTD</string>
     <string name="range_three_months">3 M</string>
     <string name="range_six_months">6 M</string>
     <string name="range_one_year">1 J</string>
@@ -282,7 +285,14 @@
     <string name="sankey_other">Sonstige (%1$d)</string>
     <string name="networth_empty">Noch keine Daten - importieren Sie zuerst eine Datei.</string>
     <!-- Vermögen (Rendite-Block: vom Kern berechnete Portfolio-Renditen) -->
-    <string name="networth_returns_title">Renditen</string>
+    <string name="performance_title">Performance</string>
+    <string name="top_holdings_title">Größte Positionen</string>
+    <string name="see_all">Alle anzeigen</string>
+    <string name="overview_spending_title">Kartenausgaben · %1$s</string>
+    <string name="overview_spending_more">%1$s mehr als im Vormonat</string>
+    <string name="overview_spending_less">%1$s weniger als im Vormonat</string>
+    <string name="overview_spending_same">Gleich viel wie im Vormonat</string>
+    <string name="overview_spending_top">Am meisten für %1$s</string>
     <string name="networth_returns_twr">Zeitgewichtete Rendite (TWR)</string>
     <string name="networth_returns_irr">Geldgewichtete Rendite (IRR)</string>
     <string name="networth_returns_twr_explain">Wie gut sich Ihre Anlagen entwickelt haben, unabhängig davon, wann und wie viel Sie ein- oder ausgezahlt haben. Die Ergebnisse der einzelnen Zeitabschnitte werden verkettet, sodass eine große Einzahlung kurz vor einem Kursrückgang das Ergebnis nicht verzerrt. Gut für den Vergleich mit einem Index oder Fonds.</string>

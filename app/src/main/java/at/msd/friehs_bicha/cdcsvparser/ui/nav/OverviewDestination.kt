@@ -11,6 +11,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -26,28 +27,39 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.app.SpendingLines
 import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreFeed
 import at.msd.friehs_bicha.cdcsvparser.core.CoreFx
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.core.ParseData
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.AllocationCard
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.HeroCard
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.HoldingsSection
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.OverviewEmptyScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ParseScreen
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.PerformanceSection
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SpendScope
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.SpendingSummaryCard
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.TopHoldingsCard
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.topHoldings
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.withTransferCost
+import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.WalletsViewModel
 import at.msd.friehs_bicha.cdcsvparser.util.Benchmarker
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import java.text.DecimalFormat
 import java.time.LocalDate
+import java.time.YearMonth
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -311,6 +323,9 @@ fun OverviewDestination(
     snackbarHostState: SnackbarHostState,
     imports: ImportActions,
     onNetWorth: () -> Unit,
+    onHoldings: (HoldingsSection) -> Unit = {},
+    onWalletClick: (Int) -> Unit = {},
+    onSpending: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -350,6 +365,28 @@ fun OverviewDestination(
         hero.rebuildSummary(history)
     }
     LaunchedEffect(viewModel.walletSeries, history, historyLoading) { viewModel.priceTransfers(history, historyLoading) }
+    // The Performance card: the returns over the live series with the value chart's benchmark.
+    val performance: PerformanceViewModel = viewModel()
+    CollectWhileStarted(Core.chartSeriesFeed, performance.seriesCursor, performance::onChartSeries)
+    val appContext = context.applicationContext
+    var benchmark by remember { mutableStateOf(PreferenceHelper.getChartBenchmark(appContext)) }
+    LaunchedEffect(performance.chartSeries, history, benchmark) { performance.rebuild(history, benchmark) }
+    val wallets: WalletsViewModel = viewModel()
+    val walletRows by wallets.allRows.collectAsState()
+    val top = remember(walletRows) { topHoldings(walletRows) }
+    // Card spending at a glance: the newest month with card payments vs the one before.
+    var spendingGlance by remember { mutableStateOf<SpendingLines.MonthGlance?>(null) }
+    LaunchedEffect(viewModel.data) {
+        spendingGlance = coreOrBusy {
+            val withData = CoreService.query("MONTHS").mapNotNull { runCatching { YearMonth.parse(it) }.getOrNull() }
+            val month = withData.maxOrNull() ?: return@coreOrBusy null
+            SpendingLines.glance(
+                month,
+                CoreService.query("SPEND;$month").mapNotNull { SpendingLines.parseCategory(it) },
+                CoreService.query("SPEND;${month.minusMonths(1)}").mapNotNull { SpendingLines.parseCategory(it) },
+            )
+        } ?: spendingGlance
+    }
     val newestHistoryFile by ImportDispatch.newestHistoryFile.collectAsState()
     val fxUnconverted by CoreFx.unconverted.collectAsState()
 
@@ -402,6 +439,23 @@ fun OverviewDestination(
             hero.summary?.let { summary ->
                 HeroCard(summary, onNetWorth, Modifier.fillMaxWidth().padding(bottom = 8.dp))
             }
+        },
+        footer = {
+            performance.returns?.let { returns ->
+                PerformanceSection(
+                    returns = returns,
+                    selectedBenchmark = benchmark,
+                    onBenchmarkPick = { symbol ->
+                        benchmark = symbol
+                        PreferenceHelper.setChartBenchmark(appContext, symbol)
+                    },
+                )
+            }
+            if (top.isNotEmpty()) {
+                TopHoldingsCard(top, onRowClick = onWalletClick, onSeeAll = { onHoldings(HoldingsSection.WALLETS) })
+                AllocationCard(walletRows, onOpen = { onHoldings(HoldingsSection.LOOK_THROUGH) })
+            }
+            spendingGlance?.let { SpendingSummaryCard(it, onOpen = onSpending) }
         },
         core = Core,
     )
