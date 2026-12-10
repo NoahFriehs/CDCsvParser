@@ -108,6 +108,9 @@ class AssetValue private constructor() : Serializable {
     private fun staticPrice(symbol: String): Double =
         staticPriceMemo.getOrPut(symbol) { staticLookup(symbol) }
 
+    /** The static baseline EUR price (0.0 = none): the namesake guard's reference. */
+    internal fun staticReferencePrice(symbol: String): Double = staticPrice(symbol)
+
     /**
      * [price] as the value to keep for [symbol]: a ticker without a live
      * price by design (a namesake collision) answers 0.0, which would beat
@@ -115,7 +118,7 @@ class AssetValue private constructor() : Serializable {
      * without one.
      */
     private fun withNoLiveStatic(symbol: String, price: Double): Double =
-        if (price == 0.0 && symbol.uppercase() in CryptoPricesCryptoCompare.NO_LIVE_PRICE_SYMBOLS) {
+        if (price == 0.0 && CryptoPricesCryptoCompare.noLivePrice(symbol)) {
             staticPrice(symbol).takeIf { it > 0.0 } ?: 0.0
         } else {
             price

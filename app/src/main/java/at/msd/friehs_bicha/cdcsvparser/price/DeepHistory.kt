@@ -53,7 +53,7 @@ class DeepHistoryChain(private val sources: List<DeepHistorySource>) {
         // Same ambiguous-ticker list as the live price path: these symbols
         // must stay UNPRICED everywhere (the deep sources' plain-ticker
         // lookups would pick a same-named different coin — see BOOST).
-        if (symbol.uppercase() in CryptoPricesCryptoCompare.NO_LIVE_PRICE_SYMBOLS) {
+        if (CryptoPricesCryptoCompare.noLivePrice(symbol)) {
             FileLog.d(TAG, "Deep history skipped for $symbol (ambiguous ticker, see NO_LIVE_PRICE_SYMBOLS).")
             return null
         }

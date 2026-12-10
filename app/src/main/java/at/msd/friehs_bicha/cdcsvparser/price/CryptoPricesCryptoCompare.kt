@@ -147,7 +147,7 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
 
     /** No live price by design, or CoinGecko's catalog has no id for it (negative cache). */
     private fun isKnownPriceless(symbol: String): Boolean {
-        if (NO_LIVE_PRICE_SYMBOLS.contains(symbol.uppercase())) return true
+        if (noLivePrice(symbol)) return true
         val seenAt = unknownSymbols[symbol] ?: return false
         return System.currentTimeMillis() - seenAt < NEGATIVE_CACHE_TTL_MS
     }
@@ -200,7 +200,8 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
                 noteCoinGeckoSuccess()
                 val json = response.body()?.jsonObject
                 val price = (json?.get(coinId) as? JsonObject)?.get("eur")?.jsonPrimitive?.doubleOrNull
-                price?.takeIf(::isUsableQuote)
+                // A namesake answers 0.0 (no live price by design), not a retry.
+                price?.takeIf(::isUsableQuote)?.let { judged(symbol, coinId, it) ?: 0.0 }
             }
         } catch (e: Exception) {
             FileLog.d(TAG_CG, "Failed to get price for $symbol from CoinGecko: $e")
@@ -215,8 +216,8 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
      */
     private fun resolveCoinGeckoId(symbol: String, searchBudget: AtomicInteger? = null): String? {
         val upper = symbol.uppercase()
-        if (NO_LIVE_PRICE_SYMBOLS.contains(upper)) {
-            FileLog.d(TAG_CG, "No live price for $symbol (ambiguous ticker, see NO_LIVE_PRICE_SYMBOLS).")
+        if (noLivePrice(upper)) {
+            FileLog.d(TAG_CG, "No live price for $symbol (ambiguous ticker: NO_LIVE_PRICE_SYMBOLS or a rejected namesake).")
             return null
         }
         symbolToId[symbol]?.let { return it }
@@ -247,6 +248,28 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
         }
     }
 
+    /**
+     * [price] for [symbol] from [coinId], or null when the id is a namesake:
+     * a searched (not curated) id whose price is more than [NAMESAKE_FACTOR]
+     * away from the coin's static reference price. The symbol is then
+     * rejected for good (persisted; "Delete price caches" re-judges).
+     */
+    private fun judged(symbol: String, coinId: String, price: Double): Double? {
+        val upper = symbol.uppercase()
+        if (KEY_MAPPINGS[upper] == coinId) return price
+        val reference = runCatching { staticReference(upper) }.getOrDefault(0.0)
+        if (!isNamesake(price, reference)) return price
+        reject(upper)
+        symbolToId.remove(symbol)
+        FileLog.w(
+            TAG_CG,
+            "Rejected CoinGecko id $coinId for $symbol: $price EUR vs the static $reference EUR " +
+                "(more than ${NAMESAKE_FACTOR.toInt()}x apart - a namesake); the static price stands.",
+        )
+        saveIdCacheFile()
+        return null
+    }
+
     private fun rememberId(symbol: String, id: String) {
         symbolToId[symbol] = id
         saveIdCacheFile()
@@ -268,6 +291,8 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
                 val value = json.optString(key, "")
                 when {
                     value.isEmpty() -> {}
+
+                    value == REJECTED_MARK -> rejectedSymbols.add(key.uppercase())
 
                     value.startsWith("!") -> {
                         val seenAt = value.drop(1).toLongOrNull() ?: continue
@@ -291,6 +316,7 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
             val json = JSONObject()
             symbolToId.forEach { (key, id) -> json.put(key, id) }
             unknownSymbols.forEach { (key, seenAt) -> json.put(key, "!$seenAt") }
+            rejectedSymbols.forEach { json.put(it, REJECTED_MARK) }
             val tmp = File(file.parentFile, file.name + ".tmp")
             tmp.writeText(json.toString())
             if (!tmp.renameTo(file)) {
@@ -453,7 +479,7 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
         if (coinGeckoSkipMs() > 0) return null
         val idToSymbol = LinkedHashMap<String, String>()
         for (symbol in symbols) {
-            if (NO_LIVE_PRICE_SYMBOLS.contains(symbol.uppercase())) continue
+            if (noLivePrice(symbol)) continue
             val id = symbolToId[symbol] ?: KEY_MAPPINGS[symbol.uppercase()] ?: continue
             idToSymbol.putIfAbsent(id, symbol)
         }
@@ -516,7 +542,7 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
                 val prices = LinkedHashMap<String, Double>()
                 for ((coinId, symbol) in idToSymbol) {
                     val price = (json?.get(coinId) as? JsonObject)?.get("eur")?.jsonPrimitive?.doubleOrNull
-                    if (price != null && isUsableQuote(price)) prices[symbol] = price
+                    if (price != null && isUsableQuote(price)) prices[symbol] = judged(symbol, coinId, price) ?: 0.0
                 }
                 prices
             }
@@ -610,6 +636,36 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
          * only GODL is a Solana namesake worth ~750x the held token.
          */
         internal val NO_LIVE_PRICE_SYMBOLS = setOf("XAU", "NFT", "XVVS", "BOOST", "CAT", "GODL")
+
+        /**
+         * How far a searched id's price may sit from the static reference
+         * price before it counts as a namesake (GODL was ~750x off; a real
+         * coin rarely drifts this far from the table).
+         */
+        internal const val NAMESAKE_FACTOR = 100.0
+        private const val REJECTED_MARK = "#namesake"
+
+        /** Uppercase symbols whose searched CoinGecko id priced as a namesake. */
+        private val rejectedSymbols: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+        /** The static reference price of a symbol (0.0 = none); a seam for JVM tests. */
+        internal var staticReference: (String) -> Double = { AssetValue.getInstance().staticReferencePrice(it) }
+
+        /** No live price by design: the hand-kept list or a rejected namesake. */
+        fun noLivePrice(symbol: String): Boolean =
+            symbol.uppercase().let { it in NO_LIVE_PRICE_SYMBOLS || it in rejectedSymbols }
+
+        /** Marks [upper] as a namesake: no live price, no history, its static price stands. */
+        internal fun reject(upper: String) {
+            rejectedSymbols.add(upper)
+        }
+
+        /** Forgets the rejections ("Delete price caches"): the next price pass judges again. */
+        fun forgetRejections() = rejectedSymbols.clear()
+
+        /** Whether [live] is more than [NAMESAKE_FACTOR] away from a positive [reference]. */
+        internal fun isNamesake(live: Double, reference: Double): Boolean =
+            reference > 0.0 && live > 0.0 && (live / reference > NAMESAKE_FACTOR || reference / live > NAMESAKE_FACTOR)
         private val KEY_MAPPINGS = mapOf(
             "BTC" to "bitcoin", "ETH" to "ethereum", "DOGE" to "dogecoin",
             "CRO" to "crypto-com-chain", "EUR" to "eur", "ETHW" to "ethereum-pow-iou",

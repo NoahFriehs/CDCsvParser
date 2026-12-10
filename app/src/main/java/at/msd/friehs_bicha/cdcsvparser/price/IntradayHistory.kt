@@ -86,7 +86,7 @@ class IntradayHistory(
      * last close).
      */
     fun ensure(symbol: String, daily: List<Pair<Long, Double>>, anchorDay: LocalDate): IntradayData? {
-        if (symbol.uppercase() in CryptoPricesCryptoCompare.NO_LIVE_PRICE_SYMBOLS) {
+        if (CryptoPricesCryptoCompare.noLivePrice(symbol)) {
             return memo[symbol] // ambiguous tickers stay refinement-free
         }
         loadCache()
@@ -263,7 +263,7 @@ class IntradayHistory(
         try {
             // "a" = the anchor epoch day
             SeriesCacheFile.read(cacheFile, "a").forEach { (symbol, entry) ->
-                if (symbol.uppercase() in CryptoPricesCryptoCompare.NO_LIVE_PRICE_SYMBOLS) return@forEach
+                if (CryptoPricesCryptoCompare.noLivePrice(symbol)) return@forEach
                 memo[symbol] = IntradayData(entry.stamp, entry.points)
             }
         } catch (e: Exception) {

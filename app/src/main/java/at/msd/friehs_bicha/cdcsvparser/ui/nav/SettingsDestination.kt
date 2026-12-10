@@ -35,6 +35,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.logging.LogFilter
 import at.msd.friehs_bicha.cdcsvparser.price.AssetLogos
+import at.msd.friehs_bicha.cdcsvparser.price.CryptoPricesCryptoCompare
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SettingsPage
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SettingsScreen
 import at.msd.friehs_bicha.cdcsvparser.util.CloudMigration
@@ -164,6 +165,7 @@ class SettingsViewModel : ViewModel() {
             if (file.exists() && file.delete()) deleted++
         }
         QuoteStores.clearAll()
+        CryptoPricesCryptoCompare.forgetRejections()
         val hadLogos = File(context.filesDir, "logos").exists()
         AssetLogos.wipe(context)
         deleted > 0 || hadLogos

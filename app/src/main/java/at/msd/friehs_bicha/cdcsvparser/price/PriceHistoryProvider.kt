@@ -159,7 +159,7 @@ class PriceHistoryProvider(
             SeriesCacheFile.read(cacheFile, "d").forEach { (symbol, entry) ->
                 // A series saved before its ticker was blocklisted belongs
                 // to a same-named different coin.
-                if (symbol.uppercase() in CryptoPricesCryptoCompare.NO_LIVE_PRICE_SYMBOLS) return@forEach
+                if (CryptoPricesCryptoCompare.noLivePrice(symbol)) return@forEach
                 memo[symbol] = DailyPrices(entry.stamp, entry.points)
             }
         } catch (e: Exception) {
