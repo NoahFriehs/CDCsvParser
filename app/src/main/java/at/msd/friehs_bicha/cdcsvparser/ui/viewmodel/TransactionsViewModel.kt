@@ -8,6 +8,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ChipOrder
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ActivityFilter
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DisplayLocale
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionRows
 import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
@@ -43,7 +44,7 @@ class TransactionsViewModel(
             .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     val rows: StateFlow<List<TransactionRow>> =
-        pricedRows(allTransactions.map { transactionRows(it) })
+        pricedRows(combine(allTransactions, DisplayLocale.current) { list, _ -> transactionRows(list) })
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 

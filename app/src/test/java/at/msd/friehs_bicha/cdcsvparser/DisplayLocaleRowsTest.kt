@@ -1,0 +1,93 @@
+package at.msd.friehs_bicha.cdcsvparser
+
+import at.msd.friehs_bicha.cdcsvparser.core.ChartSeries
+import at.msd.friehs_bicha.cdcsvparser.core.CoreFeed
+import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
+import at.msd.friehs_bicha.cdcsvparser.core.ParseData
+import at.msd.friehs_bicha.cdcsvparser.core.WalletAssets
+import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
+import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DisplayLocale
+import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.WalletsViewModel
+import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
+import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
+import java.math.BigDecimal
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+
+/**
+ * A per-app language switch recreates the activity but keeps the
+ * view-models: their pre-formatted rows must follow the new locale.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class DisplayLocaleRowsTest {
+
+    private val dispatcher = UnconfinedTestDispatcher()
+    private lateinit var previous: Locale
+
+    private class FakeCore : CoreSource {
+        override val isCoreInitialized = false
+        override val lastFailedLines = 0
+        override val lastDuplicateSkips = 0L
+        override val errorCounter = CoreFeed<Int>()
+        override val parsedDataFeed = CoreFeed<ParseData>()
+        override val chartSeriesFeed = CoreFeed<ChartSeries>()
+        override val transactionsFeed = CoreFeed<ArrayList<Transaction>>()
+        override val cardTransactionsFeed = CoreFeed<ArrayList<CroCardTransaction>>()
+        override val walletsFeed = CoreFeed<ArrayList<Wallet>>()
+        override val allWalletsFeed = CoreFeed<ArrayList<Wallet>>()
+        override val logFilePath = ""
+        override fun <T> onCoreThread(block: () -> T): T = block()
+        override suspend fun subDailySpentSeries(windowSeconds: Int, fromEpoch: Long) = emptyList<String>()
+        override suspend fun subDailyWalletSeries(windowSeconds: Int, fromEpoch: Long) = emptyList<String>()
+        override fun getAssetMap(walletId: Int): WalletAssets = throw UnsupportedOperationException()
+        override fun importData(data: ArrayList<String>?, mode: Int, fileName: String?) = Unit
+        override fun importFile(fileName: String, mode: Int) = Unit
+        override fun importCombined(fileNames: List<String>, mode: Int) = Unit
+        override fun fastStart() = Unit
+        override fun loadSavedModel() = Unit
+        override fun loadFromCloud() = Unit
+        override fun saveToCloud() = Unit
+        override fun refreshPricesIfStale() = Unit
+    }
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(dispatcher)
+        previous = Locale.getDefault()
+    }
+
+    @After
+    fun tearDown() {
+        Locale.setDefault(previous)
+        DisplayLocale.refresh()
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun walletRowsReformatWhenTheDisplayLocaleChanges() = runTest(dispatcher) {
+        Locale.setDefault(Locale.US)
+        DisplayLocale.refresh()
+        val core = FakeCore()
+        core.allWalletsFeed.post(arrayListOf(CroCardWallet("EUR", BigDecimal(1011.59), "CASHBACK")))
+        core.walletsFeed.post(arrayListOf())
+        val vm = WalletsViewModel(core = core, compute = dispatcher)
+        val job = backgroundScope.launch { vm.allRows.collect {} }
+        assertEquals("1,011.59 €", vm.allRows.value.single().assetValueText)
+
+        Locale.setDefault(Locale.GERMANY)
+        DisplayLocale.refresh()
+        assertEquals("1.011,59 €", vm.allRows.value.single().assetValueText)
+        job.cancel()
+    }
+}

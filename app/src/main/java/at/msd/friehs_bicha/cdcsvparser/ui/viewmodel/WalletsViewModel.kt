@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DisplayLocale
 import at.msd.friehs_bicha.cdcsvparser.ui.display.PartSummary
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow
@@ -57,7 +58,7 @@ class WalletsViewModel(
 
     /** Unfiltered, unsorted rows - the part totals and the allocation donut. */
     val allRows: StateFlow<List<WalletRow>> =
-        combine(walletSource, transferCosts(core)) { source, costs ->
+        combine(walletSource, transferCosts(core), DisplayLocale.current) { source, costs, _ ->
             source.map { walletRow(it, costs[it.currencyType]) }
         }
             // Formatting every wallet on the main thread made scrolling stutter while prices loaded.

@@ -6,6 +6,7 @@ import androidx.appcompat.app.AppCompatActivity
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.ui.activity.AppStart
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.CdcsvTheme
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DisplayLocale
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.AppNavHost
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ImportDispatch
 import at.msd.friehs_bicha.cdcsvparser.util.EdgeToEdge
@@ -32,6 +33,7 @@ class MainActivity : AppCompatActivity() {
         // Before the first frame: privacy mode must never flash real amounts.
         Privacy.set(PreferenceHelper.getPrivacyMode(applicationContext))
         SecureScreens.set(PreferenceHelper.getSecureScreens(applicationContext))
+        DisplayLocale.refresh()
         if (fresh && intent.hasExtra("fastStart")) {
             intent.removeExtra("fastStart")
             // The overview shows the reload's progress like an import's.
