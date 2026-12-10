@@ -49,6 +49,21 @@ enum class TimeFrame {
     }
 }
 
+/**
+ * The interval a short range draws by itself: 1W at 15 min, 1M at 6 h, as
+ * long as the saved interval is a daily one (an intraday pick of the user's
+ * own wins) and no custom range is set. null = draw the saved interval.
+ * The saved interval never changes, so 3M and longer are daily again.
+ */
+fun autoIntradayFrame(saved: TimeFrame, range: ChartRange, customRange: Boolean): TimeFrame? {
+    if (customRange || saved.intradayFrame != null) return null
+    return when (range) {
+        ChartRange.ONE_WEEK -> TimeFrame.MINUTES_15
+        ChartRange.ONE_MONTH -> TimeFrame.HOURS_6
+        else -> null
+    }
+}
+
 /** An intraday frame's data window. */
 data class IntradayFrame(val windowSeconds: Int, val windowDays: Int)
 

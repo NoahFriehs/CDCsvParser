@@ -130,7 +130,10 @@ internal fun ChartPanel(
     var range by remember { mutableStateOf(ChartRange.ALL) }
     var customRange by remember { mutableStateOf<Pair<LocalDate, LocalDate>?>(null) }
     /** The interval: the user's last pick, persisted (default DAY). */
-    var timeFrame by remember { mutableStateOf(timeFrameFromStored(PreferenceHelper.getChartInterval(appContext))) }
+    var savedFrame by remember { mutableStateOf(timeFrameFromStored(PreferenceHelper.getChartInterval(appContext))) }
+    /** 1W / 1M draw intraday by themselves; what the chart draws. */
+    val autoFrame = autoIntradayFrame(savedFrame, range, customRange != null)
+    val timeFrame = autoFrame ?: savedFrame
     var frameMenuOpen by remember { mutableStateOf(false) }
     /** The touched bucket (tooltip); null = nothing selected. */
     var selectedPoint by remember { mutableStateOf<ChartPoint?>(null) }
@@ -429,7 +432,11 @@ internal fun ChartPanel(
     val summary = listOfNotNull(
         activeScope?.let { Securities.label(it, walletNames) },
         if (inWalletMode) null else seriesLabel,
-        stringResource(timeFrame.labelRes),
+        if (autoFrame != null) {
+            stringResource(R.string.chart_interval_auto, stringResource(autoFrame.labelRes))
+        } else {
+            stringResource(timeFrame.labelRes)
+        },
         benchmark.takeIf { benchmarkAllowed && it.isNotEmpty() }?.let {
             stringResource(R.string.chart_vs, if (it == ChartBenchmark.MSCI_WORLD) stringResource(R.string.benchmark_msci_world) else it)
         },
@@ -566,10 +573,10 @@ internal fun ChartPanel(
                 }
                 SheetLabel(R.string.chart_options_interval)
                 ChartIntervalRow(
-                    timeFrame = timeFrame,
+                    timeFrame = savedFrame,
                     showValuesButton = hasChartData,
                     onFramePicked = { frame ->
-                        timeFrame = frame
+                        savedFrame = frame
                         PreferenceHelper.setChartInterval(appContext, frame.name)
                         clearSelection()
                     },

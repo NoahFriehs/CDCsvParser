@@ -744,6 +744,7 @@
     <string name="chart_options_interval">Interval</string>
     <string name="chart_options_wallets">Wallets</string>
     <string name="chart_vs">vs %1$s</string>
+    <string name="chart_interval_auto">%1$s · auto</string>
     <string name="more_group_insights">Insights</string>
     <string name="more_group_data">Data</string>
     <string name="more_group_app">App</string>
