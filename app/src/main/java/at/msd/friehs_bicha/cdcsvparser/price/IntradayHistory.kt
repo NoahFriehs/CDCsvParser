@@ -263,6 +263,7 @@ class IntradayHistory(
         try {
             // "a" = the anchor epoch day
             SeriesCacheFile.read(cacheFile, "a").forEach { (symbol, entry) ->
+                if (symbol.uppercase() in CryptoPricesCryptoCompare.NO_LIVE_PRICE_SYMBOLS) return@forEach
                 memo[symbol] = IntradayData(entry.stamp, entry.points)
             }
         } catch (e: Exception) {

@@ -190,6 +190,14 @@ class DeepHistoryTest {
     }
 
     @Test
+    fun `GODL is blocklisted - the only CoinGecko GODL is a pricier namesake`() {
+        val a = FakeSource("A") { _, fromDay, toDay -> seriesTo(toDay, (toDay - fromDay + 1).toInt()) }
+        val chain = DeepHistoryChain(listOf(a))
+        assertNull(chain.fetch("godl", 0, 1000))
+        assertEquals(0, a.calls)
+    }
+
+    @Test
     fun `consistentWith rejects a same-ticker different coin on settled days`() {
         // old cache: 300 settled days @ 0.059 (the final closes)
         val old = (0L..299L).toList().reversed().map { d -> d to 0.059 }
