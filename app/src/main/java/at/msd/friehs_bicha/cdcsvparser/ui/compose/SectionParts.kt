@@ -29,7 +29,9 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.material3.SwipeToDismissBoxDefaults
+import androidx.compose.material3.SwipeToDismissBoxState
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -140,6 +142,17 @@ fun EditableEntry(
     }
 }
 
+/**
+ * A swipe-to-dismiss state that is NOT saveable. The saveable default comes
+ * back dismissed when an undo restores the row under the same list key, and
+ * the box then fires its dismiss again - the undo deletes the row once more.
+ */
+@Composable
+fun rememberDismissState(): SwipeToDismissBoxState {
+    val threshold = SwipeToDismissBoxDefaults.positionalThreshold
+    return remember { SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, threshold) }
+}
+
 @Composable
 private fun SwipeEntry(
     onEdit: () -> Unit,
@@ -152,7 +165,7 @@ private fun SwipeEntry(
     val deleted = stringResource(R.string.entry_deleted)
     val undo = stringResource(R.string.entry_undo)
     val deleteLabel = stringResource(R.string.entry_delete)
-    val state = rememberSwipeToDismissBoxState()
+    val state = rememberDismissState()
     fun delete() {
         onDelete()
         scope.launch { state.reset() }

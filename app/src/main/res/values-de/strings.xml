@@ -759,7 +759,7 @@
         <item quantity="other">%1$d Dateien löschen?</item>
     </plurals>
     <string name="history_import_file">Datei importieren</string>
-    <string name="history_title">Importverlauf</string>
+    <string name="history_title">Importierte Dateien</string>
     <string name="history_empty">Noch keine importierten Dateien. Importieren Sie einen CSV-Export, um zu starten.</string>
     <plurals name="transfer_cost_estimated">
         <item quantity="one">Eine Coin-Bewegung liegt vor dem Kursverlauf und ist zum ältesten bekannten Kurs bewertet: Investiert und Gewinn sind ungefähr.</item>
@@ -843,7 +843,7 @@
         <item>Hier: Datei importieren und die CSV wählen.</item>
     </string-array>
     <string name="guide_cdc_app_reads">Jede Zeile der Krypto-Wallet: Käufe, Verkäufe, Tausch, Ein- und Auszahlungen und Prämien. Daraus entstehen Wallets, investierte Beträge und G/V.</string>
-    <string name="guide_cdc_app_tips">Ein Bericht umfasst höchstens 3 Jahre - für eine längere Historie jeden Zeitraum exportieren und die Dateien kombiniert öffnen (im Importverlauf anhaken). Ein Download-Link läuft 30 Tage nach dem Export ab. Das Cash-Konto ist ein eigener Export, den die App nicht liest.</string>
+    <string name="guide_cdc_app_tips">Ein Bericht umfasst höchstens 3 Jahre - für eine längere Historie jeden Zeitraum exportieren und die Dateien kombiniert öffnen (unter Importierte Dateien lange drücken zum Auswählen). Ein Download-Link läuft 30 Tage nach dem Export ab. Das Cash-Konto ist ein eigener Export, den die App nicht liest.</string>
     <string-array name="guide_cdc_card_steps">
         <item>In der Crypto.com-App den Tab Card öffnen, Mehr und dann Einstellungen antippen.</item>
         <item>Transaktionsverlauf exportieren wählen.</item>

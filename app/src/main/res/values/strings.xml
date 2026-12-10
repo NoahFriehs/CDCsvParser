@@ -767,7 +767,7 @@
         <item quantity="other">Delete %1$d files?</item>
     </plurals>
     <string name="history_import_file">Import file</string>
-    <string name="history_title">Import history</string>
+    <string name="history_title">Imported files</string>
     <string name="history_empty">No imported files yet. Import a CSV export to start.</string>
     <plurals name="transfer_cost_estimated">
         <item quantity="one">A coin movement predates the price history and is valued at the oldest known price: invested and profit are approximate.</item>
@@ -851,7 +851,7 @@
         <item>Here: Import file and pick the CSV.</item>
     </string-array>
     <string name="guide_cdc_app_reads">Every crypto wallet row: buys, sells, exchanges, deposits, withdrawals and rewards. Wallets, invested amounts and P/L are built from them.</string>
-    <string name="guide_cdc_app_tips">One report holds at most 3 years - for a longer history export each span and open the files combined (check them in the import history). A download link expires 30 days after the export. The cash wallet is a separate export the app does not read.</string>
+    <string name="guide_cdc_app_tips">One report holds at most 3 years - for a longer history export each span and open the files combined (long-press them in Imported files to select). A download link expires 30 days after the export. The cash wallet is a separate export the app does not read.</string>
     <string-array name="guide_cdc_card_steps">
         <item>In the Crypto.com app open the Card tab, tap More, then Settings.</item>
         <item>Tap Export Transaction History.</item>

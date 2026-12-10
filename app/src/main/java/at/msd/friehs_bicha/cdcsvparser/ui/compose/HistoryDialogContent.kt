@@ -6,10 +6,10 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,7 +27,6 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,6 +37,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -52,6 +52,7 @@ import java.text.SimpleDateFormat
 import java.time.LocalDate
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -145,11 +146,12 @@ fun HistoryDialogContent(
     }
 
     // A swipe with an undo: the row leaves at once, the file only when the
-    // snackbar times out.
+    // snackbar times out. Not the screen's scope: leaving the screen would
+    // cancel it and the swiped file would be neither deleted nor restored.
     fun deleteWithUndo(file: java.io.File) {
         val before = files
         removeFromList(listOf(file))
-        scope.launch {
+        MainScope().launch {
             val result = snackbar?.showSnackbar(deletedText, actionLabel = undoText, duration = SnackbarDuration.Long)
             if (result == SnackbarResult.ActionPerformed) {
                 files = before.filter { it.exists() }
@@ -277,7 +279,7 @@ fun HistoryDialogContent(
         LazyColumn(modifier = modifier.fillMaxWidth()) {
         itemsIndexed(files, key = { _, f -> f.name }) { index, file ->
             val isSelected = file.name in selectedNames
-            val state = rememberSwipeToDismissBoxState()
+            val state = rememberDismissState()
             val title = rowTitle(providers[file.name], ranges[file.name], file.name, sdf, display)
             StaggeredListAppear(index, settleStartedAt) {
                 SwipeToDismissBox(
@@ -300,8 +302,13 @@ fun HistoryDialogContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(
-                                if (isSelected) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
-                                else MaterialTheme.colorScheme.surface,
+                                // Opaque: the swipe's delete background sits behind the row.
+                                if (isSelected) {
+                                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+                                        .compositeOver(MaterialTheme.colorScheme.surface)
+                                } else {
+                                    MaterialTheme.colorScheme.surface
+                                },
                             )
                             .combinedClickable(
                                 onClick = {
@@ -417,16 +424,12 @@ private fun importedAt(fileName: String, sdf: SimpleDateFormat, display: DateFor
 private fun BoxCenter(background: androidx.compose.ui.graphics.Color, tint: androidx.compose.ui.graphics.Color) {
     androidx.compose.foundation.layout.Box(
         modifier = Modifier
-            .fillMaxWidth()
-            .background(background),
-        contentAlignment = Alignment.Center,
+            .fillMaxSize()
+            .background(background)
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.CenterEnd,
     ) {
-        Icon(
-            imageVector = Icons.Filled.Delete,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(20.dp),
-        )
+        Icon(imageVector = Icons.Filled.Delete, contentDescription = null, tint = tint)
     }
 }
 
