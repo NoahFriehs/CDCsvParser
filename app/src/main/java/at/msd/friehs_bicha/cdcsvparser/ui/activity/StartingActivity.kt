@@ -52,17 +52,13 @@ class StartingActivity : ComponentActivity() {
     private fun determineNextActivity(): Intent = Intent(this, MainActivity::class.java)
 
     private fun fastStart() {
-        // Fast start: with "Store data local" + "Enable fast start" on
-        // and a saved state present, the last parse is shown directly.
-        // The C++ core loads its own persisted state (the core saves it
-        // after every parse) and posts it as the first leg; the saved
-        // local flag (set by the post-parse Room write) is the "there is
-        // state to fast-start from" marker.
-        val isLocal = PreferenceHelper.getFastStartEnabled(App.instance) &&
-            PreferenceHelper.getIsDataLocal(App.instance) &&
-            PreferenceHelper.getIsAppModelSavedLocal(App.instance)
+        // Fast start: the last parse is shown directly. The C++ core loads
+        // its own persisted state (the core saves it after every parse) and
+        // posts it as the first leg.
+        val isLocal = AppStart.localModel()
         if (isLocal) {
             Benchmarker.start()
+            AppStart.markStarted()
             // No settings writes: the C++ core is the only compute path
             // (the core-mode setting is retired).
             core.fastStart()

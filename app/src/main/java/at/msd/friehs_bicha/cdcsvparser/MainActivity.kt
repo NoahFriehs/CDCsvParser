@@ -3,6 +3,8 @@ package at.msd.friehs_bicha.cdcsvparser
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
+import at.msd.friehs_bicha.cdcsvparser.core.Core
+import at.msd.friehs_bicha.cdcsvparser.ui.activity.AppStart
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.CdcsvTheme
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.AppNavHost
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ImportDispatch
@@ -35,6 +37,7 @@ class MainActivity : AppCompatActivity() {
             // The overview shows the reload's progress like an import's.
             ImportDispatch.restoreStarted()
         }
+        AppStart.ensureStarted(Core)
         setContent {
             CdcsvTheme {
                 AppNavHost(showLoginFirst = showLoginFirst)

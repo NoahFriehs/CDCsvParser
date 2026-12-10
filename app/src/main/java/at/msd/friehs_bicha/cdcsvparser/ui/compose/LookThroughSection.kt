@@ -40,6 +40,7 @@ import at.msd.friehs_bicha.cdcsvparser.price.FundHoldings
 import at.msd.friehs_bicha.cdcsvparser.price.FundSources
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -76,7 +77,8 @@ fun LookThroughSection() {
         refreshing = false
         if (changed) revision++
     }
-    val state by produceState<LookThroughState?>(null, dimension, revision) {
+    val model = rememberModelPost()
+    val state by produceState<LookThroughState?>(null, dimension, revision, model) {
         value = coreOrBusy { loadLookThrough(dimension) } ?: value
     }
     var editing by remember { mutableStateOf<String?>(null) }

@@ -30,6 +30,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportSource
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import java.time.YearMonth
 
@@ -44,7 +45,8 @@ fun IncomeScreen(
     onOpenRows: (label: String, ids: List<Int>) -> Unit = { _, _ -> },
     onImport: () -> Unit = {},
 ) {
-    val data by produceState<IncomeLines.Data?>(null) {
+    val model = rememberModelPost()
+    val data by produceState<IncomeLines.Data?>(null, model) {
         value = coreOrBusy { loadIncome() } ?: value
     }
     val names = remember(data) { Securities.fundNames(Core.walletsFeed.value.orEmpty()) }

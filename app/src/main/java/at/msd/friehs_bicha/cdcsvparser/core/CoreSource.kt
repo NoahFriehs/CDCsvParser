@@ -74,6 +74,7 @@ interface CoreSource {
     fun importCombined(fileNames: List<String>, mode: Int)
 
     fun fastStart()
+    fun loadSavedModel()
     fun loadFromCloud()
     fun saveToCloud()
     fun refreshPricesIfStale()
@@ -153,6 +154,8 @@ object Core : CoreSource {
         CoreService.importCombined(fileNames.toList(), mode)
 
     override fun fastStart() = CoreService.fastStart()
+
+    override fun loadSavedModel() = CoreService.loadSavedModel()
 
     override fun loadFromCloud() = CoreService.loadFromCloud()
 

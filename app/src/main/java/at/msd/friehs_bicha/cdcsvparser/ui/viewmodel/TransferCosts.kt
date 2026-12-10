@@ -5,8 +5,10 @@ import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
+import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.priceRows
+import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -43,6 +45,7 @@ fun pricedRows(rows: Flow<List<TransactionRow>>): Flow<List<TransactionRow>> =
         if (symbols.isEmpty()) {
             list
         } else {
+            if (!loading) joinPass(list, history)
             priceRows(
                 rows = list,
                 history = history.filterKeys { it in symbols }.mapValues { it.value.points },
@@ -51,3 +54,20 @@ fun pricedRows(rows: Flow<List<TransactionRow>>): Flow<List<TransactionRow>> =
             )
         }
     }
+
+/**
+ * Symbols whose history does not reach back to their oldest unpriced row
+ * join the shared pass: a list opened before the overview ran it would
+ * otherwise price them at today's value for good. The pass's publish
+ * re-emits the rows; a range it cannot fetch is not asked for again.
+ */
+private fun joinPass(rows: List<TransactionRow>, history: Map<String, PriceHistoryProvider.DailyPrices>) {
+    val today = LocalDate.now().toEpochDay()
+    rows.filter { it.needsPrice && it.day != null }
+        .groupBy { it.currency }
+        .forEach { (symbol, own) ->
+            val oldest = own.minOf { it.day!!.toEpochDay() }
+            val first = history[symbol]?.points?.firstOrNull()?.first
+            if (first == null || first > oldest) PriceHistoryPass.ensureAlso(symbol, (today - oldest + 1).toInt())
+        }
+}

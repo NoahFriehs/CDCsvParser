@@ -58,6 +58,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import java.time.LocalDate
@@ -79,7 +80,8 @@ fun TaxScreen(
     // or an entered deemed distribution changed.
     val history = PriceHistoryPass.history.value
     var revision by remember { mutableIntStateOf(0) }
-    val taxData by produceState<TaxData?>(null, history, revision) {
+    val model = rememberModelPost()
+    val taxData by produceState<TaxData?>(null, history, revision, model) {
         value = coreOrBusy { computeOverview(history.mapValues { it.value.points }) } ?: value
     }
     val overview = taxData?.overview

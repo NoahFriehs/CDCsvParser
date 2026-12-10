@@ -66,6 +66,10 @@ class CoreService private constructor() {
         scope.launch { handleStartService() }
     }
 
+    fun dispatchSavedModel() {
+        scope.launch { ensureLiveCore() }
+    }
+
     fun dispatchImport(data: ArrayList<String>?, fileName: String?, mode: Int) {
         scope.launch { handleImport(data, fileName, mode) }
     }
@@ -97,6 +101,10 @@ class CoreService private constructor() {
             if (init(logFilePath, savePath)) {
                 isRunning = true
                 checkAndSetModes()
+                // The screens open before this load (a tab restored after
+                // process death never runs the overview's price pass): post
+                // the loaded model, or they keep their empty state.
+                provideDataToActivity()
             }
         } else {
             init(logFilePath, "")
@@ -844,6 +852,12 @@ class CoreService private constructor() {
         fun fastStart() {
             FileLog.i(TAG, "Core dispatch: fast start")
             instance.dispatchFastStart()
+        }
+
+        /** Loads and posts the saved model when no core is live (no CSV re-parse). */
+        fun loadSavedModel() {
+            FileLog.i(TAG, "Core dispatch: saved model")
+            instance.dispatchSavedModel()
         }
 
         /**
