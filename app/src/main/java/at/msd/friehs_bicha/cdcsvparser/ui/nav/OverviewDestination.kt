@@ -36,6 +36,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.core.ParseData
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.price.AssetLogos
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
@@ -275,6 +276,8 @@ class OverviewViewModel : ViewModel() {
         // The live prices the cards were valued with (pin for today's bucket).
         currentPrices = HeldPrices.fromCache(currencies)
         PriceHistoryPass.ensureAll(currencies, rangeDays, LocalDate.now(), intradaySymbols = heldSymbols)
+        // The held coins' logos ride the same pass (cached for 30 days).
+        viewModelScope.launch { AssetLogos.refresh(App.instance, heldSymbols) }
     }
 
     /** Prices the model's zero-cost movements with [history] (a newer pass re-prices them). */

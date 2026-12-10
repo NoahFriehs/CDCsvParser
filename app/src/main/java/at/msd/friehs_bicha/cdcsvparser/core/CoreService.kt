@@ -8,6 +8,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.MappingProfile
 import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.app.ManualTxLine
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.price.AssetLogos
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
@@ -632,7 +633,11 @@ class CoreService private constructor() {
 
                     DataWipe.Step.DATASTORE -> PreferenceHelper.clearAllStored(App.instance)
 
-                    DataWipe.Step.PRICE_CACHE_MEMORY -> QuoteStores.clearAll()
+                    DataWipe.Step.PRICE_CACHE_MEMORY -> {
+                        QuoteStores.clearAll()
+                        // The coin logos are a price-side cache too (re-fetched on demand).
+                        withContext(Dispatchers.IO) { AssetLogos.wipe(App.instance) }
+                    }
 
                     DataWipe.Step.SYNC_SOURCES ->
                         withContext(Dispatchers.IO) {

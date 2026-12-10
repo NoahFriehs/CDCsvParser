@@ -444,6 +444,41 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
     }
 
     /**
+     * The logo URLs of [symbols] from one `coins/markets` call. Only symbols
+     * whose CoinGecko id the price chain already resolved take part (the
+     * logo belongs to the coin the value is computed from; no search is
+     * spent on it). null = skipped (cooldown) or failed.
+     */
+    fun fetchLogoUrls(symbols: Collection<String>): Map<String, String>? {
+        if (coinGeckoSkipMs() > 0) return null
+        val idToSymbol = LinkedHashMap<String, String>()
+        for (symbol in symbols) {
+            if (NO_LIVE_PRICE_SYMBOLS.contains(symbol.uppercase())) continue
+            val id = symbolToId[symbol] ?: KEY_MAPPINGS[symbol.uppercase()] ?: continue
+            idToSymbol.putIfAbsent(id, symbol)
+        }
+        if (idToSymbol.isEmpty()) return emptyMap()
+        return try {
+            spacing()
+            executeClosed(cgApi.markets("eur", idToSymbol.keys.joinToString(","))) { response ->
+                if (response.code() == 429) {
+                    noteCoinGecko429()
+                    return null
+                }
+                if (!response.isSuccessful) return null
+                noteCoinGeckoSuccess()
+                response.body().orEmpty().mapNotNull { row ->
+                    val symbol = idToSymbol[row.id] ?: return@mapNotNull null
+                    row.image?.takeIf { it.startsWith("https://") }?.let { symbol to it }
+                }.toMap()
+            }
+        } catch (e: Exception) {
+            FileLog.d(TAG_CG, "Failed to get logo urls from CoinGecko: $e")
+            null
+        }
+    }
+
+    /**
      * One CoinGecko `simple/price` call for a batch of symbols.
      *
      * @return a map from symbol to price with entries only for symbols whose

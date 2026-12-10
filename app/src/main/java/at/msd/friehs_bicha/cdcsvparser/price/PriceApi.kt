@@ -127,6 +127,9 @@ object PriceApi {
     }
 
     @Serializable
+    data class CoinGeckoMarket(val id: String, val image: String? = null)
+
+    @Serializable
     data class CcPriceResponse(
         val EUR: Double? = null,
         val Data: JsonElement? = null,
@@ -152,6 +155,17 @@ object PriceApi {
          */
         @GET("search")
         fun search(@Query("query") query: String): Call<CoinGeckoSearchResponse>
+
+        /**
+         * Market rows of known coins: `coins/markets?vs_currency=eur&ids=a,b`
+         * -> `[{"id":"bitcoin","image":"https://…/bitcoin.png", ...}]` (the
+         * logo URLs).
+         */
+        @GET("coins/markets")
+        fun markets(
+            @Query("vs_currency") vsCurrency: String,
+            @Query("ids") ids: String,
+        ): Call<List<CoinGeckoMarket>>
 
         /**
          * Daily price history: `coins/{id}/market_chart?vs_currency=eur&days=N`

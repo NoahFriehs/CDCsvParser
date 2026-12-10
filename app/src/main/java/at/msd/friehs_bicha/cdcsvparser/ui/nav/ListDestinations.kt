@@ -3,6 +3,7 @@ package at.msd.friehs_bicha.cdcsvparser.ui.nav
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -15,12 +16,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnSeriesBuilder
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
+import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.WalletAssets
+import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
@@ -35,12 +37,14 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.NoDataHint
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TransactionDetailScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TransactionsScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.WalletViewScreen
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.parsePartSpent
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
 import at.msd.friehs_bicha.cdcsvparser.ui.display.RowSource
 import at.msd.friehs_bicha.cdcsvparser.ui.display.UNKNOWN_VALUE
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletSortKey
 import at.msd.friehs_bicha.cdcsvparser.ui.display.formatTransactionDate
+import at.msd.friehs_bicha.cdcsvparser.ui.display.positionFacts
 import at.msd.friehs_bicha.cdcsvparser.ui.display.rowSourceOf
 import at.msd.friehs_bicha.cdcsvparser.ui.display.shownTransactionHash
 import at.msd.friehs_bicha.cdcsvparser.ui.display.titleCaseKind
@@ -257,7 +261,7 @@ fun WalletViewDestination(onWalletClick: (Int) -> Unit, onOpenSpending: () -> Un
 }
 
 @Composable
-fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> Unit) {
+fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> Unit, onTitle: (String?) -> Unit = {}) {
     val walletsViewModel: WalletsViewModel = viewModel()
     val transactionsViewModel: TransactionsViewModel = viewModel()
     val wallets by walletsViewModel.rows.collectAsStateWithLifecycle()
@@ -301,6 +305,33 @@ fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> U
             )
         }
     }
+    // The app bar names the position (the coin or the fund), not "Wallet".
+    val title = selected?.let { it.title ?: it.name }
+    DisposableEffect(title) {
+        onTitle(title)
+        onDispose { onTitle(null) }
+    }
+    val currency = selected?.currencyType
+    val facts = remember(selected, history) {
+        selected?.let { positionFacts(it, history[it.currencyType]?.points.orEmpty(), LocalDate.now()) }
+    }
+    // The running Invested: the wallet's own spent flow + its priced coin movements.
+    var investedFlows by remember { mutableStateOf<List<Pair<LocalDate, Double>>>(emptyList()) }
+    LaunchedEffect(currency, history) {
+        val cur = currency ?: return@LaunchedEffect
+        if (selected.part != WalletPart.CRYPTO && selected.part != WalletPart.SECURITIES) {
+            investedFlows = emptyList()
+            return@LaunchedEffect
+        }
+        val spent = coreOrBusy { Core.spentOf(listOf(cur), 0) } ?: return@LaunchedEffect
+        val legs = TransferCost.parse(Core.chartSeriesFeed.value?.uncosted.orEmpty()).filter { it.currency == cur }
+        investedFlows = parsePartSpent(spent).map { it.date to it.value } +
+            TransferCost.dailyFlows(legs, history.mapValues { it.value.points }, HeldPrices.fromCache(listOf(cur)))
+    }
+    val hasRewards = remember(currency, Core.chartSeriesFeed.value) {
+        val days = Core.chartSeriesFeed.value?.let { parseWalletSeries(it.wallet)[currency] }.orEmpty()
+        days.any { it.bonus != 0.0 }
+    }
     AssetsFilterScreen(
         wallets = wallets,
         selectedWallet = selected,
@@ -310,6 +341,9 @@ fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> U
         onRowClick = onTransactionClick,
         returns = returns,
         valuePoints = valuePoints,
+        facts = facts,
+        investedFlows = investedFlows,
+        hasRewards = hasRewards,
     )
 }
 

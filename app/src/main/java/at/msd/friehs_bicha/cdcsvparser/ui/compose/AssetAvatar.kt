@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -8,20 +9,29 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import at.msd.friehs_bicha.cdcsvparser.price.AssetLogos
 import at.msd.friehs_bicha.cdcsvparser.ui.display.avatarLabel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
- * The leading 40 dp disc of a list row: the asset's symbol on a faint
- * disc of [tint]. Decorative - the row's merged description names the
- * asset already. The tint follows [colorKey] (the currency), so one asset
- * has one colour on every screen.
+ * The leading 40 dp disc of a list row: the coin's cached logo, else the
+ * asset's symbol on a faint disc of [tint]. Decorative - the row's merged
+ * description names the asset already. The tint and the logo follow
+ * [colorKey] (the currency), so one asset looks the same on every screen.
  */
 @Composable
 fun AssetAvatar(
@@ -30,6 +40,19 @@ fun AssetAvatar(
     colorKey: String = symbol,
     tint: Color = assetTint(colorKey),
 ) {
+    val context = LocalContext.current
+    val logosVersion by AssetLogos.version.collectAsState()
+    val logo by produceState<ImageBitmap?>(null, colorKey, logosVersion) {
+        value = withContext(Dispatchers.IO) { AssetLogos.cached(context.applicationContext, colorKey) }
+    }
+    logo?.let {
+        Image(
+            bitmap = it,
+            contentDescription = null,
+            modifier = modifier.size(40.dp).clip(CircleShape),
+        )
+        return
+    }
     val label = avatarLabel(symbol)
     Box(
         modifier = modifier

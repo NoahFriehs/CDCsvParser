@@ -19,6 +19,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,9 +41,13 @@ import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
 import at.msd.friehs_bicha.cdcsvparser.core.WalletAssets
 import at.msd.friehs_bicha.cdcsvparser.ui.display.APPROX_PREFIX
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
+import at.msd.friehs_bicha.cdcsvparser.ui.display.PositionFacts
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionRow
+import at.msd.friehs_bicha.cdcsvparser.ui.display.UNKNOWN_VALUE
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow
+import at.msd.friehs_bicha.cdcsvparser.ui.display.investedLine
+import at.msd.friehs_bicha.cdcsvparser.ui.display.markerIndexes
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import java.time.LocalDate
 
@@ -66,6 +71,12 @@ fun AssetsFilterScreen(
     returns: Pair<ReturnsMetrics, LocalDate>? = null,
     /** The wallet's value per day (each day at its price); empty = no chart. */
     valuePoints: List<Pair<LocalDate, Double>> = emptyList(),
+    /** Price, average cost and today's change of the position. */
+    facts: PositionFacts? = null,
+    /** What was paid in or taken out per day (the dashed Invested line). */
+    investedFlows: List<Pair<LocalDate, Double>> = emptyList(),
+    /** The wallet holds rewards (the Rewards figure shows only then). */
+    hasRewards: Boolean = true,
 ) {
     val context = LocalContext.current
     var expanded by remember { mutableStateOf(false) }
@@ -74,48 +85,21 @@ fun AssetsFilterScreen(
         val start = range.startDate(LocalDate.now())
         if (start == null) valuePoints else valuePoints.filter { !it.first.isBefore(start) }.ifEmpty { valuePoints }
     }
+    val tradeDays = remember(walletTransactions) { walletTransactions.mapNotNull { it.day } }
+    val extras = WalletChartExtras(
+        invested = remember(shownPoints, investedFlows) {
+            investedFlows.takeIf { it.isNotEmpty() }?.let { investedLine(shownPoints, it) }
+        },
+        markers = remember(shownPoints, tradeDays) { markerIndexes(shownPoints, tradeDays) },
+        investedColor = toArgbInt(MaterialTheme.colorScheme.secondary),
+        markerColor = toArgbInt(MaterialTheme.colorScheme.tertiary),
+    )
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp),
     ) {
-        // The wallet's name is the screen's heading; a tap switches wallets.
-        Box(modifier = Modifier.padding(top = 8.dp)) {
-            Row(
-                modifier = Modifier
-                    .clickable(enabled = wallets.size > 1) { expanded = true }
-                    .padding(vertical = 4.dp)
-                    .a11yTarget(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = selectedWallet?.let { it.title ?: it.name }.orEmpty(),
-                    style = MaterialTheme.typography.headlineSmall,
-                )
-                if (wallets.size > 1) {
-                    Icon(
-                        imageVector = Icons.Filled.ArrowDropDown,
-                        contentDescription = stringResource(R.string.choose_asset),
-                    )
-                }
-            }
-            DropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false },
-            ) {
-                wallets.forEach { wallet ->
-                    DropdownMenuItem(
-                        text = { Text(wallet.title ?: wallet.name) },
-                        onClick = {
-                            onWalletSelected(wallet.walletId)
-                            expanded = false
-                        },
-                    )
-                }
-            }
-        }
-
         // The summary scrolls away with the rows: the list always gets the screen.
         TransactionList(
             rows = walletTransactions,
@@ -125,7 +109,16 @@ fun AssetsFilterScreen(
                 .weight(1f),
             header = {
                 selectedWallet?.let { wallet ->
-                    item { WalletHeader(wallet, assets) }
+                    item {
+                        WalletHeader(
+                            wallet = wallet,
+                            assets = assets,
+                            facts = facts,
+                            hasRewards = hasRewards,
+                            wallets = wallets,
+                            onWalletSelected = onWalletSelected,
+                        )
+                    }
                 }
                 if (valuePoints.size >= 2) {
                     item {
@@ -135,7 +128,9 @@ fun AssetsFilterScreen(
                             labelColor = toArgbInt(MaterialTheme.colorScheme.onSurfaceVariant),
                             gridColor = toArgbInt(MaterialTheme.colorScheme.outlineVariant),
                             a11yDescription = stringResource(R.string.wallet_value_chart_a11y),
+                            extras = extras,
                         )
+                        if (extras.invested != null) ChartLegendLine()
                         ChartRangeRow(range = range, customRange = null, onPresetClick = { range = it })
                     }
                 }
@@ -157,28 +152,76 @@ fun AssetsFilterScreen(
 }
 
 /**
- * The wallet at a glance: its name (a security's fund name, the ISIN and
- * units below), the value, and what was paid in with the profit where that
- * means something (not for cash or card).
+ * The position at a glance: the avatar, the quantity and the value (a tap on
+ * the switcher picks another wallet), then price, average cost and today's
+ * change, then what was paid in with the profit where that means something
+ * (not for cash or card) and the rewards when there are any.
  */
 @Composable
-private fun WalletHeader(wallet: WalletRow, assets: WalletAssets) {
+private fun WalletHeader(
+    wallet: WalletRow,
+    assets: WalletAssets,
+    facts: PositionFacts?,
+    hasRewards: Boolean,
+    wallets: List<WalletRow>,
+    onWalletSelected: (Int) -> Unit,
+) {
     val context = LocalContext.current
+    var switcherOpen by remember { mutableStateOf(false) }
     Card(shape = CardCorners, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                text = when (wallet.part) {
-                    WalletPart.SECURITIES -> stringResource(
-                        R.string.wallet_security_subtitle, wallet.name,
-                        StringHelper.formatAmountToString(wallet.amountValue, 6, ""),
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AssetAvatar(
+                    symbol = if (wallet.part == WalletPart.SECURITIES) (wallet.title ?: wallet.name).take(2) else wallet.currencyType,
+                    colorKey = wallet.currencyType,
+                )
+                Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
+                    Text(
+                        text = when (wallet.part) {
+                            WalletPart.SECURITIES -> stringResource(
+                                R.string.wallet_security_subtitle, wallet.name,
+                                StringHelper.formatAmountToString(wallet.amountValue, 6, ""),
+                            )
+                            WalletPart.CARD -> pluralStringResource(R.plurals.wallet_payments, wallet.transactionCount, wallet.transactionCount)
+                            else -> wallet.amountText
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    WalletPart.CARD -> pluralStringResource(R.plurals.wallet_payments, wallet.transactionCount, wallet.transactionCount)
-                    else -> wallet.amountText
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(wallet.assetValueText, style = MaterialTheme.typography.headlineSmall)
+                    Text(wallet.assetValueText, style = MaterialTheme.typography.headlineSmall)
+                }
+                if (wallets.size > 1) {
+                    Box {
+                        IconButton(onClick = { switcherOpen = true }) {
+                            Icon(Icons.Filled.ArrowDropDown, contentDescription = stringResource(R.string.choose_asset))
+                        }
+                        DropdownMenu(expanded = switcherOpen, onDismissRequest = { switcherOpen = false }) {
+                            wallets.forEach { other ->
+                                DropdownMenuItem(
+                                    text = { Text(other.title ?: other.name) },
+                                    onClick = {
+                                        onWalletSelected(other.walletId)
+                                        switcherOpen = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            val holding = wallet.part == WalletPart.CRYPTO || wallet.part == WalletPart.SECURITIES
+            if (facts != null && holding) {
+                Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                    FactBlock(stringResource(R.string.position_price), facts.priceEur?.let { StringHelper.formatAmountToString(it) }, Modifier.weight(1f))
+                    FactBlock(stringResource(R.string.position_avg_cost), facts.avgCostEur?.let { StringHelper.formatAmountToString(it) }, Modifier.weight(1f))
+                    FactBlock(
+                        stringResource(R.string.position_today),
+                        facts.dayChange?.let(StringHelper::formatTrendPercent),
+                        Modifier.weight(1f),
+                        valueColor = facts.dayChange?.let { trendColor(context, it) },
+                    )
+                }
+            }
             val pnl = wallet.pnlEur
             if (pnl != null || wallet.costUnknown) {
                 val unknown = stringResource(R.string.value_unknown)
@@ -205,13 +248,37 @@ private fun WalletHeader(wallet: WalletRow, assets: WalletAssets) {
                             else -> null
                         },
                     )
-                    displayAssetValue(context, assets.rewards)?.takeIf { wallet.part == WalletPart.CRYPTO }?.let {
+                    displayAssetValue(context, assets.rewards)?.takeIf { wallet.part == WalletPart.CRYPTO && hasRewards }?.let {
                         ValueBlock(stringResource(R.string.rewards_earned), it, Modifier.weight(1f))
                     }
                 }
             }
         }
     }
+}
+
+/** One fact of the facts row: a small label over the figure ("–" when unknown). */
+@Composable
+private fun FactBlock(label: String, value: String?, modifier: Modifier = Modifier, valueColor: Color? = null) {
+    Column(modifier = modifier.padding(vertical = 4.dp)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            text = value ?: UNKNOWN_VALUE,
+            style = MaterialTheme.typography.bodyLarge.tabular(),
+            color = valueColor ?: MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+/** The key under the chart: the solid value line, the dashed Invested, the dots = trades. */
+@Composable
+private fun ChartLegendLine() {
+    Text(
+        text = stringResource(R.string.position_chart_legend),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 4.dp),
+    )
 }
 
 /** The wallet's TWR and IRR in one compact line (the net-worth screen explains them). */

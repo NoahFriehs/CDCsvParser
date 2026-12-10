@@ -3,7 +3,8 @@
    Data extraction rules (Android 12+).
    The log files (which can contain import metadata) are deliberately
    excluded from cloud backup and device-to-device transfer, like the
-   home-screen widget's snapshot (rebuilt from the data on the next visit)
+   home-screen widget's snapshot (rebuilt from the data on the next visit),
+   the coin logos (re-fetched)
    and the keystore-encrypted secrets (the key stays on this device).
 -->
 <data-extraction-rules>
@@ -11,6 +12,7 @@
         <exclude domain="file" path="CDCsvParser.log" />
         <exclude domain="file" path="log/" />
         <exclude domain="file" path="widget.json" />
+        <exclude domain="file" path="logos/" />
         <exclude domain="file" path="sync_secret.bin" />
         <exclude domain="file" path="app_secrets.bin" />
         <exclude domain="file" path="sync_state.json" />
@@ -19,6 +21,7 @@
         <exclude domain="file" path="CDCsvParser.log" />
         <exclude domain="file" path="log/" />
         <exclude domain="file" path="widget.json" />
+        <exclude domain="file" path="logos/" />
         <exclude domain="file" path="sync_secret.bin" />
         <exclude domain="file" path="app_secrets.bin" />
         <exclude domain="file" path="sync_state.json" />

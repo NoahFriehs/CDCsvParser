@@ -35,6 +35,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.DataWipe
 import at.msd.friehs_bicha.cdcsvparser.core.QuoteStores
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.logging.LogFilter
+import at.msd.friehs_bicha.cdcsvparser.price.AssetLogos
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SettingsScreen
 import at.msd.friehs_bicha.cdcsvparser.util.CloudMigration
 import at.msd.friehs_bicha.cdcsvparser.util.CoreCipher
@@ -162,7 +163,9 @@ class SettingsViewModel : ViewModel() {
             if (file.exists() && file.delete()) deleted++
         }
         QuoteStores.clearAll()
-        deleted > 0
+        val hadLogos = File(context.filesDir, "logos").exists()
+        AssetLogos.wipe(context)
+        deleted > 0 || hadLogos
     }
 
     /** false = the core was busy (its step runs first: nothing was deleted). */

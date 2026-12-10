@@ -15,6 +15,10 @@
     <string name="spend_scope_card">Card</string>
     <string name="spend_scope_both">Both</string>
     <string name="choose_asset">Switch wallet</string>
+    <string name="position_price">Price</string>
+    <string name="position_avg_cost">Avg. cost</string>
+    <string name="position_today">Today</string>
+    <string name="position_chart_legend">Line: value · dashed: invested · dots: trades</string>
     <string name="all_transactions_regarding">"All transactions regarding %s"</string>
     <string name="history_delete_title">Delete file?</string>
     <string name="history_delete_message">The file is removed from this device and cannot be restored.</string>

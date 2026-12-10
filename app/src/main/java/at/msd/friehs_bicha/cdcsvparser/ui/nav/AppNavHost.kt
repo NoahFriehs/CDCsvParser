@@ -83,6 +83,8 @@ fun AppNavHost(showLoginFirst: Boolean) {
     var progressVisible by rememberSaveable { mutableStateOf(false) }
     // A Holdings section another tab asked for, applied once by the Holdings root.
     var holdingsRequest by remember { mutableStateOf<HoldingsSection?>(null) }
+    /** The open position's name for the app bar; null = the route's own title. */
+    var positionTitle by remember { mutableStateOf<String?>(null) }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
     val routeClass = destination?.let { d -> NavChrome.titles.keys.firstOrNull { d.hasRoute(it) } }
@@ -164,7 +166,11 @@ fun AppNavHost(showLoginFirst: Boolean) {
                 topBar = {
                     TopAppBar(
                         windowInsets = WindowInsets(0),
-                        title = { Text(stringResource(NavChrome.titleFor(routeClass))) },
+                        title = {
+                            // A position names itself (the coin or the fund).
+                            val override = positionTitle.takeIf { routeClass == AssetsFilterRoute::class }
+                            Text(override ?: stringResource(NavChrome.titleFor(routeClass)), maxLines = 1)
+                        },
                         navigationIcon = {
                             if (canGoUp) {
                                 IconButton(onClick = { navController.navigateUp() }) {
@@ -250,7 +256,11 @@ fun AppNavHost(showLoginFirst: Boolean) {
                         composable<AssetsFilterRoute> { entry ->
                             SecureWhileShown()
                             val route = entry.toRoute<AssetsFilterRoute>()
-                            AssetsFilterDestination(route.walletId, onTransactionClick = { navController.navigate(TransactionDetailRoute(it)) })
+                            AssetsFilterDestination(
+                            route.walletId,
+                            onTransactionClick = { navController.navigate(TransactionDetailRoute(it)) },
+                            onTitle = { positionTitle = it },
+                        )
                         }
                     }
                     navigation<ActivityTab>(startDestination = TransactionsRoute) {

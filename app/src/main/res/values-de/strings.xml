@@ -16,6 +16,10 @@
     <string name="spend_scope_card">Karte</string>
     <string name="spend_scope_both">Beide</string>
     <string name="choose_asset">Wallet wechseln</string>
+    <string name="position_price">Kurs</string>
+    <string name="position_avg_cost">Ø Einstand</string>
+    <string name="position_today">Heute</string>
+    <string name="position_chart_legend">Linie: Wert · gestrichelt: investiert · Punkte: Transaktionen</string>
     <string name="all_transactions_regarding">Alle Transaktionen zu %s</string>
     <string name="history_delete_title">Datei löschen?</string>
     <string name="history_delete_message">Die Datei wird von diesem Gerät gelöscht und kann nicht wiederhergestellt werden.</string>
