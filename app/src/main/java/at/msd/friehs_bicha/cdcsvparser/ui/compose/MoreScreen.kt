@@ -9,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.ShoppingCart
@@ -37,6 +38,7 @@ fun MoreScreen(
     isSignedIn: Boolean,
     onHistoryClick: () -> Unit,
     onLoadFromDbClick: () -> Unit,
+    onManualClick: () -> Unit,
     onSpendingClick: () -> Unit,
     onWrapUpClick: () -> Unit,
     onTaxClick: () -> Unit,
@@ -90,6 +92,12 @@ fun MoreScreen(
             stringResource(R.string.history),
             stringResource(R.string.more_history_hint),
             onHistoryClick,
+        )
+        MoreEntry(
+            rememberVectorPainter(Icons.Filled.Edit),
+            stringResource(R.string.manual_title),
+            stringResource(R.string.more_manual_hint),
+            onManualClick,
         )
         if (isSignedIn) {
             MoreEntry(

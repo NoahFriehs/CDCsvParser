@@ -281,6 +281,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                                     ImportDispatch.loadFromCloud()
                                     showOverview()
                                 },
+                                onManual = { navController.navigate(ManualRoute) },
                                 onSpending = { navController.navigate(SpendingRoute) },
                                 onWrapUp = { navController.navigate(WrapUpRoute) },
                                 onTax = { navController.navigate(TaxRoute) },
