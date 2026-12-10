@@ -489,6 +489,8 @@ private fun SearchField(value: String, onChange: (String) -> Unit, hint: Int = R
 
 private val RowSource.labelRes: Int
     get() = when (this) {
+        RowSource.CDC -> R.string.source_cdc
+        RowSource.BLOCKPIT -> R.string.source_blockpit
         RowSource.EXCHANGE -> R.string.source_exchange
         RowSource.CARD -> R.string.source_card
         RowSource.KRAKEN -> R.string.source_kraken

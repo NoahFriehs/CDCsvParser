@@ -161,7 +161,7 @@ private fun transactionRow(transaction: Transaction, dateFormat: DateFormat, mon
         isCash = isCash,
         day = transaction.date?.let { it.toInstant().atZone(ZoneId.systemDefault()).toLocalDate() },
         needsPrice = !known && !isCash && tokenAmount != 0.0,
-        source = rowSourceOf(transaction.transHash, transaction is CroCardTransaction),
+        source = rowSourceOf(transaction.transHash, transaction is CroCardTransaction, transaction.source),
     )
 }
 

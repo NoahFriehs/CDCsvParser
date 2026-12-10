@@ -51,6 +51,9 @@ class TransactionData(
 
     var notes: String = ""
 
+    /** Which export the row came from (the core's RowSource tag); "" = unknown. */
+    var source: String = ""
+
     init {
         this.amount = amount
         this.nativeAmount = nativeAmount
@@ -149,6 +152,10 @@ class TransactionData(
         serializer.text(notes)
         serializer.endTag("", "notes")
 
+        serializer.startTag("", "source")
+        serializer.text(source)
+        serializer.endTag("", "source")
+
         // Format date and time as "YYYY-MM-DD HH:mm:ss"
         val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
         val formattedDate = dateFormat.format(requireNotNull(date) { "transaction $transactionId has no date" })
@@ -202,6 +209,7 @@ class TransactionData(
                         "transactionHash" -> transHash = parser.text
                         "outTx" -> isOutsideTransaction = parser.text.toBoolean()
                         "notes" -> notes = parser.text
+                        "source" -> source = parser.text
                     }
                 }
             }
@@ -237,6 +245,7 @@ class TransactionData(
                 toAmount = transaction.toAmount?.toDouble() ?: 0.0
                 isOutsideTransaction = transaction.isOutsideTransaction
                 notes = transaction.notes
+                source = transaction.source
                 if (transaction is CroCardTransaction) transactionTypeString = transaction.transactionTypeString
             }
         }

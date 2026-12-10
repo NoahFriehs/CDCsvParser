@@ -5,10 +5,21 @@ package at.msd.friehs_bicha.cdcsvparser.ui.display
  * non-exchange source); card rows are their own source. CDC and BlockPit
  * exports carry no tag, so they share [EXCHANGE].
  */
-enum class RowSource { EXCHANGE, CARD, KRAKEN, TRADE_REPUBLIC, FLATEX, MAPPED, MANUAL }
+enum class RowSource { CDC, BLOCKPIT, EXCHANGE, CARD, KRAKEN, TRADE_REPUBLIC, FLATEX, MAPPED, MANUAL }
 
-fun rowSourceOf(hash: String?, isCard: Boolean): RowSource = when {
+/**
+ * A row's source: the core's tag ([source], set by its parser) when there is
+ * one, else the hash prefix; a card row is a card row either way.
+ */
+fun rowSourceOf(hash: String?, isCard: Boolean, source: String = ""): RowSource = when {
     isCard -> RowSource.CARD
+    source == "cdc" -> RowSource.CDC
+    source == "blockpit" -> RowSource.BLOCKPIT
+    source == "kraken" -> RowSource.KRAKEN
+    source == "tr" -> RowSource.TRADE_REPUBLIC
+    source == "flatex" -> RowSource.FLATEX
+    source == "mapped" -> RowSource.MAPPED
+    source == "manual" -> RowSource.MANUAL
     hash == null -> RowSource.EXCHANGE
     hash.startsWith("manual:") -> RowSource.MANUAL
     hash.startsWith("mp:") || hash.startsWith("mpd:") -> RowSource.MAPPED

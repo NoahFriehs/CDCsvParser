@@ -74,4 +74,16 @@ class ActivityFilterTest {
         assertEquals(RowSource.EXCHANGE, rowSourceOf(null, false))
         assertEquals(RowSource.CARD, rowSourceOf("whatever", true))
     }
+
+    @Test
+    fun theCoresSourceTagTellsCdcFromBlockPit() {
+        assertEquals(RowSource.CDC, rowSourceOf("", false, "cdc"))
+        assertEquals(RowSource.BLOCKPIT, rowSourceOf("t3", false, "blockpit"))
+        assertEquals(RowSource.KRAKEN, rowSourceOf(null, false, "kraken"))
+        assertEquals(RowSource.TRADE_REPUBLIC, rowSourceOf("trs:1", false, "tr"))
+        // A card row stays a card row; without a tag the hash rules apply.
+        assertEquals(RowSource.CARD, rowSourceOf("", true, "card"))
+        assertEquals(RowSource.MANUAL, rowSourceOf("manual:a", false))
+        assertEquals(RowSource.EXCHANGE, rowSourceOf("", false))
+    }
 }

@@ -43,6 +43,9 @@ open class Transaction : Serializable {
 
     var notes: String = ""
 
+    /** Which export the row came from (the core's RowSource tag); "" = unknown. */
+    var source: String = ""
+
     constructor(
         date: String?,
         description: String,
@@ -200,6 +203,7 @@ open class Transaction : Serializable {
         this.walletId = txData.walletId
         this.fromWalletId = txData.fromWalletId
         this.isOutsideTransaction = txData.isOutsideTransaction
+        this.source = txData.source
     }
 
 
