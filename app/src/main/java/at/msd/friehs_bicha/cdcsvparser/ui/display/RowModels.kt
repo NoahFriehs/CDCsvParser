@@ -152,8 +152,9 @@ private fun transactionRow(transaction: Transaction, dateFormat: DateFormat, mon
             },
         ),
         icon = transactionIcon(transaction.transactionType?.name),
-        kindLabel = transactionLabel(
+        kindLabel = rowKindLabel(
             transaction.transactionType, transaction.currencyType, tokenAmount, transaction.description,
+            transaction is CroCardTransaction,
         ),
         tokenSigned = tokenAmount,
         isCash = isCash,

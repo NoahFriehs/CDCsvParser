@@ -27,6 +27,7 @@ import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
+import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.AboutScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.AlertsScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.AssetsFilterScreen
@@ -45,10 +46,10 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletSortKey
 import at.msd.friehs_bicha.cdcsvparser.ui.display.formatTransactionDate
 import at.msd.friehs_bicha.cdcsvparser.ui.display.positionFacts
+import at.msd.friehs_bicha.cdcsvparser.ui.display.rowKindLabel
 import at.msd.friehs_bicha.cdcsvparser.ui.display.rowSourceOf
 import at.msd.friehs_bicha.cdcsvparser.ui.display.shownTransactionHash
 import at.msd.friehs_bicha.cdcsvparser.ui.display.titleCaseKind
-import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionLabel
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.walletDailyValues
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionDetailState
@@ -186,7 +187,7 @@ fun TransactionDetailDestination(transactionId: Int, onGone: () -> Unit, onEditM
     // A known CDC kind gets its label; card rows carry their own type text.
     val rawType = tx.getTxTypeString()?.toString().orEmpty()
     val kindLabel = if (rawType == tx.transactionType?.name) {
-        transactionLabel(tx.transactionType, tx.currencyType, tx.amount.toDouble(), tx.description)
+        rowKindLabel(tx.transactionType, tx.currencyType, tx.amount.toDouble(), tx.description, tx is CroCardTransaction)
     } else {
         null
     }

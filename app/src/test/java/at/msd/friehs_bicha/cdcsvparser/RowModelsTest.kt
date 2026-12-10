@@ -16,6 +16,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.cashOnExchange
 import at.msd.friehs_bicha.cdcsvparser.ui.display.donutSlices
 import at.msd.friehs_bicha.cdcsvparser.ui.display.partSummaries
 import at.msd.friehs_bicha.cdcsvparser.ui.display.priceRows
+import at.msd.friehs_bicha.cdcsvparser.ui.display.rowKindLabel
 import at.msd.friehs_bicha.cdcsvparser.ui.display.shownTransactionHash
 import at.msd.friehs_bicha.cdcsvparser.ui.display.sortWalletRows
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionIcon
@@ -171,6 +172,15 @@ class RowModelsTest {
         assertFalse(cash.needsPrice)
         val history = mapOf("ETH" to listOf(bought.day!!.toEpochDay() to 9999.0))
         assertEquals(listOf(bought, cash), priceRows(listOf(bought, cash), history, false, emptyMap()))
+    }
+
+    @Test
+    fun aRowWithoutAKindReadsByItsDirectionButACardRowByItsMerchant() {
+        val str = TransactionType.STRING
+        assertEquals(R.string.transaction_type_debit, rowKindLabel(str, "EUR", -50.0, "Persist Wallet", isCard = false))
+        assertEquals(R.string.transaction_type_credit, rowKindLabel(str, "ETH", 0.1, "", isCard = false))
+        assertNull(rowKindLabel(str, "EUR", -12.0, "Bakery", isCard = true))
+        assertEquals(R.string.tx_kind_crypto_deposit, rowKindLabel(TransactionType.crypto_deposit, "ETH", 0.1, "", isCard = false))
     }
 
     @Test

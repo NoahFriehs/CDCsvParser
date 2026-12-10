@@ -55,6 +55,19 @@ fun transactionLabel(type: TransactionType?, currency: String, amount: Double, d
     return if (amount < 0) R.string.tx_kind_crypto_sale else R.string.tx_kind_crypto_purchase
 }
 
+/**
+ * The row's title label: its kind, else - outside the card rows, whose
+ * merchant leads - the direction (Credit / Debit), so no exchange row is
+ * titled by its wallet name or a raw type string. null = card / no amount.
+ */
+@StringRes
+fun rowKindLabel(type: TransactionType?, currency: String, amount: Double, description: String, isCard: Boolean): Int? =
+    transactionLabel(type, currency, amount, description) ?: when {
+        isCard || amount == 0.0 -> null
+        amount > 0 -> R.string.transaction_type_credit
+        else -> R.string.transaction_type_debit
+    }
+
 /** How the broker exports name a savings-plan execution (en / de). */
 private val SAVINGS_PLAN = listOf("Savings plan", "Sparplan")
 

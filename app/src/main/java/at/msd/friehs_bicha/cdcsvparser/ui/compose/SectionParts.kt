@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
+import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 
 /** A list section's head: its title with the add button, the help text below. */
@@ -154,8 +155,10 @@ private fun SwipeEntry(
     val state = rememberSwipeToDismissBoxState()
     fun delete() {
         onDelete()
-        scope.launch {
-            state.reset()
+        scope.launch { state.reset() }
+        // Not the row's scope: the deleted row leaves the composition and
+        // would cancel the snackbar (and its undo) with it.
+        MainScope().launch {
             val result = snackbar?.showSnackbar(deleted, actionLabel = undo, duration = SnackbarDuration.Long)
             if (result == SnackbarResult.ActionPerformed) onUndo()
         }
