@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
+import androidx.core.app.NotificationManagerCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -11,6 +12,7 @@ import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import at.msd.friehs_bicha.cdcsvparser.alerting.Notifier
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.ui.activity.StartingActivity
@@ -569,6 +571,33 @@ class ComposeUiTest {
         waitText(str(R.string.about_developer))
         device.pressBack()
         waitForScrolling(By.text(str(R.string.settings)), "More not shown after back")
+    }
+
+    @Test
+    fun alertNotificationTapOpensTheApp() {
+        ensureOnOverview()
+        if (Build.VERSION.SDK_INT >= 33) {
+            InstrumentationRegistry.getInstrumentation().uiAutomation
+                .grantRuntimePermission(target.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+        val sent = Notifier.sendAlertNotifications(target, listOf("FIRED;PRICE;ui-tap;BTC;ABOVE;60000;65432.1"))
+        assertEquals("the alert was not posted", 1, sent)
+        try {
+            device.pressHome()
+            device.openNotification()
+            val title = target.getString(R.string.alert_price_title, "BTC")
+            val notification = device.wait(Until.findObject(By.text(title)), TIMEOUT_MS)
+            assertNotNull("no '$title' notification in the shade", notification)
+            notification.click()
+            // The tap launches the app; it lands on a screen with the tab bar.
+            assertTrue(
+                "the app did not come to the front",
+                device.wait(Until.hasObject(By.pkg(target.packageName).depth(0)), TIMEOUT_MS),
+            )
+            waitText(str(R.string.tab_more))
+        } finally {
+            NotificationManagerCompat.from(target).cancelAll()
+        }
     }
 
     @Test
