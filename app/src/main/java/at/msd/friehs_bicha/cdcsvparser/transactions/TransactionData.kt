@@ -180,6 +180,9 @@ class TransactionData(
         while (eventType != XmlPullParser.END_DOCUMENT) {
             when (eventType) {
                 XmlPullParser.START_TAG -> tagName = parser.name
+                // The whitespace after the last element would otherwise
+                // land in it (it is still the current tag).
+                XmlPullParser.END_TAG -> tagName = ""
                 XmlPullParser.TEXT -> {
                     when (tagName) {
                         "transactionId" -> transactionId = parser.text.toInt()
