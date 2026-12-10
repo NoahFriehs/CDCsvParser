@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider.DailyPrices
 import java.time.LocalDate
@@ -65,6 +66,17 @@ object PriceHistoryPass {
      *  candles up to now, so a pass serves them only this long. */
     private var passCompletedAtMs: Long = 0L
     private const val INTRADAY_MAX_AGE_MS = 30 * 60_000L
+
+    /**
+     * Symbols reach [history] / [intraday] in batches at most this often:
+     * every publish re-runs the screens' series math on the main thread,
+     * so one publish per symbol (a cache burst = dozens within a second)
+     * made the app stutter while prices loaded.
+     */
+    private const val PUBLISH_INTERVAL_MS = 400L
+    private val pendingHistory = HashMap<String, DailyPrices>()
+    private val pendingIntraday = HashMap<String, IntradayHistory.IntradayData>()
+    private var flushScheduled = false
 
     /**
      * Makes sure [symbols] have EUR price history covering the last [days]
@@ -160,8 +172,7 @@ object PriceHistoryPass {
             // Different export: the old maps no longer describe this one.
             // (The reset also drops a previously published face series -
             // it is re-published below with the new window.)
-            history.value = emptyMap()
-            intraday.value = emptyMap()
+            resetPublished()
         }
         passSymbols = symbols
         passIntradaySymbols = intradaySymbols
@@ -205,12 +216,15 @@ object PriceHistoryPass {
                 // A failed pass publishes nothing more: say so, or the
                 // waiting screens would wait for good.
                 FileLog.e(TAG, "History pass failed: $e")
+                flush()
                 running.value = false
                 return@launch
             }
             passCompletedDay = PriceHistoryProvider.todayUtcDay()
             passCompletedAtMs = System.currentTimeMillis()
             progress.value = symbols.size to symbols.size
+            // The settled state must hold every symbol when running drops.
+            flush()
             running.value = false
             FileLog.i(
                 TAG,
@@ -234,7 +248,8 @@ object PriceHistoryPass {
         val points = ArrayList<Pair<Long, Double>>(range)
         for (d in today - range + 1L..today) points.add(d to 1.0)
         val entry = DailyPrices(today, points)
-        for (symbol in fiat) addSymbol(symbol, entry)
+        // Published at once: a fiat-only request completes synchronously.
+        synchronized(this) { history.value = history.value + fiat.associateWith { entry } }
     }
 
     /** Fetches (blocking, off the caller) and publishes the securities' daily EUR closes. */
@@ -257,11 +272,46 @@ object PriceHistoryPass {
      */
     @Synchronized
     private fun addSymbol(symbol: String, entry: DailyPrices) {
-        history.value = history.value + (symbol to entry)
+        pendingHistory[symbol] = entry
+        scheduleFlush()
     }
 
     @Synchronized
     private fun addIntraday(symbol: String, entry: IntradayHistory.IntradayData) {
-        intraday.value = intraday.value + (symbol to entry)
+        pendingIntraday[symbol] = entry
+        scheduleFlush()
+    }
+
+    /** Caller holds the lock. */
+    private fun scheduleFlush() {
+        if (flushScheduled) return
+        flushScheduled = true
+        scope.launch {
+            delay(PUBLISH_INTERVAL_MS)
+            flush()
+        }
+    }
+
+    /** Publishes the batched symbols (one state write per map). */
+    @Synchronized
+    private fun flush() {
+        flushScheduled = false
+        if (pendingHistory.isNotEmpty()) {
+            history.value = history.value + pendingHistory
+            pendingHistory.clear()
+        }
+        if (pendingIntraday.isNotEmpty()) {
+            intraday.value = intraday.value + pendingIntraday
+            pendingIntraday.clear()
+        }
+    }
+
+    /** A different export: neither the published nor the batched maps describe it. */
+    @Synchronized
+    private fun resetPublished() {
+        pendingHistory.clear()
+        pendingIntraday.clear()
+        history.value = emptyMap()
+        intraday.value = emptyMap()
     }
 }
