@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import at.msd.friehs_bicha.cdcsvparser.ui.display.investedStepIndexes
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import com.github.mikephil.charting.charts.LineChart
 import com.github.mikephil.charting.components.XAxis
@@ -118,10 +119,11 @@ private fun LineChart.applyValues(
         setDrawFilled(false)
     })
     extras.invested?.takeIf { it.size == points.size }?.let { invested ->
-        val investedEntries = invested.mapIndexed { i, eur ->
-            Entry(i.toFloat(), DisplayCurrency.fromEurOn(eur, points[i].first.toEpochDay()).toFloat())
+        val investedEntries = investedStepIndexes(invested).map { i ->
+            Entry(i.toFloat(), DisplayCurrency.fromEurOn(invested[i], points[i].first.toEpochDay()).toFloat())
         }
         sets.add(LineDataSet(investedEntries, "").apply {
+            mode = LineDataSet.Mode.STEPPED
             color = extras.investedColor
             lineWidth = 1.5f
             enableDashedLine(10f, 8f, 0f)

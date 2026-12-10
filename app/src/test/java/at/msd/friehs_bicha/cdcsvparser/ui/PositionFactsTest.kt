@@ -2,6 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.ui
 
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.investedLine
+import at.msd.friehs_bicha.cdcsvparser.ui.display.investedStepIndexes
 import at.msd.friehs_bicha.cdcsvparser.ui.display.markerIndexes
 import at.msd.friehs_bicha.cdcsvparser.ui.display.positionFacts
 import java.time.LocalDate
@@ -49,5 +50,14 @@ class PositionFactsTest {
         val flows = listOf(d("2026-03-20") to 200.0, d("2026-03-01") to 10.0, d("2026-03-15") to 40.0)
         assertEquals(listOf(50.0, 50.0, 250.0), investedLine(points, flows))
         assertEquals(listOf(0, 2), markerIndexes(points, listOf(d("2026-03-15"), d("2026-03-20"), d("2026-04-01"))))
+    }
+
+    @Test
+    fun investedStepsKeepOnlyTheChangesAndTheEnds() {
+        // A flat year draws as one long segment, not one per day.
+        assertEquals(listOf(0, 364), investedStepIndexes(List(365) { 185.59 }))
+        assertEquals(listOf(0, 2, 3, 5), investedStepIndexes(listOf(10.0, 10.0, 30.0, 25.0, 25.0, 25.0)))
+        assertEquals(listOf(0), investedStepIndexes(listOf(7.0)))
+        assertEquals(emptyList<Int>(), investedStepIndexes(emptyList()))
     }
 }
