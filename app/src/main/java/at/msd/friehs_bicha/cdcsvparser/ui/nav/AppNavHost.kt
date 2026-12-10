@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -16,6 +17,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -24,6 +26,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -34,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -160,40 +165,62 @@ fun AppNavHost(showLoginFirst: Boolean) {
         openHistory = { navController.navigate(HistoryRoute) },
     ) { imports ->
         CompositionLocalProvider(LocalSnackbarHost provides snackbarHostState) {
+            // The position detail gets a large title that collapses as its list scrolls.
+            val largeTitle = routeClass == AssetsFilterRoute::class
+            val barState = rememberTopAppBarState()
+            LaunchedEffect(backStackEntry?.id) {
+                barState.heightOffset = 0f
+                barState.contentOffset = 0f
+            }
+            val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(barState)
+            val barTitle: @Composable () -> Unit = {
+                // A position names itself (the coin or the fund), a settings page its category.
+                val settingsPage = backStackEntry?.takeIf { routeClass == SettingsPageRoute::class }
+                    ?.let { entry -> settingsPageOf(entry.toRoute<SettingsPageRoute>().page) }
+                val override = positionTitle.takeIf { routeClass == AssetsFilterRoute::class }
+                    ?: settingsPage?.let { stringResource(it.title) }
+                Text(override ?: stringResource(NavChrome.titleFor(routeClass)), maxLines = 1)
+            }
+            val barNavigation: @Composable () -> Unit = {
+                if (canGoUp) {
+                    IconButton(onClick = { navController.navigateUp() }) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.navigate_up),
+                        )
+                    }
+                }
+            }
+            val barActions: @Composable RowScope.() -> Unit = {
+                if (NavChrome.showsPrivacyToggle(routeClass)) PrivacyToggle()
+                if (routeClass == OverviewRoute::class) {
+                    IconButton(onClick = imports.pickFile) {
+                        Icon(painterResource(R.drawable.ic_file_open_24), contentDescription = stringResource(R.string.upload_file))
+                    }
+                }
+            }
             Scaffold(
+                modifier = if (largeTitle) Modifier.nestedScroll(scrollBehavior.nestedScrollConnection) else Modifier,
                 // The activity root already pads for the system bars.
                 contentWindowInsets = WindowInsets(0),
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 topBar = {
-                    TopAppBar(
-                        windowInsets = WindowInsets(0),
-                        title = {
-                            // A position names itself (the coin or the fund), a settings page its category.
-                            val settingsPage = backStackEntry?.takeIf { routeClass == SettingsPageRoute::class }
-                                ?.let { entry -> settingsPageOf(entry.toRoute<SettingsPageRoute>().page) }
-                            val override = positionTitle.takeIf { routeClass == AssetsFilterRoute::class }
-                                ?: settingsPage?.let { stringResource(it.title) }
-                            Text(override ?: stringResource(NavChrome.titleFor(routeClass)), maxLines = 1)
-                        },
-                        navigationIcon = {
-                            if (canGoUp) {
-                                IconButton(onClick = { navController.navigateUp() }) {
-                                    Icon(
-                                        Icons.AutoMirrored.Filled.ArrowBack,
-                                        contentDescription = stringResource(R.string.navigate_up),
-                                    )
-                                }
-                            }
-                        },
-                        actions = {
-                            if (NavChrome.showsPrivacyToggle(routeClass)) PrivacyToggle()
-                            if (routeClass == OverviewRoute::class) {
-                                IconButton(onClick = imports.pickFile) {
-                                    Icon(painterResource(R.drawable.ic_file_open_24), contentDescription = stringResource(R.string.upload_file))
-                                }
-                            }
-                        },
-                    )
+                    if (largeTitle) {
+                        LargeTopAppBar(
+                            title = barTitle,
+                            navigationIcon = barNavigation,
+                            actions = barActions,
+                            windowInsets = WindowInsets(0),
+                            scrollBehavior = scrollBehavior,
+                        )
+                    } else {
+                        TopAppBar(
+                            windowInsets = WindowInsets(0),
+                            title = barTitle,
+                            navigationIcon = barNavigation,
+                            actions = barActions,
+                        )
+                    }
                 },
                 bottomBar = {
                     if (NavChrome.showsBottomBar(routeClass)) {
