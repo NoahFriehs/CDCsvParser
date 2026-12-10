@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.display
 
+import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 
 /** The groups the wallets screen shows one at a time. */
@@ -52,7 +53,7 @@ object Securities {
 /** Which part a wallet of [currencyType] belongs to. */
 fun walletPartOf(currencyType: String, isCard: Boolean): WalletPart = when {
     isCard -> WalletPart.CARD
-    currencyType == "EUR" -> WalletPart.CASH
+    FiatCash.isFiat(currencyType) -> WalletPart.CASH
     Securities.isIsin(currencyType) -> WalletPart.SECURITIES
     else -> WalletPart.CRYPTO
 }

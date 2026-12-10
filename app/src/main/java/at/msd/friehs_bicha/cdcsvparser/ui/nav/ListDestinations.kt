@@ -24,6 +24,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.WalletAssets
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
@@ -302,7 +303,7 @@ fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> U
                 days = days,
                 closes = history[wallet.currencyType]?.points.orEmpty(),
                 today = LocalDate.now(),
-                unitPrice = if (wallet.part == WalletPart.CASH) 1.0 else null,
+                unitPrice = if (wallet.part == WalletPart.CASH) FiatCash.eurPerUnit(wallet.currencyType) else null,
             )
         }
     }

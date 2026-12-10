@@ -1,0 +1,26 @@
+package at.msd.friehs_bicha.cdcsvparser.price
+
+/**
+ * Fiat cash wallets. The core books fiat in its own currency where no
+ * rate existed at import (a BlockPit trade against USD, an unconverted
+ * sale), so a USD wallet is cash, not an unpriced coin: valued at the
+ * cached `<CUR>EUR=X` rate the core's conversion also uses.
+ */
+object FiatCash {
+    /** The core's fiat table (`BaseTransaction::isFiatCurrency`) - keep in lockstep. */
+    val CODES = setOf("EUR", "USD", "GBP", "CHF", "JPY", "CNY", "CAD", "AUD", "NZD")
+
+    /** EUR per unit of a non-EUR currency from the stock-quote FX cache; a seam for JVM tests. */
+    internal var rateLookup: (String) -> Double? = { code ->
+        runCatching { StockPriceStore.fxRate(code)?.first }.getOrNull()
+    }
+
+    fun isFiat(currency: String): Boolean = currency in CODES
+
+    /** EUR per one unit of fiat [currency]; null = not fiat, or no rate cached yet. */
+    fun eurPerUnit(currency: String): Double? = when {
+        currency == "EUR" -> 1.0
+        !isFiat(currency) -> null
+        else -> rateLookup(currency)?.takeIf { it.isFinite() && it > 0.0 }
+    }
+}

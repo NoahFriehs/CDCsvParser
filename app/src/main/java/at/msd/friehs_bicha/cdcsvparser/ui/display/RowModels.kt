@@ -3,6 +3,7 @@ package at.msd.friehs_bicha.cdcsvparser.ui.display
 import androidx.annotation.StringRes
 import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
 import at.msd.friehs_bicha.cdcsvparser.core.IncompleteWalletNote
+import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
@@ -246,13 +247,13 @@ fun walletRow(wallet: Wallet, transfer: TransferCost.Cost? = null): WalletRow {
         walletId = wallet.walletId,
         name = wallet.getTypeString(),
         currencyType = wallet.currencyType,
-        isFiatBuffer = wallet !is CroCardWallet && wallet.currencyType == "EUR",
+        isFiatBuffer = wallet !is CroCardWallet && FiatCash.isFiat(wallet.currencyType),
         incompleteHistory = isIncompleteHistory(wallet),
         amountText = StringHelper.formatAmountToString(wallet.amount.toDouble(), 5, wallet.currencyType),
         assetValueText = StringHelper.formatAmountToString(assetValue),
         // Without a cost (a gift, a transfer in, a reward) a percent would
         // be infinite: none is shown.
-        percentText = if (wallet.currencyType == "EUR" || cost <= 0.0 || unpriced || costUnknown) {
+        percentText = if (FiatCash.isFiat(wallet.currencyType) || cost <= 0.0 || unpriced || costUnknown) {
             null
         } else {
             StringHelper.formatAmountToString(percentProfit - 100, 2, "%", true)
@@ -295,7 +296,7 @@ fun walletRow(wallet: Wallet, transfer: TransferCost.Cost? = null): WalletRow {
 fun isIncompleteHistory(wallet: Wallet): Boolean =
     wallet !is CroCardWallet &&
         !wallet.isOutsideWallet &&
-        wallet.currencyType != "EUR" &&
+        !FiatCash.isFiat(wallet.currencyType) &&
         wallet.amount.signum() < 0
 
 /** The flagged wallets (empty = the hint stays off on every surface). */
@@ -316,14 +317,17 @@ fun incompleteHistoryNotes(wallets: List<Wallet>): List<IncompleteWalletNote> =
         }
 
 /**
- * The EUR cash on the exchange: the plain (non-card, non-outside) EUR
- * wallet's balance, 0.0 when it is negative (EUR spent that the export
- * never shows arriving is no cash).
+ * The cash on the exchange in EUR: every plain (non-card, non-outside) fiat
+ * wallet at its rate (EUR 1:1, a foreign currency at the cached FX rate, 0
+ * without one), each clamped at 0.0 (cash spent that the export never shows
+ * arriving is no cash).
  */
 fun cashOnExchange(wallets: List<Wallet>): Double =
-    wallets.filter { it !is CroCardWallet && !it.isOutsideWallet && it.currencyType == "EUR" }
-        .sumOf { it.amount.toDouble() }
-        .coerceAtLeast(0.0)
+    wallets.filter { it !is CroCardWallet && !it.isOutsideWallet && FiatCash.isFiat(it.currencyType) }
+        .groupBy { it.currencyType }
+        .entries.sumOf { (code, ws) ->
+            ((FiatCash.eurPerUnit(code) ?: 0.0) * ws.sumOf { it.amount.toDouble() }).coerceAtLeast(0.0)
+        }
 
 /** EUR value of a wallet; card wallets are already denominated in fiat. */
 fun walletValueInEur(wallet: Wallet): Double {
