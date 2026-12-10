@@ -1,0 +1,101 @@
+package at.msd.friehs_bicha.cdcsvparser.ui.nav
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * Every screen must have its own way in: reachable from a tab or the app
+ * shell through screens that are always there. A path through a screen that
+ * exists only for one piece of the user's data (a transaction, a wallet)
+ * does not count - with no such data the screen would be unreachable
+ * (Manual transactions once hid behind an existing manual row's detail).
+ *
+ * Reads the navigation sources: the routes from `Routes.kt`, the edges from
+ * the `navigate(...)` calls in `AppNavHost.kt`, each attributed to the
+ * `composable<...>` block it sits in (calls before the first block = the
+ * shell: tabs, top-bar actions, start-up).
+ */
+class RouteReachabilityTest {
+
+    private val navDir = File("src/main/java/at/msd/friehs_bicha/cdcsvparser/ui/nav")
+    private val sourceRoot = File("src/main/java")
+
+    /**
+     * Screens opened for one item of the user's data. A route lands here
+     * only deliberately: whatever it leads to needs another way in.
+     */
+    private val dataRoutes = setOf("TransactionDetailRoute", "AssetsFilterRoute")
+
+    private val shell = "<shell>"
+
+    private fun routes(): Set<String> {
+        val text = File(navDir, "Routes.kt").readText()
+        return Regex("""(?:object|data class)\s+(\w+(?:Route|Tab))\b""").findAll(text).map { it.groupValues[1] }.toSet()
+    }
+
+    /** (from, to) for every navigate call; from = the enclosing composable route or the shell. */
+    private fun edges(): List<Pair<String, String>> {
+        val lines = File(navDir, "AppNavHost.kt").readLines()
+        val composable = Regex("""composable<(\w+)>""")
+        val navigation = Regex("""navigation<(\w+)>\(startDestination\s*=\s*(\w+)\)""")
+        val navigate = Regex("""navigate\((\w+)""")
+        val out = ArrayList<Pair<String, String>>()
+        var context = shell
+        for (line in lines) {
+            composable.find(line)?.let { context = it.groupValues[1] }
+            navigation.find(line)?.let {
+                // A tab's graph opens on its start destination.
+                out.add(shell to it.groupValues[1])
+                out.add(it.groupValues[1] to it.groupValues[2])
+            }
+            navigate.findAll(line).forEach { out.add(context to it.groupValues[1]) }
+        }
+        return out
+    }
+
+    @Test
+    fun everyScreenIsReachableWithoutGoingThroughUserData() {
+        val routes = routes()
+        val edges = edges()
+        val reached = HashSet<String>()
+        val queue = ArrayDeque(listOf(shell))
+        while (queue.isNotEmpty()) {
+            val from = queue.removeFirst()
+            if (from in dataRoutes) continue // its exits need the data
+            for ((a, b) in edges) if (a == from && reached.add(b)) queue.add(b)
+        }
+        val unreachable = routes - reached - dataRoutes
+        assertTrue(
+            "Screens without their own way in (add a menu entry / tab action, not only a link from a data screen): $unreachable",
+            unreachable.isEmpty(),
+        )
+    }
+
+    @Test
+    fun theDataRouteListOnlyNamesRealRoutes() {
+        assertEquals(emptySet<String>(), dataRoutes - routes())
+    }
+
+    @Test
+    fun theCheckSeesTheGraph() {
+        // Guards the parser: a refactor that renames the blocks must not
+        // turn this into a test that checks nothing.
+        val edges = edges()
+        assertTrue(edges.size > 20)
+        assertTrue(("MoreRoute" to "ManualRoute") in edges)
+        assertTrue(("TransactionDetailRoute" to "ManualRoute") in edges)
+    }
+
+    @Test
+    fun navigationStaysInTheHost() {
+        // A navigate call elsewhere would be invisible to the reachability check.
+        val outside = sourceRoot.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" && it.name != "AppNavHost.kt" }
+            .filter { file -> file.readLines().any { "navController.navigate(" in it || Regex("""\.navigate\(\w+Route""").containsMatchIn(it) } }
+            .map { it.name }
+            .toList()
+        assertEquals(emptyList<String>(), outside)
+    }
+}
