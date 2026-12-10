@@ -89,11 +89,21 @@ fun GoalsSection(onChanged: () -> Unit = {}) {
             SectionEmpty(emptyText)
         } else {
             rows.forEach { row ->
+                // The entry's own line: an undo writes it back unchanged.
+                val raw = lines.firstOrNull { GoalLine.parse(it)?.id == row.id }
                 GoalEntryRow(
                     row = row,
                     editLabel = editLabel,
                     deleteLabel = deleteLabel,
                     onEdit = { dialog = GoalDialogState(row) },
+                    onUndo = raw?.let { line ->
+                        {
+                            scope.launch {
+                                coreOrBusy { CoreService.sheetUpsert(line) } ?: return@launch
+                                reload()
+                            }
+                        }
+                    },
                     onDelete = {
                         scope.launch {
                             // Delete = core upsert + auto-save (a full state
@@ -145,9 +155,10 @@ private fun GoalEntryRow(
     deleteLabel: String,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    onUndo: (() -> Unit)?,
 ) {
     val byDate = stringResource(R.string.goals_by_date)
-    EditableEntry(onEdit = onEdit, onDelete = onDelete) {
+    EditableEntry(onEdit = onEdit, onDelete = onDelete, onUndo = onUndo) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,

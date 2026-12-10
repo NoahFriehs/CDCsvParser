@@ -169,6 +169,8 @@ fun AlertsSection() {
             SectionEmpty(emptyText)
         } else {
             rows.forEach { row ->
+                // The entry's own line: an undo writes it back unchanged.
+                val raw = lines.firstOrNull { PriceAlertLine.parse(it)?.id == row.id }
                 AlertEntryRow(
                     row = row,
                     editLabel = editLabel,
@@ -176,6 +178,14 @@ fun AlertsSection() {
                     armedText = armedText,
                     firedLabel = firedLabel,
                     onEdit = { dialog = AlertDialogState(row) },
+                    onUndo = raw?.let { line ->
+                        {
+                            scope.launch {
+                                coreOrBusy { CoreService.sheetUpsert(line) } ?: return@launch
+                                reload()
+                            }
+                        }
+                    },
                     onDelete = {
                         scope.launch {
                             // Delete = core upsert + auto-save (a full state
@@ -241,9 +251,10 @@ private fun AlertEntryRow(
     firedLabel: String,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    onUndo: (() -> Unit)?,
 ) {
     val directionText = stringResource(alertDirectionLabelRes(row.direction))
-    EditableEntry(onEdit = onEdit, onDelete = onDelete) {
+    EditableEntry(onEdit = onEdit, onDelete = onDelete, onUndo = onUndo) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,

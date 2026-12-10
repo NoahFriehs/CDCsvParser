@@ -83,9 +83,19 @@ fun ManualScreen() {
             SectionEmpty(stringResource(R.string.manual_empty))
         }
         rows.forEach { row ->
+            // The entry's own line: an undo writes it back unchanged.
+            val raw = lines.firstOrNull { ManualTxLine.parse(it)?.id == row.id }
             ManualEntryRow(
                 row = row,
                 onEdit = { dialog = ManualDialogState(row) },
+                onUndo = raw?.let { line ->
+                    {
+                        scope.launch {
+                            coreOrBusy { CoreService.manualUpsert(line) } ?: return@launch
+                            reload()
+                        }
+                    }
+                },
                 onDelete = {
                     scope.launch {
                         val ok = coreOrBusy { CoreService.manualDelete(row.id) } ?: return@launch
@@ -160,13 +170,13 @@ private fun rowLabel(row: ManualTxLine): String = when {
 }
 
 @Composable
-private fun ManualEntryRow(row: ManualTxLine, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun ManualEntryRow(row: ManualTxLine, onEdit: () -> Unit, onDelete: () -> Unit, onUndo: (() -> Unit)?) {
     val what = if (row.type.isSpend) {
         row.symbol
     } else {
         StringHelper.formatAmountToString(row.amount, 8, row.symbol)
     }
-    EditableEntry(onEdit = onEdit, onDelete = onDelete) {
+    EditableEntry(onEdit = onEdit, onDelete = onDelete, onUndo = onUndo) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
