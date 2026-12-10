@@ -32,6 +32,12 @@ internal object PreferenceStore {
 
     private var dataStore: DataStore<Preferences>? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    // The store writes in one lane: two writes of the same key (an import
+    // records its model files as empty, then as the file) must commit in
+    // call order - on the shared IO pool the empty one could land last and
+    // survive a restart. Only writes run here (they never block a thread).
+    private val writes = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
     private val cache = HashMap<String, Any?>()
     private val cacheLock = Any()
     private val loadDone = AtomicBoolean(false)
@@ -136,7 +142,7 @@ internal object PreferenceStore {
 
     fun persist(key: String, value: Any?) {
         val ds = dataStore ?: return
-        scope.launch {
+        writes.launch {
             try {
                 ds.edit { prefs ->
                     when (value) {
@@ -162,7 +168,7 @@ internal object PreferenceStore {
     fun remove(key: String) {
         synchronized(cacheLock) { cache.remove(key) }
         val ds = dataStore ?: return
-        scope.launch {
+        writes.launch {
             try {
                 ds.edit { it.remove(stringPreferencesKey(key)) }
             } catch (e: Exception) {
@@ -184,7 +190,7 @@ internal object PreferenceStore {
     fun clearAll(context: Context) {
         synchronized(cacheLock) { cache.clear() }
         val ds = dataStore ?: context.dataStore
-        scope.launch {
+        writes.launch {
             try {
                 ds.edit { it.clear() }
                 // The interface clear() is gone in API 37 - the only

@@ -296,6 +296,10 @@ internal fun CoreService.handleStartService() {
                 // single cpp-core thread, so the order is guaranteed.
                 FileLog.d(TAG, "Initialization successful.")
                 isRunning = true
+                // The scope flags follow the loaded rows: without a CSV to
+                // rebuild from nothing else would set them (the Overview
+                // then showed a crypto model as card-only spending).
+                checkAndSetModes()
                 provideDataToActivity()
                 // A combined model rebuilds from ALL its files: the newest
                 // file alone would drop the other part (card vs crypto).
