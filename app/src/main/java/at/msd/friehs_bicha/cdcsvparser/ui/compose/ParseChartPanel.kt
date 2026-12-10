@@ -41,6 +41,8 @@ import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * The chart panel (point-in-time historical pricing): series picker +
@@ -73,8 +75,14 @@ internal fun ChartPanel(
     onWalletScopeChanged: (String?) -> Unit,
     core: CoreSource = Core,
 ) {
-    val seriesData = remember(dailySeries) { parseDailySeries(dailySeries) }
-    val walletData = remember(walletSeries) { parseWalletSeries(walletSeries) }
+    // Every price re-post brings thousands of rows: parsed off the main
+    // thread (the first frame in place), the previous parse stays shown.
+    val seriesData by produceState(remember { parseDailySeries(dailySeries) }, dailySeries) {
+        value = withContext(Dispatchers.Default) { parseDailySeries(dailySeries) }
+    }
+    val walletData by produceState(remember { parseWalletSeries(walletSeries) }, walletSeries) {
+        value = withContext(Dispatchers.Default) { parseWalletSeries(walletSeries) }
+    }
     // The aggregate (all-wallets) chart keeps the legacy crypto-only
     // scope: the EUR cash buffer is now a first-class per-wallet scope
     // entry (face value) and shows up in the scope row, but it must not
@@ -149,21 +157,29 @@ internal fun ChartPanel(
     }
     // The last ledger transaction date - label-only now (the intraday
     // frames no longer anchor to it; see the note's "data until").
-    val lastTxDate = walletData.values.flatten().maxOfOrNull { it.date }
+    val lastTxDate = remember(walletData) { walletData.values.flatten().maxOfOrNull { it.date } }
     // Coins moved without a cost count at their day's close, as on the P/L card.
     val transferFlow = remember(uncostedSeries, history, aggregateWallets.keys, currentPrices) {
         val legs = TransferCost.parse(uncostedSeries).filter { it.currency in aggregateWallets.keys }
         TransferCost.dailyFlows(legs, history.mapValues { it.value.points }, currentPrices).map { DailyPoint(it.first, it.second) }
     }
-    val historical = remember(aggregateWallets, priceSeriesMap, aggregateSpent, transferFlow, timeFrame, currentPrices) {
-        historicalStockSeries(
-            walletSeries = aggregateWallets,
-            prices = priceSeriesMap,
-            spentPoints = aggregateSpent + transferFlow,
-            frame = timeFrame,
-            today = today,
-            currentPrices = currentPrices,
-        )
+    fun computeHistorical() = historicalStockSeries(
+        walletSeries = aggregateWallets,
+        prices = priceSeriesMap,
+        spentPoints = aggregateSpent + transferFlow,
+        frame = timeFrame,
+        today = today,
+        currentPrices = currentPrices,
+    )
+    // Off the main thread: the price pass changes the inputs every few
+    // hundred ms and the walk over every wallet day made scrolling stutter.
+    // The first frame is computed in place; later ones keep the previous
+    // series on screen until the new one is ready.
+    val historical by produceState(
+        remember { computeHistorical() },
+        aggregateWallets, priceSeriesMap, aggregateSpent, transferFlow, timeFrame, currentPrices,
+    ) {
+        value = withContext(Dispatchers.Default) { computeHistorical() }
     }
     // The visible span. The custom range (when active) wins
     // over the preset row; presets are start-only limits.

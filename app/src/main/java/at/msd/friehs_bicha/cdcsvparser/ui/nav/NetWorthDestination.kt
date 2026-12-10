@@ -224,16 +224,18 @@ suspend fun buildReturns(
     io: CoroutineDispatcher,
 ): ReturnsBuild? {
     if (series == null) return ReturnsBuild(null, emptyList())
-    val currencies = parseWalletSeries(series.wallet).keys.toList()
-    if (currencies.isEmpty()) return ReturnsBuild(null, emptyList())
-    // The same source the core's price push uses, so the last V equals the tracked-assets figure.
-    val livePrices = HeldPrices.fromCache(currencies)
-    val priced = ReturnSeriesBuilder.build(
-        walletSeries = series.wallet,
-        history = history.mapValues { it.value.points },
-        livePrices = livePrices,
-        today = LocalDate.now(),
-    )
+    // Off the main thread: the price pass re-runs this every few hundred ms.
+    val priced = withContext(io) {
+        val currencies = parseWalletSeries(series.wallet).keys.toList()
+        if (currencies.isEmpty()) return@withContext null
+        ReturnSeriesBuilder.build(
+            walletSeries = series.wallet,
+            history = history.mapValues { it.value.points },
+            // The same source the core's price push uses, so the last V equals the tracked-assets figure.
+            livePrices = HeldPrices.fromCache(currencies),
+            today = LocalDate.now(),
+        )
+    } ?: return ReturnsBuild(null, emptyList())
     // The metric starts where the prices back the value; FIRE keeps the
     // full value history.
     val firstDay = priced.backedFrom

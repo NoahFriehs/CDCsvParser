@@ -11,12 +11,18 @@ import java.util.Locale
  *  `balance` / `bonus` of one currency after one active day. */
 data class WalletDay(val date: LocalDate, val balance: Double, val bonus: Double)
 
+/** The last parse: every post's series is read by several screens and rebuilds. */
+@Volatile
+private var lastWalletParse: Pair<List<String>, Map<String, List<WalletDay>>>? = null
+
 /**
  * Parses the core's `getDailyWalletSeries` lines ("CUR;YYYY-MM-DD;
  * balance;bonus", ascending per currency) into per-currency points.
- * Malformed lines are skipped, not fatal.
+ * Malformed lines are skipped, not fatal. The same row list (by identity)
+ * is parsed once.
  */
 fun parseWalletSeries(rows: List<String>): Map<String, List<WalletDay>> {
+    lastWalletParse?.let { (cachedRows, parsed) -> if (cachedRows === rows) return parsed }
     val out = LinkedHashMap<String, MutableList<WalletDay>>()
     for (row in rows) {
         val parts = row.split(';', limit = 4)
@@ -26,6 +32,7 @@ fun parseWalletSeries(rows: List<String>): Map<String, List<WalletDay>> {
         val bonus = parts[3].toDoubleOrNull() ?: continue
         out.getOrPut(parts[0]) { mutableListOf() }.add(WalletDay(date, balance, bonus))
     }
+    lastWalletParse = rows to out
     return out
 }
 

@@ -68,6 +68,8 @@ class PriceHistoryProvider(
     private var cacheLoaded = false
 
     companion object {
+        /** The longest a fetched series waits for its disk save. */
+        const val SAVE_INTERVAL_MS = 5_000L
         private const val TAG = "PriceHistory"
 
         /** The daily-close cache in the app's files dir. */
@@ -165,6 +167,28 @@ class PriceHistoryProvider(
         }
     }
 
+    /** Set when [memo] holds entries the file does not have yet. */
+    private var unsaved = false
+    private var lastSaveMs = 0L
+
+    /**
+     * Saves at most every [SAVE_INTERVAL_MS]: the whole file is rewritten
+     * each time, and once per symbol (163 growing rewrites a pass) kept
+     * the garbage collector busy enough to stall the UI thread.
+     * [flushCache] writes the rest when the loop ends or is cancelled.
+     */
+    private fun saveCacheSoon() {
+        unsaved = true
+        if (System.currentTimeMillis() - lastSaveMs >= SAVE_INTERVAL_MS) flushCache()
+    }
+
+    fun flushCache() {
+        if (!unsaved) return
+        unsaved = false
+        lastSaveMs = System.currentTimeMillis()
+        saveCache()
+    }
+
     private fun saveCache() {
         try {
             SeriesCacheFile.write(cacheFile, "d", memo.mapValues { SeriesCacheFile.Entry(it.value.fetchedDay, it.value.points) })
@@ -253,30 +277,34 @@ class PriceHistoryProvider(
         // request cancelled the job) stop after the symbol in flight —
         // without it, this fully blocking loop would run to completion
         // regardless of the cancellation.
-        for (symbol in symbols) {
-            if (result.containsKey(symbol)) continue
-            coroutineContext.ensureActive()
-            val entry = memo[symbol]
-            // Refetch from here: the window start when the cache does not
-            // reach it yet, else only the still-moving tail (fetched day ..
-            // today). Settled days before that stay on disk, forever.
-            val fromDay =
-                if (entry == null || entry.firstDay > windowStart) windowStart else entry.fetchedDay
-            val refreshed = fetchAndMerge(symbol, entry, fromDay, today)
-            if (refreshed != null) {
-                publish(symbol, refreshed)
-            } else if (entry != null) {
-                // Every source failed: the stale cache beats nothing.
-                publish(symbol, entry)
-                if (!cgThrottleLogged && prices.isCoinGeckoInCooldown()) {
-                    FileLog.i(TAG, "Deep chain empty for $symbol and CoinGecko throttled; keeping the stale cache (retry on the next visit).")
-                    cgThrottleLogged = true
+        try {
+            for (symbol in symbols) {
+                if (result.containsKey(symbol)) continue
+                coroutineContext.ensureActive()
+                val entry = memo[symbol]
+                // Refetch from here: the window start when the cache does not
+                // reach it yet, else only the still-moving tail (fetched day ..
+                // today). Settled days before that stay on disk, forever.
+                val fromDay =
+                    if (entry == null || entry.firstDay > windowStart) windowStart else entry.fetchedDay
+                val refreshed = fetchAndMerge(symbol, entry, fromDay, today)
+                if (refreshed != null) {
+                    publish(symbol, refreshed)
+                } else if (entry != null) {
+                    // Every source failed: the stale cache beats nothing.
+                    publish(symbol, entry)
+                    if (!cgThrottleLogged && prices.isCoinGeckoInCooldown()) {
+                        FileLog.i(TAG, "Deep chain empty for $symbol and CoinGecko throttled; keeping the stale cache (retry on the next visit).")
+                        cgThrottleLogged = true
+                    }
+                } else {
+                    FileLog.d(TAG, "No history for $symbol (every chain source declined it this pass).")
+                    done++
+                    onProgress?.invoke(done, symbols.size)
                 }
-            } else {
-                FileLog.d(TAG, "No history for $symbol (every chain source declined it this pass).")
-                done++
-                onProgress?.invoke(done, symbols.size)
             }
+        } finally {
+            flushCache()
         }
         // Phase 3: the intraday REFINEMENT for the 15-min / 6-hour chart
         // frames (15m/7 d + 6h/30 d candles ENDING AT TODAY, disk-cached per
@@ -291,10 +319,14 @@ class PriceHistoryProvider(
         // pass test counts those) - the intraday fetch logs its own
         // "Intraday for ..." line.
         if (intraday != null && anchorDay != null) {
-            for (symbol in intradaySymbols ?: symbols) {
-                coroutineContext.ensureActive()
-                intraday.ensure(symbol, result[symbol]?.points.orEmpty(), anchorDay)
-                    ?.let { onIntraday?.invoke(symbol, it) }
+            try {
+                for (symbol in intradaySymbols ?: symbols) {
+                    coroutineContext.ensureActive()
+                    intraday.ensure(symbol, result[symbol]?.points.orEmpty(), anchorDay)
+                        ?.let { onIntraday?.invoke(symbol, it) }
+                }
+            } finally {
+                intraday.flushCache()
             }
         }
         onProgress?.invoke(done, symbols.size)
@@ -334,7 +366,7 @@ class PriceHistoryProvider(
         }
         if (merged != null) {
             memo[symbol] = merged
-            saveCache()
+            saveCacheSoon()
             return merged
         }
         // Catch-all: the keyless CoinGecko window (365 days) covers the TAIL
@@ -349,7 +381,7 @@ class PriceHistoryProvider(
         }
         val result = DailyPrices(today, merge(entry?.points ?: emptyList(), tail, maxOf(cgFrom, fromDay)))
         memo[symbol] = result
-        saveCache()
+        saveCacheSoon()
         FileLog.i(TAG, "History for $symbol: ${result.points.size} days (via CoinGecko tail).")
         return result
     }

@@ -14,12 +14,15 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.walletPartOf
 import at.msd.friehs_bicha.cdcsvparser.ui.display.walletRow
 import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
@@ -33,6 +36,8 @@ import kotlinx.coroutines.launch
 class WalletsViewModel(
     /** The core surface this view-model observes. */
     private val core: CoreSource = Core,
+    /** Where the rows are built (every price post rebuilds all of them). */
+    private val compute: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
     private val searchQuery = MutableStateFlow("")
@@ -55,6 +60,8 @@ class WalletsViewModel(
         combine(walletSource, transferCosts(core)) { source, costs ->
             source.map { walletRow(it, costs[it.currencyType]) }
         }
+            // Formatting every wallet on the main thread made scrolling stutter while prices loaded.
+            .flowOn(compute)
             .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     /** The present parts with their totals, display order. */

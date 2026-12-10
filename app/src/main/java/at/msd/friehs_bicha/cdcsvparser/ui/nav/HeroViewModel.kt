@@ -106,28 +106,36 @@ class HeroViewModel(
     }
 
     /** Rebuilds the hero from the series, the published history, the basis and the snapshot lines. */
-    fun rebuildSummary(history: Map<String, at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider.DailyPrices>) {
+    suspend fun rebuildSummary(history: Map<String, at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider.DailyPrices>) {
         val series = chartSeries
         if (series == null) {
             summary = null
             return
         }
-        val currencies = parseWalletSeries(series.wallet).keys.toList()
-        if (currencies.isEmpty()) {
+        val basis = basis
+        val sheetLines = sheetLines
+        val today = LocalDate.now()
+        // Off the main thread: the price pass re-runs this every few hundred ms.
+        val inputs = withContext(io) {
+            val currencies = parseWalletSeries(series.wallet).keys.toList()
+            if (currencies.isEmpty()) return@withContext null
+            val points = history.mapValues { it.value.points }
+            val livePrices = HeldPrices.fromCache(currencies)
+            val built = SummaryDelta.deltaChipSnapshot(
+                walletSeries = series.wallet,
+                history = points,
+                livePrices = livePrices,
+                today = today,
+                basis = basis,
+                sheetLines = sheetLines,
+            )
+            Triple(built, points, livePrices)
+        }
+        if (inputs == null) {
             summary = null
             return
         }
-        val points = history.mapValues { it.value.points }
-        val livePrices = HeldPrices.fromCache(currencies)
-        val today = LocalDate.now()
-        val built = SummaryDelta.deltaChipSnapshot(
-            walletSeries = series.wallet,
-            history = points,
-            livePrices = livePrices,
-            today = today,
-            basis = basis,
-            sheetLines = sheetLines,
-        )
+        val (built, points, livePrices) = inputs
         summary = built
         if (built != null) publishToWidget(built, series.wallet, points, livePrices, today)
     }

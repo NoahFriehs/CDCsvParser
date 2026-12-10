@@ -123,7 +123,7 @@ class IntradayHistory(
             // by about one window per day (no extra network, no pruning).
             val entry = IntradayData(anchorDay.toEpochDay(), mergePoints(cached?.points.orEmpty(), refined.first))
             memo[symbol] = entry
-            saveCache()
+            saveCacheSoon()
             FileLog.i(TAG, "Intraday for $symbol: ${entry.points.size} points (${refined.first.size} fetched via ${refined.second}).")
             return entry
         }
@@ -271,6 +271,28 @@ class IntradayHistory(
         }
     }
 
+    /** Set when [memo] holds entries the file does not have yet. */
+    private var unsaved = false
+    private var lastSaveMs = 0L
+
+    /**
+     * Saves at most every [SAVE_INTERVAL_MS]: the whole file is rewritten
+     * each time, and once per symbol (one growing rewrite per symbol) kept
+     * the garbage collector busy enough to stall the UI thread.
+     * [flushCache] writes the rest when the loop ends or is cancelled.
+     */
+    private fun saveCacheSoon() {
+        unsaved = true
+        if (System.currentTimeMillis() - lastSaveMs >= SAVE_INTERVAL_MS) flushCache()
+    }
+
+    fun flushCache() {
+        if (!unsaved) return
+        unsaved = false
+        lastSaveMs = System.currentTimeMillis()
+        saveCache()
+    }
+
     private fun saveCache() {
         try {
             SeriesCacheFile.write(cacheFile, "a", memo.mapValues { SeriesCacheFile.Entry(it.value.anchorDay, it.value.points) })
@@ -280,6 +302,8 @@ class IntradayHistory(
     }
 
     companion object {
+        /** The longest a fetched series waits for its disk save. */
+        const val SAVE_INTERVAL_MS = 5_000L
         /**
          * The cache merge (pure, JVM-tested): every [older] point before the
          * first [fetched] timestamp stays, the fetched set replaces everything
