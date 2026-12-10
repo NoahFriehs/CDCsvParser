@@ -191,4 +191,24 @@ class AssetValuePricePassTest {
         // Not a manufactured 0.0: the stale price still values BTC.
         assertEquals(100_000.0, assetValue.getPricesFromCache(listOf("BTC"))["BTC"]!!, 0.0)
     }
+
+    @Test
+    fun `a namesake ticker keeps its static price instead of the provider's 0_0`() {
+        assetValue.staticLookup = { if (it == "GODL") 0.000211 else 0.0 }
+        // A 0.0 cached before (an older version stored it) reads as the static price.
+        assetValue.cache.addPrice("GODL", 0.0, Instant.now().minusSeconds(3600))
+        assertEquals(0.000211, assetValue.getPricesFromCache(listOf("GODL"))["GODL"]!!, 0.0)
+        assertEquals(0.000211, assetValue.cachedPrice("GODL")!!, 0.0)
+        // The provider's explicit 0.0 answer is stored as the static price.
+        AssetValue.clearPriceCache()
+        assetValue.staticLookup = { if (it == "GODL") 0.000211 else 0.0 }
+        provider.result = mapOf("GODL" to 0.0, "NFT" to 0.0)
+        val done = CountDownLatch(1)
+        assetValue.fetchPricesBulkAsync(listOf("GODL", "NFT")) { done.countDown() }
+        assertTrue(done.await(5, TimeUnit.SECONDS))
+        val prices = assetValue.getPricesFromCache(listOf("GODL", "NFT"))
+        assertEquals(0.000211, prices["GODL"]!!, 0.0)
+        // Without a static price a blocklisted ticker stays an explicit 0.0.
+        assertEquals(0.0, prices["NFT"]!!, 0.0)
+    }
 }

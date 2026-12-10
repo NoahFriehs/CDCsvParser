@@ -77,7 +77,7 @@ class AssetValue private constructor() : Serializable {
      * The newest known (possibly stale) price for [symbol] WITHOUT any
      * network access; null if the symbol is unknown to the cache.
      */
-    fun cachedPrice(symbol: String): Double? = cache.getStale(symbol)
+    fun cachedPrice(symbol: String): Double? = cache.getStale(symbol)?.let { withNoLiveStatic(symbol, it) }
             ?.takeIf { it.isFinite() && it > 0.0 }
     @Volatile
     var isConnected = true
@@ -107,6 +107,19 @@ class AssetValue private constructor() : Serializable {
      */
     private fun staticPrice(symbol: String): Double =
         staticPriceMemo.getOrPut(symbol) { staticLookup(symbol) }
+
+    /**
+     * [price] as the value to keep for [symbol]: a ticker without a live
+     * price by design (a namesake collision) answers 0.0, which would beat
+     * its static reference price - it keeps that price instead, 0.0 only
+     * without one.
+     */
+    private fun withNoLiveStatic(symbol: String, price: Double): Double =
+        if (price == 0.0 && symbol.uppercase() in CryptoPricesCryptoCompare.NO_LIVE_PRICE_SYMBOLS) {
+            staticPrice(symbol).takeIf { it > 0.0 } ?: 0.0
+        } else {
+            price
+        }
 
     /**
      * The connectivity flag writer (result-based): a failed provider
@@ -181,7 +194,7 @@ class AssetValue private constructor() : Serializable {
     fun getPrice(symbol_: String): Double {
         if (symbol_ == "EUR") return 1.0 //euro is always 1, replace with api if needed
 
-        cache.freshPrice(symbol_)?.let { return it }
+        cache.freshPrice(symbol_)?.let { return withNoLiveStatic(symbol_, it) }
 
         if (Looper.myLooper() == Looper.getMainLooper()) {
             // Row-building on the UI thread must never hit the network (a
@@ -190,7 +203,7 @@ class AssetValue private constructor() : Serializable {
             // the TTL gap between passes the stale value is shown instead
             // of 0.0 (a 0.0 price reads as a -100% position), and a never-
             // cached symbol degrades to its static baseline before the 0.0.
-            val price = priceFallback(null, cache.getStale(symbol_), staticPrice(symbol_))
+            val price = priceFallback(null, cache.getStale(symbol_)?.let { withNoLiveStatic(symbol_, it) }, staticPrice(symbol_))
             FileLog.d("AssetValue", "No fresh price for $symbol_ on the main thread; fallback chain yields $price.")
             return price
         }
@@ -201,7 +214,7 @@ class AssetValue private constructor() : Serializable {
             // Offline: the same hierarchy as everywhere else (the fresh
             // check above already returned; stale of any age beats the
             // static baseline, which beats nothing).
-            return priceFallback(null, cache.getStale(symbol_), staticPrice(symbol_))
+            return priceFallback(null, cache.getStale(symbol_)?.let { withNoLiveStatic(symbol_, it) }, staticPrice(symbol_))
         }
 
         when (val priceApi = priceProvider.getPrice(symbol_)) {
@@ -210,7 +223,7 @@ class AssetValue private constructor() : Serializable {
                 markOfflineUnlessRateLimited()
                 // Provider error: degrade through the hierarchy (stale
                 // -> static -> 0.0) instead of a bare 0.0.
-                return priceFallback(null, cache.getStale(symbol_), staticPrice(symbol_))
+                return priceFallback(null, cache.getStale(symbol_)?.let { withNoLiveStatic(symbol_, it) }, staticPrice(symbol_))
             }
 
             0.0 -> {
@@ -218,16 +231,17 @@ class AssetValue private constructor() : Serializable {
                 // value" answer: store it (it then counts as a stale 0.0
                 // entry and beats the static table), and the connection
                 // flag comes back up (the endpoint answered).
-                cache.addPrice(symbol_, priceApi)
+                val kept = withNoLiveStatic(symbol_, priceApi)
+                cache.addPrice(symbol_, kept)
                 isConnected = true
-                return 0.0
+                return kept
             }
 
             -1.0 -> {
                 FileLog.e("AssetValue", "API error")
                 isRunning = false
                 markOfflineUnlessRateLimited()
-                return priceFallback(null, cache.getStale(symbol_), staticPrice(symbol_))
+                return priceFallback(null, cache.getStale(symbol_)?.let { withNoLiveStatic(symbol_, it) }, staticPrice(symbol_))
             }
 
             else -> {
@@ -272,7 +286,8 @@ class AssetValue private constructor() : Serializable {
             when {
                 symbol == "EUR" -> prices[symbol] = 1.0
                 // A fresh or a stale entry: the newest known price either way.
-                else -> cache.getStale(symbol)?.let { prices[symbol] = it }
+                // A 0.0 a namesake ticker cached before it kept its static price.
+                else -> cache.getStale(symbol)?.let { prices[symbol] = withNoLiveStatic(symbol, it) }
                     ?: run {
                         // No cache entry at all: the static baseline.
                         // A table price of 0.0 is a curated "no
@@ -375,7 +390,7 @@ class AssetValue private constructor() : Serializable {
                     // its stale / static fallback and is fetched again on
                     // the next pass; a known-priceless symbol arrives as
                     // an explicit 0.0.
-                    bulk.forEach { (symbol, price) -> cache.addPrice(symbol, price) }
+                    bulk.forEach { (symbol, price) -> cache.addPrice(symbol, withNoLiveStatic(symbol, price)) }
                     persistCache()
                     isConnected = true
                     isRunning = true
@@ -414,7 +429,7 @@ class AssetValue private constructor() : Serializable {
             val missing = symbols.filter { it != "EUR" && !cache.testCache(it) }.distinct()
             if (missing.isEmpty()) return@execute
             val bulk = priceProvider.getPricesBulk(missing)
-            bulk.forEach { (symbol, price) -> cache.addPrice(symbol, price) }
+            bulk.forEach { (symbol, price) -> cache.addPrice(symbol, withNoLiveStatic(symbol, price)) }
             if (bulk.isEmpty()) markOfflineUnlessRateLimited() else isConnected = true
             isRunning = bulk.isNotEmpty()
         }
