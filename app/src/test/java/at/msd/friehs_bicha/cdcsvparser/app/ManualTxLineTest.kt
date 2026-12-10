@@ -7,6 +7,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDateTime
+import java.util.Locale
 
 class ManualTxLineTest {
 
@@ -89,5 +90,18 @@ class ManualTxLineTest {
         assertNull(ManualTxLine.buildStock("s3", false, "2025-03-04 10:00", "IE00B4L5Y983", "1", "-1", ""))
         assertNull(ManualTxLine.buildStock("s3", false, "2025-03-04", "IE00B4L5Y983", "1", "1", ""))
         assertFalse(ManualTxLine.parse("T;m1;2026-11-30T14:05:00;BUY;BTC;1;1;-")!!.isStock)
+    }
+
+    @Test
+    fun fractionalStockTradeKeepsItsQuantityInGerman() {
+        // "2.125" would read back as 2125 shares in a German locale.
+        val before = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.GERMANY)
+            val buy = ManualTxLine.buildStock("s1", false, "2025-03-04 10:00", "IE00B4L5Y983", "2,125", "1", "")
+            assertEquals("T;s1;2025-03-04T10:00:00;BUY;IE00B4L5Y983;2.125;2.125;-", buy)
+        } finally {
+            Locale.setDefault(before)
+        }
     }
 }

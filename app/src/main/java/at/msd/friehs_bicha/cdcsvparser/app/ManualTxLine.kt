@@ -96,8 +96,9 @@ data class ManualTxLine(
                 type = if (sell) Type.SELL else Type.BUY,
                 time = time,
                 symbol = code,
-                amount = LiabilityLine.formatDecimal(qty),
-                eur = LiabilityLine.formatDecimal(qty * perShare),
+                // [build] parses these again in the typed locale.
+                amount = TypedNumber.editText(qty),
+                eur = TypedNumber.editText(qty * perShare),
                 note = note,
             )
         }
