@@ -40,7 +40,6 @@
     <string name="history_combined_open" formatted="false">Kombiniert öffnen · %1$d ausgewählt</string>
     <string name="combined_view_badge" formatted="false">Kombinierte Ansicht · %1$d Dateien</string>
     <string name="duplicates_skipped" formatted="false">Doppelte Zeilen übersprungen: %1$d</string>
-    <string name="overview_charts">Diagramme</string>
     <string name="series_spent">Ausgaben</string>
     <string name="series_portfolio_value">Depotwert</string>
     <string name="series_bonus">Belohnungen</string>
@@ -232,8 +231,6 @@
     <string name="liabilities_help">Schulden, die Sie hier erfassen (Kredite, Hypotheken). Der aktuelle Restwert wird für Sie berechnet und bleibt auf diesem Gerät.</string>
     <string name="liabilities_empty">Noch keine Schulden.</string>
     <string name="liabilities_add">Hinzufügen</string>
-    <string name="liabilities_edit">Bearbeiten</string>
-    <string name="liabilities_delete">Löschen</string>
     <string name="liabilities_per_month">/ Monat</string>
     <string name="liabilities_field_label">Bezeichnung</string>
     <string name="liabilities_field_principal">Schuldhöhe (€)</string>
@@ -416,9 +413,7 @@
     <string name="tab_more">Mehr</string>
     <string name="title_transaction">Transaktion</string>
     <string name="no_data_yet">Noch keine Daten. Lesen Sie im Tab Übersicht eine Datei ein.</string>
-    <string name="holdings_tab_wallets">Wallets</string>
-    <string name="holdings_tab_assets">Sachwerte</string>
-    <string name="holdings_tab_liabilities">Schulden</string>
+    <string name="holdings_tab_wallets">Positionen</string>
     <string name="holdings_tab_watchlist">Watchlist</string>
     <string name="watchlist_title">Watchlist</string>
     <string name="watchlist_help">Coins und Ticker, die Sie verfolgen, ohne sie zu halten. Tippen Sie einen an für einen Backtest.</string>
@@ -778,6 +773,8 @@
     <string name="delete_price_caches_hint">Kurse werden beim nächsten Bedarf neu geladen</string>
     <string name="entry_delete">Löschen</string>
     <string name="entry_delete_title">Diesen Eintrag löschen?</string>
+    <string name="entry_deleted">Eintrag gelöscht</string>
+    <string name="entry_undo">Rückgängig</string>
     <string name="wrapup_filter_on">Positionen unter %1$s %% ausgeblendet</string>
     <string name="wrapup_filter_off">Alle Positionen werden gezeigt</string>
     <string name="spending_no_card_data">Noch keine Kartenzahlungen. Importieren Sie einen Crypto.com-Karten- oder Curve-Export, um Ausgaben nach Kategorie, Budgets und wiederkehrende Zahlungen zu sehen.</string>
@@ -1078,7 +1075,7 @@
         <item quantity="other">%1$d Zahlungen in einer anderen Währung haben noch keinen Wechselkurs und zählen als 0.</item>
     </plurals>
     <string name="income_note_noqty">%1$s zahlte vor einem bekannten Kauf: mit dem gezahlten Betrag geschätzt.</string>
-    <string name="holdings_tab_look_through">Durchblick</string>
+    <string name="holdings_tab_look_through">Aufteilung</string>
     <string name="lookthrough_dim_region">Regionen</string>
     <string name="lookthrough_dim_country">Länder</string>
     <string name="lookthrough_dim_sector">Sektoren</string>

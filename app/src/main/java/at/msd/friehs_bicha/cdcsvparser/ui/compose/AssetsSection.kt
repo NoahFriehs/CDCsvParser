@@ -57,7 +57,7 @@ data class AssetDialogState(val initial: NonFinancialAssetLine?)
  * (the sum of the declared values) as a read-only row.
  */
 @Composable
-fun AssetsSection() {
+fun AssetsSection(onChanged: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
 
     // Hoisted before any coroutine lambda (stringResource is
@@ -83,6 +83,7 @@ fun AssetsSection() {
 
     suspend fun reload() {
         lines = coreOrBusy { CoreService.sheetLines(NonFinancialAssetLine.KIND) } ?: lines
+        onChanged()
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -91,9 +92,19 @@ fun AssetsSection() {
             SectionEmpty(emptyText)
         } else {
             rows.forEach { row ->
+                // The entry's own line: an undo writes it back unchanged.
+                val raw = lines.firstOrNull { NonFinancialAssetLine.parse(it)?.id == row.id }
                 AssetEntryRow(
                     row = row,
                     onEdit = { dialog = AssetDialogState(row) },
+                    onUndo = raw?.let { line ->
+                        {
+                            scope.launch {
+                                coreOrBusy { CoreService.sheetUpsert(line) } ?: return@launch
+                                reload()
+                            }
+                        }
+                    },
                     onDelete = {
                         scope.launch {
                             // Delete = core upsert + auto-save (a full state
@@ -158,11 +169,12 @@ private fun AssetEntryRow(
     row: NonFinancialAssetLine,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    onUndo: (() -> Unit)?,
 ) {
     val editLabel = stringResource(R.string.assets_edit)
     val deleteLabel = stringResource(R.string.assets_delete)
     val categoryLabel = stringResource(categoryLabelRes(row.category))
-    EditableEntry(onEdit = onEdit, onDelete = onDelete) {
+    EditableEntry(onEdit = onEdit, onDelete = onDelete, onUndo = onUndo) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,

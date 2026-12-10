@@ -39,7 +39,6 @@
     <string name="history_combined_open" formatted="false">Open combined · %1$d selected</string>
     <string name="combined_view_badge" formatted="false">Combined view · %1$d files</string>
     <string name="duplicates_skipped" formatted="false">Duplicate rows skipped: %1$d</string>
-    <string name="overview_charts">Charts</string>
     <string name="series_spent">Spent</string>
     <string name="series_portfolio_value">Portfolio value</string>
     <string name="series_bonus">Rewards</string>
@@ -238,8 +237,6 @@
     <string name="liabilities_help">Debts you keep track of here (loans, mortgages). The current balance is worked out for you and stays on this device.</string>
     <string name="liabilities_empty">No liabilities yet.</string>
     <string name="liabilities_add">Add</string>
-    <string name="liabilities_edit">Edit</string>
-    <string name="liabilities_delete">Delete</string>
     <string name="liabilities_per_month">/ month</string>
     <string name="liabilities_field_label">Label</string>
     <string name="liabilities_field_principal">Principal (€)</string>
@@ -423,9 +420,7 @@
     <string name="tab_more">More</string>
     <string name="title_transaction">Transaction</string>
     <string name="no_data_yet">No data yet. Import a file on the Overview tab.</string>
-    <string name="holdings_tab_wallets">Wallets</string>
-    <string name="holdings_tab_assets">Other assets</string>
-    <string name="holdings_tab_liabilities">Liabilities</string>
+    <string name="holdings_tab_wallets">Positions</string>
     <string name="holdings_tab_watchlist">Watchlist</string>
     <string name="watchlist_title">Watchlist</string>
     <string name="watchlist_help">Coins and tickers you follow without holding them. Tap one for a backtest.</string>
@@ -786,6 +781,8 @@
     <string name="delete_price_caches_hint">Prices are fetched again the next time they are needed</string>
     <string name="entry_delete">Delete</string>
     <string name="entry_delete_title">Delete this entry?</string>
+    <string name="entry_deleted">Entry deleted</string>
+    <string name="entry_undo">Undo</string>
     <string name="wrapup_filter_on">Hiding positions below %1$s %%</string>
     <string name="wrapup_filter_off">Showing all positions</string>
     <string name="spending_no_card_data">No card payments yet. Import a Crypto.com card or Curve export to see your spending by category, budgets and recurring payments.</string>
@@ -1086,7 +1083,7 @@
         <item quantity="other">%1$d payments in another currency have no exchange rate yet and count as 0.</item>
     </plurals>
     <string name="income_note_noqty">%1$s paid before any known purchase: projected at the amount paid.</string>
-    <string name="holdings_tab_look_through">Look-through</string>
+    <string name="holdings_tab_look_through">Allocation</string>
     <string name="lookthrough_dim_region">Regions</string>
     <string name="lookthrough_dim_country">Countries</string>
     <string name="lookthrough_dim_sector">Sectors</string>

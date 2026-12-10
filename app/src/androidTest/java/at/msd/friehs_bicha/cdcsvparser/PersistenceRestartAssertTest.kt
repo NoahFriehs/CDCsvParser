@@ -38,7 +38,7 @@ internal class PersistenceRestartAssertTest : PersistenceRestartSupport(wipesAtS
         // re-post landed (the loaded state first, then the background
         // rebuild's re-post with the daily series).
         waitFor(
-            By.text(str(R.string.overview_charts)),
+            By.desc(str(R.string.chart_options)),
             "rehydrated overview not posted after restart",
             180_000,
         )
@@ -72,7 +72,7 @@ internal class PersistenceRestartAssertTest : PersistenceRestartSupport(wipesAtS
 
         // The restored rows: exactly the two fixture rows, by text
         // (wallet name = CSV content, never a price value).
-        waitText(str(R.string.overview_charts), 180_000)
+        waitFor(By.desc(str(R.string.chart_options)), "chart panel not posted", 180_000)
         tap(waitText(str(R.string.tab_activity)))
         waitFor(By.textStartsWith(WALLET_NAME), "no restored '$WALLET_NAME' row")
         // The second row can reach the accessibility tree a moment after
@@ -89,7 +89,7 @@ internal class PersistenceRestartAssertTest : PersistenceRestartSupport(wipesAtS
         // The history entry: back on the overview, then the imported file
         // is still listed (More -> History shows the fixture row).
         device.pressBack()
-        waitText(str(R.string.overview_charts), 60_000)
+        waitFor(By.desc(str(R.string.chart_options)), "chart panel not posted", 60_000)
         openHistoryDialog()
         waitFor(By.textContains(FIXTURE_NAME), "fixture history row not found")
         device.pressBack()

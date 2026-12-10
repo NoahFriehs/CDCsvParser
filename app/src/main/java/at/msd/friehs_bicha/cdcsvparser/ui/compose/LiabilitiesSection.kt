@@ -45,7 +45,7 @@ data class LiabilityDialogState(val initial: LiabilityLine?)
  * sheet in its own save - the app builds and renders lines only).
  */
 @Composable
-fun LiabilitiesSection() {
+fun LiabilitiesSection(onChanged: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
 
     // Hoisted before any coroutine lambda (stringResource is
@@ -54,8 +54,6 @@ fun LiabilitiesSection() {
     val help = stringResource(R.string.liabilities_help)
     val addLabel = stringResource(R.string.liabilities_add)
     val emptyText = stringResource(R.string.liabilities_empty)
-    val editLabel = stringResource(R.string.liabilities_edit)
-    val deleteLabel = stringResource(R.string.liabilities_delete)
     val perMonth = stringResource(R.string.liabilities_per_month)
     val totalLabel = stringResource(R.string.liabilities_total)
 
@@ -74,6 +72,7 @@ fun LiabilitiesSection() {
 
     suspend fun reload() {
         lines = coreOrBusy { CoreService.sheetLines(LiabilityLine.KIND) } ?: lines
+        onChanged()
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -82,12 +81,20 @@ fun LiabilitiesSection() {
             SectionEmpty(emptyText)
         } else {
             rows.forEach { row ->
+                // The entry's own line: an undo writes it back unchanged.
+                val raw = lines.firstOrNull { LiabilityLine.parse(it)?.id == row.id }
                 LiabilityEntryRow(
                     row = row,
                     perMonth = perMonth,
-                    editLabel = editLabel,
-                    deleteLabel = deleteLabel,
                     onEdit = { dialog = LiabilityDialogState(row) },
+                    onUndo = raw?.let { line ->
+                        {
+                            scope.launch {
+                                coreOrBusy { CoreService.sheetUpsert(line) } ?: return@launch
+                                reload()
+                            }
+                        }
+                    },
                     onDelete = {
                         scope.launch {
                             // Delete = core upsert + auto-save (a full state
@@ -150,12 +157,11 @@ fun LiabilitiesSection() {
 private fun LiabilityEntryRow(
     row: LiabilityLine,
     perMonth: String,
-    editLabel: String,
-    deleteLabel: String,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    onUndo: (() -> Unit)?,
 ) {
-    EditableEntry(onEdit = onEdit, onDelete = onDelete) {
+    EditableEntry(onEdit = onEdit, onDelete = onDelete, onUndo = onUndo) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -171,7 +177,8 @@ private fun LiabilityEntryRow(
             )
         }
         val detail = buildString {
-            append(LiabilityLine.formatDecimal(row.annualRatePct)).append(" % p.a.")
+            // The display decimal format: "3,125 %" in German.
+            append(TypedNumber.editText(row.annualRatePct)).append(" % p.a.")
             append(" \u00B7 ").append(DateFormats.day(row.start))
             row.end?.let { append(" \u00B7 ").append(DateFormats.day(it)) }
             row.monthlyPaymentEur?.let {

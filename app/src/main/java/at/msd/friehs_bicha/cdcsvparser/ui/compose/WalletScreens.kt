@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -371,6 +372,9 @@ private fun PartSummaryCard(summary: PartSummary, onOpenSpending: () -> Unit) {
 // region screen
 
 @OptIn(ExperimentalMaterial3Api::class)
+/** From this many positions in a part the search field stands open. */
+private const val SEARCH_FIELD_MIN_ROWS = 8
+
 @Composable
 fun WalletViewScreen(
     rows: List<WalletRow>,
@@ -390,6 +394,10 @@ fun WalletViewScreen(
     onOpenSpending: () -> Unit = {},
 ) {
     var search by remember { mutableStateOf("") }
+    // A short list needs no standing search field: an icon opens it.
+    var searchOpen by remember { mutableStateOf(false) }
+    val showSearch = searchOpen || search.isNotEmpty() ||
+        allRows.count { it.part == part && !it.isOutside } >= SEARCH_FIELD_MIN_ROWS
     var sortKeyExpanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var allocationOpen by remember { mutableStateOf(PreferenceHelper.getAllocationExpanded(context)) }
@@ -449,19 +457,26 @@ fun WalletViewScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        TextField(
-                            value = search,
-                            onValueChange = { search = it; onSearchChanged(it) },
-                            placeholder = { Text(stringResource(R.string.filter_coin_list)) },
-                            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                            singleLine = true,
-                            shape = RoundedCornerShape(28.dp),
-                            colors = TextFieldDefaults.colors(
-                                focusedIndicatorColor = Color.Transparent,
-                                unfocusedIndicatorColor = Color.Transparent,
-                            ),
-                            modifier = Modifier.weight(1f),
-                        )
+                        if (showSearch) {
+                            TextField(
+                                value = search,
+                                onValueChange = { search = it; onSearchChanged(it) },
+                                placeholder = { Text(stringResource(R.string.filter_coin_list)) },
+                                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(28.dp),
+                                colors = TextFieldDefaults.colors(
+                                    focusedIndicatorColor = Color.Transparent,
+                                    unfocusedIndicatorColor = Color.Transparent,
+                                ),
+                                modifier = Modifier.weight(1f),
+                            )
+                        } else {
+                            IconButton(onClick = { searchOpen = true }) {
+                                Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.filter_coin_list))
+                            }
+                            Spacer(Modifier.weight(1f))
+                        }
                         // One chip says how the list is sorted and opens every list option.
                         Box {
                             FilterChip(

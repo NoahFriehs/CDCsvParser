@@ -165,7 +165,7 @@ internal abstract class PersistenceRestartSupport(private val wipesAtStart: Bool
         openHistoryDialog()
         tap(waitFor(By.textContains(FIXTURE_NAME), "fixture history row not found"))
         waitFor(
-            By.text(str(R.string.overview_charts)),
+            By.desc(str(R.string.chart_options)),
             "parse overview not posted",
             180_000,
         )

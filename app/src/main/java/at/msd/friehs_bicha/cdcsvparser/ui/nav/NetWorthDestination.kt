@@ -35,7 +35,6 @@ import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.FireScreen
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.HoldingsSection
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.NetWorthScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.benchmarkPrices
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
@@ -295,7 +294,6 @@ class PerformanceViewModel(
 @Composable
 fun NetWorthDestination(
     onTrackedAssetsClick: () -> Unit,
-    onHoldingsClick: (HoldingsSection) -> Unit,
     onFireClick: () -> Unit,
 ) {
     val viewModel: NetWorthViewModel = viewModel()
@@ -317,7 +315,6 @@ fun NetWorthDestination(
         snapshot = viewModel.snapshot,
         goalRows = viewModel.goalRows,
         onTrackedAssetsClick = onTrackedAssetsClick,
-        onHoldingsClick = onHoldingsClick,
         onGoalsChanged = viewModel::refreshSnapshot,
         sankeyInputs = viewModel.sankeyInputs,
         fire = viewModel.fire,

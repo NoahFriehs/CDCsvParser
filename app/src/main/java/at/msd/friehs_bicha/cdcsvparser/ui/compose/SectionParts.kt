@@ -1,11 +1,14 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -20,19 +23,30 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
+import kotlinx.coroutines.launch
 
 /** A list section's head: its title with the add button, the help text below. */
 @Composable
@@ -72,12 +86,26 @@ fun SectionEmpty(text: String) {
     }
 }
 
+/** The app's snackbar host for screens deep in the tree (swipe-delete undo); null in previews/tests. */
+val LocalSnackbarHost = staticCompositionLocalOf<SnackbarHostState?> { null }
+
 /**
- * One editable entry: a tap edits it, the bin deletes it after a confirm
- * (the entries are hand-made; nothing else holds them).
+ * One editable entry: a tap edits it. With [onUndo] a swipe deletes it at
+ * once and the snackbar offers the undo (a screen reader gets a Delete
+ * action instead of the gesture); without it the bin deletes it after a
+ * confirm (the entries are hand-made; nothing else holds them).
  */
 @Composable
-fun EditableEntry(onEdit: () -> Unit, onDelete: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun EditableEntry(
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onUndo: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    if (onUndo != null) {
+        SwipeEntry(onEdit, onDelete, onUndo, content)
+        return
+    }
     var confirm by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier
@@ -107,6 +135,57 @@ fun EditableEntry(onEdit: () -> Unit, onDelete: () -> Unit, content: @Composable
                 }) { Text(stringResource(R.string.entry_delete)) }
             },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(android.R.string.cancel)) } },
+        )
+    }
+}
+
+@Composable
+private fun SwipeEntry(
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onUndo: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val snackbar = LocalSnackbarHost.current
+    val scope = rememberCoroutineScope()
+    val deleted = stringResource(R.string.entry_deleted)
+    val undo = stringResource(R.string.entry_undo)
+    val deleteLabel = stringResource(R.string.entry_delete)
+    val state = rememberSwipeToDismissBoxState()
+    fun delete() {
+        onDelete()
+        scope.launch {
+            state.reset()
+            val result = snackbar?.showSnackbar(deleted, actionLabel = undo, duration = SnackbarDuration.Long)
+            if (result == SnackbarResult.ActionPerformed) onUndo()
+        }
+    }
+    SwipeToDismissBox(
+        state = state,
+        enableDismissFromStartToEnd = false,
+        backgroundContent = {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.errorContainer)
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer)
+            }
+        },
+        onDismiss = { delete() },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface)
+                .clickable(onClick = onEdit)
+                .padding(vertical = 8.dp)
+                .semantics {
+                    customActions = listOf(CustomAccessibilityAction(deleteLabel) { delete(); true })
+                },
+            content = content,
         )
     }
 }

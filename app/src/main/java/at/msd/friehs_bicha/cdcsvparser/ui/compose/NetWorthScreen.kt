@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,9 +15,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -65,8 +70,6 @@ fun NetWorthScreen(
     goalRows: List<GoalProgressRow>,
     /** Tracked assets row tap: the existing per-wallet screen. */
     onTrackedAssetsClick: () -> Unit,
-    /** Liabilities, assets & stocks row tap: that section of the Holdings tab. */
-    onHoldingsClick: (HoldingsSection) -> Unit,
     /** A goal was added, edited or deleted (the progress card re-reads). */
     onGoalsChanged: () -> Unit = {},
     /** The composition Sankey's figures; null = no diagram yet. */
@@ -83,6 +86,9 @@ fun NetWorthScreen(
     val stocksLabel = stringResource(R.string.networth_row_stocks)
     val emptyText = stringResource(R.string.networth_empty)
     val goalsTitle = stringResource(R.string.networth_goals_title)
+    // The balance-sheet editors open in place under their row.
+    var assetsOpen by rememberSaveable { mutableStateOf(false) }
+    var liabilitiesOpen by rememberSaveable { mutableStateOf(false) }
 
     Scaffold { padding ->
         Column(
@@ -125,16 +131,24 @@ fun NetWorthScreen(
                     SnapshotRow(
                         label = assetsLabel,
                         amount = StringHelper.formatAmountToString(snapshot.nonFinancialEur),
-                        onClick = { onHoldingsClick(HoldingsSection.ASSETS) },
+                        onClick = { assetsOpen = !assetsOpen },
+                        expanded = assetsOpen,
                     )
+                    ExpandSection(assetsOpen) {
+                        AssetsSection(onChanged = onGoalsChanged)
+                    }
                     SnapshotRow(
                         // Shown as a negative (a liability reduces the net
                         // worth); the row label says which side it sits on.
                         label = liabilitiesLabel,
                         // 0.0 - x, not -x: no liabilities must not render as "-0 €".
                         amount = StringHelper.formatAmountToString(0.0 - snapshot.liabilitiesEur),
-                        onClick = { onHoldingsClick(HoldingsSection.LIABILITIES) },
+                        onClick = { liabilitiesOpen = !liabilitiesOpen },
+                        expanded = liabilitiesOpen,
                     )
+                    ExpandSection(liabilitiesOpen) {
+                        LiabilitiesSection(onChanged = onGoalsChanged)
+                    }
                     SnapshotRow(
                         label = netLabel,
                         amount = StringHelper.formatAmountToString(snapshot.netWorthEur),
@@ -496,6 +510,8 @@ private fun SnapshotRow(
     bold: Boolean = false,
     negative: Boolean = false,
     onClick: (() -> Unit)?,
+    /** An editor row: null = no editor, else whether it is open (the chevron). */
+    expanded: Boolean? = null,
 ) {
     Row(
         modifier = Modifier
@@ -518,6 +534,22 @@ private fun SnapshotRow(
             fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
             color = if (negative) MaterialTheme.colorScheme.error else Color.Unspecified,
         )
+        if (expanded != null) {
+            Icon(
+                imageVector = if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+    }
+}
+
+/** A balance-sheet editor opened in place under its row. */
+@Composable
+private fun ExpandSection(open: Boolean, content: @Composable () -> Unit) {
+    AnimatedVisibility(visible = open, enter = Motion.sectionEnter(), exit = Motion.sectionExit()) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) { content() }
     }
 }
 

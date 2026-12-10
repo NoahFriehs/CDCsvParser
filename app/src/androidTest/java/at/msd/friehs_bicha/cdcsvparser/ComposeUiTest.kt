@@ -183,7 +183,7 @@ class ComposeUiTest {
     /** Opens the chart options sheet (series, interval, benchmark, wallets); no-op when open. */
     private fun openChartOptions() {
         if (device.findObject(By.text(str(R.string.chart_options_series))) != null) return
-        tap(waitForScrolling(By.text(str(R.string.chart_options)), "chart options button not visible"))
+        tap(waitForScrolling(By.desc(str(R.string.chart_options)), "chart options button not visible"))
         waitText(str(R.string.chart_options_series))
         sleep(300)
     }
@@ -351,7 +351,7 @@ class ComposeUiTest {
         // in well under a second and the indicator is never observed.
         // (The spend-chart section only appears once the map was posted.)
         waitFor(
-            By.text(str(R.string.overview_charts)),
+            By.desc(str(R.string.chart_options)),
             "parse overview not posted",
             180_000,
         )
@@ -379,7 +379,7 @@ class ComposeUiTest {
             By.textContains("CryptoCompare API"),
             "price attribution not posted",
         )
-        waitForScrolling(By.text(str(R.string.overview_charts)), "chart panel header not posted")
+        waitForScrolling(By.desc(str(R.string.chart_options)), "chart panel header not posted")
         // The range row sits under the chart; the series chips are in the options sheet.
         waitForScrolling(By.text(str(R.string.range_all)), "range row not posted")
         openChartOptions()
@@ -463,18 +463,15 @@ class ComposeUiTest {
         tap(waitText(str(R.string.tab_holdings)))
         sleep(500)
         device.pressBack()
-        waitText(str(R.string.overview_charts))
+        waitFor(By.desc(str(R.string.chart_options)), "chart panel not posted")
     }
 
     @Test
-    fun holdingsTabCarriesTheWalletsAndTheBalanceSheet() {
+    fun holdingsTabCarriesThreeFixedTabs() {
         ensureOnOverview()
         tap(waitText(str(R.string.tab_holdings)))
-        listOf(R.string.holdings_tab_wallets, R.string.holdings_tab_assets)
+        listOf(R.string.holdings_tab_wallets, R.string.holdings_tab_look_through, R.string.holdings_tab_watchlist)
             .forEach { waitText(str(it)) }
-        // The liabilities editor moved here from the settings screen.
-        tap(waitText(str(R.string.holdings_tab_liabilities)))
-        waitText(str(R.string.liabilities_help))
     }
 
     @Test
@@ -591,7 +588,7 @@ class ComposeUiTest {
                 "second history row not found",
             ),
         )
-        waitFor(By.text(str(R.string.overview_charts)), "parse overview not posted", 180_000)
+        waitFor(By.desc(str(R.string.chart_options)), "parse overview not posted", 180_000)
         waitTextGone(str(R.string.parsing_text), 180_000)
 
         // Let the history pass start and run a bit, then LEAVE the screen
@@ -611,7 +608,7 @@ class ComposeUiTest {
         waitFor(transactionRow("UI Pass Wallet"), "no 'UI Pass Wallet' row")
         sleep(3_000)
         device.pressBack()
-        waitText(str(R.string.overview_charts))
+        waitFor(By.desc(str(R.string.chart_options)), "chart panel not posted")
 
         // The app log is the ground truth for the pass bookkeeping; the
         // writer thread is slightly lagging, so poll (429-cooldown budget).
@@ -714,7 +711,7 @@ class ComposeUiTest {
         closeChartOptions()
         // The app survived: the activity is resumable and the chart panel
         // (title + its controls) is still there.
-        waitText(str(R.string.overview_charts))
+        waitFor(By.desc(str(R.string.chart_options)), "chart panel not posted")
         // Settle: the very last tap of the routine just swapped the chart
         // state - counting from a mid-recomposition snapshot is a race.
         sleep(500)
@@ -785,7 +782,7 @@ class ComposeUiTest {
         sleep(500)
         closeChartOptions()
         waitForScrolling(
-            By.text(str(R.string.overview_charts)),
+            By.desc(str(R.string.chart_options)),
             "chart panel gone in wallet mode",
         )
         // Back to the aggregate view via the total chip.
@@ -799,7 +796,7 @@ class ComposeUiTest {
         sleep(500)
         closeChartOptions()
         waitForScrolling(
-            By.text(str(R.string.overview_charts)),
+            By.desc(str(R.string.chart_options)),
             "chart panel gone after restore",
         )
         openChartOptions()
