@@ -21,7 +21,6 @@
     <string name="position_today">Heute</string>
     <string name="position_chart_legend">Linie: Wert · gestrichelt: investiert · Punkte: Transaktionen</string>
     <string name="all_transactions_regarding">Alle Transaktionen zu %s</string>
-    <string name="history_delete_title">Datei löschen?</string>
     <string name="history_delete_message">Die Datei wird von diesem Gerät gelöscht und kann nicht wiederhergestellt werden.</string>
     <string name="history_deleted">Datei gelöscht</string>
     <string name="history_purge_all_old">Alle älter als 30 Tage löschen</string>
@@ -41,7 +40,6 @@
     <string name="history_updated_existing">Gleiche Datei wie ein vorhandener Import - Eintrag aktualisiert</string>
     <string name="history_file_missing">Die Datei dieses Imports existiert nicht mehr</string>
     <string name="history_partial_imported">Teilweise importiert</string>
-    <string name="history_combined_open" formatted="false">Kombiniert öffnen · %1$d ausgewählt</string>
     <string name="combined_view_badge" formatted="false">Kombinierte Ansicht · %1$d Dateien</string>
     <string name="duplicates_skipped" formatted="false">Doppelte Zeilen übersprungen: %1$d</string>
     <string name="series_spent">Ausgaben</string>
@@ -231,7 +229,6 @@
         <item quantity="other">und %1$d weitere</item>
     </plurals>
     <string name="a11y_donut_total">, Gesamt %1$s</string>
-    <string name="a11y_delete_file">%1$s löschen</string>
     <string name="a11y_transaction_row">%1$s am %2$s: %3$s</string>
 
     <!-- Balance sheet (liabilities) -->
@@ -748,6 +745,19 @@
     <string name="more_alerts_hint">Kurs- und Zielbenachrichtigungen</string>
     <string name="activity_add">Hinzufügen</string>
     <string name="history_in_use">In Verwendung</string>
+    <string name="history_not_in_use">Nicht in Verwendung</string>
+    <plurals name="history_selected">
+        <item quantity="one">%1$d ausgewählt</item>
+        <item quantity="other">%1$d ausgewählt</item>
+    </plurals>
+    <string name="history_combine">Kombinieren</string>
+    <string name="history_select">Auswählen</string>
+    <string name="history_selection_end">Auswahl beenden</string>
+    <string name="history_imported_at">Importiert %1$s</string>
+    <plurals name="history_delete_selected">
+        <item quantity="one">Diese Datei löschen?</item>
+        <item quantity="other">%1$d Dateien löschen?</item>
+    </plurals>
     <string name="history_import_file">Datei importieren</string>
     <string name="history_title">Importverlauf</string>
     <string name="history_empty">Noch keine importierten Dateien. Importieren Sie einen CSV-Export, um zu starten.</string>
@@ -800,7 +810,14 @@
     <string name="entry_undo">Rückgängig</string>
     <string name="wrapup_filter_on">Positionen unter %1$s %% ausgeblendet</string>
     <string name="wrapup_filter_off">Alle Positionen werden gezeigt</string>
-    <string name="spending_no_card_data">Noch keine Kartenzahlungen. Importieren Sie einen Crypto.com-Karten- oder Curve-Export, um Ausgaben nach Kategorie, Budgets und wiederkehrende Zahlungen zu sehen.</string>
+    <string name="spending_no_card_data">Importieren Sie einen Crypto.com-Karten- oder Curve-Export, um Ausgaben nach Kategorie, Budgets und wiederkehrende Zahlungen zu sehen.</string>
+    <string name="spending_empty_title">Noch keine Kartenzahlungen</string>
+    <string name="empty_import_card">Kartenexport importieren</string>
+    <string name="empty_import_broker">Broker-Export importieren</string>
+    <string name="empty_how_to_get">So bekommen Sie den Export</string>
+    <string name="income_empty_title">Noch keine Erträge</string>
+    <string name="tax_empty_title">Noch nichts zu versteuern</string>
+    <string name="tax_disclaimer_short">Nur zur Information, keine Steuerberatung</string>
     <string name="guides_title">So kommen Sie zu Ihren Daten</string>
     <string name="guides_overview_link">Wie bekomme ich meine Daten?</string>
     <string name="guides_picker_link">So exportieren Sie %1$s</string>

@@ -2,6 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,14 +14,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,15 +32,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.general.HistoryFileUtil
@@ -45,15 +49,21 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.HISTORY_FILE_PATTERN
 import java.text.DateFormat
 import java.text.SimpleDateFormat
+import java.time.LocalDate
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
- * Upload history list (Compose): pick an old upload to parse or delete
- * it — by swipe or the per-row button. Both ask for confirmation first,
- * because the files in `files/` are the only copy of the user's data on this
- * device. Hosted by `HistoryDialog`, which owns the file operations and
- * reports the results to its caller.
+ * The imported files (Compose): a row per file titled by its provider and
+ * the days it covers, with an "In use" / "Not in use" label. A tap opens the
+ * file; a long press starts the selection (Combine >= 2, Delete). A swipe
+ * deletes - with an undo snackbar where the host has one ([undoDeletes]:
+ * the file goes only when the snackbar times out), else after a confirm,
+ * because the files in `files/` are the only copy of the user's data on
+ * this device. Hosted by `HistoryDialog` / `HistoryScreen`, which own the
+ * file operations and report the results to their caller.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,8 +74,9 @@ fun HistoryDialogContent(
     /** The "older than 30 days" set, computed by the dialog at creation. */
     purgeCandidates: List<java.io.File>,
     /**
-     * File names pre-checked for the combined view (the badge re-open
-     * passes the persisted selection filtered to files that exist).
+     * File names pre-selected for the combined view (the badge re-open
+     * passes the persisted selection filtered to files that exist); a
+     * non-empty set opens in selection mode.
      */
     initialSelected: Set<String> = emptySet(),
     /**
@@ -78,14 +89,14 @@ fun HistoryDialogContent(
     inUseNames: Set<String> = emptySet(),
     /** File name -> its provider's label; a missing name shows none. */
     providers: Map<String, String> = emptyMap(),
-    /** Shows the combined action only while rows are checked (the screen's FAB takes its place otherwise). */
-    combinedOnlyWhenChecked: Boolean = false,
-    /** The number of checked rows, after every change. */
+    /** A swipe deletes with an undo snackbar (the host shows one); false = a confirm dialog. */
+    undoDeletes: Boolean = false,
+    /** The number of selected rows, after every change. */
     onCheckedCount: (Int) -> Unit = {},
     /** Confirmed combined selection (in list order); the shell dismisses. */
     onSelectCombined: (List<java.io.File>) -> Unit,
     onSelect: (java.io.File) -> Unit,
-    /** Called after a confirmed deletion (file already removed from disk). */
+    /** Called after a deletion (file already removed from disk). */
     onDeleted: (java.io.File) -> Unit,
     /**
      * Confirmed purge of [purgeCandidates]: the host (`HistoryDialog`) runs the
@@ -97,40 +108,77 @@ fun HistoryDialogContent(
     onEmpty: () -> Unit,
 ) {
     var files by remember { mutableStateOf(initialFiles) }
-    var fileToConfirmDelete by remember { mutableStateOf<java.io.File?>(null) }
+    var toConfirmDelete by remember { mutableStateOf<List<java.io.File>>(emptyList()) }
     var purgeToConfirm by remember { mutableStateOf(false) }
-    // The per-row checkbox state (combined selection): toggling it never
-    // imports - a row TAP still does a plain single-file re-import.
     var selectedNames by remember { mutableStateOf(initialSelected) }
-    LaunchedEffect(selectedNames) { onCheckedCount(selectedNames.size) }
+    var selecting by remember { mutableStateOf(initialSelected.isNotEmpty()) }
+    LaunchedEffect(selectedNames, selecting) { onCheckedCount(if (selecting) maxOf(selectedNames.size, 1) else 0) }
 
     val sdf = remember { SimpleDateFormat(HISTORY_FILE_PATTERN, Locale.getDefault()) }
     val display = remember { DateFormats.dayTimeFormat() }
     val scope = rememberCoroutineScope()
+    val snackbar = LocalSnackbarHost.current
+    val context = LocalContext.current
+    val deletedText = stringResource(R.string.history_deleted)
+    val undoText = stringResource(R.string.entry_undo)
+    // The days each file covers, read off the main thread.
+    val ranges by produceState(emptyMap<String, Pair<LocalDate, LocalDate>>(), initialFiles) {
+        value = withContext(Dispatchers.IO) {
+            initialFiles.mapNotNull { file ->
+                runCatching { file.useLines { HistoryFileUtil.dateRange(it) } }.getOrNull()?.let { file.name to it }
+            }.toMap()
+        }
+    }
 
-    val confirmFile = fileToConfirmDelete
-    if (confirmFile != null) {
+    fun removeFromList(gone: Collection<java.io.File>) {
+        val names = gone.mapTo(HashSet()) { it.name }
+        files = files.filterNot { it.name in names }
+        selectedNames = selectedNames - names
+        if (selectedNames.isEmpty()) selecting = false
+    }
+
+    fun deleteNow(targets: List<java.io.File>) {
+        val deleted = targets.filter { it.delete() }
+        removeFromList(deleted)
+        deleted.forEach(onDeleted)
+        if (files.isEmpty()) onEmpty()
+    }
+
+    // A swipe with an undo: the row leaves at once, the file only when the
+    // snackbar times out.
+    fun deleteWithUndo(file: java.io.File) {
+        val before = files
+        removeFromList(listOf(file))
+        scope.launch {
+            val result = snackbar?.showSnackbar(deletedText, actionLabel = undoText, duration = SnackbarDuration.Long)
+            if (result == SnackbarResult.ActionPerformed) {
+                files = before.filter { it.exists() }
+            } else if (file.delete()) {
+                onDeleted(file)
+                if (files.isEmpty()) onEmpty()
+            }
+        }
+    }
+
+    if (toConfirmDelete.isNotEmpty()) {
+        val count = toConfirmDelete.size
         AlertDialog(
-            onDismissRequest = { fileToConfirmDelete = null },
-            title = { Text(stringResource(R.string.history_delete_title)) },
+            onDismissRequest = { toConfirmDelete = emptyList() },
+            title = { Text(pluralStringResource(R.plurals.history_delete_selected, count, count)) },
             text = { Text(stringResource(R.string.history_delete_message)) },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        fileToConfirmDelete = null
-                        if (confirmFile.delete()) {
-                            files = files.filterNot { it.name == confirmFile.name }
-                            selectedNames = selectedNames - confirmFile.name
-                            onDeleted(confirmFile)
-                            if (files.isEmpty()) onEmpty()
-                        }
+                        val targets = toConfirmDelete
+                        toConfirmDelete = emptyList()
+                        deleteNow(targets)
                     },
                     modifier = Modifier.a11yTarget(),
                 ) { Text(stringResource(android.R.string.ok)) }
             },
             dismissButton = {
                 TextButton(
-                    onClick = { fileToConfirmDelete = null },
+                    onClick = { toConfirmDelete = emptyList() },
                     modifier = Modifier.a11yTarget(),
                 ) {
                     Text(stringResource(android.R.string.cancel))
@@ -152,10 +200,9 @@ fun HistoryDialogContent(
                 TextButton(
                     onClick = {
                         purgeToConfirm = false
-                        val deletedNames = onPurge(purgeCandidates).mapTo(HashSet()) { it.name }
-                        if (deletedNames.isNotEmpty()) {
-                            files = files.filterNot { it.name in deletedNames }
-                            selectedNames = selectedNames - deletedNames
+                        val deleted = onPurge(purgeCandidates)
+                        if (deleted.isNotEmpty()) {
+                            removeFromList(deleted)
                             if (files.isEmpty()) onEmpty()
                         }
                     },
@@ -181,6 +228,40 @@ fun HistoryDialogContent(
     // button again.
     val showPurge = files.size > HistoryFileUtil.PURGE_THRESHOLD
     Column(modifier = Modifier.fillMaxWidth()) {
+        if (selecting) {
+            // The contextual bar of the selection.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = {
+                    selecting = false
+                    selectedNames = emptySet()
+                }) {
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.history_selection_end))
+                }
+                Text(
+                    text = pluralStringResource(R.plurals.history_selected, selectedNames.size, selectedNames.size),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    onClick = { onSelectCombined(files.filter { it.name in selectedNames }) },
+                    enabled = selectedNames.size >= 2,
+                    modifier = Modifier.a11yTarget(),
+                ) { Text(stringResource(R.string.history_combine)) }
+                IconButton(
+                    onClick = { toConfirmDelete = files.filter { it.name in selectedNames } },
+                    enabled = selectedNames.isNotEmpty(),
+                ) {
+                    Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.entry_delete))
+                }
+            }
+        }
         if (showPurge) {
             Text(
                 text = stringResource(R.string.history_purge_all_old),
@@ -194,14 +275,15 @@ fun HistoryDialogContent(
             )
         }
         LazyColumn(modifier = modifier.fillMaxWidth()) {
-        itemsIndexed(files) { index, file ->
+        itemsIndexed(files, key = { _, f -> f.name }) { index, file ->
             val isSelected = file.name in selectedNames
             val state = rememberSwipeToDismissBoxState()
+            val title = rowTitle(providers[file.name], ranges[file.name], file.name, sdf, display)
             StaggeredListAppear(index, settleStartedAt) {
                 SwipeToDismissBox(
                     state = state,
-                    enableDismissFromStartToEnd = true,
-                    enableDismissFromEndToStart = true,
+                    enableDismissFromStartToEnd = false,
+                    enableDismissFromEndToStart = !selecting,
                     backgroundContent = {
                         BoxCenter(
                             background = MaterialTheme.colorScheme.errorContainer,
@@ -209,109 +291,126 @@ fun HistoryDialogContent(
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    // A swipe asks like the delete icon does; the row slides
-                    // back so a cancelled dialog leaves it in place.
                     onDismiss = {
-                        fileToConfirmDelete = file
                         scope.launch { state.reset() }
+                        if (undoDeletes && snackbar != null) deleteWithUndo(file) else toConfirmDelete = listOf(file)
                     },
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.surface)
-                            .clickable { onSelect(file) }
-                            .padding(vertical = 6.dp),
+                            .background(
+                                if (isSelected) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+                                else MaterialTheme.colorScheme.surface,
+                            )
+                            .combinedClickable(
+                                onClick = {
+                                    if (selecting) {
+                                        selectedNames = if (isSelected) selectedNames - file.name else selectedNames + file.name
+                                        if (selectedNames.isEmpty()) selecting = false
+                                    } else {
+                                        onSelect(file)
+                                    }
+                                },
+                                onLongClick = {
+                                    selecting = true
+                                    selectedNames = selectedNames + file.name
+                                },
+                                onLongClickLabel = stringResource(R.string.history_select),
+                            )
+                            .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        if (selecting) {
+                            Checkbox(
+                                checked = isSelected,
+                                onCheckedChange = null,
+                                modifier = Modifier.padding(start = 8.dp),
+                            )
+                        }
                         Column(
                             modifier = Modifier
                                 .weight(1f)
                                 .padding(horizontal = 16.dp),
                         ) {
+                            Text(text = title, style = MaterialTheme.typography.titleMedium)
                             Text(
-                                text = displayFor(file.name, sdf, display),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Text(
-                                text = listOfNotNull(providers[file.name], "${file.name} (${formatSize(file.length())})")
-                                    .joinToString(" · "),
+                                text = listOf(
+                                    stringResource(R.string.history_imported_at, importedAt(file.name, sdf, display)),
+                                    formatSize(file.length()),
+                                    file.name,
+                                ).joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
-                            if (file.name in inUseNames) {
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = stringResource(R.string.history_in_use),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier
-                                        .background(
-                                            MaterialTheme.colorScheme.primaryContainer,
-                                            RoundedCornerShape(4.dp),
-                                        )
-                                        .padding(horizontal = 6.dp, vertical = 1.dp),
-                                )
-                            }
                             if (file.name in partialNames) {
                                 // The partial-import marker: an error-toned
                                 // chip (the data signal), not the row accent.
                                 Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = stringResource(R.string.history_partial_imported),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onErrorContainer,
-                                    modifier = Modifier
-                                        .background(
-                                            MaterialTheme.colorScheme.errorContainer,
-                                            RoundedCornerShape(4.dp),
-                                        )
-                                        .padding(horizontal = 6.dp, vertical = 1.dp),
+                                StatusLabel(
+                                    stringResource(R.string.history_partial_imported),
+                                    MaterialTheme.colorScheme.errorContainer,
+                                    MaterialTheme.colorScheme.onErrorContainer,
                                 )
                             }
                         }
-                        Checkbox(
-                            checked = isSelected,
-                            onCheckedChange = { checked ->
-                                selectedNames =
-                                    if (checked) selectedNames + file.name else selectedNames - file.name
-                            },
-                            modifier = Modifier
-                                .padding(end = 4.dp)
-                                .semantics { contentDescription = file.name },
+                        val inUse = file.name in inUseNames
+                        StatusLabel(
+                            text = stringResource(if (inUse) R.string.history_in_use else R.string.history_not_in_use),
+                            background = if (inUse) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                            content = if (inUse) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(end = 16.dp),
                         )
-                        IconButton(
-                            onClick = { fileToConfirmDelete = file },
-                            modifier = Modifier.a11yTarget(),
-                        ) {
-                            // Names the FILE in the announcement (a bare
-                            // "delete" carried no context for a screen reader).
-                            Icon(
-                                imageVector = Icons.Filled.Delete,
-                                contentDescription = stringResource(R.string.a11y_delete_file, file.name),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
                     }
                 }
             }
         }
         }
-        // The combined action: enabled at >=2 checked rows (a one-file
-        // "union" is just a plain re-import, which the row tap already is).
-        if (!combinedOnlyWhenChecked || selectedNames.isNotEmpty()) {
-            FilledTonalButton(
-                onClick = { onSelectCombined(files.filter { it.name in selectedNames }) },
-                enabled = selectedNames.size >= 2,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .a11yTarget(),
-            ) {
-                Text(stringResource(R.string.history_combined_open, selectedNames.size))
-            }
-        }
     }
+}
+
+/** A small status label ("In use", "Partially imported"). */
+@Composable
+private fun StatusLabel(
+    text: String,
+    background: androidx.compose.ui.graphics.Color,
+    content: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        color = content,
+        modifier = modifier
+            .background(background, RoundedCornerShape(6.dp))
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+    )
+}
+
+/**
+ * A row's title: the provider and the days the file covers ("BlockPit ·
+ * 15 Mar – 20 Mar 2026"); the provider alone without days, the days alone
+ * without a provider, the import time when neither is known.
+ */
+private fun rowTitle(
+    provider: String?,
+    range: Pair<LocalDate, LocalDate>?,
+    fileName: String,
+    sdf: SimpleDateFormat,
+    display: DateFormat,
+): String {
+    val days = range?.let { (from, to) ->
+        if (from == to) DateFormats.day(from) else DateFormats.day(from) + " – " + DateFormats.day(to)
+    }
+    return listOfNotNull(provider, days).joinToString(" · ").ifEmpty { importedAt(fileName, sdf, display) }
+}
+
+/** When the file was imported (its name is the import time). */
+private fun importedAt(fileName: String, sdf: SimpleDateFormat, display: DateFormat): String {
+    val raw = fileName.removeSuffix(".csv")
+    return runCatching { sdf.parse(raw)?.let(display::format) }.getOrNull() ?: raw
 }
 
 @Composable
@@ -329,11 +428,6 @@ private fun BoxCenter(background: androidx.compose.ui.graphics.Color, tint: andr
             modifier = Modifier.size(20.dp),
         )
     }
-}
-
-private fun displayFor(fileName: String, sdf: SimpleDateFormat, display: DateFormat): String {
-    val raw = fileName.removeSuffix(".csv")
-    return runCatching { sdf.parse(raw)?.let(display::format) }.getOrNull() ?: raw
 }
 
 /** Same size formatting as the old dialog. */

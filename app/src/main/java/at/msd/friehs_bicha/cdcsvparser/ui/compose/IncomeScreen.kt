@@ -13,8 +13,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -26,6 +28,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
+import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportSource
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import java.time.YearMonth
@@ -39,6 +42,7 @@ import java.time.YearMonth
 fun IncomeScreen(
     /** Opens Activity with the rows behind a figure ([label] names them). */
     onOpenRows: (label: String, ids: List<Int>) -> Unit = { _, _ -> },
+    onImport: () -> Unit = {},
 ) {
     val data by produceState<IncomeLines.Data?>(null) {
         value = coreOrBusy { loadIncome() } ?: value
@@ -56,7 +60,7 @@ fun IncomeScreen(
             Text(stringResource(R.string.tax_loading), style = MaterialTheme.typography.bodyMedium)
             return@Column
         }
-        IncomeContent(d, names, YearMonth.now(), onOpenRows)
+        IncomeContent(d, names, YearMonth.now(), onOpenRows, onImport)
     }
 }
 
@@ -67,9 +71,20 @@ internal fun IncomeContent(
     names: Map<String, String>,
     current: YearMonth,
     onOpenRows: (label: String, ids: List<Int>) -> Unit,
+    onImport: () -> Unit = {},
 ) {
     if (data.isEmpty) {
-        SectionEmpty(stringResource(R.string.income_empty))
+        var guide by remember { mutableStateOf(false) }
+        if (guide) ExportGuideSheet(start = ExportSource.TrCsv, onDismiss = { guide = false })
+        EmptyState(
+            icon = R.drawable.ic_payments_24,
+            title = stringResource(R.string.income_empty_title),
+            text = stringResource(R.string.income_empty),
+            action = stringResource(R.string.empty_import_broker),
+            onAction = onImport,
+            link = stringResource(R.string.empty_how_to_get),
+            onLink = { guide = true },
+        )
         return
     }
     val cash = stringResource(R.string.income_source_cash)

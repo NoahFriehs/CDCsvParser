@@ -91,9 +91,9 @@ fun HistoryDialog(
 }
 
 /**
- * The import history as a screen: the same list (tap = re-import, checkboxes
- * = combined view, swipe or the bin = delete after a confirm) with the
- * import action as its main button.
+ * The imported files as a screen: the same list (tap = re-import, long press
+ * = select for the combined view or a delete, swipe = delete with undo) with
+ * the import action as its main button.
  */
 @Composable
 fun HistoryScreen(imports: ImportActions) {
@@ -104,7 +104,7 @@ fun HistoryScreen(imports: ImportActions) {
     if (guidesOpen) ExportGuideSheet(onDismiss = { guidesOpen = false })
     Scaffold(
         floatingActionButton = {
-            // While rows are checked the combined action is the main one.
+            // While rows are selected the selection bar holds the actions.
             if (checked == 0) {
                 ExtendedFloatingActionButton(
                     onClick = imports.pickFile,
@@ -158,7 +158,7 @@ fun HistoryScreen(imports: ImportActions) {
                 inUseNames = setup.inUseNames,
                 providers = rememberProviders(setup.files),
                 modifier = Modifier.weight(1f),
-                combinedOnlyWhenChecked = true,
+                undoDeletes = true,
                 onCheckedCount = { checked = it },
                 onSelectCombined = { files -> imports.importCombined(files.map { it.name }) },
                 onSelect = { file -> imports.importHistoryFile(file.name) },

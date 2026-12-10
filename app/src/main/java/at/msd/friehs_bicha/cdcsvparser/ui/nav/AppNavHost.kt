@@ -314,7 +314,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                         }
                         composable<SpendingRoute> {
                             SecureWhileShown()
-                            SpendingScreen()
+                            SpendingScreen(onImport = imports.pickFile)
                         }
                         composable<WrapUpRoute> {
                             SecureWhileShown()
@@ -329,10 +329,13 @@ fun AppNavHost(showLoginFirst: Boolean) {
                         }
                         composable<IncomeRoute> {
                             SecureWhileShown()
-                            IncomeScreen(onOpenRows = { label, ids ->
-                                TransactionsDrill.open(label, ids)
-                                selectTab(TopTab.ACTIVITY)
-                            })
+                            IncomeScreen(
+                                onOpenRows = { label, ids ->
+                                    TransactionsDrill.open(label, ids)
+                                    selectTab(TopTab.ACTIVITY)
+                                },
+                                onImport = imports.pickFile,
+                            )
                         }
                         composable<AssistantRoute> {
                             SecureWhileShown()

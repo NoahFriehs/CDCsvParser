@@ -42,18 +42,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
-import at.msd.friehs_bicha.cdcsvparser.ui.display.monthTitle
-import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.app.SpendingLines
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
+import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportSource
 import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
+import at.msd.friehs_bicha.cdcsvparser.ui.display.monthTitle
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
-import kotlinx.coroutines.launch
+import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.UUID
+import kotlinx.coroutines.launch
 
 /** Everything one month of the screen shows, read from the core in one go. */
 private data class SpendingState(
@@ -78,7 +79,7 @@ private sealed interface SpendingDialog {
  * entries - this screen builds lines and renders.
  */
 @Composable
-fun SpendingScreen() {
+fun SpendingScreen(onImport: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
     var months by remember { mutableStateOf(listOf(YearMonth.now())) }
     var monthIndex by remember { mutableIntStateOf(0) }
@@ -137,7 +138,17 @@ fun SpendingScreen() {
     ) {
         // Without any card file there is nothing to break down: say what to import.
         if (hasCardData == false) {
-            SectionEmpty(stringResource(R.string.spending_no_card_data))
+            var guide by remember { mutableStateOf(false) }
+            if (guide) ExportGuideSheet(start = ExportSource.Curve, onDismiss = { guide = false })
+            EmptyState(
+                icon = R.drawable.ic_spending_24,
+                title = stringResource(R.string.spending_empty_title),
+                text = stringResource(R.string.spending_no_card_data),
+                action = stringResource(R.string.empty_import_card),
+                onAction = onImport,
+                link = stringResource(R.string.empty_how_to_get),
+                onLink = { guide = true },
+            )
             return@Column
         }
         MonthSelector(

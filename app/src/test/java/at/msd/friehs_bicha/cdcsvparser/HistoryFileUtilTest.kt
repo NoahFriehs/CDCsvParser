@@ -2,11 +2,13 @@ package at.msd.friehs_bicha.cdcsvparser
 
 import at.msd.friehs_bicha.cdcsvparser.general.HistoryFileUtil
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.time.LocalDate
 
 class HistoryFileUtilTest {
 
@@ -151,5 +153,26 @@ class HistoryFileUtilTest {
         assertTrue(refreshed.setLastModified(now))
         val sorted = listOf(other, refreshed).sortedByDescending { it.lastModified() }
         assertEquals(refreshed.name, sorted.first().name)
+    }
+
+    @Test
+    fun dateRangeSpansTheFirstDayOfEachDataLine() {
+        val blockPit = sequenceOf(
+            "Date (UTC);Integration Name;Label",
+            "15.03.2026 10:00:00;Persist Wallet;Trade;EUR;50",
+            "20.03.2026 11:00:00;Persist Wallet;Deposit;;;ETH;0.1",
+        )
+        assertEquals(
+            LocalDate.of(2026, 3, 15) to LocalDate.of(2026, 3, 20),
+            HistoryFileUtil.dateRange(blockPit),
+        )
+        // ISO rows, any order; the header's own date does not count.
+        val cdc = sequenceOf("Timestamp (UTC) 2020-01-01", "2024-02-08 18:19:24,Buy,BTC", "2023-12-31 09:00:00,Sell,ETH")
+        assertEquals(
+            LocalDate.of(2023, 12, 31) to LocalDate.of(2024, 2, 8),
+            HistoryFileUtil.dateRange(cdc),
+        )
+        // Only US-style or no dates: no range rather than a guessed one.
+        assertNull(HistoryFileUtil.dateRange(sequenceOf("h", "03/15/2026,x", "no date")))
     }
 }

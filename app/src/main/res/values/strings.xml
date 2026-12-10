@@ -20,7 +20,6 @@
     <string name="position_today">Today</string>
     <string name="position_chart_legend">Line: value · dashed: invested · dots: trades</string>
     <string name="all_transactions_regarding">"All transactions regarding %s"</string>
-    <string name="history_delete_title">Delete file?</string>
     <string name="history_delete_message">The file is removed from this device and cannot be restored.</string>
     <string name="history_deleted">File deleted</string>
     <string name="history_purge_all_old">Delete all older than 30 days</string>
@@ -40,7 +39,6 @@
     <string name="history_updated_existing">Same file as an existing import - entry updated</string>
     <string name="history_file_missing">The file for this import no longer exists</string>
     <string name="history_partial_imported">Partially imported</string>
-    <string name="history_combined_open" formatted="false">Open combined · %1$d selected</string>
     <string name="combined_view_badge" formatted="false">Combined view · %1$d files</string>
     <string name="duplicates_skipped" formatted="false">Duplicate rows skipped: %1$d</string>
     <string name="series_spent">Spent</string>
@@ -237,7 +235,6 @@
         <item quantity="other">and %1$d more</item>
     </plurals>
     <string name="a11y_donut_total">, total %1$s</string>
-    <string name="a11y_delete_file">Delete %1$s</string>
     <string name="a11y_transaction_row">%1$s on %2$s: %3$s</string>
 
     <!-- Balance sheet (liabilities) -->
@@ -756,6 +753,19 @@
     <string name="more_alerts_hint">Price and goal notifications</string>
     <string name="activity_add">Add</string>
     <string name="history_in_use">In use</string>
+    <string name="history_not_in_use">Not in use</string>
+    <plurals name="history_selected">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <string name="history_combine">Combine</string>
+    <string name="history_select">Select</string>
+    <string name="history_selection_end">End the selection</string>
+    <string name="history_imported_at">Imported %1$s</string>
+    <plurals name="history_delete_selected">
+        <item quantity="one">Delete this file?</item>
+        <item quantity="other">Delete %1$d files?</item>
+    </plurals>
     <string name="history_import_file">Import file</string>
     <string name="history_title">Import history</string>
     <string name="history_empty">No imported files yet. Import a CSV export to start.</string>
@@ -808,7 +818,14 @@
     <string name="entry_undo">Undo</string>
     <string name="wrapup_filter_on">Hiding positions below %1$s %%</string>
     <string name="wrapup_filter_off">Showing all positions</string>
-    <string name="spending_no_card_data">No card payments yet. Import a Crypto.com card or Curve export to see your spending by category, budgets and recurring payments.</string>
+    <string name="spending_no_card_data">Import a Crypto.com card or Curve export to see your spending by category, budgets and recurring payments.</string>
+    <string name="spending_empty_title">No card payments yet</string>
+    <string name="empty_import_card">Import a card export</string>
+    <string name="empty_import_broker">Import a broker export</string>
+    <string name="empty_how_to_get">How to get the export</string>
+    <string name="income_empty_title">No income yet</string>
+    <string name="tax_empty_title">Nothing to tax yet</string>
+    <string name="tax_disclaimer_short">Informational only, not tax advice</string>
     <string name="guides_title">How to get your data</string>
     <string name="guides_overview_link">How do I get my data?</string>
     <string name="guides_picker_link">How to export %1$s</string>

@@ -388,6 +388,10 @@ internal fun CoreService.rebuildCppStateFrom(csvFile: File) {
             if (!save(savePath)) {
                 FileLog.w(TAG, "Saving the rebuilt C++ state failed.")
             }
+            // The model now comes from this file: record it (an install from
+            // before the record kept none, and the files list marks "In use"
+            // from it).
+            PreferenceHelper.setModelFiles(App.instance, listOf(csvFile.name))
             FileLog.d(TAG, "Fast start (C++): background rebuild finished; re-posting from the C++ core.")
             provideDataToActivity()
             followUpNativeFx()
