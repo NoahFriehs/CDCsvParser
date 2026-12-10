@@ -524,6 +524,8 @@ class ComposeUiTest {
         ensureOnOverview()
         tap(waitText(str(R.string.tab_more)))
         tap(waitText(str(R.string.tax_title)))
+        // The disclaimer is one line that expands on a tap.
+        tap(waitText(str(R.string.tax_disclaimer_short)))
         waitText(str(R.string.tax_disclaimer))
         // The year table or the no-sales hint, once the core answered.
         waitAny(str(R.string.tax_gains), str(R.string.tax_empty))
@@ -674,7 +676,7 @@ class ComposeUiTest {
         )
         val ranges = listOf(
             str(R.string.range_three_months),
-            str(R.string.range_six_months),
+            str(R.string.range_ytd),
             str(R.string.range_one_year),
             str(R.string.range_all),
         )
