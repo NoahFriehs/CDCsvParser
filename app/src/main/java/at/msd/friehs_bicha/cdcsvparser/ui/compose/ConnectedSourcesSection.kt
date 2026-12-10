@@ -81,9 +81,9 @@ fun ConnectedSourcesSection() {
                 onRemove = {
                     scope.launch {
                         coreOrBusy {
-                            val model = PreferenceHelper.getModelFiles(context)
+                            // The rebuild first: a busy core leaves the source whole to remove again.
+                            ImportDispatch.rebuildWithout(context, PreferenceHelper.getModelFiles(context), s.files)
                             SyncStore.remove(s.id)
-                            ImportDispatch.rebuildWithout(context, model, s.files)
                         }
                         revision++
                     }

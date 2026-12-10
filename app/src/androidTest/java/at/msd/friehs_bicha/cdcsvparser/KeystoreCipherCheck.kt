@@ -9,6 +9,7 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.security.KeyStore
@@ -56,10 +57,10 @@ class KeystoreCipherCheck {
 
     @Test
     fun theSecretsFileRoundTrips() {
-        SecretStore.set("cipher_check", "secret value")
+        assertTrue(SecretStore.set("cipher_check", "secret value"))
         SecretStore.dropCache()
         assertEquals("secret value", SecretStore.get("cipher_check"))
-        SecretStore.set("cipher_check", "")
+        assertTrue(SecretStore.set("cipher_check", ""))
         SecretStore.dropCache()
         assertEquals("", SecretStore.get("cipher_check"))
     }

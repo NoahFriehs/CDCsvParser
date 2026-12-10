@@ -48,7 +48,7 @@ import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.E1kvLines
 import at.msd.friehs_bicha.cdcsvparser.app.E1kvPdf
-import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
+import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.app.TaxLines
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
@@ -392,7 +392,7 @@ private fun DeemedDialog(
     onChanged: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var text by remember(fund) { mutableStateOf(fund.eur?.let { LiabilityLine.formatDecimal(it) }.orEmpty()) }
+    var text by remember(fund) { mutableStateOf(fund.eur?.let { TypedNumber.editText(it) }.orEmpty()) }
     var invalid by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
 

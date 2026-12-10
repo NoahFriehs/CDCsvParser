@@ -526,7 +526,9 @@ object PreferenceHelper {
         awaitLoaded()
         val plain = cachedString(key)
         if (plain != null) {
-            if (plain.isNotEmpty() && SecretStore.get(key).isEmpty()) SecretStore.set(key, plain)
+            // The plain copy goes only once the secrets file holds the value.
+            val moved = plain.isEmpty() || SecretStore.get(key).isNotEmpty() || SecretStore.set(key, plain)
+            if (!moved) return plain
             PreferenceStore.remove(key)
         }
         return SecretStore.get(key)
@@ -534,8 +536,7 @@ object PreferenceHelper {
 
     private fun setSecret(key: String, value: String) {
         awaitLoaded()
-        SecretStore.set(key, value)
-        if (cachedString(key) != null) PreferenceStore.remove(key)
+        if (SecretStore.set(key, value) && cachedString(key) != null) PreferenceStore.remove(key)
     }
 
     /**

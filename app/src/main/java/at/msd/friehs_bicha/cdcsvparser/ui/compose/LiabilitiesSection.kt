@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
+import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
@@ -214,17 +215,17 @@ private fun LiabilityDialog(
     val initial = state.initial
     var label by remember(initial) { mutableStateOf(initial?.label ?: "") }
     var principal by remember(initial) {
-        mutableStateOf(initial?.principalEur?.let { LiabilityLine.formatDecimal(it) } ?: "")
+        mutableStateOf(initial?.principalEur?.let { TypedNumber.editText(it) } ?: "")
     }
     var rate by remember(initial) {
-        mutableStateOf(initial?.annualRatePct?.let { LiabilityLine.formatDecimal(it) } ?: "")
+        mutableStateOf(initial?.annualRatePct?.let { TypedNumber.editText(it) } ?: "")
     }
     var start by remember(initial) { mutableStateOf(initial?.start?.toString() ?: "") }
     var end by remember(initial) { mutableStateOf(initial?.end?.toString() ?: "") }
     var payment by remember(initial) {
         mutableStateOf(
             if (initial?.monthlyPaymentEur != null) {
-                LiabilityLine.formatDecimal(initial.monthlyPaymentEur)
+                TypedNumber.editText(initial.monthlyPaymentEur)
             } else {
                 ""
             },

@@ -32,7 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
-import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
+import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.app.ManualTxLine
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
@@ -208,15 +208,15 @@ private fun ManualDialog(
     }
     var symbol by remember(initial) { mutableStateOf(initial?.symbol ?: "") }
     var amount by remember(initial) {
-        mutableStateOf(initial?.takeIf { !it.type.isSpend }?.amount?.let { LiabilityLine.formatDecimal(it) } ?: "")
+        mutableStateOf(initial?.takeIf { !it.type.isSpend }?.amount?.let { TypedNumber.editText(it) } ?: "")
     }
-    var eur by remember(initial) { mutableStateOf(initial?.eur?.let { LiabilityLine.formatDecimal(it) } ?: "") }
+    var eur by remember(initial) { mutableStateOf(initial?.eur?.let { TypedNumber.editText(it) } ?: "") }
     var note by remember(initial) { mutableStateOf(initial?.note ?: "") }
     // A stock / ETF trade is a BUY or SELL of an ISIN, entered per share.
     var stock by remember(initial) { mutableStateOf(initial?.isStock == true) }
     var sell by remember(initial) { mutableStateOf(initial?.type == ManualTxLine.Type.SELL) }
     var price by remember(initial) {
-        mutableStateOf(initial?.takeIf { it.isStock }?.pricePerShare?.let { LiabilityLine.formatDecimal(it) } ?: "")
+        mutableStateOf(initial?.takeIf { it.isStock }?.pricePerShare?.let { TypedNumber.editText(it) } ?: "")
     }
     var invalid by remember { mutableStateOf(false) }
 

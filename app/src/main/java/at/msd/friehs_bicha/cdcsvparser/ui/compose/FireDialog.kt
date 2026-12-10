@@ -27,13 +27,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.FireSettings
-import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 @Composable
 internal fun FireDialog(initial: FireSettings, onDismiss: () -> Unit, onSave: suspend (FireSettings?) -> Boolean) {
-    fun text(v: Double?) = v?.let { LiabilityLine.formatDecimal(it) } ?: ""
+    fun text(v: Double?) = v?.let { TypedNumber.editText(it) } ?: ""
     var expenses by remember { mutableStateOf(text(initial.expensesMonthly)) }
     var savings by remember { mutableStateOf(text(initial.savingsMonthly)) }
     var swr by remember { mutableStateOf(text(initial.swrPct)) }

@@ -32,7 +32,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.AlertDirection
-import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
+import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.app.PriceAlertLine
 import java.util.UUID
 
@@ -78,7 +78,7 @@ internal fun PriceAlertDialog(
         mutableStateOf(initial?.direction ?: AlertDirection.Above)
     }
     var threshold by remember(initial) {
-        mutableStateOf(initial?.thresholdEur?.let { LiabilityLine.formatDecimal(it) } ?: "")
+        mutableStateOf(initial?.thresholdEur?.let { TypedNumber.editText(it) } ?: "")
     }
     var symbolExpanded by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }

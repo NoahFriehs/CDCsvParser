@@ -43,7 +43,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.ui.display.monthTitle
-import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
+import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.app.SpendingLines
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
@@ -425,7 +425,7 @@ private fun BudgetDialog(
     onRemove: (() -> Unit)?,
 ) {
     var category by remember { mutableStateOf(initialCategory) }
-    var limit by remember { mutableStateOf(current?.limitEur?.let { LiabilityLine.formatDecimal(it) } ?: "") }
+    var limit by remember { mutableStateOf(current?.limitEur?.let { TypedNumber.editText(it) } ?: "") }
     var invalid by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,

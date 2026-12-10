@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.util
 
+import java.math.BigDecimal
 import java.util.Locale
 
 /**
@@ -24,6 +25,17 @@ object TypedNumber {
             else -> t.replace(',', '.')
         }
         return normalized.toDoubleOrNull()
+    }
+
+    /**
+     * [value] as an edit field's text that [parse] reads back to the same
+     * number: plain digits (10 significant), a comma decimal in a German
+     * locale ("2,125", where "2.125" would read as 2125). "" = not finite.
+     */
+    fun editText(value: Double, dotGroups: Boolean = isGermanLocale()): String {
+        if (!value.isFinite()) return ""
+        val plain = BigDecimal(String.format(Locale.US, "%.10g", value)).stripTrailingZeros().toPlainString()
+        return if (dotGroups) plain.replace('.', ',') else plain
     }
 
     private fun isGermanLocale(): Boolean = Locale.getDefault().language == "de"

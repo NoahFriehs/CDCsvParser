@@ -34,7 +34,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.AssetCategory
-import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
+import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.app.NonFinancialAssetLine
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
@@ -218,7 +218,7 @@ private fun AssetDialog(
     var category by remember(initial) { mutableStateOf(initial?.category ?: AssetCategory.Other) }
     var categoryExpanded by remember { mutableStateOf(false) }
     var value by remember(initial) {
-        mutableStateOf(initial?.valueEur?.let { LiabilityLine.formatDecimal(it) } ?: "")
+        mutableStateOf(initial?.valueEur?.let { TypedNumber.editText(it) } ?: "")
     }
     var note by remember(initial) { mutableStateOf(initial?.note ?: "") }
     var error by remember { mutableStateOf<AssetInvalidField?>(null) }

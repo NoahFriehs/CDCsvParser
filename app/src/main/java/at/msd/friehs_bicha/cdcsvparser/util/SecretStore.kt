@@ -31,14 +31,17 @@ object SecretStore {
 
     fun get(key: String): String = synchronized(lock) { load()[key].orEmpty() }
 
-    /** Stores [value] under [key]; "" removes it. */
-    fun set(key: String, value: String) = synchronized(lock) {
-        val secrets = load()
+    /** Stores [value] under [key]; "" removes it. false = not written (the stored state is unchanged). */
+    fun set(key: String, value: String): Boolean = synchronized(lock) {
+        val secrets = load().toMutableMap()
         if (value.isEmpty()) secrets.remove(key) else secrets[key] = value
         try {
             file().writeBytes(CoreCipher.encrypt(deviceKey(), Json.encodeToString(serializer, secrets).toByteArray()))
+            cache = secrets
+            true
         } catch (e: Exception) {
             FileLog.e(TAG, "Writing the secrets failed: ${e.javaClass.simpleName}")
+            false
         }
     }
 

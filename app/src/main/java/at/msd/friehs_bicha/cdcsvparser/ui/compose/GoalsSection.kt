@@ -34,7 +34,7 @@ import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.ui.display.goalMetricLabelRes
 import at.msd.friehs_bicha.cdcsvparser.app.GoalLine
 import at.msd.friehs_bicha.cdcsvparser.app.GoalMetric
-import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
+import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
@@ -203,7 +203,7 @@ private fun GoalDialog(
     val initial = state.initial
     var label by remember(initial) { mutableStateOf(initial?.label ?: "") }
     var target by remember(initial) {
-        mutableStateOf(initial?.targetEur?.let { LiabilityLine.formatDecimal(it) } ?: "")
+        mutableStateOf(initial?.targetEur?.let { TypedNumber.editText(it) } ?: "")
     }
     var date by remember(initial) { mutableStateOf(initial?.targetDate?.toString() ?: "") }
     var metric by remember(initial) {

@@ -165,9 +165,11 @@ class SettingsViewModel : ViewModel() {
         deleted > 0
     }
 
-    suspend fun deleteAllData() {
-        withContext(Dispatchers.IO) { CoreService.deleteAllData() }
+    /** false = the core was busy (its step runs first: nothing was deleted). */
+    suspend fun deleteAllData(): Boolean {
+        coreOrBusy { CoreService.deleteAllData() } ?: return false
         readPreferences()
+        return true
     }
 
     /**
@@ -364,8 +366,7 @@ fun SettingsDestination(
         },
         onDeleteAllData = {
             scope.launch {
-                viewModel.deleteAllData()
-                snack(R.string.all_data_deleted)
+                if (viewModel.deleteAllData()) snack(R.string.all_data_deleted)
             }
         },
         logVisible = viewModel.logVisible,

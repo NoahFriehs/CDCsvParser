@@ -37,9 +37,13 @@ object SyncRunner {
                 val type = typeOf(source.kind)
                 PreferenceHelper.setFileType(App.instance, file, type)
                 val mode = CoreModeMapper.toCoreMode(type) ?: continue
-                // A busy core (a long import) must not fail the whole sync; the file stays stored.
-                orBusy { CoreService.importFileBlocking(file, mode) }
-                    ?: FileLog.w(TAG, "Sync: core busy, $file not imported this time")
+                // A busy core (a long import) must not fail the whole sync. The file is
+                // stored and the cursor moved on, so the import is queued behind the
+                // long one: no later sync would bring it back.
+                orBusy { CoreService.importFileBlocking(file, mode) } ?: run {
+                    FileLog.w(TAG, "Sync: core busy, $file import queued")
+                    CoreService.importFile(file, mode)
+                }
             }
             total += result.added
         }
