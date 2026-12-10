@@ -10,7 +10,7 @@ import java.io.File
  * shell through screens that are always there. A path through a screen that
  * exists only for one piece of the user's data (a transaction, a wallet)
  * does not count - with no such data the screen would be unreachable
- * (Manual transactions once hid behind an existing manual row's detail).
+ * (e.g. a list screen whose only link sits in the detail of one of its rows).
  *
  * Reads the navigation sources: the routes from `Routes.kt`, the edges from
  * the `navigate(...)` calls in `AppNavHost.kt`, each attributed to the
