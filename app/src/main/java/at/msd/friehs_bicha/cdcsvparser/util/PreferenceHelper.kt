@@ -208,15 +208,32 @@ object PreferenceHelper {
     fun committedBoolean(key: String): Boolean? = PreferenceStore.committedBoolean(key)
 
     /**
-     * returns if the fast start is enabled
+     * returns if the fast start is enabled: the stored choice, else on for
+     * a fresh install (written at once, so it no longer depends on the
+     * first-start flag) and off for an install from before the default
+     * changed ([fastStartDefault]).
      *
      * @param context the context
      * @return if the fast start is enabled
      */
     fun getFastStartEnabled(context: Context): Boolean {
         awaitLoaded()
-        return cachedBoolean(FAST_START_ENABLED) ?: false
+        val stored = cachedBoolean(FAST_START_ENABLED)
+        val enabled = fastStartDefault(stored, cachedBoolean(IS_FIRST_START))
+        if (stored == null && enabled) {
+            put(FAST_START_ENABLED, true)
+            persist(FAST_START_ENABLED, true)
+        }
+        return enabled
     }
+
+    /**
+     * The fast-start choice: [stored] when there is one; without one, on
+     * while the install is fresh ([firstStart] not cleared yet) - an older
+     * install past its first start keeps the old default, off.
+     */
+    internal fun fastStartDefault(stored: Boolean?, firstStart: Boolean?): Boolean =
+        stored ?: (firstStart != false)
 
     /**
      * sets the Main summary delta basis (true = 30 days ago, false = 24 hours)

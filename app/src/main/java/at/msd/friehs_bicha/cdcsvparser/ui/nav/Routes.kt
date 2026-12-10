@@ -55,6 +55,10 @@ object FireRoute
 @Serializable
 object SettingsRoute
 
+/** One settings category ([SettingsPage] name). */
+@Serializable
+data class SettingsPageRoute(val page: String)
+
 @Serializable
 object AboutRoute
 

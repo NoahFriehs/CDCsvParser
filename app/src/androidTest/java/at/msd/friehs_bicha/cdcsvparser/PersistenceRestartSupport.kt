@@ -171,7 +171,7 @@ internal abstract class PersistenceRestartSupport(private val wipesAtStart: Bool
         )
     }
 
-    /** Settings via the More tab from the current screen; waits for the first row. */
+    /** Settings > Data & backup via the More tab from the current screen; waits for the fast-start row. */
     protected fun openSettings() {
         tap(waitText(str(R.string.tab_more)))
         // The More list runs past the fold on a phone: swipe up until Settings shows.
@@ -184,6 +184,7 @@ internal abstract class PersistenceRestartSupport(private val wipesAtStart: Bool
             row = device.wait(Until.findObject(By.text(str(R.string.settings))), 2_000)
         }
         tap(row ?: waitText(str(R.string.settings)))
+        tap(waitText(str(R.string.settings_page_data)))
         waitText(str(R.string.keep_data_local))
     }
 

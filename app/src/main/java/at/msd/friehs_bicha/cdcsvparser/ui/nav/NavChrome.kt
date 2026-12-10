@@ -28,7 +28,9 @@ object NavChrome {
         HistoryRoute::class to R.string.history_title,
         MoreRoute::class to R.string.tab_more,
         SettingsRoute::class to R.string.settings,
-        AlertsRoute::class to R.string.title_alerts,
+        // The category's own name replaces it in the app bar.
+        SettingsPageRoute::class to R.string.settings,
+        AlertsRoute::class to R.string.settings_page_notifications,
         ManualRoute::class to R.string.manual_title,
         SpendingRoute::class to R.string.spending_title,
         WrapUpRoute::class to R.string.wrapup_title,

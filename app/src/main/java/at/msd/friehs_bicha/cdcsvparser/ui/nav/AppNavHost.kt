@@ -54,6 +54,7 @@ import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.core.CoreBusy
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.HoldingsSection
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.LocalSnackbarHost
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.SettingsPage
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ManualScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.Motion
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SpendingScreen
@@ -167,8 +168,11 @@ fun AppNavHost(showLoginFirst: Boolean) {
                     TopAppBar(
                         windowInsets = WindowInsets(0),
                         title = {
-                            // A position names itself (the coin or the fund).
+                            // A position names itself (the coin or the fund), a settings page its category.
+                            val settingsPage = backStackEntry?.takeIf { routeClass == SettingsPageRoute::class }
+                                ?.let { entry -> settingsPageOf(entry.toRoute<SettingsPageRoute>().page) }
                             val override = positionTitle.takeIf { routeClass == AssetsFilterRoute::class }
+                                ?: settingsPage?.let { stringResource(it.title) }
                             Text(override ?: stringResource(NavChrome.titleFor(routeClass)), maxLines = 1)
                         },
                         navigationIcon = {
@@ -277,7 +281,6 @@ fun AppNavHost(showLoginFirst: Boolean) {
                                     ImportDispatch.loadFromCloud()
                                     showOverview()
                                 },
-                                onAlerts = { navController.navigate(AlertsRoute) },
                                 onSpending = { navController.navigate(SpendingRoute) },
                                 onWrapUp = { navController.navigate(WrapUpRoute) },
                                 onTax = { navController.navigate(TaxRoute) },
@@ -290,9 +293,18 @@ fun AppNavHost(showLoginFirst: Boolean) {
                         composable<SettingsRoute> {
                             SettingsDestination(
                                 snackbarHostState = snackbarHostState,
-                                onAbout = { navController.navigate(AboutRoute) },
                                 onLogin = { navController.navigate(LoginRoute) },
                                 onSignedOut = ::backToOverview,
+                                onOpenPage = { navController.navigate(SettingsPageRoute(it.name)) },
+                                onOpenNotifications = { navController.navigate(AlertsRoute) },
+                            )
+                        }
+                        composable<SettingsPageRoute> { entry ->
+                            SettingsDestination(
+                                snackbarHostState = snackbarHostState,
+                                onLogin = { navController.navigate(LoginRoute) },
+                                onSignedOut = ::backToOverview,
+                                page = settingsPageOf(entry.toRoute<SettingsPageRoute>().page),
                             )
                         }
                         composable<AlertsRoute> { AlertsDestination() }
@@ -324,7 +336,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                         }
                         composable<AssistantRoute> {
                             SecureWhileShown()
-                            AssistantScreen()
+                            AssistantScreen(onOpenAiSettings = { navController.navigate(SettingsPageRoute(SettingsPage.AI.name)) })
                         }
                         composable<AboutRoute> { AboutDestination() }
                     }
@@ -381,3 +393,6 @@ private fun ProgressDialog() {
         }
     }
 }
+
+/** The settings category of a route argument; null = unknown (the list). */
+internal fun settingsPageOf(name: String): SettingsPage? = SettingsPage.entries.firstOrNull { it.name == name }

@@ -1,7 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -9,52 +9,67 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.setPrivacy
+import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceStore
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.SecureScreens
 
+/** The settings categories, list order (Notifications is the alerts screen; "Delete all data" closes the list). */
+enum class SettingsPage(@StringRes val title: Int, @DrawableRes val icon: Int) {
+    ACCOUNT(R.string.settings_account, R.drawable.ic_account_24),
+    DISPLAY(R.string.settings_display_privacy, R.drawable.ic_visibility_24),
+    DATA(R.string.settings_page_data, R.drawable.ic_folder_open_24),
+    SOURCES(R.string.sync_title, R.drawable.ic_sync_24),
+    AI(R.string.llm_title, R.drawable.ic_auto_awesome_24),
+    ADVANCED(R.string.settings_page_advanced, R.drawable.ic_tune_24),
+}
+
 /**
- * Settings screen (Compose) in two tabs: General, Data & account. All
+ * Settings (Compose): the category list, or one category's page - each
+ * its own route. Short titles, the explanation as supporting text. All
  * persistence (PreferenceHelper) + the Firebase confirm dialogs stay in the
  * destination.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
+    /** The page on screen; null = the category list. */
+    page: SettingsPage?,
+    onOpenPage: (SettingsPage) -> Unit,
+    onOpenNotifications: () -> Unit,
     /** Keep the data on the device and open on it at the next start (one switch). */
     keepLocal: Boolean,
     onKeepLocalChange: (Boolean) -> Unit,
@@ -87,7 +102,6 @@ fun SettingsScreen(
     onCopyLog: () -> Unit,
     onClearLog: () -> Unit,
     onExportData: () -> Unit,
-    onAbout: () -> Unit,
     onLogin: () -> Unit,
     onLogout: () -> Unit,
     onDeleteAccount: () -> Unit,
@@ -98,65 +112,125 @@ fun SettingsScreen(
     if (showProfiles) ImportProfilesSheet(onDismiss = { showProfiles = false })
     var showDeleteAllDataDialog by remember { mutableStateOf(false) }
 
-    // Opens on General every time (the persistence UI tests toggle its
-    // switches right after opening); kept across rotation.
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-    val tabLabels = listOf(
-        stringResource(R.string.settings_tab_general),
-        stringResource(R.string.settings_tab_data),
-    )
-
     Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding),
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
-            PrimaryTabRow(selectedTabIndex = selectedTab) {
-                tabLabels.forEachIndexed { index, label ->
-                    Tab(
-                        selected = selectedTab == index,
-                        onClick = { selectedTab = index },
-                        text = { Text(label, textAlign = TextAlign.Center) },
-                        selectedContentColor = MaterialTheme.colorScheme.primary,
-                        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.a11yTarget(),
+            when (page) {
+                null -> {
+                    val display by DisplayCurrency.state.collectAsState()
+                    val summaries = mapOf(
+                        SettingsPage.ACCOUNT to stringResource(
+                            if (isSignedIn) R.string.settings_summary_signed_in else R.string.settings_summary_signed_out,
+                        ),
+                        SettingsPage.DISPLAY to stringResource(
+                            if (Privacy.hidden) R.string.settings_summary_privacy_on else R.string.settings_summary_privacy_off,
+                        ) + " · " + display.code,
+                        SettingsPage.DATA to stringResource(
+                            if (keepLocal) R.string.settings_summary_keep_on else R.string.settings_summary_keep_off,
+                        ),
+                        SettingsPage.SOURCES to stringResource(R.string.settings_summary_sources),
+                        SettingsPage.AI to stringResource(R.string.settings_summary_ai),
+                        SettingsPage.ADVANCED to stringResource(R.string.settings_summary_advanced),
+                    )
+                    SettingsPage.entries.forEach { entry ->
+                        CategoryRow(entry.icon, stringResource(entry.title), summaries.getValue(entry)) { onOpenPage(entry) }
+                        if (entry == SettingsPage.SOURCES) {
+                            CategoryRow(
+                                R.drawable.ic_notifications_24,
+                                stringResource(R.string.settings_page_notifications),
+                                stringResource(R.string.more_alerts_hint),
+                                onOpenNotifications,
+                            )
+                        }
+                    }
+                    // Irreversible, behind a confirm dialog.
+                    SettingsAction(
+                        title = stringResource(R.string.delete_all_data),
+                        supporting = stringResource(R.string.delete_all_data_help),
+                        onClick = { showDeleteAllDataDialog = true },
+                        danger = true,
                     )
                 }
-            }
-            // Each tab scrolls on its own and opens at its top.
-            val scroll = remember(selectedTab) { ScrollState(0) }
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(scroll)
-                    .padding(16.dp),
-            ) {
-                when (selectedTab) {
-                    0 -> {
-                    SectionTitle(R.string.settings_startup, top = 0)
-                    SwitchRow(
-                        label = stringResource(R.string.keep_data_local),
-                        checked = keepLocal,
-                        enabled = true,
-                        onCheckedChange = onKeepLocalChange,
-                    )
-                    SectionTitle(R.string.settings_display_privacy)
-                    SwitchRow(
-                        label = stringResource(R.string.summary_delta_basis_30d_title),
-                        checked = deltaBasis30d,
-                        enabled = true,
-                        onCheckedChange = onDeltaBasis30dChange,
-                    )
+
+                SettingsPage.ACCOUNT -> {
+                    if (isSignedIn) {
+                        Text(
+                            text = stringResource(R.string.settings_signed_in),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = onLogout,
+                            modifier = Modifier.fillMaxWidth().a11yTarget(),
+                        ) { Text(stringResource(R.string.logout)) }
+
+                        // The cloud backup encryption (signed in only): the key
+                        // model; the password field exists only while the
+                        // password model is selected.
+                        SectionTitle(R.string.cloud_backup_section)
+                        Text(
+                            text = stringResource(R.string.cloud_backup_help),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                            cloudKeyModelOptions.forEachIndexed { index, label ->
+                                SegmentedButton(
+                                    selected = index == cloudKeyModelSelected,
+                                    onClick = { onCloudKeyModelSelected(index) },
+                                    shape = SegmentedButtonDefaults.itemShape(index, cloudKeyModelOptions.size),
+                                    modifier = Modifier.a11yTarget(),
+                                ) { Text(label) }
+                            }
+                        }
+                        if (cloudKeyModelSelected == 1) {
+                            Spacer(Modifier.height(8.dp))
+                            ApiKeyField(
+                                label = stringResource(R.string.cloud_password_label),
+                                value = cloudPassword,
+                                onValueChange = onCloudPasswordChange,
+                                onClear = { onCloudPasswordChange("") },
+                            )
+                            if (cloudPasswordApplyEnabled) {
+                                TextButton(onClick = onCloudPasswordApply) {
+                                    Text(stringResource(R.string.cloud_password_apply))
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(16.dp))
+                        SettingsAction(
+                            title = stringResource(R.string.delete_account),
+                            supporting = null,
+                            onClick = onDeleteAccount,
+                            danger = true,
+                        )
+                    } else {
+                        SettingsAction(
+                            title = stringResource(R.string.settings_sign_in),
+                            supporting = stringResource(R.string.settings_sign_in_hint),
+                            onClick = onLogin,
+                        )
+                    }
+                }
+
+                SettingsPage.DISPLAY -> {
                     val appContext = LocalContext.current.applicationContext
                     SwitchRow(
                         label = stringResource(R.string.privacy_mode_title),
+                        supporting = stringResource(R.string.privacy_mode_hint),
                         checked = Privacy.hidden,
                         enabled = true,
                         onCheckedChange = { setPrivacy(appContext, it) },
                     )
                     SwitchRow(
                         label = stringResource(R.string.secure_screens_title),
+                        supporting = stringResource(R.string.secure_screens_hint),
                         checked = SecureScreens.enabled,
                         enabled = true,
                         onCheckedChange = { on ->
@@ -164,15 +238,48 @@ fun SettingsScreen(
                             PreferenceStore.saveInBackground { PreferenceHelper.setSecureScreens(appContext, on) }
                         },
                     )
-
-                    Spacer(Modifier.height(24.dp))
+                    SwitchRow(
+                        label = stringResource(R.string.summary_delta_basis_30d_title),
+                        supporting = stringResource(R.string.summary_delta_basis_30d_hint),
+                        checked = deltaBasis30d,
+                        enabled = true,
+                        onCheckedChange = onDeltaBasis30dChange,
+                    )
+                    Spacer(Modifier.height(16.dp))
                     DisplayCurrencySection()
+                }
 
-                    Spacer(Modifier.height(24.dp))
-                    LlmSettingsSection()
+                SettingsPage.DATA -> {
+                    SwitchRow(
+                        label = stringResource(R.string.keep_data_local),
+                        supporting = stringResource(R.string.keep_data_local_hint),
+                        checked = keepLocal,
+                        enabled = true,
+                        onCheckedChange = onKeepLocalChange,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    SettingsAction(
+                        title = stringResource(R.string.export_data),
+                        supporting = stringResource(R.string.export_data_hint),
+                        onClick = onExportData,
+                    )
+                    SettingsAction(
+                        title = stringResource(R.string.profiles_title),
+                        supporting = stringResource(R.string.profiles_hint),
+                        onClick = { showProfiles = true },
+                    )
+                    SettingsAction(
+                        title = stringResource(R.string.delete_price_caches),
+                        supporting = stringResource(R.string.delete_price_caches_hint),
+                        onClick = { showDeleteCachesDialog = true },
+                    )
+                }
 
-                    Spacer(Modifier.height(24.dp))
+                SettingsPage.SOURCES -> ConnectedSourcesSection()
 
+                SettingsPage.AI -> LlmSettingsSection()
+
+                SettingsPage.ADVANCED -> {
                     // Runtime price API keys.
                     Text(
                         text = stringResource(R.string.api_keys_section),
@@ -198,12 +305,9 @@ fun SettingsScreen(
                         onValueChange = onCryptoCompareKeyChange,
                         onClear = { onCryptoCompareKeyChange("") },
                     )
-
                     Spacer(Modifier.height(24.dp))
-
-                    // The two app logs (Kotlin app log + C++ core log).
-                    // Read/filter/copy from the app itself - no adb needed; the
-                    // crash entries show up here as ERROR lines.
+                    // The two app logs (Kotlin app log + C++ core log), read
+                    // from the app itself - no adb needed.
                     LogSection(
                         visible = logVisible,
                         onVisibleChange = onLogVisibleChange,
@@ -217,116 +321,6 @@ fun SettingsScreen(
                         onCopy = onCopyLog,
                         onClear = onClearLog,
                     )
-
-                    Spacer(Modifier.height(24.dp))
-
-                    FilledTonalButton(
-                        onClick = onAbout,
-                        modifier = Modifier.fillMaxWidth().a11yTarget(),
-                    ) {
-                        Text(stringResource(R.string.about_us))
-                    }
-                    }
-
-                    else -> {
-                    // Account first: the backup below needs it.
-                    SectionTitle(R.string.settings_account)
-                    if (isSignedIn) {
-                        Text(
-                            text = stringResource(R.string.settings_signed_in),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedButton(
-                            onClick = onLogout,
-                            modifier = Modifier.fillMaxWidth().a11yTarget(),
-                        ) { Text(stringResource(R.string.logout)) }
-                    } else {
-                        Text(
-                            text = stringResource(R.string.settings_sign_in_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Button(
-                            onClick = onLogin,
-                            modifier = Modifier.fillMaxWidth().a11yTarget(),
-                        ) { Text(stringResource(R.string.login)) }
-                    }
-
-                    // The cloud backup encryption: the key model + the switch.
-                    // The password field exists only while the password model is selected.
-                    SectionTitle(R.string.cloud_backup_section)
-                    Text(
-                        text = stringResource(R.string.cloud_backup_help),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        cloudKeyModelOptions.forEachIndexed { index, label ->
-                            SegmentedButton(
-                                selected = index == cloudKeyModelSelected,
-                                onClick = { onCloudKeyModelSelected(index) },
-                                shape = SegmentedButtonDefaults.itemShape(index, cloudKeyModelOptions.size),
-                                modifier = Modifier.a11yTarget(),
-                            ) { Text(label) }
-                        }
-                    }
-                    if (cloudKeyModelSelected == 1) {
-                        Spacer(Modifier.height(8.dp))
-                        ApiKeyField(
-                            label = stringResource(R.string.cloud_password_label),
-                            value = cloudPassword,
-                            onValueChange = onCloudPasswordChange,
-                            onClear = { onCloudPasswordChange("") },
-                        )
-                        if (cloudPasswordApplyEnabled) {
-                            TextButton(onClick = onCloudPasswordApply) {
-                                Text(stringResource(R.string.cloud_password_apply))
-                            }
-                        }
-                    }
-
-                    // The data lifecycle: the CSV export (the copy the user
-                    // keeps for a re-import) and the price-cache delete.
-                    SectionTitle(R.string.delete_all_data_section)
-                    SettingsAction(
-                        title = stringResource(R.string.export_data),
-                        supporting = stringResource(R.string.export_data_hint),
-                        onClick = onExportData,
-                    )
-                    SettingsAction(
-                        title = stringResource(R.string.profiles_title),
-                        supporting = stringResource(R.string.profiles_hint),
-                        onClick = { showProfiles = true },
-                    )
-                    SettingsAction(
-                        title = stringResource(R.string.delete_price_caches),
-                        supporting = stringResource(R.string.delete_price_caches_hint),
-                        onClick = { showDeleteCachesDialog = true },
-                    )
-
-                    SectionTitle(R.string.sync_title)
-                    ConnectedSourcesSection()
-
-                    // Irreversible actions last, each behind a confirm dialog.
-                    SectionTitle(R.string.settings_danger_zone, MaterialTheme.colorScheme.error)
-                    SettingsAction(
-                        title = stringResource(R.string.delete_all_data),
-                        supporting = stringResource(R.string.delete_all_data_help),
-                        onClick = { showDeleteAllDataDialog = true },
-                        danger = true,
-                    )
-                    if (isSignedIn) {
-                        SettingsAction(
-                            title = stringResource(R.string.delete_account),
-                            supporting = null,
-                            onClick = onDeleteAccount,
-                            danger = true,
-                        )
-                    }
-                    }
                 }
             }
         }
@@ -394,6 +388,19 @@ private fun SectionTitle(
         style = MaterialTheme.typography.titleSmall,
         color = color,
         modifier = Modifier.padding(top = top.dp, bottom = 8.dp),
+    )
+}
+
+/** One category of the settings list: icon, title, the current state in one line, a chevron. */
+@Composable
+private fun CategoryRow(@DrawableRes icon: Int, title: String, summary: String, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(title) },
+        supportingContent = { Text(summary, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        leadingContent = { Icon(painterResource(icon), contentDescription = null) },
+        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.clickable(onClick = onClick).a11yTarget(),
     )
 }
 

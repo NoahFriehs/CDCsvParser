@@ -118,7 +118,6 @@ fun AlertsDestination() {
 fun MoreDestination(
     onHistory: () -> Unit,
     onLoadFromDb: () -> Unit,
-    onAlerts: () -> Unit,
     onSpending: () -> Unit,
     onWrapUp: () -> Unit,
     onTax: () -> Unit,
@@ -136,7 +135,6 @@ fun MoreDestination(
         isSignedIn = isSignedIn,
         onHistoryClick = onHistory,
         onLoadFromDbClick = onLoadFromDb,
-        onAlertsClick = onAlerts,
         onSpendingClick = onSpending,
         onWrapUpClick = onWrapUp,
         onTaxClick = onTax,

@@ -10,7 +10,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.HorizontalDivider
@@ -38,7 +37,6 @@ fun MoreScreen(
     isSignedIn: Boolean,
     onHistoryClick: () -> Unit,
     onLoadFromDbClick: () -> Unit,
-    onAlertsClick: () -> Unit,
     onSpendingClick: () -> Unit,
     onWrapUpClick: () -> Unit,
     onTaxClick: () -> Unit,
@@ -101,12 +99,6 @@ fun MoreScreen(
                 onLoadFromDbClick,
             )
         }
-        MoreEntry(
-            rememberVectorPainter(Icons.Filled.Notifications),
-            stringResource(R.string.title_alerts),
-            stringResource(R.string.more_alerts_hint),
-            onAlertsClick,
-        )
         HorizontalDivider()
         GroupHeader(R.string.more_group_app)
         MoreEntry(painterResource(R.drawable.ic_settings_24), stringResource(R.string.settings), null, onSettingsClick)

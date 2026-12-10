@@ -434,6 +434,10 @@ class ComposeUiTest {
         ensureOnOverview()
         tap(waitText(str(R.string.tab_more)))
         tap(waitForScrolling(By.text(str(R.string.settings)), "Settings row not on More"))
+        // The category list; each category opens its own page.
+        listOf(R.string.settings_account, R.string.settings_page_data, R.string.settings_page_notifications)
+            .forEach { waitText(str(it)) }
+        tap(waitText(str(R.string.settings_page_data)))
         waitText(str(R.string.keep_data_local))
     }
 
@@ -530,7 +534,7 @@ class ComposeUiTest {
         ensureOnOverview()
         tap(waitText(str(R.string.tab_more)))
         tap(waitForScrolling(By.text(str(R.string.settings)), "Settings row not on More"))
-        waitForScrolling(By.text(str(R.string.llm_title)), "expected the summary section")
+        tap(waitForScrolling(By.text(str(R.string.llm_title)), "expected the AI category"))
         listOf(R.string.llm_off, R.string.llm_local, R.string.llm_anthropic).forEach {
             waitForScrolling(By.text(str(it)), "expected the summary option '${str(it)}'")
         }
@@ -541,15 +545,17 @@ class ComposeUiTest {
         ensureOnOverview()
         tap(waitText(str(R.string.tab_more)))
         tap(waitForScrolling(By.text(str(R.string.settings)), "Settings row not on More"))
+        tap(waitText(str(R.string.settings_display_privacy)))
         waitText(str(R.string.display_currency_title))
         listOf("EUR", "USD", "CHF", "GBP").forEach { waitText(it) }
     }
 
     @Test
-    fun moreTabReachesTheAlerts() {
+    fun settingsReachTheAlerts() {
         ensureOnOverview()
         tap(waitText(str(R.string.tab_more)))
-        tap(waitText(str(R.string.title_alerts)))
+        tap(waitForScrolling(By.text(str(R.string.settings)), "Settings row not on More"))
+        tap(waitText(str(R.string.settings_page_notifications)))
         waitText(str(R.string.alerts_section))
     }
 

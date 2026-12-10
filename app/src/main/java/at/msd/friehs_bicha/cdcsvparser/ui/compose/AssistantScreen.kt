@@ -58,7 +58,7 @@ import java.util.Locale
  * tools). The chat lives as long as the screen.
  */
 @Composable
-fun AssistantScreen(vm: AssistantViewModel = viewModel()) {
+fun AssistantScreen(vm: AssistantViewModel = viewModel(), onOpenAiSettings: () -> Unit = {}) {
     val context = LocalContext.current
     var endpoint by remember { mutableStateOf<LlmSummary.Endpoint?>(null) }
     var consent by remember { mutableStateOf<Boolean?>(null) }
@@ -80,7 +80,13 @@ fun AssistantScreen(vm: AssistantViewModel = viewModel()) {
     ) {
         if (consent == null) return@Column
         if (e == null) {
-            SectionEmpty(stringResource(R.string.assistant_no_endpoint))
+            EmptyState(
+                icon = R.drawable.ic_auto_awesome_24,
+                title = stringResource(R.string.assistant_empty_title),
+                text = stringResource(R.string.assistant_no_endpoint),
+                action = stringResource(R.string.assistant_open_ai_settings),
+                onAction = onOpenAiSettings,
+            )
             return@Column
         }
         val host = remember(e) { LlmSummary.request(e, "", "").getOrNull()?.let { LlmSummary.hostOf(it.url) } ?: e.baseUrl }

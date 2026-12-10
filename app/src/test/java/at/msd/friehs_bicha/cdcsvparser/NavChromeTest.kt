@@ -1,15 +1,20 @@
 package at.msd.friehs_bicha.cdcsvparser
 
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.SettingsPage
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.AlertsRoute
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.LoginRoute
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.NavChrome
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.OverviewRoute
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.SettingsPageRoute
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.SettingsRoute
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.SignUpRoute
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.TopTab
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.TransactionDetailRoute
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.settingsPageOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -29,6 +34,15 @@ class NavChromeTest {
         }
         assertEquals(R.string.settings, NavChrome.titleFor(SettingsRoute::class))
         assertEquals(R.string.title_transaction, NavChrome.titleFor(TransactionDetailRoute::class))
+    }
+
+    @Test
+    fun settingsCategoriesResolveTheirPage() {
+        SettingsPage.entries.forEach { assertEquals(it, settingsPageOf(it.name)) }
+        assertNull(settingsPageOf("NOPE"))
+        // The alerts screen is the Notifications category.
+        assertEquals(R.string.settings_page_notifications, NavChrome.titleFor(AlertsRoute::class))
+        assertEquals(R.string.settings, NavChrome.titleFor(SettingsPageRoute::class))
     }
 
     @Test

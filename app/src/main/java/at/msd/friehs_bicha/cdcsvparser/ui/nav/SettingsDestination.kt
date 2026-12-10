@@ -27,23 +27,27 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.R
-import at.msd.friehs_bicha.cdcsvparser.util.ExportFileNaming
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
-import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.core.DataWipe
 import at.msd.friehs_bicha.cdcsvparser.core.QuoteStores
+import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.logging.LogFilter
 import at.msd.friehs_bicha.cdcsvparser.price.AssetLogos
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.SettingsPage
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SettingsScreen
 import at.msd.friehs_bicha.cdcsvparser.util.CloudMigration
 import at.msd.friehs_bicha.cdcsvparser.util.CoreCipher
+import at.msd.friehs_bicha.cdcsvparser.util.ExportFileNaming
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import com.google.android.gms.tasks.Tasks
+import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.firestore
-import com.google.firebase.Firebase
+import java.io.File
+import java.io.IOException
+import java.time.LocalDateTime
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import kotlinx.coroutines.CoroutineScope
@@ -51,9 +55,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.IOException
-import java.time.LocalDateTime
 
 /**
  * Settings state: every toggle/field mirrors its DataStore value (written
@@ -317,9 +318,12 @@ private enum class SettingsConfirm { CLEAR_LOG, LOGOUT, DELETE_ACCOUNT }
 @Composable
 fun SettingsDestination(
     snackbarHostState: SnackbarHostState,
-    onAbout: () -> Unit,
     onLogin: () -> Unit,
     onSignedOut: () -> Unit,
+    /** The category on screen; null = the list. */
+    page: SettingsPage? = null,
+    onOpenPage: (SettingsPage) -> Unit = {},
+    onOpenNotifications: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -345,6 +349,9 @@ fun SettingsDestination(
     }
 
     SettingsScreen(
+        page = page,
+        onOpenPage = onOpenPage,
+        onOpenNotifications = onOpenNotifications,
         keepLocal = viewModel.keepLocal,
         onKeepLocalChange = viewModel::changeKeepLocal,
         deltaBasis30d = viewModel.deltaBasis30d,
@@ -396,7 +403,6 @@ fun SettingsDestination(
                 }
             }
         },
-        onAbout = onAbout,
         onLogin = onLogin,
         onLogout = { confirm = SettingsConfirm.LOGOUT },
         onDeleteAccount = { confirm = SettingsConfirm.DELETE_ACCOUNT },
