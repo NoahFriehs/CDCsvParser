@@ -3,7 +3,7 @@
     <string name="app_name">CDCsvParser</string>
     <string name="welcome_message">Willkommen bei CDCsvParser</string>
     <string name="upload_file">Datei importieren</string>
-    <string name="history_text">oder öffne eine importierte Datei:</string>
+    <string name="history_text">oder öffnen Sie eine importierte Datei:</string>
     <string name="history">Importierte Dateien</string>
     <string name="assets_value_label">Depotwert</string>
     <string name="assets_value_cash">+ %1$s Guthaben</string>
@@ -92,7 +92,7 @@
     <string name="caches_deleted">Preis-Caches gelöscht.</string>
     <string name="caches_already_empty">Keine zu löschenden Preis-Caches.</string>
     <string name="core_busy">Die App importiert gerade - versuche es gleich noch einmal.</string>
-    <string name="delete_all_data_help">Entfernt die App-Daten auf diesem Gerät – die importierten Daten und Dateien, die Einstellungen, die Preis-Caches und die Logs. Importiere die Original-CSV-Exporte oder den CSV-Export dieser App erneut, um sie wiederherzustellen.</string>
+    <string name="delete_all_data_help">Entfernt die App-Daten auf diesem Gerät – die importierten Daten und Dateien, die Einstellungen, die Preis-Caches und die Logs. Importieren Sie die Original-CSV-Exporte oder den CSV-Export dieser App erneut, um sie wiederherzustellen.</string>
     <string name="delete_all_data">Alle Daten löschen</string>
     <string name="delete_all_data_question">Löscht alle importierten Daten und Dateien, alle Einstellungen, die Preis-Caches und die Logs auf diesem Gerät. Die Daten sind nur durch erneuten Import der Original-CSV-Exporte oder des CSV-Exports dieser App wiederherstellbar.</string>
     <string name="all_data_deleted">Alle Daten gelöscht.</string>
@@ -318,8 +318,8 @@
     <string name="summary_delta_basis_day">seit gestern</string>
     <string name="summary_delta_basis_30d">seit 30 Tagen</string>
     <string name="widget_label">Nettovermögen</string>
-    <string name="widget_description">Dein Nettovermögen, die Änderung seit gestern und die letzten 30 Tage</string>
-    <string name="widget_empty">Öffne die App, um hier dein Nettovermögen zu sehen.</string>
+    <string name="widget_description">Ihr Nettovermögen, die Änderung seit gestern und die letzten 30 Tage</string>
+    <string name="widget_empty">Öffnen Sie die App, um hier Ihr Nettovermögen zu sehen.</string>
     <string name="widget_updated">Stand %1$s</string>
     <string name="summary_delta_basis_30d_title">30-Tage-Veränderung</string>
     <string name="summary_delta_basis_30d_hint">In der Übersicht statt 24 Stunden</string>
@@ -483,6 +483,7 @@
     <string name="spending_history_average">Ø %1$s pro Monat</string>
     <string name="spending_history_budget">Budget %1$s</string>
     <string name="wrapup_title">Monatsrückblick</string>
+    <string name="wrapup_empty_title">Noch keine Daten</string>
     <string name="wrapup_empty">Noch nichts zurückzublicken - importieren Sie zuerst einen Export.</string>
     <string name="wrapup_spending">Ausgaben</string>
     <plurals name="wrapup_spent">
@@ -681,10 +682,10 @@
         <item quantity="other">aus den Kartenausgaben der letzten %1$d Monate</item>
     </plurals>
     <plurals name="fire_expenses_short">
-        <item quantity="one">nur %1$d Monat Kartenausgaben - zu wenig für ein Jahr; trage deine Ausgaben ein (Bearbeiten)</item>
-        <item quantity="other">nur %1$d Monate Kartenausgaben - zu wenig für ein Jahr; trage deine Ausgaben ein (Bearbeiten)</item>
+        <item quantity="one">nur %1$d Monat Kartenausgaben - zu wenig für ein Jahr; tragen Sie Ihre Ausgaben ein (Bearbeiten)</item>
+        <item quantity="other">nur %1$d Monate Kartenausgaben - zu wenig für ein Jahr; tragen Sie Ihre Ausgaben ein (Bearbeiten)</item>
     </plurals>
-    <string name="fire_manual">von dir eingegeben</string>
+    <string name="fire_manual">von Ihnen eingegeben</string>
     <string name="fire_savings">Sparrate pro Monat</string>
     <string name="fire_savings_auto">durchschnittlicher Nettozufluss der letzten 12 Monate</string>
     <string name="fire_savings_none">noch kein Verlauf, als 0 gerechnet</string>
@@ -696,11 +697,11 @@
     <string name="fire_edit">Bearbeiten</string>
     <string name="fire_reset">Zurücksetzen</string>
     <string name="fire_coast_title">Coast FIRE</string>
-    <string name="fire_coast_reached">Erreicht: ohne weiteres Sparen wachsen %1$s auf deine FIRE-Zahl bis zum Alter %2$d.</string>
-    <string name="fire_coast_to_go">Jetzt braucht es %1$s für deine FIRE-Zahl ohne weiteres Sparen bis zum Alter %2$d (noch %3$s).</string>
+    <string name="fire_coast_reached">Erreicht: ohne weiteres Sparen wachsen %1$s auf Ihre FIRE-Zahl bis zum Alter %2$d.</string>
+    <string name="fire_coast_to_go">Jetzt braucht es %1$s für Ihre FIRE-Zahl ohne weiteres Sparen bis zum Alter %2$d (noch %3$s).</string>
     <string name="fire_coast_monthly">Nötige monatliche Sparrate</string>
     <string name="fire_coast_monthly_note">Ab jetzt jeden Monat bis zum Alter %1$d gespart, bei der realen Rendite oben.</string>
-    <string name="fire_coast_hint">Gib Geburtsjahr und Rentenalter ein, um Coast FIRE zu sehen.</string>
+    <string name="fire_coast_hint">Geben Sie Geburtsjahr und Rentenalter ein, um Coast FIRE zu sehen.</string>
     <string name="fire_chart_title">Prognose</string>
     <string name="fire_chart_caption">Durchgezogen: bisherige erfasste Werte, dann der erwartete Verlauf. Band: 10–90 % von 1.000 simulierten Verläufen, dünne Linie: ihr Median. Gestrichelt: die FIRE-Zahl.</string>
     <string name="fire_chart_a11y">Bisheriges Vermögen und seine Prognose bis zur FIRE-Zahl</string>
@@ -1094,7 +1095,7 @@
     <string name="income_last_12m">Letzte 12 Monate, vor Steuern</string>
     <string name="income_net_after_tax">%1$s nach Steuern</string>
     <string name="income_next_12m">Nächste 12 Monate: etwa %1$s</string>
-    <string name="income_projection_note">Eine Schätzung: jede Zahlung der letzten 12 Monate ein Jahr später noch einmal, für die Stückzahl, die du heute hältst.</string>
+    <string name="income_projection_note">Eine Schätzung: jede Zahlung der letzten 12 Monate ein Jahr später noch einmal, für die Stückzahl, die Sie heute halten.</string>
     <string name="income_per_month">Pro Monat</string>
     <plurals name="income_chart_a11y">
         <item quantity="one">Erträge vor Steuern pro Monat, %1$d Monat</item>
@@ -1128,7 +1129,7 @@
         <item quantity="other">und %1$d weitere</item>
     </plurals>
     <string name="lookthrough_funds">Fonds und ihre Daten</string>
-    <string name="lookthrough_note">Fonds werden nach den Beständen aufgeteilt, die ihre Anbieter veröffentlichen, oder nach deiner eigenen Aufteilung. Krypto und Guthaben sind eigene Anteile; eine einzelne Aktie zählt als sie selbst.</string>
+    <string name="lookthrough_note">Fonds werden nach den Beständen aufgeteilt, die ihre Anbieter veröffentlichen, oder nach Ihrer eigenen Aufteilung. Krypto und Guthaben sind eigene Anteile; eine einzelne Aktie zählt als sie selbst.</string>
     <string name="lookthrough_source_manual">deine Aufteilung</string>
     <string name="lookthrough_source_issuer">%1$s, %2$s</string>
     <string name="lookthrough_source_stale">Aktualisierung fehlgeschlagen, letzter guter Stand</string>
@@ -1152,21 +1153,21 @@
     <string name="lookthrough_region_latin_america">Lateinamerika</string>
     <string name="lookthrough_region_middle_east_africa">Naher Osten und Afrika</string>
     <string name="assistant_title">Assistent</string>
-    <string name="more_assistant_hint">Fragen zu deinem Geld; beantwortet aus deinen eigenen Zahlen</string>
+    <string name="more_assistant_hint">Fragen zu Ihrem Geld; beantwortet aus Ihren eigenen Zahlen</string>
     <string name="assistant_no_endpoint">Der Assistent antwortet über einen KI-Endpunkt Ihrer Wahl: einen lokalen Server oder Anthropic.</string>
     <string name="assistant_empty_title">Noch keine KI eingerichtet</string>
     <string name="assistant_open_ai_settings">KI-Einstellungen öffnen</string>
-    <string name="assistant_consent">Der Assistent antwortet mit dem Modell unter %1$s. Für die Antwort schlägt das Modell deine Zahlen nach - Vermögen, Bestände, Ausgaben, Transaktionen (höchstens 50 auf einmal), Steuern und Erträge - und diese Ergebnisse werden dorthin gesendet. Nichts wird gesendet, bevor du fragst, und der Chat wird vergessen, wenn du diesen Bildschirm verlässt.</string>
+    <string name="assistant_consent">Der Assistent antwortet mit dem Modell unter %1$s. Für die Antwort schlägt das Modell Ihre Zahlen nach - Vermögen, Bestände, Ausgaben, Transaktionen (höchstens 50 auf einmal), Steuern und Erträge - und diese Ergebnisse werden dorthin gesendet. Nichts wird gesendet, bevor Sie fragen, und der Chat wird vergessen, wenn Sie diesen Bildschirm verlassen.</string>
     <string name="assistant_consent_agree">Verstanden</string>
     <string name="assistant_sent_to">Antworten von %1$s</string>
     <string name="assistant_clear">Chat leeren</string>
-    <string name="assistant_intro">Frag zu deinem Geld. Jede Zahl kommt aus der App; die Chips unter einer Antwort zeigen, was nachgeschlagen wurde.</string>
-    <string name="assistant_hint">Deine Frage</string>
+    <string name="assistant_intro">Fragen Sie zu Ihrem Geld. Jede Zahl kommt aus der App; die Chips unter einer Antwort zeigen, was nachgeschlagen wurde.</string>
+    <string name="assistant_hint">Ihre Frage</string>
     <string name="assistant_send">Fragen</string>
     <string name="assistant_close">Schließen</string>
     <string name="assistant_thinking">Wird nachgeschlagen…</string>
     <string name="assistant_hidden">Antwort verborgen (Privatsphäre-Modus) - zum Anzeigen tippen</string>
-    <string name="assistant_limited">Eingeschränkte Antwort: dieses Modell kann nichts nachschlagen, es bekam nur eine Zusammenfassung deiner Zahlen.</string>
+    <string name="assistant_limited">Eingeschränkte Antwort: dieses Modell kann nichts nachschlagen, es bekam nur eine Zusammenfassung Ihrer Zahlen.</string>
     <string name="assistant_limit">Das Nachschlage-Limit wurde erreicht; die Antwort nutzt, was bis dahin gefunden wurde.</string>
     <string name="assistant_refused">Das Modell hat die Antwort abgelehnt.</string>
     <string name="assistant_failed">Keine Antwort: %1$s</string>
@@ -1176,13 +1177,13 @@
     <string name="assistant_q_dividends">Welche Position hat die meisten Dividenden gezahlt?</string>
     <string name="assistant_q_tax">Wie viel Steuer schulde ich für %1$d?</string>
     <string name="sync_title">Verbundene Quellen</string>
-    <string name="sync_help">Halte ein Kraken-Konto und deine eigenen Wallets aktuell, ohne Dateien zu exportieren. Sie synchronisieren hier und alle paar Stunden im Hintergrund; ihre Zeilen erscheinen neben deinen Importen.</string>
+    <string name="sync_help">Halten Sie ein Kraken-Konto und Ihre eigenen Wallets aktuell, ohne Dateien zu exportieren. Sie synchronisieren hier und alle paar Stunden im Hintergrund; ihre Zeilen erscheinen neben Ihren Importen.</string>
     <string name="sync_add_kraken">Kraken verbinden</string>
     <string name="sync_add_address">Wallet-Adresse hinzufügen</string>
     <string name="sync_all">Alle synchronisieren</string>
     <string name="sync_now">Jetzt synchronisieren</string>
     <string name="sync_remove">Entfernen</string>
-    <string name="sync_remove_question">%1$s entfernen? Die synchronisierten Zeilen verlassen damit die App (öffne deine Dateien im Verlauf neu, um neu aufzubauen).</string>
+    <string name="sync_remove_question">%1$s entfernen? Die synchronisierten Zeilen verlassen damit die App (öffnen Sie Ihre Dateien im Verlauf neu, um neu aufzubauen).</string>
     <string name="sync_running">Wird synchronisiert…</string>
     <string name="sync_never">Noch nicht synchronisiert</string>
     <plurals name="sync_status">
@@ -1190,7 +1191,7 @@
         <item quantity="other">Synchronisiert %1$s, %2$d neu</item>
     </plurals>
     <string name="sync_failed">Synchronisierung fehlgeschlagen: %1$s</string>
-    <string name="sync_error_key">Kraken hat den Schlüssel abgelehnt - prüfe ihn und seine Berechtigungen</string>
+    <string name="sync_error_key">Kraken hat den Schlüssel abgelehnt - prüfen Sie ihn und seine Berechtigungen</string>
     <string name="sync_error_network">keine Verbindung</string>
     <string name="sync_error_rate">der Explorer ist ausgelastet, die nächste Synchronisierung versucht es erneut</string>
     <string name="sync_kraken_help">Auf kraken.com: Einstellungen, API, einen Schlüssel NUR mit Query Funds, Query Closed Orders &amp; Trades und Query Ledger Entries anlegen. Kein Handeln, keine Ein- oder Auszahlungen erlauben - die App kann die Berechtigungen nicht prüfen. Der Schlüssel bleibt verschlüsselt auf diesem Gerät und geht nur an Kraken.</string>

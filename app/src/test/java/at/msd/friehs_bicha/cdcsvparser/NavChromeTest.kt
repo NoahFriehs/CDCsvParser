@@ -57,6 +57,9 @@ class NavChromeTest {
         assertFalse(NavChrome.showsBottomBar(SignUpRoute::class))
         assertTrue(NavChrome.showsBottomBar(OverviewRoute::class))
         assertTrue(NavChrome.showsBottomBar(TransactionDetailRoute::class))
+        assertFalse(NavChrome.showsPrivacyToggle(LoginRoute::class))
+        assertFalse(NavChrome.showsPrivacyToggle(SignUpRoute::class))
+        assertTrue(NavChrome.showsPrivacyToggle(OverviewRoute::class))
     }
 
     @Test

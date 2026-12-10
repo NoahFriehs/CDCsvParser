@@ -48,4 +48,7 @@ object NavChrome {
     /** Sign-in and sign-up are full-screen flows outside the tabs. */
     fun showsBottomBar(route: KClass<*>?): Boolean =
         route != LoginRoute::class && route != SignUpRoute::class
+
+    /** The privacy eye: not on sign-in and sign-up, which show no amounts. */
+    fun showsPrivacyToggle(route: KClass<*>?): Boolean = showsBottomBar(route)
 }

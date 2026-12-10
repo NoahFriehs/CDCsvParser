@@ -186,7 +186,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                             }
                         },
                         actions = {
-                            PrivacyToggle()
+                            if (NavChrome.showsPrivacyToggle(routeClass)) PrivacyToggle()
                             if (routeClass == OverviewRoute::class) {
                                 IconButton(onClick = imports.pickFile) {
                                     Icon(painterResource(R.drawable.ic_file_open_24), contentDescription = stringResource(R.string.upload_file))
@@ -319,7 +319,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                         }
                         composable<WrapUpRoute> {
                             SecureWhileShown()
-                            WrapUpScreen()
+                            WrapUpScreen(onImport = imports.pickFile)
                         }
                         composable<TaxRoute> {
                             SecureWhileShown()

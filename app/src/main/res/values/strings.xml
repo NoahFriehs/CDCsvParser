@@ -490,6 +490,7 @@
     <string name="spending_history_average">Ø %1$s per month</string>
     <string name="spending_history_budget">Budget %1$s</string>
     <string name="wrapup_title">Monthly wrap-up</string>
+    <string name="wrapup_empty_title">No data yet</string>
     <string name="wrapup_empty">Nothing to wrap up yet - import an export first.</string>
     <string name="wrapup_spending">Spending</string>
     <plurals name="wrapup_spent">

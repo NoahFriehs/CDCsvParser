@@ -35,9 +35,8 @@ fun LlmSettingsSection() {
     var model by remember { mutableStateOf(PreferenceHelper.getLlmModel(context)) }
     var apiKey by remember { mutableStateOf(PreferenceHelper.getLlmApiKey(context)) }
 
+    // The page's app bar already says "AI": no section title of its own.
     Column {
-        Text(stringResource(R.string.llm_title), style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(4.dp))
         Text(
             stringResource(R.string.llm_help),
             style = MaterialTheme.typography.bodySmall,

@@ -49,6 +49,7 @@ import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
 import at.msd.friehs_bicha.cdcsvparser.ui.display.monthTitle
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import java.time.LocalDate
@@ -69,7 +70,7 @@ private const val WRAP_UP_MONTHS = 24L
  * only prices the movers and renders.
  */
 @Composable
-fun WrapUpScreen() {
+fun WrapUpScreen(onImport: () -> Unit = {}) {
     val now = remember { YearMonth.now() }
     var back by remember { mutableIntStateOf(0) }
     val month = now.minusMonths(back.toLong())
@@ -77,7 +78,19 @@ fun WrapUpScreen() {
     val context = LocalContext.current
     val resources = LocalResources.current
 
-    val wrap by produceState<WrapUpLines.Month?>(null, month) {
+    val model = rememberModelPost()
+    if (model.isNullOrEmpty()) {
+        // No model at all: an empty state, not a month of zeros.
+        EmptyState(
+            icon = R.drawable.ic_file_open_24,
+            title = stringResource(R.string.wrapup_empty_title),
+            text = stringResource(R.string.wrapup_empty),
+            action = stringResource(R.string.upload_file),
+            onAction = onImport,
+        )
+        return
+    }
+    val wrap by produceState<WrapUpLines.Month?>(null, month, model) {
         value = coreOrBusy { WrapUpLines.parse(CoreService.query("WRAPUP;$month")) } ?: value
     }
     val portfolio by produceState<ReturnsMetrics?>(null, month, history) {
