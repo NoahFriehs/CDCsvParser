@@ -268,7 +268,6 @@ fun AppNavHost(showLoginFirst: Boolean) {
                                     showOverview()
                                 },
                                 onAlerts = { navController.navigate(AlertsRoute) },
-                                onManual = { navController.navigate(ManualRoute) },
                                 onSpending = { navController.navigate(SpendingRoute) },
                                 onWrapUp = { navController.navigate(WrapUpRoute) },
                                 onTax = { navController.navigate(TaxRoute) },
@@ -325,7 +324,11 @@ fun AppNavHost(showLoginFirst: Boolean) {
                     composable<TransactionDetailRoute> { entry ->
                         SecureWhileShown()
                         val route = entry.toRoute<TransactionDetailRoute>()
-                        TransactionDetailDestination(route.transactionId, onGone = { navController.popBackStack() })
+                        TransactionDetailDestination(
+                            route.transactionId,
+                            onGone = { navController.popBackStack() },
+                            onEditManual = { navController.navigate(ManualRoute) },
+                        )
                     }
                     composable<LoginRoute> {
                         LoginDestination(

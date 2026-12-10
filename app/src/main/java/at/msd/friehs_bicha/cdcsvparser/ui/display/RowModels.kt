@@ -42,6 +42,8 @@ data class TransactionRow(
     val day: LocalDate? = null,
     /** No EUR value from the export: [nativeAmount] is priced from the history ([priceRows]). */
     val needsPrice: Boolean = false,
+    /** The import the row came from (the Source filter). */
+    val source: RowSource = RowSource.EXCHANGE,
 )
 
 /**
@@ -157,6 +159,7 @@ private fun transactionRow(transaction: Transaction, dateFormat: DateFormat, mon
         isCash = isCash,
         day = transaction.date?.let { it.toInstant().atZone(ZoneId.systemDefault()).toLocalDate() },
         needsPrice = !known && !isCash && tokenAmount != 0.0,
+        source = rowSourceOf(transaction.transHash, transaction is CroCardTransaction),
     )
 }
 

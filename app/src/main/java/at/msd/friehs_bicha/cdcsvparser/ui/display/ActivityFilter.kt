@@ -1,0 +1,61 @@
+package at.msd.friehs_bicha.cdcsvparser.ui.display
+
+/**
+ * Where a row came from, read off its hash prefix (the core tags every
+ * non-exchange source); card rows are their own source. CDC and BlockPit
+ * exports carry no tag, so they share [EXCHANGE].
+ */
+enum class RowSource { EXCHANGE, CARD, KRAKEN, TRADE_REPUBLIC, FLATEX, MAPPED, MANUAL }
+
+fun rowSourceOf(hash: String?, isCard: Boolean): RowSource = when {
+    isCard -> RowSource.CARD
+    hash == null -> RowSource.EXCHANGE
+    hash.startsWith("manual:") -> RowSource.MANUAL
+    hash.startsWith("mp:") || hash.startsWith("mpd:") -> RowSource.MAPPED
+    hash.startsWith("trs:") || hash.startsWith("trc:") -> RowSource.TRADE_REPUBLIC
+    hash.startsWith("krl:") -> RowSource.KRAKEN
+    hash.startsWith("flx:") -> RowSource.FLATEX
+    else -> RowSource.EXCHANGE
+}
+
+/** The kind key of a row without a known kind (the "Other" entry of the type sheet). */
+const val OTHER_KIND = 0
+
+/** The row's key in the type sheet: its kind label, else [OTHER_KIND]. */
+val TransactionRow.kindKey: Int get() = kindLabel ?: OTHER_KIND
+
+/**
+ * The Activity filter: each set is "any of" (empty = no restriction), the
+ * sets combine with "and"; [manualOnly] is the Manual chip. Pure: the view
+ * model applies it, the sheets list the [options] the rows offer.
+ */
+data class ActivityFilter(
+    val query: String = "",
+    val assets: Set<String> = emptySet(),
+    val kinds: Set<Int> = emptySet(),
+    val sources: Set<RowSource> = emptySet(),
+    val manualOnly: Boolean = false,
+) {
+    fun matches(row: TransactionRow): Boolean {
+        val q = query.trim().lowercase()
+        return (q.isEmpty() || row.description.lowercase().contains(q) || row.currency.lowercase().contains(q)) &&
+            (assets.isEmpty() || row.currency in assets) &&
+            (kinds.isEmpty() || row.kindKey in kinds) &&
+            (sources.isEmpty() || row.source in sources) &&
+            (!manualOnly || row.source == RowSource.MANUAL)
+    }
+
+    /** Any chip active (the search field aside). */
+    val active: Boolean get() = assets.isNotEmpty() || kinds.isNotEmpty() || sources.isNotEmpty() || manualOnly
+
+    /** What the sheets offer: only values that occur in [rows], in first-seen order. */
+    data class Options(val assets: List<String>, val kinds: List<Int>, val sources: List<RowSource>)
+
+    companion object {
+        fun options(rows: List<TransactionRow>): Options = Options(
+            assets = rows.map { it.currency }.distinct(),
+            kinds = rows.map { it.kindKey }.distinct().sortedBy { if (it == OTHER_KIND) 1 else 0 },
+            sources = rows.map { it.source }.distinct().sortedBy { it.ordinal },
+        )
+    }
+}

@@ -100,9 +100,6 @@
     <string name="export_written">CSV export written to the selected file. Importing it restores this state.</string>
     <string name="export_not_ready">Nothing to export yet - import data first.</string>
     <string name="export_failed">Export failed.</string>
-    <string name="type_purchase">Purchase</string>
-    <string name="type_income">Income</string>
-    <string name="type_debit">Withdrawal</string>
     <string name="type_other">Other</string>
     <string name="priceAttribution">Prices provided by \n<a href="https://www.bitstamp.net/">Bitstamp</a>, <a href="https://min-api.cryptocompare.com/">CryptoCompare API</a>, <a href="https://www.kraken.com/">Kraken</a> &amp; <a href="https://www.coingecko.com/">CoinGecko</a></string>
     <string name="settings">Settings</string>
@@ -182,7 +179,18 @@
     <string name="incomplete_history_note">Incomplete history: %1$s</string>
     <string name="parsing_text">Parsing your file…</string>
     <string name="search_hint">Search transactions</string>
-    <string name="filter_all">All</string>
+    <string name="filter_asset">Asset</string>
+    <string name="filter_type">Type</string>
+    <string name="filter_source">Source</string>
+    <string name="filter_manual">Manual</string>
+    <string name="filter_clear">Clear</string>
+    <string name="filter_picked_more">%1$s +%2$d</string>
+    <string name="source_exchange">Crypto export</string>
+    <string name="source_card">Card</string>
+    <string name="source_kraken">Kraken</string>
+    <string name="source_trade_republic">Trade Republic</string>
+    <string name="source_flatex">flatex</string>
+    <string name="source_mapped">Mapped file</string>
     <string name="allocation_title">Portfolio allocation</string>
     <string name="no_allocation_data">No values to chart yet</string>
     <string name="log_section">Log</string>
@@ -444,6 +452,7 @@
     <string name="chart_range_end">End</string>
     <string name="navigate_up">Navigate up</string>
     <string name="manual_title">Manual transactions</string>
+    <string name="tx_edit_manual">Edit in manual transactions</string>
     <string name="manual_help">Transactions you enter by hand - purchases, sales, rewards, transfers and card payments. They count like imported rows and stay when you import a file again.</string>
     <string name="manual_empty">No manual transactions yet.</string>
     <string name="manual_dialog_title">Manual transaction</string>
@@ -741,7 +750,6 @@
     <string name="more_wrapup_hint">One month at a glance</string>
     <string name="more_tax_hint">Gains, income and the estimated tax per year</string>
     <string name="more_history_hint">Your imported files: open, combine or delete</string>
-    <string name="more_manual_hint">Transactions you enter by hand</string>
     <string name="more_alerts_hint">Price and goal notifications</string>
     <string name="activity_add">Add</string>
     <string name="history_in_use">In use</string>

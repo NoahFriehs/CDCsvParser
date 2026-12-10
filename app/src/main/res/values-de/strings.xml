@@ -99,9 +99,6 @@
     <string name="export_written">CSV-Export in die gewählte Datei geschrieben. Ein Import stellt diesen Stand wieder her.</string>
     <string name="export_not_ready">Noch nichts zu exportieren - zuerst Daten importieren.</string>
     <string name="export_failed">Export fehlgeschlagen.</string>
-    <string name="type_purchase">Kauf</string>
-    <string name="type_income">Einnahme</string>
-    <string name="type_debit">Auszahlung</string>
     <string name="type_other">Sonstiges</string>
     <string name="priceAttribution">Preise bereitgestellt von \n<a href="https://www.bitstamp.net/">Bitstamp</a>, <a href="https://min-api.cryptocompare.com/">CryptoCompare API</a>, <a href="https://www.kraken.com/">Kraken</a> &amp; <a href="https://www.coingecko.com/">CoinGecko</a></string>
     <string name="settings">Einstellungen</string>
@@ -176,7 +173,18 @@
     <string name="incomplete_history_note">Unvollständiger Export: %1$s</string>
     <string name="parsing_text">Ihre Datei wird analysiert…</string>
     <string name="search_hint">Transaktionen durchsuchen</string>
-    <string name="filter_all">Alle</string>
+    <string name="filter_asset">Asset</string>
+    <string name="filter_type">Art</string>
+    <string name="filter_source">Quelle</string>
+    <string name="filter_manual">Manuell</string>
+    <string name="filter_clear">Zurücksetzen</string>
+    <string name="filter_picked_more">%1$s +%2$d</string>
+    <string name="source_exchange">Krypto-Export</string>
+    <string name="source_card">Karte</string>
+    <string name="source_kraken">Kraken</string>
+    <string name="source_trade_republic">Trade Republic</string>
+    <string name="source_flatex">flatex</string>
+    <string name="source_mapped">Zugeordnete Datei</string>
     <string name="allocation_title">Portfolio-Allokation</string>
     <string name="no_allocation_data">Noch keine Werte zum Darstellen</string>
     <string name="log_section">Protokoll</string>
@@ -437,6 +445,7 @@
     <string name="chart_range_end">Ende</string>
     <string name="navigate_up">Nach oben</string>
     <string name="manual_title">Manuelle Buchungen</string>
+    <string name="tx_edit_manual">In manuellen Buchungen bearbeiten</string>
     <string name="manual_help">Buchungen, die Sie von Hand erfassen - Käufe, Verkäufe, Belohnungen, Transfers und Kartenzahlungen. Sie zählen wie importierte Zeilen und bleiben erhalten, wenn Sie eine Datei erneut einlesen.</string>
     <string name="manual_empty">Noch keine manuellen Buchungen.</string>
     <string name="manual_dialog_title">Manuelle Buchung</string>
@@ -733,7 +742,6 @@
     <string name="more_wrapup_hint">Ein Monat auf einen Blick</string>
     <string name="more_tax_hint">Gewinne, Erträge und die geschätzte Steuer pro Jahr</string>
     <string name="more_history_hint">Ihre importierten Dateien: öffnen, kombinieren oder löschen</string>
-    <string name="more_manual_hint">Buchungen, die Sie selbst erfassen</string>
     <string name="more_alerts_hint">Kurs- und Zielbenachrichtigungen</string>
     <string name="activity_add">Hinzufügen</string>
     <string name="history_in_use">In Verwendung</string>

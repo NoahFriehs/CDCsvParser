@@ -21,15 +21,20 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,8 +42,11 @@ import androidx.compose.material3.InputChip
 import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
@@ -52,6 +60,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -60,7 +69,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.ui.display.ActivityFilter
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ChipOrder
+import at.msd.friehs_bicha.cdcsvparser.ui.display.OTHER_KIND
+import at.msd.friehs_bicha.cdcsvparser.ui.display.RowSource
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionIcon
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ScrollToTopOnReselect
@@ -139,7 +151,7 @@ private fun MonthHeaderRow(month: String) {
         modifier = Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface)
-            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 8.dp),
+            .padding(start = ROW_INSET, end = ROW_INSET, top = 14.dp, bottom = 8.dp),
     )
 }
 
@@ -169,7 +181,7 @@ private fun TransactionRowView(row: TransactionRow, onClick: () -> Unit) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = ROW_INSET),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // The asset's own colour (the same as in the wallet list); the title names the kind.
@@ -221,10 +233,13 @@ private fun TransactionRowView(row: TransactionRow, onClick: () -> Unit) {
         }
         HorizontalDivider(
             color = MaterialTheme.colorScheme.outlineVariant,
-            modifier = Modifier.padding(start = 64.dp, top = 10.dp),
+            modifier = Modifier.padding(start = ROW_INSET + 52.dp, end = ROW_INSET, top = 10.dp),
         )
     }
 }
+
+/** The rows' side inset: the same as the Holdings list (its 16 dp list padding + 12 dp row padding). */
+private val ROW_INSET = 28.dp
 
 // the visible fallback labels used to be hardcoded
 // English literals (a de device showed "Credit"/"Debit"/...).
@@ -239,101 +254,42 @@ private fun TransactionRow.fallbackDescription(context: Context): String = when 
 
 // region all-transactions screen
 
-private const val TRANSACTIONS_MAX_CHIPS = 12
+/** From this many assets the asset sheet gets a search field. */
+private const val ASSET_SHEET_SEARCH_FROM = 10
+
+/** Which filter sheet is open. */
+private enum class FilterSheet { ASSET, TYPE, SOURCE }
 
 @Composable
 fun TransactionsScreen(
+    /** The rows the filter lets through. */
     rows: List<TransactionRow>,
+    /** Every row (the sheets list what occurs). */
+    allRows: List<TransactionRow>,
     holdingValues: Map<String, Double>,
+    filter: ActivityFilter,
     onRowClick: (id: Int) -> Unit,
     onSearchChanged: (String) -> Unit,
-    onAssetFilterChanged: (String?) -> Unit,
-    onTypeFilterChanged: (Set<TransactionIcon>) -> Unit,
+    onFilterChanged: (ActivityFilter) -> Unit,
     /** The figure another screen opened here (its rows only); null = none. */
     drillLabel: String? = null,
     onDrillCleared: () -> Unit = {},
 ) {
-    var search by remember { mutableStateOf("") }
-    var selectedAsset by remember { mutableStateOf<String?>(null) }
-    var selectedTypes by remember { mutableStateOf<Set<TransactionIcon>>(emptySet()) }
     var adding by remember { mutableStateOf(false) }
+    var sheet by remember { mutableStateOf<FilterSheet?>(null) }
+    val options = remember(allRows) { ActivityFilter.options(allRows) }
+    // The most valuable holding first; the sheet lists every asset that occurs.
+    val assets = remember(options, holdingValues) { ChipOrder.order(options.assets, holdingValues, Int.MAX_VALUE) }
+    val kindLabels = options.kinds.associateWith { stringResource(if (it == OTHER_KIND) R.string.type_other else it) }
+    val sourceLabels = options.sources.associateWith { stringResource(it.labelRes) }
 
-    // The chip options come from whatever is currently visible, most
-    // valuable holding first; anything beyond the top N is still
-    // reachable via search.
-    val currencies = remember(rows, holdingValues) {
-        ChipOrder.order(rows.map { it.currency }, holdingValues, TRANSACTIONS_MAX_CHIPS)
-    }
-
-    TransactionScreen(
-        search = search,
-        onSearch = { search = it; onSearchChanged(it) },
-        assetOptions = currencies,
-        selectedAsset = selectedAsset,
-        onAssetSelected = { currency ->
-            // Re-tapping the active chip clears the filter (old ChipGroup behavior).
-            val next = if (currency == selectedAsset) null else currency
-            selectedAsset = next
-            onAssetFilterChanged(next)
-        },
-        typeOptions = listOf(
-            TransactionIcon.CREDIT to stringResource(R.string.type_income),
-            TransactionIcon.DEBIT to stringResource(R.string.type_debit),
-            TransactionIcon.PURCHASE to stringResource(R.string.type_purchase),
-            TransactionIcon.OTHER to stringResource(R.string.type_other),
-        ),
-        selectedTypes = selectedTypes,
-        onTypeToggled = { type ->
-            selectedTypes =
-                if (type in selectedTypes) selectedTypes - type else selectedTypes + type
-            onTypeFilterChanged(selectedTypes)
-        },
-        onTypesCleared = {
-            selectedTypes = emptySet()
-            onTypeFilterChanged(selectedTypes)
-        },
-        rows = rows,
-        onRowClick = onRowClick,
-        drillLabel = drillLabel,
-        onDrillCleared = onDrillCleared,
-        onAddClick = { adding = true },
-    )
-    if (adding) ManualAddDialog(onDone = { adding = false })
-}
-
-/**
- * The transactions UI body. Search/chip state is owned by the caller so it
- * can be pushed into (or read from) a ViewModel, e.g. the wallet detail
- * screen which filters the same rows differently.
- */
-@Composable
-fun TransactionScreen(
-    search: String,
-    onSearch: (String) -> Unit,
-    assetOptions: List<String>,
-    selectedAsset: String?,
-    onAssetSelected: (String?) -> Unit,
-    typeOptions: List<Pair<TransactionIcon, String>>,
-    selectedTypes: Set<TransactionIcon>,
-    onTypeToggled: (TransactionIcon) -> Unit,
-    rows: List<TransactionRow>,
-    onTypesCleared: () -> Unit = {},
-    onRowClick: (id: Int) -> Unit,
-    showSearch: Boolean = true,
-    drillLabel: String? = null,
-    onDrillCleared: () -> Unit = {},
-    /** Adds a manual transaction; null = no add button. */
-    onAddClick: (() -> Unit)? = null,
-) {
     Scaffold(
         floatingActionButton = {
-            if (onAddClick != null) {
-                ExtendedFloatingActionButton(
-                    onClick = onAddClick,
-                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = { Text(stringResource(R.string.activity_add)) },
-                )
-            }
+            ExtendedFloatingActionButton(
+                onClick = { adding = true },
+                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                text = { Text(stringResource(R.string.activity_add)) },
+            )
         },
     ) { padding ->
         Column(
@@ -341,35 +297,7 @@ fun TransactionScreen(
                 .fillMaxSize()
                 .padding(padding),
         ) {
-            if (showSearch) {
-                // A rounded search field (the M3 search-bar look) with a clear button.
-                TextField(
-                    value = search,
-                    onValueChange = onSearch,
-                    placeholder = { Text(stringResource(R.string.search_hint)) },
-                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                    trailingIcon = if (search.isNotEmpty()) {
-                        {
-                            IconButton(onClick = { onSearch("") }) {
-                                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.search_clear))
-                            }
-                        }
-                    } else {
-                        null
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(28.dp),
-                    colors = TextFieldDefaults.colors(
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent,
-                    ),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 8.dp),
-                )
-            }
-
+            SearchField(filter.query, onSearchChanged)
             if (drillLabel != null) {
                 InputChip(
                     selected = true,
@@ -385,54 +313,43 @@ fun TransactionScreen(
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp).a11yTarget(),
                 )
             }
-
-            // Asset chips: single-select, the explicit "All" clears the filter.
-            if (assetOptions.isNotEmpty()) {
-                Row(
-                    modifier = Modifier
-                        .horizontalScroll(rememberScrollState())
-                        .padding(start = 16.dp, end = 16.dp, top = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    FilterChip(
-                        selected = selectedAsset == null,
-                        onClick = { onAssetSelected(null) },
-                        label = { Text(stringResource(R.string.filter_all)) },
-                        modifier = Modifier.a11yTarget(),
+            // One row of dropdown chips; each opens a multi-select sheet.
+            Row(
+                modifier = Modifier
+                    .horizontalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                DropdownChip(
+                    label = chipLabel(stringResource(R.string.filter_asset), assets.filter { it in filter.assets }),
+                    selected = filter.assets.isNotEmpty(),
+                    onClick = { sheet = FilterSheet.ASSET },
+                )
+                DropdownChip(
+                    label = chipLabel(
+                        stringResource(R.string.filter_type),
+                        options.kinds.filter { it in filter.kinds }.map { kindLabels.getValue(it) },
+                    ),
+                    selected = filter.kinds.isNotEmpty(),
+                    onClick = { sheet = FilterSheet.TYPE },
+                )
+                if (options.sources.size > 1) {
+                    DropdownChip(
+                        label = chipLabel(
+                            stringResource(R.string.filter_source),
+                            options.sources.filter { it in filter.sources }.map { sourceLabels.getValue(it) },
+                        ),
+                        selected = filter.sources.isNotEmpty(),
+                        onClick = { sheet = FilterSheet.SOURCE },
                     )
-                    assetOptions.forEach { currency ->
-                        FilterChip(
-                            selected = selectedAsset == currency,
-                            onClick = { onAssetSelected(currency) },
-                            label = { Text(currency) },
-                            modifier = Modifier.a11yTarget(),
-                        )
-                    }
                 }
-            }
-
-            // Type chips: multi-select; "All" clears them, like the asset row.
-            if (typeOptions.isNotEmpty()) {
-                Row(
-                    modifier = Modifier
-                        .horizontalScroll(rememberScrollState())
-                        .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+                if (RowSource.MANUAL in options.sources) {
                     FilterChip(
-                        selected = selectedTypes.isEmpty(),
-                        onClick = onTypesCleared,
-                        label = { Text(stringResource(R.string.filter_all)) },
+                        selected = filter.manualOnly,
+                        onClick = { onFilterChanged(filter.copy(manualOnly = !filter.manualOnly)) },
+                        label = { Text(stringResource(R.string.filter_manual)) },
                         modifier = Modifier.a11yTarget(),
                     )
-                    typeOptions.forEach { (type, label) ->
-                        FilterChip(
-                            selected = type in selectedTypes,
-                            onClick = { onTypeToggled(type) },
-                            label = { Text(label) },
-                            modifier = Modifier.a11yTarget(),
-                        )
-                    }
                 }
             }
 
@@ -448,7 +365,138 @@ fun TransactionScreen(
             )
         }
     }
+
+    when (sheet) {
+        FilterSheet.ASSET -> FilterSheetContent(
+            title = stringResource(R.string.filter_asset),
+            options = assets.map { it to it },
+            selected = filter.assets,
+            searchable = assets.size >= ASSET_SHEET_SEARCH_FROM,
+            onChange = { onFilterChanged(filter.copy(assets = it)) },
+            onDismiss = { sheet = null },
+        )
+        FilterSheet.TYPE -> FilterSheetContent(
+            title = stringResource(R.string.filter_type),
+            options = options.kinds.map { it to kindLabels.getValue(it) },
+            selected = filter.kinds,
+            onChange = { onFilterChanged(filter.copy(kinds = it)) },
+            onDismiss = { sheet = null },
+        )
+        FilterSheet.SOURCE -> FilterSheetContent(
+            title = stringResource(R.string.filter_source),
+            options = options.sources.map { it to sourceLabels.getValue(it) },
+            selected = filter.sources,
+            onChange = { onFilterChanged(filter.copy(sources = it)) },
+            onDismiss = { sheet = null },
+        )
+        null -> Unit
+    }
+    if (adding) ManualAddDialog(onDone = { adding = false })
 }
+
+/** A chip's text: its name when nothing is picked, else the pick ("ETH", "ETH +1"). */
+@Composable
+private fun chipLabel(name: String, picked: List<String>): String = when (picked.size) {
+    0 -> name
+    1 -> picked.first()
+    else -> stringResource(R.string.filter_picked_more, picked.first(), picked.size - 1)
+}
+
+@Composable
+private fun DropdownChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label, maxLines = 1) },
+        trailingIcon = {
+            Icon(Icons.Filled.ArrowDropDown, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize))
+        },
+        modifier = Modifier.a11yTarget(),
+    )
+}
+
+/** A multi-select sheet: a checkbox per option, "Clear" at the top. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun <K> FilterSheetContent(
+    title: String,
+    options: List<Pair<K, String>>,
+    selected: Set<K>,
+    onChange: (Set<K>) -> Unit,
+    onDismiss: () -> Unit,
+    searchable: Boolean = false,
+) {
+    var query by remember { mutableStateOf("") }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            TextButton(onClick = { onChange(emptySet()) }, enabled = selected.isNotEmpty()) {
+                Text(stringResource(R.string.filter_clear))
+            }
+        }
+        if (searchable) SearchField(query, { query = it }, hint = R.string.filter_coin_list)
+        val shown = options.filter { query.isBlank() || it.second.contains(query.trim(), ignoreCase = true) }
+        LazyColumn(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+            items(shown.size) { i ->
+                val (key, label) = shown[i]
+                val checked = key in selected
+                ListItem(
+                    headlineContent = { Text(label) },
+                    leadingContent = { Checkbox(checked = checked, onCheckedChange = null) },
+                    modifier = Modifier.toggleable(
+                        value = checked,
+                        role = Role.Checkbox,
+                        onValueChange = { onChange(if (checked) selected - key else selected + key) },
+                    ),
+                )
+            }
+        }
+    }
+}
+
+/** A rounded search field (the M3 search-bar look) with a clear button. */
+@Composable
+private fun SearchField(value: String, onChange: (String) -> Unit, hint: Int = R.string.search_hint) {
+    TextField(
+        value = value,
+        onValueChange = onChange,
+        placeholder = { Text(stringResource(hint)) },
+        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+        trailingIcon = if (value.isNotEmpty()) {
+            {
+                IconButton(onClick = { onChange("") }) {
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.search_clear))
+                }
+            }
+        } else {
+            null
+        },
+        singleLine = true,
+        shape = RoundedCornerShape(28.dp),
+        colors = TextFieldDefaults.colors(
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+        ),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp),
+    )
+}
+
+private val RowSource.labelRes: Int
+    get() = when (this) {
+        RowSource.EXCHANGE -> R.string.source_exchange
+        RowSource.CARD -> R.string.source_card
+        RowSource.KRAKEN -> R.string.source_kraken
+        RowSource.TRADE_REPUBLIC -> R.string.source_trade_republic
+        RowSource.FLATEX -> R.string.source_flatex
+        RowSource.MAPPED -> R.string.source_mapped
+        RowSource.MANUAL -> R.string.filter_manual
+    }
 
 // endregion
 
@@ -471,6 +519,8 @@ fun TransactionDetailScreen(
     currency: String = "",
     /** The EUR value from the export; null = none. */
     valueEur: String? = null,
+    /** A manual row: opens the manual transactions to edit it; null = not manual. */
+    onEditManual: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val copied = stringResource(R.string.tx_hash_copied)
@@ -517,6 +567,14 @@ fun TransactionDetailScreen(
                         }
                     },
                 )
+            }
+            if (onEditManual != null) {
+                OutlinedButton(
+                    onClick = onEditManual,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp).a11yTarget(),
+                ) {
+                    Text(stringResource(R.string.tx_edit_manual))
+                }
             }
         }
     }

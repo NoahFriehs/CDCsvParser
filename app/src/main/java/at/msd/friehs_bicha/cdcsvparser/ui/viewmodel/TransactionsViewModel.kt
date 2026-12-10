@@ -7,7 +7,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ChipOrder
-import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionIcon
+import at.msd.friehs_bicha.cdcsvparser.ui.display.ActivityFilter
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionRows
 import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
@@ -66,45 +66,27 @@ class TransactionsViewModel(
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.Lazily, emptyMap())
 
-    /** Free-text filter applied client-side over description and currency. */
-    private val searchQuery = MutableStateFlow("")
-
-    /** Currency filter for the chip row; null means "all". */
-    private val assetFilter = MutableStateFlow<String?>(null)
-
-    /** Type-family filter for the type chip row; empty means "all". */
-    private val typeFilter = MutableStateFlow<Set<TransactionIcon>>(emptySet())
+    /** The search text and the filter chips (asset, type, source, manual). */
+    private val activityFilter = MutableStateFlow(ActivityFilter())
+    val filter: StateFlow<ActivityFilter> = activityFilter
 
     /** The rows another screen opened here (a tax figure's rows); null = all. */
     val drill: StateFlow<TransactionsDrill.Filter?> = TransactionsDrill.filter
 
-    /** The rows matching the current search query, asset chip, type chips and drill-down. */
+    /** The rows matching the search, the filter chips and the drill-down. */
     val visibleRows: StateFlow<List<TransactionRow>> =
-        combine(rows, searchQuery, assetFilter, typeFilter, TransactionsDrill.filter) { list, query, asset, types, drill ->
-            val q = query.trim().lowercase()
-            list.filter { row ->
-                val matchesQuery = q.isEmpty() ||
-                    row.description.lowercase().contains(q) ||
-                    row.currency.lowercase().contains(q)
-                val matchesAsset = asset == null || row.currency == asset
-                val matchesType = types.isEmpty() || row.icon in types
-                val matchesDrill = drill == null || row.id in drill.ids
-                matchesQuery && matchesAsset && matchesType && matchesDrill
-            }
+        combine(rows, activityFilter, TransactionsDrill.filter) { list, filter, drill ->
+            list.filter { row -> filter.matches(row) && (drill == null || row.id in drill.ids) }
         }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     fun onSearchChanged(query: String) {
-        searchQuery.value = query
+        activityFilter.value = activityFilter.value.copy(query = query)
     }
 
-    fun onAssetFilterChanged(currency: String?) {
-        assetFilter.value = currency
-    }
-
-    fun onTypeFilterChanged(types: Set<TransactionIcon>) {
-        typeFilter.value = types
+    fun onFilterChanged(filter: ActivityFilter) {
+        activityFilter.value = filter.copy(query = activityFilter.value.query)
     }
 
     fun onDrillCleared() {

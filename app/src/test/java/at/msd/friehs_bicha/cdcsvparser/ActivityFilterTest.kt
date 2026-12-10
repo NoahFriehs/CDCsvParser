@@ -1,0 +1,77 @@
+package at.msd.friehs_bicha.cdcsvparser
+
+import at.msd.friehs_bicha.cdcsvparser.ui.display.ActivityFilter
+import at.msd.friehs_bicha.cdcsvparser.ui.display.OTHER_KIND
+import at.msd.friehs_bicha.cdcsvparser.ui.display.RowSource
+import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionIcon
+import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionRow
+import at.msd.friehs_bicha.cdcsvparser.ui.display.rowSourceOf
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The Activity filter kernel: any-of per chip, and across chips, sources by hash prefix. */
+class ActivityFilterTest {
+
+    private fun row(id: Int, currency: String, kind: Int?, source: RowSource, description: String = "") = TransactionRow(
+        id = id,
+        date = "",
+        monthKey = "",
+        description = description,
+        currency = currency,
+        nativeAmount = "",
+        nativeSigned = 0.0,
+        assetAmount = "",
+        icon = TransactionIcon.OTHER,
+        kindLabel = kind,
+        source = source,
+    )
+
+    private val rows = listOf(
+        row(1, "ETH", R.string.tx_kind_crypto_deposit, RowSource.EXCHANGE, "Persist Wallet"),
+        row(2, "BTC", R.string.tx_kind_crypto_purchase, RowSource.EXCHANGE),
+        row(3, "EUR", null, RowSource.CARD, "Bakery"),
+        row(4, "BTC", R.string.tx_kind_crypto_purchase, RowSource.MANUAL),
+    )
+
+    private fun ids(filter: ActivityFilter) = rows.filter(filter::matches).map { it.id }
+
+    @Test
+    fun emptyFilterKeepsEveryRow() {
+        assertEquals(listOf(1, 2, 3, 4), ids(ActivityFilter()))
+        assertFalse(ActivityFilter(query = "x").active)
+    }
+
+    @Test
+    fun setsAreAnyOfAndChipsCombine() {
+        assertEquals(listOf(1, 2, 4), ids(ActivityFilter(assets = setOf("ETH", "BTC"))))
+        assertEquals(listOf(2, 4), ids(ActivityFilter(assets = setOf("BTC"), kinds = setOf(R.string.tx_kind_crypto_purchase))))
+        assertEquals(listOf(3), ids(ActivityFilter(kinds = setOf(OTHER_KIND))))
+        assertEquals(listOf(4), ids(ActivityFilter(assets = setOf("BTC"), manualOnly = true)))
+        assertEquals(listOf(3), ids(ActivityFilter(sources = setOf(RowSource.CARD))))
+        assertEquals(listOf(1), ids(ActivityFilter(query = "persist")))
+        assertTrue(ActivityFilter(manualOnly = true).active)
+    }
+
+    @Test
+    fun optionsListOnlyWhatOccurs() {
+        val options = ActivityFilter.options(rows)
+        assertEquals(listOf("ETH", "BTC", "EUR"), options.assets)
+        // "Other" goes last.
+        assertEquals(listOf(R.string.tx_kind_crypto_deposit, R.string.tx_kind_crypto_purchase, OTHER_KIND), options.kinds)
+        assertEquals(listOf(RowSource.EXCHANGE, RowSource.CARD, RowSource.MANUAL), options.sources)
+    }
+
+    @Test
+    fun sourceComesFromTheHashPrefix() {
+        assertEquals(RowSource.MANUAL, rowSourceOf("manual:abc", false))
+        assertEquals(RowSource.MAPPED, rowSourceOf("mpd:x", false))
+        assertEquals(RowSource.TRADE_REPUBLIC, rowSourceOf("trs:", false))
+        assertEquals(RowSource.KRAKEN, rowSourceOf("krl:1", false))
+        assertEquals(RowSource.FLATEX, rowSourceOf("flx:9", false))
+        assertEquals(RowSource.EXCHANGE, rowSourceOf("0xabc", false))
+        assertEquals(RowSource.EXCHANGE, rowSourceOf(null, false))
+        assertEquals(RowSource.CARD, rowSourceOf("whatever", true))
+    }
+}

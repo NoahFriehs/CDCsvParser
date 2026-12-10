@@ -36,10 +36,12 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.TransactionDetailScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TransactionsScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.WalletViewScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
+import at.msd.friehs_bicha.cdcsvparser.ui.display.RowSource
 import at.msd.friehs_bicha.cdcsvparser.ui.display.UNKNOWN_VALUE
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletSortKey
 import at.msd.friehs_bicha.cdcsvparser.ui.display.formatTransactionDate
+import at.msd.friehs_bicha.cdcsvparser.ui.display.rowSourceOf
 import at.msd.friehs_bicha.cdcsvparser.ui.display.shownTransactionHash
 import at.msd.friehs_bicha.cdcsvparser.ui.display.titleCaseKind
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionLabel
@@ -113,7 +115,6 @@ fun MoreDestination(
     onHistory: () -> Unit,
     onLoadFromDb: () -> Unit,
     onAlerts: () -> Unit,
-    onManual: () -> Unit,
     onSpending: () -> Unit,
     onWrapUp: () -> Unit,
     onTax: () -> Unit,
@@ -132,7 +133,6 @@ fun MoreDestination(
         onHistoryClick = onHistory,
         onLoadFromDbClick = onLoadFromDb,
         onAlertsClick = onAlerts,
-        onManualClick = onManual,
         onSpendingClick = onSpending,
         onWrapUpClick = onWrapUp,
         onTaxClick = onTax,
@@ -151,22 +151,25 @@ fun TransactionsDestination(onTransactionClick: (Int) -> Unit) {
     }
     val viewModel: TransactionsViewModel = viewModel()
     val rows by viewModel.visibleRows.collectAsStateWithLifecycle()
+    val allRows by viewModel.rows.collectAsStateWithLifecycle()
+    val filter by viewModel.filter.collectAsStateWithLifecycle()
     val holdingValues by viewModel.holdingValues.collectAsStateWithLifecycle()
     val drill by viewModel.drill.collectAsStateWithLifecycle()
     TransactionsScreen(
         rows = rows,
+        allRows = allRows,
         holdingValues = holdingValues,
+        filter = filter,
         onRowClick = onTransactionClick,
-        onSearchChanged = { viewModel.onSearchChanged(it) },
-        onAssetFilterChanged = { viewModel.onAssetFilterChanged(it) },
-        onTypeFilterChanged = { viewModel.onTypeFilterChanged(it) },
+        onSearchChanged = viewModel::onSearchChanged,
+        onFilterChanged = viewModel::onFilterChanged,
         drillLabel = drill?.label,
         onDrillCleared = { viewModel.onDrillCleared() },
     )
 }
 
 @Composable
-fun TransactionDetailDestination(transactionId: Int, onGone: () -> Unit) {
+fun TransactionDetailDestination(transactionId: Int, onGone: () -> Unit, onEditManual: () -> Unit = {}) {
     val viewModel: TransactionDetailViewModel =
         viewModel(factory = TransactionDetailViewModel.factory(transactionId))
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -200,6 +203,7 @@ fun TransactionDetailDestination(transactionId: Int, onGone: () -> Unit) {
         txHash = shownTransactionHash(tx.transHash),
         currency = tx.currencyType,
         valueEur = transactionRow(tx).nativeAmount.takeIf { it != UNKNOWN_VALUE },
+        onEditManual = onEditManual.takeIf { rowSourceOf(tx.transHash, isCard = false) == RowSource.MANUAL },
     )
 }
 
