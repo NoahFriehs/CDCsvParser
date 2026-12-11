@@ -3,6 +3,7 @@ package at.msd.friehs_bicha.cdcsvparser.ui.display
 import androidx.annotation.StringRes
 import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
 import at.msd.friehs_bicha.cdcsvparser.core.IncompleteWalletNote
+import at.msd.friehs_bicha.cdcsvparser.price.CryptoPricesCryptoCompare
 import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
@@ -221,6 +222,8 @@ data class WalletRow(
     val costUnknown: Boolean = false,
     // A moved coin was valued at the oldest known price: cost and profit are approximate.
     val costEstimated: Boolean = false,
+    // A coin with no live price by design (a namesake ticker): valued at the app's baseline price.
+    val baselinePrice: Boolean = false,
 )
 
 /**
@@ -278,6 +281,8 @@ fun walletRow(wallet: Wallet, transfer: TransferCost.Cost? = null): WalletRow {
         unpriced = unpriced,
         costUnknown = costUnknown,
         costEstimated = moved != null && (moved.estimated > 0 || moved.unpriced > 0),
+        baselinePrice = part == WalletPart.CRYPTO && !unpriced && wallet.amount.toDouble() != 0.0 &&
+            CryptoPricesCryptoCompare.noLivePrice(wallet.currencyType),
     )
 }
 

@@ -1,16 +1,23 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
+import at.msd.friehs_bicha.cdcsvparser.ui.display.walletRow
+import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
+import java.math.BigDecimal
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** A searched CoinGecko id far from the coin's static price is a namesake: the static price stands. */
 class NamesakeGuardTest {
 
+    private val clock = CryptoPricesCryptoCompare.now
+
     @After
     fun tearDown() {
+        CryptoPricesCryptoCompare.now = clock
         CryptoPricesCryptoCompare.forgetRejections()
         AssetValue.clearPriceCache()
     }
@@ -39,5 +46,45 @@ class NamesakeGuardTest {
         CryptoPricesCryptoCompare.forgetRejections()
         assertFalse(CryptoPricesCryptoCompare.noLivePrice("ZZZ"))
         assertTrue("the hand list stays", CryptoPricesCryptoCompare.noLivePrice("GODL"))
+    }
+
+    @Test
+    fun aRejectionExpiresSoTheIdIsJudgedAgain() {
+        var t = 1_000_000_000L
+        CryptoPricesCryptoCompare.now = { t }
+        CryptoPricesCryptoCompare.reject("ZZY")
+        t += CryptoPricesCryptoCompare.REJECTION_TTL_MS - 1
+        assertTrue(CryptoPricesCryptoCompare.noLivePrice("ZZY"))
+        t += 1
+        assertFalse("a week later the next pass searches and judges again", CryptoPricesCryptoCompare.noLivePrice("ZZY"))
+    }
+
+    @Test
+    fun theIdCacheKeepsWhenARejectionWasMade() {
+        val ttl = CryptoPricesCryptoCompare.REJECTION_TTL_MS
+        val now = 5 * ttl
+        val mark = CryptoPricesCryptoCompare.rejectionMark(now - 10)
+        assertEquals(now - 10, CryptoPricesCryptoCompare.rejectedAt(mark, now))
+        assertNull("expired", CryptoPricesCryptoCompare.rejectedAt(CryptoPricesCryptoCompare.rejectionMark(now - ttl), now))
+        assertEquals("a mark from before expiry counts from now", now, CryptoPricesCryptoCompare.rejectedAt("#namesake", now))
+        assertNull(CryptoPricesCryptoCompare.rejectedAt("#namesake:x", now))
+        assertNull("an id, not a rejection", CryptoPricesCryptoCompare.rejectedAt("bitcoin", now))
+    }
+
+    @Test
+    fun aHeldNamesakeIsMarkedAsValuedAtTheBaselinePrice() {
+        val assetValue = AssetValue.getInstance()
+        assetValue.staticLookup = { if (it == "ZZX") 0.5 else 0.0 }
+        fun held(symbol: String) = Wallet(symbol, BigDecimal(10), BigDecimal.ZERO, BigDecimal.ZERO)
+        assertFalse(walletRow(held("ZZX")).baselinePrice)
+        CryptoPricesCryptoCompare.reject("ZZX")
+        val row = walletRow(held("ZZX"))
+        assertTrue(row.baselinePrice)
+        assertEquals(5.0, row.assetValue, 1e-9)
+        // Rejected without a baseline price: no price at all, not a baseline one.
+        CryptoPricesCryptoCompare.reject("ZZW")
+        val none = walletRow(held("ZZW"))
+        assertTrue(none.unpriced)
+        assertFalse(none.baselinePrice)
     }
 }

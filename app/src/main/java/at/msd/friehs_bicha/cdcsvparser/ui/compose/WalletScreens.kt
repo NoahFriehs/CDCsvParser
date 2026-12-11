@@ -229,7 +229,8 @@ private fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
     }
     // One a11y node per row: merge all the sub-labels into a single clean
     // description instead of a stream of fragments.
-    val rowA11y = listOfNotNull(displayName, subtitle, row.assetValueText, pnl).joinToString(", ") +
+    val baseline = if (row.baselinePrice) stringResource(R.string.wallet_baseline_price) else null
+    val rowA11y = listOfNotNull(displayName, subtitle, row.assetValueText, baseline, pnl).joinToString(", ") +
         if (row.incompleteHistory) " (" + stringResource(R.string.wallet_incomplete_history) + ")" else ""
     Column(
         modifier = Modifier
@@ -272,6 +273,7 @@ private fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
                     text = if (row.unpriced) stringResource(R.string.stocks_no_price) else row.assetValueText,
                     style = MaterialTheme.typography.titleMedium.tabular(),
                 )
+                if (row.baselinePrice) BaselinePriceLabel()
                 if (pnl != null) {
                     Text(
                         text = pnl,
@@ -570,3 +572,13 @@ fun WalletViewScreen(
 }
 
 // endregion
+
+/** Under a value priced from the app's baseline table: the coin gets no live price (a namesake ticker). */
+@Composable
+internal fun BaselinePriceLabel() {
+    Text(
+        text = stringResource(R.string.wallet_baseline_price),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}

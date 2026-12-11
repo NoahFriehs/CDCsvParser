@@ -112,6 +112,8 @@ data class ParseData(
     val incompleteHistory: List<IncompleteWalletNote> = emptyList(),
     /** Held symbols without any price yet (valued at their baseline or 0); empty = no note. */
     val unpricedSymbols: List<String> = emptyList(),
+    /** Held symbols valued at the baseline price because they get no live price (namesake tickers); empty = no note. */
+    val baselineSymbols: List<String> = emptyList(),
     /** The wallet-scope money spent, EUR; null in the card shape. */
     val moneySpentEur: Double? = null,
     /** The value of the assets, EUR; null while the cards show a price placeholder. */
@@ -158,6 +160,7 @@ data class ParseData(
             cashText: String? = null,
             cashNoRate: List<String> = emptyList(),
             unpricedSymbols: List<String> = emptyList(),
+            baselineSymbols: List<String> = emptyList(),
             moneySpentEur: Double? = null,
             assetsEur: Double? = null,
             cardMoneySpentEur: Double? = null,
@@ -174,6 +177,7 @@ data class ParseData(
             parseBudgetNote = parseBudgetNote,
             incompleteHistory = incompleteHistory,
             unpricedSymbols = unpricedSymbols,
+            baselineSymbols = baselineSymbols,
             moneySpentEur = moneySpentEur,
             assetsEur = assetsEur,
             cardMoneySpentEur = cardMoneySpentEur,

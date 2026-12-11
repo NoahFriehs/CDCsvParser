@@ -26,6 +26,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.walletsFeed
 import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
+import at.msd.friehs_bicha.cdcsvparser.price.CryptoPricesCryptoCompare
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
@@ -164,6 +165,9 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
         // blanks a cached model.
         val held = currencies.filter { it != "EUR" && it in open }
         val unpriced = held.filterNot { cachePrices.containsKey(it) }.distinct().sorted()
+        // Held coins without a live price by design, valued at the baseline price.
+        val baseline = held.filter { (cachePrices[it] ?: 0.0) > 0.0 && CryptoPricesCryptoCompare.noLivePrice(it) }
+            .distinct().sorted()
         val state = priceCardState(
             anyKnown = held.isEmpty() || unpriced.size < held.distinct().size,
             connected = priceProvider.isConnected,
@@ -194,6 +198,7 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
             cashText = cashText,
             cashNoRate = cashNoRate,
             unpricedSymbols = if (placeholder == null) unpriced else emptyList(),
+            baselineSymbols = if (placeholder == null) baseline else emptyList(),
             moneySpentEur = totalMoneySpent,
             assetsEur = if (placeholder == null) amountOfAsset else null,
             cardMoneySpentEur = cardSpentEur,

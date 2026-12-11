@@ -252,7 +252,8 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
      * [price] for [symbol] from [coinId], or null when the id is a namesake:
      * a searched (not curated) id whose price is more than [NAMESAKE_FACTOR]
      * away from the coin's static reference price. The symbol is then
-     * rejected for good (persisted; "Delete price caches" re-judges).
+     * rejected for [REJECTION_TTL_MS] (persisted; "Delete price caches"
+     * re-judges at once): a genuine big move gets judged again.
      */
     private fun judged(symbol: String, coinId: String, price: Double): Double? {
         val upper = symbol.uppercase()
@@ -292,7 +293,7 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
                 when {
                     value.isEmpty() -> {}
 
-                    value == REJECTED_MARK -> rejectedSymbols.add(key.uppercase())
+                    value.startsWith(REJECTED_MARK) -> rejectedAt(value, now())?.let { rejectedSymbols[key.uppercase()] = it }
 
                     value.startsWith("!") -> {
                         val seenAt = value.drop(1).toLongOrNull() ?: continue
@@ -316,7 +317,7 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
             val json = JSONObject()
             symbolToId.forEach { (key, id) -> json.put(key, id) }
             unknownSymbols.forEach { (key, seenAt) -> json.put(key, "!$seenAt") }
-            rejectedSymbols.forEach { json.put(it, REJECTED_MARK) }
+            rejectedSymbols.forEach { (symbol, at) -> json.put(symbol, rejectionMark(at)) }
             val tmp = File(file.parentFile, file.name + ".tmp")
             tmp.writeText(json.toString())
             if (!tmp.renameTo(file)) {
@@ -645,19 +646,51 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
         internal const val NAMESAKE_FACTOR = 100.0
         private const val REJECTED_MARK = "#namesake"
 
-        /** Uppercase symbols whose searched CoinGecko id priced as a namesake. */
-        private val rejectedSymbols: MutableSet<String> = ConcurrentHashMap.newKeySet()
+        /**
+         * How long a namesake rejection holds: long enough that a real
+         * namesake costs one search a week, short enough that a coin which
+         * truly moved past the factor is not held at the baseline for good.
+         */
+        internal const val REJECTION_TTL_MS = 7L * 24 * 3_600_000
+
+        /** The clock of the rejection expiry; a seam for JVM tests. */
+        internal var now: () -> Long = System::currentTimeMillis
+
+        /** Uppercase symbols whose searched CoinGecko id priced as a namesake, with when. */
+        private val rejectedSymbols = ConcurrentHashMap<String, Long>()
+
+        /** The id-cache value of a rejection made at [at]. */
+        internal fun rejectionMark(at: Long): String = "$REJECTED_MARK:$at"
+
+        /**
+         * When the rejection in id-cache [value] was made; null = expired
+         * or not a rejection. A mark without a time (written before
+         * rejections expired) counts from [now].
+         */
+        internal fun rejectedAt(value: String, now: Long): Long? {
+            if (!value.startsWith(REJECTED_MARK)) return null
+            val at = if (value == REJECTED_MARK) now else value.substringAfter(':', "").toLongOrNull() ?: return null
+            return at.takeIf { now - it < REJECTION_TTL_MS }
+        }
+
+        /** Whether [upper] is a rejected namesake; an expired rejection is dropped here. */
+        private fun isRejected(upper: String): Boolean {
+            val at = rejectedSymbols[upper] ?: return false
+            if (now() - at < REJECTION_TTL_MS) return true
+            rejectedSymbols.remove(upper, at)
+            return false
+        }
 
         /** The static reference price of a symbol (0.0 = none); a seam for JVM tests. */
         internal var staticReference: (String) -> Double = { AssetValue.getInstance().staticReferencePrice(it) }
 
         /** No live price by design: the hand-kept list or a rejected namesake. */
         fun noLivePrice(symbol: String): Boolean =
-            symbol.uppercase().let { it in NO_LIVE_PRICE_SYMBOLS || it in rejectedSymbols }
+            symbol.uppercase().let { it in NO_LIVE_PRICE_SYMBOLS || isRejected(it) }
 
         /** Marks [upper] as a namesake: no live price, no history, its static price stands. */
         internal fun reject(upper: String) {
-            rejectedSymbols.add(upper)
+            rejectedSymbols[upper] = now()
         }
 
         /** Forgets the rejections ("Delete price caches"): the next price pass judges again. */

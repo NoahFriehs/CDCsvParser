@@ -367,6 +367,15 @@ fun ParseScreen(
                 )
             }
 
+            data?.baselineSymbols?.takeIf { it.isNotEmpty() }?.let { symbols ->
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.baseline_symbols_note, symbols.joinToString(", ")),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
             data?.transferEstimated?.takeIf { it > 0 }?.let { count ->
                 Spacer(Modifier.height(8.dp))
                 Text(
