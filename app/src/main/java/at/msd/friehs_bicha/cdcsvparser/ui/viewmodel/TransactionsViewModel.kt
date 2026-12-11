@@ -74,14 +74,9 @@ class TransactionsViewModel(
     private val activityFilter = MutableStateFlow(ActivityFilter())
     val filter: StateFlow<ActivityFilter> = activityFilter
 
-    /** The rows another screen opened here (a tax figure's rows); null = all. */
-    val drill: StateFlow<TransactionsDrill.Filter?> = TransactionsDrill.filter
-
-    /** The rows matching the search, the filter chips and the drill-down. */
+    /** The rows matching the search and the filter chips. */
     val visibleRows: StateFlow<List<TransactionRow>> =
-        combine(rows, activityFilter, TransactionsDrill.filter) { list, filter, drill ->
-            list.filter { row -> filter.matches(row) && (drill == null || row.id in drill.ids) }
-        }
+        combine(rows, activityFilter) { list, filter -> list.filter { row -> filter.matches(row) } }
             .flowOn(compute)
             .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
@@ -91,10 +86,6 @@ class TransactionsViewModel(
 
     fun onFilterChanged(filter: ActivityFilter) {
         activityFilter.value = filter.copy(query = activityFilter.value.query)
-    }
-
-    fun onDrillCleared() {
-        TransactionsDrill.clear()
     }
 
     /** Rows of the transaction list for whatever wallet the [selectedWalletId] flow points to. */

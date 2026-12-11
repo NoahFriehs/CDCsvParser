@@ -2,6 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -12,6 +13,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -38,11 +40,13 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.HoldingsSection
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.MoreScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.NoDataHint
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TransactionDetailScreen
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.TransactionList
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TransactionsScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.WalletViewScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parsePartSpent
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
 import at.msd.friehs_bicha.cdcsvparser.ui.display.RowSource
+import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.UNKNOWN_VALUE
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletSortKey
@@ -163,7 +167,6 @@ fun TransactionsDestination(onTransactionClick: (Int) -> Unit) {
     val allRows by viewModel.rows.collectAsStateWithLifecycle()
     val filter by viewModel.filter.collectAsStateWithLifecycle()
     val holdingValues by viewModel.holdingValues.collectAsStateWithLifecycle()
-    val drill by viewModel.drill.collectAsStateWithLifecycle()
     TransactionsScreen(
         rows = rows,
         allRows = allRows,
@@ -172,9 +175,22 @@ fun TransactionsDestination(onTransactionClick: (Int) -> Unit) {
         onRowClick = onTransactionClick,
         onSearchChanged = viewModel::onSearchChanged,
         onFilterChanged = viewModel::onFilterChanged,
-        drillLabel = drill?.label,
-        onDrillCleared = { viewModel.onDrillCleared() },
     )
+}
+
+/** The rows behind a Tax / Income figure: its own list, Back returns to the figure. */
+@Composable
+fun DrillRowsDestination(ids: Set<Int>, onTransactionClick: (Int) -> Unit) {
+    if (!modelLoaded()) {
+        NoDataHint()
+        return
+    }
+    val viewModel: TransactionsViewModel = viewModel()
+    val rows by viewModel.rows.collectAsStateWithLifecycle()
+    val shown by produceState(emptyList<TransactionRow>(), rows, ids) {
+        value = withContext(Dispatchers.Default) { rows.filter { it.id in ids } }
+    }
+    TransactionList(rows = shown, onRowClick = onTransactionClick, modifier = Modifier.fillMaxSize())
 }
 
 @Composable

@@ -653,7 +653,6 @@
     <string name="tax_deemed_cancel">Cancel</string>
     <string name="tax_deemed_remove">Remove</string>
     <string name="tax_drill_label">%1$d · %2$s</string>
-    <string name="drill_clear">Show all transactions</string>
     <string name="tax_uncovered">%1$s sold beyond the known purchases - counted at zero cost.</string>
     <plurals name="tax_missing">
         <item quantity="one">%1$d value without a price or exchange rate - counted as 0.</item>

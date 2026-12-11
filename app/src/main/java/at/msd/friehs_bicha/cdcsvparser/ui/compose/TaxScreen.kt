@@ -40,6 +40,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,9 +87,10 @@ fun TaxScreen(
         value = coreOrBusy { computeOverview(history.mapValues { it.value.points }) } ?: value
     }
     val overview = taxData?.overview
-    var selected by remember { mutableStateOf<Int?>(null) }
+    // Saveable: Back from a figure's rows returns to the year it was opened on.
+    var selected by rememberSaveable { mutableStateOf<Int?>(null) }
     var editing by remember { mutableStateOf<TaxLines.DeemedFund?>(null) }
-    var filing by remember { mutableStateOf(false) }
+    var filing by rememberSaveable { mutableStateOf(false) }
     var editingForeignTax by remember { mutableStateOf<Int?>(null) }
     var editingPrice by remember { mutableStateOf<Triple<String, String, LocalDate>?>(null) }
     val context = LocalContext.current

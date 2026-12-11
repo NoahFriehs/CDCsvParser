@@ -25,6 +25,8 @@ object NavChrome {
         AssetsFilterRoute::class to R.string.wallet_title,
         TransactionsRoute::class to R.string.tab_activity,
         TransactionDetailRoute::class to R.string.title_transaction,
+        // The figure's own label replaces it in the app bar.
+        DrillRowsRoute::class to R.string.tab_activity,
         HistoryRoute::class to R.string.history_title,
         MoreRoute::class to R.string.tab_more,
         SettingsRoute::class to R.string.settings,

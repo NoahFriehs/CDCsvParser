@@ -271,9 +271,6 @@ fun TransactionsScreen(
     onRowClick: (id: Int) -> Unit,
     onSearchChanged: (String) -> Unit,
     onFilterChanged: (ActivityFilter) -> Unit,
-    /** The figure another screen opened here (its rows only); null = none. */
-    drillLabel: String? = null,
-    onDrillCleared: () -> Unit = {},
 ) {
     var adding by remember { mutableStateOf(false) }
     var sheet by remember { mutableStateOf<FilterSheet?>(null) }
@@ -298,21 +295,6 @@ fun TransactionsScreen(
                 .padding(padding),
         ) {
             SearchField(filter.query, onSearchChanged)
-            if (drillLabel != null) {
-                InputChip(
-                    selected = true,
-                    onClick = onDrillCleared,
-                    label = { Text(drillLabel) },
-                    trailingIcon = {
-                        Icon(
-                            Icons.Filled.Close,
-                            contentDescription = stringResource(R.string.drill_clear),
-                            modifier = Modifier.size(InputChipDefaults.IconSize),
-                        )
-                    },
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp).a11yTarget(),
-                )
-            }
             // One row of dropdown chips; each opens a multi-select sheet.
             Row(
                 modifier = Modifier

@@ -66,7 +66,6 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.SpendingScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.AssistantScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.IncomeScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TaxScreen
-import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionsDrill
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.WrapUpScreen
 
 /**
@@ -181,6 +180,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                     ?.let { entry -> settingsPageOf(entry.toRoute<SettingsPageRoute>().page) }
                 val override = positionTitle.takeIf { routeClass == AssetsFilterRoute::class }
                     ?: settingsPage?.let { stringResource(it.title) }
+                    ?: backStackEntry?.takeIf { routeClass == DrillRowsRoute::class }?.toRoute<DrillRowsRoute>()?.label
                 Text(override ?: stringResource(NavChrome.titleFor(routeClass)), maxLines = 1)
             }
             val barNavigation: @Composable () -> Unit = {
@@ -352,18 +352,12 @@ fun AppNavHost(showLoginFirst: Boolean) {
                         }
                         composable<TaxRoute> {
                             SecureWhileShown()
-                            TaxScreen(onOpenRows = { label, ids ->
-                                TransactionsDrill.open(label, ids)
-                                selectTab(TopTab.ACTIVITY)
-                            })
+                            TaxScreen(onOpenRows = { label, ids -> navController.navigate(DrillRowsRoute(label, ids.toList())) })
                         }
                         composable<IncomeRoute> {
                             SecureWhileShown()
                             IncomeScreen(
-                                onOpenRows = { label, ids ->
-                                    TransactionsDrill.open(label, ids)
-                                    selectTab(TopTab.ACTIVITY)
-                                },
+                                onOpenRows = { label, ids -> navController.navigate(DrillRowsRoute(label, ids.toList())) },
                                 onImport = imports.pickFile,
                             )
                         }
@@ -375,7 +369,15 @@ fun AppNavHost(showLoginFirst: Boolean) {
                     }
                     // Shared by the Overview (empty state) and More stacks.
                     composable<HistoryRoute> { HistoryScreen(imports) }
-                    // Shared by the Holdings and Activity stacks.
+                    // Pushed by Tax and Income in the More stack.
+                    composable<DrillRowsRoute> { entry ->
+                        SecureWhileShown()
+                        DrillRowsDestination(
+                            ids = entry.toRoute<DrillRowsRoute>().ids.toSet(),
+                            onTransactionClick = { navController.navigate(TransactionDetailRoute(it)) },
+                        )
+                    }
+                    // Shared by the Holdings, Activity and More stacks.
                     composable<TransactionDetailRoute> { entry ->
                         SecureWhileShown()
                         val route = entry.toRoute<TransactionDetailRoute>()

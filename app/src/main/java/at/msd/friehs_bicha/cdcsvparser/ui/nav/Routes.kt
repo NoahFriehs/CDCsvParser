@@ -13,6 +13,10 @@ object TransactionsRoute
 @Serializable
 data class TransactionDetailRoute(val transactionId: Int)
 
+/** The rows behind one Tax / Income figure, pushed in the stack that opened it. */
+@Serializable
+data class DrillRowsRoute(val label: String, val ids: List<Int>)
+
 /** The Holdings tab's root: the wallets + the balance-sheet sections. */
 @Serializable
 object HoldingsRoute

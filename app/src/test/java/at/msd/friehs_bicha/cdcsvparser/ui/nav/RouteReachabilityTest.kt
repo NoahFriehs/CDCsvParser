@@ -26,7 +26,7 @@ class RouteReachabilityTest {
      * Screens opened for one item of the user's data. A route lands here
      * only deliberately: whatever it leads to needs another way in.
      */
-    private val dataRoutes = setOf("TransactionDetailRoute", "AssetsFilterRoute")
+    private val dataRoutes = setOf("TransactionDetailRoute", "AssetsFilterRoute", "DrillRowsRoute")
 
     private val shell = "<shell>"
 
@@ -86,6 +86,9 @@ class RouteReachabilityTest {
         assertTrue(edges.size > 20)
         assertTrue(("MoreRoute" to "ManualRoute") in edges)
         assertTrue(("TransactionDetailRoute" to "ManualRoute") in edges)
+        // A figure's rows open in the More stack, so Back returns to the figure.
+        assertTrue(("TaxRoute" to "DrillRowsRoute") in edges)
+        assertTrue(("IncomeRoute" to "DrillRowsRoute") in edges)
     }
 
     @Test
