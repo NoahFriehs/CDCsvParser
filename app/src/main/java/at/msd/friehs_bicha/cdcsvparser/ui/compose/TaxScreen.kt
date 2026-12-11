@@ -118,7 +118,8 @@ fun TaxScreen(
         pendingCsv?.let { text -> writeTo(uri) { it.write(text.toByteArray(Charsets.UTF_8)) } }
         pendingCsv = null
     }
-    val fundNames = remember(overview) { Securities.fundNames(Core.walletsFeed.value.orEmpty()) }
+    // Keyed on the model post too: the wallets can land after the overview.
+    val fundNames = remember(overview, model) { Securities.fundNames(Core.walletsFeed.value.orEmpty()) }
 
     Column(
         modifier = Modifier

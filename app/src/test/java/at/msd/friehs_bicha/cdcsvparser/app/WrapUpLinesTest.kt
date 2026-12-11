@@ -79,6 +79,10 @@ class WrapUpLinesTest {
         val shares = mapOf("BTC" to 0.99, "DOGE" to 0.01)
         assertEquals(listOf("DOGE", "BTC"), WrapUpLines.aboveShare(movers, shares, 0.01).map { it.currency })
         assertEquals(listOf("BTC"), WrapUpLines.aboveShare(movers, shares, 0.02).map { it.currency })
+        // A held coin without a close is of unknown size: kept, not hidden as small.
+        assertEquals(listOf("BTC", "OLD"), WrapUpLines.aboveShare(movers, shares, 0.02, setOf("OLD")).map { it.currency })
+        val balances = mapOf("OLD" to listOf(1L to 5.0), "GONE" to listOf(1L to 0.0), "BTC" to listOf(1L to 1.0))
+        assertEquals(setOf("OLD"), WrapUpLines.unpricedOn(2L, balances, mapOf("BTC" to listOf(1L to 100.0))))
         assertEquals(0.005, WrapUpLines.parsePercent(" 0,5 ")!!, 1e-12)
         assertEquals(0.0, WrapUpLines.parsePercent("0")!!, 0.0)
         assertNull(WrapUpLines.parsePercent("101"))

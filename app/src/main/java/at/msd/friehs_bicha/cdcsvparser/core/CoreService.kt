@@ -430,7 +430,9 @@ class CoreService private constructor() {
 
         /** The securities still held (a position sold to 0 needs no quote); joins the cpp-core thread. */
         fun openSecurities(): List<String> =
-            runCatching { query("OPEN") }.getOrDefault(emptyList()).filter(Securities::isIsin)
+            runCatching { query("OPEN") }
+                .onFailure { FileLog.w(TAG, "OPEN query failed, no securities refreshed: $it") }
+                .getOrDefault(emptyList()).filter(Securities::isIsin)
 
         /**
          * The stock price pass: refreshes the holdings' quotes (blocking

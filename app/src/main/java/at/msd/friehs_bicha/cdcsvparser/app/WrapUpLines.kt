@@ -104,8 +104,24 @@ object WrapUpLines {
     }
 
     /** [movers] without the positions below [minShare] of the portfolio at the month's end. */
-    fun aboveShare(movers: List<Mover>, shares: Map<String, Double>, minShare: Double): List<Mover> =
-        movers.filter { (shares[it.currency] ?: 0.0) >= minShare }
+    fun aboveShare(
+        movers: List<Mover>,
+        shares: Map<String, Double>,
+        minShare: Double,
+        /** Held on the day but without a close: unknown size, never hidden as small. */
+        unpriced: Set<String> = emptySet(),
+    ): List<Mover> =
+        movers.filter { it.currency in unpriced || (shares[it.currency] ?: 0.0) >= minShare }
+
+    /** The currencies held on [day] (balance > 0) that have no close up to it. */
+    fun unpricedOn(
+        day: Long,
+        balances: Map<String, List<Pair<Long, Double>>>,
+        history: Map<String, List<Pair<Long, Double>>>,
+    ): Set<String> = balances.filter { (cur, points) ->
+        (points.lastOrNull { it.first <= day }?.second ?: 0.0) > 0.0 &&
+            history[cur]?.any { it.first <= day && it.second > 0.0 } != true
+    }.keys
 
     /** The threshold input ("1", "0,5") as a fraction; null = not a percentage in [0, 100]. */
     fun parsePercent(text: String): Double? =

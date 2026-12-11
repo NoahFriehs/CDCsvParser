@@ -45,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -54,19 +55,22 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
-import androidx.lifecycle.viewmodel.compose.viewModel
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.core.CoreBusy
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.AssistantScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.HoldingsSection
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.IncomeScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.LocalSnackbarHost
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.SettingsPage
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ManualScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.Motion
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.SettingsPage
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SpendingScreen
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.AssistantScreen
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.IncomeScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TaxScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.WrapUpScreen
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.Privacy
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * The single-activity shell: one top bar (the destination's title, up), the
@@ -106,6 +110,13 @@ fun AppNavHost(showLoginFirst: Boolean) {
 
     LaunchedEffect(Unit) {
         if (showLoginFirst) navController.navigate(LoginRoute)
+    }
+    // The pre-frame privacy read waits at most 500 ms for the settings: apply
+    // the stored choice again once they are surely loaded.
+    val appContext = LocalContext.current.applicationContext
+    LaunchedEffect(Unit) {
+        val hidden = withContext(Dispatchers.IO) { PreferenceHelper.getPrivacyMode(appContext) }
+        if (hidden != Privacy.hidden) Privacy.set(hidden)
     }
 
     val coreBusyText = stringResource(R.string.core_busy)

@@ -106,7 +106,7 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
     var minPercentText by remember { mutableStateOf(PreferenceHelper.getWrapUpMinPercent(context)) }
     val minShare = WrapUpLines.parsePercent(minPercentText)
     // Parsed off the main thread: every price publish re-runs it.
-    val allMovers by produceState(emptyList<WrapUpLines.Mover>() to emptyMap<String, Double>(), month, wrap, history) {
+    val allMovers by produceState(Triple(emptyList<WrapUpLines.Mover>(), emptyMap<String, Double>(), emptySet<String>()), month, wrap, history) {
         val walletSeries = Core.chartSeriesFeed.value?.wallet
         value = withContext(Dispatchers.Default) {
             val wallets = walletSeries?.let { parseWalletSeries(it) }.orEmpty()
@@ -115,12 +115,12 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
             val movers = WrapUpLines.movers(month, coins, closes, LocalDate.now())
             val endDay = minOf(month.atEndOfMonth(), LocalDate.now()).toEpochDay()
             val balances = wallets.mapValues { (_, days) -> days.map { it.date.toEpochDay() to it.balance } }
-            movers to WrapUpLines.sharesOn(endDay, balances, closes)
+            Triple(movers, WrapUpLines.sharesOn(endDay, balances, closes), WrapUpLines.unpricedOn(endDay, balances, closes))
         }
     }
     val movers = remember(allMovers, hideSmall, minShare) {
-        val (list, shares) = allMovers
-        (if (hideSmall && minShare != null) WrapUpLines.aboveShare(list, shares, minShare) else list).take(3)
+        val (list, shares, unpriced) = allMovers
+        (if (hideSmall && minShare != null) WrapUpLines.aboveShare(list, shares, minShare, unpriced) else list).take(3)
     }
 
     Column(
