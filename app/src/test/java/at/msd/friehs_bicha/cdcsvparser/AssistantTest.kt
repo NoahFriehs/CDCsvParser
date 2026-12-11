@@ -104,6 +104,7 @@ class AssistantTest {
     private fun ask(
         script: (round: Int, allowTools: Boolean, messages: List<Message>) -> Turn,
         context: () -> String = { "facts" },
+        onUsed: (AssistantLoop.Used) -> Unit = {},
     ): AssistantLoop.Outcome {
         var round = 0
         return AssistantLoop.ask(
@@ -114,7 +115,30 @@ class AssistantTest {
             context = context,
             language = "English",
             today = source.today,
+            onUsed = onUsed,
         )
+    }
+
+    @Test
+    fun everyLookupIsReportedWhileTheAnswerRuns() {
+        val seen = mutableListOf<String>()
+        val outcome = ask(
+            { round, _, _ ->
+                // The running answer already shows the first lookup when the second round starts.
+                if (round == 1) assertEquals(listOf("spending (2026-05)"), seen)
+                if (round == 0) {
+                    Turn.Calls("", listOf(ToolCall("c1", "spending", """{"month":"2026-05"}""")))
+                } else {
+                    Turn.Answer("292.40 EUR.")
+                }
+            },
+            onUsed = { seen += it.label },
+        )
+        assertEquals(outcome.used.map { it.label }, seen)
+        // The limited mode reports its fixed summary the same way.
+        val limitedSeen = mutableListOf<String>()
+        ask({ round, _, _ -> if (round == 0) Turn.Failed("tools are not supported") else Turn.Answer("ok") }, onUsed = { limitedSeen += it.label })
+        assertEquals(listOf("summary"), limitedSeen)
     }
 
     @Test

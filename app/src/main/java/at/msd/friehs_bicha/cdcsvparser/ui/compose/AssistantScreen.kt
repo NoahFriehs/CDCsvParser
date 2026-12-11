@@ -20,12 +20,14 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -98,12 +100,15 @@ fun AssistantScreen(vm: AssistantViewModel = viewModel(), onOpenAiSettings: () -
             }
             return@Column
         }
+        val live by vm.live.collectAsState()
         AssistantContent(
             entries = vm.entries,
             busy = vm.busy,
             host = host,
             onAsk = { q -> vm.ask(e, q, language) },
             onClear = vm::clear,
+            live = live,
+            onStop = vm::stop,
         )
     }
 }
@@ -116,11 +121,16 @@ internal fun AssistantContent(
     host: String,
     onAsk: (String) -> Unit,
     onClear: () -> Unit,
+    /** The running answer (null = none runs). */
+    live: AssistantViewModel.Live? = null,
+    onStop: () -> Unit = {},
 ) {
     var input by rememberSaveable { mutableStateOf("") }
     var shown by remember { mutableStateOf<AssistantLoop.Used?>(null) }
     val scroll = rememberScrollState()
     LaunchedEffect(entries.size, entries.lastOrNull()?.pending) { scroll.animateScrollTo(scroll.maxValue) }
+    // The running answer grows at the bottom: keep it in view.
+    LaunchedEffect(live) { if (live != null) scroll.scrollTo(scroll.maxValue) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -145,7 +155,7 @@ internal fun AssistantContent(
                 Text(stringResource(R.string.assistant_intro), style = MaterialTheme.typography.bodyMedium)
                 StarterQuestions(enabled = !busy, onAsk = onAsk)
             }
-            entries.forEach { entry -> EntryView(entry) { shown = it } }
+            entries.forEach { entry -> EntryView(entry, if (entry.pending) live else null) { shown = it } }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
@@ -161,14 +171,20 @@ internal fun AssistantContent(
                 }),
                 modifier = Modifier.weight(1f),
             )
-            Button(
-                onClick = {
-                    onAsk(input)
-                    input = ""
-                },
-                enabled = !busy && input.isNotBlank(),
-                modifier = Modifier.a11yTarget(),
-            ) { Text(stringResource(R.string.assistant_send)) }
+            if (busy) {
+                OutlinedButton(onClick = onStop, modifier = Modifier.a11yTarget()) {
+                    Text(stringResource(R.string.assistant_stop))
+                }
+            } else {
+                Button(
+                    onClick = {
+                        onAsk(input)
+                        input = ""
+                    },
+                    enabled = input.isNotBlank(),
+                    modifier = Modifier.a11yTarget(),
+                ) { Text(stringResource(R.string.assistant_send)) }
+            }
         }
     }
     shown?.let { used ->
@@ -207,7 +223,11 @@ private fun StarterQuestions(enabled: Boolean, onAsk: (String) -> Unit) {
 }
 
 @Composable
-private fun EntryView(entry: AssistantViewModel.Entry, onShowUsed: (AssistantLoop.Used) -> Unit) {
+private fun EntryView(
+    entry: AssistantViewModel.Entry,
+    live: AssistantViewModel.Live?,
+    onShowUsed: (AssistantLoop.Used) -> Unit,
+) {
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
@@ -220,7 +240,7 @@ private fun EntryView(entry: AssistantViewModel.Entry, onShowUsed: (AssistantLoo
         Card(shape = CardCorners, modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 when (val o = entry.outcome) {
-                    null -> Text(stringResource(R.string.assistant_thinking), style = MaterialTheme.typography.bodyMedium)
+                    null -> RunningAnswer(live, hidden = !revealed)
                     is AssistantLoop.Outcome.Answer -> {
                         if (o.limited) Note(stringResource(R.string.assistant_limited))
                         if (revealed) {
@@ -235,13 +255,17 @@ private fun EntryView(entry: AssistantViewModel.Entry, onShowUsed: (AssistantLoo
                         }
                         o.limit?.let { Note(stringResource(R.string.assistant_limit)) }
                     }
-                    is AssistantLoop.Outcome.Failed -> Text(
-                        if (o.refused) stringResource(R.string.assistant_refused) else stringResource(R.string.assistant_failed, o.reason),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
-                    )
+                    is AssistantLoop.Outcome.Failed -> if (o.reason == LlmClient.STOPPED) {
+                        Note(stringResource(R.string.assistant_stopped))
+                    } else {
+                        Text(
+                            if (o.refused) stringResource(R.string.assistant_refused) else stringResource(R.string.assistant_failed, o.reason),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
                 }
-                val used = entry.outcome?.used.orEmpty()
+                val used = entry.outcome?.used ?: live?.used.orEmpty()
                 if (used.isNotEmpty()) {
                     Text(stringResource(R.string.assistant_used), style = MaterialTheme.typography.labelSmall)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -257,6 +281,24 @@ private fun EntryView(entry: AssistantViewModel.Entry, onShowUsed: (AssistantLoo
         }
     }
 }
+
+/**
+ * The answer while it runs: the model's thinking greyed, the text so far.
+ * In privacy mode only "Thinking…" - the answer is revealed when it is done.
+ */
+@Composable
+private fun RunningAnswer(live: AssistantViewModel.Live?, hidden: Boolean) {
+    val answer = live?.answer.orEmpty().takeUnless { hidden }.orEmpty()
+    val reasoning = live?.reasoning.orEmpty().takeUnless { hidden }.orEmpty()
+    if (answer.isEmpty()) Text(stringResource(R.string.assistant_thinking), style = MaterialTheme.typography.bodyMedium)
+    if (reasoning.isNotEmpty() && answer.isEmpty()) {
+        // The tail only: a reasoning model thinks for pages.
+        Note(if (reasoning.length > REASONING_TAIL) "…" + reasoning.takeLast(REASONING_TAIL) else reasoning)
+    }
+    if (answer.isNotEmpty()) Text(answer, style = MaterialTheme.typography.bodyMedium)
+}
+
+private const val REASONING_TAIL = 600
 
 @Composable
 private fun Note(text: String) {

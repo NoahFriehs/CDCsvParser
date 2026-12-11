@@ -55,11 +55,13 @@ object LlmWire {
         tools: List<Tool>,
         /** false = the tools stay defined (the history refers to them) but may not be called. */
         allowTools: Boolean = true,
+        /** Server-sent events ([LlmStream]); OpenAI-compatible endpoints only. */
+        stream: Boolean = false,
     ): Result<LlmSummary.Request> {
         val t = LlmSummary.target(endpoint).getOrElse { return Result.failure(it) }
         return Result.success(
             when (endpoint.provider) {
-                Provider.LOCAL -> localRequest(t, system, messages, tools, allowTools)
+                Provider.LOCAL -> localRequest(t, system, messages, tools, allowTools, stream)
                 Provider.ANTHROPIC -> anthropicRequest(t, system, messages, tools, allowTools)
             },
         )
@@ -71,6 +73,7 @@ object LlmWire {
         messages: List<Message>,
         tools: List<Tool>,
         allowTools: Boolean,
+        stream: Boolean,
     ): LlmSummary.Request {
         val body = buildJsonObject {
             put("model", t.model)
@@ -113,10 +116,11 @@ object LlmWire {
                 put("tool_choice", if (allowTools) "auto" else "none")
             }
             put("max_tokens", MAX_TOKENS)
-            put("stream", false)
+            put("stream", stream)
         }
         val headers = buildMap {
             put("content-type", "application/json")
+            if (stream) put("accept", "text/event-stream")
             if (t.key.isNotEmpty()) put("authorization", "Bearer ${t.key}")
         }
         return LlmSummary.Request(t.url, headers, body.toString())
@@ -234,7 +238,7 @@ object LlmWire {
         }
     }
 
-    private fun turnOf(text: String, calls: List<ToolCall>): Turn = when {
+    internal fun turnOf(text: String, calls: List<ToolCall>): Turn = when {
         calls.isNotEmpty() -> Turn.Calls(text.trim(), calls)
         text.isBlank() -> Turn.Failed("empty answer")
         else -> Turn.Answer(text.trim())

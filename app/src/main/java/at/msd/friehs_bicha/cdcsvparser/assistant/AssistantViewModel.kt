@@ -9,6 +9,8 @@ import at.msd.friehs_bicha.cdcsvparser.app.LlmClient
 import at.msd.friehs_bicha.cdcsvparser.app.LlmSummary
 import at.msd.friehs_bicha.cdcsvparser.app.LlmWire
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -25,39 +27,95 @@ class AssistantViewModel : ViewModel() {
         val pending: Boolean get() = outcome == null
     }
 
+    /** The running answer: the current round's thinking and text, the lookups so far. */
+    data class Live(
+        val reasoning: String = "",
+        val answer: String = "",
+        val used: List<AssistantLoop.Used> = emptyList(),
+    )
+
     var entries by mutableStateOf<List<Entry>>(emptyList())
         private set
+
+    private val _live = MutableStateFlow<Live?>(null)
+
+    /** Null when no answer runs. Published at most every [PUBLISH_MS], not per token. */
+    val live: StateFlow<Live?> = _live
 
     val busy: Boolean get() = entries.lastOrNull()?.pending == true
 
     /** The conversation the model sees: the answered turns only. */
     private var history: List<LlmWire.Message> = emptyList()
 
+    @Volatile private var handle: LlmClient.Handle? = null
+
     fun ask(endpoint: LlmSummary.Endpoint, question: String, language: String) {
         val q = question.trim()
         if (q.isEmpty() || busy) return
         entries = entries + Entry(q)
+        val h = LlmClient.Handle().also { handle = it }
         viewModelScope.launch {
             val outcome = withContext(Dispatchers.IO) {
+                // Everything below runs on this one IO thread, in order.
+                var current = Live()
+                var lastPublish = 0L
+                fun publish(next: Live, force: Boolean) {
+                    current = next
+                    val now = System.nanoTime()
+                    if (force || now - lastPublish >= PUBLISH_MS * 1_000_000) {
+                        _live.value = next
+                        lastPublish = now
+                    }
+                }
+                publish(current, force = true)
+                val streams = endpoint.provider == LlmSummary.Provider.LOCAL
                 val source = CoreToolSource()
                 AssistantLoop.ask(
                     question = q,
                     history = history,
-                    send = { system, messages, tools, allow -> LlmClient.sendTurn(endpoint, system, messages, tools, allow) },
+                    send = { system, messages, tools, allow ->
+                        if (streams) {
+                            // Each round shows only its own text: a round that ends in lookups was a preamble.
+                            publish(current.copy(reasoning = "", answer = ""), force = true)
+                            LlmClient.streamTurn(endpoint, system, messages, tools, allow, h) { shown ->
+                                publish(current.copy(reasoning = shown.reasoning, answer = shown.answer), force = false)
+                            }
+                        } else if (h.cancelled) {
+                            LlmWire.Turn.Failed(LlmClient.STOPPED)
+                        } else {
+                            LlmClient.sendTurn(endpoint, system, messages, tools, allow)
+                        }
+                    },
                     run = { call -> AssistantTools.run(call.name, call.arguments, source) },
                     context = source::context,
                     language = language,
                     today = source.today,
+                    onUsed = { used -> publish(current.copy(used = current.used + used), force = true) },
                 )
             }
+            handle = null
+            _live.value = null
             if (outcome is AssistantLoop.Outcome.Answer) history = outcome.messages
             entries = entries.dropLast(1) + Entry(q, outcome)
         }
+    }
+
+    /** Stops the running answer; it ends as "stopped" and the chat history stays as it was. */
+    fun stop() {
+        handle?.cancel()
     }
 
     fun clear() {
         if (busy) return
         entries = emptyList()
         history = emptyList()
+    }
+
+    override fun onCleared() {
+        handle?.cancel()
+    }
+
+    private companion object {
+        const val PUBLISH_MS = 100L
     }
 }

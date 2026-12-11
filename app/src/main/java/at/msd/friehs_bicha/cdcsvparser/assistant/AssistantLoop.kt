@@ -63,7 +63,8 @@ object AssistantLoop {
     /**
      * Answers [question] after [history] (earlier turns of this chat).
      * [send] makes one model round; [run] runs one tool call; [context]
-     * builds the fixed summary for a model without tool calling.
+     * builds the fixed summary for a model without tool calling; [onUsed]
+     * hears of every lookup as it is made (the running answer's chips).
      */
     fun ask(
         question: String,
@@ -73,6 +74,7 @@ object AssistantLoop {
         context: () -> String,
         language: String,
         today: LocalDate,
+        onUsed: (Used) -> Unit = {},
     ): Outcome {
         val messages = history.toMutableList()
         messages += Message.User(question)
@@ -93,7 +95,7 @@ object AssistantLoop {
                 is Turn.Failed -> {
                     // A server without tool support says so on the first round.
                     if (round == 0 && mentionsTools(turn.message)) {
-                        return limitedAnswer(question, history, send, context, language, today)
+                        return limitedAnswer(question, history, send, context, language, today, onUsed)
                     }
                     return Outcome.Failed(turn.message, false, messages, used)
                 }
@@ -120,7 +122,7 @@ object AssistantLoop {
                                 val room = MAX_RESULT_TOTAL - resultChars
                                 val content = if (out.content.length > room) out.content.take(room) + "\n(truncated)" else out.content
                                 resultChars += content.length
-                                used += Used(out.label, content, out.isError)
+                                used += Used(out.label, content, out.isError).also(onUsed)
                                 LlmWire.ToolResult(call.id, call.name, content, out.isError)
                             }
                         }
@@ -139,12 +141,13 @@ object AssistantLoop {
         context: () -> String,
         language: String,
         today: LocalDate,
+        onUsed: (Used) -> Unit,
     ): Outcome {
         val facts = context()
         // Earlier tool rounds mean nothing to a model without tools: only the text turns go along.
         val plain = history.filter { it is Message.User || (it is Message.Assistant && it.calls.isEmpty()) }
         val messages = plain + Message.User("$question\n\nThe figures:\n$facts")
-        val used = listOf(Used("summary", facts, false))
+        val used = listOf(Used("summary", facts, false).also(onUsed))
         return when (val turn = send(systemPrompt(language, today, limited = true), messages, emptyList(), false)) {
             is Turn.Answer -> Outcome.Answer(turn.text, messages + Message.Assistant(turn.text), used, limited = true)
             is Turn.Refused -> Outcome.Failed("refused", true, messages, used)

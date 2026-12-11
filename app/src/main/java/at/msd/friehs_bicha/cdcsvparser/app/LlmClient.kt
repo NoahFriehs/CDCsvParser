@@ -2,6 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.app
 
 import android.content.Context
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import okhttp3.Call
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -66,6 +67,96 @@ object LlmClient {
             { LlmWire.Turn.Failed(it.message ?: it.javaClass.simpleName) },
         )
     }
+
+    // A streamed round can run for minutes: no total cap, but a stall
+    // between two lines still ends it. Stop cancels the call instead.
+    private val streamClient: OkHttpClient = client.newBuilder()
+        .callTimeout(0, TimeUnit.SECONDS)
+        .build()
+
+    /** Lets another thread stop a running [streamTurn] (the Assistant's Stop button). */
+    class Handle {
+        @Volatile private var call: Call? = null
+
+        @Volatile var cancelled = false
+            private set
+
+        internal fun attach(c: Call) {
+            call = c
+            if (cancelled) c.cancel()
+        }
+
+        fun cancel() {
+            cancelled = true
+            call?.cancel()
+        }
+    }
+
+    /**
+     * One streamed round of an OpenAI-compatible tool conversation: [onShown]
+     * gets the thinking and the answer so far after every line (the caller
+     * throttles), the result is the same [LlmWire.Turn] as [sendTurn]'s. A
+     * server that answers with one JSON body instead of events is read as
+     * that; one that refuses `stream` gets the round again without it.
+     */
+    fun streamTurn(
+        endpoint: LlmSummary.Endpoint,
+        system: String,
+        messages: List<LlmWire.Message>,
+        tools: List<LlmWire.Tool>,
+        allowTools: Boolean,
+        handle: Handle,
+        onShown: (LlmStream.Shown) -> Unit,
+    ): LlmWire.Turn {
+        if (handle.cancelled) return LlmWire.Turn.Failed(STOPPED)
+        val request = LlmWire.request(endpoint, system, messages, tools, allowTools, stream = true)
+            .getOrElse { return LlmWire.Turn.Failed(it.message ?: "bad endpoint") }
+        val http = try {
+            Request.Builder()
+                .url(request.url)
+                .apply { request.headers.forEach { (k, v) -> header(k, v) } }
+                .post(request.body.toRequestBody("application/json".toMediaType()))
+                .build()
+        } catch (e: IllegalArgumentException) {
+            return LlmWire.Turn.Failed(e.message ?: "bad endpoint")
+        }
+        val call = streamClient.newCall(http)
+        handle.attach(call)
+        return try {
+            call.execute().use { response ->
+                val events = response.body.contentType()?.toString().orEmpty().contains("text/event-stream", ignoreCase = true)
+                when {
+                    !response.isSuccessful -> {
+                        val body = response.body.string()
+                        if (response.code == 400 && body.contains("stream", ignoreCase = true)) {
+                            sendTurn(endpoint, system, messages, tools, allowTools)
+                        } else {
+                            LlmWire.parse(endpoint.provider, response.code, body)
+                        }
+                    }
+                    !events -> LlmWire.parse(endpoint.provider, response.code, response.body.string())
+                    else -> {
+                        val round = LlmStream.Round()
+                        val source = response.body.source()
+                        while (!source.exhausted()) {
+                            val line = source.readUtf8Line() ?: break
+                            if (LlmStream.isDone(line)) break
+                            val delta = LlmStream.delta(line) ?: continue
+                            round.feed(delta)
+                            if (delta.error != null) break
+                            onShown(round.shown())
+                        }
+                        round.turn()
+                    }
+                }
+            }
+        } catch (e: IOException) {
+            LlmWire.Turn.Failed(if (handle.cancelled) STOPPED else e.message ?: e.javaClass.simpleName)
+        }
+    }
+
+    /** The failure text of a round the user stopped. */
+    const val STOPPED = "stopped"
 
     // The connection test answers in seconds or not at all.
     private val probeClient: OkHttpClient = client.newBuilder()

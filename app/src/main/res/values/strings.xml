@@ -1185,6 +1185,8 @@
     <string name="assistant_intro">Ask about your money. Every figure comes from the app; the chips under an answer show what was looked up.</string>
     <string name="assistant_hint">Your question</string>
     <string name="assistant_send">Ask</string>
+    <string name="assistant_stop">Stop</string>
+    <string name="assistant_stopped">Stopped - no answer.</string>
     <string name="assistant_close">Close</string>
     <string name="assistant_thinking">Looking it up…</string>
     <string name="assistant_hidden">Answer hidden (privacy mode) - tap to show</string>

@@ -62,6 +62,18 @@ class LlmWireTest {
     }
 
     @Test
+    fun aStreamedLocalRequestAsksForEventsAndIsOtherwiseTheSame() {
+        val endpoint = LlmSummary.Endpoint(Provider.LOCAL, "http://192.168.1.20:8080/v1", "qwen3", "")
+        val plain = LlmWire.request(endpoint, "sys", conversation, listOf(tool)).getOrThrow()
+        val streamed = LlmWire.request(endpoint, "sys", conversation, listOf(tool), stream = true).getOrThrow()
+        assertFalse(body(plain)["stream"]!!.jsonPrimitive.content.toBoolean())
+        assertTrue(body(streamed)["stream"]!!.jsonPrimitive.content.toBoolean())
+        assertEquals("text/event-stream", streamed.headers["accept"])
+        assertEquals(null, plain.headers["accept"])
+        assertEquals(body(plain).minus("stream"), body(streamed).minus("stream"))
+    }
+
+    @Test
     fun anthropicRequestUsesBlocks() {
         val r = LlmWire.request(
             LlmSummary.Endpoint(Provider.ANTHROPIC, "", "claude-opus-5-5", "key"),

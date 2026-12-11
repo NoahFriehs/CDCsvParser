@@ -1177,6 +1177,8 @@
     <string name="assistant_intro">Fragen Sie zu Ihrem Geld. Jede Zahl kommt aus der App; die Chips unter einer Antwort zeigen, was nachgeschlagen wurde.</string>
     <string name="assistant_hint">Ihre Frage</string>
     <string name="assistant_send">Fragen</string>
+    <string name="assistant_stop">Stopp</string>
+    <string name="assistant_stopped">Gestoppt - keine Antwort.</string>
     <string name="assistant_close">Schließen</string>
     <string name="assistant_thinking">Wird nachgeschlagen…</string>
     <string name="assistant_hidden">Antwort verborgen (Privatsphäre-Modus) - zum Anzeigen tippen</string>
