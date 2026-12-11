@@ -348,7 +348,10 @@ fun AppNavHost(showLoginFirst: Boolean) {
                                 page = settingsPageOf(entry.toRoute<SettingsPageRoute>().page),
                             )
                         }
-                        composable<AlertsRoute> { AlertsDestination() }
+                        composable<AlertsRoute> {
+                            SecureWhileShown()
+                            AlertsDestination()
+                        }
                         composable<ManualRoute> {
                             SecureWhileShown()
                             ManualScreen()
