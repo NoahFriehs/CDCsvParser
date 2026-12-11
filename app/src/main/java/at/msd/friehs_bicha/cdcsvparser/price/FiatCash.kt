@@ -7,7 +7,7 @@ package at.msd.friehs_bicha.cdcsvparser.price
  * cached `<CUR>EUR=X` rate the core's conversion also uses.
  */
 object FiatCash {
-    /** The core's fiat table (`BaseTransaction::isFiatCurrency`) - keep in lockstep. */
+    /** The core's fiat table (`BaseTransaction::isFiatCurrency`); a JVM test fails when the two differ. */
     val CODES = setOf("EUR", "USD", "GBP", "CHF", "JPY", "CNY", "CAD", "AUD", "NZD")
 
     /** EUR per unit of a non-EUR currency from the stock-quote FX cache; a seam for JVM tests. */

@@ -6,6 +6,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.walletPartOf
 import at.msd.friehs_bicha.cdcsvparser.ui.display.walletRow
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnSeriesBuilder
+import java.io.File
 import java.math.BigDecimal
 import java.time.LocalDate
 import org.junit.After
@@ -35,6 +36,16 @@ class FiatCashTest {
     }
 
     private fun wallet(code: String, amount: Double) = Wallet(code, BigDecimal(amount), BigDecimal.ZERO, BigDecimal.ZERO)
+
+    @Test
+    fun theFiatCodesAreTheCoresTable() {
+        // A code only the core knows would leave its cash an unpriced coin here.
+        val cpp = File("src/main/cpp/Transaction/BaseTransaction.cpp").readText()
+        val table = Regex("""fiatCurrencies\s*=\s*\{([^}]*)}""").find(cpp)?.groupValues?.get(1)
+            ?: error("BaseTransaction::isFiatCurrency table not found")
+        val core = Regex("\"([A-Z]{3})\"").findAll(table).map { it.groupValues[1] }.toSet()
+        assertEquals(core, FiatCash.CODES)
+    }
 
     @Test
     fun fiatCodesAreCashAndPricedAtTheirRate() {
