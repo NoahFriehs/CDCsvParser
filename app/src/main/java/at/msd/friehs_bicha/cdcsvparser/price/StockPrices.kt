@@ -209,6 +209,8 @@ object StockPriceStore {
     /** Serializes whole passes (the worker and a resume can overlap): no lost merge. */
     private val passLock = Any()
     private var model: FileModel? = null
+    /** Bumped by [clear]: a pass that started before it must not write its old model back. */
+    private var generation = 0
     @Volatile private var cooldownUntilMs = 0L
 
     private val _version = MutableStateFlow(0L)
@@ -254,26 +256,35 @@ object StockPriceStore {
     /** Refreshes the [currency] rate when older than the TTL. Blocking network; true = it changed. */
     fun refreshFxSync(currency: String): Boolean = synchronized(passLock) {
         if (System.currentTimeMillis() < cooldownUntilMs) return false
+        val startGeneration = synchronized(lock) { generation }
         val current = loaded()
         val old = current.fx[currency]
         val fx = fxEntry(current, currency, System.currentTimeMillis() / 1000) ?: return false
         if (fx === old) return false
         val next = current.copy(fx = current.fx + (currency to fx))
-        synchronized(lock) {
-            model = next
-            runCatching { file.writeText(json.encodeToString(FileModel.serializer(), next)) }
-                .onFailure { FileLog.e(TAG, "Writing the stock price cache failed: $it") }
-        }
-        true
+        store(next, startGeneration)
     }
 
     /** Drops every stored price (the settings cache-delete and the full wipe). */
     fun clear() {
         synchronized(lock) {
+            generation++
             model = FileModel()
             file.delete()
         }
         _version.value++
+    }
+
+    /** Installs + writes [next] unless [clear] ran since [startGeneration]; true = stored. */
+    private fun store(next: FileModel, startGeneration: Int): Boolean = synchronized(lock) {
+        if (generation != startGeneration) {
+            FileLog.d(TAG, "The price cache was cleared during the pass; its result is dropped")
+            return false
+        }
+        model = next
+        runCatching { file.writeText(json.encodeToString(FileModel.serializer(), next)) }
+            .onFailure { FileLog.e(TAG, "Writing the stock price cache failed: $it") }
+        true
     }
 
     /**
@@ -288,6 +299,7 @@ object StockPriceStore {
     private fun refreshLocked(symbols: Collection<String>): Boolean {
         if (symbols.isEmpty()) return false
         val nowSec = System.currentTimeMillis() / 1000
+        val startGeneration = synchronized(lock) { generation }
         var current = loaded()
         var changed = false
         for (symbol in symbols.distinct()) {
@@ -356,14 +368,7 @@ object StockPriceStore {
             changed = true
             FileLog.d(TAG, "$symbol: ${chart.currency} ${chart.price} -> ${entry.currentEur} EUR, ${entry.daily.size} days")
         }
-        if (changed) {
-            synchronized(lock) {
-                model = current
-                runCatching { file.writeText(json.encodeToString(FileModel.serializer(), current)) }
-                    .onFailure { FileLog.e(TAG, "Writing the stock price cache failed: $it") }
-            }
-        }
-        return changed
+        return changed && store(current, startGeneration)
     }
 
     /** Ticker → the onvista (kind, ISIN) that passed the plausibility check once. */

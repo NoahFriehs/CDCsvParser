@@ -86,7 +86,9 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.WrapUpScreen
 fun AppNavHost(showLoginFirst: Boolean) {
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
-    var progressVisible by rememberSaveable { mutableStateOf(false) }
+    // Not saveable: the pick's processing runs in this composition's scope, so a
+    // recreated activity has nothing left that would ever clear a restored flag.
+    var progressVisible by remember { mutableStateOf(false) }
     // A Holdings section another tab asked for, applied once by the Holdings root.
     var holdingsRequest by remember { mutableStateOf<HoldingsSection?>(null) }
     /** The open position's name for the app bar; null = the route's own title. */

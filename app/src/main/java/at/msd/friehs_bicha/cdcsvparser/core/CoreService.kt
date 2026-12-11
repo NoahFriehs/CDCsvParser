@@ -557,7 +557,7 @@ class CoreService private constructor() {
          * operation off that thread.
          *
          * A failing step does NOT abort the rest of the wipe: the
-         * stores are independent (a Room failure must not leave the
+         * stores are independent (one failing store must not leave the
          * caches and the history behind), and the result reports what
          * the core step managed to clear. The Firebase account and its
          * cloud document are NOT touched - the wipe is client-side

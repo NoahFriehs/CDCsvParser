@@ -105,14 +105,18 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
     var moversOptions by remember { mutableStateOf(false) }
     var minPercentText by remember { mutableStateOf(PreferenceHelper.getWrapUpMinPercent(context)) }
     val minShare = WrapUpLines.parsePercent(minPercentText)
-    val allMovers = remember(month, wrap, history) {
-        val wallets = Core.chartSeriesFeed.value?.let { parseWalletSeries(it.wallet) }.orEmpty()
-        val coins = (wallets.keys + wrap?.moved?.keys.orEmpty()).filter { it != "EUR" }.toSet()
-        val closes = history.mapValues { it.value.points }
-        val movers = WrapUpLines.movers(month, coins, closes, LocalDate.now())
-        val endDay = minOf(month.atEndOfMonth(), LocalDate.now()).toEpochDay()
-        val balances = wallets.mapValues { (_, days) -> days.map { it.date.toEpochDay() to it.balance } }
-        movers to WrapUpLines.sharesOn(endDay, balances, closes)
+    // Parsed off the main thread: every price publish re-runs it.
+    val allMovers by produceState(emptyList<WrapUpLines.Mover>() to emptyMap<String, Double>(), month, wrap, history) {
+        val walletSeries = Core.chartSeriesFeed.value?.wallet
+        value = withContext(Dispatchers.Default) {
+            val wallets = walletSeries?.let { parseWalletSeries(it) }.orEmpty()
+            val coins = (wallets.keys + wrap?.moved?.keys.orEmpty()).filter { it != "EUR" }.toSet()
+            val closes = history.mapValues { it.value.points }
+            val movers = WrapUpLines.movers(month, coins, closes, LocalDate.now())
+            val endDay = minOf(month.atEndOfMonth(), LocalDate.now()).toEpochDay()
+            val balances = wallets.mapValues { (_, days) -> days.map { it.date.toEpochDay() to it.balance } }
+            movers to WrapUpLines.sharesOn(endDay, balances, closes)
+        }
     }
     val movers = remember(allMovers, hideSmall, minShare) {
         val (list, shares) = allMovers

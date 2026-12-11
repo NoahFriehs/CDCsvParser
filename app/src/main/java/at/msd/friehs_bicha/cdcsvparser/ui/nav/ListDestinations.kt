@@ -8,6 +8,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -61,7 +62,9 @@ import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import com.google.firebase.auth.FirebaseAuth
 import java.math.BigDecimal
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.withContext
 
 private const val EMAIL_ADDRESS = "cdcsvparser@gmail.com"
 
@@ -292,19 +295,22 @@ fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> U
         FileLog.d("AssetsFilter", "showing aggregates for wallet $id (${selected.name})")
     }
     // The wallet's value per day: its ledger quantity at that day's close
-    // (cash at face value; card and outside wallets have no chart).
-    val valuePoints = remember(selected?.walletId, history, Core.chartSeriesFeed.value) {
+    // (cash at face value; card and outside wallets have no chart). Parsed
+    // off the main thread: every price publish re-runs it.
+    val walletSeries = Core.chartSeriesFeed.value?.wallet
+    val valuePoints by produceState(emptyList<Pair<LocalDate, Double>>(), selected?.walletId, history, walletSeries) {
         val wallet = selected
-        if (wallet == null || wallet.isOutside || wallet.part == WalletPart.CARD) {
+        value = if (wallet == null || wallet.isOutside || wallet.part == WalletPart.CARD || walletSeries == null) {
             emptyList()
         } else {
-            val days = Core.chartSeriesFeed.value?.let { parseWalletSeries(it.wallet)[wallet.currencyType] }.orEmpty()
-            walletDailyValues(
-                days = days,
-                closes = history[wallet.currencyType]?.points.orEmpty(),
-                today = LocalDate.now(),
-                unitPrice = if (wallet.part == WalletPart.CASH) FiatCash.eurPerUnit(wallet.currencyType) else null,
-            )
+            withContext(Dispatchers.Default) {
+                walletDailyValues(
+                    days = parseWalletSeries(walletSeries)[wallet.currencyType].orEmpty(),
+                    closes = history[wallet.currencyType]?.points.orEmpty(),
+                    today = LocalDate.now(),
+                    unitPrice = if (wallet.part == WalletPart.CASH) FiatCash.eurPerUnit(wallet.currencyType) else null,
+                )
+            }
         }
     }
     // The app bar names the position (the coin or the fund), not "Wallet".
@@ -326,13 +332,17 @@ fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> U
             return@LaunchedEffect
         }
         val spent = coreOrBusy { Core.spentOf(listOf(cur), 0) } ?: return@LaunchedEffect
-        val legs = TransferCost.parse(Core.chartSeriesFeed.value?.uncosted.orEmpty()).filter { it.currency == cur }
-        investedFlows = parsePartSpent(spent).map { it.date to it.value } +
-            TransferCost.dailyFlows(legs, history.mapValues { it.value.points }, HeldPrices.fromCache(listOf(cur)))
+        val uncosted = Core.chartSeriesFeed.value?.uncosted.orEmpty()
+        investedFlows = withContext(Dispatchers.Default) {
+            val legs = TransferCost.parse(uncosted).filter { it.currency == cur }
+            parsePartSpent(spent).map { it.date to it.value } +
+                TransferCost.dailyFlows(legs, history.mapValues { it.value.points }, HeldPrices.fromCache(listOf(cur)))
+        }
     }
-    val hasRewards = remember(currency, Core.chartSeriesFeed.value) {
-        val days = Core.chartSeriesFeed.value?.let { parseWalletSeries(it.wallet)[currency] }.orEmpty()
-        days.any { it.bonus != 0.0 }
+    val hasRewards by produceState(false, currency, walletSeries) {
+        value = walletSeries != null && withContext(Dispatchers.Default) {
+            parseWalletSeries(walletSeries)[currency].orEmpty().any { it.bonus != 0.0 }
+        }
     }
     AssetsFilterScreen(
         wallets = wallets,

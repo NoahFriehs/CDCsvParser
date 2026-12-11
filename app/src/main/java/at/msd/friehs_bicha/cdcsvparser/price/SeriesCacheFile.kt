@@ -48,7 +48,12 @@ internal object SeriesCacheFile {
         return out
     }
 
-    /** Writes [entries] to [file] through a temp file + rename. */
+    /**
+     * Writes [entries] to [file] through a temp file + rename. A superseded
+     * history pass can still be saving while its successor writes, so each
+     * write gets its own temp file and the renames are serialized: two
+     * writers sharing one temp name interleave into an unreadable cache.
+     */
     fun write(file: File, stampKey: String, entries: Map<String, Entry>) {
         val root = JsonObject(
             entries.mapValues { (_, entry) ->
@@ -62,11 +67,16 @@ internal object SeriesCacheFile {
                 )
             },
         )
-        val tmp = File(file.parentFile, file.name + ".tmp")
-        tmp.writeText(root.toString())
-        if (!tmp.renameTo(file)) {
-            tmp.copyTo(file, overwrite = true)
+        val tmp = File.createTempFile(file.name, ".tmp", file.parentFile)
+        try {
+            tmp.writeText(root.toString())
+            synchronized(writeLock) {
+                if (!tmp.renameTo(file)) tmp.copyTo(file, overwrite = true)
+            }
+        } finally {
             tmp.delete()
         }
     }
+
+    private val writeLock = Any()
 }

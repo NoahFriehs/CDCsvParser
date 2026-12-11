@@ -10,9 +10,7 @@ import java.math.BigDecimal
  * Restore-only since the Kotlin standard island retired: the C++ core is
  * the only standard producer (its posts build the plain [Wallet] entity),
  * and the only surviving constructor path is the encrypted-cloud restore
- * ([fromDb]) which rebuilds a wallet from a stored document. The Room
- * write path (legacy schema) persists plain [Wallet] rows and never
- * constructs this class.
+ * ([fromDb]) which rebuilds a wallet from a stored document.
  */
 class CDCWallet : Wallet, Serializable {
 

@@ -72,13 +72,11 @@ internal object StockQuotes : QuoteStore {
 
     override fun refreshSync(symbols: List<String>): Boolean = StockPriceStore.refreshSync(symbols)
 
-    override fun pushToCore(core: CoreService): Map<String, Double> {
-        // ISIN wallets are valued with the crypto price push (HeldPrices
-        // reads the stock quotes for them).
-        val prices = StockPriceStore.currentPrices()
-        CryptoQuotes.pushHeld(core)
-        return prices
-    }
+    // ISIN wallets are valued with the crypto price push (HeldPrices reads
+    // the stock quotes for them). Only the held prices come back: the store
+    // also holds benchmark / watchlist tickers, and one named like a held
+    // coin would mark that coin priced.
+    override fun pushToCore(core: CoreService): Map<String, Double> = CryptoQuotes.pushHeld(core)
 
     override fun publish() = StockPriceStore.publish()
 
@@ -117,7 +115,7 @@ internal object QuoteStores {
         return changed
     }
 
-    /** Pushes every store into [core]; the merged quotes. Runs on the cpp-core thread. */
+    /** Pushes every store into [core]; the held positions' merged quotes. Runs on the cpp-core thread. */
     fun pushAll(core: CoreService): Map<String, Double> =
         all.fold(emptyMap()) { acc, store -> acc + store.pushToCore(core) }
 
