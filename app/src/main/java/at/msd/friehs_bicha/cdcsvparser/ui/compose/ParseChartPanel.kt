@@ -147,21 +147,31 @@ internal fun ChartPanel(
     var showValuesDialog by remember { mutableStateOf(false) }
     var optionsOpen by remember { mutableStateOf(false) }
     val today = remember { LocalDate.now() }
+    // These walk every wallet day or every price point, and the price pass
+    // changes their inputs every few hundred ms: the first value is built in
+    // place, later ones off the main thread (the previous one stays shown).
     // The custom range never goes before the first activity day.
-    val firstActivity = remember(seriesData, walletData) {
-        (walletData.values.flatten().map { it.date } +
-            seriesData.values.flatten().map { it.date }).minOrNull() ?: today
+    fun firstActivityOf() = (walletData.values.flatten().map { it.date } +
+        seriesData.values.flatten().map { it.date }).minOrNull() ?: today
+    val firstActivity by produceState(remember { firstActivityOf() }, seriesData, walletData) {
+        value = withContext(Dispatchers.Default) { firstActivityOf() }
     }
-    val priceSeriesMap = remember(history) {
-        history.mapValues { PriceSeries(it.value.points) }
+    fun priceSeriesOf() = history.mapValues { PriceSeries(it.value.points) }
+    val priceSeriesMap by produceState(remember { priceSeriesOf() }, history) {
+        value = withContext(Dispatchers.Default) { priceSeriesOf() }
     }
     // The last ledger transaction date - label-only now (the intraday
     // frames no longer anchor to it; see the note's "data until").
-    val lastTxDate = remember(walletData) { walletData.values.flatten().maxOfOrNull { it.date } }
+    val lastTxDate by produceState(remember { walletData.values.flatten().maxOfOrNull { it.date } }, walletData) {
+        value = withContext(Dispatchers.Default) { walletData.values.flatten().maxOfOrNull { it.date } }
+    }
     // Coins moved without a cost count at their day's close, as on the P/L card.
-    val transferFlow = remember(uncostedSeries, history, aggregateWallets.keys, currentPrices) {
+    fun transferFlowOf(): List<DailyPoint> {
         val legs = TransferCost.parse(uncostedSeries).filter { it.currency in aggregateWallets.keys }
-        TransferCost.dailyFlows(legs, history.mapValues { it.value.points }, currentPrices).map { DailyPoint(it.first, it.second) }
+        return TransferCost.dailyFlows(legs, history.mapValues { it.value.points }, currentPrices).map { DailyPoint(it.first, it.second) }
+    }
+    val transferFlow by produceState(remember { transferFlowOf() }, uncostedSeries, history, aggregateWallets.keys, currentPrices) {
+        value = withContext(Dispatchers.Default) { transferFlowOf() }
     }
     fun computeHistorical() = historicalStockSeries(
         walletSeries = aggregateWallets,
