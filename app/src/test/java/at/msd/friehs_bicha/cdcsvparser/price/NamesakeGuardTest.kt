@@ -98,6 +98,9 @@ class NamesakeGuardTest {
         assertFalse(CryptoPricesCryptoCompare.noLivePrice("NFT"))
         assertFalse(CryptoPricesCryptoCompare.noLivePrice("CAT"))
         // No CoinGecko coin is the held one: still no live price.
-        listOf("BOOST", "GODL", "XAU", "XVVS").forEach { assertTrue(it, CryptoPricesCryptoCompare.noLivePrice(it)) }
+        listOf("BOOST", "GODL", "XVVS").forEach { assertTrue(it, CryptoPricesCryptoCompare.noLivePrice(it)) }
+        // Gold in grams is priced from PAX Gold (PriceUnits).
+        assertFalse(CryptoPricesCryptoCompare.noLivePrice("XAU"))
+        assertEquals("pax-gold", CryptoPricesCryptoCompare.curatedId("PAXG"))
     }
 }

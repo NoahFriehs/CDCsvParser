@@ -71,7 +71,7 @@ class DeepHistoryTest {
     fun `kraken pair map covers the 14 EUR pairs and nothing else`() {
         assertEquals("XXBTZEUR", KrakenHistorySource.EUR_PAIRS["BTC"])
         assertEquals("XETHZEUR", KrakenHistorySource.EUR_PAIRS["ETH"])
-        assertEquals(14, KrakenHistorySource.EUR_PAIRS.size)   // exactly the 14 EUR pair keys
+        assertEquals(15, KrakenHistorySource.EUR_PAIRS.size)   // exactly the 15 EUR pair keys
         assertNull(KrakenHistorySource.EUR_PAIRS["DOGE"])
         assertNull(KrakenHistorySource.EUR_PAIRS["SOL"])
     }
@@ -124,6 +124,20 @@ class DeepHistoryTest {
     }
 
     // ------------------------------------------------ chain semantics
+
+    @Test
+    fun goldInGramsIsFetchedAsAnOunceOfPaxGoldAndScaled() {
+        val asked = ArrayList<String>()
+        val source = FakeSource("Kraken") { symbol, _, toDay ->
+            asked.add(symbol)
+            if (symbol == "PAXG") listOf(toDay - 1 to 3110.34768, toDay to 3421.38) else null
+        }
+        val (series, name) = DeepHistoryChain(listOf(source)).fetch("XAU", 0, 20_000)!!
+        assertEquals(listOf("PAXG"), asked)
+        assertEquals("Kraken", name)
+        assertEquals(100.0, series[0].second, 1e-9)            // 3110.35 EUR/oz = 100 EUR/g
+        assertEquals(110.0, series[1].second, 1e-3)
+    }
 
     private class FakeSource(
         override val name: String,

@@ -202,13 +202,13 @@ class AssetValuePricePassTest {
         // The provider's explicit 0.0 answer is stored as the static price.
         AssetValue.clearPriceCache()
         assetValue.staticLookup = { if (it == "GODL") 0.000211 else 0.0 }
-        provider.result = mapOf("GODL" to 0.0, "XAU" to 0.0)
+        provider.result = mapOf("GODL" to 0.0, "XVVS" to 0.0)
         val done = CountDownLatch(1)
-        assetValue.fetchPricesBulkAsync(listOf("GODL", "XAU")) { done.countDown() }
+        assetValue.fetchPricesBulkAsync(listOf("GODL", "XVVS")) { done.countDown() }
         assertTrue(done.await(5, TimeUnit.SECONDS))
-        val prices = assetValue.getPricesFromCache(listOf("GODL", "XAU"))
+        val prices = assetValue.getPricesFromCache(listOf("GODL", "XVVS"))
         assertEquals(0.000211, prices["GODL"]!!, 0.0)
         // Without a static price a blocklisted ticker stays an explicit 0.0.
-        assertEquals(0.0, prices["XAU"]!!, 0.0)
+        assertEquals(0.0, prices["XVVS"]!!, 0.0)
     }
 }

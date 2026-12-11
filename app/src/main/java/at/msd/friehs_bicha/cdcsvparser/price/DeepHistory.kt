@@ -57,11 +57,13 @@ class DeepHistoryChain(private val sources: List<DeepHistorySource>) {
             FileLog.d(TAG, "Deep history skipped for $symbol (ambiguous ticker, see NO_LIVE_PRICE_SYMBOLS).")
             return null
         }
+        // A symbol held in another unit (gold in grams) is fetched as its quote.
+        val quoted = PriceUnits.quotedAs(symbol) ?: symbol
         for (source in sources) {
             if (source.passExhausted) continue
-            val series = source.dailyEur(symbol, fromDay, toDay)
+            val series = source.dailyEur(quoted, fromDay, toDay)
             if (series != null && series.isNotEmpty() && series.last().first >= toDay - 1) {
-                return series to source.name
+                return series.map { (day, p) -> day to PriceUnits.toHeldUnit(symbol, p) } to source.name
             }
         }
         return null

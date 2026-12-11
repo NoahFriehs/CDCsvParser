@@ -86,8 +86,9 @@ class IntradayHistory(
      * last close).
      */
     fun ensure(symbol: String, daily: List<Pair<Long, Double>>, anchorDay: LocalDate): IntradayData? {
-        if (CryptoPricesCryptoCompare.noLivePrice(symbol)) {
-            return memo[symbol] // ambiguous tickers stay refinement-free
+        // Ambiguous tickers and assets held in another unit (gold in grams) stay refinement-free.
+        if (CryptoPricesCryptoCompare.noLivePrice(symbol) || PriceUnits.quotedAs(symbol) != null) {
+            return memo[symbol]
         }
         loadCache()
         // A cached set only counts while it reaches NOW: refinement data

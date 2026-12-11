@@ -117,12 +117,22 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
     }
 
     override fun getPrice(symbol: String): Double? {
-        val ccPrice = fetchCryptoCompare(symbol, cryptoCompareKey())
-        if (ccPrice != null) return ccPrice
-        return fetchCoinGecko(symbol)
+        val quoted = PriceUnits.quotedAs(symbol) ?: symbol
+        val price = fetchCryptoCompare(quoted, cryptoCompareKey()) ?: fetchCoinGecko(quoted) ?: return null
+        return PriceUnits.toHeldUnit(symbol, price)
     }
 
     override fun getPricesBulk(symbols: List<String>): Map<String, Double> {
+        if (symbols.isEmpty()) return emptyMap()
+        // A symbol held in another unit (gold in grams) asks for its quoted ticker.
+        val quoted = symbols.associateWith { PriceUnits.quotedAs(it) ?: it }
+        val byQuote = quotedPricesBulk(quoted.values.distinct())
+        val out = LinkedHashMap<String, Double>()
+        for ((symbol, q) in quoted) byQuote[q]?.let { out[symbol] = PriceUnits.toHeldUnit(symbol, it) }
+        return out
+    }
+
+    private fun quotedPricesBulk(symbols: List<String>): Map<String, Double> {
         if (symbols.isEmpty()) return emptyMap()
         // Pass 1: CryptoCompare, one call per symbol, while the circuit is closed.
         val prices = LinkedHashMap<String, Double>()
@@ -380,7 +390,10 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
      *         resolved (unknown symbol), the call failed, or the cooldown
      *         / blackout is active (transient - retry later).
      */
-    fun getHistory(symbol: String, days: Int): List<Pair<Long, Double>>? {
+    fun getHistory(symbol: String, days: Int): List<Pair<Long, Double>>? =
+        quotedHistory(PriceUnits.quotedAs(symbol) ?: symbol, days)?.map { (day, p) -> day to PriceUnits.toHeldUnit(symbol, p) }
+
+    private fun quotedHistory(symbol: String, days: Int): List<Pair<Long, Double>>? {
         if (days < 1) return null
         if (coinGeckoSkipMs() > 0) {
             FileLog.d(TAG_CG, "CoinGecko cooldown/blackout active; skipping history for $symbol.")
@@ -428,7 +441,11 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
      * points up to 90 d. [symbol] must resolve to a CoinGecko id; the
      * window is clamped so the span stays inside the API's 90-day limit.
      */
-    fun getHistoryRawHours(symbol: String, fromDay: Long, toDay: Long): List<Pair<Long, Double>>? {
+    fun getHistoryRawHours(symbol: String, fromDay: Long, toDay: Long): List<Pair<Long, Double>>? =
+        quotedHistoryRawHours(PriceUnits.quotedAs(symbol) ?: symbol, fromDay, toDay)
+            ?.map { (ts, p) -> ts to PriceUnits.toHeldUnit(symbol, p) }
+
+    private fun quotedHistoryRawHours(symbol: String, fromDay: Long, toDay: Long): List<Pair<Long, Double>>? {
         if (fromDay >= toDay) return null
         if (coinGeckoSkipMs() > 0) {
             FileLog.d(TAG_CG, "CoinGecko cooldown/blackout active; skipping raw history for $symbol.")
@@ -635,10 +652,11 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
          * coins — see the 2026-10-08 BOOST incident: 471 M tokens priced at
          * the wrong BOOST, a 764 k€ phantom position; CoinGecko lists no
          * Cronos BOOST). GODL: CoinGecko's only GODL is a Solana namesake
-         * worth ~750x the held token. XAU is gold in grams, xVVS is not
-         * listed. NFT and CAT left the list for curated ids (KEY_MAPPINGS).
+         * worth ~750x the held token. xVVS is not listed. NFT and CAT left
+         * the list for curated ids (KEY_MAPPINGS), XAU for a gram price
+         * from PAX Gold (PriceUnits).
          */
-        internal val NO_LIVE_PRICE_SYMBOLS = setOf("XAU", "XVVS", "BOOST", "GODL")
+        internal val NO_LIVE_PRICE_SYMBOLS = setOf("XVVS", "BOOST", "GODL")
 
         /**
          * How far a searched id's price may sit from the static reference
@@ -731,6 +749,8 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
             "LAI" to "lead-ai", "MRSOON" to "tonstation", "OOB" to "oobit-2",
             "RVV" to "astra-nova", "SDM" to "shieldeum", "SQD" to "subsquid",
             "NFT" to "apenft", "CAT" to "simon-s-cat",
+            // One troy ounce of gold: the quote behind XAU (grams, PriceUnits).
+            "PAXG" to "pax-gold",
         )
 
         /** The curated CoinGecko id of [upper]; null = resolved by search. */

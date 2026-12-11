@@ -142,6 +142,7 @@ class KrakenHistorySource(
             "AIOZ" to "AIOZEUR",
             "REZ" to "REZEUR",
             "2Z" to "2ZEUR",
+            "PAXG" to "PAXGEUR",
         )
 
         /**

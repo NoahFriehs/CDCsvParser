@@ -65,7 +65,8 @@ class KrakenHistorySourceTest {
 
     @Test
     fun `EUR_PAIRS covers exactly the 14 Kraken EUR pairs`() {
-        assertEquals(14, KrakenHistorySource.EUR_PAIRS.size)
+        assertEquals(15, KrakenHistorySource.EUR_PAIRS.size)
+        assertEquals("PAXGEUR", KrakenHistorySource.EUR_PAIRS["PAXG"])
         assertEquals("XXBTZEUR", KrakenHistorySource.EUR_PAIRS["BTC"])
         assertEquals("XETHZEUR", KrakenHistorySource.EUR_PAIRS["ETH"])
         assertEquals("XXMRZEUR", KrakenHistorySource.EUR_PAIRS["XMR"])
