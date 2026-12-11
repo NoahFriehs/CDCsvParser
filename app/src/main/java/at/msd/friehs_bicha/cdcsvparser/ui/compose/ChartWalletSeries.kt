@@ -107,10 +107,11 @@ class PriceSeries(val points: List<Pair<Long, Double>>) {
  * @return the bucket points (value, P/L, bonus, chronological) plus
  *         [HistoricalSeries.estimatedCount] — the number of LEADING points
  *         priced by first-price back-fill (an estimate) rather than real
- *         history: a bucket is estimated when it ends before the earliest
- *         day all priced symbols have data (or when there is no history at
- *         all, except the live-price-pinned last bucket). The chart draws
- *         that region dashed.
+ *         history: a bucket is estimated when a symbol held in it has no real
+ *         price yet (per symbol, from its own first real day; no history
+ *         at all counts too, except the live-price-pinned last bucket).
+ *         The count runs through the LAST such bucket, so the dashed
+ *         prefix may contain real buckets.
  */
 fun historicalStockSeries(
     walletSeries: Map<String, List<WalletDay>>,

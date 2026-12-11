@@ -3,6 +3,7 @@ package at.msd.friehs_bicha.cdcsvparser.ui.compose
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -112,7 +113,8 @@ fun SettingsScreen(
     if (showProfiles) ImportProfilesSheet(onDismiss = { showProfiles = false })
     var showDeleteAllDataDialog by remember { mutableStateOf(false) }
 
-    Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { padding ->
+    // The activity root already pads for the system bars (and the cut-out).
+    Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }, contentWindowInsets = WindowInsets(0)) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()

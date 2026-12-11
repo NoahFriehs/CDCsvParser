@@ -2,6 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.transactions
 
 import at.msd.friehs_bicha.cdcsvparser.util.Converter
 import at.msd.friehs_bicha.cdcsvparser.util.CurrencyType
+import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import com.google.firebase.Timestamp
 import java.io.Serializable
 import java.math.BigDecimal
@@ -237,7 +238,10 @@ open class Transaction : Serializable {
                 transaction["description"] as? String ?: "",
                 (transaction["walletId"] as? Number)?.toInt() ?: 0,
                 (transaction["fromWalletId"] as? Number)?.toInt() ?: 0,
-                (transaction["date"] as? Timestamp)?.toDate() ?: Date(0),
+                (transaction["date"] as? Timestamp)?.toDate() ?: Date(0).also {
+                    // The placeholder lands in the core as a real date: leave a trace.
+                    FileLog.w("Transaction", "Cloud row ${transaction["transactionId"]} has no date: restored as 1970-01-01")
+                },
                 transaction["currencyType"] as? String ?: "",
                 (transaction["amount"] as? Number)?.toDouble() ?: 0.0,
                 (transaction["nativeAmount"] as? Number)?.toDouble() ?: 0.0,

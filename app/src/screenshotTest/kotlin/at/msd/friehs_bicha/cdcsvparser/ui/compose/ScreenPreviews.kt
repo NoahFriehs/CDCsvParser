@@ -15,8 +15,9 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportSource
 import com.android.tools.screenshot.PreviewTest
 
 /** Every screenshot in both themes, at the local AVD's phone width. */
-@Preview(name = "light", widthDp = 411, showBackground = true)
-@Preview(name = "dark", widthDp = 411, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+// Locale and font scale pinned: the references must not follow the recording host.
+@Preview(name = "light", widthDp = 411, showBackground = true, locale = "en", fontScale = 1f)
+@Preview(name = "dark", widthDp = 411, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES, locale = "en", fontScale = 1f)
 annotation class LightDark
 
 @Composable
@@ -55,7 +56,6 @@ fun MoreScreenPreview() = Themed {
         isSignedIn = false,
         onHistoryClick = {},
         onLoadFromDbClick = {},
-        onAlertsClick = {},
         onManualClick = {},
         onSpendingClick = {},
         onWrapUpClick = {},
