@@ -228,6 +228,19 @@ class RowModelsTest {
     }
 
     @Test
+    fun aSoldOutPositionShowsItsResultAgainstWhatItsBuysCost() {
+        // Bought for 200, sold for 198.17: 0 held, 1.83 net cost left.
+        val xau = Wallet("XAU", BigDecimal.ZERO, BigDecimal("1.83"))
+        xau.transactions.add(tx("buy", 2.0, "XAU", 200.0).apply { transactionType = TransactionType.crypto_purchase })
+        xau.transactions.add(tx("sell", -2.0, "XAU", -198.17).apply { transactionType = TransactionType.crypto_purchase })
+        val row = walletRow(xau)
+        assertEquals(-1.83, row.pnlEur!!, 1e-9)
+        assertTrue(row.percentText, row.percentText!!.matches(Regex("-0[.,]92 ?%")))
+        // A closed position with no known buy (only moved in) gets no percent.
+        assertNull(walletRow(Wallet("XAU", BigDecimal.ZERO, BigDecimal("1.83"))).percentText)
+    }
+
+    @Test
     fun aTransferredCoinCountsAtItsArrivalValueNotAsProfit() {
         AssetValue.getInstance().staticLookup = { 1500.0 }
         // 0.1 ETH deposited (no cost in the export), priced 150 EUR on arrival.

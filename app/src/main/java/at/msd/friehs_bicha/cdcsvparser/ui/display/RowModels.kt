@@ -8,6 +8,7 @@ import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
+import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionType
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
@@ -19,6 +20,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 
 /** Row icon family, resolved by the adapter to a drawable + tint. */
 enum class TransactionIcon { CREDIT, DEBIT, PURCHASE, OTHER }
@@ -243,6 +245,10 @@ fun walletRow(wallet: Wallet, transfer: TransferCost.Cost? = null): WalletRow {
     val unpriced = (holding || cash) && wallet.amount.toDouble() != 0.0 && unitPriceEur(wallet.currencyType) <= 0.0
     var percentProfit = assetValue / cost * 100
     if (percentProfit.isNaN()) percentProfit = 0.0
+    // A sold-out position: its result against what its buys cost - against
+    // the 0 value it would always read -100 %.
+    val closed = holding && !wallet.isOutsideWallet && abs(wallet.amount.toDouble()) < 1e-9
+    val boughtEur = if (closed) grossBuyCostEur(wallet) + (moved?.eur ?: 0.0) else 0.0
     val trend = when {
         percentProfit > 100 -> ProfitTrend.POSITIVE
         percentProfit == 100.0 || percentProfit == 0.0 -> ProfitTrend.NEUTRAL
@@ -258,7 +264,11 @@ fun walletRow(wallet: Wallet, transfer: TransferCost.Cost? = null): WalletRow {
         assetValueText = StringHelper.formatAmountToString(assetValue),
         // Without a cost (a gift, a transfer in, a reward) a percent would
         // be infinite: none is shown.
-        percentText = if (FiatCash.isFiat(wallet.currencyType) || cost <= 0.0 || unpriced || costUnknown) {
+        percentText = if (FiatCash.isFiat(wallet.currencyType) || unpriced || costUnknown) {
+            null
+        } else if (closed) {
+            if (boughtEur > 0.0) StringHelper.formatAmountToString((assetValue - cost) / boughtEur * 100, 2, "%", true) else null
+        } else if (cost <= 0.0) {
             null
         } else {
             StringHelper.formatAmountToString(percentProfit - 100, 2, "%", true)
@@ -285,6 +295,14 @@ fun walletRow(wallet: Wallet, transfer: TransferCost.Cost? = null): WalletRow {
             CryptoPricesCryptoCompare.noLivePrice(wallet.currencyType),
     )
 }
+
+/** What the wallet's buys paid, EUR: the purchases only, not its sales or rewards. */
+internal fun grossBuyCostEur(wallet: Wallet): Double =
+    wallet.transactions.filterNotNull().sumOf { tx ->
+        val buy = tx.transactionType == TransactionType.crypto_purchase ||
+            tx.transactionType == TransactionType.viban_purchase
+        if (buy && tx.amount.signum() > 0 && tx.nativeAmount.signum() > 0) tx.nativeAmount.toDouble() else 0.0
+    }
 
 /**
  * Incomplete-history detection: a wallet whose FINAL computed
