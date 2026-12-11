@@ -61,6 +61,18 @@ class AssetValuePricePassTest {
         provider.block = null
     }
 
+    // -- the worker refresh ------------------------------------------------
+
+    @Test
+    fun `the worker refresh caches like the in-app pass, a 0 answer included`() {
+        assetValue.cache.addPrice("JUNK", 5.0, Instant.now().minusSeconds(3_600))
+        provider.result = mapOf("BTC" to 100_000.0, "JUNK" to 0.0)
+        assertTrue(assetValue.refreshSync(listOf("BTC", "JUNK")))
+        val prices = assetValue.getPricesFromCache(listOf("BTC", "JUNK"))
+        assertEquals(100_000.0, prices["BTC"]!!, 0.0)
+        assertEquals("a known-priceless answer replaces the old price", 0.0, prices["JUNK"]!!, 0.0)
+    }
+
     // -- phase 1: getPricesFromCache ------------------------------------
 
     @Test

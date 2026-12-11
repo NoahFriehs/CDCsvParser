@@ -138,14 +138,6 @@ class PriceCache : Serializable {
         return restored
     }
 
-    fun reloadCache(assetValue: AssetValue) {
-        cache.forEach {
-            val price = assetValue.getPrice(it.key)
-            if (price != 0.0) {
-                cache[it.key] = Cache(it.key, price)
-            }
-        }
-    }
 
 
 }

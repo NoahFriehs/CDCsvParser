@@ -125,6 +125,17 @@ class AssetValue private constructor() : Serializable {
         }
 
     /**
+     * The one funnel for a provider's bulk answer (the in-app pass, the
+     * worker, the probe): caches what came back - a known-priceless symbol
+     * as its explicit 0.0, see [withNoLiveStatic] - and persists, so every
+     * path leaves the same cache for the next cold start.
+     */
+    private fun storeBulk(bulk: Map<String, Double>) {
+        bulk.forEach { (symbol, price) -> cache.addPrice(symbol, withNoLiveStatic(symbol, price)) }
+        persistCache()
+    }
+
+    /**
      * The connectivity flag writer (result-based): a failed provider
      * fetch marks the app offline UNLESS the provider is in its 429
      * cooldown/blackout - a rate limit is not an outage, and the
@@ -393,8 +404,7 @@ class AssetValue private constructor() : Serializable {
                     // its stale / static fallback and is fetched again on
                     // the next pass; a known-priceless symbol arrives as
                     // an explicit 0.0.
-                    bulk.forEach { (symbol, price) -> cache.addPrice(symbol, withNoLiveStatic(symbol, price)) }
-                    persistCache()
+                    storeBulk(bulk)
                     isConnected = true
                     isRunning = true
                     cached = true
@@ -423,47 +433,16 @@ class AssetValue private constructor() : Serializable {
     }
 
     /**
-     * Loads the prices of the given symbols with one bulk provider call on
-     * the background executor. Symbols already covered by a fresh cache
-     * entry are skipped.
-     */
-    fun loadCache(symbols: List<String>): Boolean {
-        executor.execute {
-            val missing = symbols.filter { it != "EUR" && !cache.testCache(it) }.distinct()
-            if (missing.isEmpty()) return@execute
-            val bulk = priceProvider.getPricesBulk(missing)
-            bulk.forEach { (symbol, price) -> cache.addPrice(symbol, withNoLiveStatic(symbol, price)) }
-            if (bulk.isEmpty()) markOfflineUnlessRateLimited() else isConnected = true
-            isRunning = bulk.isNotEmpty()
-        }
-        return isConnected && isRunning
-    }
-
-    /**
-     * Reloads all cached prices with one bulk provider call on the
-     * background executor. Symbols whose fresh price could not be fetched
-     * keep their previous cache entry.
-     */
-    fun reloadCache(): Boolean {
-        executor.execute {
-            reloadCacheSync()
-        }
-        return isConnected && isRunning
-    }
-
-    /**
-     * Same as [reloadCache] but runs the bulk call on the CALLING thread
-     * and reports whether it actually refreshed anything. Used by the
-     * WorkManager price-refresh worker (a Worker must observe its own
-     * result; [reloadCache]'s fire-and-forget executor would outlive the
-     * worker's lifetime).
+     * Refreshes every cached symbol on the CALLING thread and reports
+     * whether anything came back (the WorkManager price-refresh worker
+     * must observe its own result).
      */
     fun reloadCacheSync(): Boolean = refreshSync(cache.keys())
 
     /**
      * The synchronous bulk refresh for [symbols] (the background worker
      * path — never call it on the main or cpp-core thread): fetches and
-     * caches every non-zero price; false when nothing came back.
+     * caches like the in-app bulk pass; false when nothing came back.
      */
     fun refreshSync(symbols: List<String>): Boolean {
         if (symbols.isEmpty()) return false
@@ -471,10 +450,7 @@ class AssetValue private constructor() : Serializable {
         // clears it (a flag left by an earlier failure would otherwise keep
         // every background pass of a warm process from fetching).
         val bulk = priceProvider.getPricesBulk(symbols)
-        bulk.forEach { (symbol, price) ->
-            if (price != 0.0) cache.addPrice(symbol, price)
-        }
-        if (bulk.isNotEmpty()) persistCache()
+        if (bulk.isNotEmpty()) storeBulk(bulk)
         if (bulk.isEmpty()) markOfflineUnlessRateLimited() else isConnected = true
         isRunning = bulk.isNotEmpty()
         return bulk.isNotEmpty()
@@ -500,7 +476,7 @@ class AssetValue private constructor() : Serializable {
                 }
 
                 else -> {
-                    cache.addPrice("BTC", priceApi)
+                    storeBulk(mapOf("BTC" to priceApi))
                     isConnected = true
                     isRunning = true
                 }

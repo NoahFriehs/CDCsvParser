@@ -118,12 +118,19 @@ fun SpendingScreen(onImport: () -> Unit = {}) {
         } ?: history
     }
 
+    val snackbar = LocalSnackbarHost.current
+    val saveFailed = stringResource(R.string.assets_save_failed)
     fun edit(line: String?, deleteId: String?) {
         scope.launch {
-            coreOrBusy {
-                if (line != null) CoreService.sheetUpsert(line)
-                if (deleteId != null) CoreService.sheetDeleteEntry(deleteId)
+            val ok = coreOrBusy {
+                (line == null || CoreService.sheetUpsert(line)) &&
+                    (deleteId == null || CoreService.sheetDeleteEntry(deleteId))
             } ?: return@launch
+            // A rejected entry keeps the dialog open: closing it would read as saved.
+            if (!ok) {
+                snackbar?.showSnackbar(saveFailed)
+                return@launch
+            }
             dialog = null
             reloadKey++
         }
