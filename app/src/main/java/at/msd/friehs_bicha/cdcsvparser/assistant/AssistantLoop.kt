@@ -49,6 +49,9 @@ object AssistantLoop {
     fun systemPrompt(language: String, today: LocalDate, limited: Boolean): String = buildString {
         append("You answer questions about the user's own finances, tracked in a personal finance app. ")
         append("Today is $today. Amounts are in EUR. ")
+        // A model echoed "134.326" (EUR) into German, where it reads as thousands.
+        append("Tool figures use '.' as the decimal point and no thousands separator; ")
+        append("write amounts in the answer language's usual number format. ")
         if (limited) {
             append("Use only the figures given in the user's message. ")
         } else {

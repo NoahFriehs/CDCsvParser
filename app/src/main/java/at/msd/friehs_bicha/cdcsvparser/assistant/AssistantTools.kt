@@ -135,14 +135,16 @@ object AssistantTools {
     private fun netWorth(source: ToolSource): String {
         val f = source.netWorthLine()?.split(';') ?: return "no data imported"
         if (f.size != 5) return "no data imported"
-        return "tracked assets (wallets incl. cash) ${f[1]} EUR\nother assets ${f[2]} EUR\nliabilities ${f[3]} EUR\nnet worth ${f[4]} EUR"
+        // The core's fields carry up to six decimals: EUR goes out as cents.
+        val (tracked, other, liabilities, net) = f.drop(1).map { it.toDoubleOrNull()?.let(::eur) ?: it }
+        return "tracked assets (wallets incl. cash) $tracked EUR\nother assets $other EUR\nliabilities $liabilities EUR\nnet worth $net EUR"
     }
 
     private fun holdings(source: ToolSource): String {
         val rows = source.wallets().filter { it.amount != 0.0 }
         if (rows.isEmpty()) return "no holdings"
         return "symbol;name;amount;valueEur;investedEur\n" + rows.sortedByDescending { it.valueEur ?: 0.0 }.joinToString("\n") {
-            listOf(it.symbol, it.name.orEmpty(), num(it.amount), it.valueEur?.let(::num) ?: "no price", num(it.investedEur)).joinToString(";")
+            listOf(it.symbol, it.name.orEmpty(), num(it.amount), it.valueEur?.let(::eur) ?: "no price", eur(it.investedEur)).joinToString(";")
         }
     }
 
@@ -161,7 +163,7 @@ object AssistantTools {
         if (matches.isEmpty()) return "no matching transactions"
         val shown = matches.take(limit)
         return "date;type;currency;amount;nativeAmount;description\n" + shown.joinToString("\n") {
-            listOf(it.date?.toString() ?: "-", it.type, it.currency, num(it.amount), num(it.native), it.description.replace('\n', ' ')).joinToString(";")
+            listOf(it.date?.toString() ?: "-", it.type, it.currency, num(it.amount), eur(it.native), it.description.replace('\n', ' ')).joinToString(";")
         } + if (matches.size > shown.size) "\n(${matches.size - shown.size} more not shown)" else ""
     }
 
@@ -252,6 +254,10 @@ object AssistantTools {
         runCatching { LocalDate.parse(s.trim()) }.getOrElse { throw IllegalArgumentException("dates must be YYYY-MM-DD") }
 
     private fun num(v: Double): String = String.format(Locale.ROOT, "%.8f", v).trimEnd('0').trimEnd('.')
+
+    /** A EUR figure: cents, no trailing zeros ("134.33", "1150"). */
+    private fun eur(v: Double): String =
+        if (Math.abs(v) < 0.005) "0" else String.format(Locale.ROOT, "%.2f", v).trimEnd('0').trimEnd('.')
 
     private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
 

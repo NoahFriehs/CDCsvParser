@@ -37,7 +37,8 @@ class AssistantTest {
                 else -> emptyList()
             }
         }
-        override fun netWorthLine() = "NW;1000;200;50;1150"
+        var netWorth = "NW;1000;200;50;1150"
+        override fun netWorthLine() = netWorth
         override fun wallets() = listOf(
             AssistantTools.WalletRow("BTC", null, 0.01, 600.0, 400.0),
             AssistantTools.WalletRow("IE00B4L5Y983", "iShares Core MSCI World", 2.0, 220.0, 200.0),
@@ -80,6 +81,20 @@ class AssistantTest {
         assertFalse(AssistantTools.run("income", "{}", source).content.contains("II;"))
         AssistantTools.run("look_through", """{"dimension":"region"}""", source)
         assertTrue(source.queries.contains("LOOKTHROUGH;REGION;FC;IE00B4L5Y983;COUNTRY;US;70"))
+    }
+
+    @Test
+    fun euroFiguresGoOutAsCentsCoinAmountsKeepTheirDigits() {
+        // The core's net worth fields carry six decimals: "134.326112" read as thousands in German.
+        source.netWorth = "NW;134.326112;0.004;-0.001;134.329111"
+        val nw = AssistantTools.run("net_worth", "{}", source).content
+        assertTrue(nw, nw.contains("tracked assets (wallets incl. cash) 134.33 EUR"))
+        assertTrue(nw, nw.contains("other assets 0 EUR") && nw.contains("liabilities 0 EUR"))
+        assertTrue(nw, nw.endsWith("net worth 134.33 EUR"))
+        // A coin amount keeps its digits; its EUR value is cents.
+        val tx = AssistantTools.run("transactions", """{"limit":1}""", source).content.lines()[1]
+        assertTrue(tx, tx.contains(";0.001;50;"))
+        assertTrue(AssistantLoop.systemPrompt("German", source.today, limited = false).contains("decimal point"))
     }
 
     @Test
