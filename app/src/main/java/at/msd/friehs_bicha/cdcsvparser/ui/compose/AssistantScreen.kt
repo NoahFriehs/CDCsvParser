@@ -63,13 +63,14 @@ import java.util.Locale
 fun AssistantScreen(vm: AssistantViewModel = viewModel(), onOpenAiSettings: () -> Unit = {}) {
     val context = LocalContext.current
     var endpoint by remember { mutableStateOf<LlmSummary.Endpoint?>(null) }
-    var consent by remember { mutableStateOf<Boolean?>(null) }
+    // The host consented to; "" = never (loaded), null = still loading.
+    var consentHost by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         val (ep, agreed) = withContext(Dispatchers.IO) {
-            LlmClient.configured(context) to PreferenceHelper.getAssistantConsent(context)
+            LlmClient.configured(context) to PreferenceHelper.getAssistantConsentHost(context).orEmpty()
         }
         endpoint = ep
-        consent = agreed
+        consentHost = agreed
     }
     val language = remember { Locale.getDefault().getDisplayLanguage(Locale.ENGLISH) }
     val e = endpoint
@@ -80,7 +81,7 @@ fun AssistantScreen(vm: AssistantViewModel = viewModel(), onOpenAiSettings: () -
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (consent == null) return@Column
+        if (consentHost == null) return@Column
         if (e == null) {
             EmptyState(
                 icon = R.drawable.ic_auto_awesome_24,
@@ -92,11 +93,12 @@ fun AssistantScreen(vm: AssistantViewModel = viewModel(), onOpenAiSettings: () -
             return@Column
         }
         val host = remember(e) { LlmSummary.request(e, "", "").getOrNull()?.let { LlmSummary.hostOf(it.url) } ?: e.baseUrl }
-        if (consent != true) {
+        // Agreed once per endpoint: another host gets the figures only after its own consent.
+        if (consentHost != host) {
             ConsentCard(host) {
-                consent = true
+                consentHost = host
                 val app = context.applicationContext
-                PreferenceStore.saveInBackground { PreferenceHelper.setAssistantConsent(app, true) }
+                PreferenceStore.saveInBackground { PreferenceHelper.setAssistantConsentHost(app, host) }
             }
             return@Column
         }

@@ -47,7 +47,7 @@ object PreferenceHelper {
     const val WRAPUP_HIDE_SMALL = "wrapup_hide_small"
     const val WRAPUP_MIN_PERCENT = "wrapup_min_percent"
     const val PRIVACY_MODE = "privacy_mode"
-    const val ASSISTANT_CONSENT = "assistant_consent"
+    const val ASSISTANT_CONSENT_HOST = "assistant_consent_host"
     const val SECURE_SCREENS = "secure_screens"
     const val DISPLAY_CURRENCY = "display_currency"
     const val MAX_LOG_LEVEL = "MAX_LOG_LEVEL"
@@ -315,16 +315,19 @@ object PreferenceHelper {
         persist(CHART_PART, part)
     }
 
-    /** The assistant's first-use consent (the figures it looks up go to the endpoint). */
-    fun getAssistantConsent(context: Context): Boolean {
+    /**
+     * The host the user agreed to send the assistant's figures to; another
+     * endpoint asks again. null = never agreed.
+     */
+    fun getAssistantConsentHost(context: Context): String? {
         awaitLoaded()
-        return cachedBoolean(ASSISTANT_CONSENT) ?: false
+        return cachedString(ASSISTANT_CONSENT_HOST)
     }
 
-    fun setAssistantConsent(context: Context, on: Boolean) {
+    fun setAssistantConsentHost(context: Context, host: String) {
         awaitLoaded()
-        put(ASSISTANT_CONSENT, on)
-        persist(ASSISTANT_CONSENT, on)
+        put(ASSISTANT_CONSENT_HOST, host)
+        persist(ASSISTANT_CONSENT_HOST, host)
     }
 
     /** Privacy mode: amounts and quantities masked on screen (default off). */
