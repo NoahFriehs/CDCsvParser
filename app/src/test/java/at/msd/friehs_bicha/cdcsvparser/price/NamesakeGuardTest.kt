@@ -102,6 +102,7 @@ class NamesakeGuardTest {
         assertEquals("rwax", CryptoPricesCryptoCompare.curatedId("APP"))
         assertEquals("apenft", CryptoPricesCryptoCompare.curatedId("NFT"))
         assertEquals("simon-s-cat", CryptoPricesCryptoCompare.curatedId("CAT"))
+        assertEquals("fomo-3", CryptoPricesCryptoCompare.curatedId("FOMO"))
         assertFalse(CryptoPricesCryptoCompare.noLivePrice("NFT"))
         assertFalse(CryptoPricesCryptoCompare.noLivePrice("CAT"))
         // No CoinGecko coin is the held one: still no live price.

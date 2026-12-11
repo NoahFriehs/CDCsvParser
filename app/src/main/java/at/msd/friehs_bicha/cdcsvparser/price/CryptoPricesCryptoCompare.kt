@@ -750,7 +750,7 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
             "CAM" to "deep-live-cam", "HAPPY" to "happycat-2", "HIPPO" to "sudeng",
             "LAI" to "lead-ai", "MRSOON" to "tonstation", "OOB" to "oobit-2",
             "RVV" to "astra-nova", "SDM" to "shieldeum", "SQD" to "subsquid",
-            "NFT" to "apenft", "CAT" to "simon-s-cat",
+            "NFT" to "apenft", "CAT" to "simon-s-cat", "FOMO" to "fomo-3",
             // One troy ounce of gold: the quote behind XAU (grams, PriceUnits).
             "PAXG" to "pax-gold",
         )
