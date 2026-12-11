@@ -17,6 +17,8 @@ data class WalletAssets(
     val assets: String? = null,
     val rewards: String? = null,
     val profitLoss: String? = null,
+    /** The wallet is valued from cached prices of some age or the baseline table (offline); null = current. */
+    val offlineNote: OfflinePriceNote? = null,
 ) {
     companion object {
         /** Prices not loaded yet (AssetValue not running) - transport token. */
@@ -45,12 +47,14 @@ data class WalletAssets(
             rewardsText: String,
             profitLossText: String,
             pricesRunning: Boolean,
+            offlineNote: OfflinePriceNote? = null,
         ): WalletAssets = if (pricesRunning) {
             WalletAssets(
                 moneySpent = moneySpentText,
                 assets = assetsText,
                 rewards = rewardsText,
                 profitLoss = profitLossText,
+                offlineNote = offlineNote,
             )
         } else {
             WalletAssets(

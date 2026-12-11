@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
+import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.PARSE_BUDGET_MS
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.allWalletsFeed
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.assetMaps
@@ -23,7 +24,6 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.priceProvider
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.transactionsFeed
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.walletNames
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.walletsFeed
-import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.price.CryptoPricesCryptoCompare
@@ -32,8 +32,10 @@ import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionData
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
+import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
 import at.msd.friehs_bicha.cdcsvparser.ui.display.cashOnExchange
 import at.msd.friehs_bicha.cdcsvparser.ui.display.incompleteHistoryNotes
+import at.msd.friehs_bicha.cdcsvparser.ui.display.walletPartOf
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
@@ -291,7 +293,7 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     val assetMaps_ = ArrayList<AssetEntry>()
     wallets_.forEach {
         // The core keeps no balance for an outside wallet: its figures would read as 0 €.
-        assetMaps_.add(AssetEntry(it.walletId, if (it.isOutsideWallet) WalletAssets() else getAssetMap(it.walletId)))
+        assetMaps_.add(AssetEntry(it.walletId, if (it.isOutsideWallet) WalletAssets() else getAssetMap(it.walletId, it.currencyType)))
     }
     cardWallets_.forEach {
         assetMaps_.add(AssetEntry(it.walletId, getCardAssetMap(it.walletId)))
@@ -353,8 +355,15 @@ internal fun CoreService.getCardAssetMap(walletId: Int): WalletAssets {
  *
  * @return the amount of the asset in the wallet
  */
-internal fun CoreService.getAssetMap(walletId: Int): WalletAssets {
+internal fun CoreService.getAssetMap(walletId: Int, currency: String): WalletAssets {
     val moneySpent = getMoneySpentByWID(walletId)
+    // A coin valued from an old cache entry or the baseline table says so,
+    // like the Overview (securities and cash have their own price sources).
+    val offlineNote = if (walletPartOf(currency, false) == WalletPart.CRYPTO) {
+        AssetValue.getInstance().offlinePriceNote(listOf(currency))
+    } else {
+        null
+    }
     return WalletAssets.standard(
         moneySpentText = StringHelper.formatAmountToString(moneySpent),
         assetsText = StringHelper.formatAmountToString(getValueOfAssetsByWID(walletId)),
@@ -365,6 +374,7 @@ internal fun CoreService.getAssetMap(walletId: Int): WalletAssets {
         // Cached prices of any age value the wallet; only a cold, failed
         // provider has nothing to show.
         pricesRunning = AssetValue.getInstance().let { it.isRunning || it.cacheKeys().isNotEmpty() },
+        offlineNote = offlineNote,
     )
 }
 

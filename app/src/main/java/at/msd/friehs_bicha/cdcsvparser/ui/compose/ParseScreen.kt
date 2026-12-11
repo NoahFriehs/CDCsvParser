@@ -46,6 +46,7 @@ import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.core.ParseData
+import at.msd.friehs_bicha.cdcsvparser.core.OfflinePriceNote
 import at.msd.friehs_bicha.cdcsvparser.core.WalletAssets
 import at.msd.friehs_bicha.cdcsvparser.price.IntradayHistory
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
@@ -332,30 +333,7 @@ fun ParseScreen(
             // posts it alongside the cards).
             data?.offlinePriceNote?.let { note ->
                 Spacer(Modifier.height(8.dp))
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    note.oldestAgeMinutes?.let { minutes ->
-                        // The note names the era of the cached data: hours
-                        // once the oldest entry is at least an hour old,
-                        // minutes below that.
-                        Text(
-                            text = stringResource(
-                                if (minutes >= 60) R.string.offline_cached_prices_hours
-                                else R.string.offline_cached_prices_minutes,
-                                if (minutes >= 60) minutes / 60 else minutes,
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    if (note.usesStaticBaseline) {
-                        if (note.oldestAgeMinutes != null) Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = stringResource(R.string.offline_static_baseline_prices),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
+                OfflinePriceNoteText(note)
             }
 
             data?.unpricedSymbols?.takeIf { it.isNotEmpty() }?.let { symbols ->
@@ -576,5 +554,36 @@ internal fun attributionAnnotatedString(context: android.content.Context): Annot
             pos = m.range.last + 1
         }
         append(raw.substring(pos))
+    }
+}
+
+/**
+ * The offline valuation note (two stages): last cached prices with the age
+ * of the oldest entry, and/or the static baseline table.
+ */
+@Composable
+fun OfflinePriceNoteText(note: OfflinePriceNote, modifier: Modifier = Modifier) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        note.oldestAgeMinutes?.let { minutes ->
+            // The note names the era of the cached data: hours once the
+            // oldest entry is at least an hour old, minutes below that.
+            Text(
+                text = stringResource(
+                    if (minutes >= 60) R.string.offline_cached_prices_hours
+                    else R.string.offline_cached_prices_minutes,
+                    if (minutes >= 60) minutes / 60 else minutes,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (note.usesStaticBaseline) {
+            if (note.oldestAgeMinutes != null) Spacer(Modifier.height(2.dp))
+            Text(
+                text = stringResource(R.string.offline_static_baseline_prices),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }

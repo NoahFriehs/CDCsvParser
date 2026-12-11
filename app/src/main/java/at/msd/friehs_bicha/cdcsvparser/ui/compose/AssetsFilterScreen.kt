@@ -255,6 +255,7 @@ private fun WalletHeader(
                     }
                 }
             }
+            assets.offlineNote?.let { OfflinePriceNoteText(it, Modifier.padding(top = 4.dp)) }
         }
     }
 }
