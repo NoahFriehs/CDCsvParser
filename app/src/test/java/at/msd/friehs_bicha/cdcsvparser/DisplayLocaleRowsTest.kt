@@ -8,13 +8,16 @@ import at.msd.friehs_bicha.cdcsvparser.core.WalletAssets
 import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DisplayLocale
+import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionsViewModel
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.WalletsViewModel
 import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import java.math.BigDecimal
+import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -88,6 +91,28 @@ class DisplayLocaleRowsTest {
         Locale.setDefault(Locale.GERMANY)
         DisplayLocale.refresh()
         assertEquals("1.011,59 €", vm.allRows.value.single().assetValueText)
+        job.cancel()
+    }
+
+    @Test
+    fun walletTransactionRowsReformatWhenTheDisplayLocaleChanges() = runTest(dispatcher) {
+        Locale.setDefault(Locale.US)
+        DisplayLocale.refresh()
+        val core = FakeCore()
+        val deposit = Transaction(
+            1, Date(0), "Deposit", "EUR", BigDecimal("1011.59"), BigDecimal("1011.59"),
+            null, null, null, null, null, 7,
+        )
+        core.transactionsFeed.post(arrayListOf(deposit))
+        core.cardTransactionsFeed.post(arrayListOf())
+        val vm = TransactionsViewModel(core = core, compute = dispatcher)
+        val rows = vm.rowsForWallet(flowOf(7))
+        val job = backgroundScope.launch { rows.collect {} }
+        assertEquals("1,011.59 €", rows.value.single().nativeAmount)
+
+        Locale.setDefault(Locale.GERMANY)
+        DisplayLocale.refresh()
+        assertEquals("1.011,59 €", rows.value.single().nativeAmount)
         job.cancel()
     }
 }

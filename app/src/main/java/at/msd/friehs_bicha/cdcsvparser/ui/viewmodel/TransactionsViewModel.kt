@@ -12,6 +12,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.DisplayLocale
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionRows
 import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +30,8 @@ import kotlinx.coroutines.flow.stateIn
 class TransactionsViewModel(
     /** The core surface this view-model observes. */
     private val core: CoreSource = Core,
+    /** Where the rows are sorted, formatted and filtered (a full ledger is thousands of rows). */
+    private val compute: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
     private val allTransactions: StateFlow<List<Transaction>> =
@@ -40,12 +43,12 @@ class TransactionsViewModel(
             all.distinctBy { it.transactionId }.sortedByDescending { it.date }
         }
             // A full ledger is thousands of rows: sort, format and filter off the main thread.
-            .flowOn(Dispatchers.Default)
+            .flowOn(compute)
             .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     val rows: StateFlow<List<TransactionRow>> =
         pricedRows(combine(allTransactions, DisplayLocale.current) { list, _ -> transactionRows(list) })
-            .flowOn(Dispatchers.Default)
+            .flowOn(compute)
             .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     /**
@@ -64,7 +67,7 @@ class TransactionsViewModel(
                 val symbols = holdings.filterNot { it.eurDenominated }.map { it.symbol }.distinct()
                 ChipOrder.valueBySymbol(holdings, HeldPrices.fromCache(symbols))
             }
-            .flowOn(Dispatchers.Default)
+            .flowOn(compute)
             .stateIn(viewModelScope, SharingStarted.Lazily, emptyMap())
 
     /** The search text and the filter chips (asset, type, source, manual). */
@@ -79,7 +82,7 @@ class TransactionsViewModel(
         combine(rows, activityFilter, TransactionsDrill.filter) { list, filter, drill ->
             list.filter { row -> filter.matches(row) && (drill == null || row.id in drill.ids) }
         }
-            .flowOn(Dispatchers.Default)
+            .flowOn(compute)
             .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     fun onSearchChanged(query: String) {
@@ -97,10 +100,10 @@ class TransactionsViewModel(
     /** Rows of the transaction list for whatever wallet the [selectedWalletId] flow points to. */
     fun rowsForWallet(selectedWalletId: Flow<Int>): StateFlow<List<TransactionRow>> =
         pricedRows(
-            combine(allTransactions, selectedWalletId) { all, walletId ->
+            combine(allTransactions, selectedWalletId, DisplayLocale.current) { all, walletId, _ ->
                 transactionRows(all.filter { it.walletId == walletId })
             },
         )
-            .flowOn(Dispatchers.Default)
+            .flowOn(compute)
             .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 }
