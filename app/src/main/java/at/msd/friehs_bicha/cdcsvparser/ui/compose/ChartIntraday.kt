@@ -225,8 +225,9 @@ fun windowedSpentFlow(
  * telescopes to the G/V card (value - all-time spent), like the daily
  * frames.
  *
- * A leading slot is "estimated" while ANY valued currency is still in its
- * fallback region (before its [IntradayPricing.firstRealIndex] ts).
+ * A slot is "estimated" while a currency held at that slot is still in its
+ * fallback region (before its [IntradayPricing.firstRealIndex] ts); the
+ * dashed prefix runs through the last such slot.
  * Currencies with no [pricing] entry at all cannot be valued and are
  * excluded (the panel only draws what has prices, as on the daily frames);
  * NO priced currency at all yields empty series.
@@ -269,6 +270,10 @@ fun historicalWindowState(
             Long.MAX_VALUE
         }
     }
+    // The last slot in which a currency held AT THAT SLOT is priced from
+    // its fallback: a coin bought or sold within the window, or one with
+    // shallow intraday data, counts where it is held, not by its balance now.
+    var lastEstimated = -1
     for (i in gridTs.indices) {
         val slotTs = gridTs[i]
         for ((cur, list) in wallet) {
@@ -288,6 +293,7 @@ fun historicalWindowState(
             val balance = balances[cur] ?: continue
             val bonus = bonuses[cur] ?: 0.0
             if (balance == 0.0 && bonus == 0.0) continue
+            if (slotTs < (realFrom[cur] ?: 0L)) lastEstimated = i
             // Every pricing entry shares the slot grid (same frame +
             // nowTsSec, [flattenIntraday]): the slot index IS the price
             // index for every currency, no pointer walking needed.
@@ -300,17 +306,7 @@ fun historicalWindowState(
         plPoints.add(ChartPoint(key, value - spentSoFar))
         bonusPoints.add(ChartPoint(key, bonusValue))
     }
-    // Estimated = the leading slots in which any valued currency is
-    // before its "real" region; refined regions end at now by
-    // construction, so the region is a single prefix.
-    var estimatedCount = 0
-    for (point in valuePoints) {
-        val slotTs = toEpochSecond(point.key)
-        val anyEstimated = wallet.keys.any { cur ->
-            cur in realFrom && (balances[cur] ?: 0.0) != 0.0 && slotTs < (realFrom[cur] ?: 0L)
-        }
-        if (!anyEstimated) break
-        estimatedCount++
-    }
-    return HistoricalSeries(valuePoints, plPoints, bonusPoints, estimatedCount)
+    // The chart dashes a prefix: it reaches the last estimated slot, so no
+    // estimated slot is drawn solid (a clean slot before it may be dashed).
+    return HistoricalSeries(valuePoints, plPoints, bonusPoints, lastEstimated + 1)
 }

@@ -10,6 +10,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.ChartRange
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.bucketLabel
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.bucketStartDate
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.bucketKey
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.windowKeyOf
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.bucketize
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.compactEuro
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.cumulative
@@ -686,6 +687,36 @@ class ChartDataTest {
         assertEquals(5.0, series.bonus[0].value, 1e-9)  // 0.5 * 10
         assertEquals(6.0, series.bonus[1].value, 1e-9)  // 0.5 * 12
         assertEquals(1, series.estimatedCount)           // only window 0 estimated
+    }
+
+    @Test
+    fun aCoinBoughtMidWindowWithShallowIntradayDataStaysDashed() {
+        // BTC real from slot 0; ETH bought at slot 2, its intraday data
+        // starts at slot 3: slot 2 is priced from ETH's fallback.
+        val ts = listOf(108_000L, 129_600L, 151_200L, 172_800L)
+        val wallet = mapOf(
+            "BTC" to listOf(WalletWindow(windowKeyOf(ts[0]), 1.0, 0.0)),
+            "ETH" to listOf(WalletWindow(windowKeyOf(ts[2]), 2.0, 0.0)),
+        )
+        val pricing = mapOf(
+            "BTC" to IntradayPricing(ts.map { it to 100.0 }, firstRealIndex = 0),
+            "ETH" to IntradayPricing(ts.map { it to 10.0 }, firstRealIndex = 3),
+        )
+        assertEquals(3, historicalWindowState(emptyList(), wallet, pricing).estimatedCount)
+    }
+
+    @Test
+    fun aCoinSoldWithinTheWindowStillDashesTheSlotsItWasHeld() {
+        val ts = listOf(108_000L, 129_600L, 151_200L)
+        val wallet = mapOf(
+            "BTC" to listOf(WalletWindow(windowKeyOf(ts[0]), 1.0, 0.0)),
+            "ETH" to listOf(WalletWindow(windowKeyOf(ts[0]), 2.0, 0.0), WalletWindow(windowKeyOf(ts[2]), 0.0, 0.0)),
+        )
+        val pricing = mapOf(
+            "BTC" to IntradayPricing(ts.map { it to 100.0 }, firstRealIndex = 0),
+            "ETH" to IntradayPricing(ts.map { it to 10.0 }, firstRealIndex = 2),
+        )
+        assertEquals(2, historicalWindowState(emptyList(), wallet, pricing).estimatedCount)
     }
 
     @Test
