@@ -52,19 +52,24 @@ object LlmClient {
         )
     }
 
-    /** One round of a tool-calling conversation ([LlmWire]). */
+    /**
+     * One round of a tool-calling conversation ([LlmWire]); [handle] lets
+     * another thread stop it mid-request (the round then fails as [STOPPED]).
+     */
     fun sendTurn(
         endpoint: LlmSummary.Endpoint,
         system: String,
         messages: List<LlmWire.Message>,
         tools: List<LlmWire.Tool>,
         allowTools: Boolean = true,
+        handle: Handle? = null,
     ): LlmWire.Turn {
+        if (handle?.cancelled == true) return LlmWire.Turn.Failed(STOPPED)
         val request = LlmWire.request(endpoint, system, messages, tools, allowTools)
             .getOrElse { return LlmWire.Turn.Failed(it.message ?: "bad endpoint") }
-        return post(request).fold(
+        return post(request, handle).fold(
             { (code, body) -> LlmWire.parse(endpoint.provider, code, body) },
-            { LlmWire.Turn.Failed(it.message ?: it.javaClass.simpleName) },
+            { LlmWire.Turn.Failed(if (handle?.cancelled == true) STOPPED else it.message ?: it.javaClass.simpleName) },
         )
     }
 
@@ -129,7 +134,7 @@ object LlmClient {
                     !response.isSuccessful -> {
                         val body = response.body.string()
                         if (response.code == 400 && body.contains("stream", ignoreCase = true)) {
-                            sendTurn(endpoint, system, messages, tools, allowTools)
+                            sendTurn(endpoint, system, messages, tools, allowTools, handle)
                         } else {
                             LlmWire.parse(endpoint.provider, response.code, body)
                         }
@@ -187,8 +192,8 @@ object LlmClient {
         }
     }
 
-    /** The status code and body of [request]; a transport error as a failure. */
-    private fun post(request: LlmSummary.Request): Result<Pair<Int, String>> {
+    /** The status code and body of [request]; a transport error (or a [handle] cancel) as a failure. */
+    private fun post(request: LlmSummary.Request, handle: Handle? = null): Result<Pair<Int, String>> {
         val http = try {
             Request.Builder()
                 .url(request.url)
@@ -199,7 +204,9 @@ object LlmClient {
             return Result.failure(IllegalArgumentException(e.message ?: "bad endpoint"))
         }
         return try {
-            client.newCall(http).execute().use { response -> Result.success(response.code to response.body.string()) }
+            val call = client.newCall(http)
+            handle?.attach(call)
+            call.execute().use { response -> Result.success(response.code to response.body.string()) }
         } catch (e: IOException) {
             Result.failure(e)
         }

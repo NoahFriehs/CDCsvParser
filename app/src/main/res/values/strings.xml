@@ -1186,6 +1186,7 @@
     <string name="assistant_hint">Your question</string>
     <string name="assistant_send">Ask</string>
     <string name="assistant_stop">Stop</string>
+    <string name="assistant_stopping">Stopping…</string>
     <string name="assistant_stopped">Stopped - no answer.</string>
     <string name="assistant_close">Close</string>
     <string name="assistant_thinking">Looking it up…</string>

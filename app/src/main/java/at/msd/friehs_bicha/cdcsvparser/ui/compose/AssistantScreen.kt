@@ -172,8 +172,9 @@ internal fun AssistantContent(
                 modifier = Modifier.weight(1f),
             )
             if (busy) {
-                OutlinedButton(onClick = onStop, modifier = Modifier.a11yTarget()) {
-                    Text(stringResource(R.string.assistant_stop))
+                val stopping = live?.stopping == true
+                OutlinedButton(onClick = onStop, enabled = !stopping, modifier = Modifier.a11yTarget()) {
+                    Text(stringResource(if (stopping) R.string.assistant_stopping else R.string.assistant_stop))
                 }
             } else {
                 Button(

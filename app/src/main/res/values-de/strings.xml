@@ -1178,6 +1178,7 @@
     <string name="assistant_hint">Ihre Frage</string>
     <string name="assistant_send">Fragen</string>
     <string name="assistant_stop">Stopp</string>
+    <string name="assistant_stopping">Wird gestoppt…</string>
     <string name="assistant_stopped">Gestoppt - keine Antwort.</string>
     <string name="assistant_close">Schließen</string>
     <string name="assistant_thinking">Wird nachgeschlagen…</string>

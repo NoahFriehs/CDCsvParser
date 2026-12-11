@@ -32,6 +32,8 @@ class AssistantViewModel : ViewModel() {
         val reasoning: String = "",
         val answer: String = "",
         val used: List<AssistantLoop.Used> = emptyList(),
+        /** Stop was pressed; the round is being cut off. */
+        val stopping: Boolean = false,
     )
 
     var entries by mutableStateOf<List<Entry>>(emptyList())
@@ -60,10 +62,10 @@ class AssistantViewModel : ViewModel() {
                 var current = Live()
                 var lastPublish = 0L
                 fun publish(next: Live, force: Boolean) {
-                    current = next
+                    current = next.copy(stopping = h.cancelled)
                     val now = System.nanoTime()
                     if (force || now - lastPublish >= PUBLISH_MS * 1_000_000) {
-                        _live.value = next
+                        _live.value = current
                         lastPublish = now
                     }
                 }
@@ -80,10 +82,8 @@ class AssistantViewModel : ViewModel() {
                             LlmClient.streamTurn(endpoint, system, messages, tools, allow, h) { shown ->
                                 publish(current.copy(reasoning = shown.reasoning, answer = shown.answer), force = false)
                             }
-                        } else if (h.cancelled) {
-                            LlmWire.Turn.Failed(LlmClient.STOPPED)
                         } else {
-                            LlmClient.sendTurn(endpoint, system, messages, tools, allow)
+                            LlmClient.sendTurn(endpoint, system, messages, tools, allow, h)
                         }
                     },
                     run = { call -> AssistantTools.run(call.name, call.arguments, source) },
@@ -102,7 +102,9 @@ class AssistantViewModel : ViewModel() {
 
     /** Stops the running answer; it ends as "stopped" and the chat history stays as it was. */
     fun stop() {
-        handle?.cancel()
+        val h = handle ?: return
+        h.cancel()
+        _live.value = _live.value?.copy(stopping = true)
     }
 
     fun clear() {
