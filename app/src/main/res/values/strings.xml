@@ -423,6 +423,7 @@
     <string name="tx_kind_crypto_airdrop_credited">Airdrop</string>
     <string name="tx_kind_crypto_bounty_credited">Bounty</string>
     <string name="tx_kind_crypto_gift_received">Gift received</string>
+    <string name="tx_kind_stock_split">Stock split</string>
     <string name="signup_heading">Create account</string>
     <!-- Navigation: bottom-bar tabs and per-screen titles -->
     <string name="tab_overview">Overview</string>

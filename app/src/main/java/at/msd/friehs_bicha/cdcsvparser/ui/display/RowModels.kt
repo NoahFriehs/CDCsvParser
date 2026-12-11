@@ -78,7 +78,7 @@ private val INCOME_TYPES = setOf(
     "crypto_airdrop_credited", "crypto_bounty_credited", "crypto_gift_received",
     "dust_conversion_credited", "rewards_platform_deposit_credited",
     "admin_wallet_credited", "reimbursement", "supercharger_reward_to_app_credited",
-    "referral_card_cashback", "card_cashback_reverted",
+    "referral_card_cashback", "card_cashback_reverted", "stock_split",
 )
 
 private val PURCHASE_TYPES = setOf("crypto_purchase", "viban_purchase")

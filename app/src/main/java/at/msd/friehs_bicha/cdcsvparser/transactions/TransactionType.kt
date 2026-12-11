@@ -31,7 +31,10 @@ enum class TransactionType {
     crypto_airdrop_credited,  //Airdrop (BlockPit)
     crypto_bounty_credited,  //Bounty/Cashback (BlockPit)
     crypto_gift_received,  //Gift (BlockPit)
-    STRING //for Card und unknown things
+    STRING, //for Card und unknown things
+    // The core's ordinals cross as-is: NONE keeps the slot, new kinds follow it.
+    NONE,
+    stock_split, //Stock split (BlockPit): new shares at no cost
 }
 
 /**

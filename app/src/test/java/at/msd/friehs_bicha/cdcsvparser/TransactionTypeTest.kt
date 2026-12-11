@@ -7,6 +7,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionKindLabel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import java.io.File
 import org.junit.Test
 
 class TransactionTypeTest {
@@ -28,9 +29,20 @@ class TransactionTypeTest {
 
     @Test
     fun everyKnownKindHasALabel() {
-        TransactionType.values().filter { it != TransactionType.STRING }
+        TransactionType.values().filter { it != TransactionType.STRING && it != TransactionType.NONE }
             .forEach { assertNotNull("no label for $it", transactionKindLabel(it)) }
         assertNull(transactionKindLabel(TransactionType.STRING))
+    }
+
+    @Test
+    fun theOrdinalsAreTheCoresEnum() {
+        // Rows cross from the core as ordinals: the Kotlin order must be the
+        // core's (Enums.h), NONE included.
+        val cpp = File("src/main/cpp/Enums.h").readText()
+        val body = Regex("""enum TransactionType \{([^}]*)}""").find(cpp)!!.groupValues[1]
+        val core = body.lines().map { it.substringBefore("//").trim().trimEnd(',') }.filter { it.isNotEmpty() }
+        assertEquals(core, TransactionType.values().map { it.name })
+        assertEquals(TransactionType.stock_split, fromOrdinal(core.indexOf("stock_split")))
     }
 
     @Test

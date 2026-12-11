@@ -14,11 +14,12 @@ class DisplayLabelsTest {
 
     @Test
     fun everyTransactionKindHasItsOwnLabel() {
-        val kinds = TransactionType.entries.filter { it != TransactionType.STRING }
+        val kinds = TransactionType.entries.filter { it != TransactionType.STRING && it != TransactionType.NONE }
         val labels = kinds.mapNotNull { transactionKindLabel(it) }
         assertEquals(kinds.size, labels.size)
         assertEquals(labels.size, labels.toSet().size)
         assertNull(transactionKindLabel(TransactionType.STRING))
+        assertNull(transactionKindLabel(TransactionType.NONE))
         assertNull(transactionKindLabel(null))
     }
 

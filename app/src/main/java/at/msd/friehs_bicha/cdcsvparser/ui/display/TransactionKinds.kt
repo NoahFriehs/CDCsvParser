@@ -32,7 +32,8 @@ fun transactionKindLabel(type: TransactionType?): Int? = when (type) {
     TransactionType.crypto_airdrop_credited -> R.string.tx_kind_crypto_airdrop_credited
     TransactionType.crypto_bounty_credited -> R.string.tx_kind_crypto_bounty_credited
     TransactionType.crypto_gift_received -> R.string.tx_kind_crypto_gift_received
-    TransactionType.STRING, null -> null
+    TransactionType.stock_split -> R.string.tx_kind_stock_split
+    TransactionType.STRING, TransactionType.NONE, null -> null
 }
 
 /**
