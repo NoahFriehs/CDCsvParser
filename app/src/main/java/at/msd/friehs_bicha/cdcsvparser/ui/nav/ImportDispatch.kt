@@ -122,7 +122,11 @@ object ImportDispatch {
         // A PDF (a bank statement) is kept as its text: the history, the
         // fast-start re-parse and the type detection all read text lines.
         val lines = if (PdfText.isPdf(bytes)) PdfText.lines(context, bytes)
-        else bytes.inputStream().bufferedReader().readLines()
+        // A file that is not valid UTF-8 is a Windows-1252 export (German
+        // banks): decoded as such, or every umlaut became U+FFFD here.
+        else bytes.inputStream().bufferedReader(
+            java.nio.charset.Charset.forName(detectCharset(bytes)),
+        ).readLines()
         val incomingBytes = (lines.joinToString("\n") + "\n").toByteArray()
         val duplicate = HistoryFileUtil.findIdentical(historyFiles(context), incomingBytes)
         val importFile = if (duplicate != null) {
