@@ -633,10 +633,12 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
          * from the wrong coin. The DEEP history chain must skip exactly this
          * list, too (its plain-ticker lookups would hit same-named different
          * coins — see the 2026-10-08 BOOST incident: 471 M tokens priced at
-         * the wrong BOOST, a 764 k€ phantom position). GODL: CoinGecko's
-         * only GODL is a Solana namesake worth ~750x the held token.
+         * the wrong BOOST, a 764 k€ phantom position; CoinGecko lists no
+         * Cronos BOOST). GODL: CoinGecko's only GODL is a Solana namesake
+         * worth ~750x the held token. XAU is gold in grams, xVVS is not
+         * listed. NFT and CAT left the list for curated ids (KEY_MAPPINGS).
          */
-        internal val NO_LIVE_PRICE_SYMBOLS = setOf("XAU", "NFT", "XVVS", "BOOST", "CAT", "GODL")
+        internal val NO_LIVE_PRICE_SYMBOLS = setOf("XAU", "XVVS", "BOOST", "GODL")
 
         /**
          * How far a searched id's price may sit from the static reference
@@ -722,6 +724,16 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
             "CELO" to "celo", "MINA" to "mina-protocol", "ZIL" to "zilliqa",
             "WAVES" to "waves", "ROSE" to "oasis-network", "KLAY" to "klay-token",
             "ONE" to "harmony", "BAT" to "basic-attention-token",
+            // Held small coins whose ticker CoinGecko shares with namesakes, each
+            // checked against the user's exports and the coin list (2026-12-11).
+            "VVS" to "vvs-finance", "AGENT" to "talos", "APP" to "rwax",
+            "CAM" to "deep-live-cam", "HAPPY" to "happycat-2", "HIPPO" to "sudeng",
+            "LAI" to "lead-ai", "MRSOON" to "tonstation", "OOB" to "oobit-2",
+            "RVV" to "astra-nova", "SDM" to "shieldeum", "SQD" to "subsquid",
+            "NFT" to "apenft", "CAT" to "simon-s-cat",
         )
+
+        /** The curated CoinGecko id of [upper]; null = resolved by search. */
+        internal fun curatedId(upper: String): String? = KEY_MAPPINGS[upper]
     }
 }

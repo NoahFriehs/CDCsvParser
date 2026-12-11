@@ -87,4 +87,17 @@ class NamesakeGuardTest {
         assertTrue(none.unpriced)
         assertFalse(none.baselinePrice)
     }
+
+    @Test
+    fun heldNamesakeTickersAreCuratedAndLeaveTheBlocklist() {
+        // Checked against the user's exports and CoinGecko's list (2026-12-11).
+        assertEquals("vvs-finance", CryptoPricesCryptoCompare.curatedId("VVS"))
+        assertEquals("rwax", CryptoPricesCryptoCompare.curatedId("APP"))
+        assertEquals("apenft", CryptoPricesCryptoCompare.curatedId("NFT"))
+        assertEquals("simon-s-cat", CryptoPricesCryptoCompare.curatedId("CAT"))
+        assertFalse(CryptoPricesCryptoCompare.noLivePrice("NFT"))
+        assertFalse(CryptoPricesCryptoCompare.noLivePrice("CAT"))
+        // No CoinGecko coin is the held one: still no live price.
+        listOf("BOOST", "GODL", "XAU", "XVVS").forEach { assertTrue(it, CryptoPricesCryptoCompare.noLivePrice(it)) }
+    }
 }
