@@ -106,10 +106,16 @@ internal fun ChartPanel(
     }
     // A part's own money spent (the core's total covers every wallet), so
     // its P/L is value minus what went into that part only.
-    val partSpentDaily by produceState<List<DailyPoint>?>(null, activePart, aggregateWallets.keys, dailySeries) {
-        value = if (activePart == ChartPart.ALL) null else parsePartSpent(core.spentOf(aggregateWallets.keys, 0))
+    // Carries the wallets it was built for: right after a part switch the
+    // previous part's answer is still held, and its spent must not be
+    // drawn against the new part's value (P/L would mix the two).
+    val partSpentDaily by produceState<Pair<Set<String>, List<DailyPoint>>?>(null, activePart, aggregateWallets.keys, dailySeries) {
+        val keys = aggregateWallets.keys
+        value = if (activePart == ChartPart.ALL) null else keys to parsePartSpent(core.spentOf(keys, 0))
     }
-    val aggregateSpent = if (activePart == ChartPart.ALL) seriesData[ChartSeries.SPENT].orEmpty() else partSpentDaily.orEmpty()
+    val partSpent = partSpentDaily?.takeIf { it.first == aggregateWallets.keys }?.second
+    val spentKnown = activePart == ChartPart.ALL || partSpent != null
+    val aggregateSpent = if (activePart == ChartPart.ALL) seriesData[ChartSeries.SPENT].orEmpty() else partSpent.orEmpty()
     // A re-parse replaces the ledger: a stored scope the new file does not
     // contain falls back to the aggregate view (and clears the stored
     // selection so a later file does not silently re-activate it).
@@ -284,7 +290,7 @@ internal fun ChartPanel(
     // ALL FOUR series of the current frame (see [aggregateFrameSeries]).
     val frameSeriesEur: Map<ChartSeries, Pair<List<ChartPoint>, Int>> = remember(
         aggregateSpent, historical, intradayStock, subDaily, timeFrame, rangeStart, rangeEnd,
-        spentCumulative,
+        spentCumulative, spentKnown,
     ) {
         aggregateFrameSeries(
             timeFrame = timeFrame,
@@ -297,6 +303,7 @@ internal fun ChartPanel(
             rangeStart = rangeStart,
             rangeEnd = rangeEnd,
             spentCumulative = spentCumulative,
+            spentKnown = spentKnown,
         )
     }
     // Every series in the display currency, each bucket at its own day's rate.
@@ -360,8 +367,18 @@ internal fun ChartPanel(
     // ---- Benchmark (the VALUE line on the daily frames only) ----
     val benchmarkAllowed = !inWalletMode && !isAll && selectedSeries == ChartSeries.VALUE && intradayFrame == null
     val benchmarkDays = (today.toEpochDay() - firstActivity.toEpochDay() + 1).toInt().coerceAtLeast(1)
-    val benchmarkDaily by produceState<List<Pair<Long, Double>>?>(null, benchmark, history, benchmarkAllowed) {
-        value = if (benchmark.isEmpty() || !benchmarkAllowed) null else benchmarkPrices(benchmark, history, benchmarkDays)
+    // Keyed on the benchmark's own series, not the whole map: every pass
+    // publish replaces the map, and a stock ticker (never in the pass)
+    // would be re-resolved on each one.
+    val benchmarkDaily by produceState<List<Pair<Long, Double>>?>(null, benchmark, history[benchmark], benchmarkAllowed) {
+        value = if (benchmark.isEmpty() || !benchmarkAllowed) {
+            null
+        } else {
+            // Each close in that day's display currency, like the portfolio line it is drawn against.
+            benchmarkPrices(benchmark, history, benchmarkDays)?.let { closes ->
+                withContext(Dispatchers.Default) { closes.map { (day, close) -> day to DisplayCurrency.fromEurOn(close, day) } }
+            }
+        }
     }
     val benchmarkLine: List<Double?>? = remember(points, benchmarkDaily, timeFrame, benchmarkAllowed) {
         val daily = benchmarkDaily

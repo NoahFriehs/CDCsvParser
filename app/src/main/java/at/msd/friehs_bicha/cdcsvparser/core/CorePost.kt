@@ -171,7 +171,10 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
         val baseline = held.filter { (cachePrices[it] ?: 0.0) > 0.0 && CryptoPricesCryptoCompare.noLivePrice(it) }
             .distinct().sorted()
         val state = priceCardState(
-            anyKnown = held.isEmpty() || unpriced.size < held.distinct().size,
+            // A symbol the provider answered for without a price is settled
+            // too: otherwise a ledger of only such coins waits forever.
+            anyKnown = held.isEmpty() || unpriced.size < held.distinct().size ||
+                unpriced.any { it in priceProvider.answeredWithoutPrice },
             connected = priceProvider.isConnected,
             rateLimited = priceProvider.isRateLimited(),
         )
@@ -321,6 +324,10 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     }
 }
 
+private val securityQuotesInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
+private val securityQuoteTriedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+private const val SECURITY_QUOTE_RETRY_MS = 15 * 60_000L
+
 /**
  * Held securities without a stock quote yet (a fresh import): fetch them
  * off the core thread and re-post once they are in. The quotes are checked
@@ -329,11 +336,17 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
  * with nothing new.
  */
 private fun CoreService.fetchMissingSecurityQuotes(isins: List<String>) {
+    val now = System.currentTimeMillis()
+    // An ISIN no source lists keeps no quote: without a floor every post
+    // would search for it again.
     val missing = isins.filterNot(StockPriceStore.currentPrices()::containsKey)
-    if (missing.isEmpty()) return
+        .filter { now - (securityQuoteTriedAt[it] ?: 0L) >= SECURITY_QUOTE_RETRY_MS }
+    if (missing.isEmpty() || !securityQuotesInFlight.compareAndSet(false, true)) return
+    missing.forEach { securityQuoteTriedAt[it] = now }
     Thread {
         runCatching { StockPriceStore.refreshSync(missing) }
             .onFailure { FileLog.e(TAG, "Security quotes failed: $it") }
+        securityQuotesInFlight.set(false)
         if (missing.any(StockPriceStore.currentPrices()::containsKey)) {
             coreExecutor.submit {
                 provideDataToActivityFromCppCore()

@@ -79,6 +79,13 @@ class AssetValue private constructor() : Serializable {
      */
     fun cachedPrice(symbol: String): Double? = cache.getStale(symbol)?.let { withNoLiveStatic(symbol, it) }
             ?.takeIf { it.isFinite() && it > 0.0 }
+    /**
+     * Symbols the provider answered for without a price (no line for them):
+     * known to have none, so the cards stop waiting for them - they stay
+     * out of the cache (no manufactured 0.0) and in the no-price note.
+     */
+    val answeredWithoutPrice: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
     @Volatile
     var isConnected = true
     @Volatile
@@ -396,6 +403,7 @@ class AssetValue private constructor() : Serializable {
                     // not an outage (marking it one flipped the screen to
                     // "no internet" on every re-post).
                     FileLog.w("AssetValue", "No price for ${missing.size} symbol(s): ${missing.take(10)}")
+                    answeredWithoutPrice.addAll(missing)
                     isConnected = true
                     isRunning = true
                 } else {

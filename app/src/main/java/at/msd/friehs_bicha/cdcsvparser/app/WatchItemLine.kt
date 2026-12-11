@@ -83,6 +83,13 @@ object Backtest {
         return priced.last().second / start.second - 1.0
     }
 
+    /** The day [changeSince] measures from: [day], or the first close when the data starts after it. */
+    fun changeFrom(day: LocalDate, closes: List<Pair<Long, Double>>): LocalDate? {
+        val priced = closes.filter { it.second > 0.0 }
+        val start = closeAtOrBefore(day.toEpochDay(), priced) ?: priced.firstOrNull() ?: return null
+        return if (start.first > day.toEpochDay()) LocalDate.ofEpochDay(start.first) else day
+    }
+
     private fun closeAtOrBefore(day: Long, closes: List<Pair<Long, Double>>): Pair<Long, Double>? =
         closes.lastOrNull { it.first <= day && it.second > 0.0 }
 }

@@ -65,7 +65,6 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.donutSlices
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ScrollToTopOnReselect
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.TopTab
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
-import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
 import com.github.mikephil.charting.charts.PieChart
 import com.github.mikephil.charting.data.PieData
@@ -192,7 +191,8 @@ fun AllocationDonut(rows: List<WalletRow>, modifier: Modifier = Modifier) {
             val data = PieData(dataSet)
             data.setDrawValues(true)
             chart.data = data
-            chart.setCenterText(if (total > 0) Privacy.mask("%.0f €".format(total)) else "")
+            // The display currency, like the a11y description of the same chart.
+            chart.setCenterText(if (total > 0) formatAmountToString(total, 0) else "")
             chart.setCenterTextSize(16f)
             chart.setCenterTextColor(ContextCompat.getColor(chart.context, R.color.on_surface))
             chart.contentDescription = donutA11y

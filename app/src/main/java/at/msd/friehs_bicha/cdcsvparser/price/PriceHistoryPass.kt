@@ -167,8 +167,9 @@ object PriceHistoryPass {
             // per-symbol disk saves keep everything it finished).
             job?.cancel()
         }
-        if (passSymbols != symbols) {
+        if (!symbols.toHashSet().containsAll(passSymbols)) {
             // Different export: the old maps no longer describe this one.
+            // (One symbol more - a benchmark - keeps them: they are per symbol.)
             // (The reset also drops a previously published face series -
             // it is re-published below with the new window.)
             resetPublished()

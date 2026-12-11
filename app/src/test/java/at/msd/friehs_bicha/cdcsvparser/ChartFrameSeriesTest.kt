@@ -41,6 +41,24 @@ class ChartFrameSeriesTest {
     )
 
     @Test
+    fun `a part whose own spent is still loading draws no spent and no P L`() {
+        val m = aggregateFrameSeries(
+            timeFrame = TimeFrame.DAY,
+            aggregateSpent = emptyList(),
+            historical = historical,
+            intradayStock = null,
+            subSpentRows = null,
+            window = null,
+            nowTsSec = 0L,
+            rangeStart = null,
+            rangeEnd = null,
+            spentCumulative = false,
+            spentKnown = false,
+        )
+        assertEquals(setOf(ChartSeries.VALUE, ChartSeries.BONUS), m.keys)
+    }
+
+    @Test
     fun `daily frame ranges the spent flow`() {
         val m = daily(rangeStart = d2, cumulative = false)
         assertEquals(pts(d2 to 20.0, d3 to 30.0) to 0, m[ChartSeries.SPENT])

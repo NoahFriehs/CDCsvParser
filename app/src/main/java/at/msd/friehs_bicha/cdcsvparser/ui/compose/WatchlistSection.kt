@@ -138,6 +138,8 @@ private fun WatchRow(
     }
     val last = closes?.lastOrNull { it.second > 0.0 }?.second
     val change = closes?.let { Backtest.changeSince(item.added, it) }
+    // A series that starts after the item was added is measured from its first close: say so.
+    val since = closes?.let { Backtest.changeFrom(item.added, it) } ?: item.added
     val dateFormat = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
     Card(shape = CardCorners, modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(
@@ -148,7 +150,7 @@ private fun WatchRow(
                 Text(item.symbol, style = MaterialTheme.typography.bodyLarge)
                 Text(
                     text = change?.let {
-                        stringResource(R.string.watchlist_since, StringHelper.formatTrendPercent(it), item.added.format(dateFormat))
+                        stringResource(R.string.watchlist_since, StringHelper.formatTrendPercent(it), since.format(dateFormat))
                     } ?: stringResource(R.string.watchlist_no_price),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

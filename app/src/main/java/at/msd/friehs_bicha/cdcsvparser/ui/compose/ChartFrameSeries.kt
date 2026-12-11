@@ -25,6 +25,8 @@ fun aggregateFrameSeries(
     rangeStart: LocalDate?,
     rangeEnd: LocalDate?,
     spentCumulative: Boolean,
+    /** false while a part's own spent is still loading: SPENT and P/L are left out, not drawn wrong. */
+    spentKnown: Boolean = true,
 ): Map<ChartSeries, Pair<List<ChartPoint>, Int>> {
     val m = LinkedHashMap<ChartSeries, Pair<List<ChartPoint>, Int>>()
     val frame = timeFrame.intradayFrame
@@ -65,6 +67,10 @@ fun aggregateFrameSeries(
         m[ChartSeries.VALUE] = limitRange(historical.value, est, timeFrame, rangeStart, rangeEnd)
         m[ChartSeries.PL] = limitRange(historical.pl, est, timeFrame, rangeStart, rangeEnd)
         m[ChartSeries.BONUS] = limitRange(historical.bonus, est, timeFrame, rangeStart, rangeEnd)
+        if (!spentKnown) {
+            m.remove(ChartSeries.SPENT)
+            m.remove(ChartSeries.PL)
+        }
     }
     return m
 }

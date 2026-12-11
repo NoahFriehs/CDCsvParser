@@ -170,7 +170,15 @@ class NetWorthViewModel(
     /** Stores the FIRE inputs; null resets them to the defaults. false = rejected. */
     suspend fun saveFire(settings: FireSettings?): Boolean {
         val ok = withContext(io) {
-            orBusy { if (settings == null) sheet.delete(FireSettings.KIND) else sheet.upsert(settings.toLine()) }
+            orBusy {
+                if (settings == null) {
+                    // Nothing stored is already the defaults: the core's "no such entry" is no failure here.
+                    sheet.delete(FireSettings.KIND)
+                    true
+                } else {
+                    sheet.upsert(settings.toLine())
+                }
+            }
         } ?: return false
         refreshFire()
         return ok

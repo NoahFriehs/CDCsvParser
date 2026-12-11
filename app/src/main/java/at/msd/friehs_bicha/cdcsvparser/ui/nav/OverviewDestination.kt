@@ -239,8 +239,10 @@ class OverviewViewModel : ViewModel() {
     }
 
     fun refreshCombinedBadge() {
-        val count = PreferenceHelper.getCombinedSelection(App.instance).size
-        combinedFileCount = count.takeIf { it > 0 }
+        // The files in the model: a picked file that parsed nothing is not in it.
+        val inModel = PreferenceHelper.getModelFiles(App.instance).toSet()
+        val count = PreferenceHelper.getCombinedSelection(App.instance).count { it in inModel }
+        combinedFileCount = count.takeIf { it > 1 }
     }
 
     /**

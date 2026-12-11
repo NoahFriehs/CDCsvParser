@@ -52,5 +52,9 @@ class WatchItemLineTest {
         assertEquals(0.5, Backtest.changeSince(day(1), closes)!!, 1e-9)
         assertEquals(0.0, Backtest.changeSince(day(9), closes)!!, 1e-9)
         assertNull(Backtest.changeSince(day(5), emptyList()))
+        // The caption names the day the change is measured from.
+        assertEquals(day(5), Backtest.changeFrom(day(5), closes))
+        assertEquals(day(2), Backtest.changeFrom(day(1), closes))
+        assertNull(Backtest.changeFrom(day(5), emptyList()))
     }
 }
