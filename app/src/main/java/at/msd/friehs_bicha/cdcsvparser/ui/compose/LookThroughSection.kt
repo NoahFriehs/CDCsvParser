@@ -90,6 +90,8 @@ fun LookThroughSection() {
         onDimension = { dimension = it },
         onEditSplit = { editing = it },
     )
+    val snackbar = LocalSnackbarHost.current
+    val saveFailed = stringResource(R.string.assets_save_failed)
     editing?.let { isin ->
         val s = state ?: return@let
         SplitDialog(
@@ -97,7 +99,12 @@ fun LookThroughSection() {
             existing = { dim -> s.splits[isin to dim] },
             onSave = { dim, weights ->
                 scope.launch {
-                    coreOrBusy { CoreService.sheetUpsert(LookThroughLines.splitLine(isin, dim, weights)) } ?: return@launch
+                    val ok = coreOrBusy { CoreService.sheetUpsert(LookThroughLines.splitLine(isin, dim, weights)) } ?: return@launch
+                    // A rejected split keeps the dialog open: closing it would read as saved.
+                    if (!ok) {
+                        snackbar?.showSnackbar(saveFailed)
+                        return@launch
+                    }
                     editing = null
                     revision++
                 }

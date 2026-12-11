@@ -195,8 +195,9 @@ internal fun AssistantContent(
             onDismissRequest = { shown = null },
             title = { Text(used.label) },
             text = {
+                // Opened only from an answer the user revealed (or with privacy off).
                 Text(
-                    Privacy.mask(used.content),
+                    used.content,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                 )
@@ -239,7 +240,8 @@ private fun EntryView(
             Text(entry.question, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(10.dp))
         }
         // In privacy mode an answer stays hidden until tapped.
-        var revealed by remember(entry) { mutableStateOf(!Privacy.hidden) }
+        // Follows the privacy switch: turning it on hides revealed answers again.
+        var revealed by remember(entry, Privacy.hidden) { mutableStateOf(!Privacy.hidden) }
         Card(shape = CardCorners, modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 when (val o = entry.outcome) {
