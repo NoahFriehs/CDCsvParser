@@ -2,6 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -297,10 +299,14 @@ private fun DeltaChip(summary: SummaryDelta) {
         up -> chartPlColor().copy(alpha = 0.15f)
         else -> MaterialTheme.colorScheme.error.copy(alpha = 0.15f)
     }
+    // Light theme: the chart green / error red on their own 15 % tint over the
+    // hero's container stay under 4.5:1 at this text size - darker inks of
+    // the same hues; the dark theme's pastels already pass.
+    val dark = isSystemInDarkTheme()
     val content = when {
         neutral -> MaterialTheme.colorScheme.onSurfaceVariant
-        up -> chartPlColor()
-        else -> MaterialTheme.colorScheme.error
+        up -> if (dark) chartPlColor() else Color(0xFF166534)
+        else -> if (dark) MaterialTheme.colorScheme.error else Color(0xFF93000A)
     }
 
     Row(

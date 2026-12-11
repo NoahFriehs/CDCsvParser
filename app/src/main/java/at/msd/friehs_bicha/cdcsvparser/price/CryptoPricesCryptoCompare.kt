@@ -56,9 +56,7 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
         }
     }
 
-    // The key CryptoCompare last rejected; a different key reopens the circuit.
-    @Volatile
-    private var ccRejectedKey: String? = null
+    private val ccKeyCircuit = KeyCircuit()
     private val symbolToId = ConcurrentHashMap<String, String>()
     private val unknownSymbols = ConcurrentHashMap<String, Long>() // symbol -> first-seen ts
     private var nextCoinGeckoCallMs = 0L
@@ -171,11 +169,11 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
         }
 
     private fun fetchCryptoCompare(symbol: String, apiKey: String): Double? {
-        if (ccRejectedKey == apiKey) return null
+        if (!ccKeyCircuit.isOpen(apiKey)) return null
         return try {
             executeClosed(ccApi.price(symbol, "EUR", apiKey.ifBlank { null })) { response ->
-                if (response.code() == 401 || response.code() == 403) {
-                    ccRejectedKey = apiKey
+                if (KeyCircuit.isAuthRejection(response.code())) {
+                    ccKeyCircuit.reject(apiKey)
                     if (apiKey.isBlank()) {
                         FileLog.w(TAG_CC, "CryptoCompare requires an API key now; falling back to CoinGecko.")
                     } else {
@@ -755,5 +753,26 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
 
         /** The curated CoinGecko id of [upper]; null = resolved by search. */
         internal fun curatedId(upper: String): String? = KEY_MAPPINGS[upper]
+    }
+}
+
+/**
+ * The auth circuit of a keyed API: once the service rejects a key, calls
+ * with that key are skipped; a different key (the user entered a new one,
+ * or removed it) reopens the circuit. Remembering the KEY rather than a
+ * plain "broken" flag keeps a fresh key from being wedged for the session.
+ */
+internal class KeyCircuit {
+    @Volatile
+    private var rejectedKey: String? = null
+
+    fun isOpen(key: String): Boolean = key != rejectedKey
+
+    fun reject(key: String) {
+        rejectedKey = key
+    }
+
+    companion object {
+        fun isAuthRejection(code: Int): Boolean = code == 401 || code == 403
     }
 }

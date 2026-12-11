@@ -408,15 +408,22 @@ object StockPriceStore {
         bodyOf(PriceApi.yahoo.search(symbol))?.let { StockPriceMath.yahooSymbolFor(it, symbol) }
             .also { if (it == null) FileLog.w(TAG, "$symbol: no Yahoo listing found") }
     } catch (e: Exception) {
+        cooldownUntilMs = System.currentTimeMillis() + COOLDOWN_MS
         FileLog.w(TAG, "$symbol: Yahoo search failed: $e")
         null
     }
 
-    /** The body of a 200 reply, else null (an error body is released). */
+    /**
+     * The body of a 200 reply, else null (an error body is released). A
+     * throttle or server error throws instead: the caller's failure path
+     * arms its cooldown, where a plain "no answer" would retry every pass.
+     */
     private fun bodyOf(call: retrofit2.Call<JsonElement>): JsonElement? {
         val response = call.execute()
         return try {
-            if (response.code() == 200) response.body() else null
+            val code = response.code()
+            if (code == 429 || code >= 500) throw java.io.IOException("HTTP $code")
+            if (code == 200) response.body() else null
         } finally {
             response.errorBody()?.close()
         }
