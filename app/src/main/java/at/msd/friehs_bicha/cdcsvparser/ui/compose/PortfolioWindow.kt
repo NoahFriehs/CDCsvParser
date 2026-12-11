@@ -5,6 +5,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnSeriesBuilder
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 import java.time.LocalDate
 
@@ -13,12 +14,14 @@ import java.time.LocalDate
  * net-worth return series (same pricing as the Returns block) cut to the
  * window, through the core metric (TWR / MWR, and the window's PNL in EUR).
  * null = no series yet or nothing in the window; under 30 days the rates
- * come back marked while the PNL is still there.
+ * come back marked while the PNL is still there. [requireFull]: null too
+ * when prices start inside the window (a month's figure must cover the month).
  */
 internal suspend fun portfolioWindowMetrics(
     from: LocalDate,
     to: LocalDate?,
     history: Map<String, PriceHistoryProvider.DailyPrices>,
+    requireFull: Boolean = false,
 ): ReturnsMetrics? {
     val series = Core.chartSeriesFeed.value ?: return null
     val currencies = parseWalletSeries(series.wallet).keys.toList()
@@ -31,7 +34,7 @@ internal suspend fun portfolioWindowMetrics(
     )
     // Never before the backed window: earlier days ride estimated prices.
     val backed = priced.backedFrom ?: return null
-    val first = maxOf(from, backed).toString()
+    val first = windowStart(from, backed, requireFull)?.toString() ?: return null
     val last = to?.toString()
     // ISO dates compare as strings; the first kept line opens the window.
     val window = priced.lines.filter {
@@ -40,4 +43,28 @@ internal suspend fun portfolioWindowMetrics(
     }
     if (window.isEmpty()) return null
     return ReturnsMetrics.fromLines(CoreService.returnMetrics(window))
+}
+
+/**
+ * The window's first priced day: [from], or [backed] when prices start later;
+ * null when they start later and the figure must cover the whole window.
+ */
+internal fun windowStart(from: LocalDate, backed: LocalDate, requireFull: Boolean): LocalDate? = when {
+    !backed.isAfter(from) -> from
+    requireFull -> null
+    else -> backed
+}
+
+/**
+ * Joins the shared price pass for every held currency whose history does not
+ * reach back to [from]: the pass otherwise covers only what the Overview asked.
+ */
+internal fun joinPassFrom(from: LocalDate, history: Map<String, PriceHistoryProvider.DailyPrices>) {
+    val series = Core.chartSeriesFeed.value ?: return
+    val today = LocalDate.now().toEpochDay()
+    val oldest = from.toEpochDay()
+    parseWalletSeries(series.wallet).keys.filter { it != "EUR" }.forEach { currency ->
+        val first = history[currency]?.points?.firstOrNull()?.first
+        if (first == null || first > oldest) PriceHistoryPass.ensureAlso(currency, (today - oldest + 1).toInt())
+    }
 }

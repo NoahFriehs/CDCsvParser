@@ -95,7 +95,10 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
     }
     val portfolio by produceState<ReturnsMetrics?>(null, month, history) {
         value = coreOrBusy {
-            portfolioWindowMetrics(month.atDay(1).minusDays(1), month.atEndOfMonth(), history)
+            val from = month.atDay(1).minusDays(1)
+            // The month's prices come from the shared pass: ask it to reach back that far.
+            joinPassFrom(from, history)
+            portfolioWindowMetrics(from, month.atEndOfMonth(), history, requireFull = true)
         } ?: value
     }
     var hideSmall by remember { mutableStateOf(PreferenceHelper.getWrapUpHideSmall(context)) }
@@ -170,8 +173,12 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
             }
         }
         WrapCard(stringResource(R.string.wrapup_portfolio)) {
-            portfolio?.pnlEur?.let {
-                ValueRow(stringResource(R.string.wrapup_pnl), StringHelper.formatAmountToString(it, 2, "€", true), warn = it < 0.0)
+            // No figure for a month the prices do not cover yet: unknown, not a partial month.
+            val pnl = portfolio?.pnlEur
+            if (pnl != null) {
+                ValueRow(stringResource(R.string.wrapup_pnl), StringHelper.formatAmountToString(pnl, 2, "€", true), warn = pnl < 0.0)
+            } else {
+                ValueRow(stringResource(R.string.wrapup_pnl), stringResource(R.string.value_unknown))
             }
             ValueRow(stringResource(R.string.wrapup_invested), StringHelper.formatAmountToString(w.investedEur))
             ValueRow(
