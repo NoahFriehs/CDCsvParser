@@ -259,6 +259,20 @@ fun TaxScreen(
                     onClick = open("UNPAIREDIN:$shown", stringResource(R.string.tax_unpaired_label, shown)),
                 )
             }
+            o.otherIncome[shown]?.let { eurValue ->
+                TaxCard(stringResource(R.string.tax_other_income_title, shown)) {
+                    TaxRow(
+                        stringResource(R.string.tax_other_income),
+                        eur(eurValue),
+                        onClick = open("PAIDIN:$shown", stringResource(R.string.tax_other_income_label, shown)),
+                    )
+                    Text(
+                        stringResource(R.string.tax_other_income_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             o.years.firstOrNull { it.year == shown }?.let { year ->
                 val sells = "SELL:$shown"
                 val salesLabel = stringResource(R.string.tax_drill_label, shown, stringResource(R.string.tax_crypto))
@@ -377,10 +391,14 @@ fun TaxScreen(
         }
         val entered = taxData?.taxPrices.orEmpty()
         if (o.uncovered.isNotEmpty() || o.missingPrices.isNotEmpty() || o.skipped.isNotEmpty() ||
-            o.deemedYears.isNotEmpty() || o.netSales.isNotEmpty() || entered.isNotEmpty()
+            o.deemedYears.isNotEmpty() || o.netSales.isNotEmpty() || entered.isNotEmpty() || o.giftBasis.isNotEmpty()
         ) {
             TaxCard(stringResource(R.string.tax_check)) {
                 val checkLabel = stringResource(R.string.tax_check)
+                o.giftBasis.forEach { gift ->
+                    val day = runCatching { LocalDate.parse(gift.substringAfter(' ')) }.getOrNull()
+                    TaxNote(stringResource(R.string.tax_gift_basis, gift.substringBefore(' '), day?.let(::dayText) ?: gift.substringAfter(' ')))
+                }
                 o.deemedYears.forEach { year ->
                     TaxNote(stringResource(R.string.tax_deemed, year))
                 }

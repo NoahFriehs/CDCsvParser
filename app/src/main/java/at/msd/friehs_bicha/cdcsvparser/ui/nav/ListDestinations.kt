@@ -19,6 +19,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import at.msd.friehs_bicha.cdcsvparser.app.ReceivedMark
+import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
+import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionType
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.ReceivedSection
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnSeriesBuilder
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
 import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
@@ -229,7 +233,26 @@ fun TransactionDetailDestination(transactionId: Int, onGone: () -> Unit, onEditM
         currency = tx.currencyType,
         valueEur = transactionRow(tx).nativeAmount.takeIf { it != UNKNOWN_VALUE },
         onEditManual = onEditManual.takeIf { rowSourceOf(tx.transHash, isCard = false) == RowSource.MANUAL },
+        received = receivedSlot(tx),
     )
+}
+
+/** The sender section of an incoming transfer of a coin; null for any other row. */
+@Composable
+private fun receivedSlot(tx: Transaction): (@Composable () -> Unit)? {
+    val incoming = (tx.transactionType == TransactionType.crypto_transfer || tx.transactionType == TransactionType.crypto_deposit) &&
+        tx.amount.signum() > 0 && !FiatCash.isFiat(tx.currencyType) && tx !is CroCardTransaction
+    val date = tx.date
+    if (!incoming || date == null) return null
+    val minute = ReceivedMark.minuteOf(date)
+    val amount = tx.amount.toDouble()
+    var revision by remember { mutableIntStateOf(0) }
+    val mark by produceState<ReceivedMark?>(null, revision) {
+        value = coreOrBusy { CoreService.sheetLines(ReceivedMark.KIND) }
+            ?.mapNotNull(ReceivedMark::parse)
+            ?.firstOrNull { it.id == ReceivedMark.idOf(tx.currencyType, minute, amount) }
+    }
+    return { ReceivedSection(tx.currencyType, minute, amount, mark, onChanged = { revision++ }) }
 }
 
 private fun sortKeyFor(index: Int): WalletSortKey = when (index) {

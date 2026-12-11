@@ -91,10 +91,14 @@ object TaxLines {
         val incomplete: Map<Int, Int> = emptyMap(),
         /** Year -> deposits with no matching withdrawal of the user's own (valued on arrival). */
         val unpairedIn: Map<Int, Int> = emptyMap(),
+        /** Year -> coins received as a payment, EUR (income tax, not KESt). */
+        val otherIncome: Map<Int, Double> = emptyMap(),
+        /** "BTC 2024-03-01": gifts without the donor's cost (counted at 0 €). */
+        val giftBasis: List<String> = emptyList(),
     ) {
         /** Every year with a crypto or a securities figure, newest first. */
         val allYears: List<Int>
-            get() = (years.map { it.year } + secYears.map { it.year } + deemedFunds.map { it.year })
+            get() = (years.map { it.year } + secYears.map { it.year } + deemedFunds.map { it.year } + otherIncome.keys)
                 .distinct().sortedDescending()
     }
 
@@ -120,6 +124,8 @@ object TaxLines {
         val netSales = sortedMapOf<Int, Int>()
         val unpairedIn = sortedMapOf<Int, Int>()
         val incomplete = sortedMapOf<Int, Int>()
+        val otherIncome = sortedMapOf<Int, Double>()
+        val giftBasis = ArrayList<String>()
         val secYears = ArrayList<SecYear>()
         val secDisposals = ArrayList<SecDisposal>()
         val deemed = ArrayList<Int>()
@@ -164,6 +170,11 @@ object TaxLines {
                         )
                     }
                 }
+                "TOI" -> if (f.size == 3) {
+                    val year = f[1].toIntOrNull()
+                    val eur = f[2].toDoubleOrNull()
+                    if (year != null && eur != null) otherIncome[year] = eur
+                }
                 "TDF" -> if (f.size == 4) {
                     val year = f[1].toIntOrNull()
                     val eur = if (f[3] == "-") null else f[3].toDoubleOrNull()
@@ -180,6 +191,7 @@ object TaxLines {
                     f.size == 4 && f[1] == "DEEMED" -> f[2].toIntOrNull()?.let { deemed.add(it) }
                     f.size == 4 && f[1] == "UNCOVERED" -> f[3].toDoubleOrNull()?.let { uncovered[f[2]] = it }
                     f.size == 4 && f[1] == "NOPRICE" -> missing.add("${f[2]} ${f[3]}")
+                    f.size == 4 && f[1] == "GIFTBASIS" -> giftBasis.add("${f[2]} ${f[3]}")
                     f.size == 4 && f[1] == "SKIPPED" -> f[3].toIntOrNull()?.let { skipped[f[2]] = it }
                     f.size == 4 && f[1] == "NETSALE" -> {
                         val year = f[2].toIntOrNull()
@@ -202,7 +214,7 @@ object TaxLines {
         return Overview(
             years.sortedByDescending { it.year }, disposals, uncovered, missing, skipped,
             secYears.sortedByDescending { it.year }, secDisposals, deemed, deemedFunds, rows, netSales,
-            incomplete, unpairedIn,
+            incomplete, unpairedIn, otherIncome, giftBasis,
         )
     }
 

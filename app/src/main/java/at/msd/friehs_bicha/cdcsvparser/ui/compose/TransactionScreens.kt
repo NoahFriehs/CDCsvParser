@@ -505,6 +505,8 @@ fun TransactionDetailScreen(
     valueEur: String? = null,
     /** A manual row: opens the manual transactions to edit it; null = not manual. */
     onEditManual: (() -> Unit)? = null,
+    /** An incoming transfer: who sent it (own wallet, gift, payment); null = not one. */
+    received: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val copied = stringResource(R.string.tx_hash_copied)
@@ -552,6 +554,7 @@ fun TransactionDetailScreen(
                     },
                 )
             }
+            received?.invoke()
             if (onEditManual != null) {
                 OutlinedButton(
                     onClick = onEditManual,
