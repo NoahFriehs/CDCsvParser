@@ -89,6 +89,13 @@ class NamesakeGuardTest {
     }
 
     @Test
+    fun aCuratedSymbolIsNeverHeldAtTheBaselineByAnOlderRejection() {
+        // An id cache written before VVS got its curated id still carries the rejection.
+        CryptoPricesCryptoCompare.reject("VVS")
+        assertFalse(CryptoPricesCryptoCompare.noLivePrice("VVS"))
+    }
+
+    @Test
     fun heldNamesakeTickersAreCuratedAndLeaveTheBlocklist() {
         // Checked against the user's exports and CoinGecko's list (2026-12-11).
         assertEquals("vvs-finance", CryptoPricesCryptoCompare.curatedId("VVS"))

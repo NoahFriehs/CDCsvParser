@@ -228,11 +228,12 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
             FileLog.d(TAG_CG, "No live price for $symbol (ambiguous ticker: NO_LIVE_PRICE_SYMBOLS or a rejected namesake).")
             return null
         }
-        symbolToId[symbol]?.let { return it }
+        // A curated id beats an id cached by an earlier search.
         KEY_MAPPINGS[upper]?.let { id ->
-            rememberId(symbol, id)
+            if (symbolToId[symbol] != id) rememberId(symbol, id)
             return id
         }
+        symbolToId[symbol]?.let { return it }
         unknownSymbols[symbol]?.let { seenAt ->
             if (System.currentTimeMillis() - seenAt < NEGATIVE_CACHE_TTL_MS) return null
             unknownSymbols.remove(symbol) // stale; search again
@@ -301,7 +302,10 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
                 when {
                     value.isEmpty() -> {}
 
-                    value.startsWith(REJECTED_MARK) -> rejectedAt(value, now())?.let { rejectedSymbols[key.uppercase()] = it }
+                    // A rejection saved before the symbol got a curated id no longer applies.
+                    value.startsWith(REJECTED_MARK) -> if (curatedId(key.uppercase()) == null) {
+                        rejectedAt(value, now())?.let { rejectedSymbols[key.uppercase()] = it }
+                    }
 
                     value.startsWith("!") -> {
                         val seenAt = value.drop(1).toLongOrNull() ?: continue
@@ -496,7 +500,7 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
         val idToSymbol = LinkedHashMap<String, String>()
         for (symbol in symbols) {
             if (noLivePrice(symbol)) continue
-            val id = symbolToId[symbol] ?: KEY_MAPPINGS[symbol.uppercase()] ?: continue
+            val id = KEY_MAPPINGS[symbol.uppercase()] ?: symbolToId[symbol] ?: continue
             idToSymbol.putIfAbsent(id, symbol)
         }
         if (idToSymbol.isEmpty()) return emptyMap()
@@ -702,9 +706,9 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
         /** The static reference price of a symbol (0.0 = none); a seam for JVM tests. */
         internal var staticReference: (String) -> Double = { AssetValue.getInstance().staticReferencePrice(it) }
 
-        /** No live price by design: the hand-kept list or a rejected namesake. */
+        /** No live price by design: the hand-kept list or a rejected namesake (never a curated id). */
         fun noLivePrice(symbol: String): Boolean =
-            symbol.uppercase().let { it in NO_LIVE_PRICE_SYMBOLS || isRejected(it) }
+            symbol.uppercase().let { it in NO_LIVE_PRICE_SYMBOLS || (curatedId(it) == null && isRejected(it)) }
 
         /** Marks [upper] as a namesake: no live price, no history, its static price stands. */
         internal fun reject(upper: String) {
