@@ -100,6 +100,8 @@ data class ParseData(
     val profitLoss: String? = null,
     /** The EUR cash on the exchange (formatted), shown under the asset value; null when none. */
     val cash: String? = null,
+    /** Foreign cash without an FX rate yet, each in its own currency (formatted); empty = none. */
+    val cashNoRate: List<String> = emptyList(),
     val attributionVisible: Boolean = true,
     val offlinePriceNote: OfflinePriceNote? = null,
     val parseBudgetNote: ParseBudgetNote? = null,
@@ -154,6 +156,7 @@ data class ParseData(
             cardMoneySpent: String? = null,
             blendedMoneySpent: String? = null,
             cashText: String? = null,
+            cashNoRate: List<String> = emptyList(),
             unpricedSymbols: List<String> = emptyList(),
             moneySpentEur: Double? = null,
             assetsEur: Double? = null,
@@ -162,6 +165,7 @@ data class ParseData(
             moneySpent = moneySpentText,
             assets = assetsText,
             cash = cashText,
+            cashNoRate = cashNoRate,
             rewards = rewardsText,
             profitLoss = profitLossText,
             cardMoneySpent = cardMoneySpent,

@@ -235,7 +235,9 @@ fun walletRow(wallet: Wallet, transfer: TransferCost.Cost? = null): WalletRow {
     val moved = transfer?.takeIf { holding && !wallet.isOutsideWallet }
     val costUnknown = moved != null && !moved.known
     val cost = wallet.moneySpent.toDouble() + (moved?.eur ?: 0.0)
-    val unpriced = holding && wallet.amount.toDouble() != 0.0 && unitPriceEur(wallet.currencyType) <= 0.0
+    // Foreign cash without a cached FX rate has an unknown value, not 0 €.
+    val cash = part == WalletPart.CASH && !wallet.isOutsideWallet
+    val unpriced = (holding || cash) && wallet.amount.toDouble() != 0.0 && unitPriceEur(wallet.currencyType) <= 0.0
     var percentProfit = assetValue / cost * 100
     if (percentProfit.isNaN()) percentProfit = 0.0
     val trend = when {
@@ -317,17 +319,32 @@ fun incompleteHistoryNotes(wallets: List<Wallet>): List<IncompleteWalletNote> =
         }
 
 /**
- * The cash on the exchange in EUR: every plain (non-card, non-outside) fiat
- * wallet at its rate (EUR 1:1, a foreign currency at the cached FX rate, 0
- * without one), each clamped at 0.0 (cash spent that the export never shows
- * arriving is no cash).
+ * The cash on the exchange: [eur] = every currency with a rate in EUR;
+ * [unrated] = the positive balances of foreign currencies without a cached
+ * FX rate yet (code to amount), whose EUR value is unknown, not 0.
  */
-fun cashOnExchange(wallets: List<Wallet>): Double =
-    wallets.filter { it !is CroCardWallet && !it.isOutsideWallet && FiatCash.isFiat(it.currencyType) }
+data class Cash(val eur: Double, val unrated: List<Pair<String, Double>>)
+
+/**
+ * The cash on the exchange of every plain (non-card, non-outside) fiat
+ * wallet (EUR 1:1, a foreign currency at the cached FX rate), each currency
+ * clamped at 0.0 (cash spent that the export never shows arriving is no cash).
+ */
+fun cashOnExchange(wallets: List<Wallet>): Cash {
+    val balances = wallets.filter { it !is CroCardWallet && !it.isOutsideWallet && FiatCash.isFiat(it.currencyType) }
         .groupBy { it.currencyType }
-        .entries.sumOf { (code, ws) ->
-            ((FiatCash.eurPerUnit(code) ?: 0.0) * ws.sumOf { it.amount.toDouble() }).coerceAtLeast(0.0)
+        .mapValues { (_, ws) -> ws.sumOf { it.amount.toDouble() }.coerceAtLeast(0.0) }
+    var eur = 0.0
+    val unrated = ArrayList<Pair<String, Double>>()
+    balances.toSortedMap().forEach { (code, amount) ->
+        val rate = FiatCash.eurPerUnit(code)
+        when {
+            rate != null -> eur += rate * amount
+            amount > 0.0 -> unrated.add(code to amount)
         }
+    }
+    return Cash(eur, unrated)
+}
 
 /** EUR value of a wallet; card wallets are already denominated in fiat. */
 fun walletValueInEur(wallet: Wallet): Double {

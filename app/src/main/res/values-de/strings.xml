@@ -7,6 +7,7 @@
     <string name="history">Importierte Dateien</string>
     <string name="assets_value_label">Depotwert</string>
     <string name="assets_value_cash">+ %1$s Guthaben</string>
+    <string name="assets_value_cash_no_rate">+ %1$s Guthaben (noch kein Kurs)</string>
     <string name="money_spent_label">Geld ausgegeben</string>
     <string name="profit_loss">Gewinn/Verlust</string>
     <string name="rewards_earned">Erhaltene Belohnungen</string>

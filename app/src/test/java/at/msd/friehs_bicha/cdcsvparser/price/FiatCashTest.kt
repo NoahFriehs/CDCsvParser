@@ -49,11 +49,29 @@ class FiatCashTest {
 
     @Test
     fun cashOnExchangeAddsForeignCashAtItsRateEachClampedAtZero() {
-        assertEquals(100.0 + 90.0, cashOnExchange(listOf(wallet("EUR", 100.0), wallet("USD", 100.0))), 1e-9)
+        assertEquals(100.0 + 90.0, cashOnExchange(listOf(wallet("EUR", 100.0), wallet("USD", 100.0))).eur, 1e-9)
         // An overdrawn USD wallet takes nothing from the EUR cash.
-        assertEquals(100.0, cashOnExchange(listOf(wallet("EUR", 100.0), wallet("USD", -140.0))), 1e-9)
-        // No rate yet: the foreign cash counts 0.
-        assertEquals(0.0, cashOnExchange(listOf(wallet("GBP", 50.0))), 0.0)
+        assertEquals(100.0, cashOnExchange(listOf(wallet("EUR", 100.0), wallet("USD", -140.0))).eur, 1e-9)
+    }
+
+    @Test
+    fun foreignCashWithoutARateIsCarriedInItsCurrencyNotCountedAsZeroEuro() {
+        val cash = cashOnExchange(listOf(wallet("EUR", 100.0), wallet("GBP", 50.0), wallet("CHF", -5.0)))
+        assertEquals(100.0, cash.eur, 1e-9)
+        // An overdrawn unrated wallet is no cash either.
+        assertEquals(listOf("GBP" to 50.0), cash.unrated)
+        assertTrue(cashOnExchange(listOf(wallet("USD", 10.0))).unrated.isEmpty())
+    }
+
+    @Test
+    fun aForeignCashWalletWithoutARateIsUnpricedNotZero() {
+        val row = walletRow(wallet("GBP", 50.0))
+        assertEquals(WalletPart.CASH, row.part)
+        assertTrue(row.unpriced)
+        assertNull(row.pnlEur)
+        assertNull(row.percentText)
+        assertFalse("an empty wallet needs no rate", walletRow(wallet("GBP", 0.0)).unpriced)
+        assertFalse("EUR is face value", walletRow(wallet("EUR", 50.0)).unpriced)
     }
 
     @Test

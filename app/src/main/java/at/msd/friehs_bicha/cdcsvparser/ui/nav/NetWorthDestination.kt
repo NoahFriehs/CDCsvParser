@@ -139,7 +139,7 @@ class NetWorthViewModel(
             fun valueOf(cur: String, ws: List<Wallet>) = (prices[cur] ?: 0.0) * ws.sumOf { it.amount.toDouble() }
             SankeyInputs(
                 cryptoValues = crypto.associate { (cur, ws) -> cur to valueOf(cur, ws) },
-                cashEur = cashOnExchange(wallets),
+                cashEur = cashOnExchange(wallets).eur,
                 // Securities held as wallets, by fund name.
                 stocks = securities.map { (isin, ws) ->
                     val name = Securities.nameFrom(ws.flatMap { w -> w.transactions.mapNotNull { it?.description } })

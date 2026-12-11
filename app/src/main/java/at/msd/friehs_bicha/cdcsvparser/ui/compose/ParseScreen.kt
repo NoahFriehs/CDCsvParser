@@ -280,7 +280,7 @@ fun ParseScreen(
                         tint = MaterialTheme.colorScheme.primary,
                         label = stringResource(R.string.assets_value_label),
                         value = displayValue(context, data?.assets),
-                        subline = data?.cash?.let { stringResource(R.string.assets_value_cash, it) },
+                        subline = cashSubline(data),
                     )
                     // The scope chips (above) pick which ledger this
                     // number covers - the resolver resolved it to the
@@ -452,6 +452,15 @@ fun ParseScreen(
             }
         }
     }
+}
+
+/** The cash beside the asset value: the EUR part, then each foreign currency still without a rate. */
+@Composable
+private fun cashSubline(data: ParseData?): String? {
+    if (data == null) return null
+    val parts = listOfNotNull(data.cash?.let { stringResource(R.string.assets_value_cash, it) }) +
+        data.cashNoRate.map { stringResource(R.string.assets_value_cash_no_rate, it) }
+    return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 }
 
 internal fun displayValue(context: android.content.Context, raw: String?): String? {

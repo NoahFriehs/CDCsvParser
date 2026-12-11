@@ -149,8 +149,9 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     // the recovery, so the phase-2 fetch must not stack on top of it.
     var offlinePlaceholder = false
     // Cash is a ledger fact (EUR at 1.0): every price state shows it.
-    val cashText = cashOnExchange(wallets_).takeIf { it >= 0.005 }
-        ?.let { StringHelper.formatAmountToString(it) }
+    val cash = cashOnExchange(wallets_)
+    val cashText = cash.eur.takeIf { it >= 0.005 }?.let { StringHelper.formatAmountToString(it) }
+    val cashNoRate = cash.unrated.map { (code, amount) -> StringHelper.formatAmountToString(amount, 2, code) }
 
     // A closed position is worth 0 at any price: it needs none. A sale of
     // the whole position can leave a float residue, hence the tolerance.
@@ -191,6 +192,7 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
             cardMoneySpent = cardMoneySpentText,
             blendedMoneySpent = blendedMoneySpentText,
             cashText = cashText,
+            cashNoRate = cashNoRate,
             unpricedSymbols = if (placeholder == null) unpriced else emptyList(),
             moneySpentEur = totalMoneySpent,
             assetsEur = if (placeholder == null) amountOfAsset else null,

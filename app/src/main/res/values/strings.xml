@@ -6,6 +6,7 @@
     <string name="history">Imported files</string>
     <string name="assets_value_label">Portfolio value</string>
     <string name="assets_value_cash">+ %1$s cash</string>
+    <string name="assets_value_cash_no_rate">+ %1$s cash (no rate yet)</string>
     <string name="money_spent_label">Money spent</string>
     <string name="profit_loss">Profit/Loss</string>
     <string name="rewards_earned">Rewards earned</string>

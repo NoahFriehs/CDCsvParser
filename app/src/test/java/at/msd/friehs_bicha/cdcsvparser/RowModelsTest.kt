@@ -202,10 +202,10 @@ class RowModelsTest {
     fun cashOnExchangeIsThePlainEurWalletAndNeverNegative() {
         val eur = Wallet("EUR", BigDecimal(123.45), BigDecimal.ZERO, BigDecimal.ZERO)
         val btc = Wallet("BTC", BigDecimal(1.0), BigDecimal.ZERO, BigDecimal.ZERO)
-        assertEquals(123.45, cashOnExchange(listOf(eur, btc, cardWallet("CASHBACK", 50.0, 0))), 1e-9)
+        assertEquals(123.45, cashOnExchange(listOf(eur, btc, cardWallet("CASHBACK", 50.0, 0))).eur, 1e-9)
         val overdrawn = Wallet("EUR", BigDecimal(-50.0), BigDecimal.ZERO, BigDecimal.ZERO)
-        assertEquals(0.0, cashOnExchange(listOf(overdrawn)), 0.0)
-        assertEquals(0.0, cashOnExchange(listOf(btc)), 0.0)
+        assertEquals(0.0, cashOnExchange(listOf(overdrawn)).eur, 0.0)
+        assertEquals(0.0, cashOnExchange(listOf(btc)).eur, 0.0)
     }
 
     @Test
