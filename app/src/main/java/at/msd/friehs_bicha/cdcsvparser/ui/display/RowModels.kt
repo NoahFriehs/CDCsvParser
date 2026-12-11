@@ -6,6 +6,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.IncompleteWalletNote
 import at.msd.friehs_bicha.cdcsvparser.price.CryptoPricesCryptoCompare
 import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
+import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionType
@@ -226,6 +227,8 @@ data class WalletRow(
     val costEstimated: Boolean = false,
     // A coin with no live price by design (a namesake ticker): valued at the app's baseline price.
     val baselinePrice: Boolean = false,
+    // A security priced from onvista's fallback quote (Yahoo was unavailable): an estimate.
+    val priceEstimated: Boolean = false,
 )
 
 /**
@@ -243,6 +246,7 @@ fun walletRow(wallet: Wallet, transfer: TransferCost.Cost? = null): WalletRow {
     // Foreign cash without a cached FX rate has an unknown value, not 0 €.
     val cash = part == WalletPart.CASH && !wallet.isOutsideWallet
     val unpriced = (holding || cash) && wallet.amount.toDouble() != 0.0 && unitPriceEur(wallet.currencyType) <= 0.0
+    val priceEstimated = part == WalletPart.SECURITIES && !unpriced && StockPriceStore.isEstimated(wallet.currencyType)
     var percentProfit = assetValue / cost * 100
     if (percentProfit.isNaN()) percentProfit = 0.0
     // A sold-out position: its result against what its buys cost - against
@@ -261,7 +265,7 @@ fun walletRow(wallet: Wallet, transfer: TransferCost.Cost? = null): WalletRow {
         isFiatBuffer = wallet !is CroCardWallet && FiatCash.isFiat(wallet.currencyType),
         incompleteHistory = isIncompleteHistory(wallet),
         amountText = StringHelper.formatAmountToString(wallet.amount.toDouble(), 5, wallet.currencyType),
-        assetValueText = StringHelper.formatAmountToString(assetValue),
+        assetValueText = (if (priceEstimated) APPROX_PREFIX else "") + StringHelper.formatAmountToString(assetValue),
         // Without a cost (a gift, a transfer in, a reward) a percent would
         // be infinite: none is shown.
         percentText = if (FiatCash.isFiat(wallet.currencyType) || unpriced || costUnknown) {
@@ -293,6 +297,7 @@ fun walletRow(wallet: Wallet, transfer: TransferCost.Cost? = null): WalletRow {
         costEstimated = moved != null && (moved.estimated > 0 || moved.unpriced > 0),
         baselinePrice = part == WalletPart.CRYPTO && !unpriced && wallet.amount.toDouble() != 0.0 &&
             CryptoPricesCryptoCompare.noLivePrice(wallet.currencyType),
+        priceEstimated = priceEstimated,
     )
 }
 

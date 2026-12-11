@@ -109,7 +109,8 @@ fun TopHoldingsCard(rows: List<WalletRow>, onRowClick: (Int) -> Unit, onSeeAll: 
             val name = row.title?.let(Securities::shortName) ?: row.name
             val pnl = row.pnlEur?.let { formatAmountToString(it, 2, "€", true) + (row.percentText?.let { p -> " · $p" } ?: "") }
             val value = if (row.unpriced) stringResource(R.string.stocks_no_price) else row.assetValueText
-            val baseline = if (row.baselinePrice) stringResource(R.string.wallet_baseline_price) else null
+            val baseline = if (row.baselinePrice) stringResource(R.string.wallet_baseline_price)
+            else if (row.priceEstimated) stringResource(R.string.wallet_estimated_price) else null
             val a11y = listOfNotNull(name, value, baseline, pnl).joinToString(", ")
             Row(
                 modifier = Modifier
@@ -133,6 +134,7 @@ fun TopHoldingsCard(rows: List<WalletRow>, onRowClick: (Int) -> Unit, onSeeAll: 
                 Column(horizontalAlignment = Alignment.End) {
                     Text(value, style = MaterialTheme.typography.bodyLarge.tabular())
                     if (row.baselinePrice) BaselinePriceLabel()
+                    if (row.priceEstimated) EstimatedPriceLabel()
                     if (pnl != null) {
                         Text(
                             text = pnl,

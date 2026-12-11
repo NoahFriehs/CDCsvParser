@@ -193,6 +193,8 @@ object StockPriceStore {
         val fetchedAtSec: Long,
         /** UTC epoch day → EUR close. */
         val daily: Map<Long, Double> = emptyMap(),
+        /** The current price is onvista's fallback (Yahoo was unavailable), not a Yahoo quote. */
+        val estimated: Boolean = false,
     )
 
     @Serializable
@@ -238,6 +240,9 @@ object StockPriceStore {
 
     /** The current EUR price per ticker (any age; empty before the first pass). */
     fun currentPrices(): Map<String, Double> = loaded().stocks.mapValues { it.value.currentEur }
+
+    /** True when [symbol]'s current price is onvista's fallback, not a Yahoo quote. */
+    fun isEstimated(symbol: String): Boolean = loaded().stocks[symbol]?.estimated == true
 
     /** The daily EUR history per ticker, ascending. */
     fun history(): Map<String, List<Pair<Long, Double>>> =
@@ -341,7 +346,7 @@ object StockPriceStore {
             if (chart == null) {
                 if (old == null) continue
                 val eur = fallbackEur(symbol, old.currentEur) ?: continue
-                current = current.copy(stocks = current.stocks + (symbol to old.copy(currentEur = eur, fetchedAtSec = nowSec)))
+                current = current.copy(stocks = current.stocks + (symbol to old.copy(currentEur = eur, fetchedAtSec = nowSec, estimated = true)))
                 changed = true
                 FileLog.d(TAG, "$symbol: Yahoo unavailable, onvista -> $eur EUR")
                 continue

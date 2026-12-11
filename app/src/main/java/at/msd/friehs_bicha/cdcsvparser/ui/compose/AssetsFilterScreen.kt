@@ -191,6 +191,7 @@ private fun WalletHeader(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(wallet.assetValueText, style = MaterialTheme.typography.headlineSmall)
+                    if (wallet.priceEstimated) EstimatedPriceLabel()
                 }
                 if (wallets.size > 1) {
                     Box {

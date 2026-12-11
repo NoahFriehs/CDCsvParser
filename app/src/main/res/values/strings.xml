@@ -150,6 +150,7 @@
     <string name="unpriced_symbols_note">No price yet for %1$s: valued at the baseline price where there is one, otherwise not counted.</string>
     <string name="baseline_symbols_note">No live price for %1$s (the ticker is shared with another coin): valued at the baseline price.</string>
     <string name="wallet_baseline_price">baseline price</string>
+    <string name="wallet_estimated_price">estimated (onvista)</string>
     <string name="offline_cached_prices_hours">Offline – last cached prices in use (oldest ≈ %1$d h)</string>
     <string name="offline_cached_prices_minutes">Offline – last cached prices in use (oldest ≈ %1$d min)</string>
     <string name="offline_static_baseline_prices">Static baseline prices in use (no cached price available for some symbols)</string>

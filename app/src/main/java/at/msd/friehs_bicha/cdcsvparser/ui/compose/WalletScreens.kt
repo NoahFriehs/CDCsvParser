@@ -229,7 +229,8 @@ private fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
     }
     // One a11y node per row: merge all the sub-labels into a single clean
     // description instead of a stream of fragments.
-    val baseline = if (row.baselinePrice) stringResource(R.string.wallet_baseline_price) else null
+    val baseline = if (row.baselinePrice) stringResource(R.string.wallet_baseline_price)
+    else if (row.priceEstimated) stringResource(R.string.wallet_estimated_price) else null
     val rowA11y = listOfNotNull(displayName, subtitle, row.assetValueText, baseline, pnl).joinToString(", ") +
         if (row.incompleteHistory) " (" + stringResource(R.string.wallet_incomplete_history) + ")" else ""
     Column(
@@ -274,6 +275,7 @@ private fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
                     style = MaterialTheme.typography.titleMedium.tabular(),
                 )
                 if (row.baselinePrice) BaselinePriceLabel()
+                if (row.priceEstimated) EstimatedPriceLabel()
                 if (pnl != null) {
                     Text(
                         text = pnl,
@@ -572,6 +574,16 @@ fun WalletViewScreen(
 }
 
 // endregion
+
+/** Under a security valued at onvista's fallback quote: Yahoo was unavailable, the price is an estimate. */
+@Composable
+internal fun EstimatedPriceLabel() {
+    Text(
+        text = stringResource(R.string.wallet_estimated_price),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
 
 /** Under a value priced from the app's baseline table: the coin gets no live price (a namesake ticker). */
 @Composable
