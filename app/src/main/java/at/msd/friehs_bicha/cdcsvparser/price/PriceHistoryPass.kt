@@ -142,8 +142,7 @@ object PriceHistoryPass {
         // same export attach to each other), only the fetch and the
         // refinement drop the fiat side.
         // Securities (ISIN wallets) come from the stock quotes' daily closes.
-        val securities = symbols.filter(Securities::isIsin)
-        val fetchSymbols = symbols.filterNot { it == FIAT_SYMBOL || Securities.isIsin(it) }
+        val (face, fiatFx, securities, fetchSymbols) = sources(symbols)
         val live = job?.isActive == true
         val covers = passSymbols.toHashSet().containsAll(symbols) &&
             passDays >= days &&
@@ -178,7 +177,8 @@ object PriceHistoryPass {
         passIntradaySymbols = intradaySymbols
         passDays = days
         passAnchorDay = anchorDay?.toEpochDay() ?: Long.MIN_VALUE
-        publishFaceSeries(symbols - fetchSymbols - securities.toSet(), days)
+        publishFaceSeries(face, days)
+        publishFiatFx(fiatFx)
         publishSecurities(securities)
         if (fetchSymbols.isEmpty()) {
             running.value = false
@@ -203,7 +203,7 @@ object PriceHistoryPass {
                     days = days,
                     anchorDay = anchorDay,
                     intradaySymbols = (intradaySymbols ?: fetchSymbols)
-                        .filterNot { it == FIAT_SYMBOL },
+                        .filterNot(FiatCash::isFiat),
                     onProgress = { done, total -> progress.value = done to total },
                     onSymbol = { symbol, entry -> addSymbol(symbol, entry) },
                     onIntraday = { symbol, entry -> addIntraday(symbol, entry) },
@@ -250,6 +250,41 @@ object PriceHistoryPass {
         val entry = DailyPrices(today, points)
         // Published at once: a fiat-only request completes synchronously.
         synchronized(this) { history.value = history.value + fiat.associateWith { entry } }
+    }
+
+    /** Where a pass symbol's daily closes come from. */
+    internal data class Sources(
+        /** The EUR buffer: face value, no source. */
+        val face: List<String>,
+        /** Foreign fiat cash (USD, GBP, ...): the `<CUR>EUR=X` daily table. */
+        val fiatFx: List<String>,
+        /** ISIN wallets: the stock quotes' daily closes. */
+        val securities: List<String>,
+        /** Coins: the crypto history chain. */
+        val coins: List<String>,
+    )
+
+    internal fun sources(symbols: List<String>): Sources {
+        val (fiat, assets) = symbols.partition(FiatCash::isFiat)
+        val (face, fx) = fiat.partition { it == FIAT_SYMBOL }
+        val (securities, coins) = assets.partition(Securities::isIsin)
+        return Sources(face, fx, securities, coins)
+    }
+
+    /**
+     * Publishes foreign fiat cash at its daily EUR rate - the table the
+     * core converts rows with - so a USD wallet is valued on every day, not
+     * only at today's rate. Blocking refresh off the caller (TTL-guarded).
+     */
+    private fun publishFiatFx(codes: List<String>) {
+        if (codes.isEmpty()) return
+        scope.launch {
+            val today = PriceHistoryProvider.todayUtcDay()
+            for (code in codes) {
+                StockPriceStore.refreshFxSync(code)
+                FiatCash.dailyEur(code)?.let { addSymbol(code, DailyPrices(today, it)) }
+            }
+        }
     }
 
     /** Fetches (blocking, off the caller) and publishes the securities' daily EUR closes. */

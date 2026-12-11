@@ -7,6 +7,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.SummaryDelta
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.DisplayRates
+import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 import at.msd.friehs_bicha.cdcsvparser.price.SeriesCacheFile
@@ -127,7 +128,10 @@ object WidgetStore {
         write(context, WidgetSnapshot.of(summary, spark, System.currentTimeMillis(), display.code, display.perEur))
     }
 
-    /** The daily closes the history pass left on disk: coins from its cache, securities from the stock quotes. */
+    /**
+     * The daily closes the history pass left on disk: coins from its cache,
+     * securities from the stock quotes, foreign fiat cash from the FX table.
+     */
     private fun cachedHistory(context: Context, currencies: List<String>): Map<String, List<Pair<Long, Double>>> {
         val coins = runCatching {
             SeriesCacheFile.read(File(context.filesDir, PriceHistoryProvider.CACHE_FILE_NAME), "d")
@@ -137,6 +141,7 @@ object WidgetStore {
         if (currencies.any(Securities::isIsin)) {
             StockPriceStore.history().forEach { (isin, points) -> if (isin in currencies) out[isin] = points }
         }
+        for (cur in currencies) FiatCash.dailyEur(cur)?.let { out[cur] = it }
         return out
     }
 }

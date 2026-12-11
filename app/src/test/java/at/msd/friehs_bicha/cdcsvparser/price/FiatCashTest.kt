@@ -5,7 +5,9 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.cashOnExchange
 import at.msd.friehs_bicha.cdcsvparser.ui.display.walletPartOf
 import at.msd.friehs_bicha.cdcsvparser.ui.display.walletRow
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
+import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnSeriesBuilder
 import java.math.BigDecimal
+import java.time.LocalDate
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -18,15 +20,18 @@ import org.junit.Test
 class FiatCashTest {
 
     private val defaultLookup = FiatCash.rateLookup
+    private val defaultDaily = FiatCash.dailyLookup
 
     @Before
     fun setUp() {
         FiatCash.rateLookup = { if (it == "USD") 0.9 else null }
+        FiatCash.dailyLookup = { if (it == "USD") listOf(LocalDate.of(2026, 1, 1).toEpochDay() to 0.8) else null }
     }
 
     @After
     fun tearDown() {
         FiatCash.rateLookup = defaultLookup
+        FiatCash.dailyLookup = defaultDaily
     }
 
     private fun wallet(code: String, amount: Double) = Wallet(code, BigDecimal(amount), BigDecimal.ZERO, BigDecimal.ZERO)
@@ -61,5 +66,39 @@ class FiatCashTest {
         assertFalse(row.unpriced)
         assertFalse("a negative cash balance is an overdraft, not a missing ledger",
             walletRow(wallet("USD", -10.0)).incompleteHistory)
+    }
+
+    @Test
+    fun theHistoryPassPricesForeignCashFromTheFxTableNotTheCoinChain() {
+        val split = PriceHistoryPass.sources(listOf("EUR", "USD", "BTC", "IE00B4L5Y983", "GBP"))
+        assertEquals(listOf("EUR"), split.face)
+        assertEquals(listOf("USD", "GBP"), split.fiatFx)
+        assertEquals(listOf("IE00B4L5Y983"), split.securities)
+        assertEquals(listOf("BTC"), split.coins)
+        assertEquals(listOf(LocalDate.of(2026, 1, 1).toEpochDay() to 0.8), FiatCash.dailyEur("USD"))
+        assertNull("EUR is face value", FiatCash.dailyEur("EUR"))
+        assertNull("no table cached", FiatCash.dailyEur("GBP"))
+        assertNull("not fiat", FiatCash.dailyEur("USDC"))
+    }
+
+    @Test
+    fun aUsdWalletIsValuedAtEachDaysRateInTheReturnSeries() {
+        val d0 = LocalDate.of(2026, 1, 1)
+        val d1 = d0.plusDays(1)
+        val d2 = d0.plusDays(2)
+        val priced = ReturnSeriesBuilder.build(
+            walletSeries = listOf("USD;$d0;100.0;0.0", "USD;$d2;200.0;0.0"),
+            history = mapOf("USD" to listOf(d0.toEpochDay() to 0.8, d1.toEpochDay() to 0.85)),
+            livePrices = HeldPrices.fromCache(listOf("USD")),
+            today = d2,
+        )
+        assertEquals(
+            listOf(
+                "R;$d0;80.000000;80.000000",     // 100 USD x 0.80; the deposit is the flow
+                "R;$d1;85.000000;0.000000",      // the rate moved, no flow
+                "R;$d2;180.000000;90.000000",    // 200 USD x 0.90 (live pin); 100 more at 0.90
+            ),
+            priced.lines,
+        )
     }
 }
