@@ -131,6 +131,15 @@ class TaxLinesTest {
     }
 
     @Test
+    fun parsesTheUnpairedDepositsAndTheMoveRowsPerYear() {
+        val o = TaxLines.parse(
+            listOf("TW;UNPAIREDIN;2023;4", "TW;UNPAIREDIN;2022;0", "TW;UNPAIREDIN;x;1", "TI;MOVE:2023;7,8,9,10"),
+        )
+        assertEquals(mapOf(2023 to 4), o.unpairedIn)
+        assertEquals(listOf(7, 8, 9, 10), o.rows["MOVE:2023"])
+    }
+
+    @Test
     fun parsesTheIncompleteYears() {
         val o = TaxLines.parse(listOf("TW;INCOMPLETE;2024;3", "TW;INCOMPLETE;2022;1", "TW;INCOMPLETE;x;1", "TW;INCOMPLETE;2023;0"))
         assertEquals(mapOf(2022 to 1, 2024 to 3), o.incomplete)

@@ -661,6 +661,16 @@
         <item quantity="one">Unvollständig - %1$d Preis fehlt, mit 0 gerechnet. Die Werte dieses Jahres sind nur ungefähr.</item>
         <item quantity="other">Unvollständig - %1$d Preise fehlen, mit 0 gerechnet. Die Werte dieses Jahres sind nur ungefähr.</item>
     </plurals>
+    <plurals name="tax_moves">
+        <item quantity="one">%1$d Übertrag zwischen Ihren eigenen Wallets behält seine Steuerhistorie (Anschaffungstag und Kosten).</item>
+        <item quantity="other">%1$d Überträge zwischen Ihren eigenen Wallets behalten ihre Steuerhistorie (Anschaffungstag und Kosten).</item>
+    </plurals>
+    <string name="tax_moves_label">%1$d · Überträge zwischen Ihren Wallets</string>
+    <plurals name="tax_unpaired_in">
+        <item quantity="one">%1$d Einzahlung hat keine passende Auszahlung in Ihren Dateien: mit dem Preis bei Eingang bewertet. Importieren Sie den Export der sendenden Wallet, um die Historie zu behalten.</item>
+        <item quantity="other">%1$d Einzahlungen haben keine passende Auszahlung in Ihren Dateien: mit dem Preis bei Eingang bewertet. Importieren Sie die Exporte der sendenden Wallets, um die Historie zu behalten.</item>
+    </plurals>
+    <string name="tax_unpaired_label">%1$d · Einzahlungen von außerhalb Ihrer Dateien</string>
     <plurals name="tax_netsale">
         <item quantity="one">%1$d: %2$d Verkauf mit Gewinn stammt aus dem Kontoauszug, der den Erlös nach einbehaltener Steuer zeigt - Gewinn und Steuer können zu niedrig sein. Für genaue Werte den Transaktionsexport (CSV) importieren.</item>
         <item quantity="other">%1$d: %2$d Verkäufe mit Gewinn stammen aus dem Kontoauszug, der die Erlöse nach einbehaltener Steuer zeigt - Gewinne und Steuer können zu niedrig sein. Für genaue Werte den Transaktionsexport (CSV) importieren.</item>

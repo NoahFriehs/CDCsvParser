@@ -220,7 +220,7 @@ object AssistantTools {
     // ---- helpers ----------------------------------------------------------
 
     /** The tax warnings whose third field is their year. */
-    private val YEAR_WARNINGS = setOf("DEEMED", "NETSALE", "INCOMPLETE", "OPT2022", "OPT2022ON", "OLDREWARD")
+    private val YEAR_WARNINGS = setOf("DEEMED", "NETSALE", "INCOMPLETE", "OPT2022", "OPT2022ON", "OLDREWARD", "UNPAIREDIN")
 
     private const val WRAPUP_LEGEND =
         "WSP;spent;payments;spentPreviousMonth  WCR;invested;rewardsEur;rewards  WMV;currency;balanceChange  (other lines: categories, budgets)"

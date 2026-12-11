@@ -243,6 +243,20 @@ fun TaxScreen(
                     onClick = open("NOPRICE", stringResource(R.string.tax_check)),
                 )
             }
+            // Moves between the user's wallets keep their lots; a deposit with no
+            // matching withdrawal is valued on arrival - both say so, with their rows.
+            o.rows["MOVE:$shown"]?.size?.takeIf { it > 0 }?.let { n ->
+                TaxNote(
+                    pluralStringResource(R.plurals.tax_moves, n, n),
+                    onClick = open("MOVE:$shown", stringResource(R.string.tax_moves_label, shown)),
+                )
+            }
+            o.unpairedIn[shown]?.let { n ->
+                TaxNote(
+                    pluralStringResource(R.plurals.tax_unpaired_in, n, n),
+                    onClick = open("UNPAIREDIN:$shown", stringResource(R.string.tax_unpaired_label, shown)),
+                )
+            }
             o.years.firstOrNull { it.year == shown }?.let { year ->
                 val sells = "SELL:$shown"
                 val salesLabel = stringResource(R.string.tax_drill_label, shown, stringResource(R.string.tax_crypto))

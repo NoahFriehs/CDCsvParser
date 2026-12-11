@@ -668,6 +668,16 @@
         <item quantity="one">Incomplete - %1$d price missing, counted as 0. The figures of this year are approximate.</item>
         <item quantity="other">Incomplete - %1$d prices missing, counted as 0. The figures of this year are approximate.</item>
     </plurals>
+    <plurals name="tax_moves">
+        <item quantity="one">%1$d transfer row between your own wallets keeps its tax history (acquisition day and cost).</item>
+        <item quantity="other">%1$d transfer rows between your own wallets keep their tax history (acquisition day and cost).</item>
+    </plurals>
+    <string name="tax_moves_label">%1$d · moves between your wallets</string>
+    <plurals name="tax_unpaired_in">
+        <item quantity="one">%1$d deposit has no matching withdrawal in your files: valued at its price on arrival. Import the sending wallet\'s export to keep its history.</item>
+        <item quantity="other">%1$d deposits have no matching withdrawal in your files: valued at their price on arrival. Import the sending wallets\' exports to keep their history.</item>
+    </plurals>
+    <string name="tax_unpaired_label">%1$d · deposits from outside your files</string>
     <plurals name="tax_netsale">
         <item quantity="one">%1$d: %2$d sale with a gain comes from the account statement, which shows its proceeds after any tax withheld - the gain and the tax may be too low. Import the transaction export (CSV) for exact figures.</item>
         <item quantity="other">%1$d: %2$d sales with a gain come from the account statement, which shows their proceeds after any tax withheld - the gains and the tax may be too low. Import the transaction export (CSV) for exact figures.</item>

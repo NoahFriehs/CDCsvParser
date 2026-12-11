@@ -89,6 +89,8 @@ object TaxLines {
         val netSales: Map<Int, Int> = emptyMap(),
         /** Year -> missing prices its figures count as 0 (the estimate is a lower bound at best). */
         val incomplete: Map<Int, Int> = emptyMap(),
+        /** Year -> deposits with no matching withdrawal of the user's own (valued on arrival). */
+        val unpairedIn: Map<Int, Int> = emptyMap(),
     ) {
         /** Every year with a crypto or a securities figure, newest first. */
         val allYears: List<Int>
@@ -116,6 +118,7 @@ object TaxLines {
         val missing = ArrayList<String>()
         val skipped = LinkedHashMap<String, Int>()
         val netSales = sortedMapOf<Int, Int>()
+        val unpairedIn = sortedMapOf<Int, Int>()
         val incomplete = sortedMapOf<Int, Int>()
         val secYears = ArrayList<SecYear>()
         val secDisposals = ArrayList<SecDisposal>()
@@ -183,6 +186,11 @@ object TaxLines {
                         val count = f[3].toIntOrNull()
                         if (year != null && count != null) netSales[year] = count
                     }
+                    f.size == 4 && f[1] == "UNPAIREDIN" -> {
+                        val year = f[2].toIntOrNull()
+                        val count = f[3].toIntOrNull()
+                        if (year != null && count != null && count > 0) unpairedIn[year] = count
+                    }
                     f.size == 4 && f[1] == "INCOMPLETE" -> {
                         val year = f[2].toIntOrNull()
                         val count = f[3].toIntOrNull()
@@ -194,7 +202,7 @@ object TaxLines {
         return Overview(
             years.sortedByDescending { it.year }, disposals, uncovered, missing, skipped,
             secYears.sortedByDescending { it.year }, secDisposals, deemed, deemedFunds, rows, netSales,
-            incomplete,
+            incomplete, unpairedIn,
         )
     }
 
