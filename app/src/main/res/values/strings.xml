@@ -639,6 +639,12 @@
     <string name="tax_deemed_title">Deemed distributions %1$d</string>
     <string name="tax_deemed_hint">Funds held at the end of the year. Enter each fund\'s deemed distributions (ausschüttungsgleiche Erträge) from its OeKB report: they are taxed in this year and raise the fund\'s cost basis.</string>
     <string name="tax_deemed_enter">Enter</string>
+    <string name="tax_price_missing_entry">%1$s on %2$s: no price - tap to enter it</string>
+    <string name="tax_price_entered">%1$s on %2$s: %3$s per unit (entered)</string>
+    <string name="tax_price_entered_unused">%1$s on %2$s: %3$s per unit (entered, not used - the price history has this day)</string>
+    <string name="tax_price_title">Price of %1$s on %2$s</string>
+    <string name="tax_price_hint">EUR for one %1$s on that day, e.g. from the exchange\'s history. Used only while the app has no price for the day.</string>
+    <string name="tax_price_field">EUR per unit</string>
     <string name="tax_deemed_amount">Amount (EUR)</string>
     <string name="tax_deemed_invalid">Enter an amount of 0 or more.</string>
     <string name="tax_deemed_failed">The amount could not be saved.</string>

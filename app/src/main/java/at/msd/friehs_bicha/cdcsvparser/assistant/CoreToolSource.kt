@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.assistant
 
 import at.msd.friehs_bicha.cdcsvparser.app.TaxLines
+import at.msd.friehs_bicha.cdcsvparser.app.TaxPriceLine
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.price.FundHoldings
@@ -56,7 +57,12 @@ class CoreToolSource : AssistantTools.ToolSource {
 
     private val spec: String by lazy {
         val needs = CoreService.query("TAXNEEDS")
-        TaxLines.priceSpec(needs, fxRatesFor(needs), PriceHistoryPass.history.value.mapValues { it.value.points })
+        TaxLines.priceSpec(
+            needs,
+            fxRatesFor(needs),
+            PriceHistoryPass.history.value.mapValues { it.value.points },
+            manual = TaxPriceLine.manual(CoreService.sheetLines(TaxPriceLine.KIND)),
+        )
     }
 
     override fun priceSpec(): String = spec

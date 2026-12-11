@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.IncomeLines
 import at.msd.friehs_bicha.cdcsvparser.app.TaxLines
+import at.msd.friehs_bicha.cdcsvparser.app.TaxPriceLine
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
@@ -189,6 +190,11 @@ private fun cadenceLabel(c: IncomeLines.Cadence): Int = when (c) {
 /** Asks the core which FX rates its rows need, answers them, runs the income query. */
 private fun loadIncome(): IncomeLines.Data {
     val needs = CoreService.query("TAXNEEDS").filter { it.startsWith("FX;") }
-    val spec = TaxLines.priceSpec(needs, fxRatesFor(needs), emptyMap())
+    val spec = TaxLines.priceSpec(
+        needs,
+        fxRatesFor(needs),
+        emptyMap(),
+        manual = TaxPriceLine.manual(CoreService.sheetLines(TaxPriceLine.KIND)),
+    )
     return IncomeLines.parse(CoreService.query("INCOME;$spec"))
 }

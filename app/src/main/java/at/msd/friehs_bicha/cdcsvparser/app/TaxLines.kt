@@ -209,13 +209,26 @@ object TaxLines {
         fx: Map<String, List<Pair<Long, Double>>>,
         coins: Map<String, List<Pair<Long, Double>>>,
         maxGapDays: Long = 7,
+        manual: Map<String, Double> = emptyMap(),
     ): String = needs.mapNotNull { need ->
-        val f = need.split(';')
-        if (f.size != 3) return@mapNotNull null
-        val day = runCatching { LocalDate.parse(f[2]).toEpochDay() }.getOrNull() ?: return@mapNotNull null
-        val series = (if (f[0] == "FX") fx else coins)[f[1]] ?: return@mapNotNull null
-        val close = series.lastOrNull { it.first <= day && it.second > 0.0 } ?: return@mapNotNull null
-        if (day - close.first > maxGapDays) return@mapNotNull null
-        "$need;${close.second}"
+        // The history first: an entered price only fills a day it cannot answer.
+        val price = historyPrice(need, fx, coins, maxGapDays) ?: manual[need] ?: return@mapNotNull null
+        "$need;$price"
     }.joinToString("|")
+
+    /** The history's answer to [need] (the last close at most [maxGapDays] before its day); null = none. */
+    fun historyPrice(
+        need: String,
+        fx: Map<String, List<Pair<Long, Double>>>,
+        coins: Map<String, List<Pair<Long, Double>>>,
+        maxGapDays: Long = 7,
+    ): Double? {
+        val f = need.split(';')
+        if (f.size != 3) return null
+        val day = runCatching { LocalDate.parse(f[2]).toEpochDay() }.getOrNull() ?: return null
+        val series = (if (f[0] == "FX") fx else coins)[f[1]] ?: return null
+        val close = series.lastOrNull { it.first <= day && it.second > 0.0 } ?: return null
+        if (day - close.first > maxGapDays) return null
+        return close.second
+    }
 }

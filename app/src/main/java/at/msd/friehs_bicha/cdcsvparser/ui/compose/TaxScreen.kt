@@ -52,6 +52,7 @@ import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.E1kvLines
 import at.msd.friehs_bicha.cdcsvparser.app.E1kvPdf
 import at.msd.friehs_bicha.cdcsvparser.app.TaxLines
+import at.msd.friehs_bicha.cdcsvparser.app.TaxPriceLine
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
@@ -89,6 +90,7 @@ fun TaxScreen(
     var editing by remember { mutableStateOf<TaxLines.DeemedFund?>(null) }
     var filing by remember { mutableStateOf(false) }
     var editingForeignTax by remember { mutableStateOf<Int?>(null) }
+    var editingPrice by remember { mutableStateOf<Triple<String, String, LocalDate>?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val exported = stringResource(R.string.e1kv_exported)
@@ -357,8 +359,9 @@ fun TaxScreen(
                 }
             }
         }
+        val entered = taxData?.taxPrices.orEmpty()
         if (o.uncovered.isNotEmpty() || o.missingPrices.isNotEmpty() || o.skipped.isNotEmpty() ||
-            o.deemedYears.isNotEmpty() || o.netSales.isNotEmpty()
+            o.deemedYears.isNotEmpty() || o.netSales.isNotEmpty() || entered.isNotEmpty()
         ) {
             TaxCard(stringResource(R.string.tax_check)) {
                 val checkLabel = stringResource(R.string.tax_check)
@@ -379,6 +382,25 @@ fun TaxScreen(
                         pluralStringResource(R.plurals.tax_missing, o.missingPrices.size, o.missingPrices.size),
                         onClick = open("NOPRICE", checkLabel),
                     )
+                    // Each missing price can be entered: the figures then use it instead of 0.
+                    o.missingPrices.mapNotNull(TaxPriceLine::needOf).forEach { need ->
+                        TaxNote(
+                            stringResource(R.string.tax_price_missing_entry, need.second, dayText(need.third)),
+                            onClick = { editingPrice = need },
+                        )
+                    }
+                }
+                entered.forEach { (price, used) ->
+                    TaxNote(
+                        stringResource(
+                            if (used) R.string.tax_price_entered else R.string.tax_price_entered_unused,
+                            price.symbol,
+                            dayText(price.day),
+                            // Entered in EUR: shown in EUR, not the display currency.
+                            StringHelper.formatAmountToString(price.eur, 8, "EUR"),
+                        ),
+                        onClick = { editingPrice = Triple(price.kind, price.symbol, price.day) },
+                    )
                 }
                 o.skipped.forEach { (kind, count) ->
                     TaxNote(
@@ -388,6 +410,19 @@ fun TaxScreen(
                 }
             }
         }
+    }
+    editingPrice?.let { (kind, symbol, day) ->
+        TaxPriceDialog(
+            kind = kind,
+            symbol = symbol,
+            day = day,
+            current = taxData?.taxPrices?.firstOrNull { (p, _) -> p.kind == kind && p.symbol == symbol && p.day == day }?.first?.eur,
+            onDismiss = { editingPrice = null },
+            onChanged = {
+                editingPrice = null
+                revision++
+            },
+        )
     }
     editingForeignTax?.let { year ->
         ForeignTaxDialog(
@@ -490,6 +525,8 @@ private class TaxData(
     val overview: TaxLines.Overview,
     val e1kv: Map<Int, E1kvLines.Year>,
     val foreignTax: Map<Int, Double>,
+    /** The entered prices; true = in use (the history has no price for that day). */
+    val taxPrices: List<Pair<TaxPriceLine, Boolean>> = emptyList(),
 )
 
 /** The year's E1kv as printed lines: the Kennzahlen, the notes, the year's sales. */
@@ -583,6 +620,68 @@ private fun ForeignTaxDialog(year: Int, current: Double?, onDismiss: () -> Unit,
     )
 }
 
+/** A price the history cannot answer, entered by hand: save, or remove an entered one. */
+@Composable
+private fun TaxPriceDialog(
+    kind: String,
+    symbol: String,
+    day: LocalDate,
+    current: Double?,
+    onDismiss: () -> Unit,
+    onChanged: () -> Unit,
+) {
+    var text by remember { mutableStateOf(current?.let { TypedNumber.editText(it) }.orEmpty()) }
+    var invalid by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    fun write(block: () -> Boolean) {
+        scope.launch {
+            val ok = coreOrBusy { block() } ?: return@launch
+            if (ok) onChanged() else invalid = true
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.tax_price_title, symbol, dayText(day))) },
+        text = {
+            Column {
+                Text(stringResource(R.string.tax_price_hint, symbol), style = MaterialTheme.typography.bodySmall)
+                TextField(
+                    value = text,
+                    onValueChange = {
+                        text = it
+                        invalid = false
+                    },
+                    label = { Text(stringResource(R.string.tax_price_field)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    isError = invalid,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val eur = TypedNumber.parse(text)?.takeIf { it.isFinite() && it > 0.0 }
+                if (eur == null) invalid = true
+                else write { CoreService.sheetUpsert(TaxPriceLine(kind, symbol, day, eur).line()) }
+            }) { Text(stringResource(R.string.tax_deemed_save)) }
+        },
+        dismissButton = {
+            Row {
+                if (current != null) {
+                    TextButton(onClick = { write { CoreService.sheetDeleteEntry(TaxPriceLine.keyOf(kind, symbol, day)) } }) {
+                        Text(stringResource(R.string.tax_deemed_remove))
+                    }
+                }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.tax_deemed_cancel)) }
+            }
+        },
+    )
+}
+
+/** A tax day as the user reads dates (the locale's medium style). */
+private fun dayText(day: LocalDate): String =
+    day.format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM))
+
 /** The daily EUR rates of every currency in [needs]' FX lines (fetched when missing; blocking). */
 internal fun fxRatesFor(needs: List<String>): Map<String, List<Pair<Long, Double>>> {
     val currencies = needs.filter { it.startsWith("FX;") }.map { it.split(';')[1] }.distinct()
@@ -606,11 +705,13 @@ private fun computeOverview(coins: Map<String, List<Pair<Long, Double>>>): TaxDa
             val first = coins[coin]?.firstOrNull()?.first
             if (first == null || first > oldest) PriceHistoryPass.ensureAlso(coin, (today - oldest + 1).toInt())
         }
-    val spec = TaxLines.priceSpec(needs, fx, coins)
+    val entered = CoreService.sheetLines(TaxPriceLine.KIND).mapNotNull(TaxPriceLine::parse)
+    val spec = TaxLines.priceSpec(needs, fx, coins, manual = entered.associate { it.need to it.eur })
     return TaxData(
         overview = TaxLines.parse(CoreService.query("TAX;$spec")),
         e1kv = E1kvLines.parse(CoreService.query("E1KV;$spec")),
         foreignTax = E1kvLines.foreignTax(CoreService.sheetLines("QW")),
+        taxPrices = entered.map { it to (it.need in needs && TaxLines.historyPrice(it.need, fx, coins) == null) },
     )
 }
 
