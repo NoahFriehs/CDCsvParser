@@ -642,6 +642,7 @@
     <string name="tax_price_missing_entry">%1$s on %2$s: no price - tap to enter it</string>
     <string name="tax_price_entered">%1$s on %2$s: %3$s per unit (entered)</string>
     <string name="tax_price_entered_unused">%1$s on %2$s: %3$s per unit (entered, not used - the price history has this day)</string>
+    <string name="tax_price_entered_unneeded">%1$s on %2$s: %3$s per unit (entered, not needed - no row asks for this price)</string>
     <string name="tax_price_title">Price of %1$s on %2$s</string>
     <string name="tax_price_hint">EUR for one %1$s on that day, e.g. from the exchange\'s history. Used only while the app has no price for the day.</string>
     <string name="tax_price_field">EUR per unit</string>

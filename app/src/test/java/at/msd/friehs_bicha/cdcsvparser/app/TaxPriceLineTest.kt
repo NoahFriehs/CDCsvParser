@@ -33,10 +33,15 @@ class TaxPriceLineTest {
     }
 
     @Test
-    fun aMissingCurrencyRateIsAnFxNeedAndACoinAPxNeed() {
-        assertEquals(Triple("FX", "USD", day), TaxPriceLine.needOf("USD 2021-05-01"))
-        assertEquals(Triple("PX", "GODL", day), TaxPriceLine.needOf("GODL 2021-05-01"))
-        assertNull(TaxPriceLine.needOf("GODL"))
+    fun aMissingPriceTakesItsKindFromTheTaxPassNeeds() {
+        // A trade valued in a coin asks for that coin's FX rate.
+        val needs = listOf("FX;OOB;2021-05-01", "PX;GODL;2021-05-01")
+        assertEquals(Triple("FX", "OOB", day), TaxPriceLine.needOf("OOB 2021-05-01", needs))
+        assertEquals(Triple("PX", "GODL", day), TaxPriceLine.needOf("GODL 2021-05-01", needs))
+        // No matching need: a currency's rate, else a coin's price.
+        assertEquals(Triple("FX", "USD", day), TaxPriceLine.needOf("USD 2021-05-01", emptyList()))
+        assertEquals(Triple("PX", "CAT", day), TaxPriceLine.needOf("CAT 2021-05-01", emptyList()))
+        assertNull(TaxPriceLine.needOf("GODL", needs))
     }
 
     @Test

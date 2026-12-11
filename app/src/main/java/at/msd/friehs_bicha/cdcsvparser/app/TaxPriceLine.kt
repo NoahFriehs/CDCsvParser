@@ -41,14 +41,22 @@ data class TaxPriceLine(val kind: String, val symbol: String, val day: LocalDate
         }
 
         /**
-         * The need behind a missing-price entry of the overview ("BTC 2021-05-01"):
-         * a currency's missing rate is an `FX` need, anything else a coin's `PX`.
+         * The need behind a missing-price entry of the overview ("BTC 2021-05-01"),
+         * read off the tax pass's [needs]: a trade valued in a coin asks for an
+         * `FX` rate of that coin, so the kind cannot be told from the symbol.
+         * Without a matching need: a currency's rate, else a coin's price.
          */
-        fun needOf(missing: String): Triple<String, String, LocalDate>? {
+        fun needOf(missing: String, needs: Collection<String>): Triple<String, String, LocalDate>? {
             val symbol = missing.substringBefore(' ')
             val day = runCatching { LocalDate.parse(missing.substringAfter(' ')) }.getOrNull() ?: return null
             if (symbol.isEmpty()) return null
-            return Triple(if (FiatCash.isFiat(symbol)) "FX" else "PX", symbol, day)
+            val kind = when {
+                "PX;$symbol;$day" in needs -> "PX"
+                "FX;$symbol;$day" in needs -> "FX"
+                FiatCash.isFiat(symbol) -> "FX"
+                else -> "PX"
+            }
+            return Triple(kind, symbol, day)
         }
     }
 }

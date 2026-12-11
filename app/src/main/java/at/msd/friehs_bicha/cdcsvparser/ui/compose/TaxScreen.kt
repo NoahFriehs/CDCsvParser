@@ -383,17 +383,22 @@ fun TaxScreen(
                         onClick = open("NOPRICE", checkLabel),
                     )
                     // Each missing price can be entered: the figures then use it instead of 0.
-                    o.missingPrices.mapNotNull(TaxPriceLine::needOf).forEach { need ->
+                    val needs = taxData?.needs.orEmpty()
+                    o.missingPrices.mapNotNull { TaxPriceLine.needOf(it, needs) }.forEach { need ->
                         TaxNote(
                             stringResource(R.string.tax_price_missing_entry, need.second, dayText(need.third)),
                             onClick = { editingPrice = need },
                         )
                     }
                 }
-                entered.forEach { (price, used) ->
+                entered.forEach { (price, use) ->
                     TaxNote(
                         stringResource(
-                            if (used) R.string.tax_price_entered else R.string.tax_price_entered_unused,
+                            when (use) {
+                                PriceUse.USED -> R.string.tax_price_entered
+                                PriceUse.HISTORY -> R.string.tax_price_entered_unused
+                                PriceUse.NOT_NEEDED -> R.string.tax_price_entered_unneeded
+                            },
                             price.symbol,
                             dayText(price.day),
                             // Entered in EUR: shown in EUR, not the display currency.
@@ -521,12 +526,17 @@ private fun DeemedDialog(
 }
 
 /** The overview, its E1kv placement and the entered foreign withholding tax per year. */
+/** An entered price: in use, overruled by the history, or asked for by no row. */
+private enum class PriceUse { USED, HISTORY, NOT_NEEDED }
+
 private class TaxData(
     val overview: TaxLines.Overview,
     val e1kv: Map<Int, E1kvLines.Year>,
     val foreignTax: Map<Int, Double>,
-    /** The entered prices; true = in use (the history has no price for that day). */
-    val taxPrices: List<Pair<TaxPriceLine, Boolean>> = emptyList(),
+    /** The entered prices and whether the figures use them. */
+    val taxPrices: List<Pair<TaxPriceLine, PriceUse>> = emptyList(),
+    /** The tax pass's needs (`PX;<coin>;<day>` / `FX;<cur>;<day>`). */
+    val needs: Set<String> = emptySet(),
 )
 
 /** The year's E1kv as printed lines: the Kennzahlen, the notes, the year's sales. */
@@ -711,7 +721,14 @@ private fun computeOverview(coins: Map<String, List<Pair<Long, Double>>>): TaxDa
         overview = TaxLines.parse(CoreService.query("TAX;$spec")),
         e1kv = E1kvLines.parse(CoreService.query("E1KV;$spec")),
         foreignTax = E1kvLines.foreignTax(CoreService.sheetLines("QW")),
-        taxPrices = entered.map { it to (it.need in needs && TaxLines.historyPrice(it.need, fx, coins) == null) },
+        taxPrices = entered.map {
+            it to when {
+                it.need !in needs -> PriceUse.NOT_NEEDED
+                TaxLines.historyPrice(it.need, fx, coins) != null -> PriceUse.HISTORY
+                else -> PriceUse.USED
+            }
+        },
+        needs = needs.toSet(),
     )
 }
 

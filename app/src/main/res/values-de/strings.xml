@@ -635,6 +635,7 @@
     <string name="tax_price_missing_entry">%1$s am %2$s: kein Preis - tippen zum Eintragen</string>
     <string name="tax_price_entered">%1$s am %2$s: %3$s je Einheit (eingetragen)</string>
     <string name="tax_price_entered_unused">%1$s am %2$s: %3$s je Einheit (eingetragen, nicht verwendet - der Kursverlauf hat diesen Tag)</string>
+    <string name="tax_price_entered_unneeded">%1$s am %2$s: %3$s je Einheit (eingetragen, nicht benötigt - keine Buchung braucht diesen Preis)</string>
     <string name="tax_price_title">Preis von %1$s am %2$s</string>
     <string name="tax_price_hint">EUR für ein %1$s an diesem Tag, z. B. aus dem Verlauf der Börse. Wird nur verwendet, solange die App für den Tag keinen Preis hat.</string>
     <string name="tax_price_field">EUR je Einheit</string>
