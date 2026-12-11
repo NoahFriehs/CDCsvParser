@@ -586,6 +586,13 @@
     <string name="llm_model_local_hint">e.g. qwen3:8b</string>
     <string name="llm_key">API key</string>
     <string name="llm_key_optional">API key (if the server needs one)</string>
+    <string name="llm_test">Test connection</string>
+    <string name="llm_test_running">Testing…</string>
+    <plurals name="llm_test_ok">
+        <item quantity="one">Connected in %1$d ms · %2$d model listed</item>
+        <item quantity="other">Connected in %1$d ms · %2$d models listed</item>
+    </plurals>
+    <string name="llm_test_failed">No connection: %1$s</string>
     <string name="wrapup_summary">Summary</string>
     <string name="wrapup_summary_write">Write a summary</string>
     <string name="wrapup_summary_writing">Writing …</string>

@@ -67,6 +67,35 @@ object LlmClient {
         )
     }
 
+    // The connection test answers in seconds or not at all.
+    private val probeClient: OkHttpClient = client.newBuilder()
+        .readTimeout(15, TimeUnit.SECONDS)
+        .callTimeout(30, TimeUnit.SECONDS)
+        .build()
+
+    /** Lists the server's models - the AI settings' connection test. */
+    fun probe(endpoint: LlmSummary.Endpoint): LlmProbe.Result {
+        val request = LlmProbe.request(endpoint)
+            .getOrElse { return LlmProbe.Result.Failed(it.message ?: "bad endpoint") }
+        val started = System.nanoTime()
+        val http = try {
+            Request.Builder()
+                .url(request.url)
+                .apply { request.headers.forEach { (k, v) -> header(k, v) } }
+                .get()
+                .build()
+        } catch (e: IllegalArgumentException) {
+            return LlmProbe.Result.Failed(e.message ?: "bad endpoint")
+        }
+        return try {
+            probeClient.newCall(http).execute().use { response ->
+                LlmProbe.parse(response.code, response.body.string(), (System.nanoTime() - started) / 1_000_000)
+            }
+        } catch (e: IOException) {
+            LlmProbe.Result.Failed(e.message ?: e.javaClass.simpleName)
+        }
+    }
+
     /** The status code and body of [request]; a transport error as a failure. */
     private fun post(request: LlmSummary.Request): Result<Pair<Int, String>> {
         val http = try {

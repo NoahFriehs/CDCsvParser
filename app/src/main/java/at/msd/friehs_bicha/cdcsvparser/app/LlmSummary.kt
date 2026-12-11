@@ -115,13 +115,14 @@ object LlmSummary {
     /**
      * The checked target of [endpoint], or the reason it is unusable. Plain
      * http is only accepted for hosts on the device's own network, so a key
-     * never crosses the internet unencrypted; Anthropic needs a key.
+     * never crosses the internet unencrypted; Anthropic needs a key. The
+     * connection test runs before a model is picked ([needsModel] false).
      */
-    internal fun target(endpoint: Endpoint): Result<Target> {
+    internal fun target(endpoint: Endpoint, needsModel: Boolean = true): Result<Target> {
         val base = endpoint.baseUrl.trim().trimEnd('/')
             .let { if (it.isNotEmpty() && !it.contains("://")) "http://$it" else it }
         val model = endpoint.model.trim()
-        if (model.isEmpty()) return Result.failure(IllegalArgumentException("no model"))
+        if (needsModel && model.isEmpty()) return Result.failure(IllegalArgumentException("no model"))
         val url = when (endpoint.provider) {
             Provider.LOCAL -> when {
                 base.isEmpty() -> return Result.failure(IllegalArgumentException("no endpoint"))
