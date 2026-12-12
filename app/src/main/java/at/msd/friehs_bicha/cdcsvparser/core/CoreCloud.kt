@@ -382,10 +382,17 @@ private fun CoreService.restoreFromExport(export: String): Boolean {
         errorCounter.post((errorCounter.value ?: 0) + 1)
         return false
     }
+    // The core keeps a non-empty local sheet over the document's (it may be
+    // newer): read before the import whether that will happen, to say so.
+    val sheetKept = OwnExportSheet.lines(export).isNotEmpty() &&
+        OwnExportSheet.lines(CoreService.csvExport().orEmpty()).isNotEmpty()
     PreferenceHelper.setFileType(App.instance, CLOUD_EXPORT_FILE, AppType.OwnExport)
     handleImport(null, CLOUD_EXPORT_FILE, AppType.OwnExport.ordinal)
     val restored = PreferenceHelper.getModelFiles(App.instance) == listOf(CLOUD_EXPORT_FILE)
     restoredFromExport = restored
     if (restored) FileLog.i(TAG, "Cloud restore: the full model came back from the document's export")
+    if (restored && sheetKept) {
+        Toasts.show(App.instance, App.instance.getString(R.string.cloud_restore_sheet_kept), Toast.LENGTH_LONG)
+    }
     return restored
 }
