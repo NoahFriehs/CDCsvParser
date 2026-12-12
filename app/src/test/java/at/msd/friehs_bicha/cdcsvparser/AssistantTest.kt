@@ -2,6 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser
 
 import at.msd.friehs_bicha.cdcsvparser.app.LlmWire.Message
 import at.msd.friehs_bicha.cdcsvparser.app.LlmWire.ToolCall
+import at.msd.friehs_bicha.cdcsvparser.app.LlmWire.ToolResult
 import at.msd.friehs_bicha.cdcsvparser.app.LlmWire.Turn
 import at.msd.friehs_bicha.cdcsvparser.assistant.AssistantLoop
 import at.msd.friehs_bicha.cdcsvparser.assistant.AssistantTools
@@ -227,5 +228,22 @@ class AssistantTest {
         assertFalse(failed.refused)
         assertTrue((ask({ _, _, _ -> Turn.Refused }) as AssistantLoop.Outcome.Failed).refused)
         assertTrue(AssistantLoop.systemPrompt("German", source.today, limited = false).endsWith("Write in German."))
+    }
+
+    @Test
+    fun historyKeepsTheNewestWholeTurnsWithinTheBudget() {
+        fun turn(q: String, size: Int) = listOf(
+            Message.User(q),
+            Message.Assistant("", listOf(ToolCall("c", "t", "{}"))),
+            Message.Results(listOf(ToolResult("c", "t", "x".repeat(size)))),
+            Message.Assistant("answer"),
+        )
+        val all = turn("q1", 500) + turn("q2", 500) + turn("q3", 500)
+        val kept = AssistantLoop.trimHistory(all, budget = 1_200)
+        assertEquals(Message.User("q2"), kept.first())
+        assertEquals(8, kept.size)
+        assertEquals(all, AssistantLoop.trimHistory(all, budget = 10_000))
+        // The newest turn stays even when it alone is over the budget.
+        assertEquals(turn("q3", 500), AssistantLoop.trimHistory(all, budget = 10))
     }
 }

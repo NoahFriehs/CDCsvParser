@@ -20,6 +20,32 @@ object AssistantLoop {
     const val MAX_CALLS = 20
     const val MAX_RESULT_TOTAL = 24_000
 
+    /** The characters of earlier turns resent with a question; older turns are dropped whole. */
+    const val MAX_HISTORY_CHARS = 60_000
+
+    /**
+     * The newest whole turns of [messages] (a turn starts at a user message)
+     * that fit [budget] characters; the newest turn is always kept.
+     */
+    fun trimHistory(messages: List<Message>, budget: Int = MAX_HISTORY_CHARS): List<Message> {
+        var size = 0
+        var start = messages.size
+        for (i in messages.indices.reversed()) {
+            size += sizeOf(messages[i])
+            if (messages[i] is Message.User) {
+                if (size > budget && start < messages.size) break
+                start = i
+            }
+        }
+        return messages.subList(start, messages.size).toList()
+    }
+
+    private fun sizeOf(m: Message): Int = when (m) {
+        is Message.User -> m.text.length
+        is Message.Assistant -> m.text.length + m.calls.sumOf { it.name.length + it.arguments.length }
+        is Message.Results -> m.results.sumOf { it.content.length }
+    }
+
     enum class Limit { ROUNDS, CALLS, RESULTS }
 
     /** A tool the model used for this answer: shown as a chip, tap = [content]. */

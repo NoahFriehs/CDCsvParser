@@ -1228,6 +1228,7 @@
     <string name="assistant_hidden">Answer hidden (privacy mode) - tap to show</string>
     <string name="assistant_limited">Limited answer: this model cannot look things up, it only got a summary of your figures.</string>
     <string name="assistant_limit">The lookup limit was reached; the answer uses what was found so far.</string>
+    <string name="assistant_forgot_earlier">The chat is long: the earliest questions are no longer sent with the next one.</string>
     <string name="assistant_refused">The model declined to answer.</string>
     <string name="assistant_failed">No answer: %1$s</string>
     <string name="assistant_used">Looked up</string>

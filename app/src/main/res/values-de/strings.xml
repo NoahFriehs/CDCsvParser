@@ -1220,6 +1220,7 @@
     <string name="assistant_hidden">Antwort verborgen (Privatsphäre-Modus) - zum Anzeigen tippen</string>
     <string name="assistant_limited">Eingeschränkte Antwort: dieses Modell kann nichts nachschlagen, es bekam nur eine Zusammenfassung Ihrer Zahlen.</string>
     <string name="assistant_limit">Das Nachschlage-Limit wurde erreicht; die Antwort nutzt, was bis dahin gefunden wurde.</string>
+    <string name="assistant_forgot_earlier">Der Chat ist lang: Die ersten Fragen werden mit der nächsten nicht mehr mitgeschickt.</string>
     <string name="assistant_refused">Das Modell hat die Antwort abgelehnt.</string>
     <string name="assistant_failed">Keine Antwort: %1$s</string>
     <string name="assistant_used">Nachgeschlagen</string>

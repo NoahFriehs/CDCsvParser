@@ -23,6 +23,8 @@ class AssistantViewModel : ViewModel() {
     data class Entry(
         val question: String,
         val outcome: AssistantLoop.Outcome? = null,
+        /** Earlier turns were dropped from what the model sees next (the length cap). */
+        val forgotEarlier: Boolean = false,
     ) {
         val pending: Boolean get() = outcome == null
     }
@@ -95,8 +97,12 @@ class AssistantViewModel : ViewModel() {
             }
             handle = null
             _live.value = null
-            if (outcome is AssistantLoop.Outcome.Answer) history = outcome.messages
-            entries = entries.dropLast(1) + Entry(q, outcome)
+            var forgot = false
+            if (outcome is AssistantLoop.Outcome.Answer) {
+                history = AssistantLoop.trimHistory(outcome.messages)
+                forgot = history.size < outcome.messages.size
+            }
+            entries = entries.dropLast(1) + Entry(q, outcome, forgot)
         }
     }
 

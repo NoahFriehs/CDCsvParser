@@ -259,6 +259,7 @@ private fun EntryView(
                             )
                         }
                         o.limit?.let { Note(stringResource(R.string.assistant_limit)) }
+                        if (entry.forgotEarlier) Note(stringResource(R.string.assistant_forgot_earlier))
                     }
                     is AssistantLoop.Outcome.Failed -> if (o.reason == LlmClient.STOPPED) {
                         Note(stringResource(R.string.assistant_stopped))
