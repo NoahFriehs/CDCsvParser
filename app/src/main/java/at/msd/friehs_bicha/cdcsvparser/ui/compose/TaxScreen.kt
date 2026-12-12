@@ -280,7 +280,7 @@ fun TaxScreen(
                 TaxCard(stringResource(R.string.tax_crypto_year, shown)) {
                     TaxRow(stringResource(R.string.tax_gains), eur(year.gainsEur), onClick = open(sells, salesLabel))
                     TaxRow(stringResource(R.string.tax_losses), eur(0.0 - year.lossesEur), onClick = open(sells, salesLabel))
-                    TaxRow(stringResource(R.string.tax_net), eur(year.netEur), warn = year.netEur < 0.0)
+                    TaxRow(stringResource(R.string.tax_net), estimate(year.netEur, missingInYear), warn = year.netEur < 0.0)
                     TaxRow(stringResource(R.string.tax_estimate), estimate(year.estimateEur, missingInYear), muted = missingInYear != null)
                     TaxRow(stringResource(R.string.tax_free), eur(year.taxFreeAltEur), onClick = open(sells, salesLabel))
                     if (year.hasSpec) {
@@ -344,7 +344,7 @@ fun TaxScreen(
                         ),
                     )
                     if (year.deemedEur != 0.0) TaxRow(stringResource(R.string.tax_deemed_row), eur(year.deemedEur))
-                    TaxRow(stringResource(R.string.tax_net), eur(year.netEur), warn = year.netEur < 0.0)
+                    TaxRow(stringResource(R.string.tax_net), estimate(year.netEur, missingInYear), warn = year.netEur < 0.0)
                     TaxRow(stringResource(R.string.tax_sec_estimate), estimate(year.kestEur, missingInYear), muted = missingInYear != null)
                     TaxRow(
                         stringResource(R.string.tax_withheld),
