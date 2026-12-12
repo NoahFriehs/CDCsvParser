@@ -189,6 +189,13 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
                 pluralStringResource(R.plurals.wrapup_rewards, w.rewards, w.rewards),
                 StringHelper.formatAmountToString(w.rewardsEur),
             )
+            if (w.skipped.isNotEmpty()) {
+                Text(
+                    pluralStringResource(R.plurals.wrapup_skipped, w.skipped.size, w.skipped.size, w.skipped.joinToString(", ")),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
         }
         if (allMovers.first.isNotEmpty()) {
             WrapCard(stringResource(R.string.wrapup_movers)) {

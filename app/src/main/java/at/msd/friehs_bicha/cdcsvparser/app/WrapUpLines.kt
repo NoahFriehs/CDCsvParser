@@ -22,6 +22,8 @@ object WrapUpLines {
         val rewards: Int,
         /** Currency -> net balance change in the month. */
         val moved: Map<String, Double>,
+        /** Coins with rows in the month the core could not split out: not in the crypto figures. */
+        val skipped: List<String> = emptyList(),
     )
 
     /** One coin's price move over the month (fraction: 0.12 = +12 %). */
@@ -33,12 +35,14 @@ object WrapUpLines {
         val categories = ArrayList<SpendingLines.CategorySpend>()
         val budgets = ArrayList<SpendingLines.BudgetStatus>()
         val moved = LinkedHashMap<String, Double>()
+        val skipped = ArrayList<String>()
         for (line in lines) {
             val f = line.split(';')
             when (f.firstOrNull()) {
                 "WSP" -> if (f.size == 4) head = f
                 "WCR" -> if (f.size == 4) crypto = f
                 "WMV" -> if (f.size == 3) f[2].toDoubleOrNull()?.let { moved[f[1]] = it }
+                "WSKIP" -> if (f.size == 2 && f[1].isNotEmpty()) skipped.add(f[1])
                 "CAT" -> SpendingLines.parseCategory(line)?.let { categories.add(it) }
                 "BUD" -> SpendingLines.parseBudget(line)?.let { budgets.add(it) }
             }
@@ -55,6 +59,7 @@ object WrapUpLines {
             rewardsEur = c[2].toDoubleOrNull() ?: return null,
             rewards = c[3].toIntOrNull() ?: return null,
             moved = moved,
+            skipped = skipped,
         )
     }
 

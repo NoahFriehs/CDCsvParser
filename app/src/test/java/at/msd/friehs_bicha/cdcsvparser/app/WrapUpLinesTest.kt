@@ -30,6 +30,13 @@ class WrapUpLinesTest {
         assertEquals(3, m.rewards)
         assertEquals(mapOf("BTC" to 0.0004, "CRO" to 666.91), m.moved)
         assertNull(WrapUpLines.parse(listOf("WSP;85;1;120.5")))   // no crypto line: not a wrap-up
+        assertEquals(emptyList<String>(), m.skipped)
+    }
+
+    @Test
+    fun readsTheWalletsLeftOut() {
+        val m = WrapUpLines.parse(listOf("WSP;0;0;0", "WCR;0;0;0", "WSKIP;CRO", "WSKIP;", "WSKIP;ETH"))!!
+        assertEquals(listOf("CRO", "ETH"), m.skipped)
     }
 
     @Test

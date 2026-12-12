@@ -492,6 +492,10 @@
     <string name="spending_history_average">Ø %1$s pro Monat</string>
     <string name="spending_history_budget">Budget %1$s</string>
     <string name="wrapup_title">Monatsrückblick</string>
+    <plurals name="wrapup_skipped">
+        <item quantity="one">%1$d Wallet oben nicht mitgezählt (Verlauf nicht wiederherstellbar): %2$s</item>
+        <item quantity="other">%1$d Wallets oben nicht mitgezählt (Verlauf nicht wiederherstellbar): %2$s</item>
+    </plurals>
     <string name="wrapup_empty_title">Noch keine Daten</string>
     <string name="wrapup_empty">Noch nichts zurückzublicken - importieren Sie zuerst einen Export.</string>
     <string name="wrapup_spending">Ausgaben</string>
