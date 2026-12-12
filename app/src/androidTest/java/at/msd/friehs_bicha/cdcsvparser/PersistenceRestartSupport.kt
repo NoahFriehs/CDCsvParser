@@ -183,8 +183,16 @@ internal abstract class PersistenceRestartSupport(private val wipesAtStart: Bool
             device.swipe(w / 2, (h * 0.7).toInt(), w / 2, (h * 0.3).toInt(), 12)
             row = device.wait(Until.findObject(By.text(str(R.string.settings))), 2_000)
         }
-        tap(row ?: waitText(str(R.string.settings)))
-        tap(waitText(str(R.string.settings_page_data)))
+        // A tap on a still-flinging list only stops the fling: let it
+        // settle, re-find the row and tap again if the page did not open.
+        device.waitForIdle()
+        sleep(600)
+        val page = str(R.string.settings_page_data)
+        tap(waitText(str(R.string.settings)))
+        if (device.wait(Until.findObject(By.text(page)), 5_000) == null) {
+            device.findObject(By.text(str(R.string.settings)))?.let { tap(it) }
+        }
+        tap(waitText(page))
         waitText(str(R.string.keep_data_local))
     }
 
