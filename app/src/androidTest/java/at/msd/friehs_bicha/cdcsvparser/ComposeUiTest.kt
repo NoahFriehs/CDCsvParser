@@ -529,8 +529,10 @@ class ComposeUiTest {
         ensureOnOverview()
         tap(waitText(str(R.string.tab_more)))
         tap(waitText(str(R.string.tax_title)))
-        // The disclaimer is one line that expands on a tap.
-        tap(waitText(str(R.string.tax_disclaimer_short)))
+        // The disclaimer is one line that expands on a tap: collapsed first.
+        val shortLine = waitText(str(R.string.tax_disclaimer_short))
+        assertNull("the tax disclaimer opened expanded", device.findObject(By.text(str(R.string.tax_disclaimer))))
+        tap(shortLine)
         waitText(str(R.string.tax_disclaimer))
         // The year table or the no-sales hint, once the core answered.
         waitAny(str(R.string.tax_gains), str(R.string.tax_empty))
@@ -707,6 +709,8 @@ class ComposeUiTest {
             str(R.string.timeframe_year),
         )
         val ranges = listOf(
+            str(R.string.range_one_week),
+            str(R.string.range_one_month),
             str(R.string.range_three_months),
             str(R.string.range_ytd),
             str(R.string.range_one_year),
@@ -767,8 +771,8 @@ class ComposeUiTest {
             device.swipe(screen[2] / 2, 400, screen[2] / 2, 2000, 40)
             sleep(300)
         }
-        // The four presets under test sit at the start of the range row
-        // (in view without scrolling); the interval chip is one control.
+        // Every preset of the range row (one segmented row, in view
+        // without scrolling); the interval chip is one control.
         val fixedChips = ranges.count { device.findObject(By.text(it)) != null }
         assertEquals("range row incomplete after rapid switching", ranges.size, fixedChips)
         openChartOptions()

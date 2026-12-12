@@ -74,6 +74,15 @@ class RouteReachabilityTest {
     }
 
     @Test
+    fun everyHostedScreenIsAKnownRoute() {
+        // A route type declared outside Routes.kt would be invisible to the reachability check.
+        val host = File(navDir, "AppNavHost.kt").readText()
+        val hosted = Regex("""(?:composable|navigation)<(\w+)>""").findAll(host).map { it.groupValues[1] }.toSet()
+        assertTrue(hosted.size > 20)
+        assertEquals(emptySet<String>(), hosted - routes())
+    }
+
+    @Test
     fun theDataRouteListOnlyNamesRealRoutes() {
         assertEquals(emptySet<String>(), dataRoutes - routes())
     }
