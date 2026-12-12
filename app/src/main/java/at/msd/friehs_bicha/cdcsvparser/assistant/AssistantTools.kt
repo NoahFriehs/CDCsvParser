@@ -195,7 +195,15 @@ object AssistantTools {
                 else -> false
             }
         }
-        if (picked.none { it.startsWith("TY;") || it.startsWith("TS;") }) return "no taxable events in $year"
+        if (picked.none { it.startsWith("TY;") || it.startsWith("TS;") }) {
+            // A year with no events can still be incomplete or unpriced: its own warnings go along.
+            val own = picked.filter { l ->
+                val f = l.split(';')
+                f[0] == "TW" && (f.getOrNull(1) in YEAR_WARNINGS || f.getOrNull(1) == "NOPRICE")
+            }
+            if (own.isEmpty()) return "no taxable events in $year"
+            return "no taxable events in $year, but warnings for it\n" + lines(TAX_LEGEND, own)
+        }
         return lines(TAX_LEGEND, picked)
     }
 

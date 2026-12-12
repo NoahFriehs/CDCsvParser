@@ -31,6 +31,7 @@ class AssistantTest {
                     "TW;NOPRICE;ETH;2025-02-01",
                     "TW;NOPRICE;SOL;2024-05-01",
                     "TW;DEEMED;2024;0",
+                    "TW;INCOMPLETE;2023;2",
                     "TW;UNCOVERED;ADA;3",
                 )
                 q.startsWith("INCOME;") -> listOf("IM;2026-03;4;1.1;2.9", "IT;4;2.9;2", "II;M:2026-03;9")
@@ -78,6 +79,11 @@ class AssistantTest {
         assertFalse(tax.contains("TY;2024") || tax.contains("TD;"))
         assertFalse(tax.contains("TW;NOPRICE;SOL") || tax.contains("TW;DEEMED;2024"))
         assertTrue(source.queries.contains("TAX;FX;USD;2025-01-01;0.9"))
+        // A year without events keeps its own warnings; one with none is the plain answer.
+        val warned = AssistantTools.run("tax_year", """{"year":2023}""", source).content
+        assertTrue(warned, warned.startsWith("no taxable events in 2023") && warned.contains("TW;INCOMPLETE;2023;2"))
+        assertFalse(warned, warned.contains("TW;UNCOVERED"))
+        assertEquals("no taxable events in 2019", AssistantTools.run("tax_year", """{"year":2019}""", source).content)
         // The drill-down ids stay home.
         assertFalse(AssistantTools.run("income", "{}", source).content.contains("II;"))
         AssistantTools.run("look_through", """{"dimension":"region"}""", source)
