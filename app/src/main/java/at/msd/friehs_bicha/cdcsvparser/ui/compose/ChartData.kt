@@ -266,12 +266,12 @@ fun parseDailySeries(rows: List<String>): Map<ChartSeries, List<DailyPoint>> {
 }
 
 /**
- * True while the Rewards tile has something to say: the core's series are
- * not posted yet, or the reward series has a non-zero day. A model without
- * any reward leaves the tile out instead of showing 0.00 €.
+ * True when the Rewards tile has something to say: the reward series has a
+ * non-zero day. Before the core's series are posted the answer is unknown,
+ * so the tile stays out rather than flash 0.00 € and vanish.
  */
 fun hasRewardActivity(dailyRows: List<String>): Boolean =
-    dailyRows.isEmpty() || parseDailySeries(dailyRows)[ChartSeries.BONUS].orEmpty().any { it.value != 0.0 }
+    parseDailySeries(dailyRows)[ChartSeries.BONUS].orEmpty().any { it.value != 0.0 }
 
 /**
  * Buckets daily [points] (in ascending date order, as the core emits them)

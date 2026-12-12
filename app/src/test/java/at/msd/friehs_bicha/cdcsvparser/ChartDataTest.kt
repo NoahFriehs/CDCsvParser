@@ -551,7 +551,8 @@ class ChartDataTest {
 
     @Test
     fun `the rewards tile shows only with a non-zero reward day`() {
-        assertTrue(hasRewardActivity(emptyList()))
+        // Not posted yet = unknown: no tile (no 0.00 € flash).
+        assertFalse(hasRewardActivity(emptyList()))
         assertFalse(hasRewardActivity(listOf("spent;2026-03-15;50.0", "bonus;2026-03-15;0.0")))
         assertTrue(hasRewardActivity(listOf("bonus;2026-03-15;0.0", "bonus;2026-03-16;1.5")))
     }
