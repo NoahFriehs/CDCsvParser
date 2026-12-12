@@ -20,9 +20,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import at.msd.friehs_bicha.cdcsvparser.app.ReceivedMark
-import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
-import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionType
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.ReceivedSection
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnSeriesBuilder
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
 import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
@@ -36,6 +33,8 @@ import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
+import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
+import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionType
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.AboutScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.AlertsScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.AssetsFilterScreen
@@ -43,6 +42,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.HoldingsScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.HoldingsSection
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.MoreScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.NoDataHint
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.ReceivedSection
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TransactionDetailScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TransactionList
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TransactionsScreen
@@ -54,6 +54,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.UNKNOWN_VALUE
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletSortKey
+import at.msd.friehs_bicha.cdcsvparser.ui.display.assetLabel
 import at.msd.friehs_bicha.cdcsvparser.ui.display.formatTransactionDate
 import at.msd.friehs_bicha.cdcsvparser.ui.display.positionFacts
 import at.msd.friehs_bicha.cdcsvparser.ui.display.rowKindLabel
@@ -66,12 +67,15 @@ import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionDetailState
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionDetailViewModel
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionsViewModel
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.WalletsViewModel
+import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.pricedRows
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import com.google.firebase.auth.FirebaseAuth
 import java.math.BigDecimal
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 
 private const val EMAIL_ADDRESS = "cdcsvparser@gmail.com"
@@ -217,11 +221,14 @@ fun TransactionDetailDestination(transactionId: Int, onGone: () -> Unit, onEditM
     } else {
         null
     }
+    // The list's pricing for this one row: the detail shows the value the row showed.
+    val priced by remember(tx) { pricedRows(flowOf(listOf(transactionRow(tx)))).flowOn(Dispatchers.Default) }
+        .collectAsStateWithLifecycle(initialValue = null)
     TransactionDetailScreen(
         type = kindLabel?.let { stringResource(it) } ?: titleCaseKind(rawType),
         date = tx.date?.let { formatTransactionDate(it) }.orEmpty(),
         description = tx.description,
-        amount = StringHelper.formatAmountToString(tx.amount, 6, tx.currencyType),
+        amount = StringHelper.formatAmountToString(tx.amount, 6, assetLabel(tx)),
         toAmount = if (tx.toAmount != null && tx.toCurrency != null &&
             tx.toAmount != BigDecimal.ZERO && tx.toCurrency != ""
         ) {
@@ -231,7 +238,7 @@ fun TransactionDetailDestination(transactionId: Int, onGone: () -> Unit, onEditM
         },
         txHash = shownTransactionHash(tx.transHash),
         currency = tx.currencyType,
-        valueEur = transactionRow(tx).nativeAmount.takeIf { it != UNKNOWN_VALUE },
+        valueEur = priced?.firstOrNull()?.nativeAmount?.takeIf { it != UNKNOWN_VALUE },
         onEditManual = onEditManual.takeIf { rowSourceOf(tx.transHash, isCard = false) == RowSource.MANUAL },
         received = receivedSlot(tx),
     )

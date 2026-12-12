@@ -52,6 +52,17 @@ data class TransactionRow(
 )
 
 /**
+ * The asset a row's amount names: a security by its fund name (the trade
+ * description names it), the ISIN only when it does not.
+ */
+fun assetLabel(transaction: Transaction): String =
+    if (Securities.isIsin(transaction.currencyType)) {
+        Securities.nameFrom(listOf(transaction.description))?.let(Securities::shortName) ?: transaction.currencyType
+    } else {
+        transaction.currencyType
+    }
+
+/**
  * Fills the value of every row without an EUR value from the export with
  * the price history ([TransferCost.valueOne], the rule Invested uses):
  * "≈" when the day predates the history, "–" while the history is loading
@@ -144,18 +155,7 @@ private fun transactionRow(transaction: Transaction, dateFormat: DateFormat, mon
         currency = transaction.currencyType,
         nativeAmount = if (known) StringHelper.formatAmountToString(native) else UNKNOWN_VALUE,
         nativeSigned = native,
-        // A security reads by its fund name (the trade description names
-        // it), the ISIN only when it does not.
-        assetAmount = StringHelper.formatAmountToString(
-            tokenAmount,
-            6,
-            if (Securities.isIsin(transaction.currencyType)) {
-                Securities.nameFrom(listOf(transaction.description))?.let(Securities::shortName)
-                    ?: transaction.currencyType
-            } else {
-                transaction.currencyType
-            },
-        ),
+        assetAmount = StringHelper.formatAmountToString(tokenAmount, 6, assetLabel(transaction)),
         icon = transactionIcon(transaction.transactionType?.name),
         kindLabel = rowKindLabel(
             transaction.transactionType, transaction.currencyType, tokenAmount, transaction.description,
