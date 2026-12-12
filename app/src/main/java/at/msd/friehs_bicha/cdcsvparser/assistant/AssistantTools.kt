@@ -185,7 +185,7 @@ object AssistantTools {
         val picked = all.filter { l ->
             val f = l.split(';')
             when (f[0]) {
-                "TY", "TS", "TK", "TDF" -> f.getOrNull(1) == y
+                "TY", "TS", "TK", "TDF", "TDE", "TDC" -> f.getOrNull(1) == y
                 // A warning about another year must not read as one about this year.
                 "TW" -> when (f.getOrNull(1)) {
                     in YEAR_WARNINGS -> f.getOrNull(2) == y

@@ -56,8 +56,30 @@ object TaxLines {
         val deemedEur: Double = 0.0,
     )
 
-    /** A fund held at the end of [year] before the broker withheld; [eur] = its entered deemed distribution. */
-    data class DeemedFund(val year: Int, val isin: String, val eur: Double?)
+    /**
+     * A fund held at the end of [year]; [eur] = its entered deemed distribution.
+     * From the withholding years on: [covered] = the broker booked it (the
+     * entry is not counted); [estimate] = neither booked nor entered.
+     */
+    data class DeemedFund(
+        val year: Int,
+        val isin: String,
+        val eur: Double?,
+        val estimate: DeemedEstimate? = null,
+        val covered: Boolean = false,
+    )
+
+    /** How a deemed distribution was estimated: SHARE = the fund's last broker row per share, FLAT = the flat rule's upper bound. */
+    enum class EstimateMethod { SHARE, FLAT, NONE }
+
+    /** An estimate in no total; [eur] / [perShare] null = no price ([EstimateMethod.NONE]); [sourceDay] = the broker row (SHARE). */
+    data class DeemedEstimate(
+        val qty: Double,
+        val eur: Double?,
+        val method: EstimateMethod,
+        val perShare: Double?,
+        val sourceDay: LocalDate?,
+    )
 
     data class SecDisposal(
         val date: LocalDate,
@@ -179,6 +201,21 @@ object TaxLines {
                     val year = f[1].toIntOrNull()
                     val eur = if (f[3] == "-") null else f[3].toDoubleOrNull()
                     if (year != null && (f[3] == "-" || eur != null)) deemedFunds.add(DeemedFund(year, f[2], eur))
+                }
+                "TDE" -> if (f.size == 8) {
+                    val year = f[1].toIntOrNull()
+                    val qty = f[3].toDoubleOrNull()
+                    val method = EstimateMethod.entries.firstOrNull { it.name == f[5] }
+                    if (year != null && qty != null && method != null) {
+                        val day = if (f[7] == "-") null else runCatching { LocalDate.parse(f[7]) }.getOrNull()
+                        val estimate = DeemedEstimate(qty, f[4].toDoubleOrNull(), method, f[6].toDoubleOrNull(), day)
+                        deemedFunds.add(DeemedFund(year, f[2], null, estimate = estimate))
+                    }
+                }
+                "TDC" -> if (f.size == 4) {
+                    val year = f[1].toIntOrNull()
+                    val eur = f[3].toDoubleOrNull()
+                    if (year != null && eur != null) deemedFunds.add(DeemedFund(year, f[2], eur, covered = true))
                 }
                 "TSD" -> if (f.size == 7) {
                     val date = runCatching { LocalDate.parse(f[1]) }.getOrNull()

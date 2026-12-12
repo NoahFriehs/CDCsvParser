@@ -113,6 +113,34 @@ class TaxLinesTest {
     }
 
     @Test
+    fun deemedEstimatesAndCoveredEntries() {
+        val o = TaxLines.parse(
+            listOf(
+                "TDE;2026;IE00B4L5Y983;10;20;SHARE;2;2026-06-01",
+                "TDE;2025;LU0274208692;2;22;FLAT;11;-",
+                "TDE;2026;IE00BK5BQT80;3;-;NONE;-;-",
+                "TDC;2025;IE00B4L5Y983;30",
+                "TDE;2026;IE00B4L5Y983;10;20;GUESS;2;-",
+                "TDE;2026;IE00B4L5Y983;x;20;SHARE;2;-",
+                "TDC;2025;IE00B4L5Y983;-",
+            ),
+        )
+        val share = TaxLines.DeemedEstimate(10.0, 20.0, TaxLines.EstimateMethod.SHARE, 2.0, LocalDate.of(2026, 6, 1))
+        val flat = TaxLines.DeemedEstimate(2.0, 22.0, TaxLines.EstimateMethod.FLAT, 11.0, null)
+        val none = TaxLines.DeemedEstimate(3.0, null, TaxLines.EstimateMethod.NONE, null, null)
+        assertEquals(
+            listOf(
+                TaxLines.DeemedFund(2026, "IE00B4L5Y983", null, estimate = share),
+                TaxLines.DeemedFund(2025, "LU0274208692", null, estimate = flat),
+                TaxLines.DeemedFund(2026, "IE00BK5BQT80", null, estimate = none),
+                TaxLines.DeemedFund(2025, "IE00B4L5Y983", 30.0, covered = true),
+            ),
+            o.deemedFunds,
+        )
+        assertEquals(listOf(2026, 2025), o.allYears)
+    }
+
+    @Test
     fun deemedEntryLineAndAmount() {
         assertEquals("DD;2023-LU1681043599;2023;LU1681043599;12.5", TaxLines.deemedLine(2023, "LU1681043599", 12.5))
         assertEquals("DD2023-LU1681043599", TaxLines.deemedKey(2023, "LU1681043599"))

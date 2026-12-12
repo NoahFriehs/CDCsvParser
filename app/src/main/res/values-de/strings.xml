@@ -633,6 +633,12 @@
     <string name="tax_deemed_title">Ausschüttungsgleiche Erträge %1$d</string>
     <string name="tax_deemed_hint">Zum Jahresende gehaltene Fonds. Die ausschüttungsgleichen Erträge je Fonds laut OeKB-Meldung eintragen: sie werden in diesem Jahr besteuert und erhöhen die Anschaffungskosten des Fonds.</string>
     <string name="tax_deemed_enter">Eintragen</string>
+    <string name="tax_deemed_hint_withheld">Zum Jahresende gehaltene Fonds. Der Broker behält die KESt auf ausschüttungsgleiche Erträge ein, sobald der Fonds sie gemeldet hat - im Folgejahr. Bis dahin wird eine Schätzung gezeigt, die in keiner Summe enthalten ist. Um den Betrag laut OeKB-Meldung schon jetzt zu zählen, tragen Sie ihn ein.</string>
+    <string name="tax_deemed_covered_value">Vom Broker einbehalten</string>
+    <string name="tax_deemed_covered">Der Broker hat die ausschüttungsgleichen Erträge dieses Jahres gebucht - Ihr Eintrag wird nicht gezählt.</string>
+    <string name="tax_deemed_estimate_share">Schätzung: %1$s je Anteil, aus der Broker-Buchung vom %2$s</string>
+    <string name="tax_deemed_estimate_flat">Obergrenze: Pauschalregel für Fonds ohne Meldung (90 %% des Kursgewinns im Jahr, mindestens 10 %% des Kurses zum Jahresende)</string>
+    <string name="tax_deemed_estimate_none">Keine Schätzung: kein Kurs zu den Jahresenden - tragen Sie den Betrag laut OeKB-Meldung ein.</string>
     <string name="tax_price_missing_entry">%1$s am %2$s: kein Preis - tippen zum Eintragen</string>
     <string name="tax_price_entered">%1$s am %2$s: %3$s je Einheit (eingetragen)</string>
     <string name="tax_price_entered_unused">%1$s am %2$s: %3$s je Einheit (eingetragen, nicht verwendet - der Kursverlauf hat diesen Tag)</string>

@@ -378,14 +378,36 @@ fun TaxScreen(
             val funds = o.deemedFunds.filter { it.year == shown }
             if (funds.isNotEmpty()) {
                 TaxCard(stringResource(R.string.tax_deemed_title, shown)) {
-                    TaxNote(stringResource(R.string.tax_deemed_hint))
+                    val withheldYear = funds.any { it.covered || it.estimate != null }
+                    TaxNote(stringResource(if (withheldYear) R.string.tax_deemed_hint_withheld else R.string.tax_deemed_hint))
                     funds.forEach { f ->
+                        val estimate = f.estimate
                         TaxRow(
                             fundNames[f.isin]?.let { "${Securities.shortName(it, 28)} (${f.isin})" } ?: f.isin,
-                            f.eur?.let(::eur) ?: stringResource(R.string.tax_deemed_enter),
-                            warn = f.eur == null,
+                            when {
+                                f.covered -> stringResource(R.string.tax_deemed_covered_value)
+                                estimate?.eur != null -> "~ " + eur(estimate.eur)
+                                else -> f.eur?.let(::eur) ?: stringResource(R.string.tax_deemed_enter)
+                            },
+                            warn = f.eur == null && estimate?.eur == null && !f.covered,
+                            muted = f.covered || estimate?.eur != null,
                             onClick = { editing = f },
                         )
+                        when {
+                            f.covered -> TaxNote(stringResource(R.string.tax_deemed_covered))
+                            estimate?.method == TaxLines.EstimateMethod.SHARE && estimate.perShare != null ->
+                                TaxNote(
+                                    stringResource(
+                                        R.string.tax_deemed_estimate_share,
+                                        StringHelper.formatAmountToString(estimate.perShare, 3, "EUR", false),
+                                        estimate.sourceDay?.let(::dayText) ?: "-",
+                                    ),
+                                )
+                            estimate?.method == TaxLines.EstimateMethod.FLAT ->
+                                TaxNote(stringResource(R.string.tax_deemed_estimate_flat))
+                            estimate?.method == TaxLines.EstimateMethod.NONE ->
+                                TaxNote(stringResource(R.string.tax_deemed_estimate_none))
+                        }
                     }
                 }
             }
@@ -525,6 +547,13 @@ private fun DeemedDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (fund.covered) {
+                    Text(
+                        stringResource(R.string.tax_deemed_covered),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
                 if (invalid || failed) {
                     Text(
                         stringResource(if (invalid) R.string.tax_deemed_invalid else R.string.tax_deemed_failed),
