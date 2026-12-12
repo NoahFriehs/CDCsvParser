@@ -89,11 +89,10 @@ fun ManualScreen() {
                 row = row,
                 onEdit = { dialog = ManualDialogState(row) },
                 onUndo = raw?.let { line ->
-                    {
-                        scope.launch {
-                            coreOrBusy { CoreService.manualUpsert(line) } ?: return@launch
-                            reload()
-                        }
+                    suspend {
+                        val ok = coreOrBusy { CoreService.manualUpsert(line) }
+                        if (ok == true) reload()
+                        ok
                     }
                 },
                 onDelete = {
@@ -170,7 +169,7 @@ private fun rowLabel(row: ManualTxLine): String = when {
 }
 
 @Composable
-private fun ManualEntryRow(row: ManualTxLine, onEdit: () -> Unit, onDelete: () -> Unit, onUndo: (() -> Unit)?) {
+private fun ManualEntryRow(row: ManualTxLine, onEdit: () -> Unit, onDelete: () -> Unit, onUndo: (suspend () -> Boolean?)?) {
     val what = if (row.type.isSpend) {
         row.symbol
     } else {

@@ -92,7 +92,7 @@
     <string name="delete_price_caches_question">Löscht den heruntergeladenen Preisverlauf und den Symbol-Cache. Der nächste Parse lädt den Verlauf neu; die CSV-Importe bleiben erhalten.</string>
     <string name="caches_deleted">Preis-Caches gelöscht.</string>
     <string name="caches_already_empty">Keine zu löschenden Preis-Caches.</string>
-    <string name="core_busy">Die App importiert gerade - versuche es gleich noch einmal.</string>
+    <string name="core_busy">Die App importiert gerade - bitte versuchen Sie es gleich noch einmal.</string>
     <string name="delete_all_data_help">Entfernt die App-Daten auf diesem Gerät – die importierten Daten und Dateien, die Einstellungen, die Preis-Caches und die Logs. Importieren Sie die Original-CSV-Exporte oder den CSV-Export dieser App erneut, um sie wiederherzustellen.</string>
     <string name="delete_all_data">Alle Daten löschen</string>
     <string name="delete_all_data_question">Löscht alle importierten Daten und Dateien, alle Einstellungen, die Preis-Caches und die Logs auf diesem Gerät. Die Daten sind nur durch erneuten Import der Original-CSV-Exporte oder des CSV-Exports dieser App wiederherstellbar.</string>
@@ -253,6 +253,7 @@
     <string name="liabilities_save">Speichern</string>
     <string name="liabilities_cancel">Abbrechen</string>
     <string name="liabilities_invalid">Bitte prüfen Sie die Eingaben: Zahlen mit mindestens einer Ziffer, Daten als JJJJ-MM-TT.</string>
+    <string name="liabilities_end_before_start">Das Enddatum liegt vor dem Startdatum.</string>
     <string name="liabilities_save_failed">Speichern fehlgeschlagen: Der Eintrag wurde nicht angenommen. Es wurde nichts gespeichert.</string>
     <!-- Balance sheet (non-financial assets) -->
     <string name="assets_section">Sachwerte</string>
@@ -853,6 +854,7 @@
     <string name="entry_delete_title">Diesen Eintrag löschen?</string>
     <string name="entry_deleted">Eintrag gelöscht</string>
     <string name="entry_undo">Rückgängig</string>
+    <string name="entry_undo_failed">Rückgängig machen fehlgeschlagen: Der Eintrag wurde nicht wiederhergestellt.</string>
     <string name="wrapup_filter_on">Positionen unter %1$s %% ausgeblendet</string>
     <string name="wrapup_filter_off">Alle Positionen werden gezeigt</string>
     <string name="spending_no_card_data">Importieren Sie einen Crypto.com-Karten- oder Curve-Export, um Ausgaben nach Kategorie, Budgets und wiederkehrende Zahlungen zu sehen.</string>
@@ -1176,7 +1178,7 @@
     </plurals>
     <string name="lookthrough_funds">Fonds und ihre Daten</string>
     <string name="lookthrough_note">Fonds werden nach den Beständen aufgeteilt, die ihre Anbieter veröffentlichen, oder nach Ihrer eigenen Aufteilung. Krypto und Guthaben sind eigene Anteile; eine einzelne Aktie zählt als sie selbst.</string>
-    <string name="lookthrough_source_manual">deine Aufteilung</string>
+    <string name="lookthrough_source_manual">Ihre Aufteilung</string>
     <string name="lookthrough_source_issuer">%1$s, %2$s</string>
     <string name="lookthrough_source_stale">Aktualisierung fehlgeschlagen, letzter guter Stand</string>
     <string name="lookthrough_unpriced">Nicht enthalten (noch kein Preis): %1$s</string>

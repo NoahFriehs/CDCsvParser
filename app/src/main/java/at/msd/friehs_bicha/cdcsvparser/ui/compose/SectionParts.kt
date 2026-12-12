@@ -102,7 +102,7 @@ val LocalSnackbarHost = staticCompositionLocalOf<SnackbarHostState?> { null }
 fun EditableEntry(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
-    onUndo: (() -> Unit)? = null,
+    onUndo: (suspend () -> Boolean?)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (onUndo != null) {
@@ -157,7 +157,7 @@ fun rememberDismissState(): SwipeToDismissBoxState {
 private fun SwipeEntry(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
-    onUndo: () -> Unit,
+    onUndo: suspend () -> Boolean?,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val snackbar = LocalSnackbarHost.current
@@ -165,15 +165,23 @@ private fun SwipeEntry(
     val deleted = stringResource(R.string.entry_deleted)
     val undo = stringResource(R.string.entry_undo)
     val deleteLabel = stringResource(R.string.entry_delete)
+    val busy = stringResource(R.string.core_busy)
+    val undoFailed = stringResource(R.string.entry_undo_failed)
     val state = rememberDismissState()
     fun delete() {
         onDelete()
         scope.launch { state.reset() }
         // Not the row's scope: the deleted row leaves the composition and
-        // would cancel the snackbar (and its undo) with it.
+        // would cancel the snackbar (and its undo) with it. The undo runs in
+        // the same coroutine, so it still lands after the screen was left.
         MainScope().launch {
             val result = snackbar?.showSnackbar(deleted, actionLabel = undo, duration = SnackbarDuration.Long)
-            if (result == SnackbarResult.ActionPerformed) onUndo()
+            if (result != SnackbarResult.ActionPerformed) return@launch
+            when (onUndo()) {
+                null -> snackbar.showSnackbar(busy)
+                false -> snackbar.showSnackbar(undoFailed)
+                true -> Unit
+            }
         }
     }
     SwipeToDismissBox(

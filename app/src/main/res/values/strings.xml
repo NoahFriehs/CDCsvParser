@@ -259,6 +259,7 @@
     <string name="liabilities_save">Save</string>
     <string name="liabilities_cancel">Cancel</string>
     <string name="liabilities_invalid">Please check the inputs: numbers with at least one digit, dates as YYYY-MM-DD.</string>
+    <string name="liabilities_end_before_start">The end date is before the start date.</string>
     <string name="liabilities_save_failed">Saving failed: the entry was not accepted. Nothing was saved.</string>
     <!-- Balance sheet (non-financial assets) -->
     <string name="assets_section">Other assets</string>
@@ -861,6 +862,7 @@
     <string name="entry_delete_title">Delete this entry?</string>
     <string name="entry_deleted">Entry deleted</string>
     <string name="entry_undo">Undo</string>
+    <string name="entry_undo_failed">Undo failed: the entry was not restored.</string>
     <string name="wrapup_filter_on">Hiding positions below %1$s %%</string>
     <string name="wrapup_filter_off">Showing all positions</string>
     <string name="spending_no_card_data">Import a Crypto.com card or Curve export to see your spending by category, budgets and recurring payments.</string>

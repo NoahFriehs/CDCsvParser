@@ -36,16 +36,26 @@ fun walletDailyValues(
 /**
  * The position's facts row: the unit price, the average cost (Invested per
  * unit; null when the cost is unknown or nothing is held) and today's price
- * change against the last close before today (null without one).
+ * change against the last close before today (null without a recent one).
  */
 data class PositionFacts(val priceEur: Double?, val avgCostEur: Double?, val dayChange: Double?)
+
+/**
+ * How old the previous close may be for a "today" change: a coin trades
+ * every day, a security's last close can be Friday's (plus a holiday).
+ */
+private const val COIN_CLOSE_DAYS = 1L
+private const val SECURITY_CLOSE_DAYS = 4L
 
 fun positionFacts(row: WalletRow, closes: List<Pair<Long, Double>>, today: LocalDate): PositionFacts {
     val held = row.amountValue > 0.0
     val price = if (held && !row.unpriced && row.assetValue > 0.0) row.assetValue / row.amountValue else null
     val avgCost = if (held && !row.costUnknown && row.costEur > 0.0) row.costEur / row.amountValue else null
     val yesterday = today.toEpochDay() - 1
-    val previous = closes.lastOrNull { it.first <= yesterday && it.second > 0.0 }?.second
+    val oldest = today.toEpochDay() - if (row.part == WalletPart.SECURITIES) SECURITY_CLOSE_DAYS else COIN_CLOSE_DAYS
+    // A stale history would label a weeks-old move "today": no figure instead.
+    val previous = closes.lastOrNull { it.first <= yesterday && it.second > 0.0 }
+        ?.takeIf { it.first >= oldest }?.second
     val change = if (price != null && previous != null) price / previous - 1.0 else null
     return PositionFacts(price, avgCost, change)
 }

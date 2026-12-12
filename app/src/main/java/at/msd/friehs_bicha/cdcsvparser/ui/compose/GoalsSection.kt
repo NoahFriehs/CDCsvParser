@@ -97,11 +97,10 @@ fun GoalsSection(onChanged: () -> Unit = {}) {
                     deleteLabel = deleteLabel,
                     onEdit = { dialog = GoalDialogState(row) },
                     onUndo = raw?.let { line ->
-                        {
-                            scope.launch {
-                                coreOrBusy { CoreService.sheetUpsert(line) } ?: return@launch
-                                reload()
-                            }
+                        suspend {
+                            val ok = coreOrBusy { CoreService.sheetUpsert(line) }
+                            if (ok == true) reload()
+                            ok
                         }
                     },
                     onDelete = {
@@ -155,7 +154,7 @@ private fun GoalEntryRow(
     deleteLabel: String,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
-    onUndo: (() -> Unit)?,
+    onUndo: (suspend () -> Boolean?)?,
 ) {
     val byDate = stringResource(R.string.goals_by_date)
     EditableEntry(onEdit = onEdit, onDelete = onDelete, onUndo = onUndo) {

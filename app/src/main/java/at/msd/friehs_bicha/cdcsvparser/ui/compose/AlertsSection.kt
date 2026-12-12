@@ -179,11 +179,10 @@ fun AlertsSection() {
                     firedLabel = firedLabel,
                     onEdit = { dialog = AlertDialogState(row) },
                     onUndo = raw?.let { line ->
-                        {
-                            scope.launch {
-                                coreOrBusy { CoreService.sheetUpsert(line) } ?: return@launch
-                                reload()
-                            }
+                        suspend {
+                            val ok = coreOrBusy { CoreService.sheetUpsert(line) }
+                            if (ok == true) reload()
+                            ok
                         }
                     },
                     onDelete = {
@@ -251,7 +250,7 @@ private fun AlertEntryRow(
     firedLabel: String,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
-    onUndo: (() -> Unit)?,
+    onUndo: (suspend () -> Boolean?)?,
 ) {
     val directionText = stringResource(alertDirectionLabelRes(row.direction))
     EditableEntry(onEdit = onEdit, onDelete = onDelete, onUndo = onUndo) {

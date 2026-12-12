@@ -39,12 +39,13 @@ const val TOP_HOLDINGS = 5
 /**
  * The Overview's biggest positions: crypto and securities held at a value,
  * biggest first (outside bookkeeping wallets, cash and card wallets stay
- * out, like on the donut).
+ * out, like on the donut). A held position without a price yet stays in,
+ * last, and reads "no price yet" instead of vanishing until it is priced.
  */
 fun topHoldings(rows: List<WalletRow>, count: Int = TOP_HOLDINGS): List<WalletRow> =
     rows.filter {
         (it.part == WalletPart.CRYPTO || it.part == WalletPart.SECURITIES) &&
-            !it.isOutside && it.assetValue > 0.0
+            !it.isOutside && (it.assetValue > 0.0 || it.unpriced)
     }
         .sortedByDescending { it.assetValue }
         .take(count)

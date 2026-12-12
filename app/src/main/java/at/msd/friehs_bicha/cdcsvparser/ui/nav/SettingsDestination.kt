@@ -378,7 +378,8 @@ fun SettingsDestination(
         },
         onDeleteAllData = {
             scope.launch {
-                if (viewModel.deleteAllData()) snack(R.string.all_data_deleted)
+                // Busy = nothing was deleted: say so, the confirm promised a wipe.
+                snack(if (viewModel.deleteAllData()) R.string.all_data_deleted else R.string.core_busy, long = true)
             }
         },
         logVisible = viewModel.logVisible,

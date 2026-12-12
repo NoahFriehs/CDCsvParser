@@ -98,11 +98,10 @@ fun AssetsSection(onChanged: () -> Unit = {}) {
                     row = row,
                     onEdit = { dialog = AssetDialogState(row) },
                     onUndo = raw?.let { line ->
-                        {
-                            scope.launch {
-                                coreOrBusy { CoreService.sheetUpsert(line) } ?: return@launch
-                                reload()
-                            }
+                        suspend {
+                            val ok = coreOrBusy { CoreService.sheetUpsert(line) }
+                            if (ok == true) reload()
+                            ok
                         }
                     },
                     onDelete = {
@@ -169,7 +168,7 @@ private fun AssetEntryRow(
     row: NonFinancialAssetLine,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
-    onUndo: (() -> Unit)?,
+    onUndo: (suspend () -> Boolean?)?,
 ) {
     val editLabel = stringResource(R.string.assets_edit)
     val deleteLabel = stringResource(R.string.assets_delete)

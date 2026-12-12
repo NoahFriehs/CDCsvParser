@@ -88,11 +88,10 @@ fun LiabilitiesSection(onChanged: () -> Unit = {}) {
                     perMonth = perMonth,
                     onEdit = { dialog = LiabilityDialogState(row) },
                     onUndo = raw?.let { line ->
-                        {
-                            scope.launch {
-                                coreOrBusy { CoreService.sheetUpsert(line) } ?: return@launch
-                                reload()
-                            }
+                        suspend {
+                            val ok = coreOrBusy { CoreService.sheetUpsert(line) }
+                            if (ok == true) reload()
+                            ok
                         }
                     },
                     onDelete = {
@@ -159,7 +158,7 @@ private fun LiabilityEntryRow(
     perMonth: String,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
-    onUndo: (() -> Unit)?,
+    onUndo: (suspend () -> Boolean?)?,
 ) {
     EditableEntry(onEdit = onEdit, onDelete = onDelete, onUndo = onUndo) {
         Row(
@@ -307,7 +306,7 @@ private fun LiabilityDialog(
                 if (error != null) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = invalidHint,
+                        text = if (error == InvalidField.DateOrder) stringResource(R.string.liabilities_end_before_start) else invalidHint,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -374,17 +373,19 @@ private fun errorOf(
         val d = decimalOf(v) ?: return InvalidField.Number
         if (!d.isFinite() || d < 0.0) return InvalidField.Number
     }
-    try {
+    val startDay = try {
         LocalDate.parse(start)
     } catch (e: DateTimeParseException) {
         return InvalidField.Date
     }
     if (end.isNotBlank()) {
-        try {
+        val endDay = try {
             LocalDate.parse(end)
         } catch (e: DateTimeParseException) {
             return InvalidField.Date
         }
+        // The core refuses an end before the start; say which field, not "not accepted".
+        if (endDay.isBefore(startDay)) return InvalidField.DateOrder
     }
     if (payment.isNotBlank()) {
         val d = decimalOf(payment) ?: return InvalidField.Number
@@ -394,5 +395,5 @@ private fun errorOf(
 }
 
 /** The failing dialog field (the hint text points at the input as a whole). */
-private enum class InvalidField { Label, Number, Date }
+private enum class InvalidField { Label, Number, Date, DateOrder }
 

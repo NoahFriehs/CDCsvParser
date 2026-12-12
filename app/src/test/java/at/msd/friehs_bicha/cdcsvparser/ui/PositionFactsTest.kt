@@ -1,5 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.ui
 
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.topHoldings
+import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.investedLine
 import at.msd.friehs_bicha.cdcsvparser.ui.display.investedStepIndexes
@@ -59,5 +61,25 @@ class PositionFactsTest {
         assertEquals(listOf(0, 2, 3, 5), investedStepIndexes(listOf(10.0, 10.0, 30.0, 25.0, 25.0, 25.0)))
         assertEquals(listOf(0), investedStepIndexes(listOf(7.0)))
         assertEquals(emptyList<Int>(), investedStepIndexes(emptyList()))
+    }
+
+    @Test
+    fun todaysChangeNeedsARecentClose() {
+        val day = today.toEpochDay()
+        // A coin's last close a week ago: no "today" figure.
+        assertNull(positionFacts(row(0.1, 300.0, 200.0), listOf(day - 7 to 2500.0), today).dayChange)
+        // A security closes on weekdays: Friday's close still counts on Monday.
+        val monday = LocalDate.parse("2026-12-14")
+        val security = row(1.0, 110.0, 100.0).copy(part = WalletPart.SECURITIES)
+        assertEquals(0.1, positionFacts(security, listOf(monday.toEpochDay() - 3 to 100.0), monday).dayChange!!, 1e-9)
+        assertNull(positionFacts(security, listOf(monday.toEpochDay() - 10 to 100.0), monday).dayChange)
+    }
+
+    @Test
+    fun topHoldingsKeepAHeldPositionWithoutAPrice() {
+        val priced = row(1.0, 500.0, 100.0)
+        val waiting = row(2.0, 0.0, 50.0, unpriced = true).copy(walletId = 2, name = "NEW")
+        val outside = row(1.0, 900.0, 0.0).copy(walletId = 3, isOutside = true)
+        assertEquals(listOf(1, 2), topHoldings(listOf(waiting, outside, priced)).map { it.walletId })
     }
 }

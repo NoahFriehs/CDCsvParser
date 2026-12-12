@@ -75,6 +75,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.OTHER_KIND
 import at.msd.friehs_bicha.cdcsvparser.ui.display.RowSource
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionIcon
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionRow
+import at.msd.friehs_bicha.cdcsvparser.ui.display.UNKNOWN_VALUE
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ScrollToTopOnReselect
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.TopTab
 
@@ -159,7 +160,8 @@ private fun MonthHeaderRow(month: String) {
 private fun TransactionRowView(row: TransactionRow, onClick: () -> Unit) {
     val context = LocalContext.current
     // One a11y node per row: the type icon, texts and amounts merge into a
-    // single clean description (description + date + native amount).
+    // single clean description (description + date + the leading figure,
+    // a coin row's EUR value after it).
     // The kind leads (what happened); the export's description and the time follow.
     val description = row.description.ifEmpty { row.fallbackDescription(context) }
     val kind = row.kindLabel?.let { stringResource(it) }
@@ -169,7 +171,7 @@ private fun TransactionRowView(row: TransactionRow, onClick: () -> Unit) {
         R.string.a11y_transaction_row,
         description,
         row.date,
-        row.nativeAmount,
+        if (row.isCash) row.nativeAmount else listOfNotNull(row.assetAmount, row.nativeAmount.takeIf { it != UNKNOWN_VALUE }).joinToString(", "),
     )
     Column(
         modifier = Modifier
