@@ -86,4 +86,19 @@ class ActivityFilterTest {
         assertEquals(RowSource.MANUAL, rowSourceOf("manual:a", false))
         assertEquals(RowSource.EXCHANGE, rowSourceOf("", false))
     }
+
+    @Test
+    fun aValueNoRowOffersAnyMoreIsDropped() {
+        // The only manual row is gone: the Manual chip and the MANUAL source must not keep the list empty.
+        val left = rows.filterNot { it.source == RowSource.MANUAL }
+        val stale = ActivityFilter(assets = setOf("BTC", "DOGE"), sources = setOf(RowSource.MANUAL), manualOnly = true)
+        val within = stale.within(ActivityFilter.options(left))
+        assertEquals(setOf("BTC"), within.assets)
+        assertEquals(emptySet<RowSource>(), within.sources)
+        assertFalse(within.manualOnly)
+        assertEquals(listOf(2), left.filter { within.matches(it) }.map { it.id })
+        // Values that still occur stay as chosen.
+        val fine = ActivityFilter(query = "x", kinds = setOf(OTHER_KIND), manualOnly = true)
+        assertEquals(fine, fine.within(ActivityFilter.options(rows)))
+    }
 }

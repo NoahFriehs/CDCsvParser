@@ -70,13 +70,22 @@ class TransactionsViewModel(
             .flowOn(compute)
             .stateIn(viewModelScope, SharingStarted.Lazily, emptyMap())
 
-    /** The search text and the filter chips (asset, type, source, manual). */
+    /** The search text and the filter chips (asset, type, source, manual), as chosen. */
     private val activityFilter = MutableStateFlow(ActivityFilter())
-    val filter: StateFlow<ActivityFilter> = activityFilter
+
+    /**
+     * The chosen filter limited to what the rows still offer. Derived, not
+     * written back: a reload that briefly posts no rows keeps the choice.
+     */
+    private val effectiveFilter: Flow<ActivityFilter> =
+        combine(rows, activityFilter) { list, filter -> filter.within(ActivityFilter.options(list)) }
+
+    val filter: StateFlow<ActivityFilter> =
+        effectiveFilter.flowOn(compute).stateIn(viewModelScope, SharingStarted.Lazily, ActivityFilter())
 
     /** The rows matching the search and the filter chips. */
     val visibleRows: StateFlow<List<TransactionRow>> =
-        combine(rows, activityFilter) { list, filter -> list.filter { row -> filter.matches(row) } }
+        combine(rows, effectiveFilter) { list, filter -> list.filter { row -> filter.matches(row) } }
             .flowOn(compute)
             .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 

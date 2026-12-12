@@ -59,6 +59,18 @@ data class ActivityFilter(
     /** Any chip active (the search field aside). */
     val active: Boolean get() = assets.isNotEmpty() || kinds.isNotEmpty() || sources.isNotEmpty() || manualOnly
 
+    /**
+     * This filter without the values [options] no longer offer: a chip whose
+     * last row was deleted would otherwise keep the list empty with no chip
+     * left to clear it.
+     */
+    fun within(options: Options): ActivityFilter = copy(
+        assets = assets.filterTo(LinkedHashSet()) { it in options.assets },
+        kinds = kinds.filterTo(LinkedHashSet()) { it in options.kinds },
+        sources = sources.filterTo(LinkedHashSet()) { it in options.sources },
+        manualOnly = manualOnly && RowSource.MANUAL in options.sources,
+    )
+
     /** What the sheets offer: only values that occur in [rows], in first-seen order. */
     data class Options(val assets: List<String>, val kinds: List<Int>, val sources: List<RowSource>)
 
