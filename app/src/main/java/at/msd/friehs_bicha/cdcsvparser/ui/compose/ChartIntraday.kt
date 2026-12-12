@@ -47,6 +47,23 @@ fun parseSubDailySpent(rows: List<String>): List<ChartPoint> {
     return out
 }
 
+/**
+ * [rows] (the core's sub-daily spent rows) with the uncosted transfer legs
+ * ([flows], EUR per day) added at their day's first slot: the core's flow
+ * holds only ledger costs, the daily frames add the same legs, so the
+ * intraday P/L ends where the daily one and the P/L card do.
+ */
+fun withTransferFlow(rows: List<String>, flows: List<DailyPoint>): List<String> {
+    if (flows.isEmpty()) return rows
+    val sums = sortedMapOf<Long, Double>()
+    for (p in parseSubDailySpent(rows)) sums.merge(toEpochSecond(p.key), p.value, Double::plus)
+    for (f in flows) {
+        if (f.value == 0.0 || !f.value.isFinite()) continue
+        sums.merge(f.date.toEpochDay() * 86_400L, f.value, Double::plus)
+    }
+    return sums.map { (ts, v) -> windowKeyOf(ts) + ";" + v }
+}
+
 /** The UTC epoch second of a sub-daily window start key ("YYYY-MM-DD
  *  HH:MM"), or -1 when malformed. */
 fun toEpochSecond(key: String): Long {

@@ -265,16 +265,19 @@ internal fun ChartPanel(
         }
         subDaily = spent to core.subDailyWalletSeries(frame.windowSeconds, cut)
     }
+    // The ledger's sub-daily cost plus the uncosted transfer legs, as on the daily frames.
+    val subSpent = remember(subDaily, transferFlow) { subDaily?.first?.let { withTransferFlow(it, transferFlow) } }
     // The STOCK series of an intraday frame, computed for ALL
     // series at once (independent of the single-series selection).
     val intradayStock: HistoricalSeries? = remember(
-        subDaily, timeFrame, history, intraday, currentPrices, nowTsSec, aggregateWallets,
+        subDaily, subSpent, timeFrame, history, intraday, currentPrices, nowTsSec, aggregateWallets,
     ) {
         val frame = timeFrame.intradayFrame ?: return@remember null
         val sub = subDaily ?: return@remember null
+        val spentRows = subSpent ?: return@remember null
         val win = window ?: return@remember null // narrowed window empty
         intradaySeries(
-            subSpentRows = sub.first,
+            subSpentRows = spentRows,
             // The daily twin's wallets: the chosen part, never the EUR
             // buffer line.
             subWalletRows = sub.second.filter { it.substringBefore(';') in aggregateWallets },
@@ -289,7 +292,7 @@ internal fun ChartPanel(
     }
     // ALL FOUR series of the current frame (see [aggregateFrameSeries]).
     val frameSeriesEur: Map<ChartSeries, Pair<List<ChartPoint>, Int>> = remember(
-        aggregateSpent, historical, intradayStock, subDaily, timeFrame, rangeStart, rangeEnd,
+        aggregateSpent, historical, intradayStock, subSpent, timeFrame, rangeStart, rangeEnd,
         spentCumulative, spentKnown,
     ) {
         aggregateFrameSeries(
@@ -297,7 +300,7 @@ internal fun ChartPanel(
             aggregateSpent = aggregateSpent,
             historical = historical,
             intradayStock = intradayStock,
-            subSpentRows = subDaily?.first,
+            subSpentRows = subSpent,
             window = window,
             nowTsSec = nowTsSec,
             rangeStart = rangeStart,
