@@ -39,6 +39,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.FireScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.NetWorthScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.benchmarkPrices
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.walletCosts
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.cashOnExchange
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
@@ -246,6 +247,7 @@ suspend fun buildReturns(
             // The same source the core's price push uses, so the last V equals the tracked-assets figure.
             livePrices = HeldPrices.fromCache(currencies),
             today = LocalDate.now(),
+            costEur = walletCosts(Core.walletsFeed.value.orEmpty()),
         )
     } ?: return ReturnsBuild(null, emptyList())
     // The metric starts where the prices back the value; FIRE keeps the

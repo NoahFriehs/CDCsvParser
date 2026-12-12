@@ -4,6 +4,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.PriceSeries
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
 import java.time.LocalDate
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.max
 
 /**
@@ -42,7 +43,8 @@ object ReturnSeriesBuilder {
     /** The built series: the core-ready lines + the window's first day
      * (the display's "since" label). [backedFrom] is the first day the
      * prices back: from it on, holdings valued with a back-filled
-     * (estimated) price stay below [ESTIMATED_SHARE] of the value; null
+     * (estimated) price stay below [ESTIMATED_SHARE] of the value and no
+     * held currency without any price carries that share of the cost; null
      * when no day is backed. A return metric starts there - the earlier
      * days ride flat estimates against exact fiat legs. */
     data class PricedSeries(
@@ -70,12 +72,17 @@ object ReturnSeriesBuilder {
      * @param livePrices the pass's prices for the last day (card parity
      *        pin; EUR is valued at face regardless)
      * @param today the device's current day (pins the last line)
+     * @param costEur each currency's money spent (EUR): a held currency
+     *        with no price at all is invisible in the value, so a day
+     *        holding one that carries over [ESTIMATED_SHARE] of the cost
+     *        is not backed either; priceless dust never blocks the window
      */
     fun build(
         walletSeries: List<String>,
         history: Map<String, List<Pair<Long, Double>>>,
         livePrices: Map<String, Double>,
         today: LocalDate,
+        costEur: Map<String, Double> = emptyMap(),
     ): PricedSeries {
         val walletDays = parseWalletSeries(walletSeries)
         val dates = walletDays.values.flatten().map { it.date }
@@ -103,6 +110,12 @@ object ReturnSeriesBuilder {
             val first = priceSeries[cur]?.points?.firstOrNull()?.first ?: return false
             return day.toEpochDay() < first
         }
+
+        val totalCost = costEur.values.sumOf { max(0.0, it) }
+        val materialUnpriced = walletDays.keys.filter { cur ->
+            cur != "EUR" && priceSeries[cur] == null && livePrices[cur] == null &&
+                totalCost > 0.0 && max(0.0, costEur[cur] ?: 0.0) >= totalCost * ESTIMATED_SHARE
+        }.toSet()
 
         val capacity = (pinDay.toEpochDay() - firstDate.toEpochDay() + 1).toInt()
         val lines = ArrayList<String>(capacity)
@@ -145,9 +158,10 @@ object ReturnSeriesBuilder {
             for ((cur, balance) in lastBalance) {
                 val p = priceAt(cur, day) ?: continue
                 value += balance * p
-                if (estimated(cur, day)) estimatedValue += kotlin.math.abs(balance * p)
+                if (estimated(cur, day)) estimatedValue += abs(balance * p)
             }
-            if (estimatedValue > 0.0 && (value <= 0.0 || estimatedValue >= value * ESTIMATED_SHARE)) {
+            val unpricedHeld = materialUnpriced.any { abs(lastBalance[it] ?: 0.0) > 1e-9 }
+            if (unpricedHeld || estimatedValue > 0.0 && (value <= 0.0 || estimatedValue >= value * ESTIMATED_SHARE)) {
                 lastEstimatedDay = day
             }
             lines.add("R;" + day + ";" + format(value) + ";" + format(cf))

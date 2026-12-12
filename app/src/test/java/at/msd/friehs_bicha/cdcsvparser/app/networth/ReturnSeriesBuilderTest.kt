@@ -298,4 +298,45 @@ class ReturnSeriesBuilderTest {
             priced.lines,
         )
     }
+
+    @Test
+    fun materialUnpricedHoldingLeavesTheWindowUnbacked() {
+        // BTC has no price at all and 50 % of the cost: the value is
+        // fiat-only while it is held, so no day is backed until it is gone.
+        val history = mapOf("ETH" to listOf(d0.toEpochDay() to 20.0))
+        val series = listOf(
+            "ETH;$d0;5.0;0.0",
+            "BTC;$d0;1.0;0.0",
+            "BTC;$d1;0.0;0.0",
+        )
+        val sold = ReturnSeriesBuilder.build(
+            walletSeries = series,
+            history = history,
+            livePrices = emptyMap(),
+            today = d2,
+            costEur = mapOf("ETH" to 100.0, "BTC" to 100.0),
+        )
+        assertEquals(d1, sold.backedFrom)
+        val held = ReturnSeriesBuilder.build(
+            walletSeries = series.dropLast(1),
+            history = history,
+            livePrices = emptyMap(),
+            today = d2,
+            costEur = mapOf("ETH" to 100.0, "BTC" to 100.0),
+        )
+        assertNull(held.backedFrom)
+    }
+
+    @Test
+    fun unpricedDustDoesNotBlockTheWindow() {
+        val history = mapOf("ETH" to listOf(d0.toEpochDay() to 20.0))
+        val priced = ReturnSeriesBuilder.build(
+            walletSeries = listOf("ETH;$d0;5.0;0.0", "DUST;$d0;1000.0;0.0"),
+            history = history,
+            livePrices = emptyMap(),
+            today = d2,
+            costEur = mapOf("ETH" to 1000.0, "DUST" to 0.5),
+        )
+        assertEquals(d0, priced.backedFrom)
+    }
 }

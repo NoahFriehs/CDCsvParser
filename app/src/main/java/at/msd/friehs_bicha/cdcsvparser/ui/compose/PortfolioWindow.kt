@@ -7,6 +7,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
+import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import java.time.LocalDate
 
 /**
@@ -31,6 +32,7 @@ internal suspend fun portfolioWindowMetrics(
         history = history.mapValues { it.value.points },
         livePrices = HeldPrices.fromCache(currencies),
         today = LocalDate.now(),
+        costEur = walletCosts(Core.walletsFeed.value.orEmpty()),
     )
     // Never before the backed window: earlier days ride estimated prices.
     val backed = priced.backedFrom ?: return null
@@ -68,3 +70,7 @@ internal fun joinPassFrom(from: LocalDate, history: Map<String, PriceHistoryProv
         if (first == null || first > oldest) PriceHistoryPass.ensureAlso(currency, (today - oldest + 1).toInt())
     }
 }
+
+/** Money spent per currency (EUR), summed over its wallets: the cost share of an unpriced holding. */
+internal fun walletCosts(wallets: List<Wallet>): Map<String, Double> =
+    wallets.groupBy { it.currencyType }.mapValues { (_, ws) -> ws.sumOf { it.moneySpent.toDouble() } }
