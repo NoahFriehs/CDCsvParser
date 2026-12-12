@@ -256,9 +256,12 @@ jobs:
           # "|| ( … )" continuation, and sh died on the dangling operator.
           # The trailing `exit 1` keeps a red lane red: without it the
           # subshell's status (the logcat dump's) became the step's.
-          # Without a device profile the AVD boots a 320x640 skin, where the
-          # tests' targets sit below the fold; the wm overrides give it the
-          # local Medium_Phone geometry (1080x2400 @ 420 dpi).
+          # The wm overrides request the local Medium_Phone geometry
+          # (1080x2400 @ 420 dpi), but the tests still see a 1080x1920
+          # screen with 3-button navigation: every assertion must pass at
+          # that height (below-the-fold targets are reached by scrolling).
+          # The overrides are best-effort - their failure must not skip the
+          # lane.
           script: adb -s emulator-5554 shell wm size 1080x2400; adb -s emulator-5554 shell wm density 420; bash scripts/ui-lane.sh || (adb -s emulator-5554 logcat -d -v time -t 4000 > adb_logcat_tail.txt; exit 1)
 
       # The step log above carries only the lane's leg summaries - on a
