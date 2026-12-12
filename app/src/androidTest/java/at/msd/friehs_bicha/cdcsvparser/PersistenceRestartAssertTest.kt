@@ -42,7 +42,7 @@ internal class PersistenceRestartAssertTest : PersistenceRestartSupport(wipesAtS
             "rehydrated overview not posted after restart",
             180_000,
         )
-        waitText(str(R.string.invested_label), 180_000)
+        waitForScrolling(By.text(str(R.string.invested_label)), "invested card not posted after restart", 180_000)
         // Settle the two-post sequence: counting structure from a
         // mid-recomposition snapshot is a race.
         sleep(5_000)
@@ -72,7 +72,8 @@ internal class PersistenceRestartAssertTest : PersistenceRestartSupport(wipesAtS
 
         // The restored rows: exactly the two fixture rows, by text
         // (wallet name = CSV content, never a price value).
-        waitFor(By.desc(str(R.string.chart_options)), "chart panel not posted", 180_000)
+        // The invested wait may have scrolled the chart panel off the top.
+        waitForScrolling(By.desc(str(R.string.chart_options)), "chart panel not posted", 180_000)
         tap(waitText(str(R.string.tab_activity)))
         waitFor(By.textStartsWith(WALLET_NAME), "no restored '$WALLET_NAME' row")
         // The second row can reach the accessibility tree a moment after

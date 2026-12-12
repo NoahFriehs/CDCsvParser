@@ -337,6 +337,32 @@ internal abstract class PersistenceRestartSupport(private val wipesAtStart: Bool
     protected fun waitText(text: String, timeout: Long = TIMEOUT_MS): UiObject2 =
         waitFor(By.text(text), "expected text '$text'", timeout)
 
+    /**
+     * Waits for [by], scrolling in between polls: the overview is a
+     * scrollable column whose metric cards sit under the chart panel,
+     * below the fold on a short screen. Scrolls toward the end first and
+     * turns around when a swipe moves nothing.
+     */
+    protected fun waitForScrolling(by: BySelector, message: String, timeout: Long = 60_000): UiObject2 {
+        val deadline = System.currentTimeMillis() + timeout
+        var towardEnd = true
+        var before = visibleTexts(max = 200)
+        while (System.currentTimeMillis() < deadline) {
+            val obj = device.findObject(by)
+            if (obj != null) return obj
+            val w = device.getDisplayWidth()
+            val h = device.getDisplayHeight()
+            // Swipes in the card/chip area, well above the chart.
+            val (fromY, toY) = if (towardEnd) 0.55 to 0.22 else 0.22 to 0.55
+            device.swipe(w / 2, (h * fromY).toInt(), w / 2, (h * toY).toInt(), 12)
+            sleep(400)
+            val after = visibleTexts(max = 200)
+            if (after == before) towardEnd = !towardEnd
+            before = after
+        }
+        throw AssertionError("$message - screen had: ${visibleTexts()}")
+    }
+
     /** Waits until any expected screen text is visible (splash/login in between). */
     protected fun waitAny(vararg texts: String) {
         val deadline = System.currentTimeMillis() + 60_000

@@ -374,8 +374,10 @@ class ComposeUiTest {
     fun historySelectionCompletesParseAndPostsOverview() {
         ensureOnOverview()
         parseTestUpload()
-        // Posted overview structure (independent of live prices):
-        waitText(str(R.string.invested_label))
+        // Posted overview structure (independent of live prices). The
+        // metric cards sit under the chart panel - below the fold on a
+        // short screen (the CI AVD), so scroll for them.
+        waitForScrolling(By.text(str(R.string.invested_label)), "invested card not posted")
         // Crypto was detected in the file -> the provider attribution
         // shows — at the very bottom of the column, so scroll for it.
         waitForScrolling(
