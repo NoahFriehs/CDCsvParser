@@ -71,6 +71,9 @@ import kotlinx.coroutines.launch
 /** A one-shot UI note of the overview. */
 class OverviewNote(@StringRes val text: Int, val arg: Any? = null, val long: Boolean = false)
 
+/** How long a model post must stand before the card-spending glance queries the core. */
+private const val GLANCE_SETTLE_MS = 250L
+
 /**
  * Overview state: the typed cards, the chart rows, the scope selections
  * and the one-shot notes. The overview is the Overview tab's root and
@@ -382,6 +385,9 @@ fun OverviewDestination(
     // Card spending at a glance: the newest month with card payments vs the one before.
     var spendingGlance by remember { mutableStateOf<SpendingLines.MonthGlance?>(null) }
     LaunchedEffect(viewModel.data) {
+        // Posts come in bursts (a fast start posts twice within ms): the
+        // next post cancels this one before it spends three core queries.
+        delay(GLANCE_SETTLE_MS)
         spendingGlance = coreOrBusy {
             val withData = CoreService.query("MONTHS").mapNotNull { runCatching { YearMonth.parse(it) }.getOrNull() }
             val month = withData.maxOrNull() ?: return@coreOrBusy null

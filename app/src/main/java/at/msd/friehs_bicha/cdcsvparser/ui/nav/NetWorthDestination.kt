@@ -263,8 +263,9 @@ suspend fun buildReturns(
     val backed = priced.backedLines
     val lines = benchmarkDaily?.let { ReturnSeriesBuilder.withBenchmark(backed, it) } ?: backed
     // The exact lines sent to the core metric (host re-verification); DEBUG so it never floods the log.
+    // Joined off the main thread: this runs per price publish.
     if (lines.isNotEmpty()) {
-        FileLog.d("NetWorthReturns", "Returns series ${lines.size} lines:\n" + lines.joinToString("\n"))
+        withContext(io) { FileLog.d("NetWorthReturns", "Returns series ${lines.size} lines:\n" + lines.joinToString("\n")) }
     }
     val metricLines = if (firstDay == null || lines.isEmpty()) {
         null

@@ -76,6 +76,8 @@ object PriceHistoryPass {
     private const val PUBLISH_INTERVAL_MS = 400L
     private val pendingHistory = HashMap<String, DailyPrices>()
     private val pendingIntraday = HashMap<String, IntradayHistory.IntradayData>()
+    /** The provider reports progress per symbol: it rides the same batches. */
+    private var pendingProgress: Pair<Int, Int>? = null
     private var flushScheduled = false
 
     /**
@@ -186,7 +188,7 @@ object PriceHistoryPass {
             // A fiat-only request never touches the chain.
             passCompletedDay = PriceHistoryProvider.todayUtcDay()
             passCompletedAtMs = System.currentTimeMillis()
-            progress.value = symbols.size to symbols.size
+            setProgressNow(symbols.size to symbols.size)
             return
         }
         val prices = AssetValue.getInstance().priceProvider as? CryptoPricesCryptoCompare
@@ -195,7 +197,7 @@ object PriceHistoryPass {
             FileLog.w(TAG, "Live price provider is not CryptoPricesCryptoCompare; no history pass.")
             return
         }
-        progress.value = 0 to symbols.size
+        setProgressNow(0 to symbols.size)
         running.value = true
         job = scope.launch {
             try {
@@ -205,7 +207,7 @@ object PriceHistoryPass {
                     anchorDay = anchorDay,
                     intradaySymbols = (intradaySymbols ?: fetchSymbols)
                         .filterNot(FiatCash::isFiat),
-                    onProgress = { done, total -> progress.value = done to total },
+                    onProgress = { done, total -> addProgress(done to total) },
                     onSymbol = { symbol, entry -> addSymbol(symbol, entry) },
                     onIntraday = { symbol, entry -> addIntraday(symbol, entry) },
                 )
@@ -223,9 +225,9 @@ object PriceHistoryPass {
             }
             passCompletedDay = PriceHistoryProvider.todayUtcDay()
             passCompletedAtMs = System.currentTimeMillis()
-            progress.value = symbols.size to symbols.size
             // The settled state must hold every symbol when running drops.
             flush()
+            setProgressNow(symbols.size to symbols.size)
             running.value = false
             FileLog.i(
                 TAG,
@@ -313,6 +315,19 @@ object PriceHistoryPass {
     }
 
     @Synchronized
+    private fun addProgress(value: Pair<Int, Int>) {
+        pendingProgress = value
+        scheduleFlush()
+    }
+
+    /** A pass start / end: written at once, and no older batched count may follow it. */
+    @Synchronized
+    private fun setProgressNow(value: Pair<Int, Int>) {
+        pendingProgress = null
+        progress.value = value
+    }
+
+    @Synchronized
     private fun addIntraday(symbol: String, entry: IntradayHistory.IntradayData) {
         pendingIntraday[symbol] = entry
         scheduleFlush()
@@ -340,6 +355,8 @@ object PriceHistoryPass {
             intraday.value = intraday.value + pendingIntraday
             pendingIntraday.clear()
         }
+        pendingProgress?.let { progress.value = it }
+        pendingProgress = null
     }
 
     /** A different export: neither the published nor the batched maps describe it. */
