@@ -637,7 +637,7 @@
     <string name="tax_deemed_covered_value">Vom Broker einbehalten</string>
     <string name="tax_deemed_covered">Der Broker hat die ausschüttungsgleichen Erträge dieses Jahres gebucht - Ihr Eintrag wird nicht gezählt.</string>
     <string name="tax_deemed_estimate_share">Schätzung: %1$s je Anteil, aus der Broker-Buchung vom %2$s</string>
-    <string name="tax_deemed_estimate_flat">Obergrenze: Pauschalregel für Fonds ohne Meldung (90 %% des Kursgewinns im Jahr, mindestens 10 %% des Kurses zum Jahresende)</string>
+    <string name="tax_deemed_estimate_flat" formatted="false">Obergrenze: Pauschalregel für Fonds ohne Meldung (90 % des Kursgewinns im Jahr, mindestens 10 % des Kurses zum Jahresende)</string>
     <string name="tax_deemed_estimate_none">Keine Schätzung: kein Kurs zu den Jahresenden - tragen Sie den Betrag laut OeKB-Meldung ein.</string>
     <string name="tax_price_missing_entry">%1$s am %2$s: kein Preis - tippen zum Eintragen</string>
     <string name="tax_price_entered">%1$s am %2$s: %3$s je Einheit (eingetragen)</string>

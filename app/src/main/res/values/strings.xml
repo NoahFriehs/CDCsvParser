@@ -644,7 +644,7 @@
     <string name="tax_deemed_covered_value">Withheld by the broker</string>
     <string name="tax_deemed_covered">The broker booked this year\'s deemed distributions - your entry is not counted.</string>
     <string name="tax_deemed_estimate_share">Estimate: %1$s per share, from the broker row of %2$s</string>
-    <string name="tax_deemed_estimate_flat">Upper bound: the flat rule for funds without reports (90 %% of the year\'s price gain, at least 10 %% of the year-end price)</string>
+    <string name="tax_deemed_estimate_flat" formatted="false">Upper bound: the flat rule for funds without reports (90 % of the year\'s price gain, at least 10 % of the year-end price)</string>
     <string name="tax_deemed_estimate_none">No estimate: no price at the year\'s ends - enter the amount from the OeKB report.</string>
     <string name="tax_price_missing_entry">%1$s on %2$s: no price - tap to enter it</string>
     <string name="tax_price_entered">%1$s on %2$s: %3$s per unit (entered)</string>
