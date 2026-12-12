@@ -57,8 +57,14 @@ object AssetLogos {
 
     private fun fileOf(context: Context, symbol: String) = File(dir(context), "$symbol.png")
 
-    /** The cached logo of [symbol]; null = none (the monogram). Reads the disk: call off the main thread. */
+    /**
+     * The cached logo of [symbol]; null = none (the monogram). A symbol with
+     * no live price by design is a namesake: a logo cached before it was
+     * judged one shows another coin's brand. Reads the disk: call off the
+     * main thread.
+     */
     fun cached(context: Context, symbol: String): ImageBitmap? {
+        if (CryptoPricesCryptoCompare.noLivePrice(symbol)) return null
         memory.get(symbol)?.let { return it }
         synchronized(misses) { if (symbol in misses) return null }
         val file = fileOf(context, symbol)
@@ -74,7 +80,19 @@ object AssetLogos {
     suspend fun refresh(context: Context, symbols: Collection<String>) = withContext(Dispatchers.IO) {
         lock.withLock {
             val index = readIndex(context)
-            val wanted = due(symbols, index, System.currentTimeMillis())
+            val (namesakes, coins) = symbols.partition { CryptoPricesCryptoCompare.noLivePrice(it) }
+            // Drop a namesake's stale file; it is fetched again if the ruling expires.
+            val purged = namesakes.filter { it in index || fileOf(context, it).isFile }
+            purged.forEach {
+                index.remove(it)
+                fileOf(context, it).delete()
+                memory.remove(it)
+            }
+            if (purged.isNotEmpty()) {
+                writeIndex(context, index)
+                FileLog.d(TAG, "${purged.size} namesake logo(s) dropped")
+            }
+            val wanted = due(coins, index, System.currentTimeMillis())
             if (wanted.isEmpty()) return@withLock
             val provider = AssetValue.getInstance().priceProvider as? CryptoPricesCryptoCompare ?: return@withLock
             val urls = provider.fetchLogoUrls(wanted) ?: return@withLock
