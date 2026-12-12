@@ -189,6 +189,7 @@
     <string name="source_trade_republic">Trade Republic</string>
     <string name="source_flatex">flatex</string>
     <string name="source_mapped">Zugeordnete Datei</string>
+    <string name="source_other">Andere Quelle</string>
     <string name="allocation_title">Portfolio-Allokation</string>
     <string name="no_allocation_data">Noch keine Werte zum Darstellen</string>
     <string name="log_section">Protokoll</string>

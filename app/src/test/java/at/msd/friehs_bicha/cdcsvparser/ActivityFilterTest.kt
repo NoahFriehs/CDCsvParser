@@ -3,9 +3,11 @@ package at.msd.friehs_bicha.cdcsvparser
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ActivityFilter
 import at.msd.friehs_bicha.cdcsvparser.ui.display.OTHER_KIND
 import at.msd.friehs_bicha.cdcsvparser.ui.display.RowSource
+import at.msd.friehs_bicha.cdcsvparser.ui.display.SOURCE_TAGS
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionIcon
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.rowSourceOf
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -100,5 +102,15 @@ class ActivityFilterTest {
         // Values that still occur stay as chosen.
         val fine = ActivityFilter(query = "x", kinds = setOf(OTHER_KIND), manualOnly = true)
         assertEquals(fine, fine.within(ActivityFilter.options(rows)))
+    }
+
+    @Test
+    fun everyCoreSourceTagHasItsSource() {
+        val header = File("src/main/cpp/RowSource.h").readText()
+        val tags = Regex("""inline const char \*const k\w+ = "(\w+)";""").findAll(header).map { it.groupValues[1] }.toSet()
+        assertTrue("no tags read from RowSource.h", tags.size >= 9)
+        assertEquals(tags, SOURCE_TAGS.keys)
+        // A tag the app does not know shows as its own source, not as an exchange row.
+        assertEquals(RowSource.OTHER, rowSourceOf("", false, "newbroker"))
     }
 }

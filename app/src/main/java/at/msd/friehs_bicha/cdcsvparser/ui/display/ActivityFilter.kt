@@ -3,9 +3,23 @@ package at.msd.friehs_bicha.cdcsvparser.ui.display
 /**
  * Where a row came from, read off its hash prefix (the core tags every
  * non-exchange source); card rows are their own source. CDC and BlockPit
- * exports carry no tag, so they share [EXCHANGE].
+ * exports carry no tag, so they share [EXCHANGE]. [OTHER] = a core source
+ * tag this app does not know: shown as such, never folded into another.
  */
-enum class RowSource { CDC, BLOCKPIT, EXCHANGE, CARD, KRAKEN, TRADE_REPUBLIC, FLATEX, MAPPED, MANUAL }
+enum class RowSource { CDC, BLOCKPIT, EXCHANGE, CARD, KRAKEN, TRADE_REPUBLIC, FLATEX, MAPPED, MANUAL, OTHER }
+
+/** The core's source tags (`RowSource.h`, `RowSourceTag`); a test keeps the two in step. */
+internal val SOURCE_TAGS: Map<String, RowSource> = mapOf(
+    "cdc" to RowSource.CDC,
+    "blockpit" to RowSource.BLOCKPIT,
+    "kraken" to RowSource.KRAKEN,
+    "card" to RowSource.CARD,
+    "curve" to RowSource.CARD,
+    "tr" to RowSource.TRADE_REPUBLIC,
+    "flatex" to RowSource.FLATEX,
+    "mapped" to RowSource.MAPPED,
+    "manual" to RowSource.MANUAL,
+)
 
 /**
  * A row's source: the core's tag ([source], set by its parser) when there is
@@ -13,13 +27,7 @@ enum class RowSource { CDC, BLOCKPIT, EXCHANGE, CARD, KRAKEN, TRADE_REPUBLIC, FL
  */
 fun rowSourceOf(hash: String?, isCard: Boolean, source: String = ""): RowSource = when {
     isCard -> RowSource.CARD
-    source == "cdc" -> RowSource.CDC
-    source == "blockpit" -> RowSource.BLOCKPIT
-    source == "kraken" -> RowSource.KRAKEN
-    source == "tr" -> RowSource.TRADE_REPUBLIC
-    source == "flatex" -> RowSource.FLATEX
-    source == "mapped" -> RowSource.MAPPED
-    source == "manual" -> RowSource.MANUAL
+    source.isNotEmpty() -> SOURCE_TAGS[source] ?: RowSource.OTHER
     hash == null -> RowSource.EXCHANGE
     hash.startsWith("manual:") -> RowSource.MANUAL
     hash.startsWith("mp:") || hash.startsWith("mpd:") -> RowSource.MAPPED

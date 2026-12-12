@@ -482,6 +482,7 @@ private val RowSource.labelRes: Int
         RowSource.FLATEX -> R.string.source_flatex
         RowSource.MAPPED -> R.string.source_mapped
         RowSource.MANUAL -> R.string.filter_manual
+        RowSource.OTHER -> R.string.source_other
     }
 
 // endregion

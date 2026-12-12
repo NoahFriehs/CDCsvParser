@@ -195,6 +195,7 @@
     <string name="source_trade_republic">Trade Republic</string>
     <string name="source_flatex">flatex</string>
     <string name="source_mapped">Mapped file</string>
+    <string name="source_other">Other source</string>
     <string name="allocation_title">Portfolio allocation</string>
     <string name="no_allocation_data">No values to chart yet</string>
     <string name="log_section">Log</string>
