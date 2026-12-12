@@ -106,7 +106,7 @@ data class SummaryDelta(
             val walletDays = parseWalletSeries(walletSeries)
             val series = history.mapValues { PriceSeries(it.value) }
             val dates = walletDays.values.flatten().map { it.date }
-            val firstDate = dates.minOrNull() ?: return base(snap, basis, null, null)
+            val firstDate = dates.minOrNull() ?: return base(snap, basis, null, null, null)
 
             // The domain always spans first activity .. today (the last
             // day pins the live prices, card parity - the chart's rule);
@@ -142,7 +142,7 @@ data class SummaryDelta(
                     }
                 }
             }
-            return base(snap, basis, deltaEur, deltaPercent)
+            return base(snap, basis, deltaEur, deltaPercent, NetWorthSnapshot.sheetValueAt(sheetLines, prevDay))
         }
 
         /**
@@ -185,34 +185,40 @@ data class SummaryDelta(
          * non-financial assets) cannot claim a net worth - it degrades to
          * the tracked-assets figure (the hint row is the caller's);
          * otherwise the core's net stands as the headline.
+         * [sheetAtBasis] = the sheet's recorded value on the basis day.
          */
         private fun base(
             snap: NetWorthSnapshot,
             basis: DeltaBasis,
             deltaEur: Double?,
             deltaPercent: Double?,
+            sheetAtBasis: Double?,
         ): SummaryDelta {
             val sheetEmpty = snap.nonFinancialEur == 0.0 && snap.liabilitiesEur == 0.0
             val headline = if (sheetEmpty) snap.trackedAssetsEur else snap.netWorthEur
+            val sheetChange = sheetAtBasis?.let { snap.nonFinancialEur - snap.liabilitiesEur - it } ?: 0.0
             return SummaryDelta(
                 headlineEur = headline,
                 isNetWorth = !sheetEmpty,
                 deltaEur = deltaEur,
-                deltaPercent = if (sheetEmpty) deltaPercent else netWorthPercent(headline, deltaEur),
+                deltaPercent = if (sheetEmpty) deltaPercent else netWorthPercent(headline, deltaEur, sheetChange),
                 basis = basis,
             )
         }
 
         /**
-         * The chip percent under a net-worth headline: the change over the
-         * previous NET WORTH (headline - delta; the sheet entries have no
-         * daily series, so the delta is the whole net-worth change). A
-         * percent of a zero or negative net worth reads backwards, so it is
-         * left out (null) when either side is not positive.
+         * The chip percent under a net-worth headline: the wallet change
+         * over the previous NET WORTH = headline - delta - [sheetChangeEur]
+         * (the sheet's change since the basis day, from the core's daily
+         * record; 0 without a record). A debt entered today moves the
+         * headline but not the delta, so without it the percent would
+         * divide by a "previous" that never existed. A percent of a zero or
+         * negative net worth reads backwards, so it is left out (null) when
+         * either side is not positive.
          */
-        internal fun netWorthPercent(headlineEur: Double, deltaEur: Double?): Double? {
+        internal fun netWorthPercent(headlineEur: Double, deltaEur: Double?, sheetChangeEur: Double = 0.0): Double? {
             if (deltaEur == null || headlineEur <= 0.0) return null
-            val previous = headlineEur - deltaEur
+            val previous = headlineEur - deltaEur - sheetChangeEur
             return if (previous > 0.0) deltaEur / previous * 100.0 else null
         }
 

@@ -172,6 +172,51 @@ class SummaryDeltaTest {
         assertNull(d.deltaPercent)
     }
 
+    private fun dayChip(vararg sheet: String) = SummaryDelta.deltaChipSnapshot(
+        walletSeries = wallet,
+        history = btcHistory,
+        livePrices = mapOf("BTC" to 1100.0),
+        today = today,
+        basis = DeltaBasis.DAY,
+        sheetLines = sheet.toList(),
+    )!!
+
+    @Test
+    fun houseEnteredTodayKeepsThePercentOfYesterdaysNetWorth() {
+        // Wallets 700 -> 760; a 300 k house entered today, none recorded yesterday.
+        val d = dayChip("NW;760.0;300000.0;0.0;300760.0", "SV;2026-11-21;0", "SV;2026-11-22;300000")
+        assertEquals(60.0, d.deltaEur!!, 1e-9)
+        assertEquals(60.0 / 700.0 * 100.0, d.deltaPercent!!, 1e-9)
+    }
+
+    @Test
+    fun amortizationStepCountsInThePreviousNetWorth() {
+        // Loan 1010 yesterday, 1000 today; a 2000 asset both days: previous = 700 + 990.
+        val d = dayChip("NW;760.0;2000.0;1000.0;1760.0", "SV;2026-11-21;990", "SV;2026-11-22;1000")
+        assertEquals(60.0 / 1690.0 * 100.0, d.deltaPercent!!, 1e-9)
+    }
+
+    @Test
+    fun noRecordOnTheBasisDayKeepsTheOldFormula() {
+        // Only today is recorded (the first day after the update): headline - delta.
+        val d = dayChip("NW;760.0;2000.0;1000.0;1760.0", "SV;2026-11-22;1000")
+        assertEquals(60.0 / 1700.0 * 100.0, d.deltaPercent!!, 1e-9)
+    }
+
+    @Test
+    fun basisDayUsesTheLastRecordAtOrBeforeIt() {
+        val d = SummaryDelta.deltaChipSnapshot(
+            walletSeries = listOf("EUR;2026-10-15;50.0;0.0", "BTC;2026-10-15;0.2;0.0"),
+            history = mapOf("BTC" to listOf(LocalDate.parse("2026-10-23").toEpochDay() to 500.0)),
+            livePrices = mapOf("BTC" to 1100.0),
+            today = today,
+            basis = DeltaBasis.THIRTY_DAYS,
+            sheetLines = listOf("NW;270.0;1000.0;0.0;1270.0", "GP;g1;1270;5000;0.254;-", "SV;2026-10-20;500", "SV;2026-10-25;900", "SV;bad;1"),
+        )!!
+        // Basis 10-23: the 10-20 record. previous = 150 wallets + 500 sheet.
+        assertEquals(120.0 / 650.0 * 100.0, d.deltaPercent!!, 1e-9)
+    }
+
     @Test
     fun netWorthCrossingZeroHasNoPercent() {
         // Today +30, yesterday -30: a percent of a negative base reads backwards.

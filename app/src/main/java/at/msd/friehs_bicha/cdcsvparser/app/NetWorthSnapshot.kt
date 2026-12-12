@@ -1,5 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
+import java.time.LocalDate
+
 /**
  * The net-worth snapshot, as one line of the core's contract. The single
  * source of the contract is the C++ core (the snapshot method of its
@@ -29,6 +31,30 @@ data class NetWorthSnapshot(
 ) {
     companion object {
         const val KIND = "NW"
+
+        /** The core's recorded sheet value per day, after the NW / GP lines: `SV;<YYYY-MM-DD>;<eur>`. */
+        const val SHEET_VALUE_KIND = "SV"
+
+        /**
+         * The sheet's value (non-financial assets minus liabilities) as
+         * recorded on the last day at or before [day]; null = no record
+         * that old (a fresh install, or the first days of recording).
+         */
+        fun sheetValueAt(lines: List<String>, day: LocalDate): Double? {
+            var best: LocalDate? = null
+            var value: Double? = null
+            for (line in lines) {
+                val f = LiabilityLine.splitLine(line)
+                if (f.size != 3 || f[0] != SHEET_VALUE_KIND) continue
+                val date = runCatching { LocalDate.parse(f[1]) }.getOrNull() ?: continue
+                val eur = f[2].toDoubleOrNull()?.takeIf { it.isFinite() } ?: continue
+                if (date <= day && (best == null || date > best)) {
+                    best = date
+                    value = eur
+                }
+            }
+            return value
+        }
 
         /**
          * Parses ONE snapshot line into its values. null = the line does
