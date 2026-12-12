@@ -315,8 +315,10 @@ internal fun CoreService.handleStartService() {
                         parseCombinedSelection(modelFiles, PreferenceHelper.getSelectedType(App.instance).ordinal)
                         FileLog.d(TAG, "Fast start (C++): background rebuild finished; re-posting from the C++ core.")
                     }
-                    csvFile == null ->
+                    csvFile == null -> {
                         FileLog.w(TAG, "Fast start (C++): no imported CSV to rebuild from; showing the loaded values only.")
+                        followUpNativeFx()
+                    }
                     else -> rebuildCppStateFrom(csvFile)
                 }
             } else {

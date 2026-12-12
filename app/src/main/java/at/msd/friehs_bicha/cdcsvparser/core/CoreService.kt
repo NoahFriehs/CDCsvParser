@@ -105,6 +105,7 @@ class CoreService private constructor() {
                 // process death never runs the overview's price pass): post
                 // the loaded model, or they keep their empty state.
                 provideDataToActivity()
+                resumeNativeFx()
             }
         } else {
             init(logFilePath, "")

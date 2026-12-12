@@ -27,4 +27,13 @@ class CoreFxTest {
     fun noTablesNoLines() {
         assertEquals(emptyList<String>(), CoreFx.rateLines(emptyMap()))
     }
+
+    @Test
+    fun resumeParsesAgainOnlyForACachedNeededCurrency() {
+        val usd = mapOf("USD" to mapOf(19_800L to 0.92))
+        assertEquals(true, CoreFx.reparseOnResume(mapOf("USD" to 3), usd))
+        assertEquals(false, CoreFx.reparseOnResume(mapOf("GBP" to 1), usd))
+        assertEquals(false, CoreFx.reparseOnResume(mapOf("USD" to 3), mapOf("USD" to emptyMap())))
+        assertEquals(false, CoreFx.reparseOnResume(emptyMap(), usd))
+    }
 }

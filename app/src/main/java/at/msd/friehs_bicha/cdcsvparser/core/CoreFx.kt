@@ -47,6 +47,13 @@ object CoreFx {
     internal fun publish(needs: Map<String, Int>) {
         _unconverted.value = needs
     }
+
+    /**
+     * After a load without a parse: rows saved in their currency are parsed
+     * again when a rate for one of them is cached by now.
+     */
+    fun reparseOnResume(needs: Map<String, Int>, cached: Map<String, Map<Long, Double>>): Boolean =
+        needs.keys.any { cached[it].orEmpty().isNotEmpty() }
 }
 
 /**
@@ -78,13 +85,35 @@ internal fun CoreService.followUpNativeFx() {
     }
 }
 
-/** Parses the model files again (the fast-start rebuild path), so the new rates apply. */
-private fun CoreService.reparseModelForFx() {
+/**
+ * After the saved state loaded without a parse (cpp-core thread): rows saved
+ * before their rate was cached are parsed again with the cached rates; a
+ * currency without one is fetched as after an import.
+ */
+internal fun CoreService.resumeNativeFx() {
+    val needs = CoreService.fxNeeds()
+    if (needs.isEmpty()) {
+        CoreFx.publish(needs)
+        return
+    }
+    if (CoreFx.reparseOnResume(needs, StockPriceStore.fxTables())) {
+        FileLog.i("CoreFx", "Saved rows in ${needs.keys} have cached EUR rates now; parsing the model again.")
+        if (reparseModelForFx()) return
+    }
+    followUpNativeFx()
+}
+
+/** Parses the model files again (the fast-start rebuild path), so the new rates apply; false = no file. */
+private fun CoreService.reparseModelForFx(): Boolean {
     val dir = App.instance.filesDir
     val files = PreferenceHelper.getModelFiles(App.instance).filter { File(dir, it).exists() }
     when {
         files.size >= 2 -> parseCombinedSelection(files, PreferenceHelper.getSelectedType(App.instance).ordinal)
         files.size == 1 -> rebuildCppStateFrom(File(dir, files[0]))
-        else -> FileLog.w("CoreFx", "New EUR rates, but no model file to parse again; the next import converts.")
+        else -> {
+            FileLog.w("CoreFx", "New EUR rates, but no model file to parse again; the next import converts.")
+            return false
+        }
     }
+    return true
 }
