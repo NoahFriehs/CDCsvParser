@@ -18,7 +18,18 @@ object LookThroughLines {
 
     data class Position(val isin: String, val eur: Double, val source: Source)
 
-    data class Data(val slices: List<Slice>, val positions: List<Position>, val totalEur: Double)
+    /**
+     * [scaled] = isin -> its published weights' sum (percent) when the core
+     * scaled them down to 100; [unpriced] = held currencies without a price,
+     * in no slice and not in [totalEur].
+     */
+    data class Data(
+        val slices: List<Slice>,
+        val positions: List<Position>,
+        val totalEur: Double,
+        val scaled: Map<String, Double> = emptyMap(),
+        val unpriced: List<String> = emptyList(),
+    )
 
     /** The dimensions a manual split may set (holdings come only from the issuer). */
     val SPLIT_DIMENSIONS = listOf(Dimension.COUNTRY, Dimension.REGION, Dimension.SECTOR)
@@ -30,6 +41,8 @@ object LookThroughLines {
         val slices = mutableListOf<Slice>()
         val positions = mutableListOf<Position>()
         var total = 0.0
+        val scaled = LinkedHashMap<String, Double>()
+        val unpriced = mutableListOf<String>()
         for (line in lines) {
             val f = line.split(';')
             when (f[0]) {
@@ -40,10 +53,12 @@ object LookThroughLines {
                     val source = Source.entries.firstOrNull { it.name == f[3] } ?: continue
                     positions += Position(f[1], f[2].toDoubleOrNull() ?: continue, source)
                 }
+                "LS" -> if (f.size == 3) scaled[f[1]] = f[2].toDoubleOrNull() ?: continue
+                "LU" -> if (f.size == 2 && f[1].isNotEmpty()) unpriced += f[1]
                 "LTOT" -> total = f.getOrNull(1)?.toDoubleOrNull() ?: total
             }
         }
-        return Data(slices, positions.sortedByDescending { it.eur }, total)
+        return Data(slices, positions.sortedByDescending { it.eur }, total, scaled, unpriced)
     }
 
     /** The sheet id of [isin]'s split in [dimension] (one per pair). */

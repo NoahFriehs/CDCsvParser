@@ -56,4 +56,14 @@ class LookThroughLinesTest {
         assertEquals(listOf("US" to 64.0, "JP" to 5.5), splits["LU1829220216" to Dimension.COUNTRY])
         assertEquals("US 64, JP 5.5", LookThroughLines.splitText(splits.values.first()))
     }
+
+    @Test
+    fun scaledFundsAndUnpricedWalletsAreRead() {
+        val data = LookThroughLines.parse(
+            listOf("LT;CRYPTO;300;100", "LS;IE00B4L5Y983;120", "LU;VVS", "LU;", "LS;bad", "LTOT;300"),
+        )
+        assertEquals(mapOf("IE00B4L5Y983" to 120.0), data.scaled)
+        assertEquals(listOf("VVS"), data.unpriced)
+        assertEquals(300.0, data.totalEur, 1e-9)
+    }
 }

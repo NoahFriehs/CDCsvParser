@@ -149,6 +149,13 @@ internal fun LookThroughContent(
             Text(stringResource(R.string.tax_loading), style = MaterialTheme.typography.bodyMedium)
             return@Column
         }
+        if (s.data.unpriced.isNotEmpty()) {
+            Text(
+                stringResource(R.string.lookthrough_unpriced, s.data.unpriced.joinToString(", ")),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
         if (s.data.totalEur <= 0.0) {
             SectionEmpty(stringResource(R.string.lookthrough_empty))
             return@Column
@@ -213,7 +220,10 @@ private fun FundRow(p: LookThroughLines.Position, s: LookThroughState, onEditSpl
         LookThroughLines.Source.FETCHED -> {
             val day = DateFormats.day(LocalDate.ofEpochDay(fund?.fetchedDay ?: 0))
             val from = stringResource(R.string.lookthrough_source_issuer, issuerName(fund?.issuer), day)
-            if ((fund?.failures ?: 0) > 0) from + " · " + stringResource(R.string.lookthrough_source_stale) else from
+            val stale = if ((fund?.failures ?: 0) > 0) from + " · " + stringResource(R.string.lookthrough_source_stale) else from
+            s.data.scaled[p.isin]?.let { sum ->
+                stale + " · " + stringResource(R.string.lookthrough_scaled, String.format(Locale.getDefault(), "%.1f %%", sum))
+            } ?: stale
         }
         else -> when {
             fund?.swap == true -> stringResource(R.string.lookthrough_source_swap)

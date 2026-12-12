@@ -1174,6 +1174,8 @@
     <string name="lookthrough_source_manual">deine Aufteilung</string>
     <string name="lookthrough_source_issuer">%1$s, %2$s</string>
     <string name="lookthrough_source_stale">Aktualisierung fehlgeschlagen, letzter guter Stand</string>
+    <string name="lookthrough_unpriced">Nicht enthalten (noch kein Preis): %1$s</string>
+    <string name="lookthrough_scaled">Gewichte auf 100 %% skaliert (veröffentlicht %1$s)</string>
     <string name="lookthrough_source_swap">Swap-basiert: die Liste des Anbieters ist nicht der Index - Aufteilung festlegen</string>
     <string name="lookthrough_source_broken">Anbieter nicht erreichbar - Aufteilung festlegen</string>
     <string name="lookthrough_source_none">keine veröffentlichten Bestände gefunden - Aufteilung festlegen</string>

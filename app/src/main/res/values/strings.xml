@@ -1182,6 +1182,8 @@
     <string name="lookthrough_source_manual">your split</string>
     <string name="lookthrough_source_issuer">%1$s, %2$s</string>
     <string name="lookthrough_source_stale">update failed, last good copy</string>
+    <string name="lookthrough_unpriced">Not included (no price yet): %1$s</string>
+    <string name="lookthrough_scaled">weights scaled to 100 %% (published %1$s)</string>
     <string name="lookthrough_source_swap">swap-based: the issuer\'s list is not the index - set a split</string>
     <string name="lookthrough_source_broken">issuer not reachable - set a split</string>
     <string name="lookthrough_source_none">no published holdings found - set a split</string>
