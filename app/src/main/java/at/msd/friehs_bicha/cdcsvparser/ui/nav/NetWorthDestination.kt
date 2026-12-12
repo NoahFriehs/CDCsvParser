@@ -42,6 +42,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.cashOnExchange
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import java.time.LocalDate
@@ -137,9 +138,11 @@ class NetWorthViewModel(
             val prices = HeldPrices.fromCache(held.keys.toList())
             val (securities, crypto) = held.entries.partition { Securities.isIsin(it.key) }
             fun valueOf(cur: String, ws: List<Wallet>) = (prices[cur] ?: 0.0) * ws.sumOf { it.amount.toDouble() }
+            val cash = cashOnExchange(wallets)
             SankeyInputs(
                 cryptoValues = crypto.associate { (cur, ws) -> cur to valueOf(cur, ws) },
-                cashEur = cashOnExchange(wallets).eur,
+                cashEur = cash.eur,
+                unratedCash = cash.unrated.map { (code, amount) -> StringHelper.formatAmountToString(amount, 2, code) },
                 // Securities held as wallets, by fund name.
                 stocks = securities.map { (isin, ws) ->
                     val name = Securities.nameFrom(ws.flatMap { w -> w.transactions.mapNotNull { it?.description } })

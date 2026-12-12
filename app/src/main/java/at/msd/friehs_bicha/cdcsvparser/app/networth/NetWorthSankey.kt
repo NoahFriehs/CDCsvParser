@@ -31,6 +31,8 @@ data class SankeyInputs(
     val stocks: List<Pair<String, Double>>,
     val otherAssets: List<Pair<String, Double>>,
     val liabilities: List<Pair<String, Double>>,
+    /** Foreign cash without a cached rate, formatted ("120.00 USD"): not drawn, named under the chart. */
+    val unratedCash: List<String> = emptyList(),
 )
 
 /** A node's place on the canvas (pixels). */

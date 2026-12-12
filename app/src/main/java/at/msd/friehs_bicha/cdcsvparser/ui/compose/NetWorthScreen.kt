@@ -203,6 +203,14 @@ fun NetWorthScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 NetWorthSankeyChart(model = sankey, modifier = Modifier.fillMaxWidth())
+                sankeyInputs?.unratedCash?.takeIf { it.isNotEmpty() }?.let { unrated ->
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.networth_sankey_unrated, unrated.joinToString(", ")),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             // The goals card: hidden until the user has a goal (no goals
             // = nothing to show, no empty-state noise on the headline
