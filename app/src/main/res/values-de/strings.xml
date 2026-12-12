@@ -204,6 +204,8 @@
     <string name="log_copy">Kopieren</string>
     <string name="log_copied">Protokoll in die Zwischenablage kopiert</string>
     <string name="log_clear">Leeren</string>
+    <string name="log_verbose_core">Ausführliches Kern-Log (Debug)</string>
+    <string name="log_verbose_core_help">Bis zum Neustart der App. Schreibt die Details der wiederkehrenden Zahlungen je Händler ins Kern-Log, mit Händlernamen und Beträgen.</string>
     <string name="log_cleared">Protokoll geleert</string>
     <string name="log_clear_question">Inhalte der gewählten Protokolldatei löschen?</string>
     <string name="log_empty">(keine passenden Zeilen)</string>

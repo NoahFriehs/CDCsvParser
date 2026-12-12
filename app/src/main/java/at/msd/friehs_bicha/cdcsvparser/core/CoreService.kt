@@ -384,6 +384,15 @@ class CoreService private constructor() {
         private external fun coreQuery(query: String): Array<String>?
 
         /**
+         * The core log's level for this process (2 = VERBOSE .. 6 = ERROR,
+         * the default 3); [level] null only reads it. null = no core.
+         */
+        fun coreLogLevel(level: Int? = null): Int? = onCoreThread {
+            if (!isCoreInitialized) return@onCoreThread null
+            coreQuery(if (level == null) "LOGLEVEL" else "LOGLEVEL;$level")?.firstOrNull()?.toIntOrNull()
+        }
+
+        /**
          * Hands the EUR histories of non-EUR native currencies to the core
          * ("CUR;YYYY-MM-DD;eurPerUnit", the whole table): the next CDC
          * parse books those exports in EUR. Needs no live core.

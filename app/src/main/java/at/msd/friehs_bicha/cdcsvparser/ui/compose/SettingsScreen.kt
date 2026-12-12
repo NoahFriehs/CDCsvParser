@@ -41,6 +41,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import at.msd.friehs_bicha.cdcsvparser.BuildConfig
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.setPrivacy
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
@@ -323,6 +324,7 @@ fun SettingsScreen(
                         onCopy = onCopyLog,
                         onClear = onClearLog,
                     )
+                    if (BuildConfig.DEBUG) VerboseCoreLogSwitch()
                 }
             }
         }

@@ -27,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -37,6 +38,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
+import kotlinx.coroutines.launch
 
 /**
  * The log viewer. File + severity are chosen with compact
@@ -207,6 +211,32 @@ internal fun ApiKeyField(
         }
     }
 }
+
+/**
+ * Debug builds only: the core log at VERBOSE until the app restarts. The
+ * per-merchant recurring verdicts log there - they name merchants and
+ * amounts, so a release build never offers it. The core holds the level.
+ */
+@Composable
+internal fun VerboseCoreLogSwitch() {
+    val scope = rememberCoroutineScope()
+    var level by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(Unit) { level = coreOrBusy { CoreService.coreLogLevel() } }
+    SwitchRow(
+        label = stringResource(R.string.log_verbose_core),
+        supporting = stringResource(R.string.log_verbose_core_help),
+        checked = level == LOG_LEVEL_VERBOSE,
+        enabled = level != null,
+        onCheckedChange = { on ->
+            scope.launch {
+                level = coreOrBusy { CoreService.coreLogLevel(if (on) LOG_LEVEL_VERBOSE else LOG_LEVEL_DEBUG) } ?: level
+            }
+        },
+    )
+}
+
+private const val LOG_LEVEL_VERBOSE = 2
+private const val LOG_LEVEL_DEBUG = 3
 
 @Composable
 internal fun SwitchRow(

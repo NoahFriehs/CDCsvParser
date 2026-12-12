@@ -210,6 +210,8 @@
     <string name="log_copy">Copy</string>
     <string name="log_copied">Log copied to clipboard</string>
     <string name="log_clear">Clear</string>
+    <string name="log_verbose_core">Verbose core log (debug)</string>
+    <string name="log_verbose_core_help">Until the app restarts. Adds the per-merchant recurring details to the core log, with merchant names and amounts.</string>
     <string name="log_cleared">Log cleared</string>
     <string name="log_clear_question">Delete the contents of the selected log file?</string>
     <string name="log_empty">(no matching lines)</string>
