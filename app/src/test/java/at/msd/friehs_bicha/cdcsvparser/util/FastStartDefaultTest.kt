@@ -1,6 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.util
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -26,5 +28,16 @@ class FastStartDefaultTest {
         assertFalse(PreferenceHelper.dataLocalDefault(stored = null, fastStart = false))
         assertFalse(PreferenceHelper.dataLocalDefault(stored = false, fastStart = true))
         assertTrue(PreferenceHelper.dataLocalDefault(stored = true, fastStart = false))
+    }
+
+    @Test
+    fun theFreshDefaultIsPinnedWhenTheFirstStartEnds() {
+        // A fresh install without a choice: ending the first start keeps it on.
+        assertEquals(true, PreferenceHelper.fastStartToPin(stored = null, before = null, after = false))
+        assertEquals(true, PreferenceHelper.fastStartToPin(stored = null, before = true, after = false))
+        // A stored choice, or no flip, stores nothing.
+        assertNull(PreferenceHelper.fastStartToPin(stored = false, before = true, after = false))
+        assertNull(PreferenceHelper.fastStartToPin(stored = null, before = false, after = false))
+        assertNull(PreferenceHelper.fastStartToPin(stored = null, before = null, after = true))
     }
 }

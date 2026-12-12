@@ -15,6 +15,7 @@
         <exclude domain="file" path="logos/" />
         <exclude domain="file" path="sync_secret.bin" />
         <exclude domain="file" path="app_secrets.bin" />
+        <exclude domain="file" path="app_secrets.bin.tmp" />
         <exclude domain="file" path="sync_state.json" />
     </cloud-backup>
     <device-transfer>
@@ -24,6 +25,7 @@
         <exclude domain="file" path="logos/" />
         <exclude domain="file" path="sync_secret.bin" />
         <exclude domain="file" path="app_secrets.bin" />
+        <exclude domain="file" path="app_secrets.bin.tmp" />
         <exclude domain="file" path="sync_state.json" />
     </device-transfer>
 </data-extraction-rules>

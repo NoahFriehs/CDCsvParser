@@ -8,6 +8,7 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.IOException
 import java.security.KeyStore
 import java.security.SecureRandom
 import javax.crypto.KeyGenerator
@@ -36,7 +37,14 @@ object SecretStore {
         val secrets = load().toMutableMap()
         if (value.isEmpty()) secrets.remove(key) else secrets[key] = value
         try {
-            file().writeBytes(CoreCipher.encrypt(deviceKey(), Json.encodeToString(serializer, secrets).toByteArray()))
+            // Temp file + rename: a kill mid-write leaves the old file, not a truncated one.
+            val target = file()
+            val temp = File(target.parentFile, target.name + ".tmp")
+            temp.writeBytes(CoreCipher.encrypt(deviceKey(), Json.encodeToString(serializer, secrets).toByteArray()))
+            if (!temp.renameTo(target)) {
+                temp.delete()
+                throw IOException("rename failed")
+            }
             cache = secrets
             true
         } catch (e: Exception) {

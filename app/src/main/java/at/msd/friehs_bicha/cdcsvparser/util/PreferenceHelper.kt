@@ -218,22 +218,16 @@ object PreferenceHelper {
 
     /**
      * returns if the fast start is enabled: the stored choice, else on for
-     * a fresh install (written at once, so it no longer depends on the
-     * first-start flag) and off for an install from before the default
-     * changed ([fastStartDefault]).
+     * a fresh install and off for an install from before the default
+     * changed ([fastStartDefault]). A read never writes: the fresh default
+     * is pinned when the first start ends ([fastStartToPin]).
      *
      * @param context the context
      * @return if the fast start is enabled
      */
     fun getFastStartEnabled(context: Context): Boolean {
         awaitLoaded()
-        val stored = cachedBoolean(FAST_START_ENABLED)
-        val enabled = fastStartDefault(stored, cachedBoolean(IS_FIRST_START))
-        if (stored == null && enabled) {
-            put(FAST_START_ENABLED, true)
-            persist(FAST_START_ENABLED, true)
-        }
-        return enabled
+        return fastStartDefault(cachedBoolean(FAST_START_ENABLED), cachedBoolean(IS_FIRST_START))
     }
 
     /**
@@ -243,6 +237,17 @@ object PreferenceHelper {
      */
     internal fun fastStartDefault(stored: Boolean?, firstStart: Boolean?): Boolean =
         stored ?: (firstStart != false)
+
+    /**
+     * The fast-start value to store when the first-start flag goes from
+     * [before] to [after]: the default that held so far, when nothing is
+     * stored and the change would flip it; null = nothing to store.
+     */
+    internal fun fastStartToPin(stored: Boolean?, before: Boolean?, after: Boolean): Boolean? {
+        if (stored != null) return null
+        val now = fastStartDefault(null, before)
+        return now.takeIf { it != fastStartDefault(null, after) }
+    }
 
     /**
      * sets the Main summary delta basis (true = 30 days ago, false = 24 hours)
@@ -444,6 +449,11 @@ object PreferenceHelper {
      */
     fun setIsFirstStart(context: Context, isFirstStart: Boolean) {
         awaitLoaded()
+        // Clearing the flag would flip an unchosen fast start's default: pin it first.
+        fastStartToPin(cachedBoolean(FAST_START_ENABLED), cachedBoolean(IS_FIRST_START), isFirstStart)?.let {
+            put(FAST_START_ENABLED, it)
+            persist(FAST_START_ENABLED, it)
+        }
         put(IS_FIRST_START, isFirstStart)
         persist(IS_FIRST_START, isFirstStart)
     }
