@@ -232,7 +232,8 @@ fun MappingDialog(
                 Segmented(
                     options = MappingTarget.entries.map { it to targetLabel(it) },
                     selected = profile.target,
-                    onSelect = { profile = profile.copy(target = it) },
+                    // A card file has no cash account: its payments would count twice.
+                    onSelect = { profile = profile.copy(target = it, bookCash = profile.bookCash && it != MappingTarget.CARD) },
                 )
 
                 Heading(R.string.mapping_section_format)
@@ -304,12 +305,14 @@ fun MappingDialog(
                     enabled = true,
                     onCheckedChange = { profile = profile.copy(domestic = it) },
                 )
-                SwitchRow(
-                    label = stringResource(R.string.mapping_book_cash),
-                    checked = profile.bookCash,
-                    enabled = true,
-                    onCheckedChange = { profile = profile.copy(bookCash = it) },
-                )
+                if (profile.target != MappingTarget.CARD) {
+                    SwitchRow(
+                        label = stringResource(R.string.mapping_book_cash),
+                        checked = profile.bookCash,
+                        enabled = true,
+                        onCheckedChange = { profile = profile.copy(bookCash = it) },
+                    )
+                }
                 TextField(
                     value = profile.currency,
                     onValueChange = { profile = profile.copy(currency = it.uppercase().take(10)) },
