@@ -28,7 +28,17 @@ object ChainSync {
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
 
-    data class Result(val added: Int, val changedFiles: List<String>, val error: String?)
+    /** [partial] = the sync stopped at a bound and may miss rows: [PARTIAL_ADDRESSES] or [PARTIAL_LISTING]. */
+    data class Result(val added: Int, val changedFiles: List<String>, val error: String?, val partial: String? = null)
+
+    /** The key's scan reached [MAX_ADDRESSES] while addresses were still in use. */
+    const val PARTIAL_ADDRESSES = "addresses"
+
+    /** An address lists more transactions than the explorer pages out. */
+    const val PARTIAL_LISTING = "listing"
+
+    /** A key's scanned addresses, the used ones, and whether the address cap cut the scan. */
+    internal data class Scan(val all: Set<String>, val used: Set<String>, val capped: Boolean = false)
 
     fun sync(source: SyncStore.Source): Result = try {
         when (source.kind) {
@@ -55,9 +65,10 @@ object ChainSync {
      * Every address of [key] up to [GAP] unused ones past the last used, per
      * chain; [used] asks the explorer for a batch. Returns (all, used).
      */
-    private fun scan(key: ChainKeys.ExtendedKey, used: (List<String>) -> Set<String>): Pair<Set<String>, Set<String>> {
+    internal fun scan(key: ChainKeys.ExtendedKey, used: (List<String>) -> Set<String>): Scan {
         val all = LinkedHashSet<String>()
         val hits = HashSet<String>()
+        var capped = false
         for (chain in 0..1) {
             val chainKey = ChainKeys.child(key, chain)
             var index = 0
@@ -70,18 +81,20 @@ object ChainSync {
                 batch.forEachIndexed { i, a -> if (a in found) lastUsed = index + i }
                 index += GAP
             }
+            if (index - lastUsed <= GAP) capped = true
         }
-        return all to hits
+        if (capped) FileLog.w(TAG, "Address scan stopped at $MAX_ADDRESSES addresses; later ones are not read")
+        return Scan(all, hits, capped)
     }
 
     // ---- Bitcoin ------------------------------------------------------------------
 
     private fun bitcoin(source: SyncStore.Source): Result {
         val key = extended(source.address, cashAddr = false)
-        val (own, used) = if (key != null) {
+        val (own, used, capped) = if (key != null) {
             scan(key) { batch -> batch.filter { (count(it) ?: 0) > 0 }.toSet() }
         } else {
-            setOf(ChainApi.btcKey(source.address)).let { it to it }
+            setOf(ChainApi.btcKey(source.address)).let { Scan(it, it) }
         }
         val txs = LinkedHashMap<String, ChainApi.UtxoTx>()
         // Rows fetched before a failure are kept; the cursor stays, so the next sync fills the gap.
@@ -104,7 +117,8 @@ object ChainSync {
             e.message
         }
         val newest = if (error == null) txs.values.mapNotNull { it.time }.maxOrNull() else null
-        return write(source, ChainApi.renderUtxo(txs.values, own, "BTC", source.label), newest).copy(error = error)
+        return write(source, ChainApi.renderUtxo(txs.values, own, "BTC", source.label), newest)
+            .copy(error = error, partial = PARTIAL_ADDRESSES.takeIf { capped })
     }
 
     private fun count(address: String): Int? {
@@ -116,7 +130,7 @@ object ChainSync {
 
     private fun bitcoinCash(source: SyncStore.Source): Result {
         val key = extended(source.address, cashAddr = true)
-        val (own, used) = if (key != null) {
+        val (own, used, capped) = if (key != null) {
             scan(key) { batch ->
                 pace(BLOCKCHAIR_PACE_MS)
                 val counts = ChainApi.blockchairCounts(get(ChainApi.blockchairAddressesUrl(batch)))
@@ -124,9 +138,10 @@ object ChainSync {
                 counts.filterValues { it > 0 }.keys
             }
         } else {
-            setOf(ChainApi.bchKey(source.address)).let { it to it }
+            setOf(ChainApi.bchKey(source.address)).let { Scan(it, it) }
         }
         val hashes = LinkedHashSet<String>()
+        var listingCapped = false
         for (address in used) {
             var offset = 0
             while (true) {
@@ -135,7 +150,11 @@ object ChainSync {
                     ?: throw ExplorerException("Blockchair reply unreadable")
                 hashes += page
                 offset += page.size
-                if (page.isEmpty() || offset >= total || offset >= 1000) break
+                if (page.isEmpty() || offset >= total) break
+                if (offset >= 1000) {
+                    listingCapped = true
+                    break
+                }
             }
         }
         // Details 10 at a time; the file already holds the synced ones.
@@ -145,7 +164,13 @@ object ChainSync {
             pace(BLOCKCHAIR_PACE_MS)
             txs += ChainApi.blockchairTxs(get(ChainApi.blockchairTxsUrl(chunk))) ?: throw ExplorerException("Blockchair reply unreadable")
         }
+        val partial = when {
+            capped -> PARTIAL_ADDRESSES
+            listingCapped -> PARTIAL_LISTING
+            else -> null
+        }
         return write(source, ChainApi.renderUtxo(txs, own, "BCH", source.label), txs.mapNotNull { it.time }.maxOrNull())
+            .copy(partial = partial)
     }
 
     // ---- Ethereum ------------------------------------------------------------------

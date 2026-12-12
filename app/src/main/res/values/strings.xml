@@ -1246,6 +1246,8 @@
     <string name="sync_remove_question">Remove %1$s? Its synced rows leave the app with it (re-open your files in History to rebuild).</string>
     <string name="sync_running">Syncing…</string>
     <string name="sync_never">Not synced yet</string>
+    <string name="sync_partial_addresses">Stopped after 400 addresses: coins on later addresses of this key are not read.</string>
+    <string name="sync_partial_listing">An address lists more than 1000 transactions: older ones are not read.</string>
     <plurals name="sync_status">
         <item quantity="one">Synced %1$s, %2$d new</item>
         <item quantity="other">Synced %1$s, %2$d new</item>

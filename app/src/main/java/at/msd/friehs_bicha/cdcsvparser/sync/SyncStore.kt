@@ -47,6 +47,8 @@ object SyncStore {
         val lastSyncMs: Long = 0,
         val lastAdded: Int = 0,
         val error: String? = null,
+        /** The last sync stopped at a bound ([ChainSync.PARTIAL_ADDRESSES] / [ChainSync.PARTIAL_LISTING]). */
+        val partial: String? = null,
     ) {
         /** The history files this source writes. */
         val files: List<String>

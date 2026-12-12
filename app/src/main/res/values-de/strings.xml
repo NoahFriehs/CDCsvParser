@@ -1238,6 +1238,8 @@
     <string name="sync_remove_question">%1$s entfernen? Die synchronisierten Zeilen verlassen damit die App (öffnen Sie Ihre Dateien im Verlauf neu, um neu aufzubauen).</string>
     <string name="sync_running">Wird synchronisiert…</string>
     <string name="sync_never">Noch nicht synchronisiert</string>
+    <string name="sync_partial_addresses">Nach 400 Adressen beendet: Coins auf späteren Adressen dieses Schlüssels werden nicht gelesen.</string>
+    <string name="sync_partial_listing">Eine Adresse hat mehr als 1000 Transaktionen: ältere werden nicht gelesen.</string>
     <plurals name="sync_status">
         <item quantity="one">Synchronisiert %1$s, %2$d neu</item>
         <item quantity="other">Synchronisiert %1$s, %2$d neu</item>

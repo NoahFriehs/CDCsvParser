@@ -31,6 +31,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.sync.ChainApi
+import at.msd.friehs_bicha.cdcsvparser.sync.ChainSync
 import at.msd.friehs_bicha.cdcsvparser.sync.ChainKeys
 import at.msd.friehs_bicha.cdcsvparser.sync.SyncRunner
 import at.msd.friehs_bicha.cdcsvparser.sync.SyncStore
@@ -169,6 +170,16 @@ private fun SourceCard(source: SyncStore.Source, syncing: Boolean, onSync: () ->
                 style = MaterialTheme.typography.bodySmall,
                 color = if (source.error != null && !syncing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            val partial = source.partial
+            if (partial != null && source.error == null && !syncing) {
+                Text(
+                    stringResource(
+                        if (partial == ChainSync.PARTIAL_ADDRESSES) R.string.sync_partial_addresses else R.string.sync_partial_listing,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
             Row {
                 TextButton(onClick = onSync, enabled = !syncing, modifier = Modifier.a11yTarget()) {
                     Text(stringResource(R.string.sync_now))

@@ -31,7 +31,7 @@ object SyncRunner {
                 continue
             }
             SyncStore.update(source.id) {
-                it.copy(lastSyncMs = System.currentTimeMillis(), lastAdded = result.added, error = result.error)
+                it.copy(lastSyncMs = System.currentTimeMillis(), lastAdded = result.added, error = result.error, partial = result.partial)
             }
             for (file in result.changedFiles) {
                 val type = typeOf(source.kind)
@@ -51,11 +51,11 @@ object SyncRunner {
         return total
     }
 
-    private data class Outcome(val added: Int, val changedFiles: List<String>, val error: String?)
+    private data class Outcome(val added: Int, val changedFiles: List<String>, val error: String?, val partial: String? = null)
 
     private fun syncOne(source: SyncStore.Source): Outcome = when (source.kind) {
         SyncStore.Kind.KRAKEN -> KrakenSync.sync(source).let { Outcome(it.added, it.changedFiles, it.error) }
-        else -> ChainSync.sync(source).let { Outcome(it.added, it.changedFiles, it.error) }
+        else -> ChainSync.sync(source).let { Outcome(it.added, it.changedFiles, it.error, it.partial) }
     }
 
     /** The import type of a source's history files. */
