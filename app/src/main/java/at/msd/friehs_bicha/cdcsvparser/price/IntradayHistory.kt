@@ -50,6 +50,8 @@ class IntradayHistory(
     private val prices: CryptoPricesCryptoCompare,
     /** Where `history_prices_intraday.json` lives (the app's files dir). */
     private val cacheDir: () -> File = { App.instance.filesDir },
+    /** The network fetch of one symbol's refinement; a test passes a fake. */
+    private val fetch: ((String, LocalDate) -> Pair<List<Pair<Long, Double>>, String>?)? = null,
 ) {
 
     /** One symbol's refined points; [anchorDay] is the epoch day the
@@ -103,7 +105,7 @@ class IntradayHistory(
         ) return cached
         lastFetchMs[symbol] = System.currentTimeMillis()
 
-        val refined = fetchRefined(symbol, anchorDay)
+        val refined = (fetch ?: ::fetchRefined)(symbol, anchorDay)
         if (refined != null && refined.first.isNotEmpty()) {
             val lastDailyClose = daily.lastOrNull()?.second
             if (lastDailyClose != null && lastDailyClose > 0.0) {

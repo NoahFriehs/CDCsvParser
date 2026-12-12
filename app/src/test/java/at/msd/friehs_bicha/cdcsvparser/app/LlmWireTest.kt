@@ -158,4 +158,30 @@ class LlmWireTest {
         assertEquals(Turn.Failed("empty answer"), LlmWire.parse(Provider.LOCAL, 200, """{"choices":[{"message":{"content":""}}]}"""))
         assertFalse(LlmWire.argumentsObject("not json").containsKey("x"))
     }
+
+    @Test
+    fun aForcedAnswerKeepsTheToolsButForbidsCalls() {
+        val local = body(
+            LlmWire.request(
+                LlmSummary.Endpoint(Provider.LOCAL, "http://192.168.1.20:8080/v1", "qwen3", ""),
+                "sys",
+                conversation,
+                listOf(tool),
+                allowTools = false,
+            ).getOrThrow(),
+        )
+        assertEquals("none", local["tool_choice"]!!.jsonPrimitive.content)
+        assertEquals(1, local["tools"]!!.jsonArray.size)
+        val anthropic = body(
+            LlmWire.request(
+                LlmSummary.Endpoint(Provider.ANTHROPIC, "", "claude-opus-5-5", "key"),
+                "sys",
+                conversation,
+                listOf(tool),
+                allowTools = false,
+            ).getOrThrow(),
+        )
+        assertEquals("none", anthropic["tool_choice"]!!.jsonObject["type"]!!.jsonPrimitive.content)
+        assertEquals(1, anthropic["tools"]!!.jsonArray.size)
+    }
 }

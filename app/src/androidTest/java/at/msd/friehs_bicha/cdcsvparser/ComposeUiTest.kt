@@ -20,6 +20,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -848,18 +849,26 @@ class ComposeUiTest {
     /**
      * A CSV no parser knows, picked through the system picker: the mapping
      * editor opens with the core's preview; cancelling leaves no history
-     * entry behind; a second pick imports it as a mapped file.
+     * entry behind; a second pick imports it as a mapped file; a later file
+     * with the same header imports through the saved profile, no editor.
      */
     @Test
     fun unknownCsvOpensTheMappingEditorAndImports() {
         // MediaStore.Downloads (the picker's Downloads root) is API 29+.
         assumeTrue(Build.VERSION.SDK_INT >= 29)
-        val name = "ui-mapped-${System.currentTimeMillis()}.csv"
+        val stamp = System.currentTimeMillis()
+        val name = "ui-mapped-$stamp.csv"
+        val header = "\"Date\",\"Type\",\"Asset\",\"Quantity\",\"EUR Amount\",\"Fee\",\"Description\",\"TxID\"\n"
         val download = writeDownload(
             name,
-            "\"Date\",\"Type\",\"Asset\",\"Quantity\",\"EUR Amount\",\"Fee\",\"Description\",\"TxID\"\n" +
+            header +
                 "\"2025-02-01 10:00:00\",\"Deposit\",\"EUR\",\"\",\"500.00\",\"\",\"UI mapped deposit\",\"UIM1\"\n" +
                 "\"2025-02-02 11:00:00\",\"Buy\",\"BTC\",\"0.005\",\"250.00\",\"1.25\",\"UI mapped buy\",\"UIM2\"\n",
+        )
+        val nextName = "ui-mapped-next-$stamp.csv"
+        val next = writeDownload(
+            nextName,
+            header + "\"2025-03-01 09:00:00\",\"Buy\",\"BTC\",\"0.001\",\"60.00\",\"0.30\",\"UI mapped rebuy\",\"UIM3\"\n",
         )
         try {
             ensureOnOverview()
@@ -886,8 +895,23 @@ class ComposeUiTest {
             // Other models may list newer rows first: search for the file's own text.
             waitFor(By.clazz("android.widget.EditText"), "transaction search field").text = "UI mapped buy"
             waitFor(transactionRow("UI mapped buy"), "mapped row not listed", 30_000)
+
+            // The same header again: the saved profile reads it, the editor stays closed.
+            tap(waitText(str(R.string.tab_overview)))
+            ensureOnOverview()
+            pickDownload(nextName)
+            assertNull(
+                "the saved profile should read a file with the same header",
+                device.wait(Until.findObject(By.text(str(R.string.mapping_title))), 5_000),
+            )
+            waitTextGone(str(R.string.parsing_text), 180_000)
+            assertEquals("the re-import is one more history entry", before.size + 2, historyCsvs().size)
+            tap(waitText(str(R.string.tab_activity)))
+            waitFor(By.clazz("android.widget.EditText"), "transaction search field").text = "UI mapped rebuy"
+            waitFor(transactionRow("UI mapped rebuy"), "re-imported row not listed", 30_000)
         } finally {
             target.contentResolver.delete(download, null, null)
+            target.contentResolver.delete(next, null, null)
         }
     }
 
