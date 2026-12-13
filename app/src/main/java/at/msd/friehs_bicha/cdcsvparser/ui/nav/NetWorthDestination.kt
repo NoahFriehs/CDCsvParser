@@ -65,6 +65,7 @@ class NetWorthViewModel(
     private val sheet: SheetSource = CoreSheet,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val wallets: () -> List<Wallet> = { core.walletsFeed.value.orEmpty() },
+    private val throttle: RebuildThrottle = RebuildThrottle(),
 ) : ViewModel() {
 
     /** The returns block: the core metric lines parsed + the priced series' first day + the compared benchmark ("" = none). */
@@ -204,14 +205,21 @@ class NetWorthViewModel(
 
     /**
      * Rebuilds the returns block (see [buildReturns]); the priced lines
-     * also feed the FIRE tracker.
+     * also feed the FIRE tracker. While the price pass runs ([loading]) it
+     * rebuilds at most every [RebuildThrottle.intervalMs] once FIRE has
+     * lines (each rebuild also re-runs the FIRE query on the core thread);
+     * the pass's end rebuilds at once.
      */
     suspend fun rebuildReturns(
         series: ChartSeries?,
         history: Map<String, at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider.DailyPrices>,
         benchmark: String = "",
+        loading: Boolean = false,
     ) {
+        val wait = throttle.waitMs(loading, fireSeries.isNotEmpty())
+        if (wait > 0) delay(wait)
         val built = buildReturns(series, history, benchmark, sheet, io) ?: return
+        throttle.built()
         returns = built.state
         if (built.pricedLines != fireSeries) {
             fireSeries = built.pricedLines
@@ -364,7 +372,10 @@ fun NetWorthDestination(
     val stockVersion by StockPriceStore.version.collectAsState()
     LaunchedEffect(stockVersion) { viewModel.refreshSnapshot() }
     // The priced value lines feed the FIRE tracker (the returns themselves live on the Overview).
-    LaunchedEffect(series, history) { viewModel.rebuildReturns(series, history) }
+    val historyLoading = PriceHistoryPass.running.value
+    LaunchedEffect(series, history, historyLoading) {
+        viewModel.rebuildReturns(series, history, loading = historyLoading)
+    }
     NetWorthScreen(
         snapshot = viewModel.snapshot,
         goalRows = viewModel.goalRows,
