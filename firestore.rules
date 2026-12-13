@@ -1,0 +1,41 @@
+rules_version = '2';
+
+// The app keeps one document per signed-in user at user/{uid}: the settings
+// map plus the AES-256-GCM payload (FirebaseUtil.buildEncryptedUserDoc). The
+// server never sees plaintext data, so the rules only pin who may touch the
+// document and that a write carries ciphertext - a client that would upload
+// a plaintext model is refused instead of stored.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /user/{uid} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && isEncryptedDoc(request.resource.data);
+    }
+
+    // Everything else stays closed (no other collection exists).
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function isEncryptedDoc(doc) {
+      return doc.keys().hasOnly(
+               ['appSettings', 'payloadCipher', 'cipherVersion', 'keyModel', 'kdfSalt', 'kdfIterations'])
+        && doc.keys().hasAll(['appSettings', 'payloadCipher', 'cipherVersion', 'keyModel'])
+        && doc.appSettings is map
+        && doc.payloadCipher is bytes
+        && doc.cipherVersion is int
+        && (
+          (doc.keyModel == 'keystore'
+            && !doc.keys().hasAny(['kdfSalt', 'kdfIterations']))
+          || (doc.keyModel == 'password'
+            && doc.kdfSalt is bytes
+            && doc.kdfIterations is int)
+        );
+    }
+  }
+}
