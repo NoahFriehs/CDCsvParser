@@ -50,6 +50,7 @@ import java.time.LocalDate
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /**
@@ -289,6 +290,7 @@ suspend fun buildReturns(
 class PerformanceViewModel(
     private val sheet: SheetSource = CoreSheet,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val throttle: RebuildThrottle = RebuildThrottle(),
 ) : ViewModel() {
     var returns by mutableStateOf<NetWorthViewModel.ReturnsState?>(null)
         private set
@@ -300,11 +302,46 @@ class PerformanceViewModel(
         chartSeries = series
     }
 
+    /**
+     * While the price pass runs ([loading]) a shown card rebuilds at most
+     * every [RebuildThrottle.intervalMs]: each publish restarts the caller's
+     * effect, which then waits for the rest of the interval. The pass's end
+     * rebuilds at once.
+     */
     suspend fun rebuild(
         history: Map<String, at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider.DailyPrices>,
         benchmark: String,
+        loading: Boolean,
     ) {
-        buildReturns(chartSeries, history, benchmark, sheet, io)?.let { returns = it.state }
+        val wait = throttle.waitMs(loading, returns != null)
+        if (wait > 0) delay(wait)
+        buildReturns(chartSeries, history, benchmark, sheet, io)?.let {
+            returns = it.state
+            throttle.built()
+        }
+    }
+}
+
+/**
+ * The trailing-edge throttle of a rebuild that every price publish re-keys:
+ * the wait before the next build while a pass runs. Pure (JVM-tested).
+ */
+class RebuildThrottle(
+    val intervalMs: Long = 5_000,
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
+) {
+    private var lastBuiltMs: Long? = null
+
+    /** 0 = build now: nothing shown yet, the pass is over, or the interval has passed. */
+    fun waitMs(loading: Boolean, hasValue: Boolean): Long {
+        val last = lastBuiltMs
+        if (!loading || !hasValue || last == null) return 0
+        return (last + intervalMs - clock()).coerceAtLeast(0)
+    }
+
+    /** A build landed. */
+    fun built() {
+        lastBuiltMs = clock()
     }
 }
 

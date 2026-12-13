@@ -378,7 +378,9 @@ fun OverviewDestination(
     val performance: PerformanceViewModel = viewModel()
     CollectWhileStarted(Core.chartSeriesFeed, performance.seriesCursor, performance::onChartSeries)
     val benchmark = BenchmarkChoice.symbol
-    LaunchedEffect(performance.chartSeries, history, benchmark) { performance.rebuild(history, benchmark) }
+    LaunchedEffect(performance.chartSeries, history, benchmark, historyLoading) {
+        performance.rebuild(history, benchmark, historyLoading)
+    }
     val wallets: WalletsViewModel = viewModel()
     val walletRows by wallets.allRows.collectAsState()
     val top = remember(walletRows) { topHoldings(walletRows) }
