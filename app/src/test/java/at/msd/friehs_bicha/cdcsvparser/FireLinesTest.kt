@@ -5,6 +5,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.FireSettings
 import at.msd.friehs_bicha.cdcsvparser.app.FireSource
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.fireChartSeries
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.fireSettingsFrom
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.fireStopFrom
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -18,7 +19,7 @@ import java.time.YearMonth
 class FireLinesTest {
 
     private val coreOutput = listOf(
-        "FI;4;-;-;5;15;1990;60",
+        "FI;4;-;-;7.1;15;1990;60;2;-;-;-;-",
         "FN;241300;23480;AUTO;12;587000;0.4110732538;1650;AUTO;131;2037-02",
         "CO;36;60;181000;1;0",
         "PJ;1;273000;250000;272000;296000;0",
@@ -29,13 +30,53 @@ class FireLinesTest {
 
     @Test
     fun settingsLineRoundTrips() {
-        val s = FireSettings(swrPct = 3.5, expensesMonthly = 2000.0, realReturnPct = -1.5, volatilityPct = 0.0, birthYear = 1990, retireAge = 60)
-        assertEquals("FI;3.5;2000;-;-1.5;0;1990;60", s.toLine())
+        val s = FireSettings(swrPct = 3.5, expensesMonthly = 2000.0, returnPct = -1.5, volatilityPct = 0.0, birthYear = 1990, retireAge = 60)
+        assertEquals("FI;3.5;2000;-;-1.5;0;1990;60;2;-;-;-;-", s.toLine())
         assertEquals(s, FireSettings.parse(s.toLine()))
-        assertEquals("FI;4;-;-;5;15;-;-", FireSettings().toLine())
-        assertNull(FireSettings.parse("FI;4;x;-;5;15;-;-"))
-        assertNull(FireSettings.parse("FI;4;-;-;5;15;-"))
-        assertNull(FireSettings.parse("G;4;-;-;5;15;-;-"))
+        assertEquals("FI;4;-;-;7.1;15;-;-;2;-;-;-;-", FireSettings().toLine())
+        val phase = s.copy(inflationPct = 3.5, pensionMonthly = 1200.0, pensionAge = 67, endAge = 95, stopMonth = YearMonth.of(2040, 6))
+        assertEquals("FI;3.5;2000;-;-1.5;0;1990;60;3.5;1200;67;95;2040-06", phase.toLine())
+        assertEquals(phase, FireSettings.parse(phase.toLine()))
+        val byAge = s.copy(stopAge = 55)
+        assertEquals("FI;3.5;2000;-;-1.5;0;1990;60;2;-;-;-;55", byAge.toLine())
+        assertEquals(byAge, FireSettings.parse(byAge.toLine()))
+        assertNull(FireSettings.parse("FI;4;x;-;5;15;-;-;2;-;-;-;-"))
+        assertNull(FireSettings.parse("FI;4;-;-;5;15;-;-;2;-;-;-;2040-13"))
+        // The core always answers with the long line; the older shape is not read here.
+        assertNull(FireSettings.parse("FI;4;-;-;5;15;-;-"))
+        assertNull(FireSettings.parse("G;4;-;-;5;15;-;-;2;-;-;-;-"))
+    }
+
+    @Test
+    fun parsesTheWithdrawalPhaseAndTheCoastDate() {
+        val lines = coreOutput + listOf(
+            "CD;2031-04",
+            "WD;2037-02;23480;2057-01;318;2063-08;0.84;2090-03",
+            "WP;1;273000;250000;272000;296000;1",
+            "WP;12;600000;500000;590000;700000;0.99",
+        )
+        val fire = FireOverview.parse(lines)!!
+        assertEquals(FireOverview.CoastDate.At(YearMonth.of(2031, 4)), fire.coastDate)
+        assertEquals(
+            FireOverview.Withdrawal(
+                YearMonth.of(2037, 2), 23480.0, YearMonth.of(2057, 1), 318, YearMonth.of(2063, 8), 0.84, YearMonth.of(2090, 3),
+            ),
+            fire.withdrawal,
+        )
+        assertEquals(listOf(1, 12), fire.phase.map { it.year })
+        assertEquals(0.99, fire.phase[1].probability!!, 0.0)
+        // Forever, no pension, coast now / never.
+        val forever = FireOverview.parse(coreOutput + listOf("CD;now", "WD;2037-02;0;-;forever;-;1;2090-03"))!!
+        assertEquals(FireOverview.CoastDate.Now, forever.coastDate)
+        assertNull(forever.withdrawal!!.lastsMonths)
+        assertNull(forever.withdrawal!!.pensionFrom)
+        assertEquals(FireOverview.CoastDate.Never, FireOverview.parse(coreOutput + "CD;-")!!.coastDate)
+        // A drifted WD line is no phase; WP lines without one are ignored.
+        val drifted = FireOverview.parse(coreOutput + listOf("WD;2037-02;0;-;forever;-;1", "WP;1;1;1;1;1;1"))!!
+        assertNull(drifted.withdrawal)
+        assertEquals(emptyList<FireOverview.ProjectionYear>(), drifted.phase)
+        // Future euros: 2 % a year compounds from now.
+        assertEquals(1020.0, fire.nominal(1000.0, YearMonth.of(2027, 1), YearMonth.of(2026, 1)), 1e-9)
     }
 
     @Test
@@ -58,7 +99,7 @@ class FireLinesTest {
 
     @Test
     fun noFireNumberStaysNull() {
-        val fire = FireOverview.parse(listOf("FI;4;-;-;5;15;-;-", "FN;100;-;NONE;0;-;-;-;NONE;-;-", "PJ;1;100;100;100;100;-"))!!
+        val fire = FireOverview.parse(listOf("FI;4;-;-;7.1;15;-;-;2;-;-;-;-", "FN;100;-;NONE;0;-;-;-;NONE;-;-", "PJ;1;100;100;100;100;-"))!!
         assertNull(fire.fireNumberEur)
         assertNull(fire.progress)
         assertNull(fire.months)
@@ -68,12 +109,12 @@ class FireLinesTest {
         assertEquals(FireSource.NONE, fire.savingsSource)
         // No core (no lines) or a drifted FN line: nothing to show.
         assertNull(FireOverview.parse(emptyList()))
-        assertNull(FireOverview.parse(listOf("FI;4;-;-;5;15;-;-", "FN;100")))
+        assertNull(FireOverview.parse(listOf("FI;4;-;-;7.1;15;-;-;2;-;-;-;-", "FN;100")))
     }
 
     @Test
     fun coastCarriesTheMonthlySavingNeeded() {
-        val base = listOf("FI;4;-;-;5;15;1990;60", "FN;10000;2400;AUTO;12;60000;0.17;-;NONE;-;-")
+        val base = listOf("FI;4;-;-;7.1;15;1990;60;2;-;-;-;-", "FN;10000;2400;AUTO;12;60000;0.17;-;NONE;-;-")
         assertEquals(50.81, FireOverview.parse(base + "CO;36;60;18604.07;0;50.81")!!.coast!!.monthlyNeededEur!!, 0.0)
         // The retire age has passed: no monthly figure.
         assertNull(FireOverview.parse(base + "CO;70;60;60000;0;-")!!.coast!!.monthlyNeededEur)
@@ -87,9 +128,22 @@ class FireLinesTest {
             FireSettings(3.5, 2000.0, null, -1.0, 12.0, 1990, 60),
             fireSettingsFrom("2000", "", "3,5", "-1", "12", "1990", "60", currentYear = 2026),
         )
-        assertEquals(FireSettings(), fireSettingsFrom("", "", "4", "5", "15", "", "", currentYear = 2026))
+        assertEquals(FireSettings(), fireSettingsFrom("", "", "4", "7,1", "15", "", "", currentYear = 2026))
+        assertEquals(
+            FireSettings(returnPct = 6.0, inflationPct = 2.5, pensionMonthly = 900.0, pensionAge = 65, endAge = 95, stopMonth = YearMonth.of(2040, 6)),
+            fireSettingsFrom("", "", "4", "6", "15", "", "", 2026, "2,5", "900", "65", "95", "06/2040"),
+        )
+        // A 0 pension is none; the stop as an age.
+        assertEquals(
+            FireSettings(stopAge = 55),
+            fireSettingsFrom("", "", "4", "7.1", "15", "", "", 2026, "2", "0", "", "", "55"),
+        )
+        assertNull(fireSettingsFrom("", "", "4", "26", "15", "", "", currentYear = 2026))
+        assertNull(fireSettingsFrom("", "", "4", "5", "15", "", "", 2026, inflation = "21"))
+        assertNull(fireSettingsFrom("", "", "4", "5", "15", "", "", 2026, endAge = "45"))
+        assertNull(fireSettingsFrom("", "", "4", "5", "15", "", "", 2026, pensionAge = "20"))
+        assertNull(fireSettingsFrom("", "", "4", "5", "15", "", "", 2026, stop = "2040-13"))
         assertNull(fireSettingsFrom("", "", "0", "5", "15", "", "", currentYear = 2026))
-        assertNull(fireSettingsFrom("", "", "4", "25", "15", "", "", currentYear = 2026))
         assertNull(fireSettingsFrom("-5", "", "4", "5", "15", "", "", currentYear = 2026))
         assertNull(fireSettingsFrom("", "", "4", "5", "15", "2030", "", currentYear = 2026))
         assertNull(fireSettingsFrom("", "", "4", "5", "15", "", "20", currentYear = 2026))
@@ -105,5 +159,40 @@ class FireLinesTest {
         assertEquals(listOf(2f to 241300.0, 14f to 273000.0, 62f to 420000.0), series.expected)
         assertEquals(listOf(2f to 241300.0, 14f to 250000.0, 62f to 350000.0), series.p10)
         assertEquals(587000.0, series.target!!, 0.0)
+        assertEquals(emptyList<Pair<Float, Double>>(), series.afterExpected)
+    }
+
+    @Test
+    fun chartSplitsThePhasePathAtTheStop() {
+        val fire = FireOverview.parse(
+            coreOutput + listOf(
+                "WD;2028-01;20000;-;forever;-;1;2040-01",
+                "WP;1;273000;250000;272000;296000;1",
+                "WP;2;300000;260000;290000;320000;1",
+                "WP;3;290000;240000;280000;330000;1",
+            ),
+        )!!
+        val series = fireChartSeries(fire, YearMonth.of(2026, 1))
+        // x: 2026-01 = 2; the stop 2028-01 = 26 is the joint point of both parts.
+        assertEquals(listOf(2f to 241300.0, 14f to 273000.0, 26f to 300000.0), series.expected)
+        assertEquals(listOf(26f to 300000.0, 38f to 290000.0), series.afterExpected)
+        assertEquals(listOf(26f to 260000.0, 38f to 240000.0), series.afterP10)
+        // Future euros: the projected points grow by the inflation, the history and today stay, no target line.
+        val future = fireChartSeries(fire, YearMonth.of(2026, 1), nominal = true)
+        assertEquals(273000.0 * 1.02, future.expected[1].second, 1e-6)
+        assertEquals(241300.0, future.expected[0].second, 0.0)
+        assertNull(future.target)
+    }
+
+    @Test
+    fun stopFieldTakesAMonthOrAnAge() {
+        assertEquals(null to null, fireStopFrom(" "))
+        assertEquals(null to 55, fireStopFrom("55"))
+        assertEquals(YearMonth.of(2040, 6) to null, fireStopFrom("2040-06"))
+        assertEquals(YearMonth.of(2040, 6) to null, fireStopFrom("6.2040"))
+        assertEquals(YearMonth.of(2040, 6) to null, fireStopFrom("06/2040"))
+        assertNull(fireStopFrom("20"))
+        assertNull(fireStopFrom("2040-13"))
+        assertNull(fireStopFrom("June 2040"))
     }
 }

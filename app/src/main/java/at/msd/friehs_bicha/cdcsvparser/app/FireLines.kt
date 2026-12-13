@@ -9,27 +9,44 @@ enum class FireSource { AUTO, MANUAL, NONE }
 /**
  * The FIRE inputs as the core's `FI` sheet line (the core validates and
  * persists it; this mirror builds it for the editor and reads it back).
- * A null override = the automatic figure; a null age = no Coast FIRE.
- * Line: `FI;<swrPct>;<expensesMonthly|->;<savingsMonthly|->;<realReturnPct>;<volatilityPct>;<birthYear|->;<retireAge|->`
+ * A null override = the automatic figure; a null age = unset. The return is
+ * NOMINAL - the core subtracts [inflationPct]. Saving stops at [stopMonth],
+ * or at [stopAge], or (both null) at the FIRE month.
+ * Line: `FI;<swrPct>;<expensesMonthly|->;<savingsMonthly|->;<returnPct>;<volatilityPct>;<birthYear|->;<retireAge|->;
+ * <inflationPct>;<pensionMonthly|->;<pensionAge|->;<endAge|->;<stop YYYY-MM|age|->`
  */
 data class FireSettings(
     val swrPct: Double = 4.0,
     val expensesMonthly: Double? = null,
     val savingsMonthly: Double? = null,
-    val realReturnPct: Double = 5.0,
+    val returnPct: Double = 7.1,
     val volatilityPct: Double = 15.0,
     val birthYear: Int? = null,
     val retireAge: Int? = null,
+    val inflationPct: Double = 2.0,
+    /** Today's euros, indexed with inflation. */
+    val pensionMonthly: Double? = null,
+    /** null = the pension runs from the stop of saving. */
+    val pensionAge: Int? = null,
+    /** null = 100 (50 years without a birth year). */
+    val endAge: Int? = null,
+    val stopMonth: YearMonth? = null,
+    val stopAge: Int? = null,
 ) {
     fun toLine(): String = listOf(
         KIND,
         number(swrPct),
         expensesMonthly?.let(::number) ?: "-",
         savingsMonthly?.let(::number) ?: "-",
-        number(realReturnPct),
+        number(returnPct),
         number(volatilityPct),
         birthYear?.toString() ?: "-",
         retireAge?.toString() ?: "-",
+        number(inflationPct),
+        pensionMonthly?.let(::number) ?: "-",
+        pensionAge?.toString() ?: "-",
+        endAge?.toString() ?: "-",
+        stopMonth?.toString() ?: stopAge?.toString() ?: "-",
     ).joinToString(";")
 
     companion object {
@@ -37,16 +54,26 @@ data class FireSettings(
 
         fun parse(line: String): FireSettings? {
             val f = line.split(';')
-            if (f.size != 8 || f[0] != KIND) return null
+            if (f.size != 13 || f[0] != KIND) return null
             fun opt(s: String): Double? = if (s == "-") null else s.toDoubleOrNull()
+            fun optInt(s: String): Result<Int?> =
+                if (s == "-") Result.success(null) else s.toIntOrNull()?.let { Result.success(it) } ?: Result.failure(IllegalArgumentException())
+            val stop = f[12]
+            val stopMonth = if (stop.length == 7) runCatching { YearMonth.parse(stop) }.getOrNull() ?: return null else null
             return FireSettings(
                 swrPct = f[1].toDoubleOrNull() ?: return null,
                 expensesMonthly = opt(f[2]).also { if (it == null && f[2] != "-") return null },
                 savingsMonthly = opt(f[3]).also { if (it == null && f[3] != "-") return null },
-                realReturnPct = f[4].toDoubleOrNull() ?: return null,
+                returnPct = f[4].toDoubleOrNull() ?: return null,
                 volatilityPct = f[5].toDoubleOrNull() ?: return null,
-                birthYear = if (f[6] == "-") null else f[6].toIntOrNull() ?: return null,
-                retireAge = if (f[7] == "-") null else f[7].toIntOrNull() ?: return null,
+                birthYear = optInt(f[6]).getOrElse { return null },
+                retireAge = optInt(f[7]).getOrElse { return null },
+                inflationPct = f[8].toDoubleOrNull() ?: return null,
+                pensionMonthly = opt(f[9]).also { if (it == null && f[9] != "-") return null },
+                pensionAge = optInt(f[10]).getOrElse { return null },
+                endAge = optInt(f[11]).getOrElse { return null },
+                stopMonth = stopMonth,
+                stopAge = if (stopMonth != null) null else optInt(stop).getOrElse { return null },
             )
         }
 
@@ -79,7 +106,39 @@ data class FireOverview(
     val coast: Coast?,
     val projection: List<ProjectionYear>,
     val history: List<Pair<YearMonth, Double>>,
+    /** The first month the saving could stop (Coast FIRE); null = no ages / no FIRE number. */
+    val coastDate: CoastDate? = null,
+    /** The phase after the saving stops; null = no FIRE number or no start. */
+    val withdrawal: Withdrawal? = null,
+    /** Per year from 1 to the phase's end: saving until its start, then withdrawing ([ProjectionYear.probability] = paths above 0). */
+    val phase: List<ProjectionYear> = emptyList(),
 ) {
+    sealed interface CoastDate {
+        data object Now : CoastDate
+        data class At(val month: YearMonth) : CoastDate
+        /** Not even when saving until the retire age. */
+        data object Never : CoastDate
+    }
+
+    data class Withdrawal(
+        val start: YearMonth,
+        /** The first year's withdrawal (expenses minus the pension then), today's euros. */
+        val withdrawYearEur: Double,
+        val pensionFrom: YearMonth?,
+        /** Months the pot pays in full; null = to the end. */
+        val lastsMonths: Int?,
+        val depletion: YearMonth?,
+        /** Share of the simulated paths still above 0 at [end]. */
+        val successShare: Double,
+        val end: YearMonth,
+    )
+
+    /** [eur] in today's euros as the euros of [month] at the settings' inflation. */
+    fun nominal(eur: Double, month: YearMonth, now: YearMonth): Double {
+        val months = (month.year * 12L + month.monthValue) - (now.year * 12L + now.monthValue)
+        return eur * Math.pow(1.0 + settings.inflationPct / 100.0, months / 12.0)
+    }
+
     /** [monthlyNeededEur] = the monthly saving that reaches the FIRE number by [retireAge]; null = that age has passed. */
     data class Coast(
         val age: Int,
@@ -116,7 +175,7 @@ data class FireOverview(
                 val number = it[3].toDoubleOrNull()
                 if (age == null || retire == null || number == null) null else Coast(age, retire, number, it[4] == "1", opt(it[5]))
             }
-            val projection = lines.filter { it.startsWith("PJ;") }.mapNotNull { line ->
+            fun years(kind: String) = lines.filter { it.startsWith("$kind;") }.mapNotNull { line ->
                 val f = line.split(';')
                 if (f.size != 7) return@mapNotNull null
                 ProjectionYear(
@@ -127,6 +186,25 @@ data class FireOverview(
                     p90Eur = f[5].toDoubleOrNull() ?: return@mapNotNull null,
                     probability = opt(f[6]),
                 )
+            }
+            fun month(s: String) = runCatching { YearMonth.parse(s) }.getOrNull()
+            val coastDate = lines.firstOrNull { it.startsWith("CD;") }?.split(';')?.takeIf { it.size == 2 }?.let {
+                when (it[1]) {
+                    "now" -> CoastDate.Now
+                    "-" -> CoastDate.Never
+                    else -> month(it[1])?.let { m -> CoastDate.At(m) }
+                }
+            }
+            val withdrawal = lines.firstOrNull { it.startsWith("WD;") }?.split(';')?.takeIf { it.size == 8 }?.let {
+                val start = month(it[1])
+                val perYear = it[2].toDoubleOrNull()
+                val success = it[6].toDoubleOrNull()
+                val end = month(it[7])
+                if (start == null || perYear == null || success == null || end == null) {
+                    null
+                } else {
+                    Withdrawal(start, perYear, month(it[3]), if (it[4] == "forever") null else it[4].toIntOrNull(), month(it[5]), success, end)
+                }
             }
             val history = lines.filter { it.startsWith("AH;") }.mapNotNull { line ->
                 val f = line.split(';')
@@ -147,8 +225,11 @@ data class FireOverview(
                 months = fn[9].toIntOrNull(),
                 fireMonth = runCatching { YearMonth.parse(fn[10]) }.getOrNull(),
                 coast = coast,
-                projection = projection,
+                projection = years("PJ"),
                 history = history,
+                coastDate = coastDate,
+                withdrawal = withdrawal,
+                phase = if (withdrawal != null) years("WP") else emptyList(),
             )
         }
     }

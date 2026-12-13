@@ -743,7 +743,7 @@
     <string name="fire_savings_auto">durchschnittlicher Nettozufluss der letzten 12 Monate</string>
     <string name="fire_savings_none">noch kein Verlauf, als 0 gerechnet</string>
     <string name="fire_swr">Entnahmerate</string>
-    <string name="fire_return">Reale Rendite pro Jahr</string>
+    <string name="fire_return">Rendite pro Jahr (vor Inflation)</string>
     <string name="fire_volatility">Volatilität pro Jahr</string>
     <string name="fire_age">Alter / Rentenalter</string>
     <string name="fire_not_set">nicht gesetzt</string>
@@ -753,28 +753,57 @@
     <string name="fire_coast_reached">Erreicht: ohne weiteres Sparen wachsen %1$s auf Ihre FIRE-Zahl bis zum Alter %2$d.</string>
     <string name="fire_coast_to_go">Jetzt braucht es %1$s für Ihre FIRE-Zahl ohne weiteres Sparen bis zum Alter %2$d (noch %3$s).</string>
     <string name="fire_coast_monthly">Nötige monatliche Sparrate</string>
-    <string name="fire_coast_monthly_note">Ab jetzt jeden Monat bis zum Alter %1$d gespart, bei der realen Rendite oben.</string>
+    <string name="fire_coast_monthly_note">Ab jetzt jeden Monat bis zum Alter %1$d gespart, bei der Rendite oben nach Inflation.</string>
     <string name="fire_coast_hint">Geben Sie Geburtsjahr und Rentenalter ein, um Coast FIRE zu sehen.</string>
     <string name="fire_chart_title">Prognose</string>
-    <string name="fire_chart_caption">Durchgezogen: bisherige erfasste Werte, dann der erwartete Verlauf. Band: 10–90 % von 1.000 simulierten Verläufen, dünne Linie: ihr Median. Gestrichelt: die FIRE-Zahl.</string>
+    <string name="fire_chart_caption">Durchgezogen: bisherige erfasste Werte, dann der erwartete Verlauf; nach dem Ende des Sparens geht er in der zweiten Farbe weiter. Band: 10–90 % von 1.000 simulierten Verläufen, dünne Linie: ihr Median. Gestrichelt: die FIRE-Zahl.</string>
     <string name="fire_chart_a11y">Bisheriges Vermögen und seine Prognose bis zur FIRE-Zahl</string>
     <string name="fire_chance_title">Wahrscheinlichkeit für FIRE</string>
     <plurals name="fire_chance_within">
         <item quantity="one">innerhalb von %1$d Jahr</item>
         <item quantity="other">innerhalb von %1$d Jahren</item>
     </plurals>
-    <string name="fire_footnote">Reale Rendite heißt nach Inflation, alle Beträge sind also in heutigem Geld. FIRE-Zahl = Jahresausgaben ÷ Entnahmerate. Das investierbare Nettovermögen lässt nicht-finanzielle Werte wie eine Wohnung weg. Ein Modell, keine Anlageberatung.</string>
+    <string name="fire_footnote">Die Rendite wird vor Inflation eingegeben; das Modell zieht die Inflation ab, alle Beträge sind also in heutigem Geld, außer Sie wechseln zu künftigen Euro. FIRE-Zahl = Jahresausgaben ÷ Entnahmerate. Entnahmen und Pension sind vor Steuern. Das investierbare Nettovermögen lässt nicht-finanzielle Werte wie eine Wohnung weg. Ein Modell, keine Anlageberatung.</string>
     <string name="fire_dialog_title">FIRE-Annahmen</string>
     <string name="fire_field_expenses">Monatliche Ausgaben (leer = automatisch)</string>
     <string name="fire_field_savings">Monatliche Sparrate (leer = automatisch)</string>
     <string name="fire_field_swr">Entnahmerate in %</string>
-    <string name="fire_field_return">Reale Rendite in %</string>
+    <string name="fire_field_return">Rendite in % (vor Inflation)</string>
     <string name="fire_field_volatility">Volatilität in %</string>
     <string name="fire_field_birth">Geburtsjahr (optional)</string>
     <string name="fire_field_retire">Rentenalter (optional)</string>
-    <string name="fire_invalid" formatted="false">Werte prüfen: Rate 0–20 %, Rendite −10–20 %, Volatilität 0–60 %, Rentenalter 30–100.</string>
+    <string name="fire_invalid" formatted="false" tools:ignore="TypographyDashes">Werte prüfen: Rate 0–20 %, Rendite −10–25 %, Inflation −5–20 %, Volatilität 0–60 %, Alter 30–100, Planung bis 50–120; Sparen beenden: ein Monat (2040-06) oder ein Alter.</string>
     <string name="fire_save">Speichern</string>
     <string name="fire_cancel">Abbrechen</string>
+    <string name="fire_inflation">Inflation pro Jahr</string>
+    <string name="fire_pension">Pension pro Monat</string>
+    <string name="fire_pension_from_age">ab dem Alter %1$d, in heutigen Euro</string>
+    <string name="fire_pension_from_stop">ab dem Ende des Sparens, in heutigen Euro</string>
+    <string name="fire_stop">Sparen endet</string>
+    <string name="fire_stop_fire_date">zum FIRE-Datum</string>
+    <string name="fire_stop_age">mit %1$d Jahren</string>
+    <string name="fire_end_age">Planung bis Alter</string>
+    <string name="fire_end_default">100 (ohne Geburtsjahr 50 Jahre)</string>
+    <string name="fire_field_inflation">Inflation in %</string>
+    <string name="fire_field_pension">Monatliche Pension in heutigen Euro (optional)</string>
+    <string name="fire_field_pension_age">Pension ab Alter (leer = ab dem Ende des Sparens)</string>
+    <string name="fire_field_end_age">Planung bis Alter (leer = 100)</string>
+    <string name="fire_field_stop" tools:ignore="TypographyDashes">Sparen beenden: Monat (2040-06) oder Alter (leer = FIRE-Datum)</string>
+    <string name="fire_after_title">Nach dem Ende des Sparens</string>
+    <string name="fire_after_withdraw">Entnahme im ersten Jahr</string>
+    <string name="fire_after_withdraw_note">Ausgaben minus Pension, vor Steuern</string>
+    <string name="fire_after_pension">Pension ab</string>
+    <string name="fire_after_lasts">Geld reicht</string>
+    <string name="fire_after_lasts_forever">über %1$s hinaus</string>
+    <string name="fire_after_lasts_until">bis %1$s</string>
+    <string name="fire_after_success">Simulierte Verläufe, die bis %1$s reichen</string>
+    <string name="fire_coast_date">Coast-Datum</string>
+    <string name="fire_coast_date_note">Ab dann erreicht das Wachstum allein die FIRE-Zahl bis zum Alter %1$d.</string>
+    <string name="fire_coast_date_now">jetzt</string>
+    <string name="fire_coast_date_never">nicht bis zum Alter %1$d</string>
+    <string name="fire_show_today">Heutige Euro</string>
+    <string name="fire_show_nominal">Künftige Euro</string>
+    <string name="fire_nominal_note">Künftige Euro bei %1$s Inflation pro Jahr; die Linie der FIRE-Zahl entfällt.</string>
     <string name="privacy_hide">Beträge ausblenden</string>
     <string name="privacy_show">Beträge anzeigen</string>
     <string name="privacy_mode_title">Privatsphäre-Modus</string>

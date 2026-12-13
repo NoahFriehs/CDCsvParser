@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -116,10 +117,12 @@ fun FireScreen(fire: FireOverview?, onSave: suspend (FireSettings?) -> Boolean) 
             )
             return@Column
         }
+        var nominal by remember { mutableStateOf(false) }
         HeaderCard(fire)
         InputsCard(fire, onEdit = { editing = true })
         CoastCard(fire)
-        if (fire.projection.isNotEmpty()) ProjectionCard(fire)
+        fire.withdrawal?.let { AfterFireCard(fire, it, nominal) }
+        if (fire.projection.isNotEmpty()) ProjectionCard(fire, nominal, onNominal = { nominal = it })
         Text(
             stringResource(R.string.fire_footnote),
             style = MaterialTheme.typography.bodySmall,
@@ -227,11 +230,35 @@ private fun InputsCard(fire: FireOverview, onEdit: () -> Unit) {
             },
         )
         ValueRow(stringResource(R.string.fire_swr), percentOf(s.swrPct))
-        ValueRow(stringResource(R.string.fire_return), percentOf(s.realReturnPct))
+        ValueRow(stringResource(R.string.fire_return), percentOf(s.returnPct))
+        ValueRow(stringResource(R.string.fire_inflation), percentOf(s.inflationPct))
         ValueRow(stringResource(R.string.fire_volatility), percentOf(s.volatilityPct))
         ValueRow(
             stringResource(R.string.fire_age),
             if (fire.coast != null) "${fire.coast.age} / ${fire.coast.retireAge}" else notSet,
+        )
+        ValueRow(
+            stringResource(R.string.fire_stop),
+            when {
+                s.stopMonth != null -> monthText(s.stopMonth)
+                s.stopAge != null -> stringResource(R.string.fire_stop_age, s.stopAge)
+                else -> stringResource(R.string.fire_stop_fire_date)
+            },
+        )
+        ValueRow(
+            stringResource(R.string.fire_pension),
+            s.pensionMonthly?.let { money(it) } ?: notSet,
+            s.pensionMonthly?.let {
+                if (s.pensionAge != null) {
+                    stringResource(R.string.fire_pension_from_age, s.pensionAge)
+                } else {
+                    stringResource(R.string.fire_pension_from_stop)
+                }
+            },
+        )
+        ValueRow(
+            stringResource(R.string.fire_end_age),
+            s.endAge?.toString() ?: if (s.birthYear != null) "100" else stringResource(R.string.fire_end_default),
         )
         Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
             TextButton(onClick = onEdit, modifier = Modifier.a11yTarget()) { Text(stringResource(R.string.fire_edit)) }
@@ -258,6 +285,18 @@ private fun CoastCard(fire: FireOverview) {
             )
         }
         Text(text, style = MaterialTheme.typography.bodyMedium)
+        val coastDate = fire.coastDate
+        if (coast != null && coastDate != null) {
+            ValueRow(
+                stringResource(R.string.fire_coast_date),
+                when (coastDate) {
+                    FireOverview.CoastDate.Now -> stringResource(R.string.fire_coast_date_now)
+                    is FireOverview.CoastDate.At -> monthText(coastDate.month)
+                    FireOverview.CoastDate.Never -> stringResource(R.string.fire_coast_date_never, coast.retireAge)
+                },
+                note = stringResource(R.string.fire_coast_date_note, coast.retireAge),
+            )
+        }
         val needed = coast?.monthlyNeededEur
         if (coast != null && needed != null && !coast.reached) {
             // The age stays in the note line: next to the amount it read as part of it.
@@ -271,13 +310,46 @@ private fun CoastCard(fire: FireOverview) {
     }
 }
 
+/** The phase after the saving stops: when, how much is drawn, how long it lasts and how often. */
 @Composable
-private fun ProjectionCard(fire: FireOverview) {
+private fun AfterFireCard(fire: FireOverview, w: FireOverview.Withdrawal, nominal: Boolean) {
+    val now = remember { YearMonth.now() }
+    FireCard(stringResource(R.string.fire_after_title)) {
+        ValueRow(stringResource(R.string.fire_stop), monthText(w.start))
+        ValueRow(
+            stringResource(R.string.fire_after_withdraw),
+            money(if (nominal) fire.nominal(w.withdrawYearEur, w.start, now) else w.withdrawYearEur),
+            note = stringResource(R.string.fire_after_withdraw_note),
+        )
+        w.pensionFrom?.let { ValueRow(stringResource(R.string.fire_after_pension), monthText(it)) }
+        ValueRow(
+            stringResource(R.string.fire_after_lasts),
+            if (w.lastsMonths == null || w.depletion == null) {
+                stringResource(R.string.fire_after_lasts_forever, monthText(w.end))
+            } else {
+                stringResource(R.string.fire_after_lasts_until, monthText(w.depletion))
+            },
+            note = w.lastsMonths?.let { stringResource(R.string.fire_time_left, it / 12, it % 12) },
+            emphasized = true,
+        )
+        ValueRow(stringResource(R.string.fire_after_success, monthText(w.end)), percentText(w.successShare))
+    }
+}
+
+@Composable
+private fun ProjectionCard(fire: FireOverview, nominal: Boolean, onNominal: (Boolean) -> Unit) {
     FireCard(stringResource(R.string.fire_chart_title)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = !nominal, onClick = { onNominal(false) }, label = { Text(stringResource(R.string.fire_show_today)) })
+            FilterChip(selected = nominal, onClick = { onNominal(true) }, label = { Text(stringResource(R.string.fire_show_nominal)) })
+        }
+        val series = remember(fire, nominal) { fireChartSeries(fire, YearMonth.now(), nominal) }
         FireChart(
-            series = fireChartSeries(fire, YearMonth.now()),
+            series = series,
             lineColor = toArgbInt(MaterialTheme.colorScheme.primary),
             bandColor = toArgbInt(MaterialTheme.colorScheme.primaryContainer),
+            afterLineColor = toArgbInt(MaterialTheme.colorScheme.secondary),
+            afterBandColor = toArgbInt(MaterialTheme.colorScheme.secondaryContainer),
             backgroundColor = toArgbInt(MaterialTheme.colorScheme.surfaceContainerHighest),
             targetColor = toArgbInt(MaterialTheme.colorScheme.tertiary),
             labelColor = toArgbInt(MaterialTheme.colorScheme.onSurfaceVariant),
@@ -288,6 +360,13 @@ private fun ProjectionCard(fire: FireOverview) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (nominal) {
+            Text(
+                stringResource(R.string.fire_nominal_note, percentOf(fire.settings.inflationPct)),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         if (fire.fireNumberEur != null) {
             Spacer(Modifier.height(8.dp))
             Text(stringResource(R.string.fire_chance_title), style = MaterialTheme.typography.titleSmall)

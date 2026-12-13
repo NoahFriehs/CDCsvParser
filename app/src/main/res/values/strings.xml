@@ -750,7 +750,7 @@
     <string name="fire_savings_auto">average net inflow of the last 12 months</string>
     <string name="fire_savings_none">no history yet, counted as 0</string>
     <string name="fire_swr">Withdrawal rate</string>
-    <string name="fire_return">Real return per year</string>
+    <string name="fire_return">Return per year (before inflation)</string>
     <string name="fire_volatility">Volatility per year</string>
     <string name="fire_age">Age / retirement age</string>
     <string name="fire_not_set">not set</string>
@@ -760,28 +760,57 @@
     <string name="fire_coast_reached">Reached: without further saving, %1$s grows to your FIRE number by age %2$d.</string>
     <string name="fire_coast_to_go">%1$s needed now to reach your FIRE number without further saving by age %2$d (%3$s to go).</string>
     <string name="fire_coast_monthly">Monthly saving needed</string>
-    <string name="fire_coast_monthly_note">Saved every month from now until age %1$d, at the real return above.</string>
+    <string name="fire_coast_monthly_note">Saved every month from now until age %1$d, at the return above after inflation.</string>
     <string name="fire_coast_hint">Enter your birth year and retirement age to see Coast FIRE.</string>
     <string name="fire_chart_title">Projection</string>
-    <string name="fire_chart_caption">Solid: tracked assets so far, then the expected path. Band: 10–90 % of 1,000 simulated paths, thin line: their median. Dashed: the FIRE number.</string>
+    <string name="fire_chart_caption">Solid: tracked assets so far, then the expected path; after the saving stops it continues in the second colour. Band: 10–90 % of 1,000 simulated paths, thin line: their median. Dashed: the FIRE number.</string>
     <string name="fire_chart_a11y">Net worth so far and its projection up to the FIRE number</string>
     <string name="fire_chance_title">Chance to reach FIRE</string>
     <plurals name="fire_chance_within">
         <item quantity="one">within %1$d year</item>
         <item quantity="other">within %1$d years</item>
     </plurals>
-    <string name="fire_footnote">Real return means after inflation, so all figures are in today\'s money. FIRE number = yearly expenses ÷ withdrawal rate. Investable net worth leaves out non-financial assets such as a home. A model, not financial advice.</string>
+    <string name="fire_footnote">The return is entered before inflation; the model takes the inflation off, so all figures are in today\'s money unless you switch to future euros. FIRE number = yearly expenses ÷ withdrawal rate. Withdrawals and pension are before tax. Investable net worth leaves out non-financial assets such as a home. A model, not financial advice.</string>
     <string name="fire_dialog_title">FIRE inputs</string>
     <string name="fire_field_expenses">Monthly expenses (empty = automatic)</string>
     <string name="fire_field_savings">Monthly saving (empty = automatic)</string>
     <string name="fire_field_swr">Withdrawal rate in %</string>
-    <string name="fire_field_return">Real return in %</string>
+    <string name="fire_field_return">Return in % (before inflation)</string>
     <string name="fire_field_volatility">Volatility in %</string>
     <string name="fire_field_birth">Birth year (optional)</string>
     <string name="fire_field_retire">Retirement age (optional)</string>
-    <string name="fire_invalid" formatted="false">Check the values: rate 0–20 %, return −10–20 %, volatility 0–60 %, retirement age 30–100.</string>
+    <string name="fire_invalid" formatted="false" tools:ignore="TypographyDashes">Check the values: rate 0–20 %, return −10–25 %, inflation −5–20 %, volatility 0–60 %, ages 30–100, plan until 50–120; stop saving: a month (2040-06) or an age.</string>
     <string name="fire_save">Save</string>
     <string name="fire_cancel">Cancel</string>
+    <string name="fire_inflation">Inflation per year</string>
+    <string name="fire_pension">Pension per month</string>
+    <string name="fire_pension_from_age">from age %1$d, in today\'s euros</string>
+    <string name="fire_pension_from_stop">from the stop of saving, in today\'s euros</string>
+    <string name="fire_stop">Saving stops</string>
+    <string name="fire_stop_fire_date">at the FIRE date</string>
+    <string name="fire_stop_age">at age %1$d</string>
+    <string name="fire_end_age">Plan until age</string>
+    <string name="fire_end_default">100 (50 years without a birth year)</string>
+    <string name="fire_field_inflation">Inflation in %</string>
+    <string name="fire_field_pension">Monthly pension in today\'s euros (optional)</string>
+    <string name="fire_field_pension_age">Pension from age (empty = when saving stops)</string>
+    <string name="fire_field_end_age">Plan until age (empty = 100)</string>
+    <string name="fire_field_stop" tools:ignore="TypographyDashes">Stop saving at: month (2040-06) or age (empty = FIRE date)</string>
+    <string name="fire_after_title">After the saving stops</string>
+    <string name="fire_after_withdraw">Withdrawal in the first year</string>
+    <string name="fire_after_withdraw_note">expenses minus pension, before tax</string>
+    <string name="fire_after_pension">Pension from</string>
+    <string name="fire_after_lasts">Money lasts</string>
+    <string name="fire_after_lasts_forever">beyond %1$s</string>
+    <string name="fire_after_lasts_until">until %1$s</string>
+    <string name="fire_after_success">Simulated paths that last until %1$s</string>
+    <string name="fire_coast_date">Coast date</string>
+    <string name="fire_coast_date_note">From then on, growth alone reaches the FIRE number by age %1$d.</string>
+    <string name="fire_coast_date_now">now</string>
+    <string name="fire_coast_date_never">not by age %1$d</string>
+    <string name="fire_show_today">Today\'s euros</string>
+    <string name="fire_show_nominal">Future euros</string>
+    <string name="fire_nominal_note">Future euros at %1$s inflation a year; the FIRE number line is hidden.</string>
     <string name="privacy_hide">Hide amounts</string>
     <string name="privacy_show">Show amounts</string>
     <string name="privacy_mode_title">Privacy mode</string>

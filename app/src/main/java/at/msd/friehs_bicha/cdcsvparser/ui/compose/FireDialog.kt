@@ -29,6 +29,7 @@ import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.FireSettings
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.YearMonth
 
 @Composable
 internal fun FireDialog(initial: FireSettings, onDismiss: () -> Unit, onSave: suspend (FireSettings?) -> Boolean) {
@@ -36,10 +37,15 @@ internal fun FireDialog(initial: FireSettings, onDismiss: () -> Unit, onSave: su
     var expenses by remember { mutableStateOf(text(initial.expensesMonthly)) }
     var savings by remember { mutableStateOf(text(initial.savingsMonthly)) }
     var swr by remember { mutableStateOf(text(initial.swrPct)) }
-    var realReturn by remember { mutableStateOf(text(initial.realReturnPct)) }
+    var returnPct by remember { mutableStateOf(text(initial.returnPct)) }
     var volatility by remember { mutableStateOf(text(initial.volatilityPct)) }
     var birth by remember { mutableStateOf(initial.birthYear?.toString() ?: "") }
     var retire by remember { mutableStateOf(initial.retireAge?.toString() ?: "") }
+    var inflation by remember { mutableStateOf(text(initial.inflationPct)) }
+    var pension by remember { mutableStateOf(text(initial.pensionMonthly)) }
+    var pensionAge by remember { mutableStateOf(initial.pensionAge?.toString() ?: "") }
+    var endAge by remember { mutableStateOf(initial.endAge?.toString() ?: "") }
+    var stop by remember { mutableStateOf(initial.stopMonth?.toString() ?: initial.stopAge?.toString() ?: "") }
     var error by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -55,10 +61,15 @@ internal fun FireDialog(initial: FireSettings, onDismiss: () -> Unit, onSave: su
                 FireField(stringResource(R.string.fire_field_expenses), expenses) { expenses = it; error = false }
                 FireField(stringResource(R.string.fire_field_savings), savings) { savings = it; error = false }
                 FireField(stringResource(R.string.fire_field_swr), swr) { swr = it; error = false }
-                FireField(stringResource(R.string.fire_field_return), realReturn, signed = true) { realReturn = it; error = false }
+                FireField(stringResource(R.string.fire_field_return), returnPct, signed = true) { returnPct = it; error = false }
+                FireField(stringResource(R.string.fire_field_inflation), inflation, signed = true) { inflation = it; error = false }
                 FireField(stringResource(R.string.fire_field_volatility), volatility) { volatility = it; error = false }
                 FireField(stringResource(R.string.fire_field_birth), birth, whole = true) { birth = it; error = false }
                 FireField(stringResource(R.string.fire_field_retire), retire, whole = true) { retire = it; error = false }
+                FireField(stringResource(R.string.fire_field_stop), stop, signed = true) { stop = it; error = false }
+                FireField(stringResource(R.string.fire_field_pension), pension) { pension = it; error = false }
+                FireField(stringResource(R.string.fire_field_pension_age), pensionAge, whole = true) { pensionAge = it; error = false }
+                FireField(stringResource(R.string.fire_field_end_age), endAge, whole = true) { endAge = it; error = false }
                 if (error) {
                     Spacer(Modifier.height(8.dp))
                     Text(
@@ -72,7 +83,10 @@ internal fun FireDialog(initial: FireSettings, onDismiss: () -> Unit, onSave: su
         confirmButton = {
             TextButton(
                 onClick = {
-                    val settings = fireSettingsFrom(expenses, savings, swr, realReturn, volatility, birth, retire)
+                    val settings = fireSettingsFrom(
+                        expenses, savings, swr, returnPct, volatility, birth, retire,
+                        inflation = inflation, pension = pension, pensionAge = pensionAge, endAge = endAge, stop = stop,
+                    )
                     if (settings == null) error = true else save(settings)
                 },
                 modifier = Modifier.a11yTarget(),
@@ -99,11 +113,16 @@ internal fun fireSettingsFrom(
     expenses: String,
     savings: String,
     swr: String,
-    realReturn: String,
+    returnPct: String,
     volatility: String,
     birth: String,
     retire: String,
     currentYear: Int = LocalDate.now().year,
+    inflation: String = "2",
+    pension: String = "",
+    pensionAge: String = "",
+    endAge: String = "",
+    stop: String = "",
 ): FireSettings? {
     fun num(s: String) = TypedNumber.parse(s)?.takeIf { it.isFinite() }
     fun optNum(s: String): Result<Double?> =
@@ -111,17 +130,45 @@ internal fun fireSettingsFrom(
     fun optInt(s: String, range: IntRange): Result<Int?> =
         if (s.isBlank()) Result.success(null) else s.trim().toIntOrNull()?.takeIf { it in range }?.let { Result.success(it) } ?: Result.failure(IllegalArgumentException())
     val swrPct = num(swr)?.takeIf { it > 0 && it <= 20 } ?: return null
-    val returnPct = num(realReturn)?.takeIf { it in -10.0..20.0 } ?: return null
+    val nominalPct = num(returnPct)?.takeIf { it in -10.0..25.0 } ?: return null
     val volatilityPct = num(volatility)?.takeIf { it in 0.0..60.0 } ?: return null
+    val inflationPct = num(inflation)?.takeIf { it in -5.0..20.0 } ?: return null
+    val (stopMonth, stopAge) = fireStopFrom(stop) ?: return null
     return FireSettings(
         swrPct = swrPct,
         expensesMonthly = optNum(expenses).getOrElse { return null },
         savingsMonthly = optNum(savings).getOrElse { return null },
-        realReturnPct = returnPct,
+        returnPct = nominalPct,
         volatilityPct = volatilityPct,
         birthYear = optInt(birth, 1900..currentYear).getOrElse { return null },
         retireAge = optInt(retire, 30..100).getOrElse { return null },
+        inflationPct = inflationPct,
+        // A 0 pension is no pension.
+        pensionMonthly = optNum(pension).getOrElse { return null }?.takeIf { it > 0.0 },
+        pensionAge = optInt(pensionAge, 30..100).getOrElse { return null },
+        endAge = optInt(endAge, 50..120).getOrElse { return null },
+        stopMonth = stopMonth,
+        stopAge = stopAge,
     )
+}
+
+private val stopIsoMonth = Regex("(\\d{4})-(\\d{1,2})")
+private val stopLocalMonth = Regex("(\\d{1,2})[./](\\d{4})")
+
+/**
+ * The "stop saving at" field: empty = the FIRE month, a whole number = an
+ * age (30-100), else a month as `2040-06`, `06/2040` or `6.2040` (years
+ * 1900-2200). null = neither.
+ */
+internal fun fireStopFrom(text: String): Pair<YearMonth?, Int?>? {
+    val t = text.trim()
+    if (t.isEmpty()) return null to null
+    t.toIntOrNull()?.let { age -> return if (age in 30..100) null to age else null }
+    val (year, monthValue) = stopIsoMonth.matchEntire(t)?.let { it.groupValues[1].toInt() to it.groupValues[2].toInt() }
+        ?: stopLocalMonth.matchEntire(t)?.let { it.groupValues[2].toInt() to it.groupValues[1].toInt() }
+        ?: return null
+    if (year !in 1900..2200 || monthValue !in 1..12) return null
+    return YearMonth.of(year, monthValue) to null
 }
 
 @Composable

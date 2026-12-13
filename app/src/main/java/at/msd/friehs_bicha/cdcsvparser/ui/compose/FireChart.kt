@@ -30,26 +30,54 @@ internal data class FireChartSeries(
     val p50: List<Pair<Float, Double>>,
     val p90: List<Pair<Float, Double>>,
     val target: Double?,
+    /** After the saving stops (empty without a withdrawal phase); joins the lines above at one point. */
+    val afterExpected: List<Pair<Float, Double>> = emptyList(),
+    val afterP10: List<Pair<Float, Double>> = emptyList(),
+    val afterP50: List<Pair<Float, Double>> = emptyList(),
+    val afterP90: List<Pair<Float, Double>> = emptyList(),
 )
 
 /**
  * Maps the core's lines onto one month axis: the history at its months, the
- * projection from [now] (today's investable value) at yearly steps.
+ * projection from [now] (today's investable value) at yearly steps. With a
+ * withdrawal phase its path (saving until the stop, then withdrawing)
+ * replaces the projection and splits at the stop. [nominal] = the projected
+ * values in the euros of their month (the history is as recorded; the FIRE
+ * number line is dropped - it is a today's-euros figure).
  */
-internal fun fireChartSeries(fire: FireOverview, now: YearMonth): FireChartSeries {
+internal fun fireChartSeries(fire: FireOverview, now: YearMonth, nominal: Boolean = false): FireChartSeries {
     val start = fire.history.firstOrNull()?.first?.takeIf { it < now } ?: now
     fun x(month: YearMonth): Float = (month.year * 12L + month.monthValue - (start.year * 12L + start.monthValue)).toFloat()
     val origin = x(now) to fire.investableEur
-    fun line(pick: (FireOverview.ProjectionYear) -> Double) =
-        listOf(origin) + fire.projection.map { x(now.plusYears(it.year.toLong())) to pick(it) }
+    val years = fire.phase.ifEmpty { fire.projection }
+    fun line(pick: (FireOverview.ProjectionYear) -> Double) = listOf(origin) + years.map {
+        val month = now.plusYears(it.year.toLong())
+        x(month) to (if (nominal) fire.nominal(pick(it), month, now) else pick(it))
+    }
+    val stopX = fire.withdrawal?.takeIf { fire.phase.isNotEmpty() }?.start?.let { x(it) }
+    // The first point at or after the stop belongs to both parts, so they join.
+    fun split(points: List<Pair<Float, Double>>): Pair<List<Pair<Float, Double>>, List<Pair<Float, Double>>> {
+        if (stopX == null) return points to emptyList()
+        val boundary = points.indexOfFirst { it.first >= stopX }
+        if (boundary < 0) return points to emptyList()
+        return points.subList(0, boundary + 1) to points.subList(boundary, points.size)
+    }
+    val (expected, afterExpected) = split(line { it.deterministicEur })
+    val (p10, afterP10) = split(line { it.p10Eur })
+    val (p50, afterP50) = split(line { it.p50Eur })
+    val (p90, afterP90) = split(line { it.p90Eur })
     return FireChartSeries(
         start = start,
         history = fire.history.map { (m, v) -> x(m) to v },
-        expected = line { it.deterministicEur },
-        p10 = line { it.p10Eur },
-        p50 = line { it.p50Eur },
-        p90 = line { it.p90Eur },
-        target = fire.fireNumberEur,
+        expected = expected,
+        p10 = p10,
+        p50 = p50,
+        p90 = p90,
+        target = fire.fireNumberEur.takeIf { !nominal },
+        afterExpected = afterExpected,
+        afterP10 = afterP10,
+        afterP50 = afterP50,
+        afterP90 = afterP90,
     )
 }
 
@@ -58,17 +86,20 @@ internal fun FireChart(
     series: FireChartSeries,
     lineColor: Int,
     bandColor: Int,
+    afterLineColor: Int,
+    afterBandColor: Int,
     backgroundColor: Int,
     targetColor: Int,
     labelColor: Int,
     a11yDescription: String,
 ) {
     val display by DisplayCurrency.state.collectAsState()
-    val signature = series.hashCode().toString() + "|" + display.code + display.perEur + "|" + lineColor + "|" + bandColor + "|" + backgroundColor
+    val colors = FireChartColors(lineColor, bandColor, afterLineColor, afterBandColor, backgroundColor, targetColor, labelColor)
+    val signature = series.hashCode().toString() + "|" + display.code + display.perEur + "|" + colors.hashCode()
     AndroidView(
         factory = { context ->
             LineChart(context).apply {
-                applyFire(series, lineColor, bandColor, backgroundColor, targetColor, labelColor)
+                applyFire(series, colors)
                 contentDescription = a11yDescription
                 setTag(signature)
             }
@@ -76,7 +107,7 @@ internal fun FireChart(
         update = { chart ->
             chart.followPrivacy()
             if (chart.getTag() != signature) {
-                chart.applyFire(series, lineColor, bandColor, backgroundColor, targetColor, labelColor)
+                chart.applyFire(series, colors)
                 chart.contentDescription = a11yDescription
                 chart.setTag(signature)
             }
@@ -85,14 +116,19 @@ internal fun FireChart(
     )
 }
 
-private fun LineChart.applyFire(
-    series: FireChartSeries,
-    lineColor: Int,
-    bandColor: Int,
-    backgroundColor: Int,
-    targetColor: Int,
-    labelColor: Int,
-) {
+private data class FireChartColors(
+    val line: Int,
+    val band: Int,
+    val afterLine: Int,
+    val afterBand: Int,
+    val background: Int,
+    val target: Int,
+    val label: Int,
+)
+
+private fun LineChart.applyFire(series: FireChartSeries, colors: FireChartColors) {
+    val labelColor = colors.label
+    val backgroundColor = colors.background
     description.isEnabled = false
     legend.isEnabled = false
     axisRight.isEnabled = false
@@ -124,14 +160,17 @@ private fun LineChart.applyFire(
 
     fun shown(points: List<Pair<Float, Double>>) = points.map { (x, eur) -> Entry(x, DisplayCurrency.fromEur(eur).toFloat()) }
     val target = series.target?.let { DisplayCurrency.fromEur(it) }
-    val all = (series.history + series.expected + series.p10 + series.p90).map { DisplayCurrency.fromEur(it.second) }
+    // The upper band of the decades after the stop runs to many times the
+    // rest: it is clipped at the top rather than flattening the way there.
+    val all = (series.history + series.expected + series.p10 + series.p90 + series.afterExpected + series.afterP10)
+        .map { DisplayCurrency.fromEur(it.second) }
     val bottom = minOf(0.0, all.minOrNull() ?: 0.0)
     axisLeft.axisMinimum = bottom.toFloat()
     axisLeft.axisMaximum = (maxOf(all.maxOrNull() ?: 0.0, target ?: 0.0) * 1.08).toFloat().coerceAtLeast(1f)
     axisLeft.removeAllLimitLines()
     if (target != null) {
         axisLeft.addLimitLine(LimitLine(target.toFloat()).apply {
-            this.lineColor = targetColor
+            this.lineColor = colors.target
             lineWidth = 1.5f
             enableDashedLine(10f, 6f, 0f)
         })
@@ -149,18 +188,24 @@ private fun LineChart.applyFire(
         fillAlpha = 255
         setFillFormatter { _, _ -> bottom.toFloat() }
     }
-    fun line(points: List<Pair<Float, Double>>, width: Float, alpha: Int = 255) = LineDataSet(shown(points), "").apply {
+    fun line(points: List<Pair<Float, Double>>, width: Float, color: Int, alpha: Int = 255) = LineDataSet(shown(points), "").apply {
         setDrawValues(false)
         setDrawCircles(false)
         this.lineWidth = width
-        setColor(lineColor, alpha)
+        setColor(color, alpha)
     }
     val sets = buildList {
-        add(area(series.p90, bandColor))
+        add(area(series.p90, colors.band))
         add(area(series.p10, backgroundColor))
-        add(line(series.p50, 1f, 140))
-        if (series.history.isNotEmpty()) add(line(series.history, 2f))
-        add(line(series.expected, 2f))
+        if (series.afterExpected.isNotEmpty()) {
+            add(area(series.afterP90, colors.afterBand))
+            add(area(series.afterP10, backgroundColor))
+            add(line(series.afterP50, 1f, colors.afterLine, 140))
+            add(line(series.afterExpected, 2f, colors.afterLine))
+        }
+        add(line(series.p50, 1f, colors.line, 140))
+        if (series.history.isNotEmpty()) add(line(series.history, 2f, colors.line))
+        add(line(series.expected, 2f, colors.line))
     }
     data = LineData(sets)
     extraBottomOffset = 4f
