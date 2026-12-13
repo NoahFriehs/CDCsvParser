@@ -549,6 +549,13 @@
     <string name="spending_budget_help" formatted="false">You get a notification when a month reaches 80 % and 100 % of the limit.</string>
     <string name="spending_budget_invalid">Please pick a category and enter an amount above 0.</string>
     <string name="spending_pick_category">File under:</string>
+    <string name="spending_merge_with">Merge with another merchant…</string>
+    <string name="spending_merge_title">Merge %1$s with</string>
+    <string name="spending_merge_help">Both names\' payments count as one merchant, shown under the newer name.</string>
+    <string name="spending_merge_search">Search merchants</string>
+    <string name="spending_merge_none">No other merchant matches.</string>
+    <string name="spending_merge_includes">Includes %1$s</string>
+    <string name="spending_merge_undo">Undo merge</string>
     <string name="category_groceries">Groceries</string>
     <string name="category_dining">Dining out</string>
     <string name="category_transport">Transport</string>

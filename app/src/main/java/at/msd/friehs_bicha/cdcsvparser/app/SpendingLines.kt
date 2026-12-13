@@ -6,14 +6,15 @@ import java.time.YearMonth
 import java.time.format.DateTimeParseException
 
 /**
- * The JVM mirror of the core's spending views (`coreQuery`) and of the two
+ * The JVM mirror of the core's spending views (`coreQuery`) and of the
  * user-editable sheet kinds behind them: the merchant category override
- * (`CM`) and the monthly budget (`BG`). The core owns the vocabulary, the
+ * (`CM`), the merchant merge (`MA`) and the monthly budget (`BG`). The core owns the vocabulary, the
  * categorization and every figure; this file only builds and parses lines.
  */
 object SpendingLines {
     const val KIND_OVERRIDE = "CM"
     const val KIND_BUDGET = "BG"
+    const val KIND_MERGE = "MA"
 
     /** The core's category tokens, display order (the core's `CATEGORIES` query returns the same). */
     val CATEGORIES = listOf(
@@ -30,6 +31,9 @@ object SpendingLines {
         val payments: Int,
         val overridden: Boolean,
     )
+
+    /** One merchant merge: [from] joined the merchant shown as [group]. */
+    data class Merge(val id: String, val from: String, val group: String)
 
     enum class Cadence { WEEKLY, MONTHLY, YEARLY, DAYS }
 
@@ -111,6 +115,13 @@ object SpendingLines {
         )
     }
 
+    /** A `MERGES` line: `MRG;<id>;<from>;<group>`. */
+    fun parseMerge(line: String): Merge? {
+        val f = LiabilityLine.splitLine(line)
+        if (f.size != 4 || f[0] != "MRG" || f[1].isEmpty()) return null
+        return Merge(f[1], f[2], f[3])
+    }
+
     fun parseRecurring(line: String): Recurring? {
         val f = LiabilityLine.splitLine(line)
         if ((f.size != 8 && f.size != 10) || f[0] != "REC" || f[2] !in CATEGORIES) return null
@@ -168,6 +179,18 @@ object SpendingLines {
     /** `CM;<id>;<merchant>;<category>` - one override per merchant (the core replaces an older one). */
     fun overrideLine(id: String, merchant: String, category: String): String =
         "$KIND_OVERRIDE;$id;${LiabilityLine.escapeField(merchant)};$category"
+
+    /**
+     * `MA;<id>;<from>;<to>` - both merchants' payments count as one
+     * merchant (the core shows the newer name and refuses two names that
+     * are already one group).
+     */
+    fun mergeLine(id: String, from: String, to: String): String =
+        "$KIND_MERGE;$id;${LiabilityLine.escapeField(from)};${LiabilityLine.escapeField(to)}"
+
+    /** The merge partners [merchant] can join: the other merchants matching [search] (case-insensitive). */
+    fun mergeCandidates(merchant: String, all: List<String>, search: String): List<String> =
+        all.distinct().filter { it != merchant && it.contains(search.trim(), ignoreCase = true) }
 
     /**
      * `BG;<id>;<category>;<limitEur>` from the dialog input; null = not a

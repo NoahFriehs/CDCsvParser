@@ -59,6 +59,25 @@ class SpendingLinesTest {
     }
 
     @Test
+    fun buildsAndReadsTheMerchantMerge() {
+        assertEquals("MA;m1;yfood labs gmbh;yfood.eu;;x", SpendingLines.mergeLine("m1", "yfood labs gmbh", "yfood.eu;x"))
+        assertEquals(
+            SpendingLines.Merge("m1", "yfood labs gmbh", "yfood.eu;x"),
+            SpendingLines.parseMerge("MRG;m1;yfood labs gmbh;yfood.eu;;x"),
+        )
+        assertNull(SpendingLines.parseMerge("MRG;m1;only two"))
+        assertNull(SpendingLines.parseMerge("MER;m1;a;b"))
+    }
+
+    @Test
+    fun mergeCandidatesAreTheOtherMerchantsMatchingTheSearch() {
+        val all = listOf("yfood.eu", "YFOOD LABS GMBH", "Billa", "yfood.eu")
+        assertEquals(listOf("YFOOD LABS GMBH", "Billa"), SpendingLines.mergeCandidates("yfood.eu", all, ""))
+        assertEquals(listOf("YFOOD LABS GMBH"), SpendingLines.mergeCandidates("yfood.eu", all, " yfood "))
+        assertEquals(emptyList<String>(), SpendingLines.mergeCandidates("Billa", listOf("Billa"), ""))
+    }
+
+    @Test
     fun parsesTheBudgetAlert() {
         val fired = FiredLine.parse("FIRED;BUDGET;b1;GROCERIES;80;85;100") as FiredLine.Budget
         assertEquals(80, fired.level)

@@ -124,6 +124,19 @@ struct CategoryOverride {
     SpendCategory category = SpendCategory::Other;
 };
 
+//! A user merge of two merchant spellings of one vendor ("yfood labs
+//! gmbh" + "yfood.eu"): the spending views group both keys' payments as
+//! one merchant. Merges chain into groups (A+B, B+C = one group of three).
+//! Both are texts as shown, keyed by Spending::merchantKey.
+struct MerchantAlias {
+    //! App-generated id (a UUID), the upsert/delete key.
+    std::string id;
+    //! The merged merchant (escaped text, max 512).
+    std::string from;
+    //! The merchant it joins (escaped text, max 512).
+    std::string to;
+};
+
 //! One fund's deemed distribution for a year (ausschüttungsgleiche Erträge,
 //! from the OeKB fund report), entered by the user: the broker statement
 //! does not carry it. The tax overview taxes it and raises the fund's basis.
@@ -358,9 +371,16 @@ public:
 
     //! The category overrides (active; input order) and as the
     //! merchant key -> category map the spending views take (a later
-    //! entry for the same key wins).
+    //! entry for the same key - or the same merged group, under its group
+    //! key - wins).
     const std::vector<CategoryOverride> &getCategoryOverrides() const { return overrides_; }
     std::map<std::string, SpendCategory> overrideMap() const;
+
+    //! The merchant merges (active; input order) and as the merchant key ->
+    //! group key map (every merged key except the group key itself; the
+    //! group key = the group's smallest key).
+    const std::vector<MerchantAlias> &getMerchantAliases() const { return aliases_; }
+    std::map<std::string, std::string> aliasMap() const;
 
     //! The watchlist (active; input order).
     const std::vector<WatchItem> &getWatchlist() const { return watchlist_; }
@@ -519,12 +539,15 @@ public:
     //! The category override line (kind "CM"):
     //!   CM;<id>;<merchant>;<category>   (merchant escaped, max 512;
     //!   category one of the Spending tokens)
+    //! The merchant merge line (kind "MA"):
+    //!   MA;<id>;<fromMerchant>;<toMerchant>   (both escaped, max 512, keys
+    //!   differ; a merge of two keys already in one group is rejected)
     //! The budget line (kind "BG"):
     //!   BG;<id>;<category>;<limitEur>   (limit decimal > 0)
     //! The watchlist line (kind "W"):
     //!   W;<id>;<symbol>;<added YYYY-MM-DD>
     //! The KIND PREFIX selects the collection; this build activates
-    //! "L", "A", "G", "AL", "S", "T", "CM", "BG", "W", "DD", "QW", "TO", "TP", "GI", "FS" and "MP" (a mapping
+    //! "L", "A", "G", "AL", "S", "T", "CM", "MA", "BG", "W", "DD", "QW", "TO", "TP", "GI", "FS" and "MP" (a mapping
     //! profile, MappedCsv::toLine) ("BX" is core-owned). setLine is a validator-fronted UPSERT BY id: a
     //! rejected line (bad shape/text/number/date/category, or a kind this
     //! build does not activate) leaves the sheet completely untouched and
@@ -608,6 +631,13 @@ private:
     static bool parseDeemedLine(const std::string &line, std::string &outId, DeemedDistribution &out);
     static bool parseBudgetLatchLine(const std::string &line, std::string &outKey, int &outLevel);
     static std::string overrideLine(const CategoryOverride &o);
+    //! Parse + validate one merchant merge (shape, texts, distinct keys).
+    static bool parseAliasLine(const std::string &line, std::string &outId, MerchantAlias &out);
+    static std::string aliasLine(const MerchantAlias &a);
+    //! [aliases]' merchant key -> group key map; false when a merge links
+    //! two keys that are already one group (the map is filled either way).
+    static bool resolveAliases(const std::vector<MerchantAlias> &aliases,
+                               std::map<std::string, std::string> &out);
     static std::string budgetLine(const Budget &b);
     static std::string watchLine(const WatchItem &w);
     static std::string deemedLine(const DeemedDistribution &d);
@@ -647,6 +677,7 @@ private:
     std::map<std::string, GoalLatch> goalLatches_;
     std::vector<ManualTx> manualTxs_;
     std::vector<CategoryOverride> overrides_;
+    std::vector<MerchantAlias> aliases_;
     std::vector<Budget> budgets_;
     std::vector<WatchItem> watchlist_;
     std::vector<DeemedDistribution> deemed_;

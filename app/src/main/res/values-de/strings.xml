@@ -542,6 +542,13 @@
     <string name="spending_budget_help" formatted="false">Sie werden benachrichtigt, wenn ein Monat 80 % und 100 % des Limits erreicht.</string>
     <string name="spending_budget_invalid">Bitte wählen Sie eine Kategorie und geben Sie einen Betrag über 0 ein.</string>
     <string name="spending_pick_category">Zuordnen zu:</string>
+    <string name="spending_merge_with">Mit anderem Händler zusammenführen…</string>
+    <string name="spending_merge_title">%1$s zusammenführen mit</string>
+    <string name="spending_merge_help">Die Zahlungen beider Namen zählen als ein Händler und erscheinen unter dem neueren Namen.</string>
+    <string name="spending_merge_search">Händler suchen</string>
+    <string name="spending_merge_none">Kein anderer Händler passt.</string>
+    <string name="spending_merge_includes">Enthält %1$s</string>
+    <string name="spending_merge_undo">Zusammenführung aufheben</string>
     <string name="category_groceries">Lebensmittel</string>
     <string name="category_dining">Essen &amp; Trinken</string>
     <string name="category_transport">Mobilität</string>

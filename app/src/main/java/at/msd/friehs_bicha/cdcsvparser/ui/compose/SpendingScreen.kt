@@ -9,7 +9,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -19,6 +22,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -62,21 +66,28 @@ private data class SpendingState(
     val budgets: List<SpendingLines.BudgetStatus> = emptyList(),
     val merchants: List<SpendingLines.MerchantSpend> = emptyList(),
     val recurring: List<SpendingLines.Recurring> = emptyList(),
+    val merges: List<SpendingLines.Merge> = emptyList(),
+    /** Every merchant of the whole history (the merge partners). */
+    val allMerchants: List<String> = emptyList(),
 )
 
 private sealed interface SpendingDialog {
     /** Set / change / remove the budget of [category] ([current] = none yet). */
     data class Budget(val category: String?, val current: SpendingLines.BudgetStatus?) : SpendingDialog
 
-    /** Re-file [merchant] under another category. */
+    /** Re-file [merchant] under another category, or undo one of its merges. */
     data class Merchant(val merchant: SpendingLines.MerchantSpend) : SpendingDialog
+
+    /** Pick the merchant [merchant] joins. */
+    data class Merge(val merchant: SpendingLines.MerchantSpend) : SpendingDialog
 }
 
 /**
  * Card spending by category, monthly budgets, the merchants behind the
- * figures (tap one to re-file it) and the recurring payments. Every figure
- * is CORE-computed (`coreQuery`); the overrides and budgets are core sheet
- * entries - this screen builds lines and renders.
+ * figures (tap one to re-file it or merge it with another spelling) and the
+ * recurring payments. Every figure is CORE-computed (`coreQuery`); the
+ * overrides, merges and budgets are core sheet entries - this screen builds
+ * lines and renders.
  */
 @Composable
 fun SpendingScreen(onImport: () -> Unit = {}) {
@@ -108,6 +119,8 @@ fun SpendingScreen(onImport: () -> Unit = {}) {
                 budgets = CoreService.query("BUDGETS;$ym").mapNotNull { SpendingLines.parseBudget(it) },
                 merchants = CoreService.query("MERCHANTS;$ym").mapNotNull { SpendingLines.parseMerchant(it) },
                 recurring = CoreService.query("RECURRING").mapNotNull { SpendingLines.parseRecurring(it) },
+                merges = CoreService.query("MERGES").mapNotNull { SpendingLines.parseMerge(it) },
+                allMerchants = CoreService.query("MERCHANTS;ALL").mapNotNull { SpendingLines.parseMerchant(it)?.merchant },
             )
         } ?: state
     }
@@ -183,9 +196,20 @@ fun SpendingScreen(onImport: () -> Unit = {}) {
         )
         is SpendingDialog.Merchant -> CategoryPickerDialog(
             merchant = d.merchant,
+            merges = state.merges.filter { it.group == d.merchant.merchant },
             onDismiss = { dialog = null },
             onPick = { category ->
                 edit(SpendingLines.overrideLine(UUID.randomUUID().toString(), d.merchant.merchant, category), null)
+            },
+            onMerge = { dialog = SpendingDialog.Merge(d.merchant) },
+            onUndoMerge = { merge -> edit(null, SpendingLines.KIND_MERGE + merge.id) },
+        )
+        is SpendingDialog.Merge -> MergePickerDialog(
+            merchant = d.merchant.merchant,
+            all = state.allMerchants,
+            onDismiss = { dialog = null },
+            onPick = { other ->
+                edit(SpendingLines.mergeLine(UUID.randomUUID().toString(), d.merchant.merchant, other), null)
             },
         )
         null -> Unit
@@ -505,8 +529,11 @@ private fun BudgetDialog(
 @Composable
 private fun CategoryPickerDialog(
     merchant: SpendingLines.MerchantSpend,
+    merges: List<SpendingLines.Merge>,
     onDismiss: () -> Unit,
     onPick: (String) -> Unit,
+    onMerge: () -> Unit,
+    onUndoMerge: (SpendingLines.Merge) -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -528,6 +555,78 @@ private fun CategoryPickerDialog(
                             .clickable { onPick(c) }
                             .padding(vertical = 8.dp),
                     )
+                }
+                HorizontalDivider()
+                merges.forEach { merge ->
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            stringResource(R.string.spending_merge_includes, merge.from),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = { onUndoMerge(merge) }, modifier = Modifier.a11yTarget()) {
+                            Text(stringResource(R.string.spending_merge_undo))
+                        }
+                    }
+                }
+                TextButton(onClick = onMerge, modifier = Modifier.a11yTarget()) {
+                    Text(stringResource(R.string.spending_merge_with))
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.a11yTarget()) {
+                Text(stringResource(R.string.assets_cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun MergePickerDialog(
+    merchant: String,
+    all: List<String>,
+    onDismiss: () -> Unit,
+    onPick: (String) -> Unit,
+) {
+    var search by remember { mutableStateOf("") }
+    val candidates = remember(merchant, all, search) { SpendingLines.mergeCandidates(merchant, all, search) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.spending_merge_title, merchant)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    stringResource(R.string.spending_merge_help),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextField(
+                    value = search,
+                    onValueChange = { search = it },
+                    label = { Text(stringResource(R.string.spending_merge_search)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (candidates.isEmpty()) {
+                    Text(
+                        stringResource(R.string.spending_merge_none),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
+                    items(candidates) { other ->
+                        Text(
+                            text = other,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onPick(other) }
+                                .padding(vertical = 10.dp),
+                        )
+                    }
                 }
             }
         },

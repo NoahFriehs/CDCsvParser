@@ -396,13 +396,30 @@ std::vector<std::string> DataHolder::query(const std::string &q) {
         for (const auto &t: sheet_.getForeignTax()) foreignWht[t.year] += t.eur;
         return E1kv::compute(lines, foreignWht);
     }
-    const auto rows = Spending::rowsFrom(transactionManager->getCardTransactions());
+    const auto aliases = sheet_.aliasMap();
+    auto rows = Spending::rowsFrom(transactionManager->getCardTransactions());
+    Spending::applyAliases(rows, aliases);
     const auto overrides = sheet_.overrideMap();
     if (head == "FIRE") {
         const std::tm today = SheetSerde::todayWallClock();
         return Fire::compute(sheet_.fireSettings(),
                              sheet_.investableNetWorth(transactionManager->getTotalValueOfAssetsIncludingBuffer(), today),
                              rows, arg, today);
+    }
+    if (head == "MERGES") {
+        // The group's shown name: the display text of any of its rows (a
+        // merged group's rows all carry its newest text).
+        std::map<std::string, std::string> names;
+        for (const auto &r: rows) names.emplace(r.key, Spending::displayMerchant(r.merchant));
+        std::vector<std::string> out;
+        for (const auto &a: sheet_.getMerchantAliases()) {
+            const std::string key = Spending::merchantKey(a.from);
+            const auto group = aliases.find(key);
+            const auto name = names.find(group == aliases.end() ? key : group->second);
+            out.push_back("MRG;" + a.id + ";" + SheetSerde::escapeField(a.from) + ";" +
+                          SheetSerde::escapeField(name == names.end() ? a.to : name->second));
+        }
+        return out;
     }
     if (head == "MONTHS") {
         std::set<std::string> months;
@@ -528,7 +545,9 @@ std::vector<std::string> DataHolder::budgetCheckLocked(const std::tm &today, boo
     const std::string month = monthOf(today);
     if (sheet_.pruneBudgetLatches(month)) changed = true;
     if (sheet_.getBudgets().empty()) return {};
-    const auto rows = Spending::rowsFrom(transactionManager->getCardTransactions());
+    const auto aliases = sheet_.aliasMap();
+    auto rows = Spending::rowsFrom(transactionManager->getCardTransactions());
+    Spending::applyAliases(rows, aliases);
     const auto overrides = sheet_.overrideMap();
     std::vector<std::string> fired;
     for (const auto &b: sheet_.getBudgets()) {
