@@ -67,10 +67,6 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.SettingsPage
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SpendingScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TaxScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.WrapUpScreen
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
-import at.msd.friehs_bicha.cdcsvparser.util.Privacy
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
  * The single-activity shell: one top bar (the destination's title, up), the
@@ -111,14 +107,6 @@ fun AppNavHost(showLoginFirst: Boolean) {
     LaunchedEffect(Unit) {
         if (showLoginFirst) navController.navigate(LoginRoute)
     }
-    // The pre-frame privacy read waits at most 500 ms for the settings: apply
-    // the stored choice again once they are surely loaded.
-    val appContext = LocalContext.current.applicationContext
-    LaunchedEffect(Unit) {
-        val hidden = withContext(Dispatchers.IO) { PreferenceHelper.getPrivacyMode(appContext) }
-        if (hidden != Privacy.hidden) Privacy.set(hidden)
-    }
-
     val coreBusyText = stringResource(R.string.core_busy)
     LaunchedEffect(Unit) {
         CoreBusy.events.collect { snackbarHostState.showSnackbar(coreBusyText) }
