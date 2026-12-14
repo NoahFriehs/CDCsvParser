@@ -83,14 +83,13 @@ internal fun ChartPanel(
     val walletData by produceState(remember { parseWalletSeries(walletSeries) }, walletSeries) {
         value = withContext(Dispatchers.Default) { parseWalletSeries(walletSeries) }
     }
-    // The aggregate (all-wallets) chart keeps the legacy crypto-only
-    // scope: the EUR cash buffer is now a first-class per-wallet scope
-    // entry (face value) and shows up in the scope row, but it must not
-    // leak into the aggregate value line - that line stays byte-
-    // identical to the pinned card / 4-line total, which excludes the
-    // buffer. The explicit filter is the app-side scope decision (the
-    // core emits the buffer in the per-wallet family now).
-    val walletDataCryptoOnly = remember(walletData) { walletData.filterKeys { it != "EUR" } }
+    // The aggregate (all-wallets) chart keeps the card scope: the cash
+    // wallets (EUR, USD, ...) are first-class per-wallet scope entries (face
+    // value) and show up in the scope row, but they must not leak into the
+    // aggregate value line - that line stays equal to the card / 4-line
+    // total, which excludes every fiat wallet. The explicit filter is the
+    // app-side scope decision (the core emits cash in the per-wallet family).
+    val walletDataCryptoOnly = remember(walletData) { chartAggregateWallets(walletData) }
     val appContext = LocalContext.current.applicationContext
     // The part the aggregate sums (crypto, securities or both), remembered
     // per device; with only one kind held there is nothing to choose.

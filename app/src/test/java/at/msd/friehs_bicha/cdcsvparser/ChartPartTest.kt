@@ -2,6 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser
 
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ChartPart
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.DailyPoint
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chartAggregateWallets
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.chartPartWallets
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.hasBothChartParts
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parsePartSpent
@@ -20,6 +21,14 @@ class ChartPartTest {
         assertEquals(wallets, chartPartWallets(wallets, ChartPart.ALL))
         assertEquals(setOf("BTC", "CRO"), chartPartWallets(wallets, ChartPart.CRYPTO).keys)
         assertEquals(setOf("IE00B4L5Y983"), chartPartWallets(wallets, ChartPart.SECURITIES).keys)
+    }
+
+    @Test
+    fun theAggregateLeavesOutEveryCashWallet() {
+        // The cards and the core's spent series leave out every fiat wallet:
+        // a USD cash wallet in the value line would break the telescoping.
+        val held = mapOf("BTC" to 1, "EUR" to 2, "USD" to 3, "GBP" to 4, "IE00B4L5Y983" to 5)
+        assertEquals(setOf("BTC", "IE00B4L5Y983"), chartAggregateWallets(held).keys)
     }
 
     @Test

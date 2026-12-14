@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import java.time.LocalDate
 import java.time.YearMonth
@@ -35,6 +36,9 @@ fun parseWalletSeries(rows: List<String>): Map<String, List<WalletDay>> {
     lastWalletParse = rows to out
     return out
 }
+
+/** The wallets the aggregate chart sums: no cash wallet, as on the cards. */
+fun <T> chartAggregateWallets(wallets: Map<String, T>): Map<String, T> = wallets.filterKeys { !FiatCash.isFiat(it) }
 
 /** Which part of the portfolio the aggregate chart sums. */
 enum class ChartPart { ALL, CRYPTO, SECURITIES }
