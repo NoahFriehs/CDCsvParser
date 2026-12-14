@@ -31,7 +31,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import at.msd.friehs_bicha.cdcsvparser.core.CoreBusy
-import at.msd.friehs_bicha.cdcsvparser.core.CoreBusyException
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
@@ -97,16 +96,22 @@ fun ImportHost(
             // thread, busy during an import) run off the main thread.
             val picked = withContext(Dispatchers.IO) {
                 uris.mapNotNull { uri ->
-                    try {
-                        val (file, dedup) = ImportDispatch.storePicked(context, uri)
-                        Triple(file, dedup, ImportDispatch.typeUndecided(file))
-                    } catch (e: CoreBusyException) {
-                        CoreBusy.report()
-                        null
-                    } catch (e: Exception) {
-                        FileLog.e("ImportHost", "Error handling selected file: $e")
-                        failed = e.message ?: parseError
-                        null
+                    val outcome = checkPick(
+                        store = { ImportDispatch.storePicked(context, uri) },
+                        undecided = ImportDispatch::typeUndecided,
+                        discard = { file, dedup -> ImportDispatch.discardPick(context, file, dedup) },
+                    )
+                    when (outcome) {
+                        is PickOutcome.Stored -> Triple(outcome.file, outcome.dedup, outcome.undecided)
+                        PickOutcome.Busy -> {
+                            CoreBusy.report()
+                            null
+                        }
+                        is PickOutcome.Failed -> {
+                            FileLog.e("ImportHost", "Error handling selected file: ${outcome.message}")
+                            failed = outcome.message ?: parseError
+                            null
+                        }
                     }
                 }
             }

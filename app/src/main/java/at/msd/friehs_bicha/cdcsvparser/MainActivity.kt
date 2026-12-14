@@ -33,6 +33,13 @@ class MainActivity : AppCompatActivity() {
         // Before the first frame: privacy mode must never flash real amounts.
         Privacy.set(PreferenceHelper.getPrivacyMode(applicationContext))
         SecureScreens.set(PreferenceHelper.getSecureScreens(applicationContext))
+        // A slow cold start read the defaults above (the read stops waiting):
+        // both flags follow the stored values once they are in.
+        val app = applicationContext
+        PreferenceHelper.whenLoaded {
+            Privacy.set(PreferenceHelper.getPrivacyMode(app))
+            SecureScreens.set(PreferenceHelper.getSecureScreens(app))
+        }
         DisplayLocale.refresh()
         if (fresh && intent.hasExtra("fastStart")) {
             intent.removeExtra("fastStart")

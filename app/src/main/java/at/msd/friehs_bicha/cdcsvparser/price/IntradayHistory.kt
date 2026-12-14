@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
+import at.msd.friehs_bicha.cdcsvparser.core.WipeEpoch
 import at.msd.friehs_bicha.cdcsvparser.App
 
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
@@ -62,6 +63,10 @@ class IntradayHistory(
         get() = File(cacheDir(), "history_prices_intraday.json")
 
     private val memo = HashMap<String, IntradayData>()
+
+    // This pass's series belong to the state it started in: after a "delete
+    // all data" they must not be written back into the deleted cache file.
+    private val startEpoch = WipeEpoch.current()
     private var loaded = false
 
     /**
@@ -297,6 +302,10 @@ class IntradayHistory(
     }
 
     private fun saveCache() {
+        if (WipeEpoch.current() != startEpoch) {
+            FileLog.i(TAG, "A wipe ran during the pass; its cache is not saved.")
+            return
+        }
         try {
             SeriesCacheFile.write(cacheFile, "a", memo.mapValues { SeriesCacheFile.Entry(it.value.anchorDay, it.value.points) })
         } catch (e: Exception) {

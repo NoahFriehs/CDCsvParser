@@ -27,6 +27,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.core.WipeEpoch
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.DataWipe
@@ -159,6 +160,8 @@ class SettingsViewModel : ViewModel() {
 
     /** Deletes the on-disk price caches + the in-memory cache; true = something was deleted. */
     suspend fun deletePriceCaches(): Boolean = withContext(Dispatchers.IO) {
+        // A fetch already on the network must not write the deleted caches back.
+        WipeEpoch.bump()
         var deleted = 0
         for (name in DataWipe.PRICE_CACHE_FILE_NAMES) {
             val file = File(context.filesDir, name)

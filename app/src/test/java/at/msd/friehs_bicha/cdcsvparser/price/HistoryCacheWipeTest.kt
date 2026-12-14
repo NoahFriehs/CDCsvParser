@@ -1,0 +1,66 @@
+package at.msd.friehs_bicha.cdcsvparser.price
+
+import at.msd.friehs_bicha.cdcsvparser.core.WipeEpoch
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+/**
+ * "Delete all data" while the chart's history pass is on the network: the
+ * pass holds the pre-wipe series in memory and must not write them back
+ * into the deleted history cache.
+ */
+class HistoryCacheWipeTest {
+
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    /** A flat series; [during] runs while the request is "on the network". */
+    private class Source(private val during: () -> Unit) : DeepHistorySource {
+        override val name = "Wiping"
+        override var passExhausted = false
+        override fun dailyEur(symbol: String, fromDay: Long, toDay: Long): List<Pair<Long, Double>> {
+            during()
+            return (fromDay..toDay).map { it to 100.0 }
+        }
+    }
+
+    private fun provider(dir: File, source: DeepHistorySource): PriceHistoryProvider {
+        val prices = CryptoPricesCryptoCompare()
+        return PriceHistoryProvider(
+            prices,
+            deepChain = DeepHistoryChain(listOf(source)),
+            cacheDir = { dir },
+            newIntraday = { IntradayHistory(prices, cacheDir = { dir }) },
+        )
+    }
+
+    @Test
+    fun aPassRunningThroughAWipeLeavesTheCacheDeleted() = runTest {
+        val dir = tmp.newFolder()
+        val cache = File(dir, PriceHistoryProvider.CACHE_FILE_NAME)
+        var fetches = 0
+        val source = Source {
+            // The wipe lands while the second symbol is fetched: the first
+            // one's series is already in the pass's memory.
+            if (++fetches == 2) {
+                WipeEpoch.bump()
+                cache.delete()
+            }
+        }
+        provider(dir, source).ensureAll(symbols = listOf("BTC", "ETH"), days = 30, anchorDay = null)
+        assertTrue(fetches >= 2)
+        assertFalse("the deleted history cache stays deleted", cache.exists())
+    }
+
+    @Test
+    fun aPassWithoutAWipeStillSaves() = runTest {
+        val dir = tmp.newFolder()
+        provider(dir, Source {}).ensureAll(symbols = listOf("BTC"), days = 30, anchorDay = null)
+        assertTrue(File(dir, PriceHistoryProvider.CACHE_FILE_NAME).exists())
+    }
+}

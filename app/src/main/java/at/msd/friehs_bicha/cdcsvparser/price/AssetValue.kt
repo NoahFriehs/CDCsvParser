@@ -4,6 +4,7 @@ import android.os.Looper
 import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.OfflinePriceNote
+import at.msd.friehs_bicha.cdcsvparser.core.WipeEpoch
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import java.io.File
 import java.io.Serializable
@@ -137,10 +138,20 @@ class AssetValue private constructor() : Serializable {
      * as its explicit 0.0, see [withNoLiveStatic] - and persists, so every
      * path leaves the same cache for the next cold start.
      */
-    private fun storeBulk(bulk: Map<String, Double>) {
+    private fun storeBulk(bulk: Map<String, Double>, epoch: Long): Boolean {
+        if (wipedSince(epoch)) return false
         bulk.forEach { (symbol, price) -> cache.addPrice(symbol, withNoLiveStatic(symbol, price)) }
         persistCache()
+        return true
     }
+
+    /**
+     * True when "delete all data" ran after [epoch] was read: the answer of
+     * a fetch that started before belongs to the wiped state and is dropped
+     * (storing it would write the deleted cache back).
+     */
+    private fun wipedSince(epoch: Long): Boolean =
+        (WipeEpoch.current() != epoch).also { if (it) FileLog.i("AssetValue", "A wipe ran during the fetch; its prices are dropped.") }
 
     /**
      * The connectivity flag writer (result-based): a failed provider
@@ -238,6 +249,7 @@ class AssetValue private constructor() : Serializable {
             return priceFallback(null, cache.getStale(symbol_)?.let { withNoLiveStatic(symbol_, it) }, staticPrice(symbol_))
         }
 
+        val epoch = WipeEpoch.current()
         when (val priceApi = priceProvider.getPrice(symbol_)) {
             null -> {
                 isRunning = false
@@ -253,7 +265,7 @@ class AssetValue private constructor() : Serializable {
                 // entry and beats the static table), and the connection
                 // flag comes back up (the endpoint answered).
                 val kept = withNoLiveStatic(symbol_, priceApi)
-                cache.addPrice(symbol_, kept)
+                if (!wipedSince(epoch)) cache.addPrice(symbol_, kept)
                 isConnected = true
                 return kept
             }
@@ -266,7 +278,7 @@ class AssetValue private constructor() : Serializable {
             }
 
             else -> {
-                cache.addPrice(symbol_, priceApi)
+                if (!wipedSince(epoch)) cache.addPrice(symbol_, priceApi)
                 isConnected = true
                 isRunning = true
                 return priceApi
@@ -385,12 +397,14 @@ class AssetValue private constructor() : Serializable {
             return
         }
         fetchInFlight = true
+        // Read before the fetch is queued: a wipe while it waits counts too.
+        val epoch = WipeEpoch.current()
         executor.execute {
             val flagsBefore = isConnected to isRunning
             var cached = false
             try {
                 val bulk = priceProvider.getPricesBulk(missing)
-                if (bulk.isEmpty() && !probeAnswers(missing)) {
+                if (bulk.isEmpty() && !probeAnswers(missing, epoch)) {
                     // Network failure: cache NOTHING. A failed fetch must
                     // not manufacture 0.0 prices that the re-post would
                     // turn into 0.00 card totals; the previous cache state
@@ -412,10 +426,9 @@ class AssetValue private constructor() : Serializable {
                     // its stale / static fallback and is fetched again on
                     // the next pass; a known-priceless symbol arrives as
                     // an explicit 0.0.
-                    storeBulk(bulk)
+                    cached = storeBulk(bulk, epoch)
                     isConnected = true
                     isRunning = true
-                    cached = true
                 }
             } catch (e: Exception) {
                 FileLog.e("AssetValue", "Bulk price fetch failed: $e")
@@ -433,10 +446,10 @@ class AssetValue private constructor() : Serializable {
      * for [asked] came back empty. Skipped during the rate-limit cooldown
      * and when BTC itself was asked (that answer already failed).
      */
-    private fun probeAnswers(asked: List<String>): Boolean {
+    private fun probeAnswers(asked: List<String>, epoch: Long): Boolean {
         if (priceProvider.isRateLimited() || "BTC" in asked) return false
         val btc = priceProvider.getPricesBulk(listOf("BTC"))["BTC"] ?: return false
-        if (btc > 0.0) cache.addPrice("BTC", btc)
+        if (btc > 0.0 && !wipedSince(epoch)) cache.addPrice("BTC", btc)
         return true
     }
 
@@ -457,8 +470,9 @@ class AssetValue private constructor() : Serializable {
         // No early return on the offline flag: this call is the probe that
         // clears it (a flag left by an earlier failure would otherwise keep
         // every background pass of a warm process from fetching).
+        val epoch = WipeEpoch.current()
         val bulk = priceProvider.getPricesBulk(symbols)
-        if (bulk.isNotEmpty()) storeBulk(bulk)
+        if (bulk.isNotEmpty()) storeBulk(bulk, epoch)
         if (bulk.isEmpty()) markOfflineUnlessRateLimited() else isConnected = true
         isRunning = bulk.isNotEmpty()
         return bulk.isNotEmpty()
@@ -469,6 +483,7 @@ class AssetValue private constructor() : Serializable {
      * background executor.
      */
     fun check() {
+        val epoch = WipeEpoch.current()
         executor.execute {
             when (val priceApi = priceProvider.getPricesBulk(listOf("BTC"))["BTC"]) {
                 null -> {
@@ -484,7 +499,7 @@ class AssetValue private constructor() : Serializable {
                 }
 
                 else -> {
-                    storeBulk(mapOf("BTC" to priceApi))
+                    storeBulk(mapOf("BTC" to priceApi), epoch)
                     isConnected = true
                     isRunning = true
                 }

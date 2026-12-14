@@ -86,6 +86,9 @@ object PreferenceHelper {
     /** Loads the store into the cache and migrates the legacy prefs once. Safe to call more than once. */
     fun init(context: Context) = PreferenceStore.init(context)
 
+    /** Runs [block] once the stored settings are loaded (at once when they are). */
+    fun whenLoaded(block: () -> Unit) = PreferenceStore.whenLoaded(block)
+
     // ------------------------------------------------------------------
     // Public API (identical signatures to the SharedPreferences version)
     // ------------------------------------------------------------------

@@ -39,9 +39,15 @@ internal object PreferenceStore {
     // survive a restart. Only writes run here (they never block a thread).
     private val writes = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
     private val cache = HashMap<String, Any?>()
+
+    // Keys written or removed before the stored values arrived (the readers
+    // stop waiting after LOAD_TIMEOUT_MS): newer than the store's copy.
+    private val writtenBeforeLoad = HashSet<String>()
+    private val loadWaiters = ArrayList<() -> Unit>()
     private val cacheLock = Any()
     private val loadDone = AtomicBoolean(false)
-    private val loaded = CountDownLatch(1)
+    @Volatile
+    private var loaded = CountDownLatch(1)
     private var initialized = false
 
     /**
@@ -70,13 +76,51 @@ internal object PreferenceStore {
             // newer format and wins.
             prefs[stringPreferencesKey(PreferenceHelper.TYPE_KEY)]?.let { migrated[PreferenceHelper.TYPE_KEY] = it }
             migrateLegacyPrefs(appContext, migrated)
-            synchronized(cacheLock) {
-                cache.clear()
-                cache.putAll(migrated)
-            }
-            loadDone.set(true)
-            loaded.countDown()
+            applyLoaded(migrated)
         }
+    }
+
+    /** Installs the stored values as the cache and releases the waiting readers. */
+    internal fun applyLoaded(stored: Map<String, Any?>) {
+        val waiters = synchronized(cacheLock) {
+            val local = writtenBeforeLoad.associateWith { (it in cache) to cache[it] }
+            cache.clear()
+            cache.putAll(stored)
+            local.forEach { (key, kept) ->
+                val (present, value) = kept
+                if (present) cache[key] = value else cache.remove(key)
+            }
+            writtenBeforeLoad.clear()
+            loadDone.set(true)
+            loadWaiters.toList().also { loadWaiters.clear() }
+        }
+        loaded.countDown()
+        waiters.forEach { it() }
+    }
+
+    /**
+     * Runs [block] once the stored values are in the cache: at once when
+     * they are, else on the loading thread when they arrive. A reader that
+     * timed out and took a default (privacy mode on a slow cold start)
+     * reads again here.
+     */
+    fun whenLoaded(block: () -> Unit) {
+        val runNow = synchronized(cacheLock) {
+            if (!loadDone.get()) loadWaiters += block
+            loadDone.get()
+        }
+        if (runNow) block()
+    }
+
+    /** Back to the not-loaded state with an empty cache (JVM tests). */
+    internal fun resetForTest() {
+        synchronized(cacheLock) {
+            cache.clear()
+            writtenBeforeLoad.clear()
+            loadWaiters.clear()
+        }
+        loadDone.set(false)
+        loaded = CountDownLatch(1)
     }
 
     /**
@@ -137,7 +181,10 @@ internal object PreferenceStore {
         synchronized(cacheLock) { cache[key] as? Boolean }
 
     fun put(key: String, value: Any?) {
-        synchronized(cacheLock) { cache[key] = value }
+        synchronized(cacheLock) {
+            cache[key] = value
+            if (!loadDone.get()) writtenBeforeLoad += key
+        }
     }
 
     fun persist(key: String, value: Any?) {
@@ -166,7 +213,10 @@ internal object PreferenceStore {
 
     /** Drops the string [key] from the cache and the store. */
     fun remove(key: String) {
-        synchronized(cacheLock) { cache.remove(key) }
+        synchronized(cacheLock) {
+            cache.remove(key)
+            if (!loadDone.get()) writtenBeforeLoad += key
+        }
         val ds = dataStore ?: return
         writes.launch {
             try {

@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
+import at.msd.friehs_bicha.cdcsvparser.core.WipeEpoch
 import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.FundSources.Fund
@@ -76,6 +77,7 @@ object FundHoldings {
         // The worker and the tab may refresh at once: the second waits and finds today's tries done.
         val funds = isins.filter { it.startsWith("IE") || it.startsWith("LU") }.distinct()
         if (funds.isEmpty()) return false
+        val epoch = WipeEpoch.current()
         val all = cached().toMutableMap()
         var changed = false
         for (isin in funds) {
@@ -91,6 +93,11 @@ object FundHoldings {
             } else {
                 (old ?: Fund(isin)).copy(failures = (old?.failures ?: 0) + 1, lastTryDay = today)
             }
+        }
+        // A wipe during the fetches: the compositions belong to the wiped state.
+        if (WipeEpoch.current() != epoch) {
+            FileLog.i(TAG, "A wipe ran during the refresh; the fund cache is not saved.")
+            return false
         }
         save(all)
         return changed

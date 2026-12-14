@@ -233,8 +233,17 @@ object CoreCipher {
             } else {
                 null
             }
-            val key = keyResolver(keyModel, kdfSalt, kdfIterations)
-                ?: return DocPayloadResult.Unreadable(UnreadableReason.METADATA_MISSING)
+            // KDF metadata no write of this app produces: the KDF itself refuses it.
+            if (kdfSalt != null && kdfSalt.isEmpty() || kdfIterations != null && kdfIterations < 1) {
+                return DocPayloadResult.Unreadable(UnreadableReason.CIPHER_MALFORMED)
+            }
+            // A Keystore that is not available right now is "no local key", not a crash.
+            val key = try {
+                keyResolver(keyModel, kdfSalt, kdfIterations)
+            } catch (e: Exception) {
+                FileLog.e(TAG, "No key for the document: ${e.javaClass.simpleName}")
+                null
+            } ?: return DocPayloadResult.Unreadable(UnreadableReason.METADATA_MISSING)
             val blob = bytesOrNull(doc[FIELD_PAYLOAD])
                 ?: return DocPayloadResult.Unreadable(UnreadableReason.METADATA_MISSING)
             val plain = try {
@@ -309,12 +318,16 @@ object CoreCipher {
             throw CipherDecryptException("ciphertext shorter than IV + tag")
         }
         val iv = blob.copyOfRange(0, GCM_IV_BYTES)
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_BITS, iv))
+        // The init is inside: a key the cipher refuses (wrong size, an
+        // invalidated Keystore key) is as unreadable as a failed tag.
         return try {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_BITS, iv))
             cipher.doFinal(blob.copyOfRange(GCM_IV_BYTES, blob.size))
         } catch (e: GeneralSecurityException) {
             throw CipherDecryptException("GCM authentication failed", e)
+        } catch (e: java.security.ProviderException) {
+            throw CipherDecryptException("the key was refused", e)
         }
     }
 

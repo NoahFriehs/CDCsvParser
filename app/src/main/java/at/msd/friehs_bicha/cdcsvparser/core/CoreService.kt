@@ -22,9 +22,7 @@ import com.google.firebase.auth.FirebaseAuth
 import java.io.File
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -60,7 +58,10 @@ data class ChartSeries(
  */
 class CoreService private constructor() {
 
-    internal val scope = CoroutineScope(SupervisorJob() + coreDispatcher)
+    internal val scope = coreScope(coreDispatcher) { e ->
+        FileLog.e(TAG, "Core job failed: ${e.javaClass.name}: ${e.message}")
+        errorCounter.post((errorCounter.value ?: 0) + 1)
+    }
 
     fun dispatchFastStart() {
         scope.launch { handleStartService() }
@@ -459,7 +460,9 @@ class CoreService private constructor() {
         }
 
         private val stockPassRunning = java.util.concurrent.atomic.AtomicBoolean(false)
-        private val stockScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        private val stockScope = coreScope(Dispatchers.IO) { e ->
+            FileLog.e(TAG, "Stock price pass failed: ${e.javaClass.name}: ${e.message}")
+        }
 
         /** Runs [refreshStockPricesSync] in the background, at most one at a time. */
         fun launchStockPricePass() {
@@ -576,6 +579,9 @@ class CoreService private constructor() {
          * state only (the account-delete path owns the cloud side).
          */
         suspend fun deleteAllData(): DataWipe.Result {
+            // First: a fetch already on the network drops its answer instead
+            // of writing the caches deleted below back.
+            WipeEpoch.bump()
             var coreStateCleared = false
             var filesDeleted = 0
             for (step in DataWipe.STEPS) {

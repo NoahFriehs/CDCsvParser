@@ -513,4 +513,64 @@ class CoreCipherTest {
         assertArrayEquals(byteArrayOf(9, 8, 7), written.toBytes())
         assertEquals(CoreCipher.CIPHER_VERSION, forWrite[CoreCipher.FIELD_CIPHER_VERSION])
     }
+
+    // ------------------------------------------------------------------
+    // A document the device cannot use is an explicit refusal, never a throw
+    // (the cloud load runs on the core scope: a throw there ended the app)
+    // ------------------------------------------------------------------
+
+    /** A password document whose stored KDF metadata is [salt] / [iterations]. */
+    private fun passwordDoc(salt: ByteArray, iterations: Int): Map<String, Any?> {
+        val good = CoreCipher.buildEncryptedDocFields(
+            payloadFixture(), aesKey(3L), KEY_MODEL_PASSWORD, CoreCipher.randomKdfSalt(), CoreCipher.KDF_ITERATIONS,
+        )
+        return hashMapOf<String, Any?>("appSettings" to settingsFixture()).apply {
+            putAll(good)
+            put(CoreCipher.FIELD_KDF_SALT, salt)
+            put(CoreCipher.FIELD_KDF_ITERATIONS, iterations)
+        }
+    }
+
+    /** The app's real password resolver (FirebaseUtil.keyForDocMetadata's password branch). */
+    private val passwordResolver: (String, ByteArray?, Int?) -> SecretKey? = { model, salt, iterations ->
+        if (model == KEY_MODEL_PASSWORD && salt != null && iterations != null) {
+            CoreCipher.derivePasswordKey("pw", salt, iterations)
+        } else {
+            null
+        }
+    }
+
+    @Test
+    fun zeroKdfIterationsAreRefusedNotThrown() {
+        val result = CoreCipher.resolveDocPayload(passwordDoc(CoreCipher.randomKdfSalt(), 0), passwordResolver)
+        assertTrue("got $result", result is DocPayloadResult.Unreadable)
+    }
+
+    @Test
+    fun anEmptyKdfSaltIsRefusedNotThrown() {
+        val result = CoreCipher.resolveDocPayload(passwordDoc(ByteArray(0), CoreCipher.KDF_ITERATIONS), passwordResolver)
+        assertTrue("got $result", result is DocPayloadResult.Unreadable)
+    }
+
+    @Test
+    fun aKeyTheCipherRejectsIsADecryptRefusal() {
+        // A key of the wrong size: Cipher.init refuses it before any GCM check.
+        val badKey = javax.crypto.spec.SecretKeySpec(ByteArray(7), "AES")
+        val result = CoreCipher.resolveDocPayload(fakeKeystoreDoc()) { _, _, _ -> badKey }
+        assertEquals(
+            UnreadableReason.DECRYPT_FAILED,
+            (result as? DocPayloadResult.Unreadable)?.reason,
+        )
+    }
+
+    @Test
+    fun aFailingKeyLookupIsAMissingKey() {
+        val result = CoreCipher.resolveDocPayload(fakeKeystoreDoc()) { _, _, _ ->
+            throw java.security.KeyStoreException("keystore not ready")
+        }
+        assertEquals(
+            UnreadableReason.METADATA_MISSING,
+            (result as? DocPayloadResult.Unreadable)?.reason,
+        )
+    }
 }

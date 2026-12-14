@@ -25,15 +25,15 @@ object FileUtil {
     }
 
     @Throws(IOException::class)
-    private fun readInputStreamAsList(inputStream: InputStream): MutableList<String> {
-        val reader = BufferedReader(InputStreamReader(inputStream))
-        val lines = mutableListOf<String>()
-        var line: String? = reader.readLine()
-        while (line != null) {
-            lines.add(line)
-            line = reader.readLine()
+    internal fun readInputStreamAsList(inputStream: InputStream): MutableList<String> {
+        BufferedReader(InputStreamReader(inputStream)).use { reader ->
+            val lines = mutableListOf<String>()
+            var line: String? = reader.readLine()
+            while (line != null) {
+                lines.add(line)
+                line = reader.readLine()
+            }
+            return lines
         }
-        reader.close()
-        return lines
     }
 }

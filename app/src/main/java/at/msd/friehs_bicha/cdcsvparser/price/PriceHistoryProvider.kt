@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
+import at.msd.friehs_bicha.cdcsvparser.core.WipeEpoch
 import at.msd.friehs_bicha.cdcsvparser.App
 
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
@@ -65,6 +66,10 @@ class PriceHistoryProvider(
 
     /** In-memory copy of the cache file, loaded on demand. */
     private val memo = HashMap<String, DailyPrices>()
+
+    // This pass's series belong to the state it started in: after a "delete
+    // all data" they must not be written back into the deleted cache file.
+    private val startEpoch = WipeEpoch.current()
     private var cacheLoaded = false
 
     companion object {
@@ -190,6 +195,10 @@ class PriceHistoryProvider(
     }
 
     private fun saveCache() {
+        if (WipeEpoch.current() != startEpoch) {
+            FileLog.i(TAG, "A wipe ran during the pass; its cache is not saved.")
+            return
+        }
         try {
             SeriesCacheFile.write(cacheFile, "d", memo.mapValues { SeriesCacheFile.Entry(it.value.fetchedDay, it.value.points) })
         } catch (e: Exception) {

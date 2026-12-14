@@ -36,7 +36,7 @@ object SyncRunner {
             for (file in result.changedFiles) {
                 val type = typeOf(source.kind)
                 PreferenceHelper.setFileType(App.instance, file, type)
-                val mode = CoreModeMapper.toCoreMode(type) ?: continue
+                val mode = importModeOf(source.kind) ?: continue
                 // A busy core (a long import) must not fail the whole sync. The file is
                 // stored and the cursor moved on, so the import is queued behind the
                 // long one: no later sync would bring it back.
@@ -57,6 +57,14 @@ object SyncRunner {
         SyncStore.Kind.KRAKEN -> KrakenSync.sync(source).let { Outcome(it.added, it.changedFiles, it.error) }
         else -> ChainSync.sync(source).let { Outcome(it.added, it.changedFiles, it.error, it.partial) }
     }
+
+    /**
+     * The mode a source's history file is imported with: the AppType
+     * ordinal the import entry points read (not the core's mode number);
+     * null = the core cannot read the type.
+     */
+    internal fun importModeOf(kind: SyncStore.Kind): Int? =
+        typeOf(kind).takeIf { CoreModeMapper.toCoreMode(it) != null }?.ordinal
 
     /** The import type of a source's history files. */
     fun typeOf(kind: SyncStore.Kind): AppType = when (kind) {
