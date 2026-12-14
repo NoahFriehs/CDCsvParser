@@ -70,7 +70,13 @@ add_library(${CMAKE_PROJECT_NAME} SHARED
         Wallet/WalletStruct.h
         Util/CharUtil.h
         Util/Util.cpp
-        Util/CharUtil.cpp)
+        Util/CharUtil.cpp
+        Util/Date.h
+        Util/Date.cpp
+        Util/Text.h
+        Util/Text.cpp
+        Util/Ids.h
+        SheetSerde.h)
 
 
 include_directories(XML)
