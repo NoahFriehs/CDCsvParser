@@ -16,9 +16,9 @@ class SpendingCategoriesTest {
 
     @Test
     fun `the category list equals the core's token table, in order`() {
-        val cpp = File("src/main/cpp/Spending.cpp").readText()
+        val cpp = File("src/main/cpp/SpendingCategorize.cpp").readText()
         val table = Regex("""kTokens\[]\s*=\s*\{(.*?)};""", RegexOption.DOT_MATCHES_ALL).find(cpp)?.groupValues?.get(1)
-            ?: error("kTokens table not found in Spending.cpp")
+            ?: error("kTokens table not found in SpendingCategorize.cpp")
         val tokens = Regex(""""([A-Z_]+)"""").findAll(table).map { it.groupValues[1] }.toList()
         assertEquals(tokens, SpendingLines.CATEGORIES)
     }

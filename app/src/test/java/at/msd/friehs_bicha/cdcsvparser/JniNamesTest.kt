@@ -36,8 +36,10 @@ class JniNamesTest {
         assertTrue("staticBaselinePrice must call the native directly", "getStaticPrice(symbol)" in helper)
         assertTrue("staticBaselinePrice must not hop the core thread", "onCoreThread" !in helper)
 
-        val cpp = File("src/main/cpp/library.cpp").readText()
-        val entry = cpp.substringAfter("CoreService_00024Companion_getStaticPrice(").substringBefore("extern \"C\"")
+        val cpp = File("src/main/cpp/JniBridge.cpp").readText()
+        val marker = "CoreService_00024Companion_getStaticPrice("
+        assertTrue("the getStaticPrice JNI entry is in JniBridge.cpp", marker in cpp)
+        val entry = cpp.substringAfter(marker).substringBefore("extern \"C\"")
         assertTrue("the getStaticPrice JNI entry must not use FileLog", "FileLog" !in entry)
     }
 }

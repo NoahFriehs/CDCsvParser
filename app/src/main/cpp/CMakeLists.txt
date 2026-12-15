@@ -18,17 +18,29 @@ add_library(${CMAKE_PROJECT_NAME} SHARED
         FileLog.h
         library.h
         library.cpp
+        JniBridge.cpp
         BalanceSheet.h
+        BalanceSheetTypes.h
         BalanceSheet.cpp
         BalanceSheetEval.cpp
+        BalanceSheetLines.cpp
         SheetSerde.cpp
         Fire.h
         Fire.cpp
-        MappedCsv.cpp
+        MappedCsvDetail.h
+        MappedCsvParse.cpp
+        MappedCsvProfile.cpp
+        ParseBudget.h
+        ParseBudget.cpp
         Spending.h
         Spending.cpp
+        SpendingCategorize.cpp
+        SpendingRecurring.cpp
         Tax.h
         Tax.cpp
+        TaxDetail.h
+        TaxEvents.cpp
+        TaxLots.cpp
         TradeRepublic.h
         TradeRepublic.cpp
         FlatexNote.h
@@ -47,11 +59,18 @@ add_library(${CMAKE_PROJECT_NAME} SHARED
         TransactionParser.cpp
         TransactionParser.h
         TransactionManager.cpp
-        TransactionManagerImport.cpp
+        TransactionManagerAppend.cpp
+        TransactionManagerBrokers.cpp
+        TransactionManagerLedger.cpp
+        TransactionManagerRestore.cpp
         TransactionManagerSeries.cpp
         TransactionManagerState.cpp
         TransactionManager.h
         Transaction/BaseTransaction.cpp
+        Transaction/ParseBlockPit.cpp
+        Transaction/ParseCDC.cpp
+        Transaction/ParseCurve.cpp
+        Transaction/ParseKraken.cpp
         Transaction/BaseTransaction.h
         Enums.h
         FileLog.cpp
@@ -66,6 +85,10 @@ add_library(${CMAKE_PROJECT_NAME} SHARED
         Price/StaticPrices.h
         Structs.h
         BinaryUtil.h
+        BinaryIO.h
+        BinaryCodec.h
+        BinaryLegacyV2.h
+        BinaryStore.cpp
         Transaction/TransactionStruct.h
         Wallet/WalletStruct.h
         Util/CharUtil.h
