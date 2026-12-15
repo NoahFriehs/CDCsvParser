@@ -68,7 +68,7 @@ internal fun WalletValueChart(
             override fun onNothingSelected() = Unit
         }
     }
-    val signature = System.identityHashCode(points).toString() + "|" + display.code + display.perEur +
+    val signature = System.identityHashCode(points).toString() + "|" + display.chartKey +
         "|" + lineColor + "|" + labelColor + "|" + gridColor + "|" + extras.hashCode()
     AndroidView(
         factory = { context ->

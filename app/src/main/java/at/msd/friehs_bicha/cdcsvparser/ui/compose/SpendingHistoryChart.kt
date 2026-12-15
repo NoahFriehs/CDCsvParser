@@ -39,7 +39,7 @@ internal fun SpendingHistoryChart(
 ) {
     val display by DisplayCurrency.state.collectAsState()
     val signature = System.identityHashCode(months).toString() + "|" + limitEur +
-        "|" + display.code + display.perEur + "|" + barColor + "|" + overColor + "|" + limitColor + "|" + labelColor + "|" + gridColor
+        "|" + display.chartKey + "|" + barColor + "|" + overColor + "|" + limitColor + "|" + labelColor + "|" + gridColor
     AndroidView(
         factory = { context ->
             BarChart(context).apply {
