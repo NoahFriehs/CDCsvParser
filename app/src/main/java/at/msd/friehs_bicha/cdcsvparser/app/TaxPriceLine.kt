@@ -1,8 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
 import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
+import at.msd.friehs_bicha.cdcsvparser.util.Converter
 import java.time.LocalDate
-import java.util.Locale
 
 /**
  * A price the user entered for a tax figure the price history cannot answer
@@ -16,7 +16,7 @@ data class TaxPriceLine(val kind: String, val symbol: String, val day: LocalDate
 
     /** The sheet line (upsert by id: one price per need). */
     fun line(): String =
-        "$KIND;${idOf(kind, symbol, day)};$kind;$symbol;$day;" + String.format(Locale.ROOT, "%.10f", eur).trimEnd('0').trimEnd('.')
+        "$KIND;${idOf(kind, symbol, day)};$kind;$symbol;$day;" + Converter.plainDecimal(eur, 10)
 
     companion object {
         const val KIND = "TP"

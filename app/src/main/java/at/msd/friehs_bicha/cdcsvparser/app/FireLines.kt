@@ -1,7 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
+import at.msd.friehs_bicha.cdcsvparser.util.Converter
 import java.time.YearMonth
-import java.util.Locale
 
 /** Where a FIRE input comes from: the app's own data, the user, or nowhere. */
 enum class FireSource { AUTO, MANUAL, NONE }
@@ -78,8 +78,7 @@ data class FireSettings(
         }
 
         // Plain dot decimals: the core parses the line with the C locale.
-        private fun number(v: Double): String =
-            if (v == Math.rint(v) && kotlin.math.abs(v) < 1e15) v.toLong().toString() else String.format(Locale.ROOT, "%.6f", v).trimEnd('0')
+        private fun number(v: Double): String = Converter.plainDecimal(v, 6)
     }
 }
 

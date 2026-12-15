@@ -63,6 +63,14 @@ object Converter {
     }
 
 
+    /**
+     * [v] as plain dot decimals for a core line: at most [maxDecimals]
+     * decimals (half-up), trailing zeros and a bare dot dropped.
+     */
+    fun plainDecimal(v: Double, maxDecimals: Int): String =
+        java.math.BigDecimal.valueOf(v).setScale(maxDecimals, java.math.RoundingMode.HALF_UP)
+            .stripTrailingZeros().toPlainString().let { if (it == "-0") "0" else it }
+
     fun doubleToStringConverter(number: Double?): String? {
         if (number == null) return null
         return try {

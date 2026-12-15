@@ -84,5 +84,18 @@ class FormatPinsTest {
         val line = FireSettings(swrPct = 3.5, expensesMonthly = 2000.0, returnPct = 7.125, inflationPct = 2.0).toLine()
         assertEquals("FI;3.5;2000;-;7.125;15;-;-;2;-;-;-;-", line)
         assertEquals(3.5, FireSettings.parse(line)!!.swrPct, 0.0)
+        // Below the 6th decimal: the whole number, not "2." with a dangling dot.
+        assertEquals("FI;2;", FireSettings(swrPct = 2.0000001).toLine().substring(0, 5))
+    }
+
+    @Test
+    fun plainDecimalRoundsAndTrims() {
+        assertEquals("2", Converter.plainDecimal(2.0000001, 6))
+        assertEquals("7.125", Converter.plainDecimal(7.125, 6))
+        assertEquals("0.3333333333", Converter.plainDecimal(1.0 / 3.0, 10))
+        assertEquals("0.00000001", Converter.plainDecimal(1e-8, 10))
+        assertEquals("-1.5", Converter.plainDecimal(-1.5, 6))
+        assertEquals("1234567", Converter.plainDecimal(1234567.0, 6))
+        assertEquals("0", Converter.plainDecimal(-0.0, 6))
     }
 }
