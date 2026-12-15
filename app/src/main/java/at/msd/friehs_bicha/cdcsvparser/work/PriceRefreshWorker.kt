@@ -15,8 +15,11 @@ import at.msd.friehs_bicha.cdcsvparser.core.QuoteStores
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.FundHoldings
 import at.msd.friehs_bicha.cdcsvparser.sync.SyncRunner
+import at.msd.friehs_bicha.cdcsvparser.util.stepCatching
 import at.msd.friehs_bicha.cdcsvparser.widget.WidgetStore
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
  * Periodic background price refresh.
@@ -57,15 +60,18 @@ class PriceRefreshWorker(context: Context, params: WorkerParameters) :
         if (shouldRunAlertCheck(ok)) {
             runAlertPass()
             // Fresh prices: the home-screen widget repeats the new figures.
-            runCatching { WidgetStore.fromCore(applicationContext) }
+            stepCatching { WidgetStore.fromCore(applicationContext) }
                 .onFailure { FileLog.e(TAG, "Widget snapshot failed: $it") }
         }
+        // The steps below block: a worker stopped by now must not start them.
+        currentCoroutineContext().ensureActive()
         // The fund compositions of the held ETFs: each is due once a month.
         runCatching { FundHoldings.refresh(CoreService.openSecurities()) }
             .onFailure { FileLog.e(TAG, "Fund holdings refresh failed: $it") }
         // Connected sources last: their paced calls can take minutes, and
         // the prices, alerts and widget above must not wait for them. A
         // coin new from the sync is priced on the next pass.
+        currentCoroutineContext().ensureActive()
         runCatching { SyncRunner.syncAll() }
             .onFailure { FileLog.e(TAG, "Source sync failed: $it") }
         // Periodic + always success: the next tick retries, and the
