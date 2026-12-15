@@ -229,12 +229,8 @@ fun TransactionDetailDestination(transactionId: Int, onGone: () -> Unit, onEditM
         date = tx.date?.let { formatTransactionDate(it) }.orEmpty(),
         description = tx.description,
         amount = StringHelper.formatAmountToString(tx.amount, 6, assetLabel(tx)),
-        toAmount = if (tx.toAmount != null && tx.toCurrency != null &&
-            tx.toAmount != BigDecimal.ZERO && tx.toCurrency != ""
-        ) {
-            StringHelper.formatAmountToString(tx.toAmount!!, 6, tx.toCurrency!!)
-        } else {
-            null
+        toAmount = tx.toAmount?.takeIf { it != BigDecimal.ZERO }?.let { to ->
+            tx.toCurrency?.takeIf { it != "" }?.let { StringHelper.formatAmountToString(to, 6, it) }
         },
         txHash = shownTransactionHash(tx.transHash),
         currency = tx.currencyType,

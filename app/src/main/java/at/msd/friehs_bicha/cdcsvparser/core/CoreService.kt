@@ -725,7 +725,7 @@ class CoreService private constructor() {
         val cardTransactionsFeed = CoreFeed<ArrayList<CroCardTransaction>>()
         val assetMaps = CoreFeed<ArrayList<AssetEntry>>()
         val errorCounter = CoreFeed<Int>()
-        var priceProvider: AssetValue = AssetValue.getInstance()
+        val priceProvider: AssetValue = AssetValue.getInstance()
         @Volatile var user = FirebaseAuth.getInstance().currentUser
 
         val path: String

@@ -141,15 +141,16 @@ object LlmStream {
             val newCall = last == null ||
                 (f.id != null && last.id != null && f.id != last.id) ||
                 (f.name != null && last.name != null && f.name != last.name)
-            if (!newCall) return last!!
+            if (!newCall) return last
             return Slot().also { slots[(slots.keys.maxOrNull() ?: -1) + 1] = it }
         }
 
         /** The dispatchable calls: a call without a name cannot run. */
         fun finish(): List<LlmWire.ToolCall> =
-            slots.entries.filter { !it.value.name.isNullOrBlank() }.map { (index, slot) ->
+            slots.entries.mapNotNull { (index, slot) ->
+                val name = slot.name?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
                 // Some local servers omit the id; the result must still pair with its call.
-                LlmWire.ToolCall(slot.id ?: "call_$index", slot.name!!, slot.args.toString().ifBlank { "{}" })
+                LlmWire.ToolCall(slot.id ?: "call_$index", name, slot.args.toString().ifBlank { "{}" })
             }
     }
 

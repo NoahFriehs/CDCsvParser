@@ -63,7 +63,7 @@ object WidgetStore {
     suspend fun write(context: Context, snapshot: WidgetSnapshot) {
         mutex.withLock {
             val prev = last ?: read(context)
-            if (snapshot.sameFigures(prev) && snapshot.writtenAtMs - prev!!.writtenAtMs < REWRITE_MS) return
+            if (prev != null && snapshot.sameFigures(prev) && snapshot.writtenAtMs - prev.writtenAtMs < REWRITE_MS) return
             try {
                 FileUtil.writeAtomic(file(context), WidgetSnapshot.encode(snapshot))
             } catch (e: IOException) {

@@ -87,11 +87,13 @@ object SyncStore {
     fun add(source: Source) = synchronized(lock) { save(sources().filter { it.id != source.id } + source) }
 
     /** Removes [id], its history files and (for Kraken) the key. */
-    fun remove(id: String) = synchronized(lock) {
-        val source = sources().firstOrNull { it.id == id } ?: return
-        save(sources().filter { it.id != id })
-        deleteFiles(source)
-        if (source.kind == Kind.KRAKEN) File(dir(), SECRET_FILE).delete()
+    fun remove(id: String) {
+        synchronized(lock) {
+            val source = sources().firstOrNull { it.id == id } ?: return
+            save(sources().filter { it.id != id })
+            deleteFiles(source)
+            if (source.kind == Kind.KRAKEN) File(dir(), SECRET_FILE).delete()
+        }
     }
 
     /** Deletes [source]'s history files. */

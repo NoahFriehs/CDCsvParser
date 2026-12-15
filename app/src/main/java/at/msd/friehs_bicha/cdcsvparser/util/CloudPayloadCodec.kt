@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -124,7 +125,7 @@ object CloudPayloadCodec {
 
         element is JsonPrimitive -> when {
             element.isString -> element.content
-            element.booleanOrNull != null -> element.booleanOrNull!!
+            element.booleanOrNull != null -> element.boolean
             element.content.toIntOrNull() != null -> element.content.toInt()
             element.content.toLongOrNull() != null -> element.content.toLong()
             element.content.toDoubleOrNull() != null -> element.content.toDouble()

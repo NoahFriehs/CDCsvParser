@@ -639,7 +639,7 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
         }
 
         /** The static reference price of a symbol (0.0 = none); a seam for JVM tests. */
-        internal var staticReference: (String) -> Double = { AssetValue.getInstance().staticReferencePrice(it) }
+        internal val staticReference: (String) -> Double = { AssetValue.getInstance().staticReferencePrice(it) }
 
         /** No live price by design: the hand-kept list or a rejected namesake (never a curated id). */
         fun noLivePrice(symbol: String): Boolean =

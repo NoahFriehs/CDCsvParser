@@ -61,9 +61,12 @@ object PriceHistoryPass {
     private var passIntradaySymbols: List<String>? = null
     private var passDays: Int = 0
     private var passAnchorDay: Long = Long.MIN_VALUE
+    // Written by the pass's job, read by the next ensureAll on the caller's thread.
+    @Volatile
     private var passCompletedDay: Long = -1L
     /** Wall clock of the last completed pass: the intraday frames need
      *  candles up to now, so a pass serves them only this long. */
+    @Volatile
     private var passCompletedAtMs: Long = 0L
     private const val INTRADAY_MAX_AGE_MS = 30 * 60_000L
 

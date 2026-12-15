@@ -66,7 +66,7 @@ private fun joinPass(rows: List<TransactionRow>, history: Map<String, PriceHisto
     rows.filter { it.needsPrice && it.day != null }
         .groupBy { it.currency }
         .forEach { (symbol, own) ->
-            val oldest = own.minOf { it.day!!.toEpochDay() }
+            val oldest = own.mapNotNull { it.day }.minOf { it.toEpochDay() }
             val first = history[symbol]?.points?.firstOrNull()?.first
             if (first == null || first > oldest) PriceHistoryPass.ensureAlso(symbol, (today - oldest + 1).toInt())
         }

@@ -358,7 +358,7 @@ object CoreCipher {
         fields[FIELD_KEY_MODEL] = keyModel
         if (kdfSalt != null) {
             fields[FIELD_KDF_SALT] = kdfSalt
-            fields[FIELD_KDF_ITERATIONS] = kdfIterations!!
+            fields[FIELD_KDF_ITERATIONS] = requireNotNull(kdfIterations) { "a KDF salt needs its iteration count" }
         }
         return fields
     }

@@ -90,9 +90,11 @@ internal fun computeOverview(coins: Map<String, List<Pair<Long, Double>>>): TaxD
     // pass; its publish re-runs this screen.
     val today = LocalDate.now().toEpochDay()
     needs.filter { it.startsWith("PX;") }
-        .mapNotNull { n -> n.split(';').takeIf { it.size == 3 }?.let { it[1] to runCatching { LocalDate.parse(it[2]).toEpochDay() }.getOrNull() } }
-        .filter { it.second != null }
-        .groupBy({ it.first }, { it.second!! })
+        .mapNotNull { n ->
+            val f = n.split(';').takeIf { it.size == 3 } ?: return@mapNotNull null
+            runCatching { LocalDate.parse(f[2]).toEpochDay() }.getOrNull()?.let { f[1] to it }
+        }
+        .groupBy({ it.first }, { it.second })
         .forEach { (coin, days) ->
             val oldest = days.min()
             val first = coins[coin]?.firstOrNull()?.first
