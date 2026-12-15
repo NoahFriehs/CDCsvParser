@@ -8,16 +8,12 @@ import at.msd.friehs_bicha.cdcsvparser.app.MappingProfile
 import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.app.ManualTxLine
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
-import at.msd.friehs_bicha.cdcsvparser.price.AssetLogos
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
-import at.msd.friehs_bicha.cdcsvparser.sync.SyncStore
-import at.msd.friehs_bicha.cdcsvparser.widget.WidgetStore
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import java.io.File
@@ -27,28 +23,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-/**
- * The two unpriced chart series of the C++ core, posted next to the card
- * map on every C++-path post. Single source of truth for the parse-screen
- * chart panel: a recreated screen refills its panel from the replayed
- * post, exactly like the cards.
- *
- * @property daily  daily accounting series: "series;YYYY-MM-DD;value"
- *                  lines (series = spent|value|pl|bonus), oldest first;
- *                  value/pl/bonus are EUR at the CURRENT prices and the
- *                  last point of each equals the matching card total.
- * @property wallet per-wallet series (historical chart pricing):
- *                  "CURRENCY;YYYY-MM-DD;runningBalance;runningBonus" token
- *                  lines, unpriced - the chart code values each point at
- *                  the prices valid at its time.
- */
-data class ChartSeries(
-    val daily: List<String>,
-    val wallet: List<String>,
-    /** The core's zero-cost coin movements (`TransferCost` prices them). */
-    val uncosted: List<String> = emptyList(),
-)
 
 /**
  * The app-scoped host of the C++ core: one instance per process, created
@@ -565,132 +539,47 @@ class CoreService private constructor() {
         }
 
         /**
-         * The "delete all data" action (the in-app data-deletion
-         * entry point): runs every [DataWipe.STEPS] exactly in order,
-         * one side effect per step. The core step is the single
-         * cpp-core-thread section (the TM reset + the re-post of the
-         * emptied state); every other step is a plain file / DB / store
-         * operation off that thread.
-         *
-         * A failing step does NOT abort the rest of the wipe: the
-         * stores are independent (one failing store must not leave the
-         * caches and the history behind), and the result reports what
-         * the core step managed to clear. The Firebase account and its
-         * cloud document are NOT touched - the wipe is client-side
-         * state only (the account-delete path owns the cloud side).
+         * The wipe's core step: the user's sheet and the import state reset,
+         * the emptied state re-posted. false = no live core to clear.
          */
-        suspend fun deleteAllData(): DataWipe.Result {
-            // First: a fetch already on the network drops its answer instead
-            // of writing the caches deleted below back.
-            WipeEpoch.bump()
-            var coreStateCleared = false
-            var filesDeleted = 0
-            for (step in DataWipe.STEPS) {
-                when (step) {
-                    DataWipe.Step.CORE_STATE ->
-                        coreStateCleared = onCoreThread {
-                            // The user's sheet (liabilities, goals, alerts,
-                            // manual rows, ...) lives beside the import
-                            // state, which clearAll keeps it through: it
-                            // is emptied on its own, also without an import.
-                            if (isCoreInitialized) sheetClear()
-                            if (isCoreInitialized && isRunning) {
-                                instance.clearAll()
-                                // The mode flags mirror the core's
-                                // getModes(): after the reset both
-                                // scopes are gone (companion state -
-                                // [checkAndSetModes] sets them the same way).
-                                hasCryptoTx = false
-                                hasCardTx = false
-                                // The Kotlin-side per-import state of the
-                                // LAST parse is stale after the reset
-                                // (the core resets its own at the start
-                                // of the next parse, which no longer
-                                // describes a wiped app).
-                                lastFailedLines = 0
-                                lastParseBudgetCut = false
-                                lastParseUnprocessedRows = 0
-                                lastDuplicateSkips = 0L
-                                // Converge the UI: post the emptied core
-                                // state so the screens hold the
-                                // no-data state instead of the model
-                                // that was just wiped.
-                                instance.provideDataToActivity()
-                                true
-                            } else {
-                                FileLog.w(
-                                    TAG,
-                                    "deleteAllData: no live core to clear - the on-disk stores are wiped anyway.",
-                                )
-                                false
-                            }
-                        }
-
-                    DataWipe.Step.CORE_SAVE_FILES,
-                    DataWipe.Step.PRICE_CACHE_FILES,
-                    DataWipe.Step.HISTORY_FILES ->
-                        withContext(Dispatchers.IO) {
-                            filesDeleted += when (step) {
-                                // The whole fast-start save dir (the core
-                                // writes exactly its three state files
-                                // there; deleting the directory content
-                                // covers any of them present).
-                                DataWipe.Step.CORE_SAVE_FILES ->
-                                    File(savePath).listFiles()
-                                        ?.filter { it.isFile }
-                                        ?.count { it.delete() } ?: 0
-
-                                DataWipe.Step.PRICE_CACHE_FILES ->
-                                    DataWipe.PRICE_CACHE_FILE_NAMES.count {
-                                        File(App.instance.filesDir, it).delete()
-                                    }
-
-                                // The upload history list is exactly the
-                                // CSV files in the app's files dir (the
-                                // history dialog lists the same set).
-                                else ->
-                                    App.instance.filesDir
-                                        .listFiles { f -> f.isFile && f.name.endsWith(".csv") }
-                                        ?.count { it.delete() } ?: 0
-                            }
-                        }
-
-                    DataWipe.Step.LEGACY_DB ->
-                        withContext(Dispatchers.IO) { App.deleteLegacyDatabase(App.instance) }
-
-                    DataWipe.Step.DATASTORE -> PreferenceHelper.clearAllStored(App.instance)
-
-                    DataWipe.Step.PRICE_CACHE_MEMORY -> {
-                        QuoteStores.clearAll()
-                        // The coin logos are a price-side cache too (re-fetched on demand).
-                        withContext(Dispatchers.IO) { AssetLogos.wipe(App.instance) }
-                    }
-
-                    DataWipe.Step.SYNC_SOURCES ->
-                        withContext(Dispatchers.IO) {
-                            filesDeleted += listOf(SyncStore.STATE_FILE, SyncStore.SECRET_FILE)
-                                .count { File(App.instance.filesDir, it).delete() }
-                        }
-
-                    DataWipe.Step.WIDGET_SNAPSHOT ->
-                        withContext(Dispatchers.IO) {
-                            if (WidgetStore.clear(App.instance)) filesDeleted++
-                        }
-
-                    // Emptied, not deleted: both writers append to the
-                    // open path, so a truncated file keeps working.
-                    DataWipe.Step.LOGS ->
-                        withContext(Dispatchers.IO) {
-                            runCatching { FileLog.clearLog() }
-                            runCatching {
-                                val coreLog = File(logFilePath)
-                                if (coreLog.exists()) coreLog.writeText("")
-                            }
-                        }
+        internal fun clearCoreState(): Boolean = onCoreThread {
+                // The user's sheet (liabilities, goals, alerts,
+                // manual rows, ...) lives beside the import
+                // state, which clearAll keeps it through: it
+                // is emptied on its own, also without an import.
+                if (isCoreInitialized) sheetClear()
+                if (isCoreInitialized && isRunning) {
+                    instance.clearAll()
+                    // The mode flags mirror the core's
+                    // getModes(): after the reset both
+                    // scopes are gone (companion state -
+                    // [checkAndSetModes] sets them the same way).
+                    hasCryptoTx = false
+                    hasCardTx = false
+                    // The Kotlin-side per-import state of the
+                    // LAST parse is stale after the reset
+                    // (the core resets its own at the start
+                    // of the next parse, which no longer
+                    // describes a wiped app).
+                    lastFailedLines = 0
+                    lastParseBudgetCut = false
+                    lastParseUnprocessedRows = 0
+                    lastDuplicateSkips = 0L
+                    // Converge the UI: post the emptied core
+                    // state so the screens hold the
+                    // no-data state instead of the model
+                    // that was just wiped.
+                    instance.provideDataToActivity()
+                    true
+                } else {
+                    FileLog.w(
+                        TAG,
+                        "deleteAllData: no live core to clear - the on-disk stores are wiped anyway.",
+                    )
+                    false
                 }
-            }
-            return DataWipe.Result(coreStateCleared, filesDeleted)
         }
+
 
         private external fun sheetSet(line: String): Boolean
 

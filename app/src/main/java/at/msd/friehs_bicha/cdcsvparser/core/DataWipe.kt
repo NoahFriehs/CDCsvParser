@@ -11,7 +11,7 @@ import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
  *
  * This file is pure on purpose: [STEPS] is the single source of truth
  * for the wipe and is JVM-tested (coverage + order); the Android
- * executor ([CoreService.deleteAllData]) maps each step to exactly one
+ * executor ([deleteAllData]) maps each step to exactly one
  * side effect and runs them in this order.
  *
  * The order is a contract:

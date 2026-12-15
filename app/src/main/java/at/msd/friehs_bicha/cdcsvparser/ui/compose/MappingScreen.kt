@@ -1,7 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import androidx.annotation.StringRes
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,31 +7,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenu
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -47,9 +34,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -350,241 +335,4 @@ fun MappingDialog(
             }
         }
     }
-}
-
-@Composable
-private fun PreviewBlock(preview: MappingPreview?) {
-    if (preview == null || preview.total == 0) {
-        Text(
-            stringResource(R.string.mapping_preview_none),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-    if (preview == null) return
-    Text(
-        stringResource(R.string.mapping_preview_summary, preview.total, preview.failed, preview.ignored, preview.assets),
-        style = MaterialTheme.typography.bodyMedium,
-    )
-    if (preview.firstDate.isNotEmpty()) {
-        Text(
-            "${preview.firstDate} – ${preview.lastDate}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-    Spacer(Modifier.height(8.dp))
-    preview.rows.forEach { row ->
-        val legs = buildList {
-            add(stringResource(kindLabel(row.kind)))
-            if (row.asset.isNotEmpty()) add(if (row.quantity != 0.0) "${row.asset} ${number(row.quantity)}" else row.asset)
-            if (row.cash != 0.0) add("${number(row.cash)} ${row.currency}")
-            if (row.fee != 0.0) add("− ${number(row.fee)}")
-            if (row.tax != 0.0) add("− ${number(row.tax)}")
-        }
-        Column(Modifier.padding(vertical = 3.dp)) {
-            Text(
-                "${row.date.take(10)} · ${legs.joinToString(" · ")}",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            if (row.description.isNotEmpty()) {
-                Text(
-                    row.description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-            }
-        }
-    }
-    preview.errors.forEach { error ->
-        Text(
-            stringResource(R.string.mapping_error_line, error.line, stringResource(reasonLabel(error.reason))),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error,
-        )
-    }
-}
-
-@Composable
-private fun SuggestConsent(
-    lines: List<String>,
-    headerRows: Int,
-    host: String,
-    onDismiss: () -> Unit,
-    onSend: (String) -> Unit,
-) {
-    var real by remember { mutableStateOf(false) }
-    // One scramble per switch position: the text shown is the text sent.
-    val text = remember(real, lines, headerRows) {
-        MappingSuggest.userPrompt(lines, headerRows, scrambled = !real)
-    }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.mapping_suggest_title, host)) },
-        text = {
-            Column {
-                Text(
-                    pluralStringResource(
-                        R.plurals.mapping_suggest_text,
-                        MappingSuggest.SAMPLE_ROWS,
-                        MappingSuggest.SAMPLE_ROWS,
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                SwitchRow(
-                    label = stringResource(R.string.mapping_suggest_real),
-                    checked = real,
-                    enabled = true,
-                    onCheckedChange = { real = it },
-                )
-                Text(
-                    text,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
-                    modifier = Modifier
-                        .heightIn(max = 220.dp)
-                        .verticalScroll(rememberScrollState())
-                        .horizontalScroll(rememberScrollState()),
-                )
-            }
-        },
-        confirmButton = { TextButton(onClick = { onSend(text) }) { Text(stringResource(R.string.mapping_suggest_send)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
-}
-
-@Composable
-private fun Heading(@StringRes text: Int) {
-    Spacer(Modifier.height(16.dp))
-    Text(stringResource(text), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-    Spacer(Modifier.height(6.dp))
-}
-
-@Composable
-private fun <T> Segmented(options: List<Pair<T, Int>>, selected: T, onSelect: (T) -> Unit) {
-    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-        options.forEachIndexed { index, (value, label) ->
-            SegmentedButton(
-                selected = value == selected,
-                onClick = { onSelect(value) },
-                shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                modifier = Modifier.weight(1f),
-            ) { Text(stringResource(label), maxLines = 1) }
-        }
-    }
-}
-
-@Composable
-private fun <T> ChipRow(@StringRes label: Int, options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(label), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(120.dp))
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-        ) {
-            options.forEach { (value, text) ->
-                FilterChip(selected = value == selected, onClick = { onSelect(value) }, label = { Text(text) })
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun <T> Picker(
-    label: String,
-    options: List<T>,
-    selected: T,
-    text: @Composable (T) -> String,
-    onSelect: (T) -> Unit,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    ExposedDropdownMenuBox(
-        expanded = expanded,
-        onExpandedChange = { expanded = it },
-        modifier = Modifier.padding(vertical = 3.dp),
-    ) {
-        TextField(
-            value = text(selected),
-            onValueChange = {},
-            readOnly = true,
-            singleLine = true,
-            label = { Text(label, maxLines = 1) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
-            modifier = Modifier
-                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                .fillMaxWidth(),
-        )
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            options.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(text(option)) },
-                    onClick = {
-                        onSelect(option)
-                        expanded = false
-                    },
-                )
-            }
-        }
-    }
-}
-
-private fun number(v: Double): String = java.text.DecimalFormat("#,##0.########").format(v)
-
-@StringRes
-private fun targetLabel(target: MappingTarget): Int = when (target) {
-    MappingTarget.CRYPTO -> R.string.mapping_target_crypto
-    MappingTarget.SECURITIES -> R.string.mapping_target_securities
-    MappingTarget.CARD -> R.string.mapping_target_card
-    MappingTarget.CASH -> R.string.mapping_target_cash
-}
-
-@StringRes
-private fun signLabel(sign: SignMode): Int = when (sign) {
-    SignMode.AS_IS -> R.string.mapping_sign_asis
-    SignMode.NEGATE -> R.string.mapping_sign_negate
-    SignMode.BY_KIND -> R.string.mapping_sign_bykind
-}
-
-@StringRes
-internal fun kindLabel(kind: RowKind): Int = when (kind) {
-    RowKind.BUY -> R.string.mapping_kind_buy
-    RowKind.SELL -> R.string.mapping_kind_sell
-    RowKind.DEPOSIT -> R.string.mapping_kind_deposit
-    RowKind.WITHDRAWAL -> R.string.mapping_kind_withdrawal
-    RowKind.DIVIDEND -> R.string.mapping_kind_dividend
-    RowKind.INTEREST -> R.string.mapping_kind_interest
-    RowKind.FEE -> R.string.mapping_kind_fee
-    RowKind.TAX -> R.string.mapping_kind_tax
-    RowKind.CARD -> R.string.mapping_kind_card
-    RowKind.REWARD -> R.string.mapping_kind_reward
-    RowKind.TRANSFER_IN -> R.string.mapping_kind_transfer_in
-    RowKind.TRANSFER_OUT -> R.string.mapping_kind_transfer_out
-    RowKind.IGNORE -> R.string.mapping_kind_ignore
-}
-
-@StringRes
-private fun fieldLabel(field: String): Int = when (field) {
-    "date" -> R.string.mapping_field_date
-    "amount" -> R.string.mapping_field_amount
-    "kind" -> R.string.mapping_field_kind
-    "asset" -> R.string.mapping_field_asset
-    "isin" -> R.string.mapping_field_isin
-    "name" -> R.string.mapping_field_name
-    "quantity" -> R.string.mapping_field_quantity
-    "price" -> R.string.mapping_field_price
-    "fee" -> R.string.mapping_field_fee
-    "tax" -> R.string.mapping_field_tax
-    "currency" -> R.string.mapping_field_currency
-    "description" -> R.string.mapping_field_description
-    else -> R.string.mapping_field_id
-}
-
-@StringRes
-private fun reasonLabel(reason: String): Int = when (reason) {
-    "date" -> R.string.mapping_reason_date
-    "amount" -> R.string.mapping_reason_amount
-    "quantity" -> R.string.mapping_reason_quantity
-    else -> R.string.mapping_reason_columns
 }

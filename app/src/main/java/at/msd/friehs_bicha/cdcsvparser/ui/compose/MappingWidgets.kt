@@ -1,0 +1,222 @@
+package at.msd.friehs_bicha.cdcsvparser.ui.compose
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.app.MappingPreview
+import at.msd.friehs_bicha.cdcsvparser.app.MappingSuggest
+
+@Composable
+internal fun PreviewBlock(preview: MappingPreview?) {
+    if (preview == null || preview.total == 0) {
+        Text(
+            stringResource(R.string.mapping_preview_none),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    if (preview == null) return
+    Text(
+        stringResource(R.string.mapping_preview_summary, preview.total, preview.failed, preview.ignored, preview.assets),
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    if (preview.firstDate.isNotEmpty()) {
+        Text(
+            "${preview.firstDate} – ${preview.lastDate}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    Spacer(Modifier.height(8.dp))
+    preview.rows.forEach { row ->
+        val legs = buildList {
+            add(stringResource(kindLabel(row.kind)))
+            if (row.asset.isNotEmpty()) add(if (row.quantity != 0.0) "${row.asset} ${number(row.quantity)}" else row.asset)
+            if (row.cash != 0.0) add("${number(row.cash)} ${row.currency}")
+            if (row.fee != 0.0) add("− ${number(row.fee)}")
+            if (row.tax != 0.0) add("− ${number(row.tax)}")
+        }
+        Column(Modifier.padding(vertical = 3.dp)) {
+            Text(
+                "${row.date.take(10)} · ${legs.joinToString(" · ")}",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            if (row.description.isNotEmpty()) {
+                Text(
+                    row.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+    preview.errors.forEach { error ->
+        Text(
+            stringResource(R.string.mapping_error_line, error.line, stringResource(reasonLabel(error.reason))),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
+}
+
+@Composable
+internal fun SuggestConsent(
+    lines: List<String>,
+    headerRows: Int,
+    host: String,
+    onDismiss: () -> Unit,
+    onSend: (String) -> Unit,
+) {
+    var real by remember { mutableStateOf(false) }
+    // One scramble per switch position: the text shown is the text sent.
+    val text = remember(real, lines, headerRows) {
+        MappingSuggest.userPrompt(lines, headerRows, scrambled = !real)
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.mapping_suggest_title, host)) },
+        text = {
+            Column {
+                Text(
+                    pluralStringResource(
+                        R.plurals.mapping_suggest_text,
+                        MappingSuggest.SAMPLE_ROWS,
+                        MappingSuggest.SAMPLE_ROWS,
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                SwitchRow(
+                    label = stringResource(R.string.mapping_suggest_real),
+                    checked = real,
+                    enabled = true,
+                    onCheckedChange = { real = it },
+                )
+                Text(
+                    text,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier
+                        .heightIn(max = 220.dp)
+                        .verticalScroll(rememberScrollState())
+                        .horizontalScroll(rememberScrollState()),
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSend(text) }) { Text(stringResource(R.string.mapping_suggest_send)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+internal fun Heading(@StringRes text: Int) {
+    Spacer(Modifier.height(16.dp))
+    Text(stringResource(text), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+    Spacer(Modifier.height(6.dp))
+}
+
+@Composable
+internal fun <T> Segmented(options: List<Pair<T, Int>>, selected: T, onSelect: (T) -> Unit) {
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+        options.forEachIndexed { index, (value, label) ->
+            SegmentedButton(
+                selected = value == selected,
+                onClick = { onSelect(value) },
+                shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                modifier = Modifier.weight(1f),
+            ) { Text(stringResource(label), maxLines = 1) }
+        }
+    }
+}
+
+@Composable
+internal fun <T> ChipRow(@StringRes label: Int, options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(label), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(120.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+        ) {
+            options.forEach { (value, text) ->
+                FilterChip(selected = value == selected, onClick = { onSelect(value) }, label = { Text(text) })
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun <T> Picker(
+    label: String,
+    options: List<T>,
+    selected: T,
+    text: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = it },
+        modifier = Modifier.padding(vertical = 3.dp),
+    ) {
+        TextField(
+            value = text(selected),
+            onValueChange = {},
+            readOnly = true,
+            singleLine = true,
+            label = { Text(label, maxLines = 1) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
+            modifier = Modifier
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                .fillMaxWidth(),
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(text(option)) },
+                    onClick = {
+                        onSelect(option)
+                        expanded = false
+                    },
+                )
+            }
+        }
+    }
+}

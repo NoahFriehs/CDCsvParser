@@ -1,0 +1,201 @@
+package at.msd.friehs_bicha.cdcsvparser.ui.compose
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
+import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
+import java.time.LocalDate
+
+/**
+ * The Returns block card: the two core-computed metric lines (TWR,
+ * MWR/IRR - absolute + annualized where the core numbers it), the
+ * honesty hint whenever a metric is marked INSUFFICIENT, and the window
+ * caption ("since first record (date, N days)", gaining the skipped-day
+ * note when the core reports unvalued periods), and with a [benchmark]
+ * the same money's TWR / IRR in it (the core's public-market
+ * equivalent). Everything rendered is
+ * core output - the block never computes a figure of its own.
+ */
+@Composable
+internal fun ReturnsBlock(
+    returns: ReturnsMetrics,
+    firstDay: LocalDate,
+    benchmark: String = "",
+    estimatedBefore: Boolean = false,
+    selectedBenchmark: String = "",
+    onBenchmarkPick: (String) -> Unit = {},
+) {
+    var customBenchmark by remember { mutableStateOf(false) }
+    val twrLabel = stringResource(R.string.networth_returns_twr)
+    val irrLabel = stringResource(R.string.networth_returns_irr)
+    val since = pluralStringResource(
+        R.plurals.networth_returns_since, returns.spanDays, DateFormats.day(firstDay), returns.spanDays,
+    )
+    val noValuation = pluralStringResource(
+        R.plurals.networth_returns_no_valuation, returns.twrSkipped, returns.twrSkipped,
+    )
+    val insuffHint = stringResource(
+        if (returns.valuationGap) R.string.networth_returns_valuation_gap else R.string.networth_returns_insufficient,
+    )
+    val annSuffix = stringResource(R.string.networth_returns_annualized)
+
+    // One metric line: the absolute figure + the annualized one when the
+    // core numbered it (the "-" marker / INSUFFICIENT both parse to a
+    // null annualized); a null ABSOLUTE = the metric is marked and the
+    // hint below takes over.
+    fun metricText(absolute: Double?, annualized: Double?): String? {
+        val abs = absolute ?: return null
+        if (annualized == null) return StringHelper.formatTrendPercent(abs)
+        return StringHelper.formatTrendPercent(abs) + " (" + StringHelper.formatTrendPercent(annualized) + " " + annSuffix + ")"
+    }
+
+    val estimatedNote = stringResource(R.string.networth_returns_estimated_before)
+    val caption = since + (if (returns.twrSkipped > 0) " · $noValuation" else "") +
+        (if (estimatedBefore) "\n" + estimatedNote else "")
+
+    Card(
+        shape = CardCorners,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp),
+        ) {
+            MetricRow(
+                label = twrLabel,
+                value = metricText(returns.twrAbsolute, returns.twrAnnualized),
+                explanation = stringResource(R.string.networth_returns_twr_explain),
+            )
+            MetricRow(
+                label = irrLabel,
+                value = metricText(returns.mwrAbsolute, returns.mwrAnnualized),
+                explanation = stringResource(R.string.networth_returns_irr_explain),
+            )
+            // The honesty rule's display side: a marked metric (span < 30
+            // days / no computable period / IRR without a root / a
+            // valuation gap) gets the hint instead of a number - the core
+            // never numbered it.
+            if (returns.twrAbsolute == null || returns.mwrAbsolute == null) {
+                Text(
+                    text = insuffHint,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        .padding(bottom = 4.dp),
+                )
+            }
+            val compared = returns.benchmark
+            if (compared != null && benchmark.isNotEmpty()) {
+                val name = if (benchmark == ChartBenchmark.MSCI_WORLD) stringResource(R.string.benchmark_msci_world) else benchmark
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                Text(
+                    text = stringResource(R.string.networth_returns_benchmark_title, name),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+                MetricRow(
+                    label = twrLabel,
+                    value = metricText(compared.twrAbsolute, compared.twrAnnualized),
+                    explanation = stringResource(R.string.networth_returns_benchmark_twr_explain, name),
+                )
+                MetricRow(
+                    label = irrLabel,
+                    value = metricText(compared.mwrAbsolute, compared.mwrAnnualized),
+                    explanation = stringResource(R.string.networth_returns_benchmark_irr_explain, name),
+                )
+                if (compared.twrAbsolute == null || compared.mwrAbsolute == null) {
+                    Text(
+                        text = stringResource(
+                            if (compared.valuationGap) R.string.networth_returns_valuation_gap else R.string.networth_returns_insufficient,
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 4.dp),
+                    )
+                }
+            }
+            Text(
+                text = caption,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            // The comparison is picked here; the value chart shares the choice.
+            Column(modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)) {
+                BenchmarkRow(
+                    selected = selectedBenchmark,
+                    onPick = onBenchmarkPick,
+                    onCustom = { customBenchmark = true },
+                )
+            }
+        }
+    }
+    if (customBenchmark) {
+        BenchmarkDialog(
+            initial = selectedBenchmark.takeIf { it !in ChartBenchmark.PRESETS }.orEmpty(),
+            onDismiss = { customBenchmark = false },
+            onApply = { symbol ->
+                onBenchmarkPick(symbol)
+                customBenchmark = false
+            },
+        )
+    }
+}
+
+/** One metric line: label left, value right. A null value (a marked
+ * metric) leaves the side empty - the hint above the caption explains. */
+@Composable
+private fun MetricRow(label: String, value: String?, explanation: String) {
+    // Tap: what the metric means, under the row (tap again to hide).
+    var open by rememberSaveable { mutableStateOf(false) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { open = !open }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f),
+            )
+            if (value != null) {
+                Text(text = value, style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+        if (open) {
+            Text(
+                text = explanation,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+    }
+}

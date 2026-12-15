@@ -1,7 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,47 +11,31 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.core.ParseData
-import at.msd.friehs_bicha.cdcsvparser.core.OfflinePriceNote
-import at.msd.friehs_bicha.cdcsvparser.core.WalletAssets
 import at.msd.friehs_bicha.cdcsvparser.price.IntradayHistory
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ScrollToTopOnReselect
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.TopTab
-
 
 /**
  * Parse/overview screen (Compose). Metric cards + the chart panel
@@ -437,153 +420,6 @@ fun ParseScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-        }
-    }
-}
-
-/** The cash beside the asset value: the EUR part, then each foreign currency still without a rate. */
-@Composable
-private fun cashSubline(data: ParseData?): String? {
-    if (data == null) return null
-    val parts = listOfNotNull(data.cash?.let { stringResource(R.string.assets_value_cash, it) }) +
-        data.cashNoRate.map { stringResource(R.string.assets_value_cash_no_rate, it) }
-    return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
-}
-
-internal fun displayValue(context: android.content.Context, raw: String?): String? {
-    if (raw == null) return null
-    return when (raw) {
-        // Raw tokens the core posts into the map; localized here.
-        "no internet connection" -> context.getString(R.string.no_internet_connection)
-        "prices loading" -> context.getString(R.string.prices_loading)
-        WalletAssets.PRICES_BUSY -> context.getString(R.string.prices_busy)
-        else -> raw
-    }
-}
-
-@Composable
-internal fun MetricCard(
-    modifier: Modifier = Modifier,
-    iconRes: Int,
-    tint: Color,
-    label: String,
-    value: String?,
-    valueColor: Color? = null,
-    /** Emphasized (hero) layer; the other metric cards keep the card one. */
-    valueStyle: TextStyle = CardValueStyle,
-    /** A small line under the value (e.g. the cash beside the asset value). */
-    subline: String? = null,
-) {
-    Card(
-        modifier = modifier,
-        shape = CardCorners,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        ),
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // The icon sits in a faint disc of its own tint: the color
-                // codes the metric without a saturated block on the card.
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .background(tint.copy(alpha = 0.14f), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painter = painterResource(iconRes),
-                        // The label text sits right next to the icon: a second
-                        // description would double-announce it.
-                        contentDescription = null,
-                        tint = tint,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                )
-            }
-            if (value != null) {
-                Text(
-                    text = value,
-                    style = valueStyle,
-                    color = valueColor ?: MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(top = 12.dp),
-                )
-            }
-            if (subline != null) {
-                Text(
-                    text = subline,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
-        }
-    }
-}
-
-/** Compose Color -> ARGB int for the legacy (non-Compose) chart API. */
-internal fun toArgbInt(c: Color): Int {
-    fun channel(v: Float) = (v * 255f + 0.5f).toInt() and 0xFF
-    return (-1 shl 24) or
-        (channel(c.red) shl 16) or
-        (channel(c.green) shl 8) or
-        channel(c.blue)
-}
-
-/**
- * Builds the API-attribution text from the string resource, turning every
- * `<a href=...>` link into a real Compose URL annotation. The string shape
- * is under our control (values/strings.xml).
- */
-internal fun attributionAnnotatedString(context: android.content.Context): AnnotatedString {
-    val raw = context.getString(R.string.priceAttribution)
-    val matches = Regex("<a href=\"([^\"]+)\">([^<]*)</a>").findAll(raw).toList()
-    if (matches.isEmpty()) return AnnotatedString(raw)
-    return buildAnnotatedString {
-        var pos = 0
-        for (m in matches) {
-            append(raw.substring(pos, m.range.first))
-            withLink(LinkAnnotation.Url(m.groupValues[1])) { append(m.groupValues[2]) }
-            pos = m.range.last + 1
-        }
-        append(raw.substring(pos))
-    }
-}
-
-/**
- * The offline valuation note (two stages): last cached prices with the age
- * of the oldest entry, and/or the static baseline table.
- */
-@Composable
-fun OfflinePriceNoteText(note: OfflinePriceNote, modifier: Modifier = Modifier) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        note.oldestAgeMinutes?.let { minutes ->
-            // The note names the era of the cached data: hours once the
-            // oldest entry is at least an hour old, minutes below that.
-            Text(
-                text = stringResource(
-                    if (minutes >= 60) R.string.offline_cached_prices_hours
-                    else R.string.offline_cached_prices_minutes,
-                    if (minutes >= 60) minutes / 60 else minutes,
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (note.usesStaticBaseline) {
-            if (note.oldestAgeMinutes != null) Spacer(Modifier.height(2.dp))
-            Text(
-                text = stringResource(R.string.offline_static_baseline_prices),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }
