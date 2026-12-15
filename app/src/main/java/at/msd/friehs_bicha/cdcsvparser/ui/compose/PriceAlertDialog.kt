@@ -58,7 +58,7 @@ internal fun PriceAlertDialog(
     val directionPlaceholder = stringResource(R.string.alerts_field_direction)
     val thresholdPlaceholder = stringResource(R.string.alerts_field_threshold)
     val saveLabel = stringResource(R.string.alerts_save)
-    val cancelLabel = stringResource(R.string.alerts_cancel)
+    val cancelLabel = stringResource(R.string.cancel)
     val invalidHint = stringResource(R.string.alerts_invalid)
     val noSymbolsHint = stringResource(R.string.alerts_no_symbols)
 

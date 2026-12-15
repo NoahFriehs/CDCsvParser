@@ -12,7 +12,7 @@ import androidx.compose.ui.res.stringResource
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.LoginScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SignUpScreen
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.launch
 
@@ -44,7 +44,7 @@ fun LoginDestination(
                 FirebaseAuth.getInstance().signInWithEmailAndPassword(email, password)
                     .addOnCompleteListener { task ->
                         if (task.isSuccessful) {
-                            PreferenceHelper.setIsFirstStart(context, false)
+                            StartupPrefs.isFirstStart = false
                             onDone()
                         } else {
                             errorMessage = loginFailed
@@ -53,7 +53,7 @@ fun LoginDestination(
             }
         },
         onSkipLogin = {
-            PreferenceHelper.setIsFirstStart(context, false)
+            StartupPrefs.isFirstStart = false
             onDone()
         },
         onSignup = onSignUp,
@@ -92,7 +92,7 @@ fun SignUpDestination(onDone: () -> Unit) {
                 else -> FirebaseAuth.getInstance().createUserWithEmailAndPassword(email, password)
                     .addOnCompleteListener { task ->
                         if (task.isSuccessful && FirebaseAuth.getInstance().currentUser != null) {
-                            PreferenceHelper.setIsFirstStart(context, false)
+                            StartupPrefs.isFirstStart = false
                             onDone()
                         } else {
                             errorMessage = failed + task.exception?.message

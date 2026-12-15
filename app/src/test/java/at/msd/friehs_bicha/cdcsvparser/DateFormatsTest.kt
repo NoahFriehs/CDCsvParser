@@ -25,6 +25,12 @@ class DateFormatsTest {
     }
 
     @Test
+    fun aShortDayIsTheLocaleShortStyle() {
+        assertEquals("3/20/26", DateFormats.shortDay(day, Locale.US))
+        assertEquals("20.03.26", DateFormats.shortDay(day, Locale.GERMANY))
+    }
+
+    @Test
     fun theAxisMonthIsCompact() {
         assertEquals("Mar 26", day.format(DateFormats.axisMonth(Locale.US)))
     }

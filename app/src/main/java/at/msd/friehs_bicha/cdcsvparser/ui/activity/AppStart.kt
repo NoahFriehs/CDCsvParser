@@ -3,7 +3,7 @@ package at.msd.friehs_bicha.cdcsvparser.ui.activity
 import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ImportDispatch
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 
 /**
  * Starts the core once per process. The launcher's [StartingActivity] does it
@@ -17,9 +17,9 @@ internal object AppStart {
 
     /** Fast start: "Store data local" + "Enable fast start" on and a saved state present. */
     fun localModel(): Boolean =
-        PreferenceHelper.getFastStartEnabled(App.instance) &&
-            PreferenceHelper.getIsDataLocal(App.instance) &&
-            PreferenceHelper.getIsAppModelSavedLocal(App.instance)
+        StartupPrefs.fastStartEnabled &&
+            StartupPrefs.isDataLocal &&
+            StartupPrefs.isAppModelSavedLocal
 
     /** The launcher ran the fast start itself. */
     fun markStarted() {

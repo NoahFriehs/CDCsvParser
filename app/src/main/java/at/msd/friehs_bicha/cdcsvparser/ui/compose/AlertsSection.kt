@@ -77,27 +77,22 @@ fun AlertsSection() {
     val armedText = stringResource(R.string.alerts_armed)
     val firedLabel = stringResource(R.string.alerts_fired)
 
-    var lines by remember { mutableStateOf<List<String>>(emptyList()) }
+    val section = rememberSheetSection(PriceAlertLine.KIND, PriceAlertLine::parse, { it.id }, load = false)
     var heldSymbols by remember { mutableStateOf<List<String>>(emptyList()) }
     var dialog by remember { mutableStateOf<AlertDialogState?>(null) }
-    var coreRejected by remember { mutableStateOf(false) }
     var notificationsEnabled by remember {
         mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled())
     }
 
-    val rows = remember(lines) { lines.mapNotNull { PriceAlertLine.parse(it) } }
+    val rows = section.rows
 
     LaunchedEffect(Unit) {
         // The sheet reads hop the cpp-core thread (a blocking join):
         // keep them off the UI thread.
         coreOrBusy { CoreService.sheetLines(PriceAlertLine.KIND) to CoreService.heldAlertSymbols() }?.let {
-            lines = it.first
+            section.lines = it.first
             heldSymbols = it.second
         }
-    }
-
-    suspend fun reload() {
-        lines = coreOrBusy { CoreService.sheetLines(PriceAlertLine.KIND) } ?: lines
     }
 
     // The POST_NOTIFICATIONS request (API 33+): fired contextually on the
@@ -167,30 +162,14 @@ fun AlertsSection() {
             SectionEmpty(emptyText)
         } else {
             rows.forEach { row ->
-                // The entry's own line: an undo writes it back unchanged.
-                val raw = lines.firstOrNull { PriceAlertLine.parse(it)?.id == row.id }
+                val raw = section.lineOf(row)
                 AlertEntryRow(
                     row = row,
                     armedText = armedText,
                     firedLabel = firedLabel,
                     onEdit = { dialog = AlertDialogState(row) },
-                    onUndo = raw?.let { line ->
-                        suspend {
-                            val ok = coreOrBusy { CoreService.sheetUpsert(line) }
-                            if (ok == true) reload()
-                            ok
-                        }
-                    },
-                    onDelete = {
-                        scope.launch {
-                            // Delete = core upsert + auto-save (a full state
-                            // file write): the blocking hop stays off the UI.
-                            val ok = coreOrBusy {
-                                CoreService.sheetDeleteEntry(PriceAlertLine.KIND + row.id)
-                            } ?: return@launch
-                            if (ok) reload()
-                        }
-                    },
+                    onUndo = raw?.let(section::undoOf),
+                    onDelete = { scope.launch { section.delete(row) } },
                 )
                 Spacer(Modifier.height(8.dp))
             }
@@ -212,28 +191,14 @@ fun AlertsSection() {
     PriceAlertDialog(
         state = openDialog,
         heldSymbols = heldSymbols,
-        coreRejected = coreRejected,
-        onCoreRejectedChange = { coreRejected = it },
+        coreRejected = section.coreRejected,
+        onCoreRejectedChange = { section.coreRejected = it },
         onDismiss = {
             dialog = null
-            coreRejected = false
+            section.coreRejected = false
         },
-        onSave = { line: String ->
-            scope.launch {
-                // The core hop blocks on the caller (upsert + auto-save,
-                // a full state file write): run it off the UI thread.
-                val ok = coreOrBusy { CoreService.sheetUpsert(line) } ?: return@launch
-                if (ok) {
-                    dialog = null
-                    coreRejected = false
-                    reload()
-                } else {
-                    // The core validator rejected the line: keep the
-                    // dialog open with the input intact and flag it.
-                    coreRejected = true
-                }
-            }
-        },
+        // A refused line keeps the dialog open with the input intact.
+        onSave = { line: String -> scope.launch { if (section.upsert(line) == true) dialog = null } },
     )
 }
 

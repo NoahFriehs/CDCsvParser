@@ -11,15 +11,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import android.graphics.drawable.GradientDrawable
 import com.github.mikephil.charting.charts.LineChart
-import com.github.mikephil.charting.components.XAxis
 import com.github.mikephil.charting.data.Entry
 import com.github.mikephil.charting.data.LineData
 import com.github.mikephil.charting.data.LineDataSet
 import com.github.mikephil.charting.highlight.Highlight
 import com.github.mikephil.charting.listener.OnChartValueSelectedListener
 import com.github.mikephil.charting.utils.ColorTemplate
-import com.github.mikephil.charting.formatter.ValueFormatter
-import java.util.Locale
 
 /** At most this many buckets draw a per-point circle: on a
  *  dense series the circles are pure clutter - the line and the selection
@@ -364,35 +361,16 @@ private fun LineChart.applyAxesStyle(
     gridColor: Int,
     xLabel: (Float) -> String,
 ) {
-    description.isEnabled = false
-    axisRight.isEnabled = false
-    setNoDataTextColor(labelColor)
-    xAxis.position = XAxis.XAxisPosition.BOTTOM
-    xAxis.setDrawGridLines(false)
-    xAxis.setDrawAxisLine(false)
     xAxis.granularity = 1f
     // The day/intraday labels are long enough ("20.01.26",
     // "26.10 06:00", "14:00") that 8 per axis run into each other.
-    xAxis.labelCount = when (timeFrame) {
+    val xLabels = when (timeFrame) {
         TimeFrame.DAY -> 4
         TimeFrame.HOURS_6 -> 3
         TimeFrame.MINUTES_15 -> 4
         else -> 6
     }
-    xAxis.textColor = labelColor
-    xAxis.valueFormatter = object : ValueFormatter() {
-        override fun getFormattedValue(value: Float): String = xLabel(value)
-    }
-    axisLeft.setDrawAxisLine(false)
-    axisLeft.gridColor = gridColor
-    axisLeft.enableGridDashedLine(8f, 6f, 0f)
-    axisLeft.setLabelCount(5, false)
-    axisLeft.textColor = labelColor
-    val locale = Locale.getDefault()
-    axisLeft.valueFormatter = object : ValueFormatter() {
-        override fun getFormattedValue(value: Float): String =
-            compactEuro(value.toDouble(), locale, at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency.symbol)
-    }
+    applyMoneyAxes(labelColor, gridColor, xLabels, yLabels = 5, xLabel = xLabel)
     extraBottomOffset = 4f
 }
 

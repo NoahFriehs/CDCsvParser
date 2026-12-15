@@ -166,22 +166,18 @@ fun ImportProfilesSheet(onDismiss: () -> Unit) {
         )
     }
     deleting?.let { profile ->
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            title = { Text(stringResource(R.string.profiles_delete_title)) },
-            text = { Text(stringResource(R.string.profiles_delete_text)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    deleting = null
-                    scope.launch {
-                        coreOrBusy { CoreService.sheetDeleteEntry("MP${profile.id}") } ?: return@launch
-                        version++
-                    }
-                }) { Text(stringResource(R.string.profiles_delete), color = MaterialTheme.colorScheme.error) }
+        ConfirmDialog(
+            title = stringResource(R.string.profiles_delete_title),
+            text = stringResource(R.string.profiles_delete_text),
+            confirmLabel = stringResource(R.string.profiles_delete),
+            destructive = true,
+            onConfirm = {
+                scope.launch {
+                    coreOrBusy { CoreService.sheetDeleteEntry("MP${profile.id}") } ?: return@launch
+                    version++
+                }
             },
-            dismissButton = {
-                TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.assets_cancel)) }
-            },
+            onDismiss = { deleting = null },
         )
     }
 }
@@ -216,6 +212,6 @@ private fun TextDialog(title: String, initial: String, onDismiss: () -> Unit, on
             TextField(value = text, onValueChange = { text = it }, modifier = Modifier.fillMaxWidth())
         },
         confirmButton = { TextButton(onClick = { onConfirm(text) }) { Text(stringResource(android.R.string.ok)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.assets_cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

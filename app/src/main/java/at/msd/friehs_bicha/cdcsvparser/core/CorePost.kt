@@ -36,7 +36,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
 import at.msd.friehs_bicha.cdcsvparser.ui.display.cashOnExchange
 import at.msd.friehs_bicha.cdcsvparser.ui.display.incompleteHistoryNotes
 import at.msd.friehs_bicha.cdcsvparser.ui.display.walletPartOf
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
@@ -306,7 +306,7 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     // The fast-start marker: there is a parsed state to start from.
     // An empty post (e.g. an empty parse result) never sets it.
     if (transactions_.isNotEmpty() || cardTransactions_.isNotEmpty()) {
-        PreferenceHelper.setIsAppModelSavedLocal(App.instance, true)
+        StartupPrefs.isAppModelSavedLocal = true
         FileLog.d(TAG, "Fast-start state marked")
     }
 

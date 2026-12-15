@@ -302,7 +302,7 @@ private fun SplitDialog(
                 if (existing(dim) != null) {
                     TextButton(onClick = { onRemove(dim) }) { Text(stringResource(R.string.tax_deemed_remove)) }
                 }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.tax_deemed_cancel)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
             }
         },
     )

@@ -57,7 +57,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.withTransferCost
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.WalletsViewModel
 import at.msd.friehs_bicha.cdcsvparser.util.Benchmarker
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import java.text.DecimalFormat
 import java.time.LocalDate
@@ -243,8 +243,8 @@ class OverviewViewModel : ViewModel() {
 
     fun refreshCombinedBadge() {
         // The files in the model: a picked file that parsed nothing is not in it.
-        val inModel = PreferenceHelper.getModelFiles(App.instance).toSet()
-        val count = PreferenceHelper.getCombinedSelection(App.instance).count { it in inModel }
+        val inModel = ImportPrefs.modelFiles.toSet()
+        val count = ImportPrefs.combinedSelection.count { it in inModel }
         combinedFileCount = count.takeIf { it > 1 }
     }
 

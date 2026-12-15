@@ -6,10 +6,10 @@ import at.msd.friehs_bicha.cdcsvparser.app.AppSettings
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.transactions.CCDBTransaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.DBTransaction
+import at.msd.friehs_bicha.cdcsvparser.util.AppTypePrefs
 import at.msd.friehs_bicha.cdcsvparser.util.CloudPayloadCodec
 import at.msd.friehs_bicha.cdcsvparser.util.CoreCipher
 import at.msd.friehs_bicha.cdcsvparser.util.FirebaseUtil
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.util.Toasts
 import at.msd.friehs_bicha.cdcsvparser.wallet.CCDBWallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.DBWallet
@@ -41,8 +41,8 @@ internal suspend fun CoreService.Companion.saveToFireBase() {
     }
     val appSettings = AppSettings(
         uid,
-        PreferenceHelper.getSelectedType(App.instance),
-        PreferenceHelper.getUseStrictType(App.instance)
+        AppTypePrefs.selectedType,
+        AppTypePrefs.useStrictType
     )
     if (hasCardTx) appSettings.hasCardTx = "true"
     if (hasCryptoTx) appSettings.hasCryptoTx = "true"

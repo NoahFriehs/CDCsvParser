@@ -3,7 +3,8 @@ package at.msd.friehs_bicha.cdcsvparser.core
 import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.AppTypePrefs
+import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -106,9 +107,9 @@ internal fun CoreService.resumeNativeFx() {
 /** Parses the model files again (the fast-start rebuild path), so the new rates apply; false = no file. */
 private fun CoreService.reparseModelForFx(): Boolean {
     val dir = App.instance.filesDir
-    val files = PreferenceHelper.getModelFiles(App.instance).filter { File(dir, it).exists() }
+    val files = ImportPrefs.modelFiles.filter { File(dir, it).exists() }
     when {
-        files.size >= 2 -> parseCombinedSelection(files, PreferenceHelper.getSelectedType(App.instance).ordinal)
+        files.size >= 2 -> parseCombinedSelection(files, AppTypePrefs.selectedType.ordinal)
         files.size == 1 -> rebuildCppStateFrom(File(dir, files[0]))
         else -> {
             FileLog.w("CoreFx", "New EUR rates, but no model file to parse again; the next import converts.")

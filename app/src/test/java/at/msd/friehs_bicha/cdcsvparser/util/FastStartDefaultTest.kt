@@ -11,33 +11,33 @@ class FastStartDefaultTest {
 
     @Test
     fun aStoredChoiceWins() {
-        assertTrue(PreferenceHelper.fastStartDefault(stored = true, firstStart = false))
-        assertFalse(PreferenceHelper.fastStartDefault(stored = false, firstStart = true))
+        assertTrue(StartupPrefs.fastStartDefault(stored = true, firstStart = false))
+        assertFalse(StartupPrefs.fastStartDefault(stored = false, firstStart = true))
     }
 
     @Test
     fun withoutAChoiceAFreshInstallIsOnAndAnOldOneOff() {
-        assertTrue(PreferenceHelper.fastStartDefault(stored = null, firstStart = null))
-        assertTrue(PreferenceHelper.fastStartDefault(stored = null, firstStart = true))
-        assertFalse(PreferenceHelper.fastStartDefault(stored = null, firstStart = false))
+        assertTrue(StartupPrefs.fastStartDefault(stored = null, firstStart = null))
+        assertTrue(StartupPrefs.fastStartDefault(stored = null, firstStart = true))
+        assertFalse(StartupPrefs.fastStartDefault(stored = null, firstStart = false))
     }
 
     @Test
     fun withoutAStoredChoiceTheLocalModelFollowsFastStart() {
-        assertTrue(PreferenceHelper.dataLocalDefault(stored = null, fastStart = true))
-        assertFalse(PreferenceHelper.dataLocalDefault(stored = null, fastStart = false))
-        assertFalse(PreferenceHelper.dataLocalDefault(stored = false, fastStart = true))
-        assertTrue(PreferenceHelper.dataLocalDefault(stored = true, fastStart = false))
+        assertTrue(StartupPrefs.dataLocalDefault(stored = null, fastStart = true))
+        assertFalse(StartupPrefs.dataLocalDefault(stored = null, fastStart = false))
+        assertFalse(StartupPrefs.dataLocalDefault(stored = false, fastStart = true))
+        assertTrue(StartupPrefs.dataLocalDefault(stored = true, fastStart = false))
     }
 
     @Test
     fun theFreshDefaultIsPinnedWhenTheFirstStartEnds() {
         // A fresh install without a choice: ending the first start keeps it on.
-        assertEquals(true, PreferenceHelper.fastStartToPin(stored = null, before = null, after = false))
-        assertEquals(true, PreferenceHelper.fastStartToPin(stored = null, before = true, after = false))
+        assertEquals(true, StartupPrefs.fastStartToPin(stored = null, before = null, after = false))
+        assertEquals(true, StartupPrefs.fastStartToPin(stored = null, before = true, after = false))
         // A stored choice, or no flip, stores nothing.
-        assertNull(PreferenceHelper.fastStartToPin(stored = false, before = true, after = false))
-        assertNull(PreferenceHelper.fastStartToPin(stored = null, before = false, after = false))
-        assertNull(PreferenceHelper.fastStartToPin(stored = null, before = null, after = true))
+        assertNull(StartupPrefs.fastStartToPin(stored = false, before = true, after = false))
+        assertNull(StartupPrefs.fastStartToPin(stored = null, before = false, after = false))
+        assertNull(StartupPrefs.fastStartToPin(stored = null, before = null, after = true))
     }
 }

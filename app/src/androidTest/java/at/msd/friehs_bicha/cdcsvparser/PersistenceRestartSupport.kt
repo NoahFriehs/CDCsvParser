@@ -9,6 +9,7 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import at.msd.friehs_bicha.cdcsvparser.ui.activity.StartingActivity
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -122,10 +123,10 @@ internal abstract class PersistenceRestartSupport(private val wipesAtStart: Bool
      * behind.
      */
     private fun seedSettingsBaseline() {
-        PreferenceHelper.setIsFirstStart(target, false)
-        PreferenceHelper.setIsAppModelSavedLocal(target, false)
-        PreferenceHelper.setIsDataLocal(target, false)
-        PreferenceHelper.setFastStartEnabled(target, false)
+        StartupPrefs.isFirstStart = false
+        StartupPrefs.isAppModelSavedLocal = false
+        StartupPrefs.isDataLocal = false
+        StartupPrefs.fastStartEnabled = false
         // Settle: the DataStore load of this fresh process may still be
         // running (a late load would re-clear the in-memory cache), and
         // the seed's store writes should be underway before the launch.

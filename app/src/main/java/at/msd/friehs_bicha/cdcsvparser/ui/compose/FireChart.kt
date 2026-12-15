@@ -13,13 +13,10 @@ import at.msd.friehs_bicha.cdcsvparser.app.FireOverview
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import com.github.mikephil.charting.charts.LineChart
 import com.github.mikephil.charting.components.LimitLine
-import com.github.mikephil.charting.components.XAxis
 import com.github.mikephil.charting.data.Entry
 import com.github.mikephil.charting.data.LineData
 import com.github.mikephil.charting.data.LineDataSet
-import com.github.mikephil.charting.formatter.ValueFormatter
 import java.time.YearMonth
-import java.util.Locale
 
 /** The chart's lines on one month axis (x = months since [FireChartSeries.start]), in EUR. */
 internal data class FireChartSeries(
@@ -129,33 +126,17 @@ private data class FireChartColors(
 private fun LineChart.applyFire(series: FireChartSeries, colors: FireChartColors) {
     val labelColor = colors.label
     val backgroundColor = colors.background
-    description.isEnabled = false
     legend.isEnabled = false
-    axisRight.isEnabled = false
     setScaleEnabled(false)
     setPinchZoom(false)
     isHighlightPerTapEnabled = false
     isHighlightPerDragEnabled = false
-    setNoDataTextColor(labelColor)
     // The card's colour, so the band's lower cover blends in.
     setBackgroundColor(backgroundColor)
-
-    val locale = Locale.getDefault()
-    xAxis.position = XAxis.XAxisPosition.BOTTOM
-    xAxis.setDrawGridLines(false)
-    xAxis.setDrawAxisLine(false)
-    xAxis.textColor = labelColor
     xAxis.granularity = 12f
-    xAxis.valueFormatter = object : ValueFormatter() {
-        override fun getFormattedValue(value: Float): String = series.start.plusMonths(value.toLong()).year.toString()
-    }
     // No horizontal grid: the band's lower cover would cut it.
-    axisLeft.setDrawGridLines(false)
-    axisLeft.setDrawAxisLine(false)
-    axisLeft.textColor = labelColor
-    axisLeft.setLabelCount(5, false)
-    axisLeft.valueFormatter = object : ValueFormatter() {
-        override fun getFormattedValue(value: Float): String = compactEuro(value.toDouble(), locale, DisplayCurrency.symbol)
+    applyMoneyAxes(labelColor, gridColor = null, xLabels = null, yLabels = 5) { value ->
+        series.start.plusMonths(value.toLong()).year.toString()
     }
 
     fun shown(points: List<Pair<Float, Double>>) = points.map { (x, eur) -> Entry(x, DisplayCurrency.fromEur(eur).toFloat()) }

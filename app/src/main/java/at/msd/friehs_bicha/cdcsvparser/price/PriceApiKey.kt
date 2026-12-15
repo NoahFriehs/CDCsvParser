@@ -2,7 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.price
 
 import android.content.Context
 import at.msd.friehs_bicha.cdcsvparser.BuildConfig
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
 
 /**
  * Price API key resolution. Precedence (one channel each):
@@ -26,9 +26,9 @@ object PriceApiKey {
 
     /** Effective CoinGecko key ("" = keyless). */
     fun coinGeckoKey(context: Context): String =
-        resolve(PreferenceHelper.getCoinGeckoApiKey(context), BuildConfig.CG_API_KEY)
+        resolve(ServicePrefs.coinGeckoApiKey, BuildConfig.CG_API_KEY)
 
     /** Effective CryptoCompare key ("" = no deep history source). */
     fun cryptoCompareKey(context: Context): String =
-        resolve(PreferenceHelper.getCryptoCompareApiKey(context), BuildConfig.CC_API_KEY)
+        resolve(ServicePrefs.cryptoCompareApiKey, BuildConfig.CC_API_KEY)
 }

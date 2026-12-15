@@ -19,7 +19,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.core.SheetSource
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import at.msd.friehs_bicha.cdcsvparser.widget.WidgetSnapshot
 import at.msd.friehs_bicha.cdcsvparser.widget.WidgetStore
 import com.google.firebase.auth.FirebaseAuth
@@ -93,7 +93,7 @@ class HeroViewModel(
         isSignedIn = signedIn()
         ImportDispatch.refreshHistory(context)
         // The delta-basis toggle lives on the settings destination.
-        basis = if (PreferenceHelper.getDeltaBasis30d(context)) DeltaBasis.THIRTY_DAYS else DeltaBasis.DAY
+        basis = if (UiPrefs.deltaBasis30d) DeltaBasis.THIRTY_DAYS else DeltaBasis.DAY
     }
 
     private fun attachSummaryHistoryPass(series: ChartSeries) {

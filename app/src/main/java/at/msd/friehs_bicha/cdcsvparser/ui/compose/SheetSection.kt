@@ -1,0 +1,88 @@
+package at.msd.friehs_bicha.cdcsvparser.ui.compose
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
+
+/**
+ * One core sheet kind as an editable list section: the lines, their parsed
+ * rows and the core writes. Every core hop (a blocking join, an upsert is a
+ * full state file write) runs off the main thread; a busy core keeps the
+ * shown state. [onChanged] runs after each landed write.
+ */
+@Stable
+class SheetSection<T : Any>(
+    private val kind: String,
+    private val parse: (String) -> T?,
+    private val idOf: (T) -> String,
+    private val onChanged: () -> Unit,
+) {
+    var lines by mutableStateOf<List<String>>(emptyList())
+
+    /** The core validator refused the dialog's last line: the dialog stays open, flagged. */
+    var coreRejected by mutableStateOf(false)
+
+    private val parsed: List<Pair<T, String>> by derivedStateOf {
+        lines.mapNotNull { line -> parse(line)?.let { it to line } }
+    }
+    private val lineById: Map<String, String> by derivedStateOf {
+        buildMap { parsed.forEach { (row, line) -> putIfAbsent(idOf(row), line) } }
+    }
+
+    val rows: List<T> by derivedStateOf { parsed.map { it.first } }
+
+    /** The entry's own line: an undo writes it back unchanged. */
+    fun lineOf(row: T): String? = lineById[idOf(row)]
+
+    suspend fun load() {
+        lines = coreOrBusy { CoreService.sheetLines(kind) } ?: lines
+    }
+
+    private suspend fun reload() {
+        load()
+        onChanged()
+    }
+
+    /** Stores [line]: true = landed, false = refused by the core ([coreRejected]), null = busy. */
+    suspend fun upsert(line: String): Boolean? {
+        val ok = coreOrBusy { CoreService.sheetUpsert(line) } ?: return null
+        coreRejected = !ok
+        if (ok) reload()
+        return ok
+    }
+
+    suspend fun delete(row: T) {
+        val ok = coreOrBusy { CoreService.sheetDeleteEntry(kind + idOf(row)) } ?: return
+        if (ok) reload()
+    }
+
+    /** The undo of a delete: writes [line] back. */
+    fun undoOf(line: String): suspend () -> Boolean? = {
+        val ok = coreOrBusy { CoreService.sheetUpsert(line) }
+        if (ok == true) reload()
+        ok
+    }
+}
+
+/** A [SheetSection] of [kind], loaded once when it enters the screen ([load] false = the caller loads). */
+@Composable
+fun <T : Any> rememberSheetSection(
+    kind: String,
+    parse: (String) -> T?,
+    idOf: (T) -> String,
+    onChanged: () -> Unit = {},
+    load: Boolean = true,
+): SheetSection<T> {
+    val currentOnChanged by rememberUpdatedState(onChanged)
+    val section = remember(kind) { SheetSection(kind, parse, idOf) { currentOnChanged() } }
+    if (load) LaunchedEffect(section) { section.load() }
+    return section
+}

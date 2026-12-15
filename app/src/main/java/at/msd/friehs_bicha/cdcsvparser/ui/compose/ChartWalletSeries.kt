@@ -1,12 +1,10 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import java.util.Locale
 
 /** One line of the core's per-wallet daily series: running token
  *  `balance` / `bonus` of one currency after one active day. */
@@ -359,12 +357,7 @@ fun cumulative(points: List<ChartPoint>): List<ChartPoint> {
  */
 fun bucketLabel(key: String, timeFrame: TimeFrame): String = when (timeFrame) {
     // The device-locale short date ("15.1.26" in de).
-    TimeFrame.DAY -> runCatching {
-        LocalDate.parse(key).format(
-            // Android's java.time has no 2-arg ofLocalizedDate(style, locale).
-            DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(Locale.getDefault()),
-        )
-    }.getOrDefault(key)
+    TimeFrame.DAY -> runCatching { DateFormats.shortDay(LocalDate.parse(key)) }.getOrDefault(key)
 
     // Intraday keys are the core's window starts ("YYYY-MM-DD
     // HH:MM"): both frames show the date + time ("10-16 06:00",
@@ -386,8 +379,7 @@ fun bucketLabel(key: String, timeFrame: TimeFrame): String = when (timeFrame) {
     }
 
     TimeFrame.MONTH -> runCatching {
-        YearMonth.parse(key)
-            .format(DateTimeFormatter.ofPattern("MMM yy", Locale.getDefault()))
+        YearMonth.parse(key).format(DateFormats.axisMonth())
     }.getOrDefault(key)
 
     TimeFrame.QUARTER -> {

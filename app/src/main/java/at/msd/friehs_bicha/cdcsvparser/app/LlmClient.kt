@@ -1,7 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
 import android.content.Context
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
 import okhttp3.Call
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -31,15 +31,15 @@ object LlmClient {
 
     /** The endpoint from Settings, or null when none is configured. */
     fun configured(context: Context): LlmSummary.Endpoint? {
-        val provider = PreferenceHelper.getLlmProvider(context) ?: return null
-        val model = PreferenceHelper.getLlmModel(context).ifBlank {
+        val provider = ServicePrefs.llmProvider ?: return null
+        val model = ServicePrefs.llmModel.ifBlank {
             if (provider == LlmSummary.Provider.ANTHROPIC) LlmSummary.ANTHROPIC_DEFAULT_MODEL else ""
         }
         return LlmSummary.Endpoint(
             provider = provider,
-            baseUrl = PreferenceHelper.getLlmBaseUrl(context),
+            baseUrl = ServicePrefs.llmBaseUrl,
             model = model,
-            apiKey = PreferenceHelper.getLlmApiKey(context),
+            apiKey = ServicePrefs.llmApiKey,
         )
     }
 

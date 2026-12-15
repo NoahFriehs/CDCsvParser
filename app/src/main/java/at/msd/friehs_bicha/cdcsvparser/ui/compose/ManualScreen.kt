@@ -354,7 +354,7 @@ private fun ManualDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss, modifier = Modifier.a11yTarget()) {
-                Text(stringResource(R.string.assets_cancel))
+                Text(stringResource(R.string.cancel))
             }
         },
     )

@@ -240,7 +240,7 @@ private fun ImportTypeDialog(onDismiss: () -> Unit, onPick: (AppType) -> Unit) {
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.assets_cancel)) }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         },
     )
 }

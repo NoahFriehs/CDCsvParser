@@ -12,7 +12,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.Benchmarker
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import at.msd.friehs_bicha.cdcsvparser.util.EdgeToEdge
@@ -30,8 +30,8 @@ class StartingActivity : ComponentActivity() {
         setContentView(R.layout.activity_starting)
         EdgeToEdge.enable(this, findViewById(android.R.id.content))
 
-        if (PreferenceHelper.getFastStartEnabled(App.instance) ||
-            !PreferenceHelper.getIsFirstStart(App.instance)
+        if (StartupPrefs.fastStartEnabled ||
+            !StartupPrefs.isFirstStart
         ) {
             return fastStart()
         }

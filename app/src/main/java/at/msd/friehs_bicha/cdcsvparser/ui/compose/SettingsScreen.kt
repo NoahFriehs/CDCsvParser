@@ -14,7 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -49,6 +48,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceStore
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.SecureScreens
+import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 
 /** The settings categories, list order (Notifications is the alerts screen; "Delete all data" closes the list). */
 enum class SettingsPage(@StringRes val title: Int, @DrawableRes val icon: Int) {
@@ -238,7 +238,7 @@ fun SettingsScreen(
                         enabled = true,
                         onCheckedChange = { on ->
                             SecureScreens.set(on)
-                            PreferenceStore.saveInBackground { PreferenceHelper.setSecureScreens(appContext, on) }
+                            PreferenceStore.saveInBackground { UiPrefs.secureScreens = on }
                         },
                     )
                     SwitchRow(
@@ -331,52 +331,24 @@ fun SettingsScreen(
     }
 
     if (showDeleteCachesDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteCachesDialog = false },
-            title = { Text(stringResource(R.string.delete_price_caches)) },
-            text = { Text(stringResource(R.string.delete_price_caches_question)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteCachesDialog = false
-                        onDeletePriceCaches()
-                    },
-                    modifier = Modifier.a11yTarget(),
-                ) { Text(stringResource(R.string.yes)) }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showDeleteCachesDialog = false },
-                    modifier = Modifier.a11yTarget(),
-                ) {
-                    Text(stringResource(R.string.no))
-                }
-            },
+        ConfirmDialog(
+            title = stringResource(R.string.delete_price_caches),
+            text = stringResource(R.string.delete_price_caches_question),
+            confirmLabel = stringResource(R.string.yes),
+            dismissLabel = stringResource(R.string.no),
+            onConfirm = onDeletePriceCaches,
+            onDismiss = { showDeleteCachesDialog = false },
         )
     }
 
     if (showDeleteAllDataDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteAllDataDialog = false },
-            title = { Text(stringResource(R.string.delete_all_data)) },
-            text = { Text(stringResource(R.string.delete_all_data_question)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteAllDataDialog = false
-                        onDeleteAllData()
-                    },
-                    modifier = Modifier.a11yTarget(),
-                ) { Text(stringResource(R.string.yes)) }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showDeleteAllDataDialog = false },
-                    modifier = Modifier.a11yTarget(),
-                ) {
-                    Text(stringResource(R.string.no))
-                }
-            },
+        ConfirmDialog(
+            title = stringResource(R.string.delete_all_data),
+            text = stringResource(R.string.delete_all_data_question),
+            confirmLabel = stringResource(R.string.yes),
+            dismissLabel = stringResource(R.string.no),
+            onConfirm = onDeleteAllData,
+            onDismiss = { showDeleteAllDataDialog = false },
         )
     }
 }

@@ -32,7 +32,7 @@ import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.LlmClient
 import at.msd.friehs_bicha.cdcsvparser.app.LlmProbe
 import at.msd.friehs_bicha.cdcsvparser.app.LlmSummary
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -47,10 +47,10 @@ import kotlinx.coroutines.withContext
 @Composable
 fun LlmSettingsSection() {
     val context = LocalContext.current.applicationContext
-    var provider by remember { mutableStateOf(PreferenceHelper.getLlmProvider(context)) }
-    var baseUrl by remember { mutableStateOf(PreferenceHelper.getLlmBaseUrl(context)) }
-    var model by remember { mutableStateOf(PreferenceHelper.getLlmModel(context)) }
-    var apiKey by remember { mutableStateOf(PreferenceHelper.getLlmApiKey(context)) }
+    var provider by remember { mutableStateOf(ServicePrefs.llmProvider) }
+    var baseUrl by remember { mutableStateOf(ServicePrefs.llmBaseUrl) }
+    var model by remember { mutableStateOf(ServicePrefs.llmModel) }
+    var apiKey by remember { mutableStateOf(ServicePrefs.llmApiKey) }
     // null = not tested since the last change of provider, address or key.
     var probe by remember { mutableStateOf<LlmProbe.Result?>(null) }
     var probing by remember { mutableStateOf(false) }
@@ -77,7 +77,7 @@ fun LlmSettingsSection() {
                     onClick = {
                         provider = option
                         probe = null
-                        PreferenceHelper.setLlmProvider(context, option)
+                        ServicePrefs.llmProvider = option
                     },
                     shape = SegmentedButtonDefaults.itemShape(index, options.size),
                     modifier = Modifier.a11yTarget(),
@@ -89,7 +89,7 @@ fun LlmSettingsSection() {
         Spacer(Modifier.height(8.dp))
         TextField(
             value = baseUrl,
-            onValueChange = { baseUrl = it; probe = null; PreferenceHelper.setLlmBaseUrl(context, it) },
+            onValueChange = { baseUrl = it; probe = null; ServicePrefs.llmBaseUrl = it },
             label = { Text(stringResource(R.string.llm_endpoint)) },
             placeholder = {
                 Text(if (anthropic) LlmSummary.ANTHROPIC_BASE else stringResource(R.string.llm_endpoint_local_hint))
@@ -105,7 +105,7 @@ fun LlmSettingsSection() {
         ) {
             TextField(
                 value = model,
-                onValueChange = { model = it; PreferenceHelper.setLlmModel(context, it) },
+                onValueChange = { model = it; ServicePrefs.llmModel = it },
                 label = { Text(stringResource(R.string.llm_model)) },
                 placeholder = {
                     Text(if (anthropic) LlmSummary.ANTHROPIC_DEFAULT_MODEL else stringResource(R.string.llm_model_local_hint))
@@ -128,7 +128,7 @@ fun LlmSettingsSection() {
                         onClick = {
                             model = id
                             modelMenu = false
-                            PreferenceHelper.setLlmModel(context, id)
+                            ServicePrefs.llmModel = id
                         },
                     )
                 }
@@ -138,8 +138,8 @@ fun LlmSettingsSection() {
         ApiKeyField(
             label = stringResource(if (anthropic) R.string.llm_key else R.string.llm_key_optional),
             value = apiKey,
-            onValueChange = { apiKey = it; probe = null; PreferenceHelper.setLlmApiKey(context, it) },
-            onClear = { apiKey = ""; probe = null; PreferenceHelper.setLlmApiKey(context, "") },
+            onValueChange = { apiKey = it; probe = null; ServicePrefs.llmApiKey = it },
+            onClear = { apiKey = ""; probe = null; ServicePrefs.llmApiKey = "" },
         )
         Spacer(Modifier.height(8.dp))
         OutlinedButton(

@@ -35,8 +35,7 @@ import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportGuides
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportSource
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import at.msd.friehs_bicha.cdcsvparser.ui.display.monthTitle
 
 /**
  * The export guides as one bottom sheet: the source list, or the guide of
@@ -145,7 +144,7 @@ fun ExportGuide(source: ExportSource, onBack: (() -> Unit)?) {
         // Unconfirmed steps say so instead of carrying a check date.
         val footer = if (source.verified) {
             val month = remember(source) {
-                source.checked.format(DateTimeFormatter.ofPattern("LLLL yyyy", Locale.getDefault()))
+                monthTitle(source.checked)
             }
             stringResource(R.string.guide_checked, month)
         } else {

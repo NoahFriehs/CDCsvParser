@@ -156,7 +156,7 @@ internal fun ChartRangeDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss, modifier = Modifier.a11yTarget()) {
-                Text(stringResource(R.string.range_cancel))
+                Text(stringResource(R.string.cancel))
             }
         },
     )
@@ -185,7 +185,7 @@ internal fun ChartRangeDialog(
             },
             dismissButton = {
                 TextButton(onClick = { pickingStart = false }, modifier = Modifier.a11yTarget()) {
-                    Text(stringResource(R.string.range_cancel))
+                    Text(stringResource(R.string.cancel))
                 }
             },
         ) { DatePicker(state = state) }
@@ -212,7 +212,7 @@ internal fun ChartRangeDialog(
             },
             dismissButton = {
                 TextButton(onClick = { pickingEnd = false }, modifier = Modifier.a11yTarget()) {
-                    Text(stringResource(R.string.range_cancel))
+                    Text(stringResource(R.string.cancel))
                 }
             },
         ) { DatePicker(state = state) }

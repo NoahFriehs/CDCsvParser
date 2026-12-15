@@ -35,15 +35,14 @@ import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.FireOverview
 import at.msd.friehs_bicha.cdcsvparser.app.FireSettings
 import at.msd.friehs_bicha.cdcsvparser.app.FireSource
+import at.msd.friehs_bicha.cdcsvparser.ui.display.monthTitle
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import java.text.NumberFormat
 import java.time.YearMonth
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** The FIRE month as the user reads it ("January 2037"). */
-private fun monthText(month: YearMonth): String =
-    month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()))
+private fun monthText(month: YearMonth): String = monthTitle(month)
 
 private fun percentText(fraction: Double): String =
     NumberFormat.getPercentInstance(Locale.getDefault()).apply { maximumFractionDigits = 0 }.format(fraction)
@@ -135,16 +134,6 @@ fun FireScreen(fire: FireOverview?, onSave: suspend (FireSettings?) -> Boolean) 
 }
 
 @Composable
-private fun FireCard(title: String? = null, content: @Composable () -> Unit) {
-    Card(shape = CardCorners, modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            title?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
-            content()
-        }
-    }
-}
-
-@Composable
 private fun ValueRow(label: String, value: String, note: String? = null, emphasized: Boolean = false) {
     Row(verticalAlignment = Alignment.Top) {
         Column(modifier = Modifier.weight(1f)) {
@@ -164,7 +153,7 @@ private fun ValueRow(label: String, value: String, note: String? = null, emphasi
 
 @Composable
 private fun HeaderCard(fire: FireOverview) {
-    FireCard {
+    TitledCard(null) {
         ValueRow(stringResource(R.string.fire_investable), money(fire.investableEur))
         val number = fire.fireNumberEur
         if (number == null) {
@@ -173,7 +162,7 @@ private fun HeaderCard(fire: FireOverview) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            return@FireCard
+            return@TitledCard
         }
         ValueRow(stringResource(R.string.fire_number), money(number))
         Spacer(Modifier.height(4.dp))
@@ -205,7 +194,7 @@ private fun HeaderCard(fire: FireOverview) {
 private fun InputsCard(fire: FireOverview, onEdit: () -> Unit) {
     val s = fire.settings
     val notSet = stringResource(R.string.fire_not_set)
-    FireCard(stringResource(R.string.fire_inputs_title)) {
+    TitledCard(stringResource(R.string.fire_inputs_title)) {
         ValueRow(
             stringResource(R.string.fire_expenses),
             fire.expensesYearEur?.let { money(it) } ?: notSet,
@@ -272,7 +261,7 @@ private fun percentOf(pct: Double): String =
 @Composable
 private fun CoastCard(fire: FireOverview) {
     if (fire.fireNumberEur == null) return
-    FireCard(stringResource(R.string.fire_coast_title)) {
+    TitledCard(stringResource(R.string.fire_coast_title)) {
         val coast = fire.coast
         val text = when {
             coast == null -> stringResource(R.string.fire_coast_hint)
@@ -314,7 +303,7 @@ private fun CoastCard(fire: FireOverview) {
 @Composable
 private fun AfterFireCard(fire: FireOverview, w: FireOverview.Withdrawal, nominal: Boolean) {
     val now = remember { YearMonth.now() }
-    FireCard(stringResource(R.string.fire_after_title)) {
+    TitledCard(stringResource(R.string.fire_after_title)) {
         ValueRow(stringResource(R.string.fire_stop), monthText(w.start))
         ValueRow(
             stringResource(R.string.fire_after_withdraw),
@@ -338,7 +327,7 @@ private fun AfterFireCard(fire: FireOverview, w: FireOverview.Withdrawal, nomina
 
 @Composable
 private fun ProjectionCard(fire: FireOverview, nominal: Boolean, onNominal: (Boolean) -> Unit) {
-    FireCard(stringResource(R.string.fire_chart_title)) {
+    TitledCard(stringResource(R.string.fire_chart_title)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = !nominal, onClick = { onNominal(false) }, label = { Text(stringResource(R.string.fire_show_today)) })
             FilterChip(selected = nominal, onClick = { onNominal(true) }, label = { Text(stringResource(R.string.fire_show_nominal)) })

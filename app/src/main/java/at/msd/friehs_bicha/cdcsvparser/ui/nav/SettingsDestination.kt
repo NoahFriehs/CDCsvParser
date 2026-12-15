@@ -6,11 +6,8 @@ import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -37,12 +34,15 @@ import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.logging.LogFilter
 import at.msd.friehs_bicha.cdcsvparser.price.AssetLogos
 import at.msd.friehs_bicha.cdcsvparser.price.CryptoPricesCryptoCompare
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.ConfirmDialog
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SettingsPage
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SettingsScreen
 import at.msd.friehs_bicha.cdcsvparser.util.CloudMigration
 import at.msd.friehs_bicha.cdcsvparser.util.CoreCipher
 import at.msd.friehs_bicha.cdcsvparser.util.ExportFileNaming
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
+import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
+import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
@@ -97,13 +97,13 @@ class SettingsViewModel : ViewModel() {
     fun readPreferences() {
         // One switch for both stored flags; a state with only one of them on
         // (from the two-switch screen) counts as on and is completed.
-        keepLocal = PreferenceHelper.getIsDataLocal(context) || PreferenceHelper.getFastStartEnabled(context)
+        keepLocal = StartupPrefs.isDataLocal || StartupPrefs.fastStartEnabled
         if (keepLocal) changeKeepLocal(true)
-        deltaBasis30d = PreferenceHelper.getDeltaBasis30d(context)
-        cgKey = PreferenceHelper.getCoinGeckoApiKey(context)
-        ccKey = PreferenceHelper.getCryptoCompareApiKey(context)
-        cloudKeyModelIndex = if (PreferenceHelper.getCloudKeyModel(context) == CoreCipher.KEY_MODEL_PASSWORD) 1 else 0
-        val stored = PreferenceHelper.getCloudPassword(context)
+        deltaBasis30d = UiPrefs.deltaBasis30d
+        cgKey = ServicePrefs.coinGeckoApiKey
+        ccKey = ServicePrefs.cryptoCompareApiKey
+        cloudKeyModelIndex = if (ServicePrefs.cloudKeyModel == CoreCipher.KEY_MODEL_PASSWORD) 1 else 0
+        val stored = ServicePrefs.cloudPassword
         cloudPassword = stored
         cloudPasswordLastCommitted = stored
     }
@@ -114,22 +114,19 @@ class SettingsViewModel : ViewModel() {
 
     fun changeKeepLocal(value: Boolean) {
         keepLocal = value
-        PreferenceHelper.setIsDataLocal(context, value)
-        PreferenceHelper.setFastStartEnabled(context, value)
+        StartupPrefs.isDataLocal = value
+        StartupPrefs.fastStartEnabled = value
     }
-    fun changeDeltaBasis30d(value: Boolean) { deltaBasis30d = value; PreferenceHelper.setDeltaBasis30d(context, value) }
-    fun changeCgKey(key: String) { cgKey = key; PreferenceHelper.setCoinGeckoApiKey(context, key) }
-    fun changeCcKey(key: String) { ccKey = key; PreferenceHelper.setCryptoCompareApiKey(context, key) }
+    fun changeDeltaBasis30d(value: Boolean) { deltaBasis30d = value; UiPrefs.deltaBasis30d = value }
+    fun changeCgKey(key: String) { cgKey = key; ServicePrefs.coinGeckoApiKey = key }
+    fun changeCcKey(key: String) { ccKey = key; ServicePrefs.cryptoCompareApiKey = key }
 
     /** A key-model switch re-encrypts the cloud document under the new model (old password as the read key). */
     fun changeCloudKeyModel(index: Int) {
         if (index == cloudKeyModelIndex) return
-        val oldPassword = PreferenceHelper.getCloudPassword(context)
+        val oldPassword = ServicePrefs.cloudPassword
         cloudKeyModelIndex = index
-        PreferenceHelper.setCloudKeyModel(
-            context,
-            if (index == 1) CoreCipher.KEY_MODEL_PASSWORD else CoreCipher.KEY_MODEL_KEYSTORE,
-        )
+        ServicePrefs.cloudKeyModel = if (index == 1) CoreCipher.KEY_MODEL_PASSWORD else CoreCipher.KEY_MODEL_KEYSTORE
         cloudReEncryptScope.launch { CloudMigration.reEncryptUnderCurrentSettings(oldPassword) }
     }
 
@@ -151,7 +148,7 @@ class SettingsViewModel : ViewModel() {
         cloudReEncryptScope.launch {
             val outcome = CloudMigration.reEncryptUnderCurrentSettings(committed, newPassword = typed)
             if (outcome.passwordLanded) {
-                PreferenceHelper.setCloudPassword(context, typed)
+                ServicePrefs.cloudPassword = typed
                 cloudPasswordLastCommitted = typed
             }
             cloudPasswordApplying = false
@@ -421,30 +418,26 @@ fun SettingsDestination(
             SettingsConfirm.LOGOUT -> R.string.logout to R.string.logoutQuestion
             SettingsConfirm.DELETE_ACCOUNT -> R.string.delete_account to R.string.deleteQuestion
         }
-        AlertDialog(
-            onDismissRequest = { confirm = null },
-            title = { Text(stringResource(title)) },
-            text = { Text(stringResource(message)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirm = null
-                    when (which) {
-                        SettingsConfirm.CLEAR_LOG -> scope.launch {
-                            viewModel.clearLog()
-                            snack(R.string.log_cleared)
-                        }
-                        SettingsConfirm.LOGOUT -> logout()
-                        SettingsConfirm.DELETE_ACCOUNT -> scope.launch {
-                            val result = viewModel.deleteAccount() ?: return@launch
-                            snack(result.message, long = true)
-                            if (result.signOut) logout()
-                        }
+        ConfirmDialog(
+            title = stringResource(title),
+            text = stringResource(message),
+            confirmLabel = stringResource(R.string.yes),
+            dismissLabel = stringResource(R.string.no),
+            onConfirm = {
+                when (which) {
+                    SettingsConfirm.CLEAR_LOG -> scope.launch {
+                        viewModel.clearLog()
+                        snack(R.string.log_cleared)
                     }
-                }) { Text(stringResource(R.string.yes)) }
+                    SettingsConfirm.LOGOUT -> logout()
+                    SettingsConfirm.DELETE_ACCOUNT -> scope.launch {
+                        val result = viewModel.deleteAccount() ?: return@launch
+                        snack(result.message, long = true)
+                        if (result.signOut) logout()
+                    }
+                }
             },
-            dismissButton = {
-                TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.no)) }
-            },
+            onDismiss = { confirm = null },
         )
     }
 }

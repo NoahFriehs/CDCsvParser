@@ -12,13 +12,10 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import com.github.mikephil.charting.charts.BarChart
 import com.github.mikephil.charting.components.LimitLine
-import com.github.mikephil.charting.components.XAxis
 import com.github.mikephil.charting.data.BarData
 import com.github.mikephil.charting.data.BarDataSet
 import com.github.mikephil.charting.data.BarEntry
-import com.github.mikephil.charting.formatter.ValueFormatter
 import java.time.YearMonth
-import java.util.Locale
 
 /**
  * Monthly spend as bars, the months over [limitEur] in [overColor], the
@@ -71,35 +68,15 @@ private fun BarChart.applyHistory(
     labelColor: Int,
     gridColor: Int,
 ) {
-    description.isEnabled = false
     legend.isEnabled = false
-    axisRight.isEnabled = false
     setScaleEnabled(false)
     setPinchZoom(false)
     isHighlightPerTapEnabled = false
     isHighlightPerDragEnabled = false
-    setNoDataTextColor(labelColor)
-
-    val locale = Locale.getDefault()
-    val monthFormat = DateFormats.axisMonth(locale)
-    xAxis.position = XAxis.XAxisPosition.BOTTOM
-    xAxis.setDrawGridLines(false)
-    xAxis.setDrawAxisLine(false)
+    val monthFormat = DateFormats.axisMonth()
     xAxis.granularity = 1f
-    xAxis.labelCount = 6
-    xAxis.textColor = labelColor
-    xAxis.valueFormatter = object : ValueFormatter() {
-        override fun getFormattedValue(value: Float): String =
-            months.getOrNull(value.toInt())?.first?.format(monthFormat) ?: ""
-    }
-
-    axisLeft.setDrawAxisLine(false)
-    axisLeft.gridColor = gridColor
-    axisLeft.enableGridDashedLine(8f, 6f, 0f)
-    axisLeft.setLabelCount(5, false)
-    axisLeft.textColor = labelColor
-    axisLeft.valueFormatter = object : ValueFormatter() {
-        override fun getFormattedValue(value: Float): String = compactEuro(value.toDouble(), locale, DisplayCurrency.symbol)
+    applyMoneyAxes(labelColor, gridColor, xLabels = 6, yLabels = 5) { value ->
+        months.getOrNull(value.toInt())?.first?.format(monthFormat) ?: ""
     }
     // The display currency: each month at its last day's rate, the budget at today's.
     val shown = months.map { (m, eur) -> m to DisplayCurrency.fromEurOn(eur, m.atEndOfMonth().toEpochDay()) }

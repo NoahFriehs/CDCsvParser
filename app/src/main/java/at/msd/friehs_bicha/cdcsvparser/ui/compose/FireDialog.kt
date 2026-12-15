@@ -98,7 +98,7 @@ internal fun FireDialog(initial: FireSettings, onDismiss: () -> Unit, onSave: su
                     Text(stringResource(R.string.fire_reset))
                 }
                 TextButton(onClick = onDismiss, modifier = Modifier.a11yTarget()) {
-                    Text(stringResource(R.string.fire_cancel))
+                    Text(stringResource(R.string.cancel))
                 }
             }
         },

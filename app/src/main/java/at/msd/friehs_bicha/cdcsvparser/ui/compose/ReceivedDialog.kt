@@ -152,7 +152,7 @@ private fun ReceivedDialog(
                 }
             }) { Text(stringResource(R.string.tax_deemed_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.tax_deemed_cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 

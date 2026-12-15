@@ -13,6 +13,8 @@ import at.msd.friehs_bicha.cdcsvparser.util.EdgeToEdge
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.SecureScreens
+import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
+import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 
 /**
  * Single-activity shell: every screen is a destination of the one Compose
@@ -29,16 +31,16 @@ class MainActivity : AppCompatActivity() {
         // (DataStore flag, cleared by sign-in, sign-up and "use without
         // login"), and the fast-start extra from the launcher, consumed once.
         val fresh = savedInstanceState == null
-        val showLoginFirst = fresh && PreferenceHelper.getIsFirstStart(applicationContext)
+        val showLoginFirst = fresh && StartupPrefs.isFirstStart
         // Before the first frame: privacy mode must never flash real amounts.
-        Privacy.set(PreferenceHelper.getPrivacyMode(applicationContext))
-        SecureScreens.set(PreferenceHelper.getSecureScreens(applicationContext))
+        Privacy.set(UiPrefs.privacyMode)
+        SecureScreens.set(UiPrefs.secureScreens)
         // A slow cold start read the defaults above (the read stops waiting):
         // both flags follow the stored values once they are in.
         val app = applicationContext
         PreferenceHelper.whenLoaded {
-            Privacy.set(PreferenceHelper.getPrivacyMode(app))
-            SecureScreens.set(PreferenceHelper.getSecureScreens(app))
+            Privacy.set(UiPrefs.privacyMode)
+            SecureScreens.set(UiPrefs.secureScreens)
         }
         DisplayLocale.refresh()
         if (fresh && intent.hasExtra("fastStart")) {

@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -52,8 +53,6 @@ import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.util.UUID
 
 /**
@@ -140,7 +139,6 @@ private fun WatchRow(
     val change = closes?.let { Backtest.changeSince(item.added, it) }
     // A series that starts after the item was added is measured from its first close: say so.
     val since = closes?.let { Backtest.changeFrom(item.added, it) } ?: item.added
-    val dateFormat = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
     Card(shape = CardCorners, modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(
             modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
@@ -150,7 +148,7 @@ private fun WatchRow(
                 Text(item.symbol, style = MaterialTheme.typography.bodyLarge)
                 Text(
                     text = change?.let {
-                        stringResource(R.string.watchlist_since, StringHelper.formatTrendPercent(it), since.format(dateFormat))
+                        stringResource(R.string.watchlist_since, StringHelper.formatTrendPercent(it), DateFormats.day(since))
                     } ?: stringResource(R.string.watchlist_no_price),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -201,7 +199,7 @@ private fun WatchAddDialog(onDismiss: () -> Unit, onAdd: (String, () -> Unit) ->
                 if (symbol == null) invalid = true else onAdd(symbol) { invalid = true }
             }) { Text(stringResource(R.string.assets_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.assets_cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -223,7 +221,6 @@ private fun BacktestDialog(
     var picking by remember { mutableStateOf(false) }
     val symbol = ChartBenchmark.normalize(symbolText)
     val amount = TypedNumber.parse(amountText)
-    val dateFormat = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
 
     val closes by produceState<List<Pair<Long, Double>>?>(null, symbol, day, history) {
         value = null
@@ -257,7 +254,7 @@ private fun BacktestDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
                 OutlinedButton(onClick = { picking = true }, modifier = Modifier.a11yTarget()) {
-                    Text(stringResource(R.string.backtest_date, day.format(dateFormat)))
+                    Text(stringResource(R.string.backtest_date, DateFormats.day(day)))
                 }
                 when {
                     symbol == null || amount == null -> Unit
@@ -283,9 +280,9 @@ private fun BacktestDialog(
                             stringResource(
                                 R.string.backtest_bought_at,
                                 StringHelper.formatAmountToString(result.buyPrice, if (result.buyPrice < 1.0) 4 else 2),
-                                result.buyDay.format(dateFormat),
+                                DateFormats.day(result.buyDay),
                                 StringHelper.formatAmountToString(result.lastPrice, if (result.lastPrice < 1.0) 4 else 2),
-                                result.lastDay.format(dateFormat),
+                                DateFormats.day(result.lastDay),
                             ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -323,7 +320,7 @@ private fun BacktestDialog(
                     picking = false
                 }) { Text(stringResource(R.string.ok)) }
             },
-            dismissButton = { TextButton(onClick = { picking = false }) { Text(stringResource(R.string.assets_cancel)) } },
+            dismissButton = { TextButton(onClick = { picking = false }) { Text(stringResource(R.string.cancel)) } },
         ) { DatePicker(state = state) }
     }
 }

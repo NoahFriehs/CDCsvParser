@@ -9,9 +9,10 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.general.HistoryFileUtil
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
+import at.msd.friehs_bicha.cdcsvparser.util.AppTypePrefs
 import at.msd.friehs_bicha.cdcsvparser.util.Benchmarker
+import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.PdfText
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import com.google.firebase.auth.FirebaseAuth
 import java.io.File
 import java.io.IOException
@@ -104,7 +105,7 @@ object ImportDispatch {
         val existing = historyFiles(context).mapTo(HashSet()) { it.name }
         val selection = fileNames.filter { it in existing }
         if (selection.size < 2) return false
-        val mode = PreferenceHelper.getSelectedType(context).ordinal
+        val mode = AppTypePrefs.selectedType.ordinal
         FileLog.d(TAG, "Import dispatched: combined ${selection.size} file(s) (mode $mode)")
         publish(dedupNote = false)
         Benchmarker.start()
@@ -183,7 +184,7 @@ object ImportDispatch {
 
     /** Imports a stored pick, with [type] when the user had to choose it. */
     fun importStored(context: Context, file: File, dedupNote: Boolean, type: AppType? = null) {
-        if (type != null) PreferenceHelper.setFileType(context, file.name, type)
+        if (type != null) ImportPrefs.setFileType(file.name, type)
         dispatchImport(context, file, dedupNote = dedupNote, cloudSync = true)
     }
 
@@ -197,7 +198,7 @@ object ImportDispatch {
     }
 
     private fun dispatchImport(context: Context, file: File, dedupNote: Boolean, cloudSync: Boolean) {
-        val mode = PreferenceHelper.getSelectedType(context).ordinal
+        val mode = AppTypePrefs.selectedType.ordinal
         FileLog.d(TAG, "Import dispatched: ${file.name} (${file.length()} bytes, mode $mode)")
         publish(dedupNote)
         Benchmarker.start()

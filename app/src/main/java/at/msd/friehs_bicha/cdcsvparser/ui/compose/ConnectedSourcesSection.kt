@@ -37,7 +37,7 @@ import at.msd.friehs_bicha.cdcsvparser.sync.SyncRunner
 import at.msd.friehs_bicha.cdcsvparser.sync.SyncStore
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ImportDispatch
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -83,7 +83,7 @@ fun ConnectedSourcesSection() {
                     scope.launch {
                         coreOrBusy {
                             // The rebuild first: a busy core leaves the source whole to remove again.
-                            ImportDispatch.rebuildWithout(context, PreferenceHelper.getModelFiles(context), s.files)
+                            ImportDispatch.rebuildWithout(context, ImportPrefs.modelFiles, s.files)
                             SyncStore.remove(s.id)
                         }
                         revision++
@@ -191,16 +191,12 @@ private fun SourceCard(source: SyncStore.Source, syncing: Boolean, onSync: () ->
         }
     }
     if (confirmRemove) {
-        AlertDialog(
-            onDismissRequest = { confirmRemove = false },
-            text = { Text(stringResource(R.string.sync_remove_question, source.label)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmRemove = false
-                    onRemove()
-                }) { Text(stringResource(R.string.sync_remove)) }
-            },
-            dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text(stringResource(R.string.tax_deemed_cancel)) } },
+        ConfirmDialog(
+            title = null,
+            text = stringResource(R.string.sync_remove_question, source.label),
+            confirmLabel = stringResource(R.string.sync_remove),
+            onConfirm = onRemove,
+            onDismiss = { confirmRemove = false },
         )
     }
 }
@@ -236,7 +232,7 @@ private fun KrakenDialog(onDismiss: () -> Unit, onSave: (String, String) -> Unit
             }
         },
         confirmButton = { TextButton(onClick = { onSave(key, secret) }, enabled = valid) { Text(stringResource(R.string.tax_deemed_save)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.tax_deemed_cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -276,7 +272,7 @@ private fun AddressDialog(onDismiss: () -> Unit, onSave: (SyncStore.Kind, String
             }
         },
         confirmButton = { TextButton(onClick = { onSave(kind, label.trim(), address.trim()) }, enabled = valid) { Text(stringResource(R.string.tax_deemed_save)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.tax_deemed_cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 

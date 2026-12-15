@@ -14,6 +14,7 @@ import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import at.msd.friehs_bicha.cdcsvparser.sync.SyncStore
 import at.msd.friehs_bicha.cdcsvparser.widget.WidgetStore
@@ -529,7 +530,7 @@ class CoreService private constructor() {
          */
         fun symbolsForBackgroundPass(): List<String> = onCoreThread {
             if (!isRunning) {
-                if (!isCoreInitialized || !PreferenceHelper.getIsDataLocal(App.instance)) {
+                if (!isCoreInitialized || !StartupPrefs.isDataLocal) {
                     return@onCoreThread emptyList()
                 }
                 if (!instance.loadFromSaveForBackground()) return@onCoreThread emptyList()

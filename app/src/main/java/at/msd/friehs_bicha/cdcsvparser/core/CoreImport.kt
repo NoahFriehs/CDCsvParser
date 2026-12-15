@@ -15,8 +15,9 @@ import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.app.ImportComposition
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.sync.SyncStore
+import at.msd.friehs_bicha.cdcsvparser.util.AppTypePrefs
 import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
 import com.google.firebase.Firebase
 import kotlinx.coroutines.launch
 import java.io.File
@@ -39,8 +40,8 @@ private const val PDF_HEAD_LINES = 200
  */
 internal fun CoreService.replaceClearsCombinedState() {
     lastDuplicateSkips = 0L
-    PreferenceHelper.setCombinedSelection(App.instance, emptyList())
-    PreferenceHelper.setModelFiles(App.instance, emptyList())
+    ImportPrefs.combinedSelection = emptyList()
+    ImportPrefs.modelFiles = emptyList()
 }
 
 /**
@@ -53,7 +54,7 @@ internal fun CoreService.typeOfFile(fileName: String): AppType? {
     } catch (e: IOException) {
         return null
     }
-    return detectedType(head) ?: PreferenceHelper.getFileType(App.instance, fileName)
+    return detectedType(head) ?: ImportPrefs.fileType(fileName)
         ?: if (isCoreInitialized) MappedImport.typeOf(fileName, head.take(MappedImport.HEAD_LINES)) else null
 }
 
@@ -78,7 +79,7 @@ internal fun CoreService.detectedType(data: List<String>): AppType? {
  */
 internal fun CoreService.handleFileImport(fileName: String, mode: Int) {
     val dir = App.instance.filesDir
-    val model = PreferenceHelper.getModelFiles(App.instance).filter { File(dir, it).exists() }
+    val model = ImportPrefs.modelFiles.filter { File(dir, it).exists() }
     val files = ImportComposition.compose(model, fileName, { a, b -> typeOfFile(a)?.let { it == typeOfFile(b) } == true }) { name ->
         // Synced sources accumulate next to the user's own imports.
         if (name.startsWith(SyncStore.FILE_PREFIX)) {
@@ -121,7 +122,7 @@ internal fun CoreService.handleImport(lines: ArrayList<String>?, fileName: Strin
             return
         }
     }
-    val appTypeFromSettings = fileName?.let { PreferenceHelper.getFileType(App.instance, it) }
+    val appTypeFromSettings = fileName?.let { ImportPrefs.fileType(it) }
         ?: AppType.safeFromOrdinal(mode)
     val appType = detectAppType(data, appTypeFromSettings, fileName)
     if (appType != appTypeFromSettings) {
@@ -177,14 +178,14 @@ internal fun CoreService.handleImport(lines: ArrayList<String>?, fileName: Strin
                     // has a name to mark; a data-array import (restore)
                     // has none and stays unmarked.
                     if (pendingFile != null) {
-                        PreferenceHelper.recordPartialImport(App.instance, setOf(pendingFile))
+                        ImportPrefs.recordPartialImport(setOf(pendingFile))
                     }
                 } else if (pendingFile != null) {
                     // This file completed: a same-name upload that was
                     // cut before is now whole, so its marker goes with
                     // the re-import (otherwise the chip would mark a
                     // complete file as partial).
-                    PreferenceHelper.clearPartialImport(App.instance, setOf(pendingFile))
+                    ImportPrefs.clearPartialImport(setOf(pendingFile))
                 }
                 if (lastFailedLines > 0) {
                     FileLog.w(TAG, "C++ core skipped $lastFailedLines unparsable CSV line(s).")
@@ -205,7 +206,7 @@ internal fun CoreService.handleImport(lines: ArrayList<String>?, fileName: Strin
                 FileLog.w(TAG, "Saving the C++ state for fast start failed; the next fast start will fall back to the local model.")
             }
             replaceClearsCombinedState()
-            PreferenceHelper.setModelFiles(App.instance, listOfNotNull(pendingFile))
+            ImportPrefs.modelFiles = listOfNotNull(pendingFile)
             followUpNativeFx()
         }
 
@@ -304,15 +305,15 @@ internal fun CoreService.handleStartService() {
                 // A combined model rebuilds from ALL its files: the newest
                 // file alone would drop the other part (card vs crypto).
                 val dir = App.instance.filesDir
-                val modelFiles = PreferenceHelper.getModelFiles(App.instance).filter { File(dir, it).exists() }
+                val modelFiles = ImportPrefs.modelFiles.filter { File(dir, it).exists() }
                 // The newest CSV only stands in when no record exists: a
                 // model from no file (a cloud restore) or from a deleted file
                 // must not be replaced by an unrelated history file.
                 val csvFile = modelFiles.singleOrNull()?.let { File(dir, it) }
-                    ?: if (PreferenceHelper.hasModelFilesRecord(App.instance)) null else latestImportedCsv()
+                    ?: if (ImportPrefs.hasModelFilesRecord) null else latestImportedCsv()
                 when {
                     modelFiles.size >= 2 -> scope.launch {
-                        parseCombinedSelection(modelFiles, PreferenceHelper.getSelectedType(App.instance).ordinal)
+                        parseCombinedSelection(modelFiles, AppTypePrefs.selectedType.ordinal)
                         FileLog.d(TAG, "Fast start (C++): background rebuild finished; re-posting from the C++ core.")
                     }
                     csvFile == null -> {
@@ -371,8 +372,8 @@ internal fun CoreService.rebuildCppStateFrom(csvFile: File) {
         // decides (the plain sniffer is deliberately non-decisive for it,
         // and the saved-model fast start must still re-parse the standard
         // family, whose summary cards read the core post).
-        val appTypeFromSettings = PreferenceHelper.getFileType(App.instance, csvFile.name)
-            ?: PreferenceHelper.getSelectedType(App.instance)
+        val appTypeFromSettings = ImportPrefs.fileType(csvFile.name)
+            ?: AppTypePrefs.selectedType
         val appType = detectAppType(data, appTypeFromSettings, csvFile.name)
         val coreMode = CoreModeMapper.toCoreMode(appType)
         if (coreMode == null) {
@@ -397,7 +398,7 @@ internal fun CoreService.rebuildCppStateFrom(csvFile: File) {
             // The model now comes from this file: record it (an install from
             // before the record kept none, and the files list marks "In use"
             // from it).
-            PreferenceHelper.setModelFiles(App.instance, listOf(csvFile.name))
+            ImportPrefs.modelFiles = listOf(csvFile.name)
             FileLog.d(TAG, "Fast start (C++): background rebuild finished; re-posting from the C++ core.")
             provideDataToActivity()
             followUpNativeFx()
@@ -457,7 +458,7 @@ internal fun CoreService.parseCombinedSelection(fileNames: List<String>, setting
     }
 
     // File 1: the normal init path (REPLACE semantics).
-    fun fallbackFor(name: String) = PreferenceHelper.getFileType(App.instance, name) ?: appTypeFromSettings
+    fun fallbackFor(name: String) = ImportPrefs.fileType(name) ?: appTypeFromSettings
     val firstType = detectAppType(contents[0], fallbackFor(fileNames[0]), fileNames[0])
     val firstMode = CoreModeMapper.toCoreMode(firstType)
     if (firstMode == null) {
@@ -534,14 +535,14 @@ internal fun CoreService.parseCombinedSelection(fileNames: List<String>, setting
     if (cutAny) {
         FileLog.w(TAG, "Combined selection cut by the budget: $totalUnprocessed row(s) unprocessed in total.")
     }
-    PreferenceHelper.setCombinedSelection(App.instance, fileNames)
-    PreferenceHelper.setModelFiles(App.instance, fileNames.filter { it in parsedFileNames })
+    ImportPrefs.combinedSelection = fileNames
+    ImportPrefs.modelFiles = fileNames.filter { it in parsedFileNames }
     if (cutFileNames.isNotEmpty()) {
-        PreferenceHelper.recordPartialImport(App.instance, cutFileNames)
+        ImportPrefs.recordPartialImport(cutFileNames)
     }
     val completeNames = parsedFileNames - cutFileNames
     if (completeNames.isNotEmpty()) {
-        PreferenceHelper.clearPartialImport(App.instance, completeNames)
+        ImportPrefs.clearPartialImport(completeNames)
     }
 
     isRunning = true

@@ -49,7 +49,7 @@ import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.ui.activity.StartingActivity
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.DarkColors
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.LightColors
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.DateFormat
@@ -80,7 +80,7 @@ class NetWorthWidget : GlanceAppWidget() {
 
     /** The snapshot and the privacy setting, read off the main thread. */
     private suspend fun load(context: Context): Pair<WidgetSnapshot?, Boolean> = withContext(Dispatchers.IO) {
-        WidgetStore.read(context) to PreferenceHelper.getPrivacyMode(context)
+        WidgetStore.read(context) to UiPrefs.privacyMode
     }
 
     companion object {

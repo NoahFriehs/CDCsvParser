@@ -10,9 +10,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceStore
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
+import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import at.msd.friehs_bicha.cdcsvparser.widget.WidgetStore
 
 /** The top-bar eye: hides or shows every amount; the choice persists. */
@@ -34,7 +34,7 @@ fun PrivacyToggle() {
 fun setPrivacy(context: Context, on: Boolean) {
     Privacy.set(on)
     PreferenceStore.saveInBackground {
-        PreferenceHelper.setPrivacyMode(context, on)
+        UiPrefs.privacyMode = on
         orBusy { CoreService.repostForDisplay() }
         // The widget reads the setting when it draws.
         WidgetStore.redraw(context)

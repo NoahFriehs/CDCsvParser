@@ -63,8 +63,8 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.donutSlices
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ScrollToTopOnReselect
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.TopTab
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
+import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import com.github.mikephil.charting.charts.PieChart
 import com.github.mikephil.charting.data.PieData
 import com.github.mikephil.charting.data.PieDataSet
@@ -403,7 +403,7 @@ fun WalletViewScreen(
         allRows.count { it.part == part && !it.isOutside } >= SEARCH_FIELD_MIN_ROWS
     var sortKeyExpanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    var allocationOpen by remember { mutableStateOf(PreferenceHelper.getAllocationExpanded(context)) }
+    var allocationOpen by remember { mutableStateOf(UiPrefs.allocationExpanded) }
     val holdings = part == WalletPart.CRYPTO || part == WalletPart.SECURITIES
 
     val sortValues = listOf(
@@ -545,7 +545,7 @@ fun WalletViewScreen(
                             .padding(top = 8.dp)
                             .clickable {
                                 allocationOpen = !allocationOpen
-                                PreferenceHelper.setAllocationExpanded(context, allocationOpen)
+                                UiPrefs.allocationExpanded = allocationOpen
                             }
                             .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,

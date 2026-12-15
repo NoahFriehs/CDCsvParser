@@ -16,7 +16,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -115,7 +115,7 @@ object WidgetStore {
         DisplayRates.applySaved(context)
         val history = cachedHistory(context, currencies)
         val live = HeldPrices.fromCache(currencies)
-        val basis = if (PreferenceHelper.getDeltaBasis30d(context)) DeltaBasis.THIRTY_DAYS else DeltaBasis.DAY
+        val basis = if (UiPrefs.deltaBasis30d) DeltaBasis.THIRTY_DAYS else DeltaBasis.DAY
         val today = LocalDate.now()
         val summary = SummaryDelta.deltaChipSnapshot(wallet, history, live, today, basis, sheet) ?: return
         val spark = SummaryDelta.dailyValues(wallet, history, live, today, WidgetSnapshot.SPARK_DAYS)

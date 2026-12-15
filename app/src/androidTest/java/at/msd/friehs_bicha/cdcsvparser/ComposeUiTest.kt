@@ -16,7 +16,7 @@ import at.msd.friehs_bicha.cdcsvparser.alerting.Notifier
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.ui.activity.StartingActivity
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.AppTypePrefs
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -104,7 +104,7 @@ class ComposeUiTest {
         // Belt and braces: the core also detects BlockPit from the file
         // header, but set the intended type anyway (BlockPit imports run
         // on the C++ core - the only compute path).
-        PreferenceHelper.setSelectedType(target, AppType.BlockPit)
+        AppTypePrefs.selectedType = AppType.BlockPit
 
         scenario = ActivityScenario.launch(StartingActivity::class.java)
     }
@@ -887,7 +887,7 @@ class ComposeUiTest {
                 By.textStartsWith(str(R.string.mapping_preview_summary).substringBefore("%1")),
                 "mapping preview not shown",
             )
-            tap(waitFor(By.desc(str(R.string.assets_cancel)), "mapping close button"))
+            tap(waitFor(By.desc(str(R.string.cancel)), "mapping close button"))
             waitTextGone(str(R.string.mapping_title), 10_000)
             assertEquals("a cancelled pick stays in the history", before, historyCsvs())
 

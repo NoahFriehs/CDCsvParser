@@ -93,7 +93,7 @@ object CloudMigration {
      */
     suspend fun runFirstLaunchMigration(): Outcome {
         val context = App.instance
-        if (PreferenceHelper.getCloudMigrationCompleted(context)) {
+        if (StartupPrefs.cloudMigrationCompleted) {
             return Outcome.ALREADY_DONE
         }
         val user = FirebaseAuth.getInstance().currentUser
@@ -108,7 +108,7 @@ object CloudMigration {
         }
         when (CoreCipher.migrationAction(doc)) {
             CoreCipher.MigrationAction.NONE -> {
-                PreferenceHelper.setCloudMigrationCompleted(context)
+                StartupPrefs.markCloudMigrationCompleted()
                 FileLog.i(TAG, "Migration: document already encrypted (no action)")
                 return Outcome.NOTHING_ENCRYPTED
             }
@@ -118,7 +118,7 @@ object CloudMigration {
                 // re-written (a re-encrypt needs a readable document),
                 // and the restore funnel says the true thing where the
                 // data is fetched.
-                PreferenceHelper.setCloudMigrationCompleted(context)
+                StartupPrefs.markCloudMigrationCompleted()
                 FileLog.e(TAG, "Migration: document unreadable (cipher metadata); the restore funnel will surface it")
                 return Outcome.UNREADABLE
             }
@@ -131,7 +131,7 @@ object CloudMigration {
                     // A shape this app never wrote (no settings or a
                     // non-list collection): the restore path cannot use
                     // it either - never write over a guess.
-                    PreferenceHelper.setCloudMigrationCompleted(context)
+                    StartupPrefs.markCloudMigrationCompleted()
                     FileLog.e(TAG, "Migration: legacy document without a usable payload (settings/collections malformed); left alone")
                     return Outcome.UNREADABLE
                 }
@@ -144,7 +144,7 @@ object CloudMigration {
                     context.getString(R.string.cloud_reencrypt_failed),
                     context,
                     onWritten = {
-                        PreferenceHelper.setCloudMigrationCompleted(context)
+                        StartupPrefs.markCloudMigrationCompleted()
                         FileLog.i(TAG, "Migration: legacy document re-encrypted under the key model in force")
                     },
                     onFailure = {

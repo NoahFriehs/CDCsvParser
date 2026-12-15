@@ -148,7 +148,7 @@ fun MappingDialog(
                     title = { Text(stringResource(R.string.mapping_title)) },
                     navigationIcon = {
                         IconButton(onClick = onDismiss) {
-                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.assets_cancel))
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.cancel))
                         }
                     },
                     actions = {
@@ -450,7 +450,7 @@ private fun SuggestConsent(
             }
         },
         confirmButton = { TextButton(onClick = { onSend(text) }) { Text(stringResource(R.string.mapping_suggest_send)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.assets_cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 

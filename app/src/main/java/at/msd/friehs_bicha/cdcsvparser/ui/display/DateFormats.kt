@@ -20,6 +20,10 @@ object DateFormats {
         // Android's java.time has no 2-arg ofLocalizedDate(style, locale).
         DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).format(date)
 
+    /** A short day ("3/20/26" / "20.03.26"): chart axes and range labels. */
+    fun shortDay(date: LocalDate, locale: Locale = Locale.getDefault()): String =
+        DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale).format(date)
+
     fun dayTime(dateTime: LocalDateTime, locale: Locale = Locale.getDefault()): String =
         DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale).format(dateTime)
 

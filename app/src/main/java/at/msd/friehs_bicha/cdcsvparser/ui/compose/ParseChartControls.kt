@@ -37,6 +37,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.util.DAY_SECONDS
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
@@ -396,9 +397,4 @@ internal val ChartRange.labelRes: Int
     }
 
 /** Device-locale short date (range button + active-range label). */
-internal fun shortDate(date: LocalDate): String =
-    date.format(
-        java.time.format.DateTimeFormatter.ofLocalizedDate(
-            java.time.format.FormatStyle.SHORT,
-        ),
-    )
+internal fun shortDate(date: LocalDate): String = DateFormats.shortDay(date)

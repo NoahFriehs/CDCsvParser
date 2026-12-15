@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.price.DisplayRates
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -38,7 +38,7 @@ fun DisplayCurrencySection() {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     val state by DisplayCurrency.state.collectAsState()
-    var selected by remember { mutableStateOf(PreferenceHelper.getDisplayCurrency(context)) }
+    var selected by remember { mutableStateOf(UiPrefs.displayCurrency) }
     var loading by remember { mutableStateOf(false) }
 
     Column {

@@ -123,7 +123,7 @@ internal fun BenchmarkDialog(initial: String, onDismiss: () -> Unit, onApply: (S
             }) { Text(stringResource(R.string.assets_save)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.assets_cancel)) }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         },
     )
 }

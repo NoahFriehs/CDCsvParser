@@ -41,11 +41,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import kotlinx.coroutines.MainScope
@@ -128,18 +130,60 @@ fun EditableEntry(
         }
     }
     if (confirm) {
-        AlertDialog(
-            onDismissRequest = { confirm = false },
-            title = { Text(stringResource(R.string.entry_delete_title)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirm = false
-                    onDelete()
-                }) { Text(stringResource(R.string.entry_delete)) }
-            },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(android.R.string.cancel)) } },
+        ConfirmDialog(
+            title = stringResource(R.string.entry_delete_title),
+            text = null,
+            confirmLabel = stringResource(R.string.entry_delete),
+            onConfirm = onDelete,
+            onDismiss = { confirm = false },
         )
     }
+}
+
+/** A full-width card with an optional title over its [content] rows, [spacing] apart. */
+@Composable
+fun TitledCard(title: String?, spacing: Dp = 6.dp, content: @Composable () -> Unit) {
+    Card(shape = CardCorners, modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(spacing)) {
+            title?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
+            content()
+        }
+    }
+}
+
+/**
+ * A yes/no question. Either button closes it ([onDismiss]); [onConfirm]
+ * runs after that. [destructive] colours the confirm label as an error.
+ */
+@Composable
+fun ConfirmDialog(
+    title: String?,
+    text: String?,
+    confirmLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    dismissLabel: String = stringResource(R.string.cancel),
+    destructive: Boolean = false,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = title?.let { { Text(it) } },
+        text = text?.let { { Text(it) } },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onDismiss()
+                    onConfirm()
+                },
+                modifier = Modifier.a11yTarget(),
+            ) {
+                Text(confirmLabel, color = if (destructive) MaterialTheme.colorScheme.error else Color.Unspecified)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.a11yTarget()) { Text(dismissLabel) }
+        },
+    )
 }
 
 /**

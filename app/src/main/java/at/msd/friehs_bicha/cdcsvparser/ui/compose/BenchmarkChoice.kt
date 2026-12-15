@@ -2,7 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 import androidx.compose.runtime.mutableStateOf
 import at.msd.friehs_bicha.cdcsvparser.App
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 
 /**
  * The one benchmark selection ("" = off), persisted: the value chart's
@@ -12,13 +12,13 @@ import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
  */
 object BenchmarkChoice {
 
-    private val state by lazy { mutableStateOf(PreferenceHelper.getChartBenchmark(App.instance)) }
+    private val state by lazy { mutableStateOf(UiPrefs.chartBenchmark) }
 
     /** Read in composition: a change recomposes every reader. */
     val symbol: String get() = state.value
 
     fun set(symbol: String) {
         state.value = symbol
-        PreferenceHelper.setChartBenchmark(App.instance, symbol)
+        UiPrefs.chartBenchmark = symbol
     }
 }

@@ -39,7 +39,7 @@ import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ExportGuideSheet
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.HistoryDialogContent
 import at.msd.friehs_bicha.cdcsvparser.ui.display.providerLabel
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
 import java.io.File
 
 /**
@@ -211,18 +211,18 @@ private fun rememberHistorySetup(prechecked: Boolean): HistorySetup {
         // Names no longer on disk fall out: the list never proposes a
         // selection the files do not back.
         val initialSelected = if (prechecked) {
-            PreferenceHelper.getCombinedSelection(context).filterTo(mutableSetOf()) { it in existingNames }
+            ImportPrefs.combinedSelection.filterTo(mutableSetOf()) { it in existingNames }
         } else {
             emptySet()
         }
-        val partialNames = PreferenceHelper.getPartialImportedFiles(context)
+        val partialNames = ImportPrefs.partialImportedFiles
             .filterTo(mutableSetOf()) { it in existingNames }
         HistorySetup(
             files = fileList,
             purgeCandidates = HistoryFileUtil.purgeCandidates(fileList, System.currentTimeMillis()),
             initialSelected = initialSelected,
             partialNames = partialNames,
-            inUseNames = PreferenceHelper.getModelFiles(context).filterTo(mutableSetOf()) { it in existingNames },
+            inUseNames = ImportPrefs.modelFiles.filterTo(mutableSetOf()) { it in existingNames },
         )
     }
 }

@@ -3,7 +3,7 @@ package at.msd.friehs_bicha.cdcsvparser.logging
 import at.msd.friehs_bicha.cdcsvparser.App
 
 import android.util.Log
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.LogPrefs
 import java.io.BufferedWriter
 import java.io.File
 import java.io.FileWriter
@@ -62,21 +62,21 @@ class FileLog {
             logIsEnabled = logEnabled
             if (!logIsEnabled) return isInitialized
             LOG_FILENAME = if (logFilename == null) {
-                PreferenceHelper.getLogFilename(App.instance)
+                LogPrefs.logFilename
             } else {
-                PreferenceHelper.setLogFilename(App.instance, logFilename)
+                LogPrefs.logFilename = logFilename
                 logFilename
             }
             if (maxLogLevel != -1 && (maxLogLevel < Log.VERBOSE || maxLogLevel > Log.ERROR)) {
                 e("FileLog", "Invalid min log level $maxLogLevel")
                 return false
             }
-            val storedLevel = PreferenceHelper.getMaxLogLevel(App.instance)
+            val storedLevel = LogPrefs.maxLogLevel
 
             minLogLevel = if (maxLogLevel == -1) {
                 storedLevel
             } else {
-                PreferenceHelper.setMaxLogLevel(App.instance, maxLogLevel)
+                LogPrefs.maxLogLevel = maxLogLevel
                 maxLogLevel
             }
 
@@ -157,7 +157,7 @@ class FileLog {
                 return
             }
             minLogLevel = maxLogLevel
-            PreferenceHelper.setMaxLogLevel(App.instance, maxLogLevel)
+            LogPrefs.maxLogLevel = maxLogLevel
         }
 
         fun getMaxLogLevel(): Int {
@@ -171,7 +171,7 @@ class FileLog {
         fun setLogFilename(logFilename: String) {
             LOG_FILENAME = logFilename
             logFileEpoch++
-            PreferenceHelper.setLogFilename(App.instance, logFilename)
+            LogPrefs.logFilename = logFilename
             createLogFileIfNeeded()
         }
 

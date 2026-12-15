@@ -19,9 +19,10 @@ import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionData
+import at.msd.friehs_bicha.cdcsvparser.util.AppTypePrefs
 import at.msd.friehs_bicha.cdcsvparser.util.CloudPayloadCodec
 import at.msd.friehs_bicha.cdcsvparser.util.FirebaseUtil
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.Toasts
 import at.msd.friehs_bicha.cdcsvparser.wallet.CDCWallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
@@ -198,10 +199,7 @@ internal suspend fun CoreService.loadFromMap(userMap: HashMap<String, Any>): Boo
         @Suppress("UNCHECKED_CAST")
         val dbCardTransactions = effective["cardTransactions"] as? ArrayList<HashMap<String, *>>
 
-        PreferenceHelper.setUseStrictType(
-            App.instance,
-            appSettings.useStrictType
-        )
+        AppTypePrefs.useStrictType = appSettings.useStrictType
 
         if (dbCardWallets.isNullOrEmpty() && dbCardTransactions.isNullOrEmpty()) {
             hasCardTx = false
@@ -386,9 +384,9 @@ private fun CoreService.restoreFromExport(export: String): Boolean {
     // newer): read before the import whether that will happen, to say so.
     val sheetKept = OwnExportSheet.lines(export).isNotEmpty() &&
         OwnExportSheet.lines(CoreService.csvExport().orEmpty()).isNotEmpty()
-    PreferenceHelper.setFileType(App.instance, CLOUD_EXPORT_FILE, AppType.OwnExport)
+    ImportPrefs.setFileType(CLOUD_EXPORT_FILE, AppType.OwnExport)
     handleImport(null, CLOUD_EXPORT_FILE, AppType.OwnExport.ordinal)
-    val restored = PreferenceHelper.getModelFiles(App.instance) == listOf(CLOUD_EXPORT_FILE)
+    val restored = ImportPrefs.modelFiles == listOf(CLOUD_EXPORT_FILE)
     restoredFromExport = restored
     if (restored) FileLog.i(TAG, "Cloud restore: the full model came back from the document's export")
     if (restored && sheetKept) {

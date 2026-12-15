@@ -13,7 +13,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,8 +49,8 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
 import at.msd.friehs_bicha.cdcsvparser.ui.display.monthTitle
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
+import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import java.time.LocalDate
 import java.time.YearMonth
 import java.util.Locale
@@ -101,9 +100,9 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
             portfolioWindowMetrics(from, month.atEndOfMonth(), history, requireFull = true)
         } ?: value
     }
-    var hideSmall by remember { mutableStateOf(PreferenceHelper.getWrapUpHideSmall(context)) }
+    var hideSmall by remember { mutableStateOf(UiPrefs.wrapUpHideSmall) }
     var moversOptions by remember { mutableStateOf(false) }
-    var minPercentText by remember { mutableStateOf(PreferenceHelper.getWrapUpMinPercent(context)) }
+    var minPercentText by remember { mutableStateOf(UiPrefs.wrapUpMinPercent) }
     val minShare = WrapUpLines.parsePercent(minPercentText)
     // Parsed off the main thread: every price publish re-runs it.
     val allMovers by produceState(Triple(emptyList<WrapUpLines.Mover>(), emptyMap<String, Double>(), emptySet<String>()), month, wrap, history) {
@@ -149,7 +148,7 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
             )
             return@Column
         }
-        WrapCard(stringResource(R.string.wrapup_spending)) {
+        TitledCard(stringResource(R.string.wrapup_spending)) {
             Text(
                 pluralStringResource(R.plurals.wrapup_spent, w.payments, StringHelper.formatAmountToString(w.spentEur), w.payments),
                 style = MaterialTheme.typography.bodyLarge,
@@ -176,7 +175,7 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
                 )
             }
         }
-        WrapCard(stringResource(R.string.wrapup_portfolio)) {
+        TitledCard(stringResource(R.string.wrapup_portfolio)) {
             // No figure for a month the prices do not cover yet: unknown, not a partial month.
             val pnl = portfolio?.pnlEur
             if (pnl != null) {
@@ -198,7 +197,7 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
             }
         }
         if (allMovers.first.isNotEmpty()) {
-            WrapCard(stringResource(R.string.wrapup_movers)) {
+            TitledCard(stringResource(R.string.wrapup_movers)) {
                 val fundNames = remember(movers) { Securities.fundNames(Core.walletsFeed.value.orEmpty()) }
                 movers.forEach { m -> ValueRow(Securities.label(m.currency, fundNames), StringHelper.formatTrendPercent(m.change), warn = m.change < 0.0) }
                 if (movers.isEmpty()) {
@@ -236,7 +235,7 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
                                 checked = hideSmall,
                                 onCheckedChange = {
                                     hideSmall = it
-                                    PreferenceHelper.setWrapUpHideSmall(context, it)
+                                    UiPrefs.wrapUpHideSmall = it
                                 },
                             )
                         }
@@ -245,7 +244,7 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
                                 value = minPercentText,
                                 onValueChange = {
                                     minPercentText = it
-                                    if (WrapUpLines.parsePercent(it) != null) PreferenceHelper.setWrapUpMinPercent(context, it)
+                                    if (WrapUpLines.parsePercent(it) != null) UiPrefs.wrapUpMinPercent = it
                                 },
                                 label = { Text(stringResource(R.string.wrapup_min_percent)) },
                                 isError = minShare == null,
@@ -292,7 +291,7 @@ private fun SummaryCard(month: YearMonth, endpoint: LlmSummary.Endpoint, facts: 
     val target = remember(endpoint) {
         LlmSummary.request(endpoint, "", "").getOrNull()?.let { LlmSummary.hostOf(it.url) } ?: endpoint.baseUrl
     }
-    WrapCard(stringResource(R.string.wrapup_summary)) {
+    TitledCard(stringResource(R.string.wrapup_summary)) {
         when (val r = reply) {
             is LlmSummary.Reply.Text -> Text(r.text, style = MaterialTheme.typography.bodyMedium)
             LlmSummary.Reply.Refused -> Text(
@@ -325,16 +324,6 @@ private fun SummaryCard(month: YearMonth, endpoint: LlmSummary.Endpoint, facts: 
             modifier = Modifier.a11yTarget(),
         ) {
             Text(stringResource(if (writing) R.string.wrapup_summary_writing else R.string.wrapup_summary_write))
-        }
-    }
-}
-
-@Composable
-private fun WrapCard(title: String, content: @Composable () -> Unit) {
-    Card(shape = CardCorners, modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            content()
         }
     }
 }

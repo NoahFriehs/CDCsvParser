@@ -13,7 +13,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,8 +24,6 @@ import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
-import at.msd.friehs_bicha.cdcsvparser.core.CoreService
-import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import java.time.LocalDate
@@ -56,23 +53,10 @@ fun LiabilitiesSection(onChanged: () -> Unit = {}) {
     val perMonth = stringResource(R.string.liabilities_per_month)
     val totalLabel = stringResource(R.string.liabilities_total)
 
-    var lines by remember { mutableStateOf<List<String>>(emptyList()) }
+    val section = rememberSheetSection(LiabilityLine.KIND, LiabilityLine::parse, { it.id }, onChanged)
     var dialog by remember { mutableStateOf<LiabilityDialogState?>(null) }
-    var coreRejected by remember { mutableStateOf(false) }
-
-    val rows = remember(lines) { lines.mapNotNull { LiabilityLine.parse(it) } }
+    val rows = section.rows
     val total = remember(rows) { rows.sumOf { it.balanceEur ?: 0.0 } }
-
-    LaunchedEffect(Unit) {
-        // The sheet read hops the cpp-core thread (a blocking join):
-        // keep it off the UI thread.
-        lines = coreOrBusy { CoreService.sheetLines(LiabilityLine.KIND) } ?: lines
-    }
-
-    suspend fun reload() {
-        lines = coreOrBusy { CoreService.sheetLines(LiabilityLine.KIND) } ?: lines
-        onChanged()
-    }
 
     Column(modifier = Modifier.fillMaxWidth()) {
         SectionHeader(title = title, help = help, addLabel = addLabel, onAdd = { dialog = LiabilityDialogState(null) })
@@ -80,29 +64,13 @@ fun LiabilitiesSection(onChanged: () -> Unit = {}) {
             SectionEmpty(emptyText)
         } else {
             rows.forEach { row ->
-                // The entry's own line: an undo writes it back unchanged.
-                val raw = lines.firstOrNull { LiabilityLine.parse(it)?.id == row.id }
+                val raw = section.lineOf(row)
                 LiabilityEntryRow(
                     row = row,
                     perMonth = perMonth,
                     onEdit = { dialog = LiabilityDialogState(row) },
-                    onUndo = raw?.let { line ->
-                        suspend {
-                            val ok = coreOrBusy { CoreService.sheetUpsert(line) }
-                            if (ok == true) reload()
-                            ok
-                        }
-                    },
-                    onDelete = {
-                        scope.launch {
-                            // Delete = core upsert + auto-save (a full state
-                            // file write): the blocking hop stays off the UI.
-                            val ok = coreOrBusy {
-                                CoreService.sheetDeleteEntry(LiabilityLine.KIND + row.id)
-                            } ?: return@launch
-                            if (ok) reload()
-                        }
-                    },
+                    onUndo = raw?.let(section::undoOf),
+                    onDelete = { scope.launch { section.delete(row) } },
                 )
                 Spacer(Modifier.height(8.dp))
             }
@@ -126,28 +94,14 @@ fun LiabilitiesSection(onChanged: () -> Unit = {}) {
     val openDialog = dialog ?: return
     LiabilityDialog(
         state = openDialog,
-        coreRejected = coreRejected,
-        onCoreRejectedChange = { coreRejected = it },
+        coreRejected = section.coreRejected,
+        onCoreRejectedChange = { section.coreRejected = it },
         onDismiss = {
             dialog = null
-            coreRejected = false
+            section.coreRejected = false
         },
-        onSave = { line: String ->
-            scope.launch {
-                // The core hop blocks on the caller (upsert + auto-save,
-                // a full state file write): run it off the UI thread.
-                val ok = coreOrBusy { CoreService.sheetUpsert(line) } ?: return@launch
-                if (ok) {
-                    dialog = null
-                    coreRejected = false
-                    reload()
-                } else {
-                    // The core validator rejected the line: keep the dialog
-                    // open with the input intact and flag it.
-                    coreRejected = true
-                }
-            }
-        },
+        // A refused line keeps the dialog open with the input intact.
+        onSave = { line: String -> scope.launch { if (section.upsert(line) == true) dialog = null } },
     )
 }
 
@@ -214,7 +168,7 @@ private fun LiabilityDialog(
     val endPlaceholder = stringResource(R.string.liabilities_field_end)
     val paymentPlaceholder = stringResource(R.string.liabilities_field_payment)
     val saveLabel = stringResource(R.string.liabilities_save)
-    val cancelLabel = stringResource(R.string.liabilities_cancel)
+    val cancelLabel = stringResource(R.string.cancel)
     val invalidHint = stringResource(R.string.liabilities_invalid)
 
     val initial = state.initial

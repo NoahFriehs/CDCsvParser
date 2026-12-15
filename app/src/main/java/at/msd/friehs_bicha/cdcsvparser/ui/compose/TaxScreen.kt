@@ -58,6 +58,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
@@ -582,7 +583,7 @@ private fun DeemedDialog(
                         Text(stringResource(R.string.tax_deemed_remove))
                     }
                 }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.tax_deemed_cancel)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
             }
         },
     )
@@ -687,7 +688,7 @@ private fun ForeignTaxDialog(year: Int, current: Double?, onDismiss: () -> Unit,
                         Text(stringResource(R.string.tax_deemed_remove))
                     }
                 }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.tax_deemed_cancel)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
             }
         },
     )
@@ -745,15 +746,14 @@ private fun TaxPriceDialog(
                         Text(stringResource(R.string.tax_deemed_remove))
                     }
                 }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.tax_deemed_cancel)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
             }
         },
     )
 }
 
 /** A tax day as the user reads dates (the locale's medium style). */
-private fun dayText(day: LocalDate): String =
-    day.format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM))
+private fun dayText(day: LocalDate): String = DateFormats.day(day)
 
 /** The daily EUR rates of every currency in [needs]' FX lines (fetched when missing; blocking). */
 internal fun fxRatesFor(needs: List<String>): Map<String, List<Pair<Long, Double>>> {

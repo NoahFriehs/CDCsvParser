@@ -10,21 +10,17 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.investedStepIndexes
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import com.github.mikephil.charting.charts.LineChart
-import com.github.mikephil.charting.components.XAxis
 import com.github.mikephil.charting.data.Entry
 import com.github.mikephil.charting.data.LineData
 import com.github.mikephil.charting.data.LineDataSet
-import com.github.mikephil.charting.formatter.ValueFormatter
 import com.github.mikephil.charting.highlight.Highlight
 import com.github.mikephil.charting.interfaces.datasets.ILineDataSet
 import com.github.mikephil.charting.listener.OnChartValueSelectedListener
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import java.util.Locale
 
 /** The overlays of the wallet chart: the running Invested and the trade days. */
 internal data class WalletChartExtras(
@@ -101,35 +97,15 @@ private fun LineChart.applyValues(
     extras: WalletChartExtras,
     markersTappable: Boolean,
 ) {
-    description.isEnabled = false
     legend.isEnabled = false
-    axisRight.isEnabled = false
     setScaleEnabled(false)
     setPinchZoom(false)
     // Only the trade dots answer a tap, and only one under the finger.
     isHighlightPerTapEnabled = markersTappable
     isHighlightPerDragEnabled = false
     maxHighlightDistance = 24f
-    setNoDataTextColor(labelColor)
-
-    val locale = Locale.getDefault()
-    val dateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale)
-    xAxis.position = XAxis.XAxisPosition.BOTTOM
-    xAxis.setDrawGridLines(false)
-    xAxis.setDrawAxisLine(false)
-    xAxis.labelCount = 4
-    xAxis.textColor = labelColor
-    xAxis.valueFormatter = object : ValueFormatter() {
-        override fun getFormattedValue(value: Float): String =
-            points.getOrNull(value.toInt())?.first?.format(dateFormat) ?: ""
-    }
-    axisLeft.setDrawAxisLine(false)
-    axisLeft.gridColor = gridColor
-    axisLeft.enableGridDashedLine(8f, 6f, 0f)
-    axisLeft.setLabelCount(4, false)
-    axisLeft.textColor = labelColor
-    axisLeft.valueFormatter = object : ValueFormatter() {
-        override fun getFormattedValue(value: Float): String = compactEuro(value.toDouble(), locale, DisplayCurrency.symbol)
+    applyMoneyAxes(labelColor, gridColor, xLabels = 4, yLabels = 4) { value ->
+        points.getOrNull(value.toInt())?.first?.let(DateFormats::shortDay) ?: ""
     }
     val entries = points.mapIndexed { i, (day, eur) ->
         Entry(i.toFloat(), DisplayCurrency.fromEurOn(eur, day.toEpochDay()).toFloat())

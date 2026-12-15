@@ -6,7 +6,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.core.CoreModeMapper
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
 import java.io.IOException
 
 /**
@@ -35,7 +35,7 @@ object SyncRunner {
             }
             for (file in result.changedFiles) {
                 val type = typeOf(source.kind)
-                PreferenceHelper.setFileType(App.instance, file, type)
+                ImportPrefs.setFileType(file, type)
                 val mode = importModeOf(source.kind) ?: continue
                 // A busy core (a long import) must not fail the whole sync. The file is
                 // stored and the cursor moved on, so the import is queued behind the

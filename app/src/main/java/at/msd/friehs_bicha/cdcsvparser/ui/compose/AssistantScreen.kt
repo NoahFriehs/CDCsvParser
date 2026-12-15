@@ -45,9 +45,9 @@ import at.msd.friehs_bicha.cdcsvparser.app.LlmClient
 import at.msd.friehs_bicha.cdcsvparser.app.LlmSummary
 import at.msd.friehs_bicha.cdcsvparser.assistant.AssistantLoop
 import at.msd.friehs_bicha.cdcsvparser.assistant.AssistantViewModel
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceStore
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
+import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
@@ -67,7 +67,7 @@ fun AssistantScreen(vm: AssistantViewModel = viewModel(), onOpenAiSettings: () -
     var consentHost by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         val (ep, agreed) = withContext(Dispatchers.IO) {
-            LlmClient.configured(context) to PreferenceHelper.getAssistantConsentHost(context).orEmpty()
+            LlmClient.configured(context) to UiPrefs.assistantConsentHost.orEmpty()
         }
         endpoint = ep
         consentHost = agreed
@@ -98,7 +98,7 @@ fun AssistantScreen(vm: AssistantViewModel = viewModel(), onOpenAiSettings: () -
             ConsentCard(host) {
                 consentHost = host
                 val app = context.applicationContext
-                PreferenceStore.saveInBackground { PreferenceHelper.setAssistantConsentHost(app, host) }
+                PreferenceStore.saveInBackground { UiPrefs.setAssistantConsentHost(host) }
             }
             return@Column
         }

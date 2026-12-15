@@ -20,7 +20,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,8 +33,6 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.goalMetricLabelRes
 import at.msd.friehs_bicha.cdcsvparser.app.GoalLine
 import at.msd.friehs_bicha.cdcsvparser.app.GoalMetric
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
-import at.msd.friehs_bicha.cdcsvparser.core.CoreService
-import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -63,22 +60,9 @@ fun GoalsSection(onChanged: () -> Unit = {}) {
     val addLabel = stringResource(R.string.goals_add)
     val emptyText = stringResource(R.string.goals_empty)
 
-    var lines by remember { mutableStateOf<List<String>>(emptyList()) }
+    val section = rememberSheetSection(GoalLine.KIND, GoalLine::parse, { it.id }, onChanged)
     var dialog by remember { mutableStateOf<GoalDialogState?>(null) }
-    var coreRejected by remember { mutableStateOf(false) }
-
-    val rows = remember(lines) { lines.mapNotNull { GoalLine.parse(it) } }
-
-    LaunchedEffect(Unit) {
-        // The sheet read hops the cpp-core thread (a blocking join):
-        // keep it off the UI thread.
-        lines = coreOrBusy { CoreService.sheetLines(GoalLine.KIND) } ?: lines
-    }
-
-    suspend fun reload() {
-        lines = coreOrBusy { CoreService.sheetLines(GoalLine.KIND) } ?: lines
-        onChanged()
-    }
+    val rows = section.rows
 
     Column(modifier = Modifier.fillMaxWidth()) {
         SectionHeader(title = title, help = help, addLabel = addLabel, onAdd = { dialog = GoalDialogState(null) })
@@ -86,28 +70,12 @@ fun GoalsSection(onChanged: () -> Unit = {}) {
             SectionEmpty(emptyText)
         } else {
             rows.forEach { row ->
-                // The entry's own line: an undo writes it back unchanged.
-                val raw = lines.firstOrNull { GoalLine.parse(it)?.id == row.id }
+                val raw = section.lineOf(row)
                 GoalEntryRow(
                     row = row,
                     onEdit = { dialog = GoalDialogState(row) },
-                    onUndo = raw?.let { line ->
-                        suspend {
-                            val ok = coreOrBusy { CoreService.sheetUpsert(line) }
-                            if (ok == true) reload()
-                            ok
-                        }
-                    },
-                    onDelete = {
-                        scope.launch {
-                            // Delete = core upsert + auto-save (a full state
-                            // file write): the blocking hop stays off the UI.
-                            val ok = coreOrBusy {
-                                CoreService.sheetDeleteEntry(GoalLine.KIND + row.id)
-                            } ?: return@launch
-                            if (ok) reload()
-                        }
-                    },
+                    onUndo = raw?.let(section::undoOf),
+                    onDelete = { scope.launch { section.delete(row) } },
                 )
                 Spacer(Modifier.height(8.dp))
             }
@@ -117,28 +85,14 @@ fun GoalsSection(onChanged: () -> Unit = {}) {
     val openDialog = dialog ?: return
     GoalDialog(
         state = openDialog,
-        coreRejected = coreRejected,
-        onCoreRejectedChange = { coreRejected = it },
+        coreRejected = section.coreRejected,
+        onCoreRejectedChange = { section.coreRejected = it },
         onDismiss = {
             dialog = null
-            coreRejected = false
+            section.coreRejected = false
         },
-        onSave = { line: String ->
-            scope.launch {
-                // The core hop blocks on the caller (upsert + auto-save,
-                // a full state file write): run it off the UI thread.
-                val ok = coreOrBusy { CoreService.sheetUpsert(line) } ?: return@launch
-                if (ok) {
-                    dialog = null
-                    coreRejected = false
-                    reload()
-                } else {
-                    // The core validator rejected the line: keep the dialog
-                    // open with the input intact and flag it.
-                    coreRejected = true
-                }
-            }
-        },
+        // A refused line keeps the dialog open with the input intact.
+        onSave = { line: String -> scope.launch { if (section.upsert(line) == true) dialog = null } },
     )
 }
 
@@ -200,7 +154,7 @@ private fun GoalDialog(
     val datePlaceholder = stringResource(R.string.goals_field_date)
     val metricPlaceholder = stringResource(R.string.goals_field_metric)
     val saveLabel = stringResource(R.string.goals_save)
-    val cancelLabel = stringResource(R.string.goals_cancel)
+    val cancelLabel = stringResource(R.string.cancel)
     val invalidHint = stringResource(R.string.goals_invalid)
 
     val initial = state.initial

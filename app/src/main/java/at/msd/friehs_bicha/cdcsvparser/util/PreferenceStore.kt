@@ -211,6 +211,23 @@ internal object PreferenceStore {
         }
     }
 
+    /** [value] under [key] once the stored values are in: the cache at once, the store async. */
+    fun write(key: String, value: Any) {
+        awaitLoaded()
+        put(key, value)
+        persist(key, value)
+    }
+
+    fun bool(key: String, default: Boolean): Boolean {
+        awaitLoaded()
+        return cachedBoolean(key) ?: default
+    }
+
+    fun str(key: String): String? {
+        awaitLoaded()
+        return cachedString(key)
+    }
+
     /** Drops the string [key] from the cache and the store. */
     fun remove(key: String) {
         synchronized(cacheLock) {

@@ -49,14 +49,13 @@ import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.SpendingLines
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportSource
 import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
 import at.msd.friehs_bicha.cdcsvparser.ui.display.monthTitle
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import java.time.YearMonth
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.util.UUID
 import kotlinx.coroutines.launch
 
@@ -243,22 +242,12 @@ private fun MonthSelector(
 }
 
 @Composable
-private fun SectionCard(title: String, content: @Composable () -> Unit) {
-    Card(shape = CardCorners, modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            content()
-        }
-    }
-}
-
-@Composable
 private fun CategoriesCard(state: SpendingState, onCategoryClick: (String) -> Unit, onAddBudget: () -> Unit) {
     val budgets = state.budgets.associateBy { it.category }
     val spent = state.categories.associateBy { it.category }
     // Categories with spending or a budget, in the core's vocabulary order.
     val shown = SpendingLines.CATEGORIES.filter { it in spent || it in budgets }
-    SectionCard(stringResource(R.string.spending_categories)) {
+    TitledCard(stringResource(R.string.spending_categories), spacing = 8.dp) {
         if (shown.isEmpty()) {
             Text(
                 stringResource(R.string.spending_empty_month),
@@ -319,7 +308,7 @@ private fun CategoryRow(category: String, eur: Double, budget: SpendingLines.Bud
 
 @Composable
 private fun HistoryCard(history: SpendingLines.SpendHistory, category: String?, onSelect: (String?) -> Unit) {
-    SectionCard(stringResource(R.string.spending_history)) {
+    TitledCard(stringResource(R.string.spending_history), spacing = 8.dp) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
                 selected = category == null,
@@ -340,7 +329,7 @@ private fun HistoryCard(history: SpendingLines.SpendHistory, category: String?, 
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            return@SectionCard
+            return@TitledCard
         }
         val average = history.months.sumOf { it.second } / history.months.size
         val averageText = stringResource(R.string.spending_history_average, StringHelper.formatAmountToString(average))
@@ -369,7 +358,7 @@ private fun HistoryCard(history: SpendingLines.SpendHistory, category: String?, 
 @Composable
 private fun MerchantsCard(merchants: List<SpendingLines.MerchantSpend>, onMerchantClick: (SpendingLines.MerchantSpend) -> Unit) {
     if (merchants.isEmpty()) return
-    SectionCard(stringResource(R.string.spending_merchants)) {
+    TitledCard(stringResource(R.string.spending_merchants), spacing = 8.dp) {
         Text(
             stringResource(R.string.spending_merchants_help),
             style = MaterialTheme.typography.bodySmall,
@@ -400,14 +389,14 @@ private fun MerchantsCard(merchants: List<SpendingLines.MerchantSpend>, onMercha
 
 @Composable
 private fun RecurringCard(recurring: List<SpendingLines.Recurring>) {
-    SectionCard(stringResource(R.string.spending_recurring)) {
+    TitledCard(stringResource(R.string.spending_recurring), spacing = 8.dp) {
         if (recurring.isEmpty()) {
             Text(
                 stringResource(R.string.spending_recurring_empty),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            return@SectionCard
+            return@TitledCard
         }
         Text(
             stringResource(
@@ -416,13 +405,12 @@ private fun RecurringCard(recurring: List<SpendingLines.Recurring>) {
             ),
             style = MaterialTheme.typography.bodyMedium,
         )
-        val dateFormat = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
         recurring.forEach { r ->
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(r.merchant, style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        text = stringResource(R.string.spending_recurring_next, r.next.format(dateFormat)) + " · " +
+                        text = stringResource(R.string.spending_recurring_next, DateFormats.day(r.next)) + " · " +
                             pluralStringResource(R.plurals.spending_payments, r.payments, r.payments),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -519,7 +507,7 @@ private fun BudgetDialog(
                     }
                 }
                 TextButton(onClick = onDismiss, modifier = Modifier.a11yTarget()) {
-                    Text(stringResource(R.string.assets_cancel))
+                    Text(stringResource(R.string.cancel))
                 }
             }
         },
@@ -577,7 +565,7 @@ private fun CategoryPickerDialog(
         confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDismiss, modifier = Modifier.a11yTarget()) {
-                Text(stringResource(R.string.assets_cancel))
+                Text(stringResource(R.string.cancel))
             }
         },
     )
@@ -633,7 +621,7 @@ private fun MergePickerDialog(
         confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDismiss, modifier = Modifier.a11yTarget()) {
-                Text(stringResource(R.string.assets_cancel))
+                Text(stringResource(R.string.cancel))
             }
         },
     )

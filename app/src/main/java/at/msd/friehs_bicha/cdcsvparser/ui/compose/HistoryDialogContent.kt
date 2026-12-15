@@ -16,7 +16,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -164,65 +163,35 @@ fun HistoryDialogContent(
 
     if (toConfirmDelete.isNotEmpty()) {
         val count = toConfirmDelete.size
-        AlertDialog(
-            onDismissRequest = { toConfirmDelete = emptyList() },
-            title = { Text(pluralStringResource(R.plurals.history_delete_selected, count, count)) },
-            text = { Text(stringResource(R.string.history_delete_message)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val targets = toConfirmDelete
-                        toConfirmDelete = emptyList()
-                        deleteNow(targets)
-                    },
-                    modifier = Modifier.a11yTarget(),
-                ) { Text(stringResource(android.R.string.ok)) }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { toConfirmDelete = emptyList() },
-                    modifier = Modifier.a11yTarget(),
-                ) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            },
+        val targets = toConfirmDelete
+        ConfirmDialog(
+            title = pluralStringResource(R.plurals.history_delete_selected, count, count),
+            text = stringResource(R.string.history_delete_message),
+            confirmLabel = stringResource(android.R.string.ok),
+            onConfirm = { deleteNow(targets) },
+            onDismiss = { toConfirmDelete = emptyList() },
         )
     }
 
     if (purgeToConfirm) {
-        AlertDialog(
-            onDismissRequest = { purgeToConfirm = false },
-            title = { Text(stringResource(R.string.history_purge_confirm_title)) },
+        ConfirmDialog(
+            title = stringResource(R.string.history_purge_confirm_title),
             // The count is the one stated up front (candidates computed by
             // the host at dialog creation), not a live re-count.
-            text = {
-                Text(pluralStringResource(R.plurals.history_purge_confirm_message, purgeCandidates.size, purgeCandidates.size))
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        purgeToConfirm = false
-                        val deleted = onPurge(purgeCandidates)
-                        if (deleted.isNotEmpty()) {
-                            removeFromList(deleted)
-                            if (files.isEmpty()) onEmpty()
-                        }
-                    },
-                    modifier = Modifier.a11yTarget(),
-                ) { Text(stringResource(android.R.string.ok)) }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { purgeToConfirm = false },
-                    modifier = Modifier.a11yTarget(),
-                ) {
-                    Text(stringResource(android.R.string.cancel))
+            text = pluralStringResource(R.plurals.history_purge_confirm_message, purgeCandidates.size, purgeCandidates.size),
+            confirmLabel = stringResource(android.R.string.ok),
+            onConfirm = {
+                val deleted = onPurge(purgeCandidates)
+                if (deleted.isNotEmpty()) {
+                    removeFromList(deleted)
+                    if (files.isEmpty()) onEmpty()
                 }
             },
+            onDismiss = { purgeToConfirm = false },
         )
     }
 
-    // MOD 2.6: rows stagger in during the initial settle only.
+    // Rows stagger in during the initial settle only.
     val settleStartedAt = rememberListSettleStart()
     // The purge action appears only strictly ABOVE the threshold (more
     // than 100 files); evaluated against the live list, so

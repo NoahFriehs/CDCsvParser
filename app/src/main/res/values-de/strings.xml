@@ -79,7 +79,6 @@
     <string name="range_custom">Eigener Zeitraum</string>
     <string name="range_active">%1$s – %2$s</string>
     <string name="range_apply">Anwenden</string>
-    <string name="range_cancel">Abbrechen</string>
     <string name="ok">OK</string>
     <string name="api_keys_section">Preis-API-Keys</string>
     <string name="api_keys_help">Optional. Wird nur an die Preis-APIs (CoinGecko / CryptoCompare) gesendet. Leer lassen für den schlüssellosen Standard.</string>
@@ -254,7 +253,6 @@
     <string name="liabilities_field_end">Ende (JJJJ-MM-TT, optional)</string>
     <string name="liabilities_field_payment">Monatliche Rate (€, optional)</string>
     <string name="liabilities_save">Speichern</string>
-    <string name="liabilities_cancel">Abbrechen</string>
     <string name="liabilities_invalid">Bitte prüfen Sie die Eingaben: Zahlen mit mindestens einer Ziffer, Daten als JJJJ-MM-TT.</string>
     <string name="liabilities_end_before_start">Das Enddatum liegt vor dem Startdatum.</string>
     <string name="liabilities_save_failed">Speichern fehlgeschlagen: Der Eintrag wurde nicht angenommen. Es wurde nichts gespeichert.</string>
@@ -270,7 +268,6 @@
     <string name="assets_field_value">Wert (€)</string>
     <string name="assets_field_note">Notiz (optional)</string>
     <string name="assets_save">Speichern</string>
-    <string name="assets_cancel">Abbrechen</string>
     <string name="assets_invalid">Bitte prüfen Sie die Eingaben: eine Bezeichnung und eine Zahl mit mindestens einer Ziffer.</string>
     <string name="assets_save_failed">Speichern fehlgeschlagen: Der Eintrag wurde nicht angenommen. Es wurde nichts gespeichert.</string>
     <string name="asset_category_real_estate">Immobilie</string>
@@ -352,7 +349,6 @@
     <string name="goals_field_date">Zieldatum (JJJJ-MM-TT, optional)</string>
     <string name="goals_field_metric">Kennzahl</string>
     <string name="goals_save">Speichern</string>
-    <string name="goals_cancel">Abbrechen</string>
     <string name="goals_invalid">Bitte prüfen Sie die Eingaben: Zahlen mit mindestens einer Ziffer, Daten als JJJJ-MM-TT.</string>
     <string name="goals_save_failed">Speichern fehlgeschlagen: Das Ziel wurde nicht angenommen. Es wurde nichts gespeichert.</string>
     <string name="goal_metric_net_worth">Nettovermögen</string>
@@ -371,7 +367,6 @@
     <string name="alerts_field_direction">Richtung</string>
     <string name="alerts_field_threshold">Schwellenwert (€)</string>
     <string name="alerts_save">Speichern</string>
-    <string name="alerts_cancel">Abbrechen</string>
     <string name="alerts_invalid">Bitte prüfen Sie die Eingaben: eine Zahl mit mindestens einer Ziffer.</string>
     <string name="alerts_save_failed">Speichern fehlgeschlagen: Der Alarm wurde nicht angenommen. Es wurde nichts gespeichert.</string>
     <string name="alerts_no_symbols">Noch keine Symbole verfügbar: Zuerst Daten importieren (ein Alarm braucht einen aktuellen Preis).</string>
@@ -662,7 +657,6 @@
     <string name="tax_deemed_invalid">Einen Betrag von 0 oder mehr eingeben.</string>
     <string name="tax_deemed_failed">Der Betrag konnte nicht gespeichert werden.</string>
     <string name="tax_deemed_save">Speichern</string>
-    <string name="tax_deemed_cancel">Abbrechen</string>
     <string name="tax_deemed_remove">Entfernen</string>
     <string name="tax_drill_label">%1$d · %2$s</string>
     <string name="tax_uncovered">%1$s über die bekannten Käufe hinaus verkauft - mit Anschaffungskosten 0 gerechnet.</string>
@@ -769,7 +763,6 @@
     <string name="fire_field_retire">Rentenalter (optional)</string>
     <string name="fire_invalid" formatted="false" tools:ignore="TypographyDashes">Werte prüfen: Rate 0–20 %, Rendite −10–25 %, Inflation −5–20 %, Volatilität 0–60 %, Alter 30–100, Planung bis 50–120; Sparen beenden: ein Monat (2040-06) oder ein Alter.</string>
     <string name="fire_save">Speichern</string>
-    <string name="fire_cancel">Abbrechen</string>
     <string name="fire_inflation">Inflation pro Jahr</string>
     <string name="fire_pension">Pension pro Monat</string>
     <string name="fire_pension_from_age">ab dem Alter %1$d, in heutigen Euro</string>
@@ -1308,4 +1301,5 @@
     <string name="tax_other_income_label">%1$d · als Zahlung erhalten</string>
     <string name="tax_other_income_hint">Einkommensteuer zu Ihrem persönlichen Satz, nicht KESt: nicht in der Schätzung oben.</string>
     <string name="tax_gift_basis">Geschenk %1$s am %2$s: die Kosten des Schenkenden fehlen - mit 0 € gerechnet. Geben Sie sie bei der Transaktion ein.</string>
+    <string name="cancel">Abbrechen</string>
 </resources>

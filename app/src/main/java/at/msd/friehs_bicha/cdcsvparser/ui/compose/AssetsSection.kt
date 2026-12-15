@@ -21,7 +21,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,8 +34,6 @@ import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.AssetCategory
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.app.NonFinancialAssetLine
-import at.msd.friehs_bicha.cdcsvparser.core.CoreService
-import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import java.time.LocalDateTime
@@ -67,23 +64,10 @@ fun AssetsSection(onChanged: () -> Unit = {}) {
     val emptyText = stringResource(R.string.assets_empty)
     val totalLabel = stringResource(R.string.assets_total)
 
-    var lines by remember { mutableStateOf<List<String>>(emptyList()) }
+    val section = rememberSheetSection(NonFinancialAssetLine.KIND, NonFinancialAssetLine::parse, { it.id }, onChanged)
     var dialog by remember { mutableStateOf<AssetDialogState?>(null) }
-    var coreRejected by remember { mutableStateOf(false) }
-
-    val rows = remember(lines) { lines.mapNotNull { NonFinancialAssetLine.parse(it) } }
+    val rows = section.rows
     val total = remember(rows) { rows.sumOf { it.valueEur } }
-
-    LaunchedEffect(Unit) {
-        // The sheet read hops the cpp-core thread (a blocking join):
-        // keep it off the UI thread.
-        lines = coreOrBusy { CoreService.sheetLines(NonFinancialAssetLine.KIND) } ?: lines
-    }
-
-    suspend fun reload() {
-        lines = coreOrBusy { CoreService.sheetLines(NonFinancialAssetLine.KIND) } ?: lines
-        onChanged()
-    }
 
     Column(modifier = Modifier.fillMaxWidth()) {
         SectionHeader(title = title, help = help, addLabel = addLabel, onAdd = { dialog = AssetDialogState(null) })
@@ -91,28 +75,12 @@ fun AssetsSection(onChanged: () -> Unit = {}) {
             SectionEmpty(emptyText)
         } else {
             rows.forEach { row ->
-                // The entry's own line: an undo writes it back unchanged.
-                val raw = lines.firstOrNull { NonFinancialAssetLine.parse(it)?.id == row.id }
+                val raw = section.lineOf(row)
                 AssetEntryRow(
                     row = row,
                     onEdit = { dialog = AssetDialogState(row) },
-                    onUndo = raw?.let { line ->
-                        suspend {
-                            val ok = coreOrBusy { CoreService.sheetUpsert(line) }
-                            if (ok == true) reload()
-                            ok
-                        }
-                    },
-                    onDelete = {
-                        scope.launch {
-                            // Delete = core upsert + auto-save (a full state
-                            // file write): the blocking hop stays off the UI.
-                            val ok = coreOrBusy {
-                                CoreService.sheetDeleteEntry(NonFinancialAssetLine.KIND + row.id)
-                            } ?: return@launch
-                            if (ok) reload()
-                        }
-                    },
+                    onUndo = raw?.let(section::undoOf),
+                    onDelete = { scope.launch { section.delete(row) } },
                 )
                 Spacer(Modifier.height(8.dp))
             }
@@ -137,28 +105,14 @@ fun AssetsSection(onChanged: () -> Unit = {}) {
     val openDialog = dialog ?: return
     AssetDialog(
         state = openDialog,
-        coreRejected = coreRejected,
-        onCoreRejectedChange = { coreRejected = it },
+        coreRejected = section.coreRejected,
+        onCoreRejectedChange = { section.coreRejected = it },
         onDismiss = {
             dialog = null
-            coreRejected = false
+            section.coreRejected = false
         },
-        onSave = { line: String ->
-            scope.launch {
-                // The core hop blocks on the caller (upsert + auto-save,
-                // a full state file write): run it off the UI thread.
-                val ok = coreOrBusy { CoreService.sheetUpsert(line) } ?: return@launch
-                if (ok) {
-                    dialog = null
-                    coreRejected = false
-                    reload()
-                } else {
-                    // The core validator rejected the line: keep the dialog
-                    // open with the input intact and flag it.
-                    coreRejected = true
-                }
-            }
-        },
+        // A refused line keeps the dialog open with the input intact.
+        onSave = { line: String -> scope.launch { if (section.upsert(line) == true) dialog = null } },
     )
 }
 
@@ -218,7 +172,7 @@ private fun AssetDialog(
     val valuePlaceholder = stringResource(R.string.assets_field_value)
     val notePlaceholder = stringResource(R.string.assets_field_note)
     val saveLabel = stringResource(R.string.assets_save)
-    val cancelLabel = stringResource(R.string.assets_cancel)
+    val cancelLabel = stringResource(R.string.cancel)
     val invalidHint = stringResource(R.string.assets_invalid)
 
     val initial = state.initial

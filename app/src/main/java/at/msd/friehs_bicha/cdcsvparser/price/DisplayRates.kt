@@ -5,7 +5,7 @@ import android.content.Context
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 
 /**
  * Feeds [DisplayCurrency] from the setting and the FX cache (Yahoo's
@@ -18,7 +18,7 @@ object DisplayRates {
     /** The setting with the cached rate, then a refresh when it is stale. */
     fun loadAndRefresh(context: Context) {
         val before = DisplayCurrency.state.value
-        val code = PreferenceHelper.getDisplayCurrency(context)
+        val code = UiPrefs.displayCurrency
         applyCached(code)
         if (code != "EUR" && StockPriceStore.refreshFxSync(code)) applyCached(code)
         // The posted overview / wallet texts were formatted with the old rate.
@@ -26,11 +26,11 @@ object DisplayRates {
     }
 
     /** The saved display currency at its cached rate (no network): a background pass formats with it. */
-    fun applySaved(context: Context) = applyCached(PreferenceHelper.getDisplayCurrency(context))
+    fun applySaved(context: Context) = applyCached(UiPrefs.displayCurrency)
 
     /** Switches the display to [code] (saved) and fetches its rate if needed. */
     fun select(context: Context, code: String) {
-        PreferenceHelper.setDisplayCurrency(context, code)
+        UiPrefs.displayCurrency = code
         loadAndRefresh(context)
         if (code != "EUR" && !DisplayCurrency.converting) {
             FileLog.w(TAG, "No $code rate yet: amounts stay in EUR until one arrives.")

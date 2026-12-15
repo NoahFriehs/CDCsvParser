@@ -38,8 +38,8 @@ import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
+import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -77,12 +77,8 @@ internal fun ChartPanel(
 ) {
     // Every price re-post brings thousands of rows: parsed off the main
     // thread (the first frame in place), the previous parse stays shown.
-    val seriesData by produceState(remember { parseDailySeries(dailySeries) }, dailySeries) {
-        value = withContext(Dispatchers.Default) { parseDailySeries(dailySeries) }
-    }
-    val walletData by produceState(remember { parseWalletSeries(walletSeries) }, walletSeries) {
-        value = withContext(Dispatchers.Default) { parseWalletSeries(walletSeries) }
-    }
+    val seriesData by rememberOffMain(dailySeries) { parseDailySeries(dailySeries) }
+    val walletData by rememberOffMain(walletSeries) { parseWalletSeries(walletSeries) }
     // The aggregate (all-wallets) chart keeps the card scope: the cash
     // wallets (EUR, USD, ...) are first-class per-wallet scope entries (face
     // value) and show up in the scope row, but they must not leak into the
@@ -95,7 +91,7 @@ internal fun ChartPanel(
     // per device; with only one kind held there is nothing to choose.
     var part by remember {
         mutableStateOf(
-            runCatching { ChartPart.valueOf(PreferenceHelper.getChartPart(appContext)) }.getOrDefault(ChartPart.ALL),
+            runCatching { ChartPart.valueOf(UiPrefs.chartPart) }.getOrDefault(ChartPart.ALL),
         )
     }
     val partChoice = remember(walletDataCryptoOnly) { hasBothChartParts(walletDataCryptoOnly.keys) }
@@ -135,7 +131,7 @@ internal fun ChartPanel(
     var range by remember { mutableStateOf(ChartRange.ALL) }
     var customRange by remember { mutableStateOf<Pair<LocalDate, LocalDate>?>(null) }
     /** The interval: the user's last pick, persisted (default DAY). */
-    var savedFrame by remember { mutableStateOf(timeFrameFromStored(PreferenceHelper.getChartInterval(appContext))) }
+    var savedFrame by remember { mutableStateOf(timeFrameFromStored(UiPrefs.chartInterval)) }
     /** 1W / 1M draw intraday by themselves; what the chart draws. */
     val autoFrame = autoIntradayFrame(savedFrame, range, customRange != null)
     val timeFrame = autoFrame ?: savedFrame
@@ -157,26 +153,18 @@ internal fun ChartPanel(
     // The custom range never goes before the first activity day.
     fun firstActivityOf() = (walletData.values.flatten().map { it.date } +
         seriesData.values.flatten().map { it.date }).minOrNull() ?: today
-    val firstActivity by produceState(remember { firstActivityOf() }, seriesData, walletData) {
-        value = withContext(Dispatchers.Default) { firstActivityOf() }
-    }
+    val firstActivity by rememberOffMain(seriesData, walletData) { firstActivityOf() }
     fun priceSeriesOf() = history.mapValues { PriceSeries(it.value.points) }
-    val priceSeriesMap by produceState(remember { priceSeriesOf() }, history) {
-        value = withContext(Dispatchers.Default) { priceSeriesOf() }
-    }
+    val priceSeriesMap by rememberOffMain(history) { priceSeriesOf() }
     // The last ledger transaction date - label-only now (the intraday
     // frames no longer anchor to it; see the note's "data until").
-    val lastTxDate by produceState(remember { walletData.values.flatten().maxOfOrNull { it.date } }, walletData) {
-        value = withContext(Dispatchers.Default) { walletData.values.flatten().maxOfOrNull { it.date } }
-    }
+    val lastTxDate by rememberOffMain(walletData) { walletData.values.flatten().maxOfOrNull { it.date } }
     // Coins moved without a cost count at their day's close, as on the P/L card.
     fun transferFlowOf(): List<DailyPoint> {
         val legs = TransferCost.parse(uncostedSeries).filter { it.currency in aggregateWallets.keys }
         return TransferCost.dailyFlows(legs, history.mapValues { it.value.points }, currentPrices).map { DailyPoint(it.first, it.second) }
     }
-    val transferFlow by produceState(remember { transferFlowOf() }, uncostedSeries, history, aggregateWallets.keys, currentPrices) {
-        value = withContext(Dispatchers.Default) { transferFlowOf() }
-    }
+    val transferFlow by rememberOffMain(uncostedSeries, history, aggregateWallets.keys, currentPrices) { transferFlowOf() }
     fun computeHistorical() = historicalStockSeries(
         walletSeries = aggregateWallets,
         prices = priceSeriesMap,
@@ -189,11 +177,8 @@ internal fun ChartPanel(
     // hundred ms and the walk over every wallet day made scrolling stutter.
     // The first frame is computed in place; later ones keep the previous
     // series on screen until the new one is ready.
-    val historical by produceState(
-        remember { computeHistorical() },
-        aggregateWallets, priceSeriesMap, aggregateSpent, transferFlow, timeFrame, currentPrices,
-    ) {
-        value = withContext(Dispatchers.Default) { computeHistorical() }
+    val historical by rememberOffMain(aggregateWallets, priceSeriesMap, aggregateSpent, transferFlow, timeFrame, currentPrices) {
+        computeHistorical()
     }
     // The visible span. The custom range (when active) wins
     // over the preset row; presets are start-only limits.
@@ -605,7 +590,7 @@ internal fun ChartPanel(
                     showValuesButton = hasChartData,
                     onFramePicked = { frame ->
                         savedFrame = frame
-                        PreferenceHelper.setChartInterval(appContext, frame.name)
+                        UiPrefs.setChartInterval(frame.name)
                         clearSelection()
                     },
                     onShowValues = {
@@ -637,7 +622,7 @@ internal fun ChartPanel(
                         onPartClick = { chipPart ->
                             onWalletScopeChanged(null)
                             part = chipPart
-                            PreferenceHelper.setChartPart(appContext, chipPart.name)
+                            UiPrefs.chartPart = chipPart.name
                             clearSelection()
                         },
                         onWalletClick = { currency ->
