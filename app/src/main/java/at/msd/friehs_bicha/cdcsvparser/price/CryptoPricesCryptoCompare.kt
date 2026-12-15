@@ -59,28 +59,9 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
     }
 
     private val ccKeyCircuit = KeyCircuit()
+    private val cgThrottle = CoinGeckoThrottle()
     private val symbolToId = ConcurrentHashMap<String, String>()
     private val unknownSymbols = ConcurrentHashMap<String, Long>() // symbol -> first-seen ts
-    /** Spacing for the key-free CoinGecko tier (~1 request/s). */
-    private val cgSpacer = CallSpacer(700L)
-    @Volatile
-    private var coinGeckoCooldownUntilMs = 0L
-    @Volatile
-    private var consecutive429 = 0
-
-    /**
-     * CoinGecko rate-limit state.
-     *
-     * Cooldowns are fast-fail gates, never sleeps: callers (often the
-     * cpp-core thread) must not be pinned waiting out a rate limit, and a
-     * throttled egress IP must not keep retrying 429s in the background
-     * after the user has left the screen. The app's existing
-     * "no internet -> probe every 5 s" recovery loop re-checks and the
-     * next probe after the cooldown runs is a no-network fast-fail until
-     * the cooldown is actually over.
-     */
-    @Volatile
-    private var cgBlackoutUntilMs = 0L
 
     /** App-private `symbol_id_cache.json`; null when no context is available yet. */
     private val idCacheFile: File? by lazy {
@@ -94,16 +75,6 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
 
     init {
         loadIdCacheFile()
-    }
-
-    /**
-     * Returns the remaining CoinGecko wait time in ms if any call must skip
-     * the network right now (cooldown or blackout), else 0.
-     */
-    private fun coinGeckoSkipMs(): Long {
-        val now = System.currentTimeMillis()
-        val until = maxOf(coinGeckoCooldownUntilMs, cgBlackoutUntilMs)
-        return (until - now).coerceAtLeast(0)
     }
 
     /** Result of searching CoinGecko for a symbol's id. */
@@ -193,7 +164,7 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
     }
 
     private fun fetchCoinGecko(symbol: String): Double? {
-        val skip = coinGeckoSkipMs()
+        val skip = cgThrottle.skipMs()
         if (skip > 0) {
             FileLog.d(TAG_CG, "CoinGecko cooldown/blackout active; skipping $symbol for now (${skip / 1000} s left).")
             return null
@@ -221,7 +192,7 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
             return null
         }
         // A curated id beats an id cached by an earlier search.
-        KEY_MAPPINGS[upper]?.let { id ->
+        curatedId(upper)?.let { id ->
             if (symbolToId[symbol] != id) rememberId(symbol, id)
             return id
         }
@@ -258,7 +229,7 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
      */
     private fun judged(symbol: String, coinId: String, price: Double): Double? {
         val upper = symbol.uppercase()
-        if (KEY_MAPPINGS[upper] == coinId) return price
+        if (curatedId(upper) == coinId) return price
         val reference = runCatching { staticReference(upper) }.getOrDefault(0.0)
         if (!isNamesake(price, reference)) return price
         reject(upper)
@@ -329,7 +300,7 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
     }
 
     private fun searchCoinGeckoId(symbol: String): IdSearchResult {
-        if (coinGeckoSkipMs() > 0) {
+        if (cgThrottle.skipMs() > 0) {
             FileLog.d(TAG_CG, "CoinGecko cooldown/blackout active; not searching for $symbol yet.")
             return IdSearchResult.TransientError
         }
@@ -348,7 +319,7 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
      * should stop queuing further requests and retry later, e.g. on the
      * next screen visit).
      */
-    fun isCoinGeckoInCooldown(): Boolean = coinGeckoSkipMs() > 0
+    fun isCoinGeckoInCooldown(): Boolean = cgThrottle.skipMs() > 0
 
     /**
      * The price-chain contract: while the CoinGecko cooldown / blackout
@@ -374,7 +345,7 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
 
     private fun quotedHistory(symbol: String, days: Int): List<Pair<Long, Double>>? {
         if (days < 1) return null
-        if (coinGeckoSkipMs() > 0) {
+        if (cgThrottle.skipMs() > 0) {
             FileLog.d(TAG_CG, "CoinGecko cooldown/blackout active; skipping history for $symbol.")
             return null
         }
@@ -398,7 +369,7 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
 
     private fun quotedHistoryRawHours(symbol: String, fromDay: Long, toDay: Long): List<Pair<Long, Double>>? {
         if (fromDay >= toDay) return null
-        if (coinGeckoSkipMs() > 0) {
+        if (cgThrottle.skipMs() > 0) {
             FileLog.d(TAG_CG, "CoinGecko cooldown/blackout active; skipping raw history for $symbol.")
             return null
         }
@@ -417,11 +388,11 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
      * spent on it). null = skipped (cooldown) or failed.
      */
     fun fetchLogoUrls(symbols: Collection<String>): Map<String, String>? {
-        if (coinGeckoSkipMs() > 0) return null
+        if (cgThrottle.skipMs() > 0) return null
         val idToSymbol = LinkedHashMap<String, String>()
         for (symbol in symbols) {
             if (noLivePrice(symbol)) continue
-            val id = KEY_MAPPINGS[symbol.uppercase()] ?: symbolToId[symbol] ?: continue
+            val id = curatedId(symbol.uppercase()) ?: symbolToId[symbol] ?: continue
             idToSymbol.putIfAbsent(id, symbol)
         }
         if (idToSymbol.isEmpty()) return emptyMap()
@@ -441,7 +412,7 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
      *         (0.0 = known id without a price); null if the call failed.
      */
     private fun fetchCoinGeckoBulk(symbols: List<String>, searchBudget: AtomicInteger): Map<String, Double>? {
-        if (coinGeckoSkipMs() > 0) {
+        if (cgThrottle.skipMs() > 0) {
             FileLog.d(TAG_CG, "CoinGecko cooldown/blackout active; skipping the bulk call.")
             return null
         }
@@ -471,43 +442,17 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
     }
 
     /**
-     * Escalating cooldown for CoinGecko rate limits: 45 s per consecutive 429,
-     * capped at 5 min. Reset on the first 2xx response.
-     */
-    private fun noteCoinGecko429() {
-        consecutive429++
-        val cooldownMs = minOf(45_000L * consecutive429, 300_000L)
-        coinGeckoCooldownUntilMs = System.currentTimeMillis() + cooldownMs
-        if (consecutive429 >= BLACKOUT_AFTER_429S) {
-            cgBlackoutUntilMs = System.currentTimeMillis() + BLACKOUT_MS
-            FileLog.w(
-                TAG_CG,
-                "Rate limited (consecutive #$consecutive429); backing off for ${BLACKOUT_MS / 60_000} min instead of retrying."
-            )
-        } else {
-            FileLog.w(TAG_CG, "Rate limited (consecutive #$consecutive429); cooling down ${cooldownMs / 1000} s.")
-        }
-    }
-
-    private fun noteCoinGeckoSuccess() {
-        if (consecutive429 > 0) FileLog.d(TAG_CG, "CoinGecko recovered after $consecutive429 rate limit(s).")
-        if (cgBlackoutUntilMs != 0L) FileLog.d(TAG_CG, "CoinGecko blackout ended early.")
-        consecutive429 = 0
-        cgBlackoutUntilMs = 0L
-    }
-
-    /**
      * One CoinGecko call: the key-free tier's spacing, the 429 escalation,
      * success noted only on a 2xx. [onOk] reads the 2xx reply; any other
      * reply or a network error answers null.
      */
     private inline fun <T, R> cgCall(label: String, call: retrofit2.Call<T>, onOk: (retrofit2.Response<T>) -> R?): R? =
         try {
-            cgSpacer.space()
+            cgThrottle.space()
             executeClosed(call) { response ->
                 when (cgReply(response.code())) {
                     CgReply.RATE_LIMITED -> {
-                        noteCoinGecko429()
+                        cgThrottle.note429()
                         null
                     }
                     CgReply.FAILED -> {
@@ -515,7 +460,7 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
                         null
                     }
                     CgReply.OK -> {
-                        noteCoinGeckoSuccess()
+                        cgThrottle.noteSuccess()
                         onOk(response)
                     }
                 }
@@ -553,12 +498,6 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
         /** How long a "not in CoinGecko catalog" result is remembered. */
         private const val NEGATIVE_CACHE_TTL_MS = 24L * 3_600_000
 
-        /** After this many consecutive 429s, stop touching CoinGecko at all... */
-        private const val BLACKOUT_AFTER_429S = 3
-
-        /** ...for this long (mirrors the tester's "too many rate limits" abort). */
-        private const val BLACKOUT_MS = 10L * 60_000
-
         /**
          * A price an endpoint answered: a 0 from a live symbol is a provider
          * glitch or a dead listing, never a value - it would value the
@@ -590,7 +529,7 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
          * the wrong BOOST, a 764 k€ phantom position; CoinGecko lists no
          * Cronos BOOST). GODL: CoinGecko's only GODL is a Solana namesake
          * worth ~750x the held token. xVVS is not listed. NFT and CAT left
-         * the list for curated ids (KEY_MAPPINGS), XAU for a gram price
+         * the list for curated ids ([CuratedCoinIds]), XAU for a gram price
          * from PAX Gold (PriceUnits).
          */
         internal val NO_LIVE_PRICE_SYMBOLS = setOf("XVVS", "BOOST", "GODL")
@@ -656,41 +595,8 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
         /** Whether [live] is more than [NAMESAKE_FACTOR] away from a positive [reference]. */
         internal fun isNamesake(live: Double, reference: Double): Boolean =
             reference > 0.0 && live > 0.0 && (live / reference > NAMESAKE_FACTOR || reference / live > NAMESAKE_FACTOR)
-        private val KEY_MAPPINGS = mapOf(
-            "BTC" to "bitcoin", "ETH" to "ethereum", "DOGE" to "dogecoin",
-            "CRO" to "crypto-com-chain", "EUR" to "eur", "ETHW" to "ethereum-pow-iou",
-            "LUNA2" to "terra-luna-2", "LUNC" to "terra-luna", "ALGO" to "algorand",
-            "XRP" to "ripple", "SOL" to "solana", "BNB" to "binancecoin",
-            "DOT" to "polkadot", "ADA" to "cardano", "LTC" to "litecoin",
-            "TRX" to "tron", "SHIB" to "shiba-inu", "XMR" to "monero",
-            "USDT" to "tether", "BCH" to "bitcoin-cash", "MATIC" to "polygon-ecosystem-token",
-            "LINK" to "chainlink", "UNI" to "uniswap", "ATOM" to "cosmos",
-            "AVAX" to "avalanche-2", "FIL" to "filecoin", "APT" to "aptos",
-            "ARB" to "arbitrum", "OP" to "optimism", "SUI" to "sui",
-            "PEPE" to "pepe", "WIF" to "dogwifcoin", "BONK" to "bonk",
-            "CAKE" to "pancakeswap-token", "VET" to "vechain", "ICP" to "internet-computer",
-            "ETC" to "ethereum-classic", "XLM" to "stellar", "NEAR" to "near",
-            "FTM" to "fantom", "HBAR" to "hedera-hashgraph", "FLOW" to "flow",
-            "IMX" to "immutable-x", "MANA" to "decentraland", "SAND" to "the-sandbox",
-            "AAVE" to "aave", "GRT" to "the-graph", "ENJ" to "enjincoin",
-            "CHZ" to "chiliz", "THETA" to "theta-token", "AXS" to "axie-infinity",
-            "XTZ" to "tezos", "EGLD" to "elrond-erd-2", "ZEC" to "zcash",
-            "DASH" to "dash", "RUNE" to "thorchain", "KSM" to "kusama",
-            "CELO" to "celo", "MINA" to "mina-protocol", "ZIL" to "zilliqa",
-            "WAVES" to "waves", "ROSE" to "oasis-network", "KLAY" to "klay-token",
-            "ONE" to "harmony", "BAT" to "basic-attention-token",
-            // Held small coins whose ticker CoinGecko shares with namesakes, each
-            // checked against the user's exports and the coin list (2026-12-11).
-            "VVS" to "vvs-finance", "AGENT" to "talos", "APP" to "rwax",
-            "CAM" to "deep-live-cam", "HAPPY" to "happycat-2", "HIPPO" to "sudeng",
-            "LAI" to "lead-ai", "MRSOON" to "tonstation", "OOB" to "oobit-2",
-            "RVV" to "astra-nova", "SDM" to "shieldeum", "SQD" to "subsquid",
-            "NFT" to "apenft", "CAT" to "simon-s-cat", "FOMO" to "fomo-3",
-            // One troy ounce of gold: the quote behind XAU (grams, PriceUnits).
-            "PAXG" to "pax-gold",
-        )
 
         /** The curated CoinGecko id of [upper]; null = resolved by search. */
-        internal fun curatedId(upper: String): String? = KEY_MAPPINGS[upper]
+        internal fun curatedId(upper: String): String? = CuratedCoinIds.of(upper)
     }
 }
