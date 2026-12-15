@@ -16,7 +16,6 @@ import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -63,8 +62,6 @@ fun GoalsSection(onChanged: () -> Unit = {}) {
     val help = stringResource(R.string.goals_help)
     val addLabel = stringResource(R.string.goals_add)
     val emptyText = stringResource(R.string.goals_empty)
-    val editLabel = stringResource(R.string.goals_edit)
-    val deleteLabel = stringResource(R.string.goals_delete)
 
     var lines by remember { mutableStateOf<List<String>>(emptyList()) }
     var dialog by remember { mutableStateOf<GoalDialogState?>(null) }
@@ -93,8 +90,6 @@ fun GoalsSection(onChanged: () -> Unit = {}) {
                 val raw = lines.firstOrNull { GoalLine.parse(it)?.id == row.id }
                 GoalEntryRow(
                     row = row,
-                    editLabel = editLabel,
-                    deleteLabel = deleteLabel,
                     onEdit = { dialog = GoalDialogState(row) },
                     onUndo = raw?.let { line ->
                         suspend {
@@ -150,8 +145,6 @@ fun GoalsSection(onChanged: () -> Unit = {}) {
 @Composable
 private fun GoalEntryRow(
     row: GoalLine,
-    editLabel: String,
-    deleteLabel: String,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onUndo: (suspend () -> Boolean?)?,

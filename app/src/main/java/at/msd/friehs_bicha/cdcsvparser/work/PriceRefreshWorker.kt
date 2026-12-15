@@ -19,7 +19,7 @@ import at.msd.friehs_bicha.cdcsvparser.widget.WidgetStore
 import java.util.concurrent.TimeUnit
 
 /**
- * Periodic background price refresh (Phase 3.2).
+ * Periodic background price refresh.
  *
  * Keeps the on-device price cache warm for users who open the app after it
  * has been closed for hours: the in-app flows (parse screen,

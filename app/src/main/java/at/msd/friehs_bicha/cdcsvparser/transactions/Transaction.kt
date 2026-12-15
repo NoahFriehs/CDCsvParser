@@ -1,7 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.transactions
 
 import at.msd.friehs_bicha.cdcsvparser.util.Converter
-import at.msd.friehs_bicha.cdcsvparser.util.CurrencyType
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import com.google.firebase.Timestamp
 import java.io.Serializable
@@ -55,9 +54,6 @@ open class Transaction : Serializable {
         nativeAmount: BigDecimal?,
         transactionType: TransactionType?
     ) {
-        if (!CurrencyType.currencies.contains(currencyType)) CurrencyType.currencies.add(
-            currencyType
-        )
         this.date = Converter.dateConverter(date)
         this.description = description
         this.currencyType = currencyType
@@ -84,9 +80,6 @@ open class Transaction : Serializable {
         toAmount: BigDecimal?,
         walletId: Int
     ) {
-        if (!CurrencyType.currencies.contains(currencyType)) CurrencyType.currencies.add(
-            currencyType
-        )
         this.transactionId = transactionId
         this.date = date
         this.description = description
@@ -102,9 +95,6 @@ open class Transaction : Serializable {
     }
 
     constructor(transaction: DBTransaction) {
-        if (!CurrencyType.currencies.contains(transaction.currencyType)) CurrencyType.currencies.add(
-            transaction.currencyType
-        )
         this.transactionId = transaction.transactionId.toInt()
         this.date = transaction.date
         this.description = transaction.description
@@ -135,9 +125,6 @@ open class Transaction : Serializable {
         toAmount: Double?,
         outsideTransaction: Boolean
     ) {
-        if (!CurrencyType.currencies.contains(currencyType)) CurrencyType.currencies.add(
-            currencyType
-        )
         this.transactionId = transactionId.toInt()
         this.date = date
         this.description = description

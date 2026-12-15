@@ -16,9 +16,9 @@ import at.msd.friehs_bicha.cdcsvparser.util.PreferenceStore.put
 /**
  * App settings facade.
  *
- * Backed by Jetpack DataStore (Preferences) instead of SharedPreferences
- * (Phase 3.3). DataStore is asynchronous, but this codebase reads settings
- * synchronously in several constructors and in `FileLog.init`, so the
+ * Backed by Jetpack DataStore (Preferences). DataStore is asynchronous,
+ * but this codebase reads settings synchronously in several constructors
+ * and in `FileLog.init`, so the
  * facade keeps the exact same synchronous API and fronts the store with an
  * in-memory cache:
  *

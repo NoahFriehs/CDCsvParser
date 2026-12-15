@@ -72,8 +72,6 @@ fun AlertsSection() {
     val help = stringResource(R.string.alerts_help)
     val addLabel = stringResource(R.string.alerts_add)
     val emptyText = stringResource(R.string.alerts_empty)
-    val editLabel = stringResource(R.string.alerts_edit)
-    val deleteLabel = stringResource(R.string.alerts_delete)
     val permissionHint = stringResource(R.string.alerts_permission_hint)
     val openSettings = stringResource(R.string.alerts_permission_open_settings)
     val armedText = stringResource(R.string.alerts_armed)
@@ -173,8 +171,6 @@ fun AlertsSection() {
                 val raw = lines.firstOrNull { PriceAlertLine.parse(it)?.id == row.id }
                 AlertEntryRow(
                     row = row,
-                    editLabel = editLabel,
-                    deleteLabel = deleteLabel,
                     armedText = armedText,
                     firedLabel = firedLabel,
                     onEdit = { dialog = AlertDialogState(row) },
@@ -244,8 +240,6 @@ fun AlertsSection() {
 @Composable
 private fun AlertEntryRow(
     row: PriceAlertLine,
-    editLabel: String,
-    deleteLabel: String,
     armedText: String,
     firedLabel: String,
     onEdit: () -> Unit,

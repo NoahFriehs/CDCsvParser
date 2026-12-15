@@ -454,13 +454,6 @@ class AssetValue private constructor() : Serializable {
     }
 
     /**
-     * Refreshes every cached symbol on the CALLING thread and reports
-     * whether anything came back (the WorkManager price-refresh worker
-     * must observe its own result).
-     */
-    fun reloadCacheSync(): Boolean = refreshSync(cache.keys())
-
-    /**
      * The synchronous bulk refresh for [symbols] (the background worker
      * path — never call it on the main or cpp-core thread): fetches and
      * caches like the in-app bulk pass; false when nothing came back.

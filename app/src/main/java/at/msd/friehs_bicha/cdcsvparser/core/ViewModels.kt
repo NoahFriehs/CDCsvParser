@@ -1,10 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
 /**
- * Typed per-wallet display state (replaces the old `Map<String, String?>`
- * keyed by `R.id.*.toString()`). A `null` field = the corresponding row is
- * hidden on the screen (the old contract overloaded "null value" and
- * "missing key" for that - both are now simply a null field).
+ * Typed per-wallet display state. A `null` field = the corresponding row
+ * is hidden on the screen.
  *
  * The two sentinel strings carried by the fields are TRANSPORT TOKENS, not
  * user-facing literals: the screen maps them to localized resources
@@ -30,7 +28,6 @@ data class WalletAssets(
         /**
          * Card-wallet layout: card buckets are fiat-denominated, so only
          * "money spent" exists; the other three rows are hidden (null).
-         * Same shape the old card map posted (null values).
          */
         fun card(moneySpentText: String?): WalletAssets =
             WalletAssets(moneySpent = moneySpentText)
@@ -39,7 +36,7 @@ data class WalletAssets(
          * Standard-wallet layout: all four rows present. While the price
          * lookup is not running yet, the three derived values carry the
          * [NO_INTERNET] token (displayed as the localized "no internet
-         * connection" text) - the old map's exact behavior.
+         * connection" text).
          */
         fun standard(
             moneySpentText: String,
@@ -68,23 +65,18 @@ data class WalletAssets(
 }
 
 /**
- * One wallet's posted entry (replaces the old `AssetData` map wrapper):
- * posted per wallet on [com.at.msd.friehs_bicha.cdcsvparser.core.CoreService.assetMaps].
+ * One wallet's posted entry, posted per wallet on [CoreService.assetMaps].
  */
 data class AssetEntry(val walletId: Int, val assets: WalletAssets)
 
 /**
- * Parse-screen card display state (replacement of the old
- * `R.id`-keyed `parseMap`). A `null` field = row hidden; the derived
+ * Parse-screen card display state. A `null` field = row hidden; the derived
  * values carry the [WalletAssets.NO_INTERNET] / `"prices loading"`
  * transport tokens while prices are missing, mapped to localized
  * resources by the screen (same as the wallet screen).
  *
- * [attributionVisible] replaces the old `R.id.coinGeckoApiLabel` key: the
- * key only ever transported a visibility flag (explicit `null` = hide the
- * attribution footer - files without crypto -; absent = keep it up; no
- * label TEXT was ever sent through the map; the footer text itself is
- * static in the screen). `true` = show the footer.
+ * [attributionVisible]: `true` = show the price attribution footer (hidden
+ * for files without crypto; the footer text is static in the screen).
  */
 data class ParseData(
     val assets: String? = null,

@@ -263,7 +263,6 @@
     <string name="assets_help">Besitz, der nicht in einer Wallet ist - Haus, Auto, Gold… Sie geben den Wert an; die App zeigt, wann Sie ihn zuletzt aktualisiert haben.</string>
     <string name="assets_empty">Noch keine Vermögenswerte.</string>
     <string name="assets_add">Hinzufügen</string>
-    <string name="assets_edit">Bearbeiten</string>
     <string name="assets_delete">Löschen</string>
     <string name="assets_total">Gesamt</string>
     <string name="assets_field_label">Bezeichnung</string>
@@ -347,8 +346,6 @@
     <string name="goals_help">Ziele, die Sie hier festlegen. Der Fortschritt wird aus Ihrem Nettovermögen oder Depot &amp; Guthaben berechnet.</string>
     <string name="goals_empty">Noch keine Ziele.</string>
     <string name="goals_add">Hinzufügen</string>
-    <string name="goals_edit">Bearbeiten</string>
-    <string name="goals_delete">Löschen</string>
     <string name="goals_by_date">bis %1$s</string>
     <string name="goals_field_label">Bezeichnung</string>
     <string name="goals_field_target">Zielbetrag (€)</string>
@@ -369,8 +366,6 @@
     <string name="alerts_help">Ein Alarm löst einmal aus, wenn ein gehaltener Coin seinen Schwellenwert überquert, und einmal, wenn ein Ziel erreicht wird. Kurse werden im Hintergrund geprüft, die Benachrichtigung kann also etwas später kommen.</string>
     <string name="alerts_empty">Noch keine Alarme. Jedes Ziel bekommt seinen Ziel-Erreichungs-Alarm automatisch.</string>
     <string name="alerts_add">Hinzufügen</string>
-    <string name="alerts_edit">Bearbeiten</string>
-    <string name="alerts_delete">Löschen</string>
     <string name="alerts_dialog_title">Preisalarm</string>
     <string name="alerts_field_symbol">Symbol</string>
     <string name="alerts_field_direction">Richtung</string>

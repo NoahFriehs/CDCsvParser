@@ -358,8 +358,7 @@ private fun CoreService.fetchMissingSecurityQuotes(isins: List<String>) {
 
 internal fun CoreService.getCardAssetMap(walletId: Int): WalletAssets {
     // Card buckets are fiat: the C++ path only carries "money
-    // spent"; the other three rows are hidden (null) - the same shape
-    // the old map posted (explicit nulls).
+    // spent"; the other three rows are hidden (null).
     return WalletAssets.card(StringHelper.formatAmountToString(getMoneySpentByWID(walletId)))
 }
 

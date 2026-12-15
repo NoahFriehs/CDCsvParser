@@ -29,8 +29,7 @@ import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 
 /**
- * Sign-up screen (Compose). Mirrors the old `activity_sign_up.xml`;
- * the Firebase create-user call stays in the auth destination
+ * Sign-up screen. The Firebase create-user call stays in the auth destination
  * (`AuthDestinations.kt`).
  */
 @Composable

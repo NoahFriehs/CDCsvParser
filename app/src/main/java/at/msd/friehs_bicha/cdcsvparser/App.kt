@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
 /**
  * Application entry point: boots the crash hook, then the app
  * instances (logging + the core library probe: this class is
- * their single owner — the old `InstanceVars` holder is gone),
+ * their single owner),
  * the [PreferenceHelper] (DataStore) cache and the periodic
  * price-refresh [PriceRefreshWorker] before any activity runs.
  */
@@ -45,11 +45,9 @@ class App : Application() {
     }
 
     /**
-     * The app-wide instances, in the old `InstanceVars.init` order
-     * (logging, core-library probe). Runs in `onCreate`, i.e. before
-     * the first activity — strictly earlier than the old
-     * activity-driven init, which is what every consumer already
-     * assumed.
+     * The app-wide instances (logging first, then the core-library
+     * probe). Runs in `onCreate`, i.e. before the first activity, which
+     * every consumer assumes.
      */
     private fun initAppInstances() {
         instance = this

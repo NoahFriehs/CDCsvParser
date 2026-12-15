@@ -269,7 +269,6 @@
     <string name="assets_help">Things you own that are not in a wallet - home, car, gold… You enter the value; the app shows when you last updated it.</string>
     <string name="assets_empty">No assets yet.</string>
     <string name="assets_add">Add</string>
-    <string name="assets_edit">Edit</string>
     <string name="assets_delete">Delete</string>
     <string name="assets_total">Total</string>
     <string name="assets_field_label">Label</string>
@@ -354,8 +353,6 @@
     <string name="goals_help">Targets you set here. The progress is worked out from your net worth or your portfolio and cash.</string>
     <string name="goals_empty">No goals yet.</string>
     <string name="goals_add">Add</string>
-    <string name="goals_edit">Edit</string>
-    <string name="goals_delete">Delete</string>
     <string name="goals_by_date">by %1$s</string>
     <string name="goals_field_label">Label</string>
     <string name="goals_field_target">Target (€)</string>
@@ -376,8 +373,6 @@
     <string name="alerts_help">An alert fires once when a coin you hold crosses its threshold, and once when a goal is reached. Prices are checked in the background, so a notification can come a little after the crossing.</string>
     <string name="alerts_empty">No alerts yet. Every goal gets its goal-achieved alert automatically.</string>
     <string name="alerts_add">Add</string>
-    <string name="alerts_edit">Edit</string>
-    <string name="alerts_delete">Delete</string>
     <string name="alerts_dialog_title">Price alert</string>
     <string name="alerts_field_symbol">Symbol</string>
     <string name="alerts_field_direction">Direction</string>

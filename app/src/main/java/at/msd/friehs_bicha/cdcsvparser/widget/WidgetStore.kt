@@ -92,11 +92,6 @@ object WidgetStore {
             .onFailure { FileLog.w(TAG, "Widget redraw failed: $it") }
     }
 
-    fun redrawInBackground(context: Context) {
-        val app = context.applicationContext
-        scope.launch { redraw(app) }
-    }
-
     /** The hero's figures, written off the caller's thread. */
     fun writeFromHero(context: Context, summary: SummaryDelta, spark: List<Double>) {
         val app = context.applicationContext

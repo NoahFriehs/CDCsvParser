@@ -19,7 +19,7 @@ import retrofit2.http.Query
 import java.util.concurrent.TimeUnit
 
 /**
- * Typed Retrofit clients for the two price APIs (Phase 3.4).
+ * Typed Retrofit clients for the two price APIs.
  *
  * Replaces the hand-built OkHttp request/response code while keeping the
  * exact endpoint shapes:

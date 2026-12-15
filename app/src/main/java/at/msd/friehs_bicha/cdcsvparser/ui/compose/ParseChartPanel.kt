@@ -139,7 +139,6 @@ internal fun ChartPanel(
     /** 1W / 1M draw intraday by themselves; what the chart draws. */
     val autoFrame = autoIntradayFrame(savedFrame, range, customRange != null)
     val timeFrame = autoFrame ?: savedFrame
-    var frameMenuOpen by remember { mutableStateOf(false) }
     /** The touched bucket (tooltip); null = nothing selected. */
     var selectedPoint by remember { mutableStateOf<ChartPoint?>(null) }
     /** The touched bucket in "All" mode (which series + which bucket). */

@@ -13,15 +13,15 @@ data class WalletData(
     var notes: String = ""
 ) {
     companion object {
-        fun fromWallet(fromDb: Wallet): WalletData {
+        fun fromWallet(wallet: Wallet): WalletData {
             return WalletData(
-                fromDb.walletId,
-                fromDb.currencyType,
-                fromDb.amount.toDouble(),
-                fromDb.amount.toDouble(),
-                fromDb.amountBonus.toDouble(),
-                fromDb.moneySpent.toDouble(),
-                fromDb.isOutsideWallet,
+                wallet.walletId,
+                wallet.currencyType,
+                wallet.amount.toDouble(),
+                wallet.amount.toDouble(),
+                wallet.amountBonus.toDouble(),
+                wallet.moneySpent.toDouble(),
+                wallet.isOutsideWallet,
                 ""
             )
         }

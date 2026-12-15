@@ -83,8 +83,8 @@ interface CoreSource {
 /**
  * Default [CoreSource]: a thin forwarder onto [CoreService] — the single
  * process-wide core holder. Every read goes through [CoreService] again,
- * so behavior (lazy companion init, .so load, thread discipline) is
- * byte-identical to the old direct reads.
+ * so behavior (lazy companion init, .so load, thread discipline) is the
+ * same as a direct call.
  */
 object Core : CoreSource {
     override val isCoreInitialized: Boolean

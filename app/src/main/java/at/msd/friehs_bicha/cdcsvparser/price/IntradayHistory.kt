@@ -182,7 +182,7 @@ class IntradayHistory(
             }
         }
         val anchorEpochDay = anchorDay.toEpochDay()
-        val hourly = prices.getHistoryRawHours(symbol, anchorEpochDay - FRAME_6H.windowDays, anchorEpochDay + 1)
+        val hourly = prices.getHistoryRawHours(symbol, anchorEpochDay - HOURLY_WINDOW_DAYS, anchorEpochDay + 1)
         if (hourly != null && hourly.isNotEmpty() && hourly.last().first >= minFreshTsSec) {
             return hourly to "CoinGecko hourly"
         }
@@ -356,11 +356,8 @@ class IntradayHistory(
         /** Same courtesy spacing as the daily Kraken source. */
         private const val SPACING_MS = 2500L
 
-        /** The frame windows. */
-        data class FrameSpec(val windowSeconds: Int, val windowDays: Int)
-
-        val FRAME_15M = FrameSpec(15 * 60, 7)
-        val FRAME_6H = FrameSpec(6 * 3600, 30)
+        /** The days the hourly (6 h frame) window reaches back. */
+        const val HOURLY_WINDOW_DAYS = 30
 
         /** Kraken candle resolutions in MILLISECONDS (the API counts
          *  minutes): 30 m x 720 candles = 15 d >= the 7 d frame; 60 m x 720

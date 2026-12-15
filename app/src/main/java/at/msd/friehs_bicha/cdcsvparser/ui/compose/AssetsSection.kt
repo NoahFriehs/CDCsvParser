@@ -17,7 +17,6 @@ import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -170,8 +169,6 @@ private fun AssetEntryRow(
     onDelete: () -> Unit,
     onUndo: (suspend () -> Boolean?)?,
 ) {
-    val editLabel = stringResource(R.string.assets_edit)
-    val deleteLabel = stringResource(R.string.assets_delete)
     val categoryLabel = stringResource(categoryLabelRes(row.category))
     EditableEntry(onEdit = onEdit, onDelete = onDelete, onUndo = onUndo) {
         Row(

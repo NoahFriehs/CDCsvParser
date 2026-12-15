@@ -433,7 +433,7 @@ private fun BoxCenter(background: androidx.compose.ui.graphics.Color, tint: andr
     }
 }
 
-/** Same size formatting as the old dialog. */
+/** A file size in decimal units ("1.2 MB"). */
 private fun formatSize(bytes: Long): String = when {
     bytes >= 1_000_000 -> String.format(Locale.US, "%.1f MB", bytes / 1_000_000.0)
     bytes >= 1_000 -> "${(bytes + 500) / 1_000} kB"
