@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.util.DAY_SECONDS
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -59,7 +60,7 @@ fun withTransferFlow(rows: List<String>, flows: List<DailyPoint>): List<String> 
     for (p in parseSubDailySpent(rows)) sums.merge(toEpochSecond(p.key), p.value, Double::plus)
     for (f in flows) {
         if (f.value == 0.0 || !f.value.isFinite()) continue
-        sums.merge(f.date.toEpochDay() * 86_400L, f.value, Double::plus)
+        sums.merge(f.date.toEpochDay() * DAY_SECONDS, f.value, Double::plus)
     }
     return sums.map { (ts, v) -> windowKeyOf(ts) + ";" + v }
 }
@@ -72,7 +73,7 @@ fun toEpochSecond(key: String): Long {
         LocalDate.of(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt())
     }.getOrNull() ?: return -1L
     if (m.groupValues[4].toInt() > 23 || m.groupValues[5].toInt() > 59) return -1L
-    return date.toEpochDay() * 86_400L + m.groupValues[4].toLong() * 3600L + m.groupValues[5].toLong() * 60L
+    return date.toEpochDay() * DAY_SECONDS + m.groupValues[4].toLong() * 3600L + m.groupValues[5].toLong() * 60L
 }
 
 /** UTC "YYYY-MM-DD HH:MM" (Locale.ROOT: the core's keys are locale-free),
@@ -128,7 +129,7 @@ fun flattenIntraday(
     val lastDaily = daily.lastOrNull()
     if (refined.isEmpty() && lastDaily == null && livePrice == null) return null
     val ws = frame.windowSeconds.toLong()
-    val today = nowTsSec / 86_400L
+    val today = nowTsSec / DAY_SECONDS
 
     val points = ArrayList<Pair<Long, Double>>()
     var firstRealIndex = Int.MAX_VALUE
@@ -138,11 +139,11 @@ fun flattenIntraday(
         val end = start + ws - 1L
         while (r + 1 < refined.size && refined[r + 1].first <= end) r++
         val real = refined.isNotEmpty() && refined[r].first <= end
-        while (d + 1 < daily.size && daily[d + 1].first <= end / 86_400L) d++
+        while (d + 1 < daily.size && daily[d + 1].first <= end / DAY_SECONDS) d++
         val price = when {
             real -> refined[r].second
-            lastDaily != null && (end / 86_400L) <= lastDaily.first ->
-                if ((end / 86_400L) == today) livePrice ?: lastDaily.second else daily[d].second
+            lastDaily != null && (end / DAY_SECONDS) <= lastDaily.first ->
+                if ((end / DAY_SECONDS) == today) livePrice ?: lastDaily.second else daily[d].second
             else -> livePrice ?: lastDaily?.second ?: return null
         }
         if (real && firstRealIndex == Int.MAX_VALUE) firstRealIndex = points.size

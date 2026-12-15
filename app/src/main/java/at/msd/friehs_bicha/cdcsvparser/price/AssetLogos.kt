@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.scale
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
+import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -154,7 +155,7 @@ object AssetLogos {
         runCatching {
             val json = JSONObject()
             index.forEach { (k, v) -> json.put(k, v) }
-            File(dir(context), INDEX).writeText(json.toString())
+            FileUtil.writeAtomic(File(dir(context), INDEX), json.toString())
         }
     }
 }

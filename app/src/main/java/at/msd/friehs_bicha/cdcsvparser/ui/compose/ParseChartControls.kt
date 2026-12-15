@@ -38,6 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
+import at.msd.friehs_bicha.cdcsvparser.util.DAY_SECONDS
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
 import java.time.LocalDate
@@ -239,8 +240,8 @@ internal fun ChartNotes(
             // day-safe).
             stringResource(
                 R.string.chart_intraday_note_window,
-                shortDate(LocalDate.ofEpochDay(window.first / 86_400L)),
-                shortDate(LocalDate.ofEpochDay((window.last - 1) / 86_400L)),
+                shortDate(LocalDate.ofEpochDay(window.first / DAY_SECONDS)),
+                shortDate(LocalDate.ofEpochDay((window.last - 1) / DAY_SECONDS)),
                 shortDate(lastTxDate),
             )
         } else {

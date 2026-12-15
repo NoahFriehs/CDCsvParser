@@ -242,4 +242,35 @@ class DeepHistoryTest {
         chain.beginPass()
         assertEquals(0, a.calls)
     }
+
+    // ------------------------------------------------ shared helpers
+
+    @Test
+    fun `kraken intraday candles keep their epoch second`() {
+        val json = el(
+            "{\"error\":[],\"result\":{\"XXBTZEUR\":[" +
+                "[1609459200, 1, 1, 1, 11234.5, 1, 1, 1],[1609461000, 1, 1, 1, 0, 1, 1, 1],[1609462800, 1, 1, 1, \"11300.25\", 1, 1, 1]" +
+                "],\"last\":1609462800}}"
+        )
+        assertEquals(
+            listOf(1609459200L to 11234.5, 1609462800L to 11300.25),
+            KrakenHistorySource.parsePage(json, perDay = false),
+        )
+    }
+
+    @Test
+    fun `trim window keeps the days inside ascending`() {
+        val byDay = hashMapOf(5L to 5.0, 1L to 1.0, 3L to 3.0, 9L to 9.0)
+        assertEquals(listOf(3L to 3.0, 5L to 5.0), trimWindow(2, 6, byDay))
+        assertNull(trimWindow(10, 20, byDay))
+    }
+
+    @Test
+    fun `call spacer waits between calls`() {
+        val spacer = CallSpacer(60)
+        spacer.space()
+        val start = System.nanoTime()
+        spacer.space()
+        assertTrue((System.nanoTime() - start) / 1_000_000 >= 50)
+    }
 }

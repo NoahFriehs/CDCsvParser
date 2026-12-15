@@ -9,6 +9,25 @@ import java.io.InputStreamReader
 
 object FileUtil {
 
+    /**
+     * Replaces [file] with [bytes] through a temp file in the same
+     * directory: a kill mid-write leaves the old file, never a truncated
+     * one. Throws when the write fails (the old file is then untouched).
+     */
+    @Throws(IOException::class)
+    fun writeAtomic(file: File, bytes: ByteArray) {
+        val tmp = File.createTempFile(file.name.padEnd(3, '_'), ".tmp", file.parentFile)
+        try {
+            tmp.writeBytes(bytes)
+            if (!tmp.renameTo(file)) tmp.copyTo(file, overwrite = true)
+        } finally {
+            tmp.delete()
+        }
+    }
+
+    @Throws(IOException::class)
+    fun writeAtomic(file: File, text: String) = writeAtomic(file, text.toByteArray())
+
     @Throws(IOException::class)
     fun getFileContent(file: File): ArrayList<String> {
         try {

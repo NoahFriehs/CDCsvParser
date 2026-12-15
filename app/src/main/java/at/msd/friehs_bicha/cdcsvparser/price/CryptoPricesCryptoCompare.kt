@@ -3,6 +3,8 @@ package at.msd.friehs_bicha.cdcsvparser.price
 import at.msd.friehs_bicha.cdcsvparser.App
 
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.util.DAY_SECONDS
+import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -59,7 +61,8 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
     private val ccKeyCircuit = KeyCircuit()
     private val symbolToId = ConcurrentHashMap<String, String>()
     private val unknownSymbols = ConcurrentHashMap<String, Long>() // symbol -> first-seen ts
-    private var nextCoinGeckoCallMs = 0L
+    /** Spacing for the key-free CoinGecko tier (~1 request/s). */
+    private val cgSpacer = CallSpacer(700L)
     @Volatile
     private var coinGeckoCooldownUntilMs = 0L
     @Volatile
@@ -195,25 +198,14 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
             FileLog.d(TAG_CG, "CoinGecko cooldown/blackout active; skipping $symbol for now (${skip / 1000} s left).")
             return null
         }
-        return try {
-            spacing()
-            // Unresolved: 0.0 only when the symbol is known to have no
-            // price; a failed (rate-limited) search is a retry, not a zero.
-            val coinId = resolveCoinGeckoId(symbol) ?: return if (isKnownPriceless(symbol)) 0.0 else null
-            executeClosed(cgApi.simplePrice(coinId, "eur")) { response ->
-                when (cgReply(response.code())) {
-                    CgReply.RATE_LIMITED -> { noteCoinGecko429(); return null }
-                    CgReply.FAILED -> { FileLog.d(TAG_CG, "Price call for $symbol failed: HTTP ${response.code()}"); return null }
-                    CgReply.OK -> noteCoinGeckoSuccess()
-                }
-                val json = response.body()?.jsonObject
-                val price = (json?.get(coinId) as? JsonObject)?.get("eur")?.jsonPrimitive?.doubleOrNull
-                // A namesake answers 0.0 (no live price by design), not a retry.
-                price?.takeIf(::isUsableQuote)?.let { judged(symbol, coinId, it) ?: 0.0 }
-            }
-        } catch (e: Exception) {
-            FileLog.d(TAG_CG, "Failed to get price for $symbol from CoinGecko: $e")
-            null
+        // Unresolved: 0.0 only when the symbol is known to have no
+        // price; a failed (rate-limited) search is a retry, not a zero.
+        val coinId = resolveCoinGeckoId(symbol) ?: return if (isKnownPriceless(symbol)) 0.0 else null
+        return cgCall("Price for $symbol", cgApi.simplePrice(coinId, "eur")) { response ->
+            val json = response.body()?.jsonObject
+            val price = (json?.get(coinId) as? JsonObject)?.get("eur")?.jsonPrimitive?.doubleOrNull
+            // A namesake answers 0.0 (no live price by design), not a retry.
+            price?.takeIf(::isUsableQuote)?.let { judged(symbol, coinId, it) ?: 0.0 }
         }
     }
 
@@ -322,7 +314,7 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
         }
     }
 
-    /** Persists the symbol -> id cache (atomically: tmp file + rename). */
+    /** Persists the symbol -> id cache. */
     private fun saveIdCacheFile() {
         val file = idCacheFile ?: return
         try {
@@ -330,12 +322,7 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
             symbolToId.forEach { (key, id) -> json.put(key, id) }
             unknownSymbols.forEach { (key, seenAt) -> json.put(key, "!$seenAt") }
             rejectedSymbols.forEach { (symbol, at) -> json.put(symbol, rejectionMark(at)) }
-            val tmp = File(file.parentFile, file.name + ".tmp")
-            tmp.writeText(json.toString())
-            if (!tmp.renameTo(file)) {
-                tmp.copyTo(file, overwrite = true)
-                tmp.delete()
-            }
+            FileUtil.writeAtomic(file, json.toString())
         } catch (e: Exception) {
             FileLog.d(TAG_CG, "Failed to save the symbol id cache: $e")
         }
@@ -346,25 +333,14 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
             FileLog.d(TAG_CG, "CoinGecko cooldown/blackout active; not searching for $symbol yet.")
             return IdSearchResult.TransientError
         }
-        return try {
-            spacing()
-            executeClosed(cgApi.search(symbol)) { response ->
-                when (cgReply(response.code())) {
-                    CgReply.RATE_LIMITED -> { noteCoinGecko429(); return IdSearchResult.TransientError }
-                    // Not an answer about the catalog: a retry, never a cached miss.
-                    CgReply.FAILED -> { FileLog.d(TAG_CG, "Search for $symbol failed: HTTP ${response.code()}"); return IdSearchResult.TransientError }
-                    CgReply.OK -> noteCoinGeckoSuccess()
-                }
-                val found = response.body()?.coins
-                    ?.firstOrNull { it.symbol.equals(symbol, ignoreCase = true) }
-                    ?.id
-                    ?.ifEmpty { null }
-                found?.let { IdSearchResult.Found(it) } ?: IdSearchResult.NotInCatalog
-            }
-        } catch (e: Exception) {
-            FileLog.d(TAG_CG, "CoinGecko search failed for $symbol: $e")
-            IdSearchResult.TransientError
-        }
+        // Only a 2xx answers about the catalog; anything else is a retry, never a cached miss.
+        return cgCall("Search for $symbol", cgApi.search(symbol)) { response ->
+            val found = response.body()?.coins
+                ?.firstOrNull { it.symbol.equals(symbol, ignoreCase = true) }
+                ?.id
+                ?.ifEmpty { null }
+            found?.let { IdSearchResult.Found(it) } ?: IdSearchResult.NotInCatalog
+        } ?: IdSearchResult.TransientError
     }
 
     /**
@@ -402,38 +378,10 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
             FileLog.d(TAG_CG, "CoinGecko cooldown/blackout active; skipping history for $symbol.")
             return null
         }
-        return try {
-            val coinId = resolveCoinGeckoId(symbol) ?: return null
-            spacing()
-            executeClosed(cgApi.marketChart(coinId, "eur", days)) { response ->
-                when {
-                    response.code() == 429 -> {
-                        noteCoinGecko429()
-                        null
-                    }
-
-                    response.isSuccessful -> {
-                        noteCoinGeckoSuccess()
-                        val byDay = LinkedHashMap<Long, Double>()
-                        for (entry in response.body()?.prices.orEmpty()) {
-                            if (entry.size != 2) continue
-                            val ts = entry[0]
-                            val price = entry[1]
-                            if (!ts.isFinite() || !isUsableQuote(price)) continue
-                            byDay[(ts / 86_400_000L).toLong()] = price
-                        }
-                        byDay.entries.map { it.key to it.value }
-                    }
-
-                    else -> {
-                        FileLog.w(TAG_CG, "CoinGecko market_chart failed for $symbol (HTTP ${response.code()}, days=$days).")
-                        null
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            FileLog.d(TAG_CG, "Failed to get history for $symbol: $e")
-            null
+        val coinId = resolveCoinGeckoId(symbol) ?: return null
+        return cgCall("History for $symbol (days=$days)", cgApi.marketChart(coinId, "eur", days)) { response ->
+            // One point per UTC day: the day's last.
+            chartPoints(response.body()?.prices) { ts -> (ts / 86_400_000L).toLong() }.toMap().toList()
         }
     }
 
@@ -455,38 +403,10 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
             return null
         }
         val clampedFrom = maxOf(fromDay, toDay - 90)
-        return try {
-            val coinId = resolveCoinGeckoId(symbol) ?: return null
-            spacing()
-            executeClosed(cgApi.marketChartRange(coinId, "eur", clampedFrom * 86_400L, (toDay - 1) * 86_400L + 86_399L)) { response ->
-                when {
-                    response.code() == 429 -> {
-                        noteCoinGecko429()
-                        null
-                    }
-
-                    response.isSuccessful -> {
-                        noteCoinGeckoSuccess()
-                        val out = ArrayList<Pair<Long, Double>>()
-                        for (entry in response.body()?.prices.orEmpty()) {
-                            if (entry.size != 2) continue
-                            val ts = entry[0]
-                            val price = entry[1]
-                            if (!ts.isFinite() || !isUsableQuote(price)) continue
-                            out.add((ts / 1000L).toLong() to price)
-                        }
-                        out
-                    }
-
-                    else -> {
-                        FileLog.w(TAG_CG, "CoinGecko market_chart (range) failed for $symbol (HTTP ${response.code()}).")
-                        null
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            FileLog.d(TAG_CG, "Failed to get raw history for $symbol: $e")
-            null
+        val coinId = resolveCoinGeckoId(symbol) ?: return null
+        val range = cgApi.marketChartRange(coinId, "eur", clampedFrom * DAY_SECONDS, (toDay - 1) * DAY_SECONDS + 86_399L)
+        return cgCall("Raw history for $symbol", range) { response ->
+            chartPoints(response.body()?.prices) { ts -> (ts / 1000L).toLong() }
         }
     }
 
@@ -505,23 +425,11 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
             idToSymbol.putIfAbsent(id, symbol)
         }
         if (idToSymbol.isEmpty()) return emptyMap()
-        return try {
-            spacing()
-            executeClosed(cgApi.markets("eur", idToSymbol.keys.joinToString(","))) { response ->
-                if (response.code() == 429) {
-                    noteCoinGecko429()
-                    return null
-                }
-                if (!response.isSuccessful) return null
-                noteCoinGeckoSuccess()
-                response.body().orEmpty().mapNotNull { row ->
-                    val symbol = idToSymbol[row.id] ?: return@mapNotNull null
-                    row.image?.takeIf { it.startsWith("https://") }?.let { symbol to it }
-                }.toMap()
-            }
-        } catch (e: Exception) {
-            FileLog.d(TAG_CG, "Failed to get logo urls from CoinGecko: $e")
-            null
+        return cgCall("Logo urls", cgApi.markets("eur", idToSymbol.keys.joinToString(","))) { response ->
+            response.body().orEmpty().mapNotNull { row ->
+                val symbol = idToSymbol[row.id] ?: return@mapNotNull null
+                row.image?.takeIf { it.startsWith("https://") }?.let { symbol to it }
+            }.toMap()
         }
     }
 
@@ -537,39 +445,28 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
             FileLog.d(TAG_CG, "CoinGecko cooldown/blackout active; skipping the bulk call.")
             return null
         }
-        return try {
-            spacing()
-            val idToSymbol = LinkedHashMap<String, String>()
-            val idList = StringBuilder()
-            for (symbol in symbols) {
-                val coinId = resolveCoinGeckoId(symbol, searchBudget) ?: continue // unresolved: no price
-                idToSymbol.putIfAbsent(coinId, symbol)
-                if (idList.isNotEmpty()) idList.append(',')
-                idList.append(coinId)
+        val idToSymbol = LinkedHashMap<String, String>()
+        val idList = StringBuilder()
+        for (symbol in symbols) {
+            val coinId = resolveCoinGeckoId(symbol, searchBudget) ?: continue // unresolved: no price
+            idToSymbol.putIfAbsent(coinId, symbol)
+            if (idList.isNotEmpty()) idList.append(',')
+            idList.append(coinId)
+        }
+        if (idList.isEmpty()) return null
+        return cgCall("Bulk prices", cgApi.simplePrice(idList.toString(), "eur")) { response ->
+            val json = response.body()?.jsonObject
+            val error = (json?.get("error") as? JsonPrimitive)?.contentOrNull
+            if (error != null) {
+                FileLog.w(TAG_CG, "CoinGecko bulk error: $error")
+                return@cgCall null
             }
-            if (idList.isEmpty()) return null
-            executeClosed(cgApi.simplePrice(idList.toString(), "eur")) { response ->
-                when (cgReply(response.code())) {
-                    CgReply.RATE_LIMITED -> { noteCoinGecko429(); return null }
-                    CgReply.FAILED -> { FileLog.d(TAG_CG, "Bulk price call failed: HTTP ${response.code()}"); return null }
-                    CgReply.OK -> noteCoinGeckoSuccess()
-                }
-                val json = response.body()?.jsonObject
-                val error = (json?.get("error") as? JsonPrimitive)?.contentOrNull
-                if (error != null) {
-                    FileLog.w(TAG_CG, "CoinGecko bulk error: $error")
-                    return null
-                }
-                val prices = LinkedHashMap<String, Double>()
-                for ((coinId, symbol) in idToSymbol) {
-                    val price = (json?.get(coinId) as? JsonObject)?.get("eur")?.jsonPrimitive?.doubleOrNull
-                    if (price != null && isUsableQuote(price)) prices[symbol] = judged(symbol, coinId, price) ?: 0.0
-                }
-                prices
+            val prices = LinkedHashMap<String, Double>()
+            for ((coinId, symbol) in idToSymbol) {
+                val price = (json?.get(coinId) as? JsonObject)?.get("eur")?.jsonPrimitive?.doubleOrNull
+                if (price != null && isUsableQuote(price)) prices[symbol] = judged(symbol, coinId, price) ?: 0.0
             }
-        } catch (e: Exception) {
-            FileLog.d(TAG_CG, "Failed to get bulk prices from CoinGecko: $e")
-            null
+            prices
         }
     }
 
@@ -599,12 +496,40 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
         cgBlackoutUntilMs = 0L
     }
 
-    /** Spacing for the key-free CoinGecko tier (~1 request/s). */
-    private fun spacing() {
-        val wait = nextCoinGeckoCallMs - System.currentTimeMillis()
-        if (wait > 0) Thread.sleep(wait)
-        nextCoinGeckoCallMs = System.currentTimeMillis() + 700L
-    }
+    /**
+     * One CoinGecko call: the key-free tier's spacing, the 429 escalation,
+     * success noted only on a 2xx. [onOk] reads the 2xx reply; any other
+     * reply or a network error answers null.
+     */
+    private inline fun <T, R> cgCall(label: String, call: retrofit2.Call<T>, onOk: (retrofit2.Response<T>) -> R?): R? =
+        try {
+            cgSpacer.space()
+            executeClosed(call) { response ->
+                when (cgReply(response.code())) {
+                    CgReply.RATE_LIMITED -> {
+                        noteCoinGecko429()
+                        null
+                    }
+                    CgReply.FAILED -> {
+                        FileLog.w(TAG_CG, "$label failed: HTTP ${response.code()}")
+                        null
+                    }
+                    CgReply.OK -> {
+                        noteCoinGeckoSuccess()
+                        onOk(response)
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            FileLog.d(TAG_CG, "$label failed: $e")
+            null
+        }
+
+    /** The usable (key, price) points of a `market_chart` reply, in order. */
+    private fun chartPoints(prices: List<List<Double>>?, keyOf: (Double) -> Long): List<Pair<Long, Double>> =
+        prices.orEmpty().mapNotNull { entry ->
+            if (entry.size != 2 || !entry[0].isFinite() || !isUsableQuote(entry[1])) null else keyOf(entry[0]) to entry[1]
+        }
 
     companion object {
         /** What a CoinGecko reply means for the rate-limit state and the id cache. */

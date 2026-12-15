@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
+import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -67,16 +68,6 @@ internal object SeriesCacheFile {
                 )
             },
         )
-        val tmp = File.createTempFile(file.name, ".tmp", file.parentFile)
-        try {
-            tmp.writeText(root.toString())
-            synchronized(writeLock) {
-                if (!tmp.renameTo(file)) tmp.copyTo(file, overwrite = true)
-            }
-        } finally {
-            tmp.delete()
-        }
+        FileUtil.writeAtomic(file, root.toString())
     }
-
-    private val writeLock = Any()
 }

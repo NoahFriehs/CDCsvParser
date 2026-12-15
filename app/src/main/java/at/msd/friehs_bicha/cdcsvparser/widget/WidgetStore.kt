@@ -15,7 +15,9 @@ import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
+import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -62,12 +64,10 @@ object WidgetStore {
         mutex.withLock {
             val prev = last ?: read(context)
             if (snapshot.sameFigures(prev) && snapshot.writtenAtMs - prev!!.writtenAtMs < REWRITE_MS) return
-            val target = file(context)
-            val tmp = File(target.parentFile, target.name + ".tmp")
-            tmp.writeText(WidgetSnapshot.encode(snapshot))
-            if (!tmp.renameTo(target)) {
-                tmp.delete()
-                FileLog.w(TAG, "Widget snapshot not written (rename failed).")
+            try {
+                FileUtil.writeAtomic(file(context), WidgetSnapshot.encode(snapshot))
+            } catch (e: IOException) {
+                FileLog.w(TAG, "Widget snapshot not written: $e")
                 return
             }
             last = snapshot

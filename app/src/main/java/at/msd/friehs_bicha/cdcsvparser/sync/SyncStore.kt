@@ -1,16 +1,12 @@
 package at.msd.friehs_bicha.cdcsvparser.sync
 
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
 import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.util.CoreCipher
+import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import java.io.File
-import java.security.KeyStore
-import java.security.SecureRandom
-import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 
 /**
@@ -81,10 +77,7 @@ object SyncStore {
     }
 
     fun save(sources: List<Source>) = synchronized(lock) {
-        val target = File(dir(), STATE_FILE)
-        val tmp = File(dir(), "$STATE_FILE.tmp")
-        tmp.writeText(json.encodeToString(ListSerializer(Source.serializer()), sources))
-        if (!tmp.renameTo(target)) tmp.delete()
+        FileUtil.writeAtomic(File(dir(), STATE_FILE), json.encodeToString(ListSerializer(Source.serializer()), sources))
     }
 
     fun update(id: String, change: (Source) -> Source) = synchronized(lock) {
@@ -108,7 +101,7 @@ object SyncStore {
 
     fun saveKrakenKey(key: KrakenKey) {
         val blob = CoreCipher.encrypt(deviceKey(), json.encodeToString(KrakenKey.serializer(), key).toByteArray())
-        File(dir(), SECRET_FILE).writeBytes(blob)
+        FileUtil.writeAtomic(File(dir(), SECRET_FILE), blob)
     }
 
     fun krakenKey(): KrakenKey? {
@@ -119,20 +112,7 @@ object SyncStore {
         }.getOrNull()
     }
 
-    private fun deviceKey(): SecretKey {
-        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (ks.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
-        return KeyGenerator.getInstance("AES", "AndroidKeyStore").apply {
-            init(
-                KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-                    .setKeySize(256)
-                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                    .build(),
-                SecureRandom(),
-            )
-        }.generateKey()
-    }
+    private fun deviceKey(): SecretKey = CoreCipher.keystoreKey(KEY_ALIAS)
 
     /**
      * Appends [rows] (export lines) to [fileName] under [header], skipping

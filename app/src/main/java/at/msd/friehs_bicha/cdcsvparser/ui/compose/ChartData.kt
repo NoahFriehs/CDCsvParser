@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.util.DAY_SECONDS
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import java.time.LocalDate
@@ -85,7 +86,7 @@ val TimeFrame.intradayFrame: IntradayFrame?
  */
 fun intradayGridStart(nowTsSec: Long, frame: IntradayFrame): Long {
     val ws = frame.windowSeconds.toLong()
-    val start = nowTsSec - frame.windowDays * 86_400L
+    val start = nowTsSec - frame.windowDays * DAY_SECONDS
     return start - (start % ws)
 }
 
@@ -117,9 +118,9 @@ fun intradayWindow(
         ?.let { it - Math.floorMod(it, ws) }
         ?.coerceAtMost(defaultStart)
         ?: defaultStart
-    val start = rangeStart?.toEpochDay()?.times(86_400L)?.coerceAtLeast(floor)
+    val start = rangeStart?.toEpochDay()?.times(DAY_SECONDS)?.coerceAtLeast(floor)
         ?: defaultStart
-    val end = rangeEnd?.toEpochDay()?.plus(1L)?.times(86_400L)?.coerceAtMost(nowTsSec)
+    val end = rangeEnd?.toEpochDay()?.plus(1L)?.times(DAY_SECONDS)?.coerceAtMost(nowTsSec)
         ?: nowTsSec
     return if (start < end) start..end else null
 }

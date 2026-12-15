@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * A deep daily-EUR price source (history beyond CoinGecko's public 365-day
@@ -69,3 +70,22 @@ class DeepHistoryChain(private val sources: List<DeepHistorySource>) {
         return null
     }
 }
+
+/**
+ * Courtesy spacing between one source's calls: each call waits until
+ * [spacingMs] after the previous one. Blocking - the callers run on IO.
+ */
+class CallSpacer(private val spacingMs: Long) {
+    private val nextCallMs = AtomicLong(0L)
+
+    fun space() {
+        val now = System.currentTimeMillis()
+        val target = nextCallMs.get()
+        if (now < target) Thread.sleep(target - now)
+        nextCallMs.set(maxOf(now, target) + spacingMs)
+    }
+}
+
+/** The (day, close) points of [byDay] inside [fromDay]..[toDay], ascending; null when none. */
+internal fun trimWindow(fromDay: Long, toDay: Long, byDay: Map<Long, Double>): List<Pair<Long, Double>>? =
+    byDay.entries.filter { it.key in fromDay..toDay }.sortedBy { it.key }.map { it.key to it.value }.ifEmpty { null }

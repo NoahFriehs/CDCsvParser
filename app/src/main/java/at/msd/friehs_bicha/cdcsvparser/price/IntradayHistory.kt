@@ -4,14 +4,12 @@ import at.msd.friehs_bicha.cdcsvparser.core.WipeEpoch
 import at.msd.friehs_bicha.cdcsvparser.App
 
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.contentOrNull
+import at.msd.friehs_bicha.cdcsvparser.util.DAY_SECONDS
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.time.LocalDate
-import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Intraday EUR price REFINEMENT for the intraday chart frames.
@@ -197,7 +195,7 @@ class IntradayHistory(
      * written from it).
      */
     private fun minFreshTs(anchorDay: LocalDate): Long =
-        (anchorDay.toEpochDay() - 2L) * 86_400L
+        (anchorDay.toEpochDay() - 2L) * DAY_SECONDS
 
     /**
      * One keyless Kraken `0/public/OHLC` call at [intervalMs] (the API's
@@ -211,7 +209,7 @@ class IntradayHistory(
      * spacer keeps the pass a good guest (two calls per symbol at worst).
      */
     private fun krakenCandles(pair: String, intervalMs: Long, sinceSec: Long): List<Pair<Long, Double>>? {
-        space()
+        spacer.space()
         return try {
             val intervalMinutes = (intervalMs / 60_000L).toInt()
             val response = PriceApi.kraken.ohlc(pair, intervalMinutes, sinceSec).execute()
@@ -230,7 +228,7 @@ class IntradayHistory(
                     }
                     return null // "EQuery:Unknown asset pair" & co
                 }
-                parseCandles(body)
+                KrakenHistorySource.parsePage(body, perDay = false)
             } finally {
                 response.errorBody()?.close()
             }
@@ -240,30 +238,7 @@ class IntradayHistory(
         }
     }
 
-    private fun parseCandles(json: JsonElement): List<Pair<Long, Double>>? {
-        val result = json.jsonObject["result"]?.jsonObject ?: return null
-        val key = result.keys.firstOrNull { it != "last" } ?: return null
-        val candles = result[key]?.jsonArray ?: return null
-        val out = ArrayList<Pair<Long, Double>>(candles.size)
-        for (candle in candles) {
-            val arr = candle.jsonArray
-            if (arr.size < 5) continue
-            val tsSec = arr[0].jsonPrimitive.contentOrNull?.toLongOrNull() ?: continue
-            val close = arr[4].jsonPrimitive.contentOrNull?.toDoubleOrNull()
-            if (close == null || !close.isFinite() || close <= 0.0) continue
-            out.add(tsSec to close)
-        }
-        return out
-    }
-
-    private val nextCallMs = AtomicLong(0L)
-
-    private fun space() {
-        val now = System.currentTimeMillis()
-        val target = nextCallMs.get()
-        if (now < target) Thread.sleep(target - now)
-        nextCallMs.set(maxOf(now, target) + SPACING_MS)
-    }
+    private val spacer = CallSpacer(SPACING_MS)
 
     private fun loadCache() {
         if (loaded) return

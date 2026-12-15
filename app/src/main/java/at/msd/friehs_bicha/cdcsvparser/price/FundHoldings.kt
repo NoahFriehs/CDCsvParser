@@ -5,6 +5,7 @@ import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.FundSources.Fund
 import at.msd.friehs_bicha.cdcsvparser.price.FundSources.Issuer
+import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -55,10 +56,7 @@ object FundHoldings {
     }
 
     private fun save(all: Map<String, Fund>) = synchronized(lock) {
-        val target = file()
-        val tmp = File(target.parentFile, "$CACHE_FILE_NAME.tmp")
-        tmp.writeText(json.encodeToString(serializer, all))
-        if (!tmp.renameTo(target)) tmp.delete()
+        FileUtil.writeAtomic(file(), json.encodeToString(serializer, all))
     }
 
     /** Whether [fund] should be fetched again on [today] (pure, JVM-tested). */

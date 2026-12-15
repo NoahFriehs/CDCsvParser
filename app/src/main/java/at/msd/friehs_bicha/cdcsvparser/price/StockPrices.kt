@@ -3,6 +3,8 @@ package at.msd.friehs_bicha.cdcsvparser.price
 import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
+import at.msd.friehs_bicha.cdcsvparser.util.DAY_SECONDS
+import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
@@ -30,7 +32,6 @@ data class YahooChart(
  * parser and the EUR conversion.
  */
 object StockPriceMath {
-    private const val DAY_SECONDS = 86_400L
 
     /**
      * Parses a `v8/finance/chart` reply. null = no usable result (an error
@@ -180,7 +181,6 @@ object StockPriceMath {
  */
 object StockPriceStore {
     private const val TAG = "StockPrices"
-    private const val DAY_SECONDS = 86_400L
     /** A quote younger than this is not refetched. */
     private const val TTL_SECONDS = 15 * 60L
     /** The re-fetch overlap: the last days settle (late closes, splits). */
@@ -287,7 +287,7 @@ object StockPriceStore {
             return false
         }
         model = next
-        runCatching { file.writeText(json.encodeToString(FileModel.serializer(), next)) }
+        runCatching { FileUtil.writeAtomic(file, json.encodeToString(FileModel.serializer(), next)) }
             .onFailure { FileLog.e(TAG, "Writing the stock price cache failed: $it") }
         true
     }

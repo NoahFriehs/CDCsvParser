@@ -1,17 +1,11 @@
 package at.msd.friehs_bicha.cdcsvparser.util
 
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
 import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import java.io.File
-import java.io.IOException
-import java.security.KeyStore
-import java.security.SecureRandom
-import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 
 /**
@@ -43,14 +37,7 @@ object SecretStore {
         val secrets = load()?.toMutableMap() ?: return@synchronized false
         if (value.isEmpty()) secrets.remove(key) else secrets[key] = value
         try {
-            // Temp file + rename: a kill mid-write leaves the old file, not a truncated one.
-            val target = file()
-            val temp = File(target.parentFile, target.name + ".tmp")
-            temp.writeBytes(CoreCipher.encrypt(deviceKey(), Json.encodeToString(serializer, secrets).toByteArray()))
-            if (!temp.renameTo(target)) {
-                temp.delete()
-                throw IOException("rename failed")
-            }
+            FileUtil.writeAtomic(file(), CoreCipher.encrypt(deviceKey(), Json.encodeToString(serializer, secrets).toByteArray()))
             cache = secrets
             true
         } catch (e: Exception) {
@@ -97,18 +84,5 @@ object SecretStore {
 
     private fun deviceKey(): SecretKey = keyProvider()
 
-    private fun keystoreKey(): SecretKey {
-        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (ks.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
-        return KeyGenerator.getInstance("AES", "AndroidKeyStore").apply {
-            init(
-                KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-                    .setKeySize(256)
-                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                    .build(),
-                SecureRandom(),
-            )
-        }.generateKey()
-    }
+    private fun keystoreKey(): SecretKey = CoreCipher.keystoreKey(KEY_ALIAS)
 }

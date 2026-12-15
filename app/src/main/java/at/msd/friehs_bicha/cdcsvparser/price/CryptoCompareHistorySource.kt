@@ -2,13 +2,13 @@ package at.msd.friehs_bicha.cdcsvparser.price
 
 import at.msd.friehs_bicha.cdcsvparser.BuildConfig
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.util.DAY_SECONDS
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import java.util.concurrent.atomic.AtomicLong
 
 /**
  * CryptoCompare **deep** history — the budgeted last fallback: the demo key
@@ -44,7 +44,7 @@ class CryptoCompareHistorySource(
     private var callsThisPass = 0
     @Volatile
     private var callsThisProcess = 0
-    private var nextCallMs = AtomicLong(0L)
+    private val spacer = CallSpacer(SPACING_MS)
 
     override fun onPassStart() {
         callsThisPass = 0
@@ -67,7 +67,7 @@ class CryptoCompareHistorySource(
         while (pages < MAX_PAGES) {
             pages++
             callBudget() ?: return null    // 401/429/budget → exhausted or decline
-            space()
+            spacer.space()
             val page = fetchPage(symbol, toTs) ?: return null
             if (page.isEmpty()) return null
             for ((day, close) in page) byDay[day] = close
@@ -76,8 +76,8 @@ class CryptoCompareHistorySource(
             if (page.size < PAGE_SIZE) break   // reached the listing day
             toTs = (oldestMs - 1)
         }
-        val out = byDay.entries.filter { it.key in fromDay..toDay }.sortedBy { it.key }.map { it.key to it.value }
-        if (out.isEmpty()) {
+        val out = trimWindow(fromDay, toDay, byDay)
+        if (out == null) {
             FileLog.d(TAG, "CC $symbol: pages came back without data for the window.")
             return null
         }
@@ -135,16 +135,8 @@ class CryptoCompareHistorySource(
         }
     }
 
-    private fun space() {
-        val now = System.currentTimeMillis()
-        val target = nextCallMs.get()
-        if (now < target) Thread.sleep(target - now)
-        nextCallMs.set(maxOf(now, target) + SPACING_MS)
-    }
-
     companion object {
         private const val TAG = "DeepCC"
-        private const val DAY_SECONDS = 86_400L
 
         /** CC caps `limit` at 2000 points per call. */
         private const val PAGE_SIZE = 2000

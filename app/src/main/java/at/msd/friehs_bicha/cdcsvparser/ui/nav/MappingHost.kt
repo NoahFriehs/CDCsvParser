@@ -22,6 +22,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.MappedImport
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.MappingActions
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.MappingDialog
+import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
@@ -104,7 +105,7 @@ fun MappingHost(
             scope.launch {
                 if (charset != UTF8) {
                     withContext(Dispatchers.IO) {
-                        runCatching { file.writeText(lines.joinToString("\n", postfix = "\n")) }
+                        runCatching { FileUtil.writeAtomic(file, lines.joinToString("\n", postfix = "\n")) }
                             .onFailure { FileLog.e("MappingHost", "Rewriting ${file.name} as UTF-8 failed: $it") }
                     }
                 }

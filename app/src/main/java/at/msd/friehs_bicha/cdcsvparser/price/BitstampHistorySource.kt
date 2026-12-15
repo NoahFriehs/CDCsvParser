@@ -1,13 +1,13 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.util.DAY_SECONDS
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Bitstamp deep history — free, keyless, NATIVE EUR pairs, full daily
@@ -27,7 +27,7 @@ class BitstampHistorySource(
     override val name = "Bitstamp"
     override var passExhausted = false
 
-    private var nextCallMs = AtomicLong(0L)
+    private val spacer = CallSpacer(SPACING_MS)
 
     override fun dailyEur(symbol: String, fromDay: Long, toDay: Long): List<Pair<Long, Double>>? {
         val pair = PAIR_ALIASES[symbol.uppercase()] ?: symbol.lowercase() + "eur"
@@ -35,17 +35,17 @@ class BitstampHistorySource(
         val byDay = HashMap<Long, Double>()
         var end: Long = (toDay + 1) * DAY_SECONDS   // candles with ts <= end
         repeat(MAX_PAGES) { page ->
-            space()
+            spacer.space()
             val candles = fetchPage(pair, end) ?: return null
             if (candles.isEmpty()) return null
             for ((day, close) in candles) byDay[day] = close
             val oldest = candles.minOf { it.first }
-            if (oldest <= fromDay) return trim(fromDay, toDay, byDay)   // reached the window
-            if (candles.size < PAGE_SIZE) return trim(fromDay, toDay, byDay)   // listed after fromDay: no more data
+            if (oldest <= fromDay) return trimWindow(fromDay, toDay, byDay)   // reached the window
+            if (candles.size < PAGE_SIZE) return trimWindow(fromDay, toDay, byDay)   // listed after fromDay: no more data
             end = (oldest - 1) * DAY_SECONDS
         }
         FileLog.d(TAG, "Bitstamp $pair: $MAX_PAGES pages not enough for the window; taking what we have.")
-        return trim(fromDay, toDay, byDay)
+        return trimWindow(fromDay, toDay, byDay)
     }
 
     /** One `ohlc` call → (UTC day, close) ascending, or null (hand-off / exhausted). */
@@ -75,21 +75,8 @@ class BitstampHistorySource(
         }
     }
 
-    private fun trim(fromDay: Long, toDay: Long, byDay: HashMap<Long, Double>): List<Pair<Long, Double>>? {
-        val out = byDay.entries.filter { it.key in fromDay..toDay }.sortedBy { it.key }.map { it.key to it.value }
-        return out.ifEmpty { null }
-    }
-
-    private fun space() {
-        val now = System.currentTimeMillis()
-        val target = nextCallMs.get()
-        if (now < target) Thread.sleep(target - now)
-        nextCallMs.set(maxOf(now, target) + SPACING_MS)
-    }
-
     companion object {
         private const val TAG = "DeepBitstamp"
-        private const val DAY_SECONDS = 86_400L
         private const val STEP_DAY_SECONDS = 86_400
 
         /** `limit` is required and capped at 1000 candles per call (verified). */

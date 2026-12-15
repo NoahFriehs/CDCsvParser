@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.logging
 
+import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
 import java.io.File
 
 /**
@@ -32,13 +33,9 @@ internal object LogTrim {
             kept.addFirst(line)
             size += lineBytes
         }
-        val tmp = File(file.parentFile, file.name + ".tmp")
         // Trailing newline: the appending writer continues on a fresh line.
-        tmp.writeText(kept.joinToString(separator = "\n", postfix = if (kept.isEmpty()) "" else "\n"))
-        if (!tmp.renameTo(file)) {
-            tmp.delete()
-            return false
-        }
-        return true
+        return runCatching {
+            FileUtil.writeAtomic(file, kept.joinToString(separator = "\n", postfix = if (kept.isEmpty()) "" else "\n"))
+        }.isSuccess
     }
 }

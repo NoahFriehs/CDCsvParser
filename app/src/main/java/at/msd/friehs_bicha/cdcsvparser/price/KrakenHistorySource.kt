@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.util.DAY_SECONDS
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -8,7 +9,6 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Kraken deep history — free, keyless, but only its **14 EUR counter
@@ -32,14 +32,14 @@ class KrakenHistorySource(
     override val name = "Kraken"
     override var passExhausted = false
 
-    private var nextCallMs = AtomicLong(0L)
+    private val spacer = CallSpacer(SPACING_MS)
 
     override fun dailyEur(symbol: String, fromDay: Long, toDay: Long): List<Pair<Long, Double>>? {
         val pair = EUR_PAIRS[symbol.uppercase()] ?: return null   // not listed on Kraken: hand-off
         val byDay = HashMap<Long, Double>()
         var since = fromDay * DAY_SECONDS
         repeat(MAX_PAGES) {
-            space()
+            spacer.space()
             val candles = fetchPage(pair, since) ?: return null
             if (candles.isEmpty()) return null
             var newest = Long.MIN_VALUE
@@ -48,13 +48,13 @@ class KrakenHistorySource(
                 byDay[day] = close
                 newest = day
             }
-            if (newest >= toDay) return trim(fromDay, toDay, byDay)
-            if (candles.size < PAGE_SIZE) return trim(fromDay, toDay, byDay)   // no more data
-            if (newest < fromDay) return trim(fromDay, toDay, byDay)          // whole page before the window (shouldn't happen with since)
+            if (newest >= toDay) return trimWindow(fromDay, toDay, byDay)
+            if (candles.size < PAGE_SIZE) return trimWindow(fromDay, toDay, byDay)   // no more data
+            if (newest < fromDay) return trimWindow(fromDay, toDay, byDay)          // whole page before the window (shouldn't happen with since)
             since = newest * DAY_SECONDS + 1
         }
         FileLog.d(TAG, "Kraken $pair: $MAX_PAGES pages not enough for the window; taking what we have.")
-        return trim(fromDay, toDay, byDay)
+        return trimWindow(fromDay, toDay, byDay)
     }
 
     /** One `OHLC` call → (UTC day, close) ascending, or null (hand-off / exhausted). */
@@ -94,21 +94,8 @@ class KrakenHistorySource(
         }
     }
 
-    private fun trim(fromDay: Long, toDay: Long, byDay: HashMap<Long, Double>): List<Pair<Long, Double>>? {
-        val out = byDay.entries.filter { it.key in fromDay..toDay }.sortedBy { it.key }.map { it.key to it.value }
-        return out.ifEmpty { null }
-    }
-
-    private fun space() {
-        val now = System.currentTimeMillis()
-        val target = nextCallMs.get()
-        if (now < target) Thread.sleep(target - now)
-        nextCallMs.set(maxOf(now, target) + SPACING_MS)
-    }
-
     companion object {
         private const val TAG = "DeepKraken"
-        private const val DAY_SECONDS = 86_400L
         private const val INTERVAL_DAY_SECONDS = 1440
 
         /** Kraken caps OHLC at 720 candles per call (verified). */
@@ -150,7 +137,11 @@ class KrakenHistorySource(
          * `{"error":[],"result":{"<pair>":[[ts_s, o, h, l, CLOSE, …],…],"last":…}}`
          * — the pair key is the only non-"last" member.
          */
-        internal fun parsePage(json: JsonElement): List<Pair<Long, Double>>? {
+        /**
+         * One OHLC reply -> (UTC day, close) per candle, or with [perDay]
+         * false (intraday candles) -> (epoch second, close).
+         */
+        internal fun parsePage(json: JsonElement, perDay: Boolean = true): List<Pair<Long, Double>>? {
             val result = json.jsonObject["result"] as? JsonObject ?: return null
             val key = result.keys.firstOrNull { it != "last" } ?: return null
             // as? (not ?.jsonArray): a JSON null pair value is a non-null
@@ -165,7 +156,7 @@ class KrakenHistorySource(
                 // string to keep full precision (toLong would truncate small caps to 0).
                 val close = arr[4].jsonPrimitive.contentOrNull?.toDoubleOrNull()
                 if (close == null || !close.isFinite() || close <= 0.0) continue
-                out.add(tsSec / DAY_SECONDS to close)
+                out.add((if (perDay) tsSec / DAY_SECONDS else tsSec) to close)
             }
             return out
         }

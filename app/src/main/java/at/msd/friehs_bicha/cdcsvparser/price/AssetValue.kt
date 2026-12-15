@@ -6,6 +6,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.OfflinePriceNote
 import at.msd.friehs_bicha.cdcsvparser.core.WipeEpoch
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
 import java.io.File
 import java.io.Serializable
 import java.util.concurrent.ConcurrentHashMap
@@ -57,21 +58,13 @@ class AssetValue private constructor() : Serializable {
     }
 
     /**
-     * Writes the cache to [cacheFile] (tmp + rename); a failure only costs the
-     * next cold start. Synchronized: the bulk fetch and the worker refresh
-     * share the one tmp file.
+     * Writes the cache to [cacheFile]; a failure only costs the next cold
+     * start. Synchronized: the bulk fetch and the worker refresh both write.
      */
     @Synchronized
     private fun persistCache() {
         val file = cacheFile ?: return
-        runCatching {
-            val tmp = File(file.parentFile, file.name + ".tmp")
-            tmp.writeText(cache.toJson())
-            if (!tmp.renameTo(file)) {
-                tmp.copyTo(file, overwrite = true)
-                tmp.delete()
-            }
-        }.onFailure { FileLog.w("AssetValue", "Writing the price cache file failed: $it") }
+        runCatching { FileUtil.writeAtomic(file, cache.toJson()) }.onFailure { FileLog.w("AssetValue", "Writing the price cache file failed: $it") }
     }
 
     /**

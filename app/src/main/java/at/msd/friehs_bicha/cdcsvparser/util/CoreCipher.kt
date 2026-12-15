@@ -371,6 +371,26 @@ object CoreCipher {
     private var keystoreKey: SecretKey? = null
 
     /**
+     * The non-exportable AndroidKeyStore AES-256/GCM key at [alias],
+     * generated on first use (the material never leaves the secure
+     * hardware). Throws where there is no AndroidKeyStore (JVM tests).
+     */
+    fun keystoreKey(alias: String): SecretKey {
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (keyStore.getKey(alias, null) as? SecretKey)?.let { return it }
+        return KeyGenerator.getInstance("AES", "AndroidKeyStore").apply {
+            init(
+                KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                    .setKeySize(256)
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .build(),
+                SecureRandom(),
+            )
+        }.generateKey()
+    }
+
+    /**
      * The non-exportable AndroidKeyStore AES-256 key (generated once at
      * the fixed alias [KEYSTORE_ALIAS]). Returns null when the platform
      * refuses (e.g. a JVM unit test) - the caller treats that as
@@ -379,30 +399,7 @@ object CoreCipher {
     fun getOrCreateKeystoreKey(): SecretKey? {
         keystoreKey?.let { return it }
         val key = try {
-            val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-            val existing = (keyStore.getEntry(KEYSTORE_ALIAS, null) as? KeyStore.SecretKeyEntry)
-                ?.secretKey
-            if (existing != null) {
-                existing
-            } else {
-                // Keystore secret keys are non-exportable by construction
-                // (the material never leaves the secure hardware), so no
-                // extra flag is needed for that.
-                KeyGenerator.getInstance("AES", "AndroidKeyStore").apply {
-                    init(
-                        KeyGenParameterSpec.Builder(
-                            KEYSTORE_ALIAS,
-                            KeyProperties.PURPOSE_ENCRYPT or
-                                KeyProperties.PURPOSE_DECRYPT,
-                        )
-                            .setKeySize(256)
-                            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                            .build(),
-                        SecureRandom(),
-                    )
-                }.generateKey()
-            }
+            keystoreKey(KEYSTORE_ALIAS)
         } catch (e: Exception) {
             FileLog.e(TAG, "Keystore key unavailable: ${e.message}")
             return null
