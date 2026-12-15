@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
@@ -18,6 +17,7 @@ import java.io.File
 import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +25,9 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /** History file names are the upload timestamp in this pattern (+ ".csv"). */
 const val HISTORY_FILE_PATTERN = "yyyy-MM-dd-HH-mm-ss"
+
+/** The history file name's time stamp (a storage format, not a display one). */
+fun historyNameFormat(): SimpleDateFormat = SimpleDateFormat(HISTORY_FILE_PATTERN, Locale.ROOT)
 
 /** One dispatched import: [seq] rises per dispatch; [dedupNote] = a content-identical re-upload. */
 data class ImportRun(val seq: Long, val dedupNote: Boolean = false)
@@ -115,7 +118,6 @@ object ImportDispatch {
      * it). A content-identical re-upload refreshes the existing entry
      * instead of duplicating it (the second value: the run's dedup note).
      */
-    @SuppressLint("SimpleDateFormat")
     fun storePicked(context: Context, uri: Uri): Pair<File, Boolean> {
         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             ?: throw IOException("InputStream is null for Uri: $uri")
@@ -158,9 +160,8 @@ object ImportDispatch {
      * The upload time as a history file name; several files picked at once
      * land in the same second, so a taken name moves on to the next second.
      */
-    @SuppressLint("SimpleDateFormat")
     private fun freeHistoryName(context: Context): String {
-        val format = SimpleDateFormat(HISTORY_FILE_PATTERN)
+        val format = historyNameFormat()
         var time = System.currentTimeMillis()
         while (File(context.filesDir, format.format(Date(time)) + ".csv").exists()) time += 1000
         return format.format(Date(time)) + ".csv"
@@ -216,10 +217,9 @@ object ImportDispatch {
     fun historyFiles(context: Context): List<File> =
         (context.filesDir.listFiles() ?: emptyArray()).filter { it.isFile && it.name.endsWith(".csv") }
 
-    @SuppressLint("SimpleDateFormat")
     private fun newestHistoryDisplayName(context: Context): String? {
         val newest = historyFiles(context).maxByOrNull { it.lastModified() }?.name ?: return null
         val raw = newest.removeSuffix(".csv")
-        return runCatching { DateFormats.dayTime(SimpleDateFormat(HISTORY_FILE_PATTERN).parse(raw)!!) }.getOrDefault(raw)
+        return runCatching { DateFormats.dayTime(historyNameFormat().parse(raw)!!) }.getOrDefault(raw)
     }
 }

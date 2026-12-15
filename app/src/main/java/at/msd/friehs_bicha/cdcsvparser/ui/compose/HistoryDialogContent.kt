@@ -46,7 +46,7 @@ import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.general.HistoryFileUtil
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
-import at.msd.friehs_bicha.cdcsvparser.ui.nav.HISTORY_FILE_PATTERN
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.historyNameFormat
 import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.time.LocalDate
@@ -115,7 +115,7 @@ fun HistoryDialogContent(
     var selecting by remember { mutableStateOf(initialSelected.isNotEmpty()) }
     LaunchedEffect(selectedNames, selecting) { onCheckedCount(if (selecting) maxOf(selectedNames.size, 1) else 0) }
 
-    val sdf = remember { SimpleDateFormat(HISTORY_FILE_PATTERN, Locale.getDefault()) }
+    val sdf = remember { historyNameFormat() }
     val display = remember { DateFormats.dayTimeFormat() }
     val scope = rememberCoroutineScope()
     val snackbar = LocalSnackbarHost.current

@@ -157,7 +157,7 @@ class TransactionData(
         serializer.endTag("", "source")
 
         // Format date and time as "YYYY-MM-DD HH:mm:ss"
-        val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+        val dateFormat = storageDateFormat()
         val formattedDate = dateFormat.format(requireNotNull(date) { "transaction $transactionId has no date" })
 
         serializer.startTag("", "transactionDate")
@@ -192,7 +192,7 @@ class TransactionData(
                         "transactionDate" -> {
                             // Parse date from the formatted string
                             val dateFormat =
-                                SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+                                storageDateFormat()
                             date = dateFormat.parse(parser.text)
                         }
 
@@ -221,6 +221,9 @@ class TransactionData(
     }
 
     companion object {
+        /** The stored "transactionDate" text (a storage format, not a display one). */
+        internal fun storageDateFormat(): SimpleDateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
+
         fun fromTransaction(transaction: Transaction): TransactionData {
             val cal = transaction.date?.let { d -> Calendar.getInstance().apply { time = d } }
             return TransactionData(
