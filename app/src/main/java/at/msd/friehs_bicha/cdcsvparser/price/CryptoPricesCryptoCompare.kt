@@ -201,11 +201,11 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
             // price; a failed (rate-limited) search is a retry, not a zero.
             val coinId = resolveCoinGeckoId(symbol) ?: return if (isKnownPriceless(symbol)) 0.0 else null
             executeClosed(cgApi.simplePrice(coinId, "eur")) { response ->
-                if (response.code() == 429) {
-                    noteCoinGecko429()
-                    return null
+                when (cgReply(response.code())) {
+                    CgReply.RATE_LIMITED -> { noteCoinGecko429(); return null }
+                    CgReply.FAILED -> { FileLog.d(TAG_CG, "Price call for $symbol failed: HTTP ${response.code()}"); return null }
+                    CgReply.OK -> noteCoinGeckoSuccess()
                 }
-                noteCoinGeckoSuccess()
                 val json = response.body()?.jsonObject
                 val price = (json?.get(coinId) as? JsonObject)?.get("eur")?.jsonPrimitive?.doubleOrNull
                 // A namesake answers 0.0 (no live price by design), not a retry.
@@ -349,11 +349,12 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
         return try {
             spacing()
             executeClosed(cgApi.search(symbol)) { response ->
-                if (response.code() == 429) {
-                    noteCoinGecko429()
-                    return IdSearchResult.TransientError
+                when (cgReply(response.code())) {
+                    CgReply.RATE_LIMITED -> { noteCoinGecko429(); return IdSearchResult.TransientError }
+                    // Not an answer about the catalog: a retry, never a cached miss.
+                    CgReply.FAILED -> { FileLog.d(TAG_CG, "Search for $symbol failed: HTTP ${response.code()}"); return IdSearchResult.TransientError }
+                    CgReply.OK -> noteCoinGeckoSuccess()
                 }
-                noteCoinGeckoSuccess()
                 val found = response.body()?.coins
                     ?.firstOrNull { it.symbol.equals(symbol, ignoreCase = true) }
                     ?.id
@@ -548,11 +549,11 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
             }
             if (idList.isEmpty()) return null
             executeClosed(cgApi.simplePrice(idList.toString(), "eur")) { response ->
-                if (response.code() == 429) {
-                    noteCoinGecko429()
-                    return null
+                when (cgReply(response.code())) {
+                    CgReply.RATE_LIMITED -> { noteCoinGecko429(); return null }
+                    CgReply.FAILED -> { FileLog.d(TAG_CG, "Bulk price call failed: HTTP ${response.code()}"); return null }
+                    CgReply.OK -> noteCoinGeckoSuccess()
                 }
-                noteCoinGeckoSuccess()
                 val json = response.body()?.jsonObject
                 val error = (json?.get("error") as? JsonPrimitive)?.contentOrNull
                 if (error != null) {
@@ -574,7 +575,7 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
 
     /**
      * Escalating cooldown for CoinGecko rate limits: 45 s per consecutive 429,
-     * capped at 5 min. Reset on the first successful response.
+     * capped at 5 min. Reset on the first 2xx response.
      */
     private fun noteCoinGecko429() {
         consecutive429++
@@ -606,6 +607,15 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
     }
 
     companion object {
+        /** What a CoinGecko reply means for the rate-limit state and the id cache. */
+        internal enum class CgReply { OK, RATE_LIMITED, FAILED }
+
+        internal fun cgReply(code: Int): CgReply = when (code) {
+            429 -> CgReply.RATE_LIMITED
+            in 200..299 -> CgReply.OK
+            else -> CgReply.FAILED
+        }
+
         private const val TAG_CC = "CryptoCompare"
         private const val TAG_CG = "CoinGecko"
 
