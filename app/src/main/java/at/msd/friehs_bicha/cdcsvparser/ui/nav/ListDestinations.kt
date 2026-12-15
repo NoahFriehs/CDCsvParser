@@ -255,9 +255,10 @@ private fun receivedSlot(tx: Transaction): (@Composable () -> Unit)? {
     val amount = tx.amount.toDouble()
     var revision by remember { mutableIntStateOf(0) }
     val mark by produceState<ReceivedMark?>(null, revision) {
-        value = coreOrBusy { CoreService.sheetLines(ReceivedMark.KIND) }
-            ?.mapNotNull(ReceivedMark::parse)
-            ?.firstOrNull { it.id == ReceivedMark.idOf(tx.currencyType, minute, amount) }
+        // A busy core keeps the mark on screen; only a read decides it.
+        val lines = coreOrBusy { CoreService.sheetLines(ReceivedMark.KIND) } ?: return@produceState
+        value = lines.mapNotNull(ReceivedMark::parse)
+            .firstOrNull { it.id == ReceivedMark.idOf(tx.currencyType, minute, amount) }
     }
     return { ReceivedSection(tx.currencyType, minute, amount, mark, onChanged = { revision++ }) }
 }
