@@ -252,7 +252,7 @@ class TransactionData(
                 isOutsideTransaction = transaction.isOutsideTransaction
                 notes = transaction.notes
                 source = transaction.source
-                if (transaction is CroCardTransaction) transactionTypeString = transaction.transactionTypeString
+                if (transaction.isCard) transactionTypeString = transaction.transactionTypeString
             }
         }
     }

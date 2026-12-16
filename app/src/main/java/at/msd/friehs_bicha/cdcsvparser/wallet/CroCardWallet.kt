@@ -54,6 +54,8 @@ class CroCardWallet(
         this.isOutsideWallet = walletData.isOutsideWallet
     }
 
+    override val isCard: Boolean get() = true
+
     override fun getTypeString(): String {
         return transactionType!!
     }

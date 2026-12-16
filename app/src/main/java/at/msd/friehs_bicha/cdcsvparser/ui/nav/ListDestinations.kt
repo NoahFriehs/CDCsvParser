@@ -32,7 +32,6 @@ import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
-import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionType
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.AboutScreen
@@ -217,7 +216,7 @@ fun TransactionDetailDestination(transactionId: Int, onGone: () -> Unit, onEditM
     // A known CDC kind gets its label; card rows carry their own type text.
     val rawType = tx.getTxTypeString()?.toString().orEmpty()
     val kindLabel = if (rawType == tx.transactionType?.name) {
-        rowKindLabel(tx.transactionType, tx.currencyType, tx.amount.toDouble(), tx.description, tx is CroCardTransaction)
+        rowKindLabel(tx.transactionType, tx.currencyType, tx.amount.toDouble(), tx.description, tx.isCard)
     } else {
         null
     }
@@ -244,7 +243,7 @@ fun TransactionDetailDestination(transactionId: Int, onGone: () -> Unit, onEditM
 @Composable
 private fun receivedSlot(tx: Transaction): (@Composable () -> Unit)? {
     val incoming = (tx.transactionType == TransactionType.crypto_transfer || tx.transactionType == TransactionType.crypto_deposit) &&
-        tx.amount.signum() > 0 && !FiatCash.isFiat(tx.currencyType) && tx !is CroCardTransaction
+        tx.amount.signum() > 0 && !FiatCash.isFiat(tx.currencyType) && !tx.isCard
     val date = tx.date
     if (!incoming || date == null) return null
     val minute = ReceivedMark.minuteOf(date)

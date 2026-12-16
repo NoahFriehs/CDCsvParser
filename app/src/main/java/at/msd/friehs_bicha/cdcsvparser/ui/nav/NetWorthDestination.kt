@@ -41,7 +41,6 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.walletCosts
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.cashOnExchange
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
-import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineDispatcher
@@ -132,7 +131,7 @@ class NetWorthViewModel(
         val inputs = withContext(io) {
             val wallets = wallets()
             val held = wallets
-                .filter { it !is CroCardWallet && !it.isOutsideWallet && !FiatCash.isFiat(it.currencyType) }
+                .filter { !it.isCard && !it.isOutsideWallet && !FiatCash.isFiat(it.currencyType) }
                 .groupBy { it.currencyType }
             // Cache only (fresh, stale or static): a resume must not fetch per coin.
             val prices = HeldPrices.fromCache(held.keys.toList())

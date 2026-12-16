@@ -13,7 +13,6 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.partSummaries
 import at.msd.friehs_bicha.cdcsvparser.ui.display.sortWalletRows
 import at.msd.friehs_bicha.cdcsvparser.ui.display.walletPartOf
 import at.msd.friehs_bicha.cdcsvparser.ui.display.walletRow
-import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -124,4 +123,4 @@ class WalletsViewModel(
 
 /** The part [walletId] sits in; null = not (yet) loaded. */
 internal fun partOfWallet(wallets: List<Wallet>, walletId: Int): WalletPart? =
-    wallets.firstOrNull { it.walletId == walletId }?.let { walletPartOf(it.currencyType, it is CroCardWallet) }
+    wallets.firstOrNull { it.walletId == walletId }?.let { walletPartOf(it.currencyType, it.isCard) }

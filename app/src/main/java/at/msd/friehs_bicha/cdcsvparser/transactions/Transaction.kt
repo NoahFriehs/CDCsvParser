@@ -46,6 +46,12 @@ open class Transaction : Serializable {
     /** Which export the row came from (the core's RowSource tag); "" = unknown. */
     var source: String = ""
 
+    /** A card row: its type is the merchant text in [transactionTypeString], not [transactionType]. */
+    open val isCard: Boolean get() = false
+
+    /** The card row's merchant / category text; "" for other rows. */
+    var transactionTypeString: String = ""
+
     constructor(
         date: String?,
         description: String,

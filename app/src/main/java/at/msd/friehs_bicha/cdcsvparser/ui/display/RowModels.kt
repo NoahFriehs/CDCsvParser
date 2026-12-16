@@ -7,12 +7,10 @@ import at.msd.friehs_bicha.cdcsvparser.price.CryptoPricesCryptoCompare
 import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
-import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionType
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
-import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import java.text.DateFormat
 import java.text.DecimalFormat
@@ -137,7 +135,7 @@ private fun transactionRow(transaction: Transaction, dateFormat: DateFormat, mon
     // A EUR row is its own EUR value. Any other row without an EUR column
     // (a deposit, a withdrawal) has no known value: "–", not 0 €.
     val ownValue = transaction.currencyType == "EUR" && tokenAmount != 0.0
-    val isCash = transaction.currencyType == "EUR" || transaction is CroCardTransaction
+    val isCash = transaction.currencyType == "EUR" || transaction.isCard
     val known = ownValue || transaction.nativeAmount.signum() != 0
     // Below a cent the row shows a neutral 0 (no "-0 €", no colour).
     val native = (if (ownValue) tokenAmount else transaction.nativeAmount.toDouble()).let { eur ->
@@ -159,13 +157,13 @@ private fun transactionRow(transaction: Transaction, dateFormat: DateFormat, mon
         icon = transactionIcon(transaction.transactionType?.name),
         kindLabel = rowKindLabel(
             transaction.transactionType, transaction.currencyType, tokenAmount, transaction.description,
-            transaction is CroCardTransaction,
+            transaction.isCard,
         ),
         tokenSigned = tokenAmount,
         isCash = isCash,
         day = transaction.date?.let { it.toInstant().atZone(ZoneId.systemDefault()).toLocalDate() },
         needsPrice = !known && !isCash && tokenAmount != 0.0,
-        source = rowSourceOf(transaction.transHash, transaction is CroCardTransaction, transaction.source),
+        source = rowSourceOf(transaction.transHash, transaction.isCard, transaction.source),
     )
 }
 
@@ -238,7 +236,7 @@ data class WalletRow(
  */
 fun walletRow(wallet: Wallet, transfer: TransferCost.Cost? = null): WalletRow {
     val assetValue = walletValueInEur(wallet)
-    val part = walletPartOf(wallet.currencyType, wallet is CroCardWallet)
+    val part = walletPartOf(wallet.currencyType, wallet.isCard)
     val holding = part == WalletPart.CRYPTO || part == WalletPart.SECURITIES
     val moved = transfer?.takeIf { holding && !wallet.isOutsideWallet }
     val costUnknown = moved != null && !moved.known
@@ -262,7 +260,7 @@ fun walletRow(wallet: Wallet, transfer: TransferCost.Cost? = null): WalletRow {
         walletId = wallet.walletId,
         name = wallet.getTypeString(),
         currencyType = wallet.currencyType,
-        isFiatBuffer = wallet !is CroCardWallet && FiatCash.isFiat(wallet.currencyType),
+        isFiatBuffer = !wallet.isCard && FiatCash.isFiat(wallet.currencyType),
         incompleteHistory = isIncompleteHistory(wallet),
         amountText = StringHelper.formatAmountToString(wallet.amount.toDouble(), 5, wallet.currencyType),
         assetValueText = (if (priceEstimated) APPROX_PREFIX else "") + StringHelper.formatAmountToString(assetValue),
@@ -283,7 +281,7 @@ fun walletRow(wallet: Wallet, transfer: TransferCost.Cost? = null): WalletRow {
         assetValue = assetValue,
         percentProfit = percentProfit,
         isOutside = wallet.isOutsideWallet,
-        isCard = wallet is CroCardWallet,
+        isCard = wallet.isCard,
         part = part,
         title = if (part == WalletPart.SECURITIES) {
             Securities.nameFrom(wallet.transactions.mapNotNull { it?.description })
@@ -324,7 +322,7 @@ internal fun grossBuyCostEur(wallet: Wallet): Double =
  * credit it).
  */
 fun isIncompleteHistory(wallet: Wallet): Boolean =
-    wallet !is CroCardWallet &&
+    !wallet.isCard &&
         !wallet.isOutsideWallet &&
         !FiatCash.isFiat(wallet.currencyType) &&
         wallet.amount.signum() < 0
@@ -359,7 +357,7 @@ data class Cash(val eur: Double, val unrated: List<Pair<String, Double>>)
  * clamped at 0.0 (cash spent that the export never shows arriving is no cash).
  */
 fun cashOnExchange(wallets: List<Wallet>): Cash {
-    val balances = wallets.filter { it !is CroCardWallet && !it.isOutsideWallet && FiatCash.isFiat(it.currencyType) }
+    val balances = wallets.filter { !it.isCard && !it.isOutsideWallet && FiatCash.isFiat(it.currencyType) }
         .groupBy { it.currencyType }
         .mapValues { (_, ws) -> ws.sumOf { it.amount.toDouble() }.coerceAtLeast(0.0) }
     var eur = 0.0
@@ -376,7 +374,7 @@ fun cashOnExchange(wallets: List<Wallet>): Cash {
 
 /** EUR value of a wallet; card wallets are already denominated in fiat. */
 fun walletValueInEur(wallet: Wallet): Double {
-    if (wallet is CroCardWallet) return wallet.amount.toDouble()
+    if (wallet.isCard) return wallet.amount.toDouble()
     return unitPriceEur(wallet.currencyType) * wallet.amount.toDouble()
 }
 

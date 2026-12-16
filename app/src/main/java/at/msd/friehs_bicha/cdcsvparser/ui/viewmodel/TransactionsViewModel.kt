@@ -11,7 +11,6 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.ActivityFilter
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DisplayLocale
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionRows
-import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -62,7 +61,7 @@ class TransactionsViewModel(
             .map { wallets ->
                 val list = wallets
                 val holdings = list.map {
-                    ChipOrder.Holding(it.currencyType, it.amount.toDouble(), eurDenominated = it is CroCardWallet)
+                    ChipOrder.Holding(it.currencyType, it.amount.toDouble(), eurDenominated = it.isCard)
                 }
                 val symbols = holdings.filterNot { it.eurDenominated }.map { it.symbol }.distinct()
                 ChipOrder.valueBySymbol(holdings, HeldPrices.fromCache(symbols))

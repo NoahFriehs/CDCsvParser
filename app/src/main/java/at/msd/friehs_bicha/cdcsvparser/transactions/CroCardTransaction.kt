@@ -60,7 +60,7 @@ open class CroCardTransaction(
         this.transactionTypeString = transactionTypeString
     }
 
-    var transactionTypeString: String
+    override val isCard: Boolean get() = true
 
     init {
         // Write-only construction: the parse path that could hand a nullable

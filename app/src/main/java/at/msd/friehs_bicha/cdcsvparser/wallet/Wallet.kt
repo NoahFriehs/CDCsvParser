@@ -23,6 +23,9 @@ open class Wallet : Serializable {
 
     var isOutsideWallet = false
 
+    /** A card category wallet: EUR-denominated, named by its category. */
+    open val isCard: Boolean get() = false
+
     constructor(currencyType: String, amount: BigDecimal?, nativeAmount: BigDecimal?) {
         this.currencyType = currencyType
         this.amount = this.amount.add(amount)
