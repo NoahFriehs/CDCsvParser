@@ -257,6 +257,18 @@ class ReturnSeriesBuilderTest {
     }
 
     @Test
+    fun walletWithOnlyALivePriceHasNoWindow() {
+        // Held since May, but no price history: only today is priced. One
+        // priced day is no window - the "since" label would name May next
+        // to a 0-day span.
+        val wallet = listOf("EV;2026-05-13;10.000000;10.000000")
+        val today = LocalDate.of(2026, 12, 16)
+        val priced = ReturnSeriesBuilder.buildWallet(wallet, "EV", emptyMap(), livePrice = 0.08, today = today)
+        assertEquals(emptyList<String>(), priced.lines)
+        assertEquals(null, priced.firstDay)
+    }
+
+    @Test
     fun benchmarkClosesCarryForwardAndNeverBackFill() {
         val day = { d: Int -> LocalDate.of(2026, 1, d).toEpochDay() }
         val lines = listOf("R;2026-01-01;100;100", "R;2026-01-02;100;0", "R;2026-01-03;110;0", "R;2026-01-04;120;0")

@@ -182,8 +182,9 @@ object ReturnSeriesBuilder {
      * money put in, a sale or a transfer out money taken out, while a
      * reward grows the value without a flow (it IS the wallet's return).
      * Same price rule as [build] (last close at or before the day, the live
-     * pin on [today]). Empty for the EUR buffer (fiat has no return) or a
-     * currency without lines or prices.
+     * pin on [today]). Empty for the EUR buffer (fiat has no return), a
+     * currency without lines or prices, or fewer than two priced days;
+     * [PricedSeries.firstDay] = the first PRICED day.
      */
     fun buildWallet(
         walletSeries: List<String>,
@@ -220,7 +221,10 @@ object ReturnSeriesBuilder {
             if (p != null) lines.add("R;" + day + ";" + format(balance * p) + ";" + format(cf))
             day = day.plusDays(1)
         }
-        return PricedSeries(lines, firstDate)
+        // One priced day (a live price without history) is no window: the
+        // label would name the first holding day next to a 0-day span.
+        if (lines.size < 2) return PricedSeries(emptyList(), null)
+        return PricedSeries(lines, LocalDate.parse(lines.first().split(';')[1]))
     }
 
     /**
