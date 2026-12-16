@@ -2,10 +2,10 @@ package at.msd.friehs_bicha.cdcsvparser.wallet
 
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionType
-import at.msd.friehs_bicha.cdcsvparser.util.Converter
 import at.msd.friehs_bicha.cdcsvparser.util.toFirestoreMap
 import at.msd.friehs_bicha.cdcsvparser.util.walletFromCloud
 import java.math.BigDecimal
+import java.time.LocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -23,7 +23,7 @@ class WalletCtorNullSafetyTest {
             transactionId = 1,
             description = desc,
             walletId = 0,
-            date = Converter.dateConverter("Wed Jul 20 18:19:24 GMT+02:00 2022"),
+            date = LocalDateTime.of(2022, 7, 20, 18, 19, 24),
             currencyType = currency,
             amount = BigDecimal(amount),
             nativeAmount = BigDecimal(amount),

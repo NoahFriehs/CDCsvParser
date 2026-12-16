@@ -1,12 +1,13 @@
 package at.msd.friehs_bicha.cdcsvparser
 
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionData
-import at.msd.friehs_bicha.cdcsvparser.ui.nav.historyNameFormat
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.HISTORY_NAME
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.historyTimeOf
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
-import java.util.Date
+import java.time.LocalDateTime
 import java.util.Locale
 import java.util.TimeZone
 
@@ -19,7 +20,7 @@ class StorageDateFormatTest {
     private val savedLocale = Locale.getDefault()
     private val savedZone = TimeZone.getDefault()
     private val nativeDigits = Locale.forLanguageTag("th-TH-u-nu-thai")
-    private val at = Date(1_767_225_600_000L) // 2026-01-01T00:00:00Z
+    private val at = LocalDateTime.of(2026, 1, 1, 0, 0)
 
     @Before
     fun setUp() = TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
@@ -33,18 +34,25 @@ class StorageDateFormatTest {
     @Test
     fun historyFileNamesUseAsciiDigits() {
         Locale.setDefault(nativeDigits)
-        val name = historyNameFormat().format(at)
+        val name = HISTORY_NAME.format(at)
         assertEquals("2026-01-01-00-00-00", name)
         Locale.setDefault(Locale.GERMANY)
-        assertEquals(at, historyNameFormat().parse(name))
+        assertEquals(at, historyTimeOf("$name.csv"))
     }
 
     @Test
     fun transactionDatesUseAsciiDigits() {
         Locale.setDefault(nativeDigits)
-        val text = TransactionData.storageDateFormat().format(at)
+        val text = TransactionData.STORAGE_DATE.format(at)
         assertEquals("2026-01-01 00:00:00", text)
         Locale.setDefault(Locale.US)
-        assertEquals(at, TransactionData.storageDateFormat().parse(text))
+        assertEquals(at, LocalDateTime.parse(text, TransactionData.STORAGE_DATE))
+    }
+
+    @Test
+    fun aHistoryNameOfAnotherShapeHasNoTime() {
+        assertEquals(null, historyTimeOf("statement.csv"))
+        assertEquals(null, historyTimeOf("2026-13-01-00-00-00.csv"))
+        assertEquals(at, historyTimeOf("2026-01-01-00-00-00.csv"))
     }
 }

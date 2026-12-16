@@ -12,7 +12,6 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.fxRatesFor
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.ZoneId
 
 /**
  * The tools' data from the live app: core queries on the cpp-core thread,
@@ -46,7 +45,7 @@ class CoreToolSource : AssistantTools.ToolSource {
         Core.transactionsFeed.value.orEmpty().map { t ->
             AssistantTools.TxRow(
                 id = t.transactionId,
-                date = t.date?.toInstant()?.atZone(ZoneId.systemDefault())?.toLocalDate(),
+                date = t.date?.toLocalDate(),
                 type = t.transactionType?.name ?: "-",
                 currency = t.currencyType,
                 amount = t.amount.toDouble(),

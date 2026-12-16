@@ -5,84 +5,31 @@ import at.msd.friehs_bicha.cdcsvparser.util.Converter.doubleToStringConverter
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlSerializer
 import java.io.StringWriter
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 class TransactionData(
-    var transactionId: Int,
-    var description: String,
-    var walletId: Int,
-    var fromWalletId: Int,
-    var currencyType: String,
-    amount: Double,
-    nativeAmount: Double,
-    amountBonus: Double,
-    transactionTypeOrdinal: Int,
-    dateSeconds: Int,
-    dateMinutes: Int,
-    dateHours: Int,
-    /** Day of the month; [dateMonth] is 0-based and [dateYear] counts from 1900. */
-    dateDay: Int,
-    dateMonth: Int,
-    dateYear: Int
+    var transactionId: Int = 0,
+    var description: String = "",
+    var walletId: Int = 0,
+    var fromWalletId: Int = 0,
+    var currencyType: String = "",
+    var amount: Double = 0.0,
+    var nativeAmount: Double = 0.0,
+    var amountBonus: Double = 0.0,
+    var transactionType: TransactionType = TransactionType.STRING,
+    var date: LocalDateTime? = null,
 ) {
-
-    var date: Date?
-
-    var amount: Double
-
-    var nativeAmount: Double
-
-    var amountBonus: Double
-
-    var transactionType: TransactionType
-
     var transactionTypeString: String = ""
-
     var transHash: String = ""
-
     var toCurrency: String = ""
-
     var toAmount: Double = 0.0
-
     var isOutsideTransaction = false
-
     var notes: String = ""
 
     /** Which export the row came from (the core's RowSource tag); "" = unknown. */
     var source: String = ""
-
-    init {
-        this.amount = amount
-        this.nativeAmount = nativeAmount
-        this.amountBonus = amountBonus
-        this.transactionType = fromOrdinal(transactionTypeOrdinal)
-        this.date = Calendar.getInstance().run {
-            clear()
-            set(dateYear + 1900, dateMonth, dateDay, dateHours, dateMinutes, dateSeconds)
-            time
-        }
-    }
-
-    constructor() : this(
-        0,
-        "",
-        0,
-        0,
-        "",
-        0.0,
-        0.0,
-        0.0,
-        TransactionType.STRING.ordinal,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0
-    )
 
     fun toXml(): String {
         val serializer: XmlSerializer = Xml.newSerializer()
@@ -156,9 +103,7 @@ class TransactionData(
         serializer.text(source)
         serializer.endTag("", "source")
 
-        // Format date and time as "YYYY-MM-DD HH:mm:ss"
-        val dateFormat = storageDateFormat()
-        val formattedDate = dateFormat.format(requireNotNull(date) { "transaction $transactionId has no date" })
+        val formattedDate = STORAGE_DATE.format(requireNotNull(date) { "transaction $transactionId has no date" })
 
         serializer.startTag("", "transactionDate")
         serializer.text(formattedDate)
@@ -189,12 +134,7 @@ class TransactionData(
                         "description" -> description = parser.text
                         "walletId" -> walletId = parser.text.toInt()
                         "fromWalletId" -> fromWalletId = parser.text.toInt()
-                        "transactionDate" -> {
-                            // Parse date from the formatted string
-                            val dateFormat =
-                                storageDateFormat()
-                            date = dateFormat.parse(parser.text)
-                        }
+                        "transactionDate" -> date = LocalDateTime.parse(parser.text, STORAGE_DATE)
 
                         "currencyType" -> currencyType = parser.text
                         "toCurrencyType" -> toCurrency = parser.text
@@ -222,11 +162,10 @@ class TransactionData(
 
     companion object {
         /** The stored "transactionDate" text (a storage format, not a display one). */
-        internal fun storageDateFormat(): SimpleDateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
+        internal val STORAGE_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
 
-        fun fromTransaction(transaction: Transaction): TransactionData {
-            val cal = transaction.date?.let { d -> Calendar.getInstance().apply { time = d } }
-            return TransactionData(
+        fun fromTransaction(transaction: Transaction): TransactionData =
+            TransactionData(
                 transaction.transactionId,
                 transaction.description,
                 transaction.walletId,
@@ -235,13 +174,8 @@ class TransactionData(
                 transaction.amount.toDouble(),
                 transaction.nativeAmount.toDouble(),
                 transaction.amountBonus?.toDouble() ?: 0.0,
-                transaction.transactionType?.ordinal ?: TransactionType.STRING.ordinal,
-                cal?.get(Calendar.SECOND) ?: 0,
-                cal?.get(Calendar.MINUTE) ?: 0,
-                cal?.get(Calendar.HOUR_OF_DAY) ?: 0,
-                cal?.get(Calendar.DAY_OF_MONTH) ?: 0,
-                cal?.get(Calendar.MONTH) ?: 0,
-                (cal?.get(Calendar.YEAR) ?: 1900) - 1900
+                transaction.transactionType ?: TransactionType.STRING,
+                transaction.date,
             ).apply {
                 // The core reads the source from the hash prefix, a sale's
                 // proceeds from the to-side and a card row's merchant from
@@ -254,6 +188,5 @@ class TransactionData(
                 source = transaction.source
                 if (transaction.isCard) transactionTypeString = transaction.transactionTypeString
             }
-        }
     }
 }

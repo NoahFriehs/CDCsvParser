@@ -24,9 +24,9 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionLabel
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionRows
 import at.msd.friehs_bicha.cdcsvparser.ui.display.walletRow
-import at.msd.friehs_bicha.cdcsvparser.util.Converter
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import java.math.BigDecimal
+import java.time.LocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -58,7 +58,7 @@ class RowModelsTest {
             transactionId = 1,
             description = desc,
             walletId = 0,
-            date = Converter.dateConverter("Wed Jul 20 18:19:24 GMT+02:00 2022"),
+            date = LocalDateTime.of(2022, 7, 20, 18, 19, 24),
             currencyType = currency,
             amount = BigDecimal(amount),
             nativeAmount = BigDecimal(native),

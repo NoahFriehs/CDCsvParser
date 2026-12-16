@@ -225,7 +225,7 @@ fun TransactionDetailDestination(transactionId: Int, onGone: () -> Unit, onEditM
         .collectAsStateWithLifecycle(initialValue = null)
     TransactionDetailScreen(
         type = kindLabel?.let { stringResource(it) } ?: titleCaseKind(rawType),
-        date = tx.date?.let { formatTransactionDate(it) }.orEmpty(),
+        date = tx.date?.let(::formatTransactionDate).orEmpty(),
         description = tx.description,
         amount = StringHelper.formatAmountToString(tx.amount, 6, assetLabel(tx)),
         toAmount = tx.toAmount?.takeIf { it != BigDecimal.ZERO }?.let { to ->

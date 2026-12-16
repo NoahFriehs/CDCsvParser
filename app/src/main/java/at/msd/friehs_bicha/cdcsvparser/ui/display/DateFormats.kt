@@ -1,11 +1,9 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.display
 
-import java.text.DateFormat
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import java.util.Date
 import java.util.Locale
 
 /**
@@ -27,11 +25,8 @@ object DateFormats {
     fun dayTime(dateTime: LocalDateTime, locale: Locale = Locale.getDefault()): String =
         DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale).format(dateTime)
 
-    /** The same style for a legacy [Date] (the transaction rows, the import history). */
-    fun dayTime(date: Date, locale: Locale = Locale.getDefault()): String = dayTimeFormat(locale).format(date)
-
-    fun dayTimeFormat(locale: Locale = Locale.getDefault()): DateFormat =
-        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale)
+    /** A transaction row's month header ("March 2026" / "März 2026"). */
+    fun month(locale: Locale = Locale.getDefault()): DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", locale)
 
     /** A chart axis month ("Mar 26"). */
     fun axisMonth(locale: Locale = Locale.getDefault()): DateTimeFormatter =

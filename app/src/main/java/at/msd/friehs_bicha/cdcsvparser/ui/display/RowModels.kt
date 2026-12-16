@@ -12,13 +12,10 @@ import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionType
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
-import java.text.DateFormat
 import java.text.DecimalFormat
-import java.text.SimpleDateFormat
 import java.time.LocalDate
-import java.time.ZoneId
-import java.util.Date
-import java.util.Locale
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import kotlin.math.abs
 
 /** Row icon family, resolved by the adapter to a drawable + tint. */
@@ -108,27 +105,17 @@ fun transactionIcon(typeName: String?): TransactionIcon {
 }
 
 /** A transaction's timestamp in the device locale ("8 Feb 2024, 18:19" / "08.02.2024, 18:19"). */
-fun formatTransactionDate(date: Date): String = rowDateFormat().format(date)
+fun formatTransactionDate(date: LocalDateTime): String = DateFormats.dayTime(date)
 
-private fun rowDateFormat(): DateFormat = DateFormats.dayTimeFormat()
-
-private fun rowMonthFormat(): DateFormat = SimpleDateFormat("MMMM yyyy", Locale.getDefault())
-
-/**
- * [transactionRow] over a whole list with one set of date formatters (the
- * formatters are not thread-safe, so each call builds its own; building
- * them per row made a full ledger take seconds).
- */
+/** [transactionRow] over a whole list with one month formatter (the device locale is read once). */
 fun transactionRows(transactions: List<Transaction>): List<TransactionRow> {
-    val dateFormat = rowDateFormat()
-    val monthFormat = rowMonthFormat()
-    return transactions.map { transactionRow(it, dateFormat, monthFormat) }
+    val monthFormat = DateFormats.month()
+    return transactions.map { transactionRow(it, monthFormat) }
 }
 
-fun transactionRow(transaction: Transaction): TransactionRow =
-    transactionRow(transaction, rowDateFormat(), rowMonthFormat())
+fun transactionRow(transaction: Transaction): TransactionRow = transactionRow(transaction, DateFormats.month())
 
-private fun transactionRow(transaction: Transaction, dateFormat: DateFormat, monthFormat: DateFormat): TransactionRow {
+private fun transactionRow(transaction: Transaction, monthFormat: DateTimeFormatter): TransactionRow {
     // The export's EUR column is unsigned; the EUR amount takes the sign of
     // the token amount, so an outflow reads red in both columns.
     val tokenAmount = transaction.amount.toDouble()
@@ -147,7 +134,7 @@ private fun transactionRow(transaction: Transaction, dateFormat: DateFormat, mon
     }
     return TransactionRow(
         id = transaction.transactionId,
-        date = transaction.date?.let { dateFormat.format(it) } ?: "",
+        date = transaction.date?.let(::formatTransactionDate) ?: "",
         monthKey = transaction.date?.let { monthFormat.format(it) } ?: "",
         description = transaction.description,
         currency = transaction.currencyType,
@@ -161,7 +148,7 @@ private fun transactionRow(transaction: Transaction, dateFormat: DateFormat, mon
         ),
         tokenSigned = tokenAmount,
         isCash = isCash,
-        day = transaction.date?.let { it.toInstant().atZone(ZoneId.systemDefault()).toLocalDate() },
+        day = transaction.date?.toLocalDate(),
         needsPrice = !known && !isCash && tokenAmount != 0.0,
         source = rowSourceOf(transaction.transHash, transaction.isCard, transaction.source),
     )

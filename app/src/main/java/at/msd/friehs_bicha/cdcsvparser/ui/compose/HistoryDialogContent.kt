@@ -45,9 +45,7 @@ import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.general.HistoryFileUtil
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
-import at.msd.friehs_bicha.cdcsvparser.ui.nav.historyNameFormat
-import java.text.DateFormat
-import java.text.SimpleDateFormat
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.historyTimeOf
 import java.time.LocalDate
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
@@ -114,8 +112,6 @@ fun HistoryDialogContent(
     var selecting by remember { mutableStateOf(initialSelected.isNotEmpty()) }
     LaunchedEffect(selectedNames, selecting) { onCheckedCount(if (selecting) maxOf(selectedNames.size, 1) else 0) }
 
-    val sdf = remember { historyNameFormat() }
-    val display = remember { DateFormats.dayTimeFormat() }
     val scope = rememberCoroutineScope()
     val snackbar = LocalSnackbarHost.current
     val context = LocalContext.current
@@ -249,7 +245,7 @@ fun HistoryDialogContent(
         itemsIndexed(files, key = { _, f -> f.name }) { index, file ->
             val isSelected = file.name in selectedNames
             val state = rememberDismissState()
-            val title = rowTitle(providers[file.name], ranges[file.name], file.name, sdf, display)
+            val title = rowTitle(providers[file.name], ranges[file.name], file.name)
             StaggeredListAppear(index, settleStartedAt) {
                 SwipeToDismissBox(
                     state = state,
@@ -312,7 +308,7 @@ fun HistoryDialogContent(
                             Text(text = title, style = MaterialTheme.typography.titleMedium)
                             Text(
                                 text = listOf(
-                                    stringResource(R.string.history_imported_at, importedAt(file.name, sdf, display)),
+                                    stringResource(R.string.history_imported_at, importedAt(file.name)),
                                     formatSize(file.length()),
                                     file.name,
                                 ).joinToString(" · "),
@@ -374,20 +370,16 @@ private fun rowTitle(
     provider: String?,
     range: Pair<LocalDate, LocalDate>?,
     fileName: String,
-    sdf: SimpleDateFormat,
-    display: DateFormat,
 ): String {
     val days = range?.let { (from, to) ->
         if (from == to) DateFormats.day(from) else DateFormats.day(from) + " – " + DateFormats.day(to)
     }
-    return listOfNotNull(provider, days).joinToString(" · ").ifEmpty { importedAt(fileName, sdf, display) }
+    return listOfNotNull(provider, days).joinToString(" · ").ifEmpty { importedAt(fileName) }
 }
 
 /** When the file was imported (its name is the import time). */
-private fun importedAt(fileName: String, sdf: SimpleDateFormat, display: DateFormat): String {
-    val raw = fileName.removeSuffix(".csv")
-    return runCatching { sdf.parse(raw)?.let(display::format) }.getOrNull() ?: raw
-}
+private fun importedAt(fileName: String): String =
+    historyTimeOf(fileName)?.let { DateFormats.dayTime(it) } ?: fileName.removeSuffix(".csv")
 
 @Composable
 private fun BoxCenter(background: androidx.compose.ui.graphics.Color, tint: androidx.compose.ui.graphics.Color) {

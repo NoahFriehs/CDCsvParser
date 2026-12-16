@@ -41,7 +41,9 @@ import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Date
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
 import java.util.UUID
 
 /**
@@ -160,7 +162,7 @@ private fun SourceCard(source: SyncStore.Source, syncing: Boolean, onSync: () ->
                 source.lastSyncMs > 0 -> pluralStringResource(
                     R.plurals.sync_status,
                     source.lastAdded,
-                    DateFormats.dayTime(Date(source.lastSyncMs)),
+                    DateFormats.dayTime(LocalDateTime.ofInstant(Instant.ofEpochMilli(source.lastSyncMs), ZoneId.systemDefault())),
                     source.lastAdded,
                 )
                 else -> stringResource(R.string.sync_never)

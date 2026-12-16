@@ -11,7 +11,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionsViewModel
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.WalletsViewModel
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import java.math.BigDecimal
-import java.util.Date
+import java.time.LocalDateTime
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -98,7 +98,7 @@ class DisplayLocaleRowsTest {
         DisplayLocale.refresh()
         val core = FakeCore()
         val deposit = Transaction(
-            transactionId = 1, description = "Deposit", walletId = 7, date = Date(0), currencyType = "EUR",
+            transactionId = 1, description = "Deposit", walletId = 7, date = LocalDateTime.of(1970, 1, 1, 0, 0), currencyType = "EUR",
             amount = BigDecimal("1011.59"), nativeAmount = BigDecimal("1011.59"), transactionType = null,
         )
         core.transactionsFeed.post(arrayListOf(deposit))

@@ -7,7 +7,9 @@ import at.msd.friehs_bicha.cdcsvparser.transactions.stringToTransactionType
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import com.google.firebase.Timestamp
 import java.math.BigDecimal
-import java.util.Date
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
 
 /*
  * The wallet / transaction collections of the cloud document. Older app
@@ -82,11 +84,17 @@ internal fun Wallet.toFirestoreMap(): HashMap<String, Any> = HashMap<String, Any
     }
 }
 
-/** The Firestore date object for a `java.util.Date` (millisecond precision). */
-private fun dateToTimestamp(date: Date): Timestamp {
-    val ms = date.time
+/**
+ * The Firestore date object for a row time. The document stores an
+ * instant, read as the device zone's wall-clock time (both directions).
+ */
+private fun dateToTimestamp(date: LocalDateTime): Timestamp {
+    val ms = date.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     return Timestamp(Math.floorDiv(ms, 1000L), (Math.floorMod(ms, 1000L) * 1_000_000).toInt())
 }
+
+private fun timestampToDate(stamp: Timestamp): LocalDateTime =
+    LocalDateTime.ofInstant(Instant.ofEpochMilli(stamp.toDate().time), ZoneId.systemDefault())
 
 // Firestore returns 32-bit numbers as Int, so every number goes through Number.
 private fun Map<String, *>.long(key: String) = (this[key] as? Number)?.toLong() ?: 0L
@@ -115,7 +123,7 @@ internal fun transactionFromCloud(entry: Map<String, *>, isCard: Boolean = false
     description = entry.string("description") ?: "",
     walletId = entry.int("walletId"),
     fromWalletId = entry.int("fromWalletId"),
-    date = (entry["date"] as? Timestamp)?.toDate() ?: Date(0).also {
+    date = (entry["date"] as? Timestamp)?.let(::timestampToDate) ?: LocalDateTime.ofInstant(Instant.EPOCH, ZoneId.systemDefault()).also {
         // The placeholder lands in the core as a real date: leave a trace.
         FileLog.w("Transaction", "Cloud row ${entry["transactionId"]} has no date: restored as 1970-01-01")
     },

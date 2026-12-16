@@ -1,7 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.transactions
 
 import java.math.BigDecimal
-import java.util.Date
+import java.time.LocalDateTime
 
 /**
  * One transaction row as the core posts it, or as an older cloud
@@ -12,7 +12,8 @@ class Transaction(
     val description: String,
     val walletId: Int,
     val fromWalletId: Int = 0,
-    val date: Date?,
+    /** The row time as the core holds it: local wall-clock time, no zone. */
+    val date: LocalDateTime?,
     val currencyType: String,
     val amount: BigDecimal,
     val nativeAmount: BigDecimal,

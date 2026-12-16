@@ -1,8 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
-import java.text.SimpleDateFormat
 import java.time.LocalDate
-import java.util.Date
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
@@ -30,8 +30,10 @@ data class ReceivedMark(
     companion object {
         const val KIND = "GI"
 
-        /** The row's minute key: the core's date fields, which the app's Date holds in the default zone. */
-        fun minuteOf(date: Date): String = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(date)
+        private val MINUTE: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ROOT)
+
+        /** The row's minute key: the core's date fields. */
+        fun minuteOf(date: LocalDateTime): String = MINUTE.format(date)
 
         /** The sheet id: letters, digits and '-' only. */
         fun idOf(coin: String, minute: String, amount: Double): String =

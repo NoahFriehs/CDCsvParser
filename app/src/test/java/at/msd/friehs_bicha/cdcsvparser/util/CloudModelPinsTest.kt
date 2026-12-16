@@ -7,12 +7,11 @@ import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.WalletData
 import com.google.firebase.Timestamp
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 import java.math.BigDecimal
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.util.Date
+import java.time.Instant
 import java.util.Locale
 import java.util.TimeZone
 
@@ -26,24 +25,23 @@ class CloudModelPinsTest {
     private val swapDate = LocalDateTime.of(2024, 3, 9, 14, 5, 7)
     private val cardDate = LocalDateTime.of(2024, 4, 30, 23, 59, 1)
 
-    private fun millis(t: LocalDateTime) = t.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-    private fun stamp(t: LocalDateTime) = Timestamp(millis(t) / 1000, 0)
+    private fun stamp(t: LocalDateTime) = Timestamp(t.atZone(ZoneId.systemDefault()).toEpochSecond(), 0)
 
     private fun swap(): Transaction = Transaction(
-        transactionId = 41, description = "BTC -> ETH", walletId = 7, date = Date(millis(swapDate)),
+        transactionId = 41, description = "BTC -> ETH", walletId = 7, date = swapDate,
         currencyType = "BTC", amount = BigDecimal("0.5"), nativeAmount = BigDecimal("1000.25"),
         amountBonus = BigDecimal("0.01"), transactionType = TransactionType.viban_purchase,
         transHash = "cdc:abc", toCurrency = "ETH", toAmount = BigDecimal("8"), notes = "note", source = "cdc",
     )
 
     private fun deposit(): Transaction = Transaction(
-        transactionId = 42, description = "in", walletId = 8, date = Date(millis(swapDate)), currencyType = "EUR",
+        transactionId = 42, description = "in", walletId = 8, date = swapDate, currencyType = "EUR",
         amount = BigDecimal("100"), nativeAmount = BigDecimal("100"), transactionType = null,
         isOutsideTransaction = true,
     )
 
     private fun cardTx(): Transaction = Transaction(
-        transactionId = 43, description = "Coffee", walletId = 3, date = Date(millis(cardDate)), currencyType = "EUR",
+        transactionId = 43, description = "Coffee", walletId = 3, date = cardDate, currencyType = "EUR",
         amount = BigDecimal("-3.5"), nativeAmount = BigDecimal("-3.5"), amountBonus = BigDecimal.ZERO,
         transactionType = TransactionType.STRING, transHash = "card:1", isCard = true,
         transactionTypeString = "Coffee shop",
@@ -149,7 +147,7 @@ class CloudModelPinsTest {
         // Notes and source never rode in the collections: the own export carries them.
         assertEquals("", data.notes)
         assertEquals("", data.source)
-        assertEquals(Date(millis(swapDate)), data.date)
+        assertEquals(swapDate, data.date)
     }
 
     @Test
@@ -164,7 +162,7 @@ class CloudModelPinsTest {
         assertEquals("Coffee shop", data.transactionTypeString)
         assertEquals("card:1", data.transHash)
         assertEquals("", data.toCurrency)
-        assertEquals(Date(millis(cardDate)), data.date)
+        assertEquals(cardDate, data.date)
     }
 
     @Test
@@ -200,30 +198,32 @@ class CloudModelPinsTest {
     @Test
     fun aRowWithoutADateRestoresAsTheEpoch() {
         val data = TransactionData.fromTransaction(transactionFromCloud(hashMapOf<String, Any>("transactionId" to 1)))
-        assertEquals(Date(0), data.date)
+        assertEquals(LocalDateTime.ofInstant(Instant.EPOCH, ZoneId.systemDefault()), data.date)
     }
 
     @Test
-    fun theDateConverterReadsItsThreeFormsInTheDeviceZone() {
+    fun cloudDatesAreTheDeviceZonesWallClockTime() {
         val previous = TimeZone.getDefault()
         val previousLocale = Locale.getDefault()
         TimeZone.setDefault(TimeZone.getTimeZone("Europe/Vienna"))
         Locale.setDefault(Locale.GERMANY)
         try {
-            val vienna = ZoneId.of("Europe/Vienna")
-            fun at(t: LocalDateTime) = Date(t.atZone(vienna).toInstant().toEpochMilli())
-            assertEquals(at(LocalDateTime.of(2024, 3, 9, 14, 5, 7)), Converter.dateConverter("2024-03-09 14:05:07"))
-            assertEquals(at(LocalDateTime.of(2024, 3, 9, 0, 0)), Converter.dateConverter("2024-03-09"))
-            // Date.toString() form: the zone in the text wins over the device zone.
-            assertEquals(
-                Date(LocalDateTime.of(2026, 9, 29, 1, 43, 11).atZone(ZoneId.of("UTC")).toInstant().toEpochMilli()),
-                Converter.dateConverter("Tue Sep 29 03:43:11 GMT+02:00 2026"),
-            )
-            assertNull(Converter.dateConverter("29.09.2026"))
-            assertNull(Converter.dateConverter(null))
+            // Summer time: 03:43:11 in Vienna is 01:43:11 UTC.
+            val summer = LocalDateTime.of(2026, 9, 29, 3, 43, 11)
+            val utc = summer.minusHours(2).atZone(ZoneId.of("UTC")).toEpochSecond()
+            val entry = deposit().copyTo(summer).toFirestoreMap()
+            assertEquals(Timestamp(utc, 0), entry["date"])
+            assertEquals(summer, transactionFromCloud(entry).date)
+            val winter = LocalDateTime.of(2026, 1, 5, 12, 0)
+            assertEquals(winter, transactionFromCloud(deposit().copyTo(winter).toFirestoreMap()).date)
         } finally {
             TimeZone.setDefault(previous)
             Locale.setDefault(previousLocale)
         }
     }
+
+    private fun Transaction.copyTo(date: LocalDateTime) = Transaction(
+        transactionId = transactionId, description = description, walletId = walletId, date = date,
+        currencyType = currencyType, amount = amount, nativeAmount = nativeAmount, transactionType = transactionType,
+    )
 }

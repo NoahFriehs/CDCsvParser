@@ -16,19 +16,20 @@ import at.msd.friehs_bicha.cdcsvparser.util.PdfText
 import com.google.firebase.auth.FirebaseAuth
 import java.io.File
 import java.io.IOException
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** History file names are the upload timestamp in this pattern (+ ".csv"). */
-const val HISTORY_FILE_PATTERN = "yyyy-MM-dd-HH-mm-ss"
+/** History file names are the upload time in this storage format (+ ".csv"), never a display one. */
+val HISTORY_NAME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd-HH-mm-ss", Locale.ROOT)
 
-/** The history file name's time stamp (a storage format, not a display one). */
-fun historyNameFormat(): SimpleDateFormat = SimpleDateFormat(HISTORY_FILE_PATTERN, Locale.ROOT)
+/** The upload time a history file name stands for; null for a name of another shape. */
+fun historyTimeOf(fileName: String): LocalDateTime? =
+    runCatching { LocalDateTime.parse(fileName.removeSuffix(".csv").take(19), HISTORY_NAME) }.getOrNull()
 
 /** One dispatched import: [seq] rises per dispatch; [dedupNote] = a content-identical re-upload. */
 data class ImportRun(val seq: Long, val dedupNote: Boolean = false)
@@ -162,10 +163,9 @@ object ImportDispatch {
      * land in the same second, so a taken name moves on to the next second.
      */
     private fun freeHistoryName(context: Context): String {
-        val format = historyNameFormat()
-        var time = System.currentTimeMillis()
-        while (File(context.filesDir, format.format(Date(time)) + ".csv").exists()) time += 1000
-        return format.format(Date(time)) + ".csv"
+        var time = LocalDateTime.now()
+        while (File(context.filesDir, HISTORY_NAME.format(time) + ".csv").exists()) time = time.plusSeconds(1)
+        return HISTORY_NAME.format(time) + ".csv"
     }
 
     /**
@@ -220,7 +220,6 @@ object ImportDispatch {
 
     private fun newestHistoryDisplayName(context: Context): String? {
         val newest = historyFiles(context).maxByOrNull { it.lastModified() }?.name ?: return null
-        val raw = newest.removeSuffix(".csv")
-        return runCatching { DateFormats.dayTime(historyNameFormat().parse(raw)!!) }.getOrDefault(raw)
+        return historyTimeOf(newest)?.let { DateFormats.dayTime(it) } ?: newest.removeSuffix(".csv")
     }
 }
