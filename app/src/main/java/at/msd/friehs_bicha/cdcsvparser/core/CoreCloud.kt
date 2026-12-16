@@ -16,16 +16,16 @@ import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.AppSettings
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
-import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
-import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionData
 import at.msd.friehs_bicha.cdcsvparser.util.AppTypePrefs
 import at.msd.friehs_bicha.cdcsvparser.util.CloudPayloadCodec
 import at.msd.friehs_bicha.cdcsvparser.util.FirebaseUtil
 import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.Toasts
-import at.msd.friehs_bicha.cdcsvparser.wallet.CDCWallet
-import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
+import at.msd.friehs_bicha.cdcsvparser.util.mapAt
+import at.msd.friehs_bicha.cdcsvparser.util.mapListAt
+import at.msd.friehs_bicha.cdcsvparser.util.transactionFromCloud
+import at.msd.friehs_bicha.cdcsvparser.util.walletFromCloud
 import at.msd.friehs_bicha.cdcsvparser.wallet.WalletData
 import at.msd.friehs_bicha.cdcsvparser.wallet.WalletXmlSerializer
 import at.msd.friehs_bicha.cdcsvparser.util.CoreCipher
@@ -40,7 +40,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
 import java.io.File
 import java.io.IOException
-import java.util.function.Consumer
 
 
 private const val TAG = "CoreService"
@@ -141,8 +140,7 @@ internal suspend fun CoreService.loadFromFirebase(): Boolean {
  */
 internal suspend fun CoreService.loadFromMap(userMap: HashMap<String, Any>): Boolean {
     userMap.let {
-        @Suppress("UNCHECKED_CAST") // Firestore maps: the generics are erased
-        val appSettingsMap = it["appSettings"] as? HashMap<String, Any>
+        val appSettingsMap = it.mapAt("appSettings")
         if (appSettingsMap == null) {
             FileLog.e(TAG, "loadFromMap: appSettings missing in user document")
             errorCounter.post((errorCounter.value ?: 0) + 1)
@@ -186,18 +184,11 @@ internal suspend fun CoreService.loadFromMap(userMap: HashMap<String, Any>): Boo
         }
         hasCryptoTx = appSettings.hasCryptoTx == "true"
         hasCardTx = appSettings.hasCardTx == "true"
-        // Firestore lists of maps: the generics are erased, only the list
-        // class is checked.
-        @Suppress("UNCHECKED_CAST")
-        val dbWallets = effective["wallets"] as? ArrayList<HashMap<String, *>>
-        @Suppress("UNCHECKED_CAST")
-        val dbOutsideWallets = effective["outsideWallets"] as? ArrayList<HashMap<String, *>>
-        @Suppress("UNCHECKED_CAST")
-        val dbTransactions = effective["transactions"] as? ArrayList<HashMap<String, *>>
-        @Suppress("UNCHECKED_CAST")
-        val dbCardWallets = effective["cardWallets"] as? ArrayList<HashMap<String, *>>
-        @Suppress("UNCHECKED_CAST")
-        val dbCardTransactions = effective["cardTransactions"] as? ArrayList<HashMap<String, *>>
+        val dbWallets = effective.mapListAt("wallets")
+        val dbOutsideWallets = effective.mapListAt("outsideWallets")
+        val dbTransactions = effective.mapListAt("transactions")
+        val dbCardWallets = effective.mapListAt("cardWallets")
+        val dbCardTransactions = effective.mapListAt("cardTransactions")
 
         AppTypePrefs.useStrictType = appSettings.useStrictType
 
@@ -207,148 +198,45 @@ internal suspend fun CoreService.loadFromMap(userMap: HashMap<String, Any>): Boo
         if (dbWallets.isNullOrEmpty() && dbOutsideWallets.isNullOrEmpty() && dbTransactions.isNullOrEmpty()) {
             hasCryptoTx = false
         }
+        if ((hasCryptoTx || hasCardTx) && !isCoreInitialized) {
+            // The C++ core is the only restore path: without the native
+            // library the cloud document cannot be applied.
+            FileLog.e(TAG, "Cloud restore needs the C++ core, which is unavailable.")
+            errorCounter.post((errorCounter.value ?: 0) + 1)
+            return false
+        }
 
+        fun walletXml(entry: Map<String, *>, isCard: Boolean) =
+            WalletXmlSerializer().serializeToXml(WalletData.fromWallet(walletFromCloud(entry, isCard)))
+        fun transactionXml(entry: Map<String, *>, isCard: Boolean) =
+            TransactionData.fromTransaction(transactionFromCloud(entry, isCard)).toXml()
+
+        // Built before the core is cleared: a row that fails to convert
+        // must not leave an emptied core behind.
+        val cryptoTxXml = if (hasCryptoTx) dbTransactions.orEmpty().map { transactionXml(it, false) } else emptyList()
+        val cryptoWalletXml = if (hasCryptoTx) {
+            (dbWallets.orEmpty() + dbOutsideWallets.orEmpty()).map { walletXml(it, false) }
+        } else {
+            emptyList()
+        }
+        val cardWalletXml = if (hasCardTx) dbCardWallets.orEmpty().map { walletXml(it, true) } else emptyList()
+        val cardTxXml = if (hasCardTx) dbCardTransactions.orEmpty().map { transactionXml(it, true) } else emptyList()
+
+        // "" on purpose: a live Firebase import must start from an empty
+        // core, never from the fast-start save state. The set*Data calls
+        // are pure appenders, so clearAll() makes the restore REPLACE the
+        // live state; it must come AFTER init() (it throws when no
+        // TransactionManager exists; init on an initialized core is a no-op).
+        if (hasCryptoTx || hasCardTx) {
+            init(logFilePath, "")
+            clearAll()
+        }
         if (hasCryptoTx) {
-            when (isCoreInitialized) {
-                true -> {
-                    val txXMl = mutableListOf<String>()
-                    val walletXml = mutableListOf<String>()
-
-                    dbTransactions?.forEach(Consumer { hashMap: java.util.HashMap<String, *> ->
-                        txXMl.add(
-                            TransactionData.fromTransaction(Transaction.fromDb(hashMap)).toXml()
-                        )
-                    })
-                    dbWallets?.forEach(Consumer { hashMap: java.util.HashMap<String, *> ->
-                        walletXml.add(
-                            WalletXmlSerializer().serializeToXml(
-                                WalletData.fromWallet(
-                                    CDCWallet.fromDb(hashMap)
-                                )
-                            )
-                        )
-                    })
-                    dbOutsideWallets?.forEach(Consumer { hashMap: java.util.HashMap<String, *> ->
-                        walletXml.add(
-                            WalletXmlSerializer().serializeToXml(
-                                WalletData.fromWallet(
-                                    CDCWallet.fromDb(hashMap)
-                                )
-                            )
-                        )
-                    })
-
-                    val dataArray = Array<String>(txXMl.size) { i -> txXMl[i] }
-                    val walletArray = Array<String>(walletXml.size) { i -> walletXml[i] }
-
-                    init(logFilePath, "")
-                    // The set*Data calls below are pure appenders: clear first, so
-                    // the restore REPLACES the live core state. The order is
-                    // load-bearing: clearAll() throws (DataHolder has no
-                    // TransactionManager yet) when no TM exists, so init() must
-                    // run first - on an initialized core it is a no-op.
-                    clearAll()
-
-                    setTransactionData(dataArray)
-                    setWalletData(walletArray)
-
-                }
-
-                false -> {
-                    // The island rehydrate is retired with the standard
-                    // escape switch: without the native library the cloud
-                    // document cannot be applied - the guarded refusal.
-                    FileLog.e(TAG, "Cloud restore needs the C++ core, which is unavailable.")
-                    errorCounter.post((errorCounter.value ?: 0) + 1)
-                    return false
-                }
-            }
+            setTransactionData(cryptoTxXml.toTypedArray())
+            setWalletData(cryptoWalletXml.toTypedArray())
         }
-        if (hasCardTx && hasCryptoTx) {
-            when (isCoreInitialized) {
-                true -> {
-                    dbCardWallets?.forEach(Consumer { hashMap: java.util.HashMap<String, *> ->
-                        setCardWalletData(
-                            arrayOf(
-                                WalletXmlSerializer().serializeToXml(
-                                    WalletData.fromWallet(
-                                        CroCardWallet.fromDb(
-                                            hashMap
-                                        )
-                                    )
-                                )
-                            )
-                        )
-                    })
-                    dbCardTransactions?.forEach(Consumer { hashMap: java.util.HashMap<String, *> ->
-                        setCardTransactionData(
-                            arrayOf(
-                                TransactionData.fromTransaction(
-                                    CroCardTransaction.fromDb(
-                                        hashMap
-                                    )
-                                ).toXml()
-                            )
-                        )
-                    })
-                }
-
-                // Unreachable: the crypto half above already refused
-                // the restore when the core is unavailable.
-                false -> {}
-            }
-        }
-        // Card data alone: with crypto next to it the branch above already
-        // added the card half, and the clearAll below would drop the crypto.
-        if (hasCardTx && !hasCryptoTx) {
-            when (isCoreInitialized) {
-                true -> {
-
-                    // "" on purpose: a live Firebase import must start
-                    // from an empty core, never from the fast-start
-                    // save state. clearAll() enforces it - the set*Data
-                    // calls below are pure appenders, and it must come
-                    // AFTER init() (it throws when no TM exists; init on
-                    // an initialized core is a no-op).
-                    init(logFilePath, "")
-                    clearAll()
-
-                    dbCardWallets?.forEach(Consumer { hashMap: java.util.HashMap<String, *> ->
-                        setCardWalletData(
-                            arrayOf(
-                                WalletXmlSerializer().serializeToXml(
-                                    WalletData.fromWallet(
-                                        CroCardWallet.fromDb(
-                                            hashMap
-                                        )
-                                    )
-                                )
-                            )
-                        )
-                    })
-                    dbCardTransactions?.forEach(Consumer { hashMap: java.util.HashMap<String, *> ->
-                        setCardTransactionData(
-                            arrayOf(
-                                TransactionData.fromTransaction(
-                                    CroCardTransaction.fromDb(
-                                        hashMap
-                                    )
-                                ).toXml()
-                            )
-                        )
-                    })
-                }
-
-                false -> {
-                    // The C++ core is the only card path: without it the
-                    // cloud document cannot be applied - the guarded
-                    // refusal (the old island rehydrate is retired).
-                    FileLog.e(TAG, "Cloud restore needs the C++ core, which is unavailable.")
-                    errorCounter.post((errorCounter.value ?: 0) + 1)
-                    return false
-                }
-            }
-        }
+        cardWalletXml.forEach { setCardWalletData(arrayOf(it)) }
+        cardTxXml.forEach { setCardTransactionData(arrayOf(it)) }
         isInitialized = true
         isRunning = true
     }

@@ -1,250 +1,60 @@
 package at.msd.friehs_bicha.cdcsvparser.transactions
 
-import at.msd.friehs_bicha.cdcsvparser.util.Converter
-import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
-import com.google.firebase.Timestamp
-import java.io.Serializable
 import java.math.BigDecimal
-import java.math.MathContext
 import java.util.Date
 
 /**
- * Represents a Transaction object
+ * One transaction row as the core posts it, or as an older cloud
+ * document restores it (`CloudModel.kt`).
  */
-open class Transaction : Serializable {
-
-    var transactionId: Int
-
-    var description: String
-
-    var walletId = 0
-
-    var fromWalletId = 0
-
-    var date: Date?
-
-    var currencyType: String
-
-    var amount: BigDecimal
-
-    var nativeAmount: BigDecimal
-
-    var amountBonus: BigDecimal?
-
-    var transactionType: TransactionType?
-
-    var transHash: String? = null
-
-    var toCurrency: String? = null
-
-    var toAmount: BigDecimal? = null
-
-    var isOutsideTransaction = false
-
-    var notes: String = ""
-
+class Transaction(
+    val transactionId: Int,
+    val description: String,
+    val walletId: Int,
+    val fromWalletId: Int = 0,
+    val date: Date?,
+    val currencyType: String,
+    val amount: BigDecimal,
+    val nativeAmount: BigDecimal,
+    val amountBonus: BigDecimal? = null,
+    val transactionType: TransactionType?,
+    val transHash: String? = null,
+    val toCurrency: String? = null,
+    val toAmount: BigDecimal? = null,
+    val isOutsideTransaction: Boolean = false,
+    val notes: String = "",
     /** Which export the row came from (the core's RowSource tag); "" = unknown. */
-    var source: String = ""
-
+    val source: String = "",
     /** A card row: its type is the merchant text in [transactionTypeString], not [transactionType]. */
-    open val isCard: Boolean get() = false
-
+    val isCard: Boolean = false,
     /** The card row's merchant / category text; "" for other rows. */
-    var transactionTypeString: String = ""
+    val transactionTypeString: String = "",
+) {
 
-    constructor(
-        date: String?,
-        description: String,
-        currencyType: String,
-        amount: BigDecimal?,
-        nativeAmount: BigDecimal?,
-        transactionType: TransactionType?
-    ) {
-        this.date = Converter.dateConverter(date)
-        this.description = description
-        this.currencyType = currencyType
-        this.amount = BigDecimal.ZERO
-        this.amount = this.amount.add(amount)
-        this.nativeAmount = BigDecimal.ZERO
-        this.nativeAmount = this.nativeAmount.add(nativeAmount)
-        this.transactionType = transactionType
-        amountBonus = BigDecimal.ZERO
-        transactionId = ++uidCounter
-    }
-
-    constructor(
-        transactionId: Int,
-        date: Date?,
-        description: String,
-        currencyType: String,
-        amount: BigDecimal,
-        nativeAmount: BigDecimal,
-        amountBonus: BigDecimal?,
-        transactionType: TransactionType?,
-        transHash: String?,
-        toCurrency: String?,
-        toAmount: BigDecimal?,
-        walletId: Int
-    ) {
-        this.transactionId = transactionId
-        this.date = date
-        this.description = description
-        this.currencyType = currencyType
-        this.amount = amount
-        this.nativeAmount = nativeAmount
-        this.amountBonus = amountBonus
-        this.transactionType = transactionType
-        this.transHash = transHash
-        this.toCurrency = toCurrency
-        this.toAmount = toAmount
-        this.walletId = walletId
-    }
-
-    constructor(transaction: DBTransaction) {
-        this.transactionId = transaction.transactionId.toInt()
-        this.date = transaction.date
-        this.description = transaction.description
-        this.currencyType = transaction.currencyType
-        this.amount = BigDecimal(transaction.amount)
-        this.nativeAmount = BigDecimal(transaction.nativeAmount)
-        this.amountBonus = transaction.amountBonus?.let { BigDecimal(it) }
-        this.transactionType = stringToTransactionType(transaction.transactionType)
-        this.transHash = transaction.transHash
-        this.toCurrency = transaction.toCurrency
-        this.toAmount = transaction.toAmount?.let { BigDecimal(it) }
-        this.walletId = transaction.walletId
-    }
-
-    constructor(
-        transactionId: Long,
-        description: String,
-        walletId: Int,
-        fromWalletId: Int,
-        date: Date?,
-        currencyType: String,
-        amount: Double,
-        nativeAmount: Double,
-        amountBonus: Double,
-        transactionType: TransactionType?,
-        transHash: String?,
-        toCurrency: String?,
-        toAmount: Double?,
-        outsideTransaction: Boolean
-    ) {
-        this.transactionId = transactionId.toInt()
-        this.date = date
-        this.description = description
-        this.currencyType = currencyType
-        this.amount = BigDecimal(amount)
-        this.nativeAmount = BigDecimal(nativeAmount)
-        this.amountBonus = BigDecimal(amountBonus)
-        this.transactionType = transactionType
-        this.transHash = transHash
-        this.toCurrency = toCurrency
-        this.toAmount = toAmount?.let { BigDecimal(it) }
-        this.walletId = walletId
-        this.fromWalletId = fromWalletId
-        this.isOutsideTransaction = outsideTransaction
-    }
-
-    /** Constructor taking every stored property. */
-    constructor(
-        transactionId: Int,
-        description: String,
-        walletId: Int,
-        fromWalletId: Int,
-        date: Date?,
-        currencyType: String,
-        amount: BigDecimal,
-        nativeAmount: BigDecimal,
-        amountBonus: BigDecimal?,
-        transactionType: TransactionType?,
-        transHash: String?,
-        toCurrency: String?,
-        toAmount: BigDecimal?,
-        isOutsideTransaction: Boolean,
-        notes: String
-    ) {
-        this.transactionId = transactionId
-        this.description = description
-        this.walletId = walletId
-        this.fromWalletId = fromWalletId
-        this.date = date
-        this.currencyType = currencyType
-        this.amount = amount
-        this.nativeAmount = nativeAmount
-        this.amountBonus = amountBonus
-        this.transactionType = transactionType
-        this.transHash = transHash
-        this.toCurrency = toCurrency
-        this.toAmount = toAmount
-        this.isOutsideTransaction = isOutsideTransaction
-        this.notes = notes
-    }
-
-    constructor(txData: TransactionData) {
-        this.transactionId = txData.transactionId
-        this.date = txData.date
-        this.description = txData.description
-        this.currencyType = txData.currencyType
-        this.amount = BigDecimal(txData.amount)
-        this.nativeAmount = BigDecimal(txData.nativeAmount)
-        this.amountBonus = BigDecimal(txData.amountBonus)
-        this.transactionType = txData.transactionType
-        this.transHash = txData.transHash
-        this.toCurrency = txData.toCurrency
-        this.toAmount = BigDecimal(txData.toAmount)
-        this.walletId = txData.walletId
-        this.fromWalletId = txData.fromWalletId
-        this.isOutsideTransaction = txData.isOutsideTransaction
-        this.source = txData.source
-    }
-
-
-    override fun toString(): String {
-        return """${date.toString()}
-                Description: $description
-                Amount: ${nativeAmount.round(MathContext(5))} €
-                AssetAmount: ${amount.round(MathContext(5))} $currencyType"""
-    }
-
-    open fun getTxTypeString(): CharSequence? {
-        return transactionType.toString()
-    }
+    /** The type as shown: a card row's merchant text, else the type constant. */
+    fun getTxTypeString(): String = if (isCard) transactionTypeString else transactionType.toString()
 
     companion object {
 
-        var uidCounter = 0
-
-
-        /**
-         * Converts a HashMap<String, *> to a Transaction object
-         *
-         * @param transaction
-         * @return
-         */
-        fun fromDb(transaction: HashMap<String, *>): Transaction {
-            // Firestore returns 32-bit integers as Int, so all number casts go
-            // through Number instead of a hard as-Long cast.
-            return Transaction(
-                (transaction["transactionId"] as? Number)?.toLong() ?: 0L,
-                transaction["description"] as? String ?: "",
-                (transaction["walletId"] as? Number)?.toInt() ?: 0,
-                (transaction["fromWalletId"] as? Number)?.toInt() ?: 0,
-                (transaction["date"] as? Timestamp)?.toDate() ?: Date(0).also {
-                    // The placeholder lands in the core as a real date: leave a trace.
-                    FileLog.w("Transaction", "Cloud row ${transaction["transactionId"]} has no date: restored as 1970-01-01")
-                },
-                transaction["currencyType"] as? String ?: "",
-                (transaction["amount"] as? Number)?.toDouble() ?: 0.0,
-                (transaction["nativeAmount"] as? Number)?.toDouble() ?: 0.0,
-                (transaction["amountBonus"] as? Number)?.toDouble() ?: 0.0,
-                stringToTransactionType(transaction["transactionType"] as? String),
-                transaction["transHash"] as? String,
-                transaction["toCurrency"] as? String,
-                (transaction["toAmount"] as? Number)?.toDouble(),
-                transaction["outsideTransaction"] as? Boolean ?: false
-            )
-        }
+        /** A row from the core's XML; card rows are typed by their text only. */
+        fun fromData(data: TransactionData, isCard: Boolean = false): Transaction = Transaction(
+            transactionId = data.transactionId,
+            description = data.description,
+            walletId = data.walletId,
+            fromWalletId = data.fromWalletId,
+            date = data.date,
+            currencyType = data.currencyType,
+            amount = BigDecimal(data.amount),
+            nativeAmount = BigDecimal(data.nativeAmount),
+            amountBonus = BigDecimal(data.amountBonus),
+            transactionType = if (isCard) TransactionType.STRING else data.transactionType,
+            transHash = data.transHash,
+            toCurrency = data.toCurrency,
+            toAmount = BigDecimal(data.toAmount),
+            isOutsideTransaction = data.isOutsideTransaction,
+            source = if (isCard) "" else data.source,
+            isCard = isCard,
+            transactionTypeString = if (isCard) data.transactionTypeString else "",
+        )
     }
 }

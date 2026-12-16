@@ -124,8 +124,7 @@ object CloudMigration {
             }
 
             CoreCipher.MigrationAction.RE_ENCRYPT -> {
-                @Suppress("UNCHECKED_CAST") // Firestore maps: the generics are erased
-                val appSettings = doc["appSettings"] as? HashMap<String, Any>
+                val appSettings = doc.mapAt("appSettings")
                 val payload = CoreCipher.legacyPayloadFromDoc(doc)
                 if (appSettings == null || payload == null) {
                     // A shape this app never wrote (no settings or a
@@ -187,8 +186,7 @@ object CloudMigration {
         val payload: Map<String, Any>
         when (CoreCipher.decideDocCipher(doc[CoreCipher.FIELD_CIPHER_VERSION])) {
             CoreCipher.DocCipherDecision.PlaintextLegacy -> {
-                @Suppress("UNCHECKED_CAST") // Firestore maps: the generics are erased
-                val settings = doc["appSettings"] as? HashMap<String, Any>
+                val settings = doc.mapAt("appSettings")
                 val legacy = CoreCipher.legacyPayloadFromDoc(doc)
                 if (settings == null || legacy == null) {
                     toastReEncryptFailure("legacy document without a usable payload")
@@ -228,9 +226,7 @@ object CloudMigration {
                     }
                 ) {
                     is CoreCipher.DocPayloadResult.Ready -> {
-                        @Suppress("UNCHECKED_CAST") // Firestore maps: the generics are erased
-                        val settings =
-                            resolved.payload["appSettings"] as? HashMap<String, Any>
+                        val settings = resolved.payload.mapAt("appSettings")
                         if (settings == null) {
                             toastReEncryptFailure("document without appSettings")
                             return Outcome.UNREADABLE

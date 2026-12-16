@@ -25,8 +25,6 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionRows
 import at.msd.friehs_bicha.cdcsvparser.ui.display.walletRow
 import at.msd.friehs_bicha.cdcsvparser.util.Converter
-import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
-import at.msd.friehs_bicha.cdcsvparser.wallet.CDCWallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
@@ -49,26 +47,27 @@ class RowModelsTest {
         AssetValue.getInstance().isRunning = true
     }
 
-    private fun tx(desc: String, amount: Double, currency: String, native: Double = amount): Transaction =
+    private fun tx(
+        desc: String,
+        amount: Double,
+        currency: String,
+        native: Double = amount,
+        type: TransactionType = TransactionType.crypto_deposit,
+    ): Transaction =
         Transaction(
-            1L,
-            desc,
-            0,
-            0,
-            Converter.dateConverter("Wed Jul 20 18:19:24 GMT+02:00 2022"),
-            currency,
-            amount,
-            native,
-            0.0,
-            TransactionType.crypto_deposit,
-            null,
-            null,
-            null,
-            false
+            transactionId = 1,
+            description = desc,
+            walletId = 0,
+            date = Converter.dateConverter("Wed Jul 20 18:19:24 GMT+02:00 2022"),
+            currencyType = currency,
+            amount = BigDecimal(amount),
+            nativeAmount = BigDecimal(native),
+            amountBonus = BigDecimal(0.0),
+            transactionType = type,
         )
 
-    private fun cardWallet(name: String, amount: Double, txCount: Int): CroCardWallet {
-        val card = CroCardWallet("EUR", BigDecimal(amount), name)
+    private fun cardWallet(name: String, amount: Double, txCount: Int, spent: Double = amount): Wallet {
+        val card = Wallet(0, "EUR", BigDecimal(amount), moneySpent = BigDecimal(spent), isCard = true, typeString = name)
         repeat(txCount) { card.transactions.add(tx("t$it", 1.0, "EUR")) }
         return card
     }
@@ -200,10 +199,10 @@ class RowModelsTest {
 
     @Test
     fun cashOnExchangeIsThePlainEurWalletAndNeverNegative() {
-        val eur = Wallet("EUR", BigDecimal(123.45), BigDecimal.ZERO, BigDecimal.ZERO)
-        val btc = Wallet("BTC", BigDecimal(1.0), BigDecimal.ZERO, BigDecimal.ZERO)
+        val eur = Wallet(0, "EUR", BigDecimal(123.45), BigDecimal.ZERO, BigDecimal.ZERO)
+        val btc = Wallet(0, "BTC", BigDecimal(1.0), BigDecimal.ZERO, BigDecimal.ZERO)
         assertEquals(123.45, cashOnExchange(listOf(eur, btc, cardWallet("CASHBACK", 50.0, 0))).eur, 1e-9)
-        val overdrawn = Wallet("EUR", BigDecimal(-50.0), BigDecimal.ZERO, BigDecimal.ZERO)
+        val overdrawn = Wallet(0, "EUR", BigDecimal(-50.0), BigDecimal.ZERO, BigDecimal.ZERO)
         assertEquals(0.0, cashOnExchange(listOf(overdrawn)).eur, 0.0)
         assertEquals(0.0, cashOnExchange(listOf(btc)).eur, 0.0)
     }
@@ -218,10 +217,10 @@ class RowModelsTest {
 
     @Test
     fun fiatWalletRowsCarryNoPercent() {
-        assertNull(walletRow(Wallet("EUR", BigDecimal(-200.0), BigDecimal(100.0), BigDecimal.ZERO)).percentText)
+        assertNull(walletRow(Wallet(0, "EUR", BigDecimal(-200.0), BigDecimal(100.0), BigDecimal.ZERO)).percentText)
         // No price known (no cache in a JVM run): the value is unknown, not
         // a total loss - no profit, no percent.
-        val unpriced = walletRow(Wallet("BTC", BigDecimal(1.0), BigDecimal(100.0), BigDecimal(50.0)))
+        val unpriced = walletRow(Wallet(0, "BTC", BigDecimal(1.0), BigDecimal(100.0), BigDecimal(50.0)))
         assertTrue(unpriced.unpriced)
         assertNull(unpriced.pnlEur)
         assertNull(unpriced.percentText)
@@ -230,32 +229,32 @@ class RowModelsTest {
     @Test
     fun aSoldOutPositionShowsItsResultAgainstWhatItsBuysCost() {
         // Bought for 200, sold for 198.17: 0 held, 1.83 net cost left.
-        val xau = Wallet("XAU", BigDecimal.ZERO, BigDecimal("1.83"))
-        xau.transactions.add(tx("buy", 2.0, "XAU", 200.0).apply { transactionType = TransactionType.crypto_purchase })
-        xau.transactions.add(tx("sell", -2.0, "XAU", -198.17).apply { transactionType = TransactionType.crypto_purchase })
+        val xau = Wallet(0, "XAU", BigDecimal.ZERO, moneySpent = BigDecimal("1.83"))
+        xau.transactions.add(tx("buy", 2.0, "XAU", 200.0, TransactionType.crypto_purchase))
+        xau.transactions.add(tx("sell", -2.0, "XAU", -198.17, TransactionType.crypto_purchase))
         val row = walletRow(xau)
         assertEquals(-1.83, row.pnlEur!!, 1e-9)
         assertTrue(row.percentText, row.percentText!!.matches(Regex("-0[.,]92 ?%")))
         // A closed position with no known buy (only moved in) gets no percent.
-        assertNull(walletRow(Wallet("XAU", BigDecimal.ZERO, BigDecimal("1.83"))).percentText)
+        assertNull(walletRow(Wallet(0, "XAU", BigDecimal.ZERO, moneySpent = BigDecimal("1.83"))).percentText)
     }
 
     @Test
     fun aTransferredCoinCountsAtItsArrivalValueNotAsProfit() {
         AssetValue.getInstance().staticLookup = { 1500.0 }
         // 0.1 ETH deposited (no cost in the export), priced 150 EUR on arrival.
-        val row = walletRow(Wallet("ETH", BigDecimal("0.1"), BigDecimal.ZERO), TransferCost.Cost(150.0))
+        val row = walletRow(Wallet(0, "ETH", BigDecimal("0.1"), moneySpent = BigDecimal.ZERO), TransferCost.Cost(150.0))
         assertEquals(150.0, row.costEur, 1e-9)
         assertEquals(0.0, row.pnlEur!!, 1e-9)
         assertFalse(row.costUnknown)
         // Without the movement priced the coins would read as pure profit.
-        assertEquals(150.0, walletRow(Wallet("ETH", BigDecimal("0.1"), BigDecimal.ZERO)).pnlEur!!, 1e-9)
+        assertEquals(150.0, walletRow(Wallet(0, "ETH", BigDecimal("0.1"), moneySpent = BigDecimal.ZERO)).pnlEur!!, 1e-9)
     }
 
     @Test
     fun aLoadingHistoryLeavesCostAndProfitUnknown() {
         AssetValue.getInstance().staticLookup = { 1500.0 }
-        val row = walletRow(Wallet("ETH", BigDecimal("0.1"), BigDecimal("20")), TransferCost.Cost(0.0, pending = true))
+        val row = walletRow(Wallet(0, "ETH", BigDecimal("0.1"), moneySpent = BigDecimal("20")), TransferCost.Cost(0.0, pending = true))
         assertTrue(row.costUnknown)
         assertNull(row.pnlEur)
         assertNull(row.percentText)
@@ -267,7 +266,7 @@ class RowModelsTest {
     @Test
     fun anEstimatedMovementKeepsTheFiguresMarkedApproximate() {
         AssetValue.getInstance().staticLookup = { 1500.0 }
-        val row = walletRow(Wallet("ETH", BigDecimal("0.1"), BigDecimal.ZERO), TransferCost.Cost(120.0, estimated = 1))
+        val row = walletRow(Wallet(0, "ETH", BigDecimal("0.1"), moneySpent = BigDecimal.ZERO), TransferCost.Cost(120.0, estimated = 1))
         assertTrue(row.costEstimated)
         assertEquals(30.0, row.pnlEur!!, 1e-9)
         assertTrue(partSummaries(listOf(row)).single().costEstimated)
@@ -278,12 +277,12 @@ class RowModelsTest {
         // The internal fiat buffer is a plain (non-card) EUR wallet; card
         // wallets are fiat-denominated but never the buffer.
         assertTrue(
-            walletRow(Wallet("EUR", BigDecimal(12453.14), BigDecimal.ZERO, BigDecimal.ZERO))
+            walletRow(Wallet(0, "EUR", BigDecimal(12453.14), BigDecimal.ZERO, BigDecimal.ZERO))
                 .isFiatBuffer)
         assertEquals(false, walletRow(cardWallet("CASHBACK", 100.0, 1)).isFiatBuffer)
         assertEquals(
             false,
-            walletRow(Wallet("BTC", BigDecimal(1.0), BigDecimal.ZERO, BigDecimal.ZERO)).isFiatBuffer)
+            walletRow(Wallet(0, "BTC", BigDecimal(1.0), BigDecimal.ZERO, BigDecimal.ZERO)).isFiatBuffer)
     }
 
     @Test
@@ -306,11 +305,9 @@ class RowModelsTest {
     @Test
     fun profitTrendBoundaries() {
         // Card wallet value == its amount (100 EUR); percent = 100/spent*100.
-        val positive = walletRow(cardWallet("A", 100.0, 0)).let {
-            val w = cardWallet("A", 100.0, 0); w.moneySpent = BigDecimal(50.0); walletRow(w)
-        }
-        val neutralWallet = cardWallet("B", 100.0, 0); neutralWallet.moneySpent = BigDecimal(100.0)
-        val negativeWallet = cardWallet("C", 100.0, 0); negativeWallet.moneySpent = BigDecimal(200.0)
+        val positive = walletRow(cardWallet("A", 100.0, 0, spent = 50.0))
+        val neutralWallet = cardWallet("B", 100.0, 0, spent = 100.0)
+        val negativeWallet = cardWallet("C", 100.0, 0, spent = 200.0)
         assertEquals(ProfitTrend.POSITIVE, positive.trend)
         assertEquals(ProfitTrend.NEUTRAL, walletRow(neutralWallet).trend)
         assertEquals(ProfitTrend.NEGATIVE, walletRow(negativeWallet).trend)
@@ -319,7 +316,7 @@ class RowModelsTest {
     @Test
     fun cryptoWalletRowFallsBackToZeroWithoutPrices() {
         // No native price cache in JVM tests -> price 0 -> asset value 0.
-        val w = CDCWallet(1L, "BTC", 2.0, 0.0, 0.0, false, ArrayList())
+        val w = Wallet(1, "BTC", BigDecimal(2.0))
         val row = walletRow(w)
         assertEquals("BTC", row.name)
         assertEquals(0.0, row.assetValue, 0.0001)

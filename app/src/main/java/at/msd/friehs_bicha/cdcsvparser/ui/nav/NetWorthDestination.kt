@@ -144,7 +144,7 @@ class NetWorthViewModel(
                 unratedCash = cash.unrated.map { (code, amount) -> StringHelper.formatAmountToString(amount, 2, code) },
                 // Securities held as wallets, by fund name.
                 stocks = securities.map { (isin, ws) ->
-                    val name = Securities.nameFrom(ws.flatMap { w -> w.transactions.mapNotNull { it?.description } })
+                    val name = Securities.nameFrom(ws.flatMap { w -> w.transactions.map { it.description } })
                     (name ?: isin) to valueOf(isin, ws)
                 },
                 otherAssets = sheet.sheetLines(NonFinancialAssetLine.KIND)

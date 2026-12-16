@@ -258,7 +258,7 @@ fun walletRow(wallet: Wallet, transfer: TransferCost.Cost? = null): WalletRow {
     }
     return WalletRow(
         walletId = wallet.walletId,
-        name = wallet.getTypeString(),
+        name = wallet.typeString,
         currencyType = wallet.currencyType,
         isFiatBuffer = !wallet.isCard && FiatCash.isFiat(wallet.currencyType),
         incompleteHistory = isIncompleteHistory(wallet),
@@ -284,7 +284,7 @@ fun walletRow(wallet: Wallet, transfer: TransferCost.Cost? = null): WalletRow {
         isCard = wallet.isCard,
         part = part,
         title = if (part == WalletPart.SECURITIES) {
-            Securities.nameFrom(wallet.transactions.mapNotNull { it?.description })
+            Securities.nameFrom(wallet.transactions.map { it.description })
         } else {
             null
         },
@@ -301,7 +301,7 @@ fun walletRow(wallet: Wallet, transfer: TransferCost.Cost? = null): WalletRow {
 
 /** What the wallet's buys paid, EUR: the purchases only, not its sales or rewards. */
 internal fun grossBuyCostEur(wallet: Wallet): Double =
-    wallet.transactions.filterNotNull().sumOf { tx ->
+    wallet.transactions.sumOf { tx ->
         val buy = tx.transactionType == TransactionType.crypto_purchase ||
             tx.transactionType == TransactionType.viban_purchase
         if (buy && tx.amount.signum() > 0 && tx.nativeAmount.signum() > 0) tx.nativeAmount.toDouble() else 0.0
@@ -334,10 +334,10 @@ fun incompleteHistory(wallets: List<Wallet>): List<Wallet> =
 /** The note-row entries in wallet-name order: name + the negative balance. */
 fun incompleteHistoryNotes(wallets: List<Wallet>): List<IncompleteWalletNote> =
     incompleteHistory(wallets)
-        .sortedBy { it.getTypeString() }
+        .sortedBy { it.typeString }
         .map {
             IncompleteWalletNote(
-                name = it.getTypeString(),
+                name = it.typeString,
                 balanceText = Privacy.mask(
                     StringHelper.removeLastZeros(DecimalFormat("#0.00000").format(it.amount.toDouble())),
                 ),

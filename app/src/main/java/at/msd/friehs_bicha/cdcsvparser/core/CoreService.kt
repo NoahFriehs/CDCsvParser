@@ -9,7 +9,6 @@ import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.app.ManualTxLine
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
-import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
@@ -722,7 +721,7 @@ class CoreService private constructor() {
         val allWalletsFeed = CoreFeed<ArrayList<Wallet>>()
         val walletNames = CoreFeed<Array<String?>>()
         val transactionsFeed = CoreFeed<ArrayList<Transaction>>()
-        val cardTransactionsFeed = CoreFeed<ArrayList<CroCardTransaction>>()
+        val cardTransactionsFeed = CoreFeed<ArrayList<Transaction>>()
         val assetMaps = CoreFeed<ArrayList<AssetEntry>>()
         val errorCounter = CoreFeed<Int>()
         val priceProvider: AssetValue = AssetValue.getInstance()

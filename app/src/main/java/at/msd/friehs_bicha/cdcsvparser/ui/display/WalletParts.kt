@@ -23,7 +23,7 @@ object Securities {
     /** ISIN -> fund name for the security wallets whose trades name it. */
     fun fundNames(wallets: List<Wallet>): Map<String, String> =
         wallets.filter { isIsin(it.currencyType) }.mapNotNull { w ->
-            nameFrom(w.transactions.mapNotNull { it?.description })?.let { w.currencyType to it }
+            nameFrom(w.transactions.map { it.description })?.let { w.currencyType to it }
         }.toMap()
 
     /** The label of [symbol]: the short fund name of a known ISIN, else the symbol. */

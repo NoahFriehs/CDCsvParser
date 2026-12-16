@@ -5,7 +5,6 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.incompleteHistory
 import at.msd.friehs_bicha.cdcsvparser.ui.display.incompleteHistoryNotes
 import at.msd.friehs_bicha.cdcsvparser.ui.display.isIncompleteHistory
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
-import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -24,8 +23,8 @@ import java.text.DecimalFormat
  */
 class IncompleteHistoryTest {
 
-    private fun tokenWallet(currencyType: String, amount: String): Wallet =
-        Wallet(currencyType, BigDecimal(amount), BigDecimal.ZERO, BigDecimal.ZERO)
+    private fun tokenWallet(currencyType: String, amount: String, outside: Boolean = false): Wallet =
+        Wallet(0, currencyType, BigDecimal(amount), isOutsideWallet = outside)
 
     /** The same formatting the production note uses (locale-proof). */
     private fun expectedBalanceText(amount: String): String =
@@ -64,13 +63,13 @@ class IncompleteHistoryTest {
         // Outside wallets hold the counter entry of external movements;
         // plain deposits credit them and withdrawals debit them, so a
         // complete export can legitimately land them negative.
-        val atm = tokenWallet("ATM", "-300").apply { isOutsideWallet = true }
+        val atm = tokenWallet("ATM", "-300", outside = true)
         assertFalse(isIncompleteHistory(atm))
     }
 
     @Test
     fun `card wallets are out of scope`() {
-        val card = CroCardWallet("EUR", BigDecimal("-12.5"), "credit")
+        val card = Wallet(0, "EUR", BigDecimal("-12.5"), moneySpent = BigDecimal("-12.5"), isCard = true, typeString = "credit")
         assertFalse(isIncompleteHistory(card))
     }
 

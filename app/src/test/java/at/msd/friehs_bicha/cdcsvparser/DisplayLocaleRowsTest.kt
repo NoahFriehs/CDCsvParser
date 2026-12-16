@@ -5,12 +5,10 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreFeed
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.core.ParseData
 import at.msd.friehs_bicha.cdcsvparser.core.WalletAssets
-import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DisplayLocale
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionsViewModel
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.WalletsViewModel
-import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import java.math.BigDecimal
 import java.util.Date
@@ -46,7 +44,7 @@ class DisplayLocaleRowsTest {
         override val parsedDataFeed = CoreFeed<ParseData>()
         override val chartSeriesFeed = CoreFeed<ChartSeries>()
         override val transactionsFeed = CoreFeed<ArrayList<Transaction>>()
-        override val cardTransactionsFeed = CoreFeed<ArrayList<CroCardTransaction>>()
+        override val cardTransactionsFeed = CoreFeed<ArrayList<Transaction>>()
         override val walletsFeed = CoreFeed<ArrayList<Wallet>>()
         override val allWalletsFeed = CoreFeed<ArrayList<Wallet>>()
         override val logFilePath = ""
@@ -82,7 +80,7 @@ class DisplayLocaleRowsTest {
         Locale.setDefault(Locale.US)
         DisplayLocale.refresh()
         val core = FakeCore()
-        core.allWalletsFeed.post(arrayListOf(CroCardWallet("EUR", BigDecimal(1011.59), "CASHBACK")))
+        core.allWalletsFeed.post(arrayListOf(Wallet(0, "EUR", BigDecimal(1011.59), moneySpent = BigDecimal(1011.59), isCard = true, typeString = "CASHBACK")))
         core.walletsFeed.post(arrayListOf())
         val vm = WalletsViewModel(core = core, compute = dispatcher)
         val job = backgroundScope.launch { vm.allRows.collect {} }
@@ -100,8 +98,8 @@ class DisplayLocaleRowsTest {
         DisplayLocale.refresh()
         val core = FakeCore()
         val deposit = Transaction(
-            1, Date(0), "Deposit", "EUR", BigDecimal("1011.59"), BigDecimal("1011.59"),
-            null, null, null, null, null, 7,
+            transactionId = 1, description = "Deposit", walletId = 7, date = Date(0), currencyType = "EUR",
+            amount = BigDecimal("1011.59"), nativeAmount = BigDecimal("1011.59"), transactionType = null,
         )
         core.transactionsFeed.post(arrayListOf(deposit))
         core.cardTransactionsFeed.post(arrayListOf())

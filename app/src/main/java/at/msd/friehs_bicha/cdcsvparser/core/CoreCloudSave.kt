@@ -4,15 +4,11 @@ import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.AppSettings
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
-import at.msd.friehs_bicha.cdcsvparser.transactions.CCDBTransaction
-import at.msd.friehs_bicha.cdcsvparser.transactions.DBTransaction
 import at.msd.friehs_bicha.cdcsvparser.util.AppTypePrefs
 import at.msd.friehs_bicha.cdcsvparser.util.CloudPayloadCodec
 import at.msd.friehs_bicha.cdcsvparser.util.CoreCipher
 import at.msd.friehs_bicha.cdcsvparser.util.FirebaseUtil
 import at.msd.friehs_bicha.cdcsvparser.util.Toasts
-import at.msd.friehs_bicha.cdcsvparser.wallet.CCDBWallet
-import at.msd.friehs_bicha.cdcsvparser.wallet.DBWallet
 import at.msd.friehs_bicha.cdcsvparser.util.buildCollectionsMap
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.firestore
@@ -50,20 +46,12 @@ internal suspend fun CoreService.Companion.saveToFireBase() {
     try {
         val ownExport = csvExport()
         val docFields = withContext(Dispatchers.IO) {
-            val dbWallets = java.util.ArrayList<DBWallet>()
-            val dbOutsideWallets = java.util.ArrayList<DBWallet>()
-            val dbCardWallets = java.util.ArrayList<CCDBWallet>()
-            val dbTransactions = java.util.ArrayList<DBTransaction>()
-            val cardTransactions = java.util.ArrayList<CCDBTransaction>()
-            walletsFeed.value?.forEach { dbWallets.add(DBWallet(it)) }
-            outsideWalletsFeed.value?.forEach { dbOutsideWallets.add(DBWallet(it)) }
-            cardWalletsFeed.value?.forEach { dbCardWallets.add(CCDBWallet(it)) }
-            transactionsFeed.value?.forEach { dbTransactions.add(DBTransaction(it)) }
-            cardTransactionsFeed.value?.forEach {
-                cardTransactions.add(CCDBTransaction(it))
-            }
             val collections = buildCollectionsMap(
-                dbWallets, dbOutsideWallets, dbTransactions, dbCardWallets, cardTransactions
+                walletsFeed.value.orEmpty(),
+                outsideWalletsFeed.value.orEmpty(),
+                transactionsFeed.value.orEmpty(),
+                cardWalletsFeed.value.orEmpty(),
+                cardTransactionsFeed.value.orEmpty(),
             )
             FirebaseUtil.buildEncryptedUserDoc(appSettings.toHashMap(), withOwnExport(collections, ownExport))
         }

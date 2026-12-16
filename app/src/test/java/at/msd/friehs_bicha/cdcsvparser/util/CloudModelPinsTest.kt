@@ -1,15 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.util
 
-import at.msd.friehs_bicha.cdcsvparser.transactions.CCDBTransaction
-import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
-import at.msd.friehs_bicha.cdcsvparser.transactions.DBTransaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionData
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionType
-import at.msd.friehs_bicha.cdcsvparser.wallet.CCDBWallet
-import at.msd.friehs_bicha.cdcsvparser.wallet.CDCWallet
-import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
-import at.msd.friehs_bicha.cdcsvparser.wallet.DBWallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.WalletData
 import com.google.firebase.Timestamp
@@ -37,20 +30,23 @@ class CloudModelPinsTest {
     private fun stamp(t: LocalDateTime) = Timestamp(millis(t) / 1000, 0)
 
     private fun swap(): Transaction = Transaction(
-        41, "BTC -> ETH", 7, 0, Date(millis(swapDate)), "BTC",
-        BigDecimal("0.5"), BigDecimal("1000.25"), BigDecimal("0.01"), TransactionType.viban_purchase,
-        "cdc:abc", "ETH", BigDecimal("8"), false, "note"
-    ).apply { source = "cdc" }
-
-    private fun deposit(): Transaction = Transaction(
-        42, "in", 8, 0, Date(millis(swapDate)), "EUR",
-        BigDecimal("100"), BigDecimal("100"), null, null, null, null, null, true, ""
+        transactionId = 41, description = "BTC -> ETH", walletId = 7, date = Date(millis(swapDate)),
+        currencyType = "BTC", amount = BigDecimal("0.5"), nativeAmount = BigDecimal("1000.25"),
+        amountBonus = BigDecimal("0.01"), transactionType = TransactionType.viban_purchase,
+        transHash = "cdc:abc", toCurrency = "ETH", toAmount = BigDecimal("8"), notes = "note", source = "cdc",
     )
 
-    private fun cardTx(): CroCardTransaction = CroCardTransaction(
-        43, "Coffee", 3, 0, Date(millis(cardDate)), "EUR",
-        BigDecimal("-3.5"), BigDecimal("-3.5"), BigDecimal.ZERO, TransactionType.STRING,
-        "card:1", null, null, false, "", "Coffee shop"
+    private fun deposit(): Transaction = Transaction(
+        transactionId = 42, description = "in", walletId = 8, date = Date(millis(swapDate)), currencyType = "EUR",
+        amount = BigDecimal("100"), nativeAmount = BigDecimal("100"), transactionType = null,
+        isOutsideTransaction = true,
+    )
+
+    private fun cardTx(): Transaction = Transaction(
+        transactionId = 43, description = "Coffee", walletId = 3, date = Date(millis(cardDate)), currencyType = "EUR",
+        amount = BigDecimal("-3.5"), nativeAmount = BigDecimal("-3.5"), amountBonus = BigDecimal.ZERO,
+        transactionType = TransactionType.STRING, transHash = "card:1", isCard = true,
+        transactionTypeString = "Coffee shop",
     )
 
     private fun cryptoWallet() = Wallet(7, "BTC", BigDecimal("0.5"), BigDecimal("0.01"), BigDecimal("1000.25"))
@@ -59,17 +55,17 @@ class CloudModelPinsTest {
     private fun outsideWallet() = Wallet(8, "EUR", BigDecimal("100"), BigDecimal.ZERO, BigDecimal("100"), true)
         .apply { transactions.add(deposit()) }
 
-    private fun cardWallet() = CroCardWallet(
-        3L, "Groceries", -3.5, 0.0, -3.5, false, mutableListOf<CroCardTransaction?>(cardTx()), "Groceries"
-    )
+    private fun cardWallet() = Wallet(
+        3, "Groceries", BigDecimal(-3.5), BigDecimal.ZERO, BigDecimal(-3.5), isCard = true, typeString = "Groceries",
+    ).apply { transactions.add(cardTx()) }
 
     /** The upload path's collections map for the fixture model. */
     private fun collections(): HashMap<String, Any> = buildCollectionsMap(
-        listOf(DBWallet(cryptoWallet())),
-        listOf(DBWallet(outsideWallet())),
-        listOf(DBTransaction(swap()), DBTransaction(deposit())),
-        listOf(CCDBWallet(cardWallet())),
-        listOf(CCDBTransaction(cardTx())),
+        listOf(cryptoWallet()),
+        listOf(outsideWallet()),
+        listOf(swap(), deposit()),
+        listOf(cardWallet()),
+        listOf(cardTx()),
     )
 
     private val swapMap: Map<String, Any> = mapOf(
@@ -136,7 +132,7 @@ class CloudModelPinsTest {
 
     @Test
     fun aRestoredTransactionFeedsTheCoreTheSameFields() {
-        val data = TransactionData.fromTransaction(Transaction.fromDb(collections().list("transactions")[0]))
+        val data = TransactionData.fromTransaction(transactionFromCloud(collections().list("transactions")[0]))
         assertEquals(41, data.transactionId)
         assertEquals("BTC -> ETH", data.description)
         assertEquals(7, data.walletId)
@@ -159,7 +155,7 @@ class CloudModelPinsTest {
     @Test
     fun aRestoredCardTransactionKeepsItsMerchantText() {
         val data = TransactionData.fromTransaction(
-            CroCardTransaction.fromDb(collections().list("cardTransactions")[0])
+            transactionFromCloud(collections().list("cardTransactions")[0], isCard = true)
         )
         assertEquals(43, data.transactionId)
         assertEquals(3, data.walletId)
@@ -173,11 +169,11 @@ class CloudModelPinsTest {
 
     @Test
     fun restoredWalletsFeedTheCoreTheSameFields() {
-        val crypto = WalletData.fromWallet(CDCWallet.fromDb(collections().list("wallets")[0]))
+        val crypto = WalletData.fromWallet(walletFromCloud(collections().list("wallets")[0]))
         assertEquals(WalletData(7, "BTC", 0.5, 0.5, 0.01, 1000.25, false, ""), crypto)
-        val outside = WalletData.fromWallet(CDCWallet.fromDb(collections().list("outsideWallets")[0]))
+        val outside = WalletData.fromWallet(walletFromCloud(collections().list("outsideWallets")[0]))
         assertEquals(WalletData(8, "EUR", 100.0, 100.0, 0.0, 100.0, true, ""), outside)
-        val card = WalletData.fromWallet(CroCardWallet.fromDb(collections().list("cardWallets")[0]))
+        val card = WalletData.fromWallet(walletFromCloud(collections().list("cardWallets")[0], isCard = true))
         assertEquals(WalletData(3, "Groceries", -3.5, -3.5, 0.0, -3.5, false, ""), card)
     }
 
@@ -188,7 +184,7 @@ class CloudModelPinsTest {
             "transactionId" to 5, "walletId" to 2, "currencyType" to "ADA", "amount" to 3,
             "nativeAmount" to 1.5, "date" to stamp(swapDate),
         )
-        val data = TransactionData.fromTransaction(Transaction.fromDb(old))
+        val data = TransactionData.fromTransaction(transactionFromCloud(old))
         assertEquals(5, data.transactionId)
         assertEquals(2, data.walletId)
         assertEquals("", data.description)
@@ -196,14 +192,14 @@ class CloudModelPinsTest {
         assertEquals(0.0, data.amountBonus, 0.0)
         assertEquals(TransactionType.STRING, data.transactionType)
         assertEquals("", data.transHash)
-        val wallet = WalletData.fromWallet(CDCWallet.fromDb(hashMapOf<String, Any>("walletId" to 2, "currencyType" to "ADA")))
+        val wallet = WalletData.fromWallet(walletFromCloud(hashMapOf<String, Any>("walletId" to 2, "currencyType" to "ADA")))
         assertEquals(WalletData(2, "ADA", 0.0, 0.0, 0.0, 0.0, false, ""), wallet)
-        assertEquals(0, CDCWallet.fromDb(hashMapOf<String, Any>()).transactions.size)
+        assertEquals(0, walletFromCloud(hashMapOf<String, Any>()).transactions.size)
     }
 
     @Test
     fun aRowWithoutADateRestoresAsTheEpoch() {
-        val data = TransactionData.fromTransaction(Transaction.fromDb(hashMapOf<String, Any>("transactionId" to 1)))
+        val data = TransactionData.fromTransaction(transactionFromCloud(hashMapOf<String, Any>("transactionId" to 1)))
         assertEquals(Date(0), data.date)
     }
 

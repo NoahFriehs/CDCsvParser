@@ -9,8 +9,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.partSummaries
 import at.msd.friehs_bicha.cdcsvparser.ui.display.walletDailyValues
 import at.msd.friehs_bicha.cdcsvparser.ui.display.walletPartOf
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.partOfWallet
-import at.msd.friehs_bicha.cdcsvparser.wallet.CDCWallet
-import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
+import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -22,10 +21,10 @@ class WalletPartTest {
 
     @Test
     fun eachWalletOpensItsPart() {
-        val crypto = CDCWallet(900L, "BTC", 1.0, 0.0, 10.0, false, ArrayList())
-        val etf = CDCWallet(901L, "LU1681043599", 1.0, 0.0, 500.0, false, ArrayList())
-        val cash = CDCWallet(902L, "EUR", 10.0, 0.0, 10.0, false, ArrayList())
-        val card = CroCardWallet("EUR", BigDecimal("12.5"), "Groceries")
+        val crypto = Wallet(900, "BTC", BigDecimal.ONE, moneySpent = BigDecimal.TEN)
+        val etf = Wallet(901, "LU1681043599", BigDecimal.ONE, moneySpent = BigDecimal(500))
+        val cash = Wallet(902, "EUR", BigDecimal.TEN, moneySpent = BigDecimal.TEN)
+        val card = Wallet(903, "EUR", BigDecimal("12.5"), moneySpent = BigDecimal("12.5"), isCard = true, typeString = "Groceries")
         val wallets = listOf(crypto, etf, cash, card)
         assertEquals(WalletPart.CARD, partOfWallet(wallets, card.walletId))
         assertEquals(WalletPart.CRYPTO, partOfWallet(wallets, crypto.walletId))

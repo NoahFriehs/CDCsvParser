@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
-import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import kotlinx.coroutines.Dispatchers
@@ -35,7 +34,7 @@ interface CoreSource {
     val parsedDataFeed: CoreFeed<ParseData>
     val chartSeriesFeed: CoreFeed<ChartSeries>
     val transactionsFeed: CoreFeed<ArrayList<Transaction>>
-    val cardTransactionsFeed: CoreFeed<ArrayList<CroCardTransaction>>
+    val cardTransactionsFeed: CoreFeed<ArrayList<Transaction>>
     val walletsFeed: CoreFeed<ArrayList<Wallet>>
     val allWalletsFeed: CoreFeed<ArrayList<Wallet>>
 
@@ -108,7 +107,7 @@ object Core : CoreSource {
     override val transactionsFeed: CoreFeed<ArrayList<Transaction>>
         get() = CoreService.transactionsFeed
 
-    override val cardTransactionsFeed: CoreFeed<ArrayList<CroCardTransaction>>
+    override val cardTransactionsFeed: CoreFeed<ArrayList<Transaction>>
         get() = CoreService.cardTransactionsFeed
 
     override val walletsFeed: CoreFeed<ArrayList<Wallet>>

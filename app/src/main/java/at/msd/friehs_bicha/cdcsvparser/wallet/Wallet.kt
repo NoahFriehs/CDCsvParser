@@ -1,181 +1,42 @@
 package at.msd.friehs_bicha.cdcsvparser.wallet
 
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
-import java.io.Serializable
 import java.math.BigDecimal
 
 /**
- * Represents a basic Wallet
+ * One wallet as the core posts it, or as an older cloud document
+ * restores it (`CloudModel.kt`).
  */
-open class Wallet : Serializable {
-
-    var walletId: Int
-
-    var transactions: MutableList<Transaction?> = mutableListOf()
-
-    var currencyType: String
-
-    var amount: BigDecimal = BigDecimal.ZERO
-
-    var amountBonus: BigDecimal = BigDecimal.ZERO
-
-    var moneySpent: BigDecimal = BigDecimal.ZERO
-
-    var isOutsideWallet = false
-
+class Wallet(
+    val walletId: Int,
+    val currencyType: String,
+    val amount: BigDecimal,
+    val amountBonus: BigDecimal = BigDecimal.ZERO,
+    val moneySpent: BigDecimal = BigDecimal.ZERO,
+    val isOutsideWallet: Boolean = false,
     /** A card category wallet: EUR-denominated, named by its category. */
-    open val isCard: Boolean get() = false
-
-    constructor(currencyType: String, amount: BigDecimal?, nativeAmount: BigDecimal?) {
-        this.currencyType = currencyType
-        this.amount = this.amount.add(amount)
-        moneySpent = moneySpent.add(nativeAmount)
-        amountBonus = BigDecimal.ZERO
-        transactions = ArrayList()
-        walletId = ++uidCounter
-    }
-
-    constructor(
-        currencyType: String,
-        amount: BigDecimal,
-        amountBonus: BigDecimal,
-        moneySpent: BigDecimal
-    ) {
-        this.currencyType = currencyType
-        this.amount = amount
-        this.amountBonus = amountBonus
-        this.moneySpent = moneySpent
-        transactions = ArrayList()
-        walletId = ++uidCounter
-    }
-
-    constructor(
-        currencyType: String,
-        amount: BigDecimal,
-        amountBonus: BigDecimal,
-        moneySpent: BigDecimal,
-        transactions: ArrayList<Transaction?>?
-    ) {
-        this.currencyType = currencyType
-        this.amount = amount
-        this.amountBonus = amountBonus
-        this.moneySpent = moneySpent
-        if (transactions != null) {
-            this.transactions.addAll(transactions)
-        }
-        walletId = ++uidCounter
-    }
-
-    constructor(
-        walletId: Int,
-        currencyType: String,
-        amount: BigDecimal,
-        amountBonus: BigDecimal,
-        moneySpent: BigDecimal,
-        transactions: MutableList<Transaction?>?
-    ) {
-        this.walletId = walletId
-        this.currencyType = currencyType
-        this.amount = amount
-        this.amountBonus = amountBonus
-        this.moneySpent = moneySpent
-        if (transactions != null) {
-            this.transactions = transactions
-        }
-    }
-
-    constructor(
-        walletId: Int,
-        currencyType: String,
-        amount: BigDecimal,
-        amountBonus: BigDecimal,
-        moneySpent: BigDecimal
-    ) {
-        this.walletId = walletId
-        this.currencyType = currencyType
-        this.amount = amount
-        this.amountBonus = amountBonus
-        this.moneySpent = moneySpent
-    }
-
-    /** Constructor taking every stored property. */
-    constructor(
-        walletId: Int,
-        currencyType: String,
-        amount: BigDecimal,
-        amountBonus: BigDecimal,
-        moneySpent: BigDecimal,
-        isOutsideWallet: Boolean
-    ) {
-        this.walletId = walletId
-        this.currencyType = currencyType
-        this.amount = amount
-        this.amountBonus = amountBonus
-        this.moneySpent = moneySpent
-        this.isOutsideWallet = isOutsideWallet
-    }
-
-    constructor(wallet: Wallet) {
-        walletId = wallet.walletId
-        currencyType = wallet.currencyType
-        amount = wallet.amount
-        amountBonus = wallet.amountBonus
-        moneySpent = wallet.moneySpent
-        transactions = wallet.transactions
-        isOutsideWallet = wallet.isOutsideWallet
-    }
+    val isCard: Boolean = false,
+    /** The shown name: a card wallet's category, else the currency. */
+    val typeString: String = currencyType,
+) {
 
     /**
-     * Copy from the Firestore map holder. Non-null parameter (no `!!`)
-     * - had no callers as the nullable variant, so this is a pure type-
-     * safety cleanup with no behavior change.
+     * The wallet's rows. Mutable because the post attaches them after the
+     * wallets exist (the incomplete-history note needs the wallets first).
      */
-    constructor(wallet: DBWallet) {
-        walletId = wallet.walletId.toInt()
-        currencyType = wallet.currencyType
-        amount = BigDecimal(wallet.amount)
-        amountBonus = BigDecimal(wallet.amountBonus)
-        moneySpent = BigDecimal(wallet.moneySpent)
-        wallet.transactions?.forEach { transaction ->
-            transactions.add(transaction?.let { Transaction(it) })
-        }
-        isOutsideWallet = wallet.isOutsideWallet
-    }
-
-    constructor(
-        walletId: Long,
-        currencyType: String,
-        amount: Double,
-        amountBonus: Double,
-        moneySpent: Double,
-        outsideWallet: Boolean,
-        transactions: ArrayList<Transaction?>
-    ) {
-        this.walletId = walletId.toInt()
-        this.currencyType = currencyType
-        this.amount = BigDecimal(amount)
-        this.amountBonus = BigDecimal(amountBonus)
-        this.moneySpent = BigDecimal(moneySpent)
-        this.transactions = transactions
-        this.isOutsideWallet = outsideWallet
-    }
-
-    constructor(data: WalletData) {
-        walletId = data.walletId
-        currencyType = data.currencyType
-        amount = BigDecimal(data.balance)
-        amountBonus = BigDecimal(data.bonusBalance)
-        moneySpent = BigDecimal(data.moneySpent)
-        isOutsideWallet = data.isOutsideWallet
-        transactions = ArrayList()
-    }
-
-    open fun getTypeString(): String {
-        return currencyType
-    }
-
+    val transactions: MutableList<Transaction> = ArrayList()
 
     companion object {
-        var uidCounter = 0
+
+        /** A wallet from the core's XML. */
+        fun fromData(data: WalletData, isCard: Boolean = false): Wallet = Wallet(
+            walletId = data.walletId,
+            currencyType = data.currencyType,
+            amount = BigDecimal(data.balance),
+            amountBonus = BigDecimal(data.bonusBalance),
+            moneySpent = BigDecimal(data.moneySpent),
+            isOutsideWallet = data.isOutsideWallet,
+            isCard = isCard,
+        )
     }
 }

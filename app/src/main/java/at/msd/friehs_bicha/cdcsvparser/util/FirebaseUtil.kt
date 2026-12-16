@@ -6,12 +6,7 @@ import android.content.Context
 import android.widget.Toast
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
-import at.msd.friehs_bicha.cdcsvparser.transactions.CCDBTransaction
-import at.msd.friehs_bicha.cdcsvparser.transactions.DBTransaction
-import at.msd.friehs_bicha.cdcsvparser.wallet.CCDBWallet
-import at.msd.friehs_bicha.cdcsvparser.wallet.DBWallet
 import com.google.android.gms.tasks.Task
-import com.google.firebase.Timestamp
 import com.google.firebase.firestore.Blob
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.firestore
@@ -192,82 +187,3 @@ class FirebaseUtil(private val context: Context) {
 // ----------------------------------------------------------------------
 // Document-shape helpers (shared by the two writers)
 // ----------------------------------------------------------------------
-
-/**
- * The canonical payload of the user document: the five collections in
- * firestore-shaped form (primitive values, the date as the Firestore
- * date object) - exactly the top-level maps the restore path reads
- * back after a document round trip.
- */
-internal fun buildCollectionsMap(
-    wallets: List<DBWallet>,
-    outsideWallets: List<DBWallet>,
-    transactions: List<DBTransaction>,
-    cardWallets: List<CCDBWallet>,
-    cardTransactions: List<CCDBTransaction>,
-): HashMap<String, Any> = HashMap<String, Any>().apply {
-    this["wallets"] = wallets.mapTo(java.util.ArrayList()) { it.toFirestoreMap() }
-    this["outsideWallets"] = outsideWallets.mapTo(java.util.ArrayList()) { it.toFirestoreMap() }
-    this["transactions"] = transactions.mapTo(java.util.ArrayList()) { it.toFirestoreMap() }
-    this["cardWallets"] = cardWallets.mapTo(java.util.ArrayList()) { it.toFirestoreMap() }
-    this["cardTransactions"] = cardTransactions.mapTo(java.util.ArrayList()) { it.toFirestoreMap() }
-}
-
-/**
- * The firestore-shaped entry map of a transaction. Null values are
- * OMITTED - a Firestore field null and an absent field read back
- * identically (the restore readers treat a missing key as null). Card
- * rows get the merchant string key.
- */
-internal fun DBTransaction.toFirestoreMap(): HashMap<String, Any> =
-    HashMap<String, Any>().apply {
-        this["transactionId"] = transactionId
-        this["description"] = description
-        this["walletId"] = walletId
-        this["fromWalletId"] = fromWalletId
-        date?.let { this["date"] = dateToTimestamp(it) }
-        this["currencyType"] = currencyType
-        this["amount"] = amount
-        this["nativeAmount"] = nativeAmount
-        amountBonus?.let { this["amountBonus"] = it }
-        transactionType?.let { this["transactionType"] = it }
-        transHash?.let { this["transHash"] = it }
-        toCurrency?.let { this["toCurrency"] = it }
-        toAmount?.let { this["toAmount"] = it }
-        this["outsideTransaction"] = isOutsideTransaction
-        if (this@toFirestoreMap is CCDBTransaction) {
-            transactionTypeString?.let { this["transactionTypeString"] = it }
-        }
-    }
-
-/**
- * The firestore-shaped entry map of a wallet (an absent nested list
- * reads back as "no transactions", like a null one). Card wallets get
- * the type key.
- */
-internal fun DBWallet.toFirestoreMap(): HashMap<String, Any> =
-    HashMap<String, Any>().apply {
-        this["walletId"] = walletId
-        this["currencyType"] = currencyType
-        this["amount"] = amount
-        this["amountBonus"] = amountBonus
-        this["moneySpent"] = moneySpent
-        this["outsideWallet"] = isOutsideWallet
-        transactions?.mapNotNull { it?.toFirestoreMap() }
-            ?.let { this["transactions"] = it }
-        if (this@toFirestoreMap is CCDBWallet) {
-            this["transactionType"] = transactionType
-        }
-    }
-
-/** The Firestore date object for a `java.util.Date` (millisecond precision). */
-private fun dateToTimestamp(date: java.util.Date): Timestamp {
-    val ms = date.time
-    var seconds = ms / 1000
-    var nanos = ((ms % 1000) * 1_000_000).toInt()
-    if (nanos < 0) {
-        nanos += 1_000_000_000
-        seconds -= 1
-    }
-    return Timestamp(seconds, nanos)
-}

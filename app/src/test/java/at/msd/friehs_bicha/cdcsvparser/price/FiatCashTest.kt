@@ -35,7 +35,7 @@ class FiatCashTest {
         FiatCash.dailyLookup = defaultDaily
     }
 
-    private fun wallet(code: String, amount: Double) = Wallet(code, BigDecimal(amount), BigDecimal.ZERO, BigDecimal.ZERO)
+    private fun wallet(code: String, amount: Double) = Wallet(0, code, BigDecimal(amount))
 
     @Test
     fun theFiatCodesAreTheCoresTable() {

@@ -214,7 +214,7 @@ fun TransactionDetailDestination(transactionId: Int, onGone: () -> Unit, onEditM
     val found = state as? TransactionDetailState.Found ?: return
     val tx = found.transaction
     // A known CDC kind gets its label; card rows carry their own type text.
-    val rawType = tx.getTxTypeString()?.toString().orEmpty()
+    val rawType = tx.getTxTypeString()
     val kindLabel = if (rawType == tx.transactionType?.name) {
         rowKindLabel(tx.transactionType, tx.currencyType, tx.amount.toDouble(), tx.description, tx.isCard)
     } else {

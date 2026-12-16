@@ -3,6 +3,8 @@ package at.msd.friehs_bicha.cdcsvparser.wallet
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionType
 import at.msd.friehs_bicha.cdcsvparser.util.Converter
+import at.msd.friehs_bicha.cdcsvparser.util.toFirestoreMap
+import at.msd.friehs_bicha.cdcsvparser.util.walletFromCloud
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -11,61 +13,56 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The DBWallet ctor used to crash on the previously `!!`-marked inputs
- * (write-only construction: every live caller passes a fully set wallet
- * from the cloud export, the null-safe defaults keep a null input a
- * zeroed DB row instead of a crash at export edge).
+ * The wallet's cloud entry: every field written, a missing field read
+ * back as a zeroed default instead of a crash.
  */
 class WalletCtorNullSafetyTest {
 
     private fun tx(desc: String, amount: Double, currency: String): Transaction =
         Transaction(
-            1L,
-            desc,
-            0,
-            0,
-            Converter.dateConverter("Wed Jul 20 18:19:24 GMT+02:00 2022"),
-            currency,
-            amount,
-            amount,
-            0.0,
-            TransactionType.crypto_deposit,
-            null,
-            null,
-            null,
-            false
+            transactionId = 1,
+            description = desc,
+            walletId = 0,
+            date = Converter.dateConverter("Wed Jul 20 18:19:24 GMT+02:00 2022"),
+            currencyType = currency,
+            amount = BigDecimal(amount),
+            nativeAmount = BigDecimal(amount),
+            amountBonus = BigDecimal(0.0),
+            transactionType = TransactionType.crypto_deposit,
         )
 
     @Test
-    fun dbWalletCtorCopiesAllFields() {
-        val txs = ArrayList<Transaction?>()
-        txs.add(tx("spend", 5.0, "EUR"))
-        val source = CDCWallet(1L, "EUR", 105.0, 0.0, 47.5, true, txs)
-        val db = DBWallet(source)
-        assertEquals(1L, db.walletId)
-        assertEquals("EUR", db.currencyType)
-        assertEquals(105.0, db.amount, 1e-6)
-        assertEquals(0.0, db.amountBonus, 1e-6)
-        assertEquals(47.5, db.moneySpent, 1e-6)
-        assertTrue(db.isOutsideWallet)
-        assertEquals(1, db.transactions?.size)
+    fun theCloudEntryCopiesAllFields() {
+        val source = Wallet(1, "EUR", BigDecimal(105.0), BigDecimal.ZERO, BigDecimal(47.5), isOutsideWallet = true)
+        source.transactions.add(tx("spend", 5.0, "EUR"))
+        val entry = source.toFirestoreMap()
+        assertEquals(1L, entry["walletId"])
+        assertEquals("EUR", entry["currencyType"])
+        assertEquals(105.0, entry["amount"] as Double, 1e-6)
+        assertEquals(0.0, entry["amountBonus"] as Double, 1e-6)
+        assertEquals(47.5, entry["moneySpent"] as Double, 1e-6)
+        assertEquals(true, entry["outsideWallet"])
+        assertEquals(1, (entry["transactions"] as List<*>).size)
     }
 
     @Test
-    fun dbWalletCtorDefaultsOnNullSource() {
-        // Previously a guaranteed NPE at the first `wallet!!` use.
-        val db = DBWallet(null)
-        assertEquals(0L, db.walletId)
-        assertEquals("", db.currencyType)
-        assertEquals(0.0, db.amount, 1e-6)
-        assertEquals(0.0, db.amountBonus, 1e-6)
-        assertEquals(0.0, db.moneySpent, 1e-6)
-        assertFalse(db.isOutsideWallet)
-        assertTrue(db.transactions.orEmpty().isEmpty())
+    fun anEmptyCloudEntryReadsAsAZeroedWallet() {
+        val wallet = walletFromCloud(emptyMap<String, Any>())
+        assertEquals(0, wallet.walletId)
+        assertEquals("", wallet.currencyType)
+        assertEquals(0.0, wallet.amount.toDouble(), 1e-6)
+        assertEquals(0.0, wallet.amountBonus.toDouble(), 1e-6)
+        assertEquals(0.0, wallet.moneySpent.toDouble(), 1e-6)
+        assertFalse(wallet.isOutsideWallet)
+        assertTrue(wallet.transactions.isEmpty())
     }
 
     @Test
-    fun dbWalletCtorOverridTXKeepsTransactionsUninitialized() {
-        assertNull(DBWallet(null, overridTX = true).transactions)
+    fun aCardWalletEntryCarriesNoNestedRows() {
+        val card = Wallet(3, "Groceries", BigDecimal(-3.5), isCard = true)
+        card.transactions.add(tx("coffee", -3.5, "EUR"))
+        val entry = card.toFirestoreMap()
+        assertNull(entry["transactions"])
+        assertEquals("Groceries", entry["transactionType"])
     }
 }

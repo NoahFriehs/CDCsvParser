@@ -87,7 +87,7 @@ class NamesakeGuardTest {
     fun aHeldNamesakeIsMarkedAsValuedAtTheBaselinePrice() {
         val assetValue = AssetValue.getInstance()
         assetValue.staticLookup = { if (it == "ZZX") 0.5 else 0.0 }
-        fun held(symbol: String) = Wallet(symbol, BigDecimal(10), BigDecimal.ZERO, BigDecimal.ZERO)
+        fun held(symbol: String) = Wallet(0, symbol, BigDecimal(10))
         assertFalse(walletRow(held("ZZX")).baselinePrice)
         CryptoPricesCryptoCompare.reject("ZZX")
         val row = walletRow(held("ZZX"))

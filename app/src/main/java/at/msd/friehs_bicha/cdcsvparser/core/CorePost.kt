@@ -28,7 +28,6 @@ import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.price.CryptoPricesCryptoCompare
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
-import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionData
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
@@ -38,7 +37,6 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.incompleteHistoryNotes
 import at.msd.friehs_bicha.cdcsvparser.ui.display.walletPartOf
 import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
-import at.msd.friehs_bicha.cdcsvparser.wallet.CroCardWallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.WalletXmlSerializer
 import kotlinx.coroutines.CoroutineScope
@@ -86,7 +84,7 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     val wallets_ = ArrayList<Wallet>()
     wallets.forEach {
         val data = WalletXmlSerializer().deserializeFromXml(it)
-        wallets_.add(Wallet(data))
+        wallets_.add(Wallet.fromData(data))
     }
     // Incomplete history: token wallets with a negative FINAL
     // balance - the partial-export signal (the early rows, e.g. the
@@ -232,14 +230,14 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     val transactions = getTransactionsAsString() ?: emptyArray<String>().also { nullRead("transactions") }
     val cardTransactions = getCardTransactionsAsStrings() ?: emptyArray<String>().also { nullRead("card transactions") }
     val transactions_ = ArrayList<Transaction>()
-    val cardTransactions_ = ArrayList<CroCardTransaction>()
+    val cardTransactions_ = ArrayList<Transaction>()
     transactions.forEach {
         val txData =
             TransactionData()
         val dataString = it.replace("\n\t", "")
         try {
             txData.fromXml(dataString)
-            transactions_.add(Transaction(txData))
+            transactions_.add(Transaction.fromData(txData))
         } catch (e: Exception) {
             FileLog.e(TAG, "Exception: $e")
         }
@@ -251,7 +249,7 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
         val dataString = it.replace("\n\t", "")
         try {
             txData.fromXml(dataString)
-            cardTransactions_.add(CroCardTransaction(txData))
+            cardTransactions_.add(Transaction.fromData(txData, isCard = true))
         } catch (e: Exception) {
             FileLog.e(TAG, "Exception: $e")
         }
@@ -270,7 +268,7 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     }
     cardWallets.forEach {
         val data = WalletXmlSerializer().deserializeFromXml(it)
-        cardWallets_.add(CroCardWallet(data))
+        cardWallets_.add(Wallet.fromData(data, isCard = true))
     }
     cardTransactions_.forEach { tx ->
         cardWallets_.find { it.walletId == tx.walletId }?.transactions?.add(tx)
@@ -287,10 +285,10 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     val walletNames_ = Array<String?>(wallets_.size + cardWallets_.size) { _ -> null }
     val indexAll = wallets_.size
     wallets_.forEachIndexed { index, wallet ->
-        walletNames_[index] = wallet.getTypeString()
+        walletNames_[index] = wallet.typeString
     }
     cardWallets_.forEachIndexed { index, wallet ->
-        walletNames_[index + indexAll] = wallet.getTypeString()
+        walletNames_[index + indexAll] = wallet.typeString
     }
     walletNames.post(walletNames_)
     val assetMaps_ = ArrayList<AssetEntry>()

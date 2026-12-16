@@ -6,7 +6,6 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreFeed
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.core.ParseData
 import at.msd.friehs_bicha.cdcsvparser.core.WalletAssets
-import at.msd.friehs_bicha.cdcsvparser.transactions.CroCardTransaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import java.util.concurrent.TimeoutException
@@ -30,7 +29,7 @@ class ChartPanelBusyTest {
         override val parsedDataFeed = CoreFeed<ParseData>()
         override val chartSeriesFeed = CoreFeed<CoreChartSeries>()
         override val transactionsFeed = CoreFeed<ArrayList<Transaction>>()
-        override val cardTransactionsFeed = CoreFeed<ArrayList<CroCardTransaction>>()
+        override val cardTransactionsFeed = CoreFeed<ArrayList<Transaction>>()
         override val walletsFeed = CoreFeed<ArrayList<Wallet>>()
         override val allWalletsFeed = CoreFeed<ArrayList<Wallet>>()
         override val logFilePath = ""

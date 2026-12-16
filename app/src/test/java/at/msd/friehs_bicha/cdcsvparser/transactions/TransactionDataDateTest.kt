@@ -7,14 +7,19 @@ import org.junit.Test
 
 class TransactionDataDateTest {
 
-    private fun tx(year: Int, month: Int, day: Int, h: Int, m: Int, s: Int) =
-        Transaction(null, "t", "BTC", BigDecimal.ONE, BigDecimal.ONE, TransactionType.crypto_purchase).apply {
-            date = Calendar.getInstance().run {
-                clear()
-                set(year, month, day, h, m, s)
-                time
-            }
+    private fun at(year: Int, month: Int, day: Int, h: Int, m: Int, s: Int) =
+        Calendar.getInstance().run {
+            clear()
+            set(year, month, day, h, m, s)
+            time
         }
+
+    private fun tx(year: Int, month: Int, day: Int, h: Int, m: Int, s: Int) =
+        Transaction(
+            transactionId = 0, description = "t", walletId = 0, date = at(year, month, day, h, m, s),
+            currencyType = "BTC", amount = BigDecimal.ONE, nativeAmount = BigDecimal.ONE,
+            amountBonus = BigDecimal.ZERO, transactionType = TransactionType.crypto_purchase,
+        )
 
     @Test
     fun fromTransactionKeepsTheDayOfMonth() {
@@ -43,18 +48,18 @@ class TransactionDataDateTest {
     @Test
     fun roundTripsBackIntoATransaction() {
         val original = tx(2023, Calendar.DECEMBER, 31, 23, 59, 59)
-        assertEquals(original.date, Transaction(TransactionData.fromTransaction(original)).date)
+        assertEquals(original.date, Transaction.fromData(TransactionData.fromTransaction(original)).date)
     }
 
     @Test
     fun keepsTheFieldsTheCoreReadsBeyondTheDate() {
-        val sale = tx(2024, Calendar.MAY, 2, 10, 0, 0).apply {
-            transHash = "trs:"
-            toCurrency = "EUR"
-            toAmount = BigDecimal("123.45")
-            isOutsideTransaction = true
-            notes = "USD"
-        }
+        val sale = Transaction(
+            transactionId = 0, description = "t", walletId = 0, date = at(2024, Calendar.MAY, 2, 10, 0, 0),
+            currencyType = "BTC", amount = BigDecimal.ONE, nativeAmount = BigDecimal.ONE,
+            amountBonus = BigDecimal.ZERO, transactionType = TransactionType.crypto_purchase,
+            transHash = "trs:", toCurrency = "EUR", toAmount = BigDecimal("123.45"),
+            isOutsideTransaction = true, notes = "USD",
+        )
         val data = TransactionData.fromTransaction(sale)
         assertEquals("trs:", data.transHash)
         assertEquals("EUR", data.toCurrency)
@@ -66,7 +71,11 @@ class TransactionDataDateTest {
 
     @Test
     fun aCardRowKeepsItsTypeText() {
-        val card = CroCardTransaction(null, "Coffee", "EUR", BigDecimal.ONE, BigDecimal.ONE, "Coffee shop")
+        val card = Transaction(
+            transactionId = 0, description = "Coffee", walletId = 0, date = null, currencyType = "EUR",
+            amount = BigDecimal.ONE, nativeAmount = BigDecimal.ONE, amountBonus = BigDecimal.ZERO,
+            transactionType = TransactionType.STRING, isCard = true, transactionTypeString = "Coffee shop",
+        )
         assertEquals("Coffee shop", TransactionData.fromTransaction(card).transactionTypeString)
     }
 }
