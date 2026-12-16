@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
+import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.price.IntradayHistory
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
@@ -145,6 +146,16 @@ internal fun rememberChartPanelState(): ChartPanelState = remember {
     )
 }
 
+/** One part's daily money spent, tagged with the wallets it was read for; null = the core was busy. */
+internal suspend fun partSpentOf(core: CoreSource, keys: Set<String>): Pair<Set<String>, List<DailyPoint>>? =
+    coreOrBusy { keys to parsePartSpent(core.spentOf(keys, 0)) }
+
+/** The sub-daily spent rows over the full ledger: every wallet, or only one part's; null = the core was busy. */
+internal suspend fun subDailySpentOf(core: CoreSource, part: ChartPart, keys: Set<String>, windowSeconds: Int): List<String>? =
+    coreOrBusy {
+        if (part == ChartPart.ALL) core.subDailySpentSeries(windowSeconds, 0L) else core.spentOf(keys, windowSeconds)
+    }
+
 /** What the panel draws, derived from the inputs and the [ChartPanelState]. */
 internal class ChartModel(
     val walletData: Map<String, List<WalletDay>>,
@@ -211,8 +222,7 @@ internal fun rememberChartModel(
     // previous part's answer is still held, and its spent must not be
     // drawn against the new part's value (P/L would mix the two).
     val partSpentDaily by produceState<Pair<Set<String>, List<DailyPoint>>?>(null, activePart, aggregateWallets.keys, dailySeries) {
-        val keys = aggregateWallets.keys
-        value = if (activePart == ChartPart.ALL) null else keys to parsePartSpent(core.spentOf(keys, 0))
+        value = if (activePart == ChartPart.ALL) null else partSpentOf(core, aggregateWallets.keys) ?: value
     }
     val partSpent = partSpentDaily?.takeIf { it.first == aggregateWallets.keys }?.second
     val spentKnown = activePart == ChartPart.ALL || partSpent != null
@@ -297,11 +307,7 @@ internal fun rememberChartModel(
         // SPENT flow line is windowed in Kotlin ([windowedSpentFlow]). The
         // stock rows stay windowed (the frame window ends at now by
         // design).
-        val spent = if (activePart == ChartPart.ALL) {
-            core.subDailySpentSeries(frame.windowSeconds, 0L)
-        } else {
-            core.spentOf(aggregateWallets.keys, frame.windowSeconds)
-        }
+        val spent = subDailySpentOf(core, activePart, aggregateWallets.keys, frame.windowSeconds) ?: return@LaunchedEffect
         subDaily = spent to core.subDailyWalletSeries(frame.windowSeconds, cut)
     }
     val spentCumulative = state.spentCumulative

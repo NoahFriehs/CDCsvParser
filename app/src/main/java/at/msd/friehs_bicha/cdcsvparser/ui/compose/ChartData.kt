@@ -310,18 +310,18 @@ fun bucketKey(date: LocalDate, timeFrame: TimeFrame): String = when (timeFrame) 
         // Thursday; no modulo needed (reducing mod 7 would map Fri/Sat/Sun
         // to offsets +6/+5/+4 = NEXT week's Thursday).
         val thursday = date.plusDays((4 - date.dayOfWeek.value).toLong())
-        "%04d-W%02d".format(thursday.year, (thursday.dayOfYear - 1) / 7 + 1)
+        "%04d-W%02d".format(Locale.ROOT, thursday.year, (thursday.dayOfYear - 1) / 7 + 1)
     }
 
     TimeFrame.MONTH -> {
         val ym = YearMonth.from(date)
-        "%04d-%02d".format(ym.year, ym.monthValue)
+        "%04d-%02d".format(Locale.ROOT, ym.year, ym.monthValue)
     }
 
     TimeFrame.QUARTER -> {
         // java.time.YearQuarter is Java 21+ and not on Android - derive it.
-        "%04d-Q%d".format(date.year, (date.monthValue - 1) / 3 + 1)
+        "%04d-Q%d".format(Locale.ROOT, date.year, (date.monthValue - 1) / 3 + 1)
     }
 
-    TimeFrame.YEAR -> "%04d".format(date.year)
+    TimeFrame.YEAR -> "%04d".format(Locale.ROOT, date.year)
 }
