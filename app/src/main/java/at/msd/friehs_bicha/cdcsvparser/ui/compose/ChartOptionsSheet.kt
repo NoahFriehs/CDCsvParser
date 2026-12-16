@@ -1,0 +1,101 @@
+package at.msd.friehs_bicha.cdcsvparser.ui.compose
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import at.msd.friehs_bicha.cdcsvparser.R
+
+/** The chart's controls: series, custom range, interval, benchmark and wallet scope. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ChartOptionsSheet(
+    state: ChartPanelState,
+    model: ChartModel,
+    /** ISIN -> fund name: a securities chip shows the (shortened) name. */
+    walletNames: Map<String, String>,
+    hasChartData: Boolean,
+    onWalletScopeChanged: (String?) -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = state::close,
+        sheetState = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)),
+    ) {
+        Column(
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        ) {
+            Text(stringResource(R.string.chart_options), style = MaterialTheme.typography.titleMedium)
+            SheetLabel(R.string.chart_options_series)
+            ChartSeriesRow(
+                isAll = state.isAll,
+                allVisible = state.allVisible,
+                selectedSeries = state.selectedSeries,
+                spentCumulative = state.spentCumulative,
+                enabled = !model.inWalletMode,
+                onAllClick = state::toggleAll,
+                onSeriesClick = state::clickSeries,
+                onCumulativeClick = state::toggleCumulative,
+            )
+            SheetLabel(R.string.range_custom)
+            ChartCustomRangeChip(state.customRange) { state.open(ChartSheet.RANGE) }
+            SheetLabel(R.string.chart_options_interval)
+            ChartIntervalRow(
+                timeFrame = state.savedFrame,
+                showValuesButton = hasChartData,
+                onFramePicked = state::pickFrame,
+                onShowValues = { state.open(ChartSheet.VALUES) },
+            )
+            if (model.benchmarkAllowed) {
+                SheetLabel(R.string.benchmark_label)
+                BenchmarkRow(
+                    showLabel = false,
+                    selected = BenchmarkChoice.symbol,
+                    onPick = BenchmarkChoice::set,
+                    onCustom = { state.open(ChartSheet.BENCHMARK) },
+                )
+            }
+            // Hidden when the ledger has no wallets at all (nothing to pick).
+            if (model.walletData.isNotEmpty()) {
+                SheetLabel(R.string.chart_options_wallets)
+                ChartScopeRow(
+                    partChoice = model.partChoice,
+                    activePart = model.activePart,
+                    activeScope = model.activeScope,
+                    wallets = model.walletData.keys,
+                    walletNames = walletNames,
+                    onPartClick = { chipPart ->
+                        onWalletScopeChanged(null)
+                        state.pickPart(chipPart)
+                    },
+                    onWalletClick = { currency ->
+                        onWalletScopeChanged(currency)
+                        state.clearSelection()
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SheetLabel(@StringRes text: Int) {
+    Text(
+        text = stringResource(text),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
+    )
+}

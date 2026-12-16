@@ -1,0 +1,426 @@
+package at.msd.friehs_bicha.cdcsvparser.ui.compose
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
+import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
+import at.msd.friehs_bicha.cdcsvparser.price.IntradayHistory
+import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
+import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
+import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
+import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
+import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** The panel's one open overlay: the options sheet or one of its dialogs. */
+internal enum class ChartSheet { OPTIONS, RANGE, BENCHMARK, VALUES }
+
+/**
+ * The chart panel's selection state (local UI state, resets on rotation;
+ * the interval and the part are remembered per device). Every control
+ * change goes through a method here, so the sheet and the panel share one
+ * holder instead of a lambda per control.
+ */
+@Stable
+internal class ChartPanelState(initialPart: ChartPart, initialFrame: TimeFrame) {
+    val today: LocalDate = LocalDate.now()
+
+    /** The part the aggregate sums (crypto, securities or both). */
+    var part by mutableStateOf(initialPart)
+        private set
+    var selectedSeries by mutableStateOf(ChartSeries.VALUE)
+        private set
+
+    /** The Σ toggle: the SPENT series as the running total from the export's start. */
+    var spentCumulative by mutableStateOf(false)
+        private set
+
+    /** "All" draws the series overlaid; the single-series chips become visibility toggles. */
+    var isAll by mutableStateOf(false)
+        private set
+    var allVisible by mutableStateOf<Set<ChartSeries>>(ChartSeries.entries.toHashSet())
+        private set
+    var range by mutableStateOf(ChartRange.ALL)
+        private set
+    var customRange by mutableStateOf<Pair<LocalDate, LocalDate>?>(null)
+        private set
+
+    /** The interval: the user's last pick, persisted (default DAY). */
+    var savedFrame by mutableStateOf(initialFrame)
+        private set
+
+    /** The touched bucket (tooltip); null = nothing selected. */
+    var selectedPoint by mutableStateOf<ChartPoint?>(null)
+
+    /** The touched bucket in "All" mode (which series + which bucket). */
+    var overlaySelection by mutableStateOf<Pair<ChartSeries, ChartPoint>?>(null)
+    var sheet by mutableStateOf<ChartSheet?>(null)
+
+    /** 1W / 1M draw intraday by themselves. */
+    val autoFrame: TimeFrame? get() = autoIntradayFrame(savedFrame, range, customRange != null)
+
+    /** What the chart draws. */
+    val timeFrame: TimeFrame get() = autoFrame ?: savedFrame
+
+    /** The visible span: the custom range wins over the preset row (presets are start-only limits). */
+    val rangeStart: LocalDate? get() = customRange?.first ?: range.startDate(today)
+    val rangeEnd: LocalDate? get() = customRange?.second
+
+    fun clearSelection() {
+        selectedPoint = null
+        overlaySelection = null
+    }
+
+    fun toggleAll() {
+        isAll = !isAll
+        allVisible = ChartSeries.entries.toHashSet()
+        clearSelection()
+    }
+
+    fun clickSeries(series: ChartSeries) {
+        // In All mode the last visible series can not be turned off.
+        if (isAll) {
+            if (series in allVisible) {
+                if (allVisible.size > 1) allVisible = allVisible - series
+            } else {
+                allVisible = allVisible + series
+            }
+        } else {
+            selectedSeries = series
+        }
+        clearSelection()
+    }
+
+    fun toggleCumulative() {
+        spentCumulative = !spentCumulative
+        clearSelection()
+    }
+
+    fun pickFrame(frame: TimeFrame) {
+        savedFrame = frame
+        UiPrefs.setChartInterval(frame.name)
+        clearSelection()
+    }
+
+    fun pickPart(chipPart: ChartPart) {
+        part = chipPart
+        UiPrefs.chartPart = chipPart.name
+        clearSelection()
+    }
+
+    fun pickPreset(r: ChartRange) {
+        range = r
+        customRange = null
+        clearSelection()
+    }
+
+    fun applyCustomRange(applied: Pair<LocalDate, LocalDate>?) {
+        customRange = applied
+        selectedPoint = null
+        sheet = null
+    }
+
+    fun open(next: ChartSheet) {
+        sheet = next
+    }
+
+    fun close() {
+        sheet = null
+    }
+}
+
+@Composable
+internal fun rememberChartPanelState(): ChartPanelState = remember {
+    ChartPanelState(
+        initialPart = runCatching { ChartPart.valueOf(UiPrefs.chartPart) }.getOrDefault(ChartPart.ALL),
+        initialFrame = timeFrameFromStored(UiPrefs.chartInterval),
+    )
+}
+
+/** What the panel draws, derived from the inputs and the [ChartPanelState]. */
+internal class ChartModel(
+    val walletData: Map<String, List<WalletDay>>,
+    /** Both crypto and securities held: the part chips are offered. */
+    val partChoice: Boolean,
+    val activePart: ChartPart,
+    /** The wallet scope the data contains (a stale stored scope reads as null). */
+    val activeScope: String?,
+    val firstActivity: LocalDate,
+    val lastTxDate: LocalDate?,
+    val nowTsSec: Long,
+    val window: LongRange?,
+    val frameSeries: Map<ChartSeries, Pair<List<ChartPoint>, Int>>,
+    /** "All" mode: the overlay grid + the visible series on it (null outside All mode). */
+    val overlay: Pair<List<String>, List<AlignedSeries>>?,
+    /** The selected wallet's valued-balance line (null = no scope, or the intraday rows not loaded yet). */
+    val walletLine: Pair<List<ChartPoint>, Int>?,
+    val benchmarkAllowed: Boolean,
+    val benchmarkLine: List<Double?>?,
+    val benchmarkLoading: Boolean,
+) {
+    /** Wallet mode keys off the scope, not the line: a loading wallet line keeps the chip selected. */
+    val inWalletMode: Boolean get() = activeScope != null
+}
+
+/**
+ * The panel's derivations. The price pass changes the inputs every few
+ * hundred ms: everything that walks every wallet day or price point runs
+ * off the main thread ([rememberOffMain] - the first frame in place, then
+ * the previous value stays shown until the next one is ready).
+ */
+@Composable
+internal fun rememberChartModel(
+    state: ChartPanelState,
+    dailySeries: List<String>,
+    walletSeries: List<String>,
+    uncostedSeries: List<String>,
+    history: Map<String, PriceHistoryProvider.DailyPrices>,
+    intraday: Map<String, IntradayHistory.IntradayData>,
+    currentPrices: Map<String, Double>,
+    walletScope: String?,
+    onWalletScopeChanged: (String?) -> Unit,
+    core: CoreSource,
+): ChartModel {
+    val today = state.today
+    val seriesData by rememberOffMain(dailySeries) { parseDailySeries(dailySeries) }
+    val walletData by rememberOffMain(walletSeries) { parseWalletSeries(walletSeries) }
+    // The aggregate (all-wallets) chart keeps the card scope: the cash
+    // wallets (EUR, USD, ...) are first-class per-wallet scope entries (face
+    // value) and show up in the scope row, but they must not leak into the
+    // aggregate value line - that line stays equal to the card / 4-line
+    // total, which excludes every fiat wallet. The explicit filter is the
+    // app-side scope decision (the core emits cash in the per-wallet family).
+    val walletDataCryptoOnly = remember(walletData) { chartAggregateWallets(walletData) }
+    // With only one kind held there is nothing to choose.
+    val partChoice = remember(walletDataCryptoOnly) { hasBothChartParts(walletDataCryptoOnly.keys) }
+    val activePart = if (partChoice) state.part else ChartPart.ALL
+    val aggregateWallets = remember(walletDataCryptoOnly, activePart) {
+        chartPartWallets(walletDataCryptoOnly, activePart)
+    }
+    // A part's own money spent (the core's total covers every wallet), so
+    // its P/L is value minus what went into that part only.
+    // Carries the wallets it was built for: right after a part switch the
+    // previous part's answer is still held, and its spent must not be
+    // drawn against the new part's value (P/L would mix the two).
+    val partSpentDaily by produceState<Pair<Set<String>, List<DailyPoint>>?>(null, activePart, aggregateWallets.keys, dailySeries) {
+        val keys = aggregateWallets.keys
+        value = if (activePart == ChartPart.ALL) null else keys to parsePartSpent(core.spentOf(keys, 0))
+    }
+    val partSpent = partSpentDaily?.takeIf { it.first == aggregateWallets.keys }?.second
+    val spentKnown = activePart == ChartPart.ALL || partSpent != null
+    val aggregateSpent = if (activePart == ChartPart.ALL) seriesData[ChartSeries.SPENT].orEmpty() else partSpent.orEmpty()
+    // A re-parse replaces the ledger: a stored scope the new file does not
+    // contain falls back to the aggregate view (and clears the stored
+    // selection so a later file does not silently re-activate it).
+    val activeScope = walletScope?.takeIf { currency -> walletData[currency] != null }
+    LaunchedEffect(walletData) {
+        if (activeScope == null && walletScope != null) onWalletScopeChanged(null)
+    }
+    val timeFrame = state.timeFrame
+    val rangeStart = state.rangeStart
+    val rangeEnd = state.rangeEnd
+    // The custom range never goes before the first activity day.
+    val firstActivity by rememberOffMain(seriesData, walletData) {
+        (walletData.values.flatten().map { it.date } + seriesData.values.flatten().map { it.date }).minOrNull() ?: today
+    }
+    val priceSeriesMap by rememberOffMain(history) { history.mapValues { PriceSeries(it.value.points) } }
+    // The last ledger transaction date - label-only (the intraday frames
+    // do not anchor to it; see the note's "data until").
+    val lastTxDate by rememberOffMain(walletData) { walletData.values.flatten().maxOfOrNull { it.date } }
+    // Coins moved without a cost count at their day's close, as on the P/L card.
+    val transferFlow by rememberOffMain(uncostedSeries, history, aggregateWallets.keys, currentPrices) {
+        val legs = TransferCost.parse(uncostedSeries).filter { it.currency in aggregateWallets.keys }
+        TransferCost.dailyFlows(legs, history.mapValues { it.value.points }, currentPrices).map { DailyPoint(it.first, it.second) }
+    }
+    val historical by rememberOffMain(aggregateWallets, priceSeriesMap, aggregateSpent, transferFlow, timeFrame, currentPrices) {
+        historicalStockSeries(
+            walletSeries = aggregateWallets,
+            prices = priceSeriesMap,
+            spentPoints = aggregateSpent + transferFlow,
+            frame = timeFrame,
+            today = today,
+            currentPrices = currentPrices,
+        )
+    }
+    // The INTRADAY frames (6 h / 15 m) are a TIME SPAN that ends at NOW
+    // for every export - fresh or stale. An export can be older than the
+    // frame window: the core's opening line for the carried position +
+    // the flat-carry re-pricing cover that gap - the price axis is
+    // independent of ledger activity. A range start narrows this span, or
+    // widens it back to the cached intraday depth ([intradayWindow]).
+    // [nowTsSec] is re-keyed on the data flowing into the chart (a
+    // re-parse, the price pass publishing), not on a clock tick: day
+    // rollover resolves on the next such recomposition (the same day-keyed
+    // semantics as the price pass's cache).
+    val nowTsSec = remember(walletData, history, intraday) {
+        System.currentTimeMillis() / 1000L
+    }
+    val intradayFrame = timeFrame.intradayFrame
+    // An intraday frame shows candles up to now: a pass from hours ago is
+    // re-run (cheap - the daily caches answer, only the candles refetch).
+    LaunchedEffect(intradayFrame) {
+        if (intradayFrame != null) PriceHistoryPass.refreshIntradayIfStale()
+    }
+    // The oldest cached intraday point of the held symbols: how far a
+    // range may widen the window back.
+    val cachedDepthStart = remember(intraday, aggregateWallets) {
+        aggregateWallets.keys
+            .mapNotNull { intraday[it]?.points?.firstOrNull()?.first }
+            .minOrNull()
+    }
+    // The visible intraday window: the frame's default span narrowed by
+    // the active range. Null on the daily frames, OR when the narrowing
+    // leaves no slot - the panel then shows the empty state and no note.
+    val window = remember(nowTsSec, intradayFrame, rangeStart, rangeEnd, cachedDepthStart) {
+        intradayFrame?.let { intradayWindow(nowTsSec, it, rangeStart, rangeEnd, cachedDepthStart) }
+    }
+    val fromEpoch = window?.first
+    // The core sub-daily rows are fetched lazily here - the core replay is
+    // in-memory and fast - keyed on the frame and a re-parse.
+    var subDaily by remember { mutableStateOf<Pair<List<String>, List<String>>?>(null) }
+    LaunchedEffect(intradayFrame, walletSeries, fromEpoch, activePart) {
+        val frame = intradayFrame ?: return@LaunchedEffect
+        val cut = fromEpoch ?: return@LaunchedEffect
+        // The spent flow is fetched for the FULL LEDGER (`fromEpoch = 0` -
+        // the core emits only non-zero-flow slots, so the transfer stays
+        // sparse): the P/L series must be inception-referenced in every
+        // frame (one statistic, any view), and the Σ view carries the
+        // pre-window total into the window's first slot. The visible
+        // SPENT flow line is windowed in Kotlin ([windowedSpentFlow]). The
+        // stock rows stay windowed (the frame window ends at now by
+        // design).
+        val spent = if (activePart == ChartPart.ALL) {
+            core.subDailySpentSeries(frame.windowSeconds, 0L)
+        } else {
+            core.spentOf(aggregateWallets.keys, frame.windowSeconds)
+        }
+        subDaily = spent to core.subDailyWalletSeries(frame.windowSeconds, cut)
+    }
+    val spentCumulative = state.spentCumulative
+    // Every series in the display currency, each bucket at its own day's rate.
+    val display by DisplayCurrency.state.collectAsState()
+    // ALL FOUR series of the current frame (see [aggregateFrameSeries]); the
+    // intraday frames' stock series are computed for all series at once.
+    val frameSeries by rememberOffMain(
+        aggregateSpent, historical, subDaily, transferFlow, timeFrame, window, nowTsSec, rangeStart, rangeEnd,
+        spentCumulative, spentKnown, history, intraday, currentPrices, aggregateWallets, display,
+    ) {
+        val sub = subDaily
+        // The ledger's sub-daily cost plus the uncosted transfer legs, as on the daily frames.
+        val subSpent = sub?.first?.let { withTransferFlow(it, transferFlow) }
+        val frame = timeFrame.intradayFrame
+        val intradayStock = if (frame == null || sub == null || subSpent == null || window == null) {
+            null
+        } else {
+            intradaySeries(
+                subSpentRows = subSpent,
+                // The daily twin's wallets: the chosen part, never the EUR
+                // buffer line.
+                subWalletRows = sub.second.filter { it.substringBefore(';') in aggregateWallets },
+                intraday = intraday.mapValues { it.value.points },
+                daily = history.mapValues { it.value.points },
+                livePrices = currentPrices,
+                nowTsSec = nowTsSec,
+                frame = frame,
+                windowStart = window.first,
+                windowEnd = window.last,
+            )
+        }
+        aggregateFrameSeries(
+            timeFrame = timeFrame,
+            aggregateSpent = aggregateSpent,
+            historical = historical,
+            intradayStock = intradayStock,
+            subSpentRows = subSpent,
+            window = window,
+            nowTsSec = nowTsSec,
+            rangeStart = rangeStart,
+            rangeEnd = rangeEnd,
+            spentCumulative = spentCumulative,
+            spentKnown = spentKnown,
+        ).mapValues { (_, v) -> v.first.inDisplayCurrency() to v.second }
+    }
+    val isAll = state.isAll
+    val allVisible = state.allVisible
+    val overlay by rememberOffMain(frameSeries, allVisible, isAll) {
+        if (!isAll) {
+            null
+        } else {
+            alignOverlay(
+                allVisible.map { s ->
+                    val (pts, est) = frameSeries[s] ?: (emptyList<ChartPoint>() to 0)
+                    OverlaySeries(s, pts, est)
+                },
+            )
+        }
+    }
+    val walletLine by rememberOffMain(
+        walletData, priceSeriesMap, subDaily, history, intraday, currentPrices,
+        nowTsSec, window, timeFrame, rangeStart, rangeEnd, activeScope, display,
+    ) {
+        activeScope?.let { scope ->
+            walletFrameLine(
+                scope = scope,
+                timeFrame = timeFrame,
+                walletData = walletData,
+                prices = priceSeriesMap,
+                subWalletRows = subDaily?.second,
+                intraday = intraday.mapValues { it.value.points },
+                daily = history.mapValues { it.value.points },
+                currentPrices = currentPrices,
+                nowTsSec = nowTsSec,
+                window = window,
+                today = today,
+                rangeStart = rangeStart,
+                rangeEnd = rangeEnd,
+            )?.let { it.first.inDisplayCurrency() to it.second }
+        }
+    }
+    // ---- Benchmark (the VALUE line on the daily frames only) ----
+    val selectedSeries = state.selectedSeries
+    val benchmark = BenchmarkChoice.symbol
+    val benchmarkAllowed = activeScope == null && !isAll && selectedSeries == ChartSeries.VALUE && intradayFrame == null
+    val benchmarkDays = (today.toEpochDay() - firstActivity.toEpochDay() + 1).toInt().coerceAtLeast(1)
+    // Keyed on the benchmark's own series, not the whole map: every pass
+    // publish replaces the map, and a stock ticker (never in the pass)
+    // would be re-resolved on each one.
+    val benchmarkDaily by produceState<List<Pair<Long, Double>>?>(null, benchmark, history[benchmark], benchmarkAllowed) {
+        value = if (benchmark.isEmpty() || !benchmarkAllowed) {
+            null
+        } else {
+            // Each close in that day's display currency, like the portfolio line it is drawn against.
+            benchmarkPrices(benchmark, history, benchmarkDays)?.let { closes ->
+                withContext(Dispatchers.Default) { closes.map { (day, close) -> day to DisplayCurrency.fromEurOn(close, day) } }
+            }
+        }
+    }
+    val valuePoints = frameSeries[ChartSeries.VALUE]?.first.orEmpty()
+    val benchmarkLine: List<Double?>? = remember(valuePoints, benchmarkDaily, timeFrame, benchmarkAllowed) {
+        val daily = benchmarkDaily
+        if (!benchmarkAllowed || daily == null) null else ChartBenchmark.line(valuePoints, daily, timeFrame)
+    }
+    return ChartModel(
+        walletData = walletData,
+        partChoice = partChoice,
+        activePart = activePart,
+        activeScope = activeScope,
+        firstActivity = firstActivity,
+        lastTxDate = lastTxDate,
+        nowTsSec = nowTsSec,
+        window = window,
+        frameSeries = frameSeries,
+        overlay = overlay,
+        walletLine = walletLine,
+        benchmarkAllowed = benchmarkAllowed,
+        benchmarkLine = benchmarkLine,
+        benchmarkLoading = benchmarkDaily == null,
+    )
+}
