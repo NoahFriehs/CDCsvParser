@@ -49,6 +49,18 @@ class NamesakeGuardTest {
     }
 
     @Test
+    fun heldTickersWhoseSearchHitsANamesakeAreCurated() {
+        // The search's first exact hit for each is another coin (XFI: Xfinance
+        // at ~32 EUR); the user's export dates and trade prices name these.
+        mapOf(
+            "XFI" to "crossfi-2", "TREE" to "treehouse", "MPC" to "partisia-blockchain",
+            "BLAZE" to "storyfire", "HAI" to "hackenai", "LL" to "lightlink",
+        ).forEach { (symbol, id) -> assertEquals(symbol, id, CryptoPricesCryptoCompare.curatedId(symbol)) }
+        // AAX's only hit is a tokenized Alcoa share, never a Bitpanda airdrop.
+        assertTrue(CryptoPricesCryptoCompare.noLivePrice("AAX"))
+    }
+
+    @Test
     fun aRejectionExpiresSoTheIdIsJudgedAgain() {
         var t = 1_000_000_000L
         CryptoPricesCryptoCompare.now = { t }

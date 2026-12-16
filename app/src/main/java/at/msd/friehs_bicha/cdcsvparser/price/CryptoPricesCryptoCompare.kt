@@ -528,11 +528,12 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
          * coins — see the 2026-10-08 BOOST incident: 471 M tokens priced at
          * the wrong BOOST, a 764 k€ phantom position; CoinGecko lists no
          * Cronos BOOST). GODL: CoinGecko's only GODL is a Solana namesake
-         * worth ~750x the held token. xVVS is not listed. NFT and CAT left
+         * worth ~750x the held token. xVVS is not listed. AAX: CoinGecko's
+         * only AAX is a tokenized Alcoa share. NFT and CAT left
          * the list for curated ids ([CuratedCoinIds]), XAU for a gram price
          * from PAX Gold (PriceUnits).
          */
-        internal val NO_LIVE_PRICE_SYMBOLS = setOf("XVVS", "BOOST", "GODL")
+        internal val NO_LIVE_PRICE_SYMBOLS = setOf("XVVS", "BOOST", "GODL", "AAX")
 
         /**
          * How far a searched id's price may sit from the static reference

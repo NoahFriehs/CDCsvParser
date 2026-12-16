@@ -35,6 +35,10 @@ internal object CuratedCoinIds {
         "LAI" to "lead-ai", "MRSOON" to "tonstation", "OOB" to "oobit-2",
         "RVV" to "astra-nova", "SDM" to "shieldeum", "SQD" to "subsquid",
         "NFT" to "apenft", "CAT" to "simon-s-cat", "FOMO" to "fomo-3",
+        // Bitpanda airdrops whose search hit is a namesake or none at all
+        // (2026-12-16; airdrop dates + trade prices in the export).
+        "XFI" to "crossfi-2", "TREE" to "treehouse", "MPC" to "partisia-blockchain",
+        "BLAZE" to "storyfire", "HAI" to "hackenai", "LL" to "lightlink",
         // One troy ounce of gold: the quote behind XAU (grams, PriceUnits).
         "PAXG" to "pax-gold",
     )
