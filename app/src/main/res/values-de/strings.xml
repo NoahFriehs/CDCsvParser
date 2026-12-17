@@ -614,6 +614,14 @@
     <string name="tax_estimate" formatted="false">Geschätzte Steuer (27,5 %)</string>
     <string name="tax_free">Steuerfreie Verkäufe (Altvermögen)</string>
     <string name="tax_disposals">Verkäufe</string>
+    <string name="tax_lending_income">Lending-Zinsen (bei Zufluss versteuert)</string>
+    <string name="tax_neu_first">In diesem Jahr Neuvermögen vor Altvermögen verkaufen</string>
+    <string name="tax_neu_first_hint">Wenn Sie Coins von vor und nach dem 1.3.2021 halten, entscheiden Sie, welche verkauft werden. Aus: die ältesten zuerst (Alt, steuerfrei). Ein: Neu zuerst (Gewinne und Verluste zählen, Alt bleibt für später steuerfrei).</string>
+    <string name="tax_combined_title">%1$d: Krypto und Wertpapiere gemeinsam</string>
+    <string name="tax_combined_base" formatted="false">Mit 27,5 % steuerpflichtig nach Verlustausgleich</string>
+    <string name="tax_combined_interest" formatted="false">Bankzinsen (25 %, kein Verlustausgleich)</string>
+    <string name="tax_combined_estimate">Geschätzte Steuer für beide</string>
+    <string name="tax_combined_hint">In der Veranlagung gleichen Krypto-Verluste Wertpapiergewinne und Dividenden aus (und umgekehrt); die Karten oben schätzen jede Seite allein. Bereits einbehaltene KESt wird nur mit der Verlustausgleichsoption angerechnet.</string>
     <string name="tax_rewards">Erhaltene Belohnungen</string>
     <string name="tax_sales">Verkäufe und Ergebnis</string>
     <string name="tax_sale_label">%1$s · %2$s · %3$s</string>
@@ -1118,6 +1126,7 @@
     <string name="e1kv_kz_898" formatted="false">Investmentfonds: Ausschüttungen, ohne KESt-Abzug (27,5 %)</string>
     <string name="e1kv_kz_936" formatted="false">Investmentfonds: ausschüttungsgleiche Erträge, mit KESt-Abzug (27,5 %)</string>
     <string name="e1kv_kz_937" formatted="false">Investmentfonds: ausschüttungsgleiche Erträge, ohne KESt-Abzug (27,5 %)</string>
+    <string name="e1kv_kz_172" formatted="false">Kryptowährungen: laufende Einkünfte, z. B. Lending-Zinsen, ohne KESt-Abzug (27,5 %)</string>
     <string name="e1kv_kz_174" formatted="false">Kryptowährungen: Überschüsse aus realisierten Wertsteigerungen, ohne KESt-Abzug (27,5 %)</string>
     <string name="e1kv_kz_176" formatted="false">Kryptowährungen: Verluste, ohne KESt-Abzug</string>
     <string name="e1kv_kz_860" formatted="false">Zinsen aus Geldeinlagen bei Kreditinstituten, mit KESt-Abzug (25 %)</string>
@@ -1129,7 +1138,7 @@
     <string name="e1kv_note_withheld">Die Beträge \"mit KESt-Abzug\" sind endbesteuert: Nur für einen Verlustausgleich eintragen (dann alle, mit KZ 899).</string>
     <string name="e1kv_note_foreign_wht">Ausländische Dividenden ohne eingetragene Quellensteuer: unten aus dem Jahresauszug des Brokers ergänzen.</string>
     <string name="e1kv_note_wht_capped">Die eingetragenen %1$s € Quellensteuer werden nur bis 15 %% der ausländischen Dividenden angerechnet.</string>
-    <string name="e1kv_note_crypto_income">Krypto-Prämien sind mit Anschaffungskosten 0 gebucht und werden beim Verkauf versteuert; in KZ 172 gehörten nur Lending-Zinsen.</string>
+    <string name="e1kv_note_crypto_income">Staking-, Airdrop-, Bounty- und Cashback-Coins sind mit Anschaffungskosten 0 gebucht und werden beim Verkauf versteuert; Lending-Zinsen stehen in KZ 172.</string>
     <string name="e1kv_note_freigrenze">Die selbst zu erklärenden Einkünfte von %1$s € liegen nicht über 22 €: Es ist nichts zu erklären.</string>
     <string name="e1kv_note_incomplete">Einige Kurse dieses Jahres fehlen: Die Beträge sind unvollständig.</string>
     <string name="e1kv_note_deemed">Für einen zum Jahresende gehaltenen Fonds fehlen die ausschüttungsgleichen Erträge (Reiter Übersicht).</string>

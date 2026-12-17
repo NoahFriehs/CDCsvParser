@@ -30,6 +30,8 @@ internal class TaxData(
     val taxPrices: List<Pair<TaxPriceLine, PriceUse>> = emptyList(),
     /** The tax pass's needs (`PX;<coin>;<day>` / `FX;<cur>;<day>`). */
     val needs: Set<String> = emptySet(),
+    /** The years whose sales take Neu lots before Alt ones (the taxpayer's choice). */
+    val neuFirstYears: Set<Int> = emptySet(),
 )
 
 /** The year's E1kv as printed lines: the Kennzahlen, the notes, the year's sales. */
@@ -114,5 +116,6 @@ internal fun computeOverview(coins: Map<String, List<Pair<Long, Double>>>): TaxD
             }
         },
         needs = needs.toSet(),
+        neuFirstYears = TaxLines.neuFirstYears(CoreService.sheetLines("TO")),
     )
 }

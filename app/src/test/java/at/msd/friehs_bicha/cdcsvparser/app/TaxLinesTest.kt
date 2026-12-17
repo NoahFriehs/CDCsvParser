@@ -173,4 +173,39 @@ class TaxLinesTest {
         assertEquals(mapOf(2022 to 1, 2024 to 3), o.incomplete)
         assertTrue(TaxLines.parse(listOf("TW;NOPRICE;USD;2024-01-01")).incomplete.isEmpty())
     }
+
+    @Test
+    fun parsesTheLendingIncomeOfAYearAndOlderLinesWithoutIt() {
+        val o = TaxLines.parse(
+            listOf(
+                "TY;2023;0;0;0;1000;275;0;1;0;0;1000",
+                "TY;2022;5000;0;0;5000;1375;2;0;0;1500",
+                "TY;2024;1;0;0;1;0.275;1;0;0;0;x",
+            ),
+        )
+        assertEquals(listOf(2023, 2022), o.years.map { it.year })
+        assertEquals(1000.0, o.years.first { it.year == 2023 }.incomeEur, 0.0)
+        assertEquals(0.0, o.years.first { it.year == 2022 }.incomeEur, 0.0)
+    }
+
+    @Test
+    fun parsesTheCombinedEstimatePerYear() {
+        val o = TaxLines.parse(listOf("TC;2024;2500;100;712.5;0", "TC;2023;-7350;0;0;0", "TC;x;1;1;1;1", "TC;2022;1;1"))
+        assertEquals(setOf(2023, 2024), o.combined.keys)
+        val y = o.combined.getValue(2024)
+        assertEquals(2500.0, y.baseEur, 0.0)
+        assertEquals(100.0, y.interestEur, 0.0)
+        assertEquals(712.5, y.estimateEur, 0.0)
+        assertEquals(0.0, y.withheldEur, 0.0)
+    }
+
+    @Test
+    fun theNeuFirstChoiceIsATaxOptionLineOfItsYear() {
+        assertEquals("TO;n2023;2023;NEUFIRST", TaxLines.neuFirstLine(2023))
+        assertEquals("TOn2023", TaxLines.neuFirstKey(2023))
+        assertEquals(
+            setOf(2023),
+            TaxLines.neuFirstYears(listOf("TO;o2022;2022", TaxLines.neuFirstLine(2023), "TO;x;y;NEUFIRST", "TO;n1;2024;OTHER")),
+        )
+    }
 }

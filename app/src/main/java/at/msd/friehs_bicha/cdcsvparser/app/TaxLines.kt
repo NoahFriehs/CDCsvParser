@@ -22,6 +22,8 @@ object TaxLines {
         /** Speculation income (§ 31, E1 KZ 801) of sales before 1.3.2022: progressive rate, not in net. */
         val specGainsEur: Double = 0.0,
         val specLossesEur: Double = 0.0,
+        /** Lending interest taxed on receipt (27.5 %, E1kv KZ 172); in [netEur]. */
+        val incomeEur: Double = 0.0,
     ) {
         val specNetEur: Double get() = specGainsEur - specLossesEur
         val hasSpec: Boolean get() = specGainsEur > 0.0 || specLossesEur > 0.0
@@ -54,6 +56,20 @@ object TaxLines {
         val disposals: Int,
         /** The entered deemed distributions of the funds held at the year's end. */
         val deemedEur: Double = 0.0,
+    )
+
+    /**
+     * The year's crypto and securities figures offset (§ 27 Abs 8 EStG):
+     * [baseEur] at 27.5 % (losses of one side reduce the other's gains),
+     * [interestEur] at 25 % (no loss offset); [estimateEur] = the tax on both,
+     * [withheldEur] = what the broker already withheld.
+     */
+    data class Combined(
+        val year: Int,
+        val baseEur: Double,
+        val interestEur: Double,
+        val estimateEur: Double,
+        val withheldEur: Double,
     )
 
     /**
@@ -117,12 +133,29 @@ object TaxLines {
         val otherIncome: Map<Int, Double> = emptyMap(),
         /** "BTC 2024-03-01": gifts without the donor's cost (counted at 0 €). */
         val giftBasis: List<String> = emptyList(),
+        /** Year -> crypto and securities offset in one estimate. */
+        val combined: Map<Int, Combined> = emptyMap(),
     ) {
         /** Every year with a crypto or a securities figure, newest first. */
         val allYears: List<Int>
             get() = (years.map { it.year } + secYears.map { it.year } + deemedFunds.map { it.year } + otherIncome.keys)
                 .distinct().sortedDescending()
     }
+
+    /** The first year the Neu-first choice can change a sale (the new regime begins 1.3.2022). */
+    const val NEU_FIRST_FROM_YEAR = 2022
+
+    /** The sheet line that makes [year]'s sales take Neu lots before Alt ones (the taxpayer's choice). */
+    fun neuFirstLine(year: Int): String = "TO;n$year;$year;NEUFIRST"
+
+    /** The delete key of [neuFirstLine]. */
+    fun neuFirstKey(year: Int): String = "TOn$year"
+
+    /** The years [neuFirstLine] is set for, from the sheet's `TO` lines. */
+    fun neuFirstYears(sheetLines: List<String>): Set<Int> = sheetLines.mapNotNull { line ->
+        val f = line.split(';')
+        if (f.size == 4 && f[0] == "TO" && f[3] == "NEUFIRST") f[2].toIntOrNull() else null
+    }.toSet()
 
     /** The sheet line of one fund's deemed distribution: one entry per year and fund. */
     fun deemedLine(year: Int, isin: String, eur: Double): String =
@@ -148,6 +181,7 @@ object TaxLines {
         val incomplete = sortedMapOf<Int, Int>()
         val otherIncome = sortedMapOf<Int, Double>()
         val giftBasis = ArrayList<String>()
+        val combined = sortedMapOf<Int, Combined>()
         val secYears = ArrayList<SecYear>()
         val secDisposals = ArrayList<SecDisposal>()
         val deemed = ArrayList<Int>()
@@ -162,15 +196,23 @@ object TaxLines {
             }
             val f = line.split(';')
             when (f.firstOrNull()) {
-                "TY" -> if (f.size == 9 || f.size == 11) {
+                "TY" -> if (f.size == 9 || f.size == 11 || f.size == 12) {
                     val n = f.subList(2, 7).map { it.toDoubleOrNull() }
                     val year = f[1].toIntOrNull()
                     val d = f[7].toIntOrNull()
                     val r = f[8].toIntOrNull()
-                    val spec = if (f.size == 11) listOf(f[9].toDoubleOrNull(), f[10].toDoubleOrNull()) else listOf(0.0, 0.0)
-                    if (year != null && d != null && r != null && n.all { it != null } && spec.all { it != null }) {
-                        years.add(Year(year, n[0]!!, n[1]!!, n[2]!!, n[3]!!, n[4]!!, d, r, spec[0]!!, spec[1]!!))
+                    val spec = if (f.size >= 11) listOf(f[9].toDoubleOrNull(), f[10].toDoubleOrNull()) else listOf(0.0, 0.0)
+                    val income = if (f.size == 12) f[11].toDoubleOrNull() else 0.0
+                    if (year != null && d != null && r != null && n.all { it != null } && spec.all { it != null } &&
+                        income != null
+                    ) {
+                        years.add(Year(year, n[0]!!, n[1]!!, n[2]!!, n[3]!!, n[4]!!, d, r, spec[0]!!, spec[1]!!, income))
                     }
+                }
+                "TC" -> if (f.size == 6) {
+                    val year = f[1].toIntOrNull()
+                    val n = f.subList(2, 6).map { it.toDoubleOrNull() }
+                    if (year != null && n.all { it != null }) combined[year] = Combined(year, n[0]!!, n[1]!!, n[2]!!, n[3]!!)
                 }
                 "TD" -> if (f.size == 8) {
                     val date = runCatching { LocalDate.parse(f[1]) }.getOrNull()
@@ -251,7 +293,7 @@ object TaxLines {
         return Overview(
             years.sortedByDescending { it.year }, disposals, uncovered, missing, skipped,
             secYears.sortedByDescending { it.year }, secDisposals, deemed, deemedFunds, rows, netSales,
-            incomplete, unpairedIn, otherIncome, giftBasis,
+            incomplete, unpairedIn, otherIncome, giftBasis, combined,
         )
     }
 

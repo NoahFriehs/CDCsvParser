@@ -12,11 +12,14 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 
 @Composable
@@ -87,3 +90,21 @@ internal fun eur(v: Double): String = StringHelper.formatAmountToString(v, 2, "E
 
 // A year with missing prices: the estimate is only approximate.
 internal fun estimate(v: Double, missing: Int?): String = if (missing != null) "~" + eur(v) else eur(v)
+
+/** The year's choice to sell Neu lots before Alt ones (default: oldest first). */
+@Composable
+internal fun NeuFirstChoice(on: Boolean, onChange: (Boolean) -> Unit) {
+    Card(shape = CardCorners, modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    stringResource(R.string.tax_neu_first),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                )
+                Switch(checked = on, onCheckedChange = onChange)
+            }
+            TaxNote(stringResource(R.string.tax_neu_first_hint))
+        }
+    }
+}

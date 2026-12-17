@@ -16,7 +16,7 @@ object E1kvLines {
     data class Year(val year: Int, val kz: List<Kz>, val notes: List<Note>)
 
     /** The form order of the Kennzahlen this app fills. */
-    val ORDER = listOf(862, 863, 981, 994, 891, 892, 897, 898, 936, 937, 174, 176, 860, 861, 899, 998, E1_SPECULATION)
+    val ORDER = listOf(862, 863, 981, 994, 891, 892, 897, 898, 936, 937, 172, 174, 176, 860, 861, 899, 998, E1_SPECULATION)
 
     /** The E1's speculation-income Kennzahl (2021 / 2022, point 20.2): its own block, not on the E1kv. */
     const val E1_SPECULATION = 801

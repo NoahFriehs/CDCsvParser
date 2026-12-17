@@ -273,6 +273,16 @@ fun TaxScreen(
                     TaxRow(stringResource(R.string.tax_net), estimate(year.netEur, missingInYear), warn = year.netEur < 0.0)
                     TaxRow(stringResource(R.string.tax_estimate), estimate(year.estimateEur, missingInYear), muted = missingInYear != null)
                     TaxRow(stringResource(R.string.tax_free), eur(year.taxFreeAltEur), onClick = open(sells, salesLabel))
+                    if (year.incomeEur != 0.0) {
+                        TaxRow(
+                            stringResource(R.string.tax_lending_income),
+                            eur(year.incomeEur),
+                            onClick = open(
+                                "INCOME:$shown",
+                                stringResource(R.string.tax_drill_label, shown, stringResource(R.string.tax_lending_income)),
+                            ),
+                        )
+                    }
                     if (year.hasSpec) {
                         TaxRow(stringResource(R.string.tax_spec_row), eur(year.specNetEur), warn = year.specNetEur < 0.0, onClick = open(sells, salesLabel))
                     }
@@ -287,6 +297,23 @@ fun TaxScreen(
                     )
                 }
                 val sales = o.disposals.filter { it.date.year == shown }
+                // Alt and Neu held together: which is sold is the taxpayer's
+                // choice (from 1.3.2022); offered where it can change a sale.
+                val neuFirst = shown in taxData?.neuFirstYears.orEmpty()
+                if (shown >= TaxLines.NEU_FIRST_FROM_YEAR && (neuFirst || sales.any { it.alt })) {
+                    NeuFirstChoice(
+                        on = neuFirst,
+                        onChange = { on ->
+                            scope.launch {
+                                coreOrBusy {
+                                    if (on) CoreService.sheetUpsert(TaxLines.neuFirstLine(shown))
+                                    else CoreService.sheetDeleteEntry(TaxLines.neuFirstKey(shown))
+                                } ?: return@launch
+                                revision++
+                            }
+                        },
+                    )
+                }
                 if (sales.isNotEmpty()) {
                     TaxCard(stringResource(R.string.tax_sales)) {
                         sales.forEach { d ->
@@ -363,6 +390,18 @@ fun TaxScreen(
                             )
                         }
                     }
+                }
+            }
+            // Both sides in one year: losses of one offset the other's gains
+            // in the assessment, the cards above estimate each alone.
+            val combined = o.combined[shown]
+            if (combined != null && o.years.any { it.year == shown } && o.secYears.any { it.year == shown }) {
+                TaxCard(stringResource(R.string.tax_combined_title, shown)) {
+                    TaxRow(stringResource(R.string.tax_combined_base), estimate(combined.baseEur, missingInYear), warn = combined.baseEur < 0.0)
+                    if (combined.interestEur != 0.0) TaxRow(stringResource(R.string.tax_combined_interest), eur(combined.interestEur))
+                    TaxRow(stringResource(R.string.tax_combined_estimate), estimate(combined.estimateEur, missingInYear), muted = missingInYear != null)
+                    TaxRow(stringResource(R.string.tax_withheld), eur(combined.withheldEur))
+                    TaxNote(stringResource(R.string.tax_combined_hint))
                 }
             }
             val funds = o.deemedFunds.filter { it.year == shown }

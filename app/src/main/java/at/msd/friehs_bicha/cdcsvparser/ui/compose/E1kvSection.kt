@@ -164,6 +164,7 @@ fun kzLabel(code: Int): Int = when (code) {
     898 -> R.string.e1kv_kz_898
     936 -> R.string.e1kv_kz_936
     937 -> R.string.e1kv_kz_937
+    172 -> R.string.e1kv_kz_172
     174 -> R.string.e1kv_kz_174
     176 -> R.string.e1kv_kz_176
     860 -> R.string.e1kv_kz_860
