@@ -36,6 +36,7 @@ import java.util.concurrent.TimeUnit
  */
 object PriceApi {
     private const val CC_BASE = "https://min-api.cryptocompare.com/data/"
+    private const val CD_BASE = "https://data-api.coindesk.com/"
     private const val CG_BASE = "https://api.coingecko.com/api/v3/"
     private const val BS_BASE = "https://www.bitstamp.net/"
     private const val KR_BASE = "https://api.kraken.com/"
@@ -72,12 +73,14 @@ object PriceApi {
     /**
      * [request] as it may leave for its host: the CoinGecko key header only
      * to coingecko.com, the CryptoCompare `api_key` query only to
-     * cryptocompare.com (a redirect elsewhere that echoes it loses it).
+     * cryptocompare.com and its successor coindesk.com (a redirect elsewhere
+     * that echoes it loses it).
      */
     internal fun keyedForHost(request: Request, cgKey: String): Request {
         val host = request.url.host
         var out = request
-        if (request.url.queryParameter("api_key") != null && !isHostOf(host, "cryptocompare.com")) {
+        val ccHost = isHostOf(host, "cryptocompare.com") || isHostOf(host, "coindesk.com")
+        if (request.url.queryParameter("api_key") != null && !ccHost) {
             out = out.newBuilder().url(request.url.newBuilder().removeAllQueryParameters("api_key").build()).build()
         }
         if (cgKey.isNotEmpty() && isHostOf(host, "coingecko.com")) {
@@ -101,7 +104,7 @@ object PriceApi {
     val cryptoCompare: CryptoCompareApi = ccRetrofit.create(CryptoCompareApi::class.java)
     val coinGecko: CoinGeckoApi = cgRetrofit.create(CoinGeckoApi::class.java)
     val cryptoCompareDeep: CryptoCompareDeepApi =
-        ccRetrofit.create(CryptoCompareDeepApi::class.java)
+        retrofitOf(CD_BASE).create(CryptoCompareDeepApi::class.java)
     val bitstamp: BitstampApi = retrofitOf(BS_BASE).create(BitstampApi::class.java)
     val kraken: KrakenApi = retrofitOf(KR_BASE).create(KrakenApi::class.java)
     val binance: BinanceApi = retrofitOf(BN_BASE).create(BinanceApi::class.java)
@@ -220,18 +223,20 @@ object PriceApi {
     // ------------------------------------------------------------------
 
     /**
-     * CryptoCompare **deep** daily history, KEYED (the demo key ships with a
-     * 100-calls/month budget): `v2/histoday?fsym=..&tsym=EUR&limit<=2000&toTs=ms`
-     * → `{"Response":"Success","Data":{"Data":[{time(open/close/…), …}]}}`,
-     * ascending from the listing day. 401 without a valid `api_key`.
+     * CryptoCompare **deep** daily history on the CoinDesk Data API, KEYED
+     * (100 calls/month, 1/s): `index/cc/v1/historical/days?market=cadli&
+     * instrument=<SYM>-EUR&limit<=2000&to_ts=<s>` (to_ts inclusive) →
+     * `{"Data":[{"TIMESTAMP":s,"CLOSE":…,"VOLUME":…,…}]}` ascending. Errors
+     * carry `{"Data":[],"Err":{"type":…}}`: type 1 = unknown instrument
+     * (HTTP 404), type 99 = over a rate limit; 401 without a valid `api_key`.
      */
     interface CryptoCompareDeepApi {
-        @GET("v2/histoday")
-        fun histoday(
-            @Query("fsym") fsym: String,
-            @Query("tsym") tsym: String,
+        @GET("index/cc/v1/historical/days")
+        fun historicalDays(
+            @Query("market") market: String,
+            @Query("instrument") instrument: String,
             @Query("limit") limit: Int,
-            @Query("toTs") toTs: Long?,
+            @Query("to_ts") toTs: Long,
             @Query("api_key") apiKey: String,
         ): Call<JsonElement>
     }

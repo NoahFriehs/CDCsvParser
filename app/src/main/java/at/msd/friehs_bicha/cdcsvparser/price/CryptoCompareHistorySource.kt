@@ -3,17 +3,18 @@ package at.msd.friehs_bicha.cdcsvparser.price
 import at.msd.friehs_bicha.cdcsvparser.BuildConfig
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.DAY_SECONDS
-import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * CryptoCompare **deep** history — the budgeted last fallback: the demo key
- * ships **100 calls per MONTH** (user decision 2026-10-08), so this source
- * is deliberately scarcest:
+ * CryptoCompare **deep** history — the budgeted last fallback: the key
+ * ships **100 calls per MONTH** (and 1 per second, 10 per minute), so this
+ * source is deliberately scarcest:
  *
  * - DEEP-ONLY: it declines any window inside the last [DEEP_HORIZON_DAYS]
  *   days — recent tails are one cheap call on every free source (Bitstamp,
@@ -21,14 +22,12 @@ import kotlinx.serialization.json.jsonPrimitive
  *   forever, so a symbol only ever spends CC budget ONCE (for its deep
  *   backfill), not per refresh.
  * - Budgets: [MAX_CALLS_PER_PASS] per pass, [MAX_CALLS_PER_PROCESS] per app
- *   process, plus per-page accounting below; hitting any of them exhausts
- *   the source for the pass (the rest of the day/next visit continues on
- *   the free sources).
+ *   process, plus per-page accounting below; hitting any of them, or a
+ *   rate-limit reply from the API, exhausts the source for the pass (the
+ *   rest of the day/next visit continues on the free sources).
  *
- * Endpoint (keyed, verified 2026-10-08): `v2/histoday?fsym=..&tsym=EUR&limit<=2000&toTs=<ms>`
- * → `{"Response":"Success","Data":{"Data":[{"time":<s>,…,"close":…},…]}}`
- * ascending from the pair's listing day. Pagination walks BACKWARDS via
- * `toTs`. 401 without a valid key, 429 at the rate limit.
+ * Endpoint: the CoinDesk Data API's CADLI index, which quotes EUR directly
+ * ([PriceApi.CryptoCompareDeepApi]). Pagination walks BACKWARDS via `to_ts`.
  *
  * Without a key in the build the source is inert (zero requests — a 401
  * would needlessly burn the shared endpoint's error paths).
@@ -61,21 +60,22 @@ class CryptoCompareHistorySource(
             FileLog.w(TAG, "CC budget exhausted (${callsThisPass} this pass / ${callsThisProcess} this process); skipping CC for this pass.")
             return null
         }
-        val byDay = HashMap<Long, Double>()
-        var toTs = (toDay + 1) * DAY_SECONDS * 1000L
+        val candles = ArrayList<Candle>()
+        var toTs = toDay * DAY_SECONDS
         var pages = 0
         while (pages < MAX_PAGES) {
             pages++
-            callBudget() ?: return null    // 401/429/budget → exhausted or decline
+            callBudget() ?: break    // budget gone → keep what the earlier pages brought
             spacer.space()
-            val page = fetchPage(symbol, toTs) ?: return null
-            if (page.isEmpty()) return null
-            for ((day, close) in page) byDay[day] = close
-            val oldestMs = page.minOf { it.first } * DAY_SECONDS * 1000L
-            if (oldestMs / 1000L / DAY_SECONDS <= fromDay) break
+            val page = fetchPage(symbol, toTs) ?: break
+            if (page.isEmpty()) break
+            candles.addAll(page)
+            val oldestDay = page.minOf { it.day }
+            if (oldestDay <= fromDay) break
             if (page.size < PAGE_SIZE) break   // reached the listing day
-            toTs = (oldestMs - 1)
+            toTs = (oldestDay - 1) * DAY_SECONDS
         }
+        val byDay = candles.prices()?.toMap().orEmpty()
         val out = trimWindow(fromDay, toDay, byDay)
         if (out == null) {
             FileLog.d(TAG, "CC $symbol: pages came back without data for the window.")
@@ -97,40 +97,37 @@ class CryptoCompareHistorySource(
         return true
     }
 
-    private fun fetchPage(fsym: String, toTs: Long): List<Pair<Long, Double>>? {
+    /** One page's candles; null for a miss or a failure (a quota or key reply also exhausts the pass). */
+    private fun fetchPage(symbol: String, toTs: Long): List<Candle>? {
         return try {
-            val response = api.histoday(
-                fsym = fsym, tsym = "EUR", limit = PAGE_SIZE, toTs = toTs, apiKey = apiKey,
+            val response = api.historicalDays(
+                market = MARKET, instrument = "$symbol-EUR", limit = PAGE_SIZE, toTs = toTs, apiKey = apiKey,
             ).execute()
-            try {
-                when (response.code()) {
-                    200 -> response.body()?.let {
-                        if (it.jsonObject["Response"]?.jsonPrimitive?.content != "Success") {
-                            FileLog.d(TAG, "CC $fsym: non-success reply (${it.jsonObject["Response"]?.jsonPrimitive?.content}).")
-                            return null
-                        }
-                        parsePage(it)
-                    }
-
-                    401, 403 -> {
-                        passExhausted = true
-                        FileLog.w(TAG, "CC key rejected (HTTP ${response.code()}); skipping CC for this pass.")
-                        null
-                    }
-
-                    429 -> {
-                        passExhausted = true
-                        FileLog.w(TAG, "CC rate limited (429); skipping CC for this pass.")
-                        null
-                    }
-
-                    else -> null
+            val reply = response.body()
+                ?: response.errorBody()?.use { body -> runCatching { lenient.parseToJsonElement(body.string()) }.getOrNull() }
+            val code = response.code()
+            when {
+                code == 429 || reply?.let(::errorType) == RATE_LIMITED -> {
+                    passExhausted = true
+                    FileLog.w(TAG, "CC rate limited (HTTP $code); skipping CC for this pass.")
+                    null
                 }
-            } finally {
-                response.errorBody()?.close()
+
+                code == 401 || code == 403 -> {
+                    passExhausted = true
+                    FileLog.w(TAG, "CC key rejected (HTTP $code); skipping CC for this pass.")
+                    null
+                }
+
+                code != 200 || reply == null -> {
+                    FileLog.d(TAG, "CC $symbol: no history (HTTP $code, error type ${reply?.let(::errorType)}).")
+                    null
+                }
+
+                else -> parseCandles(reply)
             }
         } catch (e: Exception) {
-            FileLog.d(TAG, "CC histoday failed for $fsym: $e")
+            FileLog.d(TAG, "CC history failed for $symbol: $e")
             null
         }
     }
@@ -138,7 +135,9 @@ class CryptoCompareHistorySource(
     companion object {
         private const val TAG = "DeepCC"
 
-        /** CC caps `limit` at 2000 points per call. */
+        private const val MARKET = "cadli"
+
+        /** The API caps `limit` at 2000 points per call. */
         private const val PAGE_SIZE = 2000
 
         /** 2000 d/page * 2 pages ≈ 11 years; a 3rd only for 10-year exports. */
@@ -151,28 +150,43 @@ class CryptoCompareHistorySource(
          */
         private const val DEEP_HORIZON_DAYS = 400L
 
-        /** Hard caps — the monthly 100-call budget is the real constraint. */
-        private const val MAX_CALLS_PER_PASS = 20
+        /**
+         * Hard caps — the monthly 100-call budget is the real constraint; a
+         * pass stays inside the API's 10-per-minute window.
+         */
+        private const val MAX_CALLS_PER_PASS = 10
         private const val MAX_CALLS_PER_PROCESS = 60
 
-        private const val SPACING_MS = 1000L
+        /** The API allows one call per second; the margin absorbs clock skew. */
+        private const val SPACING_MS = 1100L
+
+        /** `Err.type` of a reply over any of the key's rate limits. */
+        private const val RATE_LIMITED = 99
+
+        private val lenient = Json { ignoreUnknownKeys = true }
+
+        /** The reply's `Err.type`; null without an error. */
+        internal fun errorType(json: JsonElement): Int? = runCatching {
+            json.jsonObject["Err"]?.jsonObject?.get("type")?.jsonPrimitive?.intOrNull
+        }.getOrNull()
+
+        internal fun parsePage(json: JsonElement): List<Pair<Long, Double>>? = parseCandles(json)?.prices()
 
         /**
-         * Parses one `histoday` reply → (UTC day, close) ascending.
-         * `{"Data":{"Data":[{"time":1609…, "close":76000.1, …},…]}}`.
+         * One reply → its candles ascending (days without volume flagged);
+         * null for an error reply or another shape.
+         * `{"Data":[{"TIMESTAMP":1609459200,"CLOSE":76000.1,"VOLUME":12.3,…},…]}`.
          */
-        internal fun parsePage(json: JsonElement): List<Pair<Long, Double>>? {
-            val data: JsonArray = json.jsonObject["Data"]?.jsonObject?.get("Data")?.jsonArray
-                ?: return null
-            val out = ArrayList<Pair<Long, Double>>(data.size)
-            for (candle in data) {
-                val o = runCatching { candle.jsonObject }.getOrNull() ?: continue
-                val timeSec = o["time"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: continue
-                val close = o["close"]?.jsonPrimitive?.contentOrNull?.toDoubleOrNull() ?: continue
-                if (!close.isFinite() || close <= 0.0) continue
-                out.add((timeSec / DAY_SECONDS) to close)
-            }
-            return out
+        internal fun parseCandles(json: JsonElement): List<Candle>? {
+            if (errorType(json) != null) return null
+            val data = runCatching { json.jsonObject["Data"]!!.jsonArray }.getOrNull() ?: return null
+            return data.mapNotNull { candle ->
+                val o = runCatching { candle.jsonObject }.getOrNull() ?: return@mapNotNull null
+                val timeSec = o["TIMESTAMP"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: return@mapNotNull null
+                val close = o["CLOSE"]?.jsonPrimitive?.contentOrNull?.toDoubleOrNull() ?: return@mapNotNull null
+                val traded = tradedVolume(o["VOLUME"]?.jsonPrimitive?.contentOrNull)
+                if (!close.isFinite() || close <= 0.0) null else Candle(timeSec / DAY_SECONDS, close, traded)
+            }.sortedBy { it.day }
         }
     }
 }

@@ -102,14 +102,14 @@ class DeepHistoryTest {
     fun `cc page parses close and day from the Data array`() {
         val page = CryptoCompareHistorySource.parsePage(
             el(
-                "{\"Response\":\"Success\",\"Data\":{\"Data\":[" +
-                    "{\"time\":1609459200,\"high\":11400,\"low\":10900,\"open\":11000," +
-                    "\"close\":11234.56,\"volumefrom\":1.2,\"volumeto\":13000," +
-                    "\"conversionType\":\"direct\"}," +
-                    "{\"time\":1609545600,\"high\":12000,\"low\":11100,\"open\":11234.56," +
-                    "\"close\":11987.01,\"volumefrom\":2.2,\"volumeto\":24000," +
-                    "\"conversionType\":\"direct\"}" +
-                    "]}}"
+                "{\"Data\":[" +
+                    "{\"UNIT\":\"DAY\",\"TIMESTAMP\":1609459200,\"TYPE\":\"986\",\"MARKET\":\"cadli\"," +
+                    "\"INSTRUMENT\":\"BTC-EUR\",\"OPEN\":11000,\"HIGH\":11400,\"LOW\":10900," +
+                    "\"CLOSE\":11234.56,\"VOLUME\":1.2,\"QUOTE_VOLUME\":13000}," +
+                    "{\"UNIT\":\"DAY\",\"TIMESTAMP\":1609545600,\"TYPE\":\"986\",\"MARKET\":\"cadli\"," +
+                    "\"INSTRUMENT\":\"BTC-EUR\",\"OPEN\":11234.56,\"HIGH\":12000,\"LOW\":11100," +
+                    "\"CLOSE\":11987.01,\"VOLUME\":2.2,\"QUOTE_VOLUME\":24000}" +
+                    "]}"
             )
         )
         assertEquals(
@@ -119,20 +119,22 @@ class DeepHistoryTest {
     }
 
     @Test
-    fun `cc page drops zero closes instead of valuing the day at 0`() {
+    fun `cc page drops zero closes and days without volume`() {
         val page = CryptoCompareHistorySource.parsePage(
             el(
-                "{\"Response\":\"Success\",\"Data\":{\"Data\":[" +
-                    "{\"time\":1609459200,\"close\":0}," +
-                    "{\"time\":1609545600,\"close\":11987.01}" +
-                    "]}}"
+                "{\"Data\":[" +
+                    "{\"TIMESTAMP\":1609372800,\"CLOSE\":11000.5,\"VOLUME\":0}," +
+                    "{\"TIMESTAMP\":1609459200,\"CLOSE\":0,\"VOLUME\":3.1}," +
+                    "{\"TIMESTAMP\":1609545600,\"CLOSE\":11987.01,\"VOLUME\":2.2}" +
+                    "]}"
             )
         )
         assertEquals(listOf((1609545600L / 86_400L) to 11987.01), page)
     }
 
     @Test
-    fun `cc page rejects missing Data`() {
+    fun `cc page rejects error replies`() {
+        assertNull(CryptoCompareHistorySource.parsePage(el("{\"Data\":[],\"Err\":{\"type\":99,\"message\":\"x\"}}")))
         assertNull(CryptoCompareHistorySource.parsePage(el("{\"Response\":\"Error\"}")))
     }
 

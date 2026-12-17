@@ -15,7 +15,8 @@ import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
  *
  * Blank/whitespace runtime values count as unset. Keys are only ever sent
  * to `*.coingecko.com` (header `x-cg-demo-api-key`) and
- * `min-api.cryptocompare.com` (query `api_key`) - never to any other host
+ * CryptoCompare / CoinDesk (`*.cryptocompare.com`, `*.coindesk.com`, query
+ * `api_key`) - never to any other host
  * and never to any log.
  */
 object PriceApiKey {
