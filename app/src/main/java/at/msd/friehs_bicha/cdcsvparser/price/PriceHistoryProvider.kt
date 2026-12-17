@@ -16,9 +16,9 @@ import java.io.File
  * re-values the buckets without any network.
  *
  * **Fetch chain (deep history):** when a window is wanted, the
- * [deepChain] (Bitstamp → Kraken; then the keyless CoinGecko 365-window as
- * the catch-all; and the budget-limited keyed CryptoCompare as the LAST
- * deep source) is asked for the missing days. Free keyless sources serve
+ * [deepChain] (Bitstamp → Kraken → Binance → Crypto.com; the budget-limited
+ * keyed CryptoCompare as the LAST deep source; then the keyless CoinGecko
+ * 365-window as the catch-all) is asked for the missing days. Free keyless sources serve
  * the recent tail in one call each, so only first-time symbols beyond the
  * 365-day window spend the CC monthly budget — once, ever, because the
  * result is cached forever.
@@ -36,18 +36,7 @@ import java.io.File
  */
 class PriceHistoryProvider(
     private val prices: CryptoPricesCryptoCompare,
-    private val deepChain: DeepHistoryChain = DeepHistoryChain(
-        listOf(
-            BitstampHistorySource(),
-            KrakenHistorySource(),
-            // Runtime user key (Settings) > build-time key >
-            // keyless. The provider is re-created on every screen visit,
-            // so a changed key takes effect on the next one.
-            CryptoCompareHistorySource(
-                apiKey = PriceApiKey.cryptoCompareKey(App.instance),
-            ),
-        ),
-    ),
+    private val deepChain: DeepHistoryChain = defaultDeepChain(),
     /** Where `history_prices.json` lives (the app's files dir). */
     private val cacheDir: () -> File = { App.instance.filesDir },
     /** The phase-1b / phase-3 intraday refinement. */
@@ -344,7 +333,7 @@ class PriceHistoryProvider(
 
     /**
      * Fetches [fromDay]..[today] for [symbol] through the deep chain
-     * (Bitstamp → Kraken → keyed CC, deep-only) with the keyless CoinGecko
+     * (Bitstamp → Kraken → Binance → Crypto.com → keyed CC) with the keyless CoinGecko
      * 365-window as the catch-all below, and merges the result over
      * [entry]'s cached past.
      *
@@ -368,30 +357,56 @@ class PriceHistoryProvider(
                     .also {
                         // One line per fetched symbol (deep or tail): the
                         // history-pass test counts these to prove no
-                        // symbol is fetched twice for one request.
-                        FileLog.i(TAG, "History for $symbol: ${it.points.size} days (via $sourceName).")
+                        // symbol is fetched twice for one request. A past
+                        // that ends before today is logged with its tail.
+                        if (it.points.last().first >= today - 1) {
+                            FileLog.i(TAG, "History for $symbol: ${it.points.size} days (via $sourceName).")
+                        } else {
+                            FileLog.d(TAG, "Deep past for $symbol from $sourceName ends ${it.points.last().first}; adding the tail.")
+                        }
                     }
             }
         }
         if (merged != null) {
             memo[symbol] = merged
             saveCacheSoon()
-            return merged
+            // A delisted coin's deep past ends before today: the tail below
+            // still adds its present.
+            if (merged.points.last().first >= today - 1) return merged
         }
+        val base = merged ?: entry
         // Catch-all: the keyless CoinGecko window (365 days) covers the TAIL
         // even when a deep source has no pair for the symbol.
-        if (prices.isCoinGeckoInCooldown()) return null
+        if (prices.isCoinGeckoInCooldown()) return merged
         val cgDays = (today - fromDay + 1).toInt().coerceIn(1, MAX_PUBLIC_HISTORY_DAYS)
         val cgFrom = today - cgDays + 1L
         val tail = prices.getHistory(symbol, cgDays)
         if (tail == null || tail.isEmpty()) {
-            FileLog.d(TAG, "Tail fetch failed for $symbol (fromDay=$fromDay); keeping the ${if (entry == null) "" else "${today - entry.fetchedDay}-day-old "}cache.")
-            return null
+            FileLog.d(TAG, "Tail fetch failed for $symbol (fromDay=$fromDay); keeping the ${if (base == null) "" else "${today - base.fetchedDay}-day-old "}cache.")
+            return merged
         }
-        val result = DailyPrices(today, merge(entry?.points ?: emptyList(), tail, maxOf(cgFrom, fromDay)))
+        val result = DailyPrices(today, merge(base?.points ?: emptyList(), tail, maxOf(cgFrom, fromDay)))
         memo[symbol] = result
         saveCacheSoon()
         FileLog.i(TAG, "History for $symbol: ${result.points.size} days (via CoinGecko tail).")
         return result
     }
+}
+
+/**
+ * Free keyless sources first; the budget-limited keyed CryptoCompare last.
+ * Runtime user key (Settings) > build-time key > keyless: the provider is
+ * re-created on every screen visit, so a changed key applies on the next.
+ */
+private fun defaultDeepChain(): DeepHistoryChain {
+    val binance = BinanceHistorySource()
+    return DeepHistoryChain(
+        listOf(
+            BitstampHistorySource(),
+            KrakenHistorySource(),
+            binance,
+            CryptoComHistorySource(eurPerUsd = binance::eurPerUsd),
+            CryptoCompareHistorySource(apiKey = PriceApiKey.cryptoCompareKey(App.instance)),
+        ),
+    )
 }

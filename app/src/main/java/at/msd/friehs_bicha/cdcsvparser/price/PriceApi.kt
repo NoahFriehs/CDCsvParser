@@ -39,6 +39,8 @@ object PriceApi {
     private const val CG_BASE = "https://api.coingecko.com/api/v3/"
     private const val BS_BASE = "https://www.bitstamp.net/"
     private const val KR_BASE = "https://api.kraken.com/"
+    private const val BN_BASE = "https://data-api.binance.vision/"
+    private const val CDC_BASE = "https://api.crypto.com/"
     private const val YH_BASE = "https://query1.finance.yahoo.com/"
     private const val OV_BASE = "https://api.onvista.de/"
 
@@ -102,6 +104,8 @@ object PriceApi {
         ccRetrofit.create(CryptoCompareDeepApi::class.java)
     val bitstamp: BitstampApi = retrofitOf(BS_BASE).create(BitstampApi::class.java)
     val kraken: KrakenApi = retrofitOf(KR_BASE).create(KrakenApi::class.java)
+    val binance: BinanceApi = retrofitOf(BN_BASE).create(BinanceApi::class.java)
+    val cryptoCom: CryptoComApi = retrofitOf(CDC_BASE).create(CryptoComApi::class.java)
     val yahoo: YahooApi = retrofitOf(YH_BASE).create(YahooApi::class.java)
     val onvista: OnvistaApi = retrofitOf(OV_BASE).create(OnvistaApi::class.java)
 
@@ -317,12 +321,49 @@ object PriceApi {
             @Query("since") since: Long?,
         ): Call<JsonElement>
     }
+
+    /**
+     * Binance public market data, keyless: `api/v3/klines?symbol=BNBEUR
+     * &interval=1d&startTime&endTime&limit` (ms, limit max 1000, ascending
+     * from `startTime`) → `[[openTimeMs, "open", "high", "low", "close", …], …]`.
+     * Unknown symbol: HTTP 400 `{"code":-1121}`; rate wall 418 / 429.
+     */
+    interface BinanceApi {
+        @GET("api/v3/klines")
+        fun klines(
+            @Query("symbol") symbol: String,
+            @Query("interval") interval: String,
+            @Query("startTime") startMs: Long,
+            @Query("endTime") endMs: Long,
+            @Query("limit") limit: Int,
+        ): Call<JsonElement>
+    }
+
+    /**
+     * Crypto.com Exchange, keyless: `exchange/v1/public/get-candlestick
+     * ?instrument_name=CRO_USD&timeframe=1D&count&start_ts&end_ts` (ms;
+     * count max 300, the NEWEST candles of the range) →
+     * `{"code":0,"result":{"data":[{"t":ms,"c":"0.0778",…}]}}` ascending; an
+     * unknown instrument answers an empty `data`.
+     */
+    interface CryptoComApi {
+        @GET("exchange/v1/public/get-candlestick")
+        fun candles(
+            @Query("instrument_name") instrument: String,
+            @Query("timeframe") timeframe: String,
+            @Query("count") count: Int,
+            @Query("start_ts") startMs: Long,
+            @Query("end_ts") endMs: Long,
+        ): Call<JsonElement>
+    }
 }
 
 /** Convenience re-exports so call sites read `PriceApi.coinGecko.simplePrice(...)`. */
 typealias BitstampApi = PriceApi.BitstampApi
 typealias CryptoCompareDeepApi = PriceApi.CryptoCompareDeepApi
 typealias KrakenApi = PriceApi.KrakenApi
+typealias BinanceApi = PriceApi.BinanceApi
+typealias CryptoComApi = PriceApi.CryptoComApi
 typealias CcPriceResponse = PriceApi.CcPriceResponse
 typealias CoinGeckoSearchCoin = PriceApi.CoinGeckoSearchCoin
 typealias CoinGeckoSearchResponse = PriceApi.CoinGeckoSearchResponse

@@ -49,6 +49,19 @@ class DeepHistoryTest {
         )
     }
 
+    @Test
+    fun `bitstamp drops candles without volume`() {
+        val page = BitstampHistorySource.parsePage(
+            el(
+                "{\"data\":{\"ohlc\":[" +
+                    "{\"timestamp\":\"1609459200\",\"close\":\"11234.56\",\"volume\":\"1.2\"}," +
+                    "{\"timestamp\":\"1609545600\",\"close\":\"11234.56\",\"volume\":\"0.00000000\"}" +
+                    "]}}"
+            )
+        )
+        assertEquals(listOf((1609459200L / 86_400L) to 11234.56), page)
+    }
+
     // ------------------------------------------------ Kraken
 
     @Test
@@ -173,6 +186,69 @@ class DeepHistoryTest {
     }
 
     @Test
+    fun `a late-listed winner gets its older days from a later source that agrees`() {
+        fun byDay(from: Long, to: Long) = (from..to).map { it to 100.0 + it * 0.01 }
+        val bitstamp = FakeSource("Bitstamp") { _, _, toDay -> byDay(toDay - 366, toDay) }
+        val binance = FakeSource("Binance") { _, fromDay, toDay -> byDay(fromDay, toDay).map { (d, p) -> d to p * 1.01 } }
+        val (series, name) = DeepHistoryChain(listOf(bitstamp, binance)).fetch("BNB", 1000, 3390)!!
+        assertEquals("Bitstamp+Binance", name)
+        assertEquals(1000L, series.first().first)
+        assertEquals(2391, series.size)
+        assertEquals(100.0 + (3390 - 366) * 0.01, series.first { it.first == 3390L - 366 }.second, 1e-9)   // the winner's own days stay
+    }
+
+    @Test
+    fun `an older part that disagrees with the winner is not stitched`() {
+        val bitstamp = FakeSource("Bitstamp") { _, _, toDay -> seriesTo(toDay, 367) }
+        val namesake = FakeSource("Binance") { _, fromDay, toDay ->
+            seriesTo(toDay, (toDay - fromDay + 1).toInt()).map { (d, p) -> d to p * 3 }
+        }
+        val (series, name) = DeepHistoryChain(listOf(bitstamp, namesake)).fetch("BNB", 1000, 3390)!!
+        assertEquals("Bitstamp", name)
+        assertEquals(367, series.size)
+    }
+
+    @Test
+    fun `older part without shared days must meet the winner closely`() {
+        val winner = (100L..200L).map { it to 10.0 }
+        assertEquals(10, olderPart(winner, (90L..99L).map { it to 9.0 })?.size)
+        assertNull(olderPart(winner, (50L..60L).map { it to 10.0 }))        // a gap of 39 days
+        assertNull(olderPart(winner, (90L..99L).map { it to 2.0 }))         // another price level
+        assertNull(olderPart(winner, (150L..200L).map { it to 10.0 }))      // nothing older
+    }
+
+    @Test
+    fun `a reused ticker keeps only the coin after the level shift`() {
+        // Binance LUNAUSDT: Terra Classic at ~0.0001, then Terra 2.0 at ~5.
+        val classic = (0L..29L).map { it to 0.0001 * (1 + it % 3) }
+        val terra2 = (30L..59L).map { it to 5.0 + (it % 4) * 0.1 }
+        assertEquals(terra2, sinceLastLevelShift(classic + terra2))
+    }
+
+    @Test
+    fun `a crash, a halt and a relisting keep only the relisted coin`() {
+        // Binance LUNAUSDT 2022: 80 -> 0.0001 within a week, no candles for
+        // two weeks, then Terra 2.0 at ~6.
+        val calm = (0L..19L).map { it to 80.0 }
+        val crash = listOf(20L to 60.0, 21L to 30.0, 22L to 1.0, 23L to 0.1, 24L to 0.001, 25L to 0.0001)
+        val relisted = (40L..59L).map { it to 6.0 }
+        assertEquals(relisted, sinceLastLevelShift(calm + crash + relisted))
+        // A halt that resumes at the old level is the same coin.
+        val resumed = (40L..59L).map { it to 80.0 }
+        assertEquals(calm + resumed, sinceLastLevelShift(calm + resumed))
+    }
+
+    @Test
+    fun `a single wild tick or a steady crash is no level shift`() {
+        val flat = (0L..59L).map { it to 10.0 }
+        val tick = flat.map { (d, p) -> d to if (d == 30L) p * 50 else p }
+        assertEquals(tick, sinceLastLevelShift(tick))
+        val crash = (0L..59L).map { it to 100.0 * Math.pow(0.8, it.toDouble()) }   // -20 % a day
+        assertEquals(crash, sinceLastLevelShift(crash))
+        assertEquals(flat.take(5), sinceLastLevelShift(flat.take(5)))
+    }
+
+    @Test
     fun `exhausted source is skipped for the rest of the pass`() {
         val a = FakeSource("A", exhaustOnCall = true) { _, fromDay, toDay -> null }
         val b = FakeSource("B") { _, fromDay, toDay -> seriesTo(toDay, (toDay - fromDay + 1).toInt()) }
@@ -185,11 +261,21 @@ class DeepHistoryTest {
     }
 
     @Test
-    fun `no usable series gives null`() {
+    fun `no series at all gives null`() {
         val a = FakeSource("A") { _, _, _ -> null }
-        val b = FakeSource("B") { _, _, _ -> seriesTo(5, 3) }   // ends at day 5, today is 1000
-        val chain = DeepHistoryChain(listOf(a, b))
-        assertNull(chain.fetch("X", 0, 1000))
+        val b = FakeSource("B") { _, _, _ -> emptyList() }
+        assertNull(DeepHistoryChain(listOf(a, b)).fetch("X", 0, 1000))
+    }
+
+    @Test
+    fun `a delisted coin's past is the fallback, never the winner`() {
+        val pastA = FakeSource("A") { _, _, _ -> seriesTo(5, 3) }     // ends at day 5, today is 1000
+        val pastB = FakeSource("B") { _, _, _ -> seriesTo(600, 500) } // longer, still ends in the past
+        val (series, name) = DeepHistoryChain(listOf(pastA, pastB)).fetch("X", 0, 1000)!!
+        assertEquals("B", name)
+        assertEquals(600L, series.last().first)
+        val live = FakeSource("C") { _, fromDay, toDay -> seriesTo(toDay, (toDay - fromDay + 1).toInt()) }
+        assertEquals("C", DeepHistoryChain(listOf(pastB, live)).fetch("X", 0, 1000)?.second)
     }
 
     @Test
