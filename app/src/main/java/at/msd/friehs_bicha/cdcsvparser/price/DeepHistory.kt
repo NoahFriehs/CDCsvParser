@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -43,8 +44,13 @@ interface DeepHistorySource {
  * (Bitstamp, Kraken, Binance, Crypto.com), the keyless 365-day CoinGecko live path is tried by
  * the caller when the chain comes up empty, and the budget-limited keyed
  * source (CryptoCompare, 100 calls/month) is the LAST deep source.
+ *
+ * A coin in [renames] gets its days before the rename from its old ticker.
  */
-class DeepHistoryChain(private val sources: List<DeepHistorySource>) {
+class DeepHistoryChain(
+    private val sources: List<DeepHistorySource>,
+    private val renames: Map<String, TickerRename> = TICKER_RENAMES,
+) {
 
     private companion object {
         private const val TAG = "DeepChain"
@@ -63,6 +69,35 @@ class DeepHistoryChain(private val sources: List<DeepHistorySource>) {
             FileLog.d(TAG, "Deep history skipped for $symbol (ambiguous ticker, see NO_LIVE_PRICE_SYMBOLS).")
             return null
         }
+        val current = fetchTicker(symbol, fromDay, toDay)
+        val rename = renames[symbol.uppercase()] ?: return current
+        // The old ticker fills only the days before both the rename and the
+        // current ticker's first day.
+        val currentStart = current?.first?.firstOrNull()?.first ?: (toDay + 1)
+        val oldTo = minOf(rename.sinceDay - 1, currentStart - 1, toDay)
+        if (oldTo < fromDay) return current
+        val (old, oldName) = fetchOldTicker(rename.oldTicker, fromDay, oldTo) ?: return current
+        FileLog.d(TAG, "Deep history for $symbol: ${old.size} days before the rename as ${rename.oldTicker} from $oldName.")
+        val name = "$oldName(${rename.oldTicker})"
+        return if (current == null) old to name else (old + current.first) to "${current.second}+$name"
+    }
+
+    /**
+     * The first source's days of [oldTicker] in [fromDay]..[toDay]. Not cut
+     * at level shifts: the window ends before the ticker was reused, and a
+     * collapse inside it (Terra's in May 2022) is real.
+     */
+    private fun fetchOldTicker(oldTicker: String, fromDay: Long, toDay: Long): Pair<List<Pair<Long, Double>>, String>? {
+        for (source in sources) {
+            if (source.passExhausted) continue
+            val series = source.dailyEur(oldTicker, fromDay, toDay)?.filter { it.first in fromDay..toDay }
+            if (!series.isNullOrEmpty()) return series to source.name
+        }
+        return null
+    }
+
+    /** The first usable series of [symbol] (see the class doc). */
+    private fun fetchTicker(symbol: String, fromDay: Long, toDay: Long): Pair<List<Pair<Long, Double>>, String>? {
         // A symbol held in another unit (gold in grams) is fetched as its quote.
         val quoted = PriceUnits.quotedAs(symbol) ?: symbol
         var past: Pair<List<Pair<Long, Double>>, String>? = null
@@ -107,6 +142,17 @@ class DeepHistoryChain(private val sources: List<DeepHistorySource>) {
         return winner to winnerName
     }
 }
+
+/** A coin that traded as [oldTicker] before [sinceDay] (UTC epoch day of the rename). */
+data class TickerRename(val oldTicker: String, val sinceDay: Long)
+
+/**
+ * Renamed coins whose sources answer the new ticker only from its relisting.
+ * Terra Classic traded as LUNA until 2022-05-28; LUNA is Terra 2.0 after it.
+ */
+internal val TICKER_RENAMES: Map<String, TickerRename> = mapOf(
+    "LUNC" to TickerRename("LUNA", LocalDate.of(2022, 5, 28).toEpochDay()),
+)
 
 /** A close ratio beyond this between two weeks is another asset, not a market move. */
 private const val LEVEL_SHIFT_FACTOR = 20.0

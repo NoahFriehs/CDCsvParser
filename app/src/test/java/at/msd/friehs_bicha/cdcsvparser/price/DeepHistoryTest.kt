@@ -154,6 +154,44 @@ class DeepHistoryTest {
         assertEquals(110.0, series[1].second, 1e-3)
     }
 
+    @Test
+    fun `a renamed coin's days before the rename come from its old ticker, crash included`() {
+        val renamed = java.time.LocalDate.of(2022, 5, 28).toEpochDay()
+        val relisted = renamed + 2
+        val halted = renamed - 15
+        val today = renamed + 200
+        val asked = ArrayList<String>()
+        val source = FakeSource("Binance") { symbol, from, to ->
+            asked.add("$symbol $from..$to")
+            when (symbol) {
+                // The old coin: ~80 EUR, then the collapse to ~0.0001 before the halt.
+                "LUNA" -> (from..minOf(to, halted)).map { it to if (it < halted - 5) 80.0 else 0.0001 }
+                "LUNC" -> (maxOf(from, relisted)..to).map { it to 0.0001 }
+                else -> null
+            }
+        }
+        val (series, name) = DeepHistoryChain(listOf(source)).fetch("LUNC", renamed - 90, today)!!
+
+        assertEquals(renamed - 90, series.first().first)
+        assertEquals(80.0, series.first().second, 0.0)
+        assertTrue(series.none { it.first in (halted + 1) until relisted })
+        assertEquals(today, series.last().first)
+        assertEquals(listOf("LUNC ${renamed - 90}..$today", "LUNA ${renamed - 90}..${renamed - 1}"), asked)
+        assertTrue(name, name.contains("LUNA"))
+    }
+
+    @Test
+    fun `a window after the rename never asks the old ticker`() {
+        val renamed = java.time.LocalDate.of(2022, 5, 28).toEpochDay()
+        val asked = ArrayList<String>()
+        val source = FakeSource("Binance") { symbol, from, to ->
+            asked.add(symbol)
+            if (symbol == "LUNC") (from..to).map { it to 0.0001 } else null
+        }
+        DeepHistoryChain(listOf(source)).fetch("LUNC", renamed + 10, renamed + 100)
+        assertEquals(listOf("LUNC"), asked)
+    }
+
     private class FakeSource(
         override val name: String,
         private val exhaustOnCall: Boolean = false,
