@@ -23,4 +23,10 @@ class PortfolioWindowTest {
         assertNull(windowStart(from, late, requireFull = true))
         assertEquals(late, windowStart(from, late, requireFull = false))
     }
+
+    @Test
+    fun cashIsNoPriceHistoryCode() {
+        // Foreign cash is valued from the FX cache, never from the coin price pass or as a mover.
+        assertEquals(listOf("BTC", "IE00B4L5Y983"), priceHistoryCodes(listOf("EUR", "BTC", "USD", "GBP", "IE00B4L5Y983", "CHF")))
+    }
 }

@@ -109,7 +109,7 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
         val walletSeries = Core.chartSeriesFeed.value?.wallet
         value = withContext(Dispatchers.Default) {
             val wallets = walletSeries?.let { parseWalletSeries(it) }.orEmpty()
-            val coins = (wallets.keys + wrap?.moved?.keys.orEmpty()).filter { it != "EUR" }.toSet()
+            val coins = priceHistoryCodes(wallets.keys + wrap?.moved?.keys.orEmpty()).toSet()
             val closes = history.mapValues { it.value.points }
             val movers = WrapUpLines.movers(month, coins, closes, LocalDate.now())
             val endDay = minOf(month.atEndOfMonth(), LocalDate.now()).toEpochDay()

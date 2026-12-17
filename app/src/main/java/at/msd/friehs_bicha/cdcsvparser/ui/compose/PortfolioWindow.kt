@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnSeriesBuilder
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
@@ -65,11 +66,15 @@ internal fun joinPassFrom(from: LocalDate, history: Map<String, PriceHistoryProv
     val series = Core.chartSeriesFeed.value ?: return
     val today = LocalDate.now().toEpochDay()
     val oldest = from.toEpochDay()
-    parseWalletSeries(series.wallet).keys.filter { it != "EUR" }.forEach { currency ->
+    priceHistoryCodes(parseWalletSeries(series.wallet).keys).forEach { currency ->
         val first = history[currency]?.points?.firstOrNull()?.first
         if (first == null || first > oldest) PriceHistoryPass.ensureAlso(currency, (today - oldest + 1).toInt())
     }
 }
+
+/** The codes a coin / stock price history exists for. */
+internal fun priceHistoryCodes(currencies: Collection<String>): List<String> =
+    currencies.filterNot { FiatCash.isFiat(it) }
 
 /** Money spent per currency (EUR), summed over its wallets: the cost share of an unpriced holding. */
 internal fun walletCosts(wallets: List<Wallet>): Map<String, Double> =
