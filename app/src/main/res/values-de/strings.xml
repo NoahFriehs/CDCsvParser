@@ -15,7 +15,10 @@
          Wallet+Karten-Modell): welche Buchhaltung die eine Zahl deckt. -->
     <string name="spend_scope_wallet">Wallet</string>
     <string name="spend_scope_card">Karte</string>
-    <string name="spend_scope_both">Beide</string>
+    <string name="spend_scope_both">Alle</string>
+    <string name="spend_scope_bank">Konto</string>
+    <string name="bank_balance_flow">Saldo aus Umsätzen: %1$s</string>
+    <string name="bank_balance_known">Kontostand: %1$s</string>
     <string name="choose_asset">Wallet wechseln</string>
     <string name="position_price">Kurs</string>
     <string name="position_avg_cost">Ø Einstand</string>
@@ -46,6 +49,8 @@
     <string name="series_spent">Ausgaben</string>
     <string name="series_portfolio_value">Depotwert</string>
     <string name="series_bonus">Belohnungen</string>
+    <string name="series_net_worth">Nettovermögen</string>
+    <string name="chart_net_worth_without_sheet_note">Gestrichelter Teil: ohne Bilanz - sonstige Vermögenswerte und Schulden sind erst ab ihrem ersten Tageswert erfasst.</string>
     <string name="chart_cumulative_spent_cd">Kumulative Ausgaben</string>
     <!-- Short labels (T = Tag) so the row keeps fitting when
          6 h / 15 m join it. -->
@@ -188,6 +193,7 @@
     <string name="source_trade_republic">Trade Republic</string>
     <string name="source_flatex">flatex</string>
     <string name="source_mapped">Zugeordnete Datei</string>
+    <string name="source_bank">Bankkonto</string>
     <string name="source_other">Andere Quelle</string>
     <string name="allocation_title">Portfolio-Allokation</string>
     <string name="no_allocation_data">Noch keine Werte zum Darstellen</string>
@@ -278,6 +284,15 @@
     <string name="asset_category_other">Sonstiges</string>
     <string name="networth_title">Nettovermögen</string>
     <string name="networth_row_tracked">Depot &amp; Guthaben</string>
+    <string name="networth_row_bank">davon Bankkonten</string>
+    <string name="bank_basis_flow">Aus Umsätzen seit %1$s · Tippen, um den Kontostand einzutragen</string>
+    <string name="bank_basis_known">Kontostand am %1$s: %2$s</string>
+    <string name="bank_basis_orphan">Keine Umsätze importiert</string>
+    <string name="bank_dialog_title">Kontostand</string>
+    <string name="bank_dialog_help">Der Kontostand am Ende eines Tages, z. B. der heutige aus der Banking-App. Die anderen Tage ergeben sich aus den Umsätzen.</string>
+    <string name="bank_dialog_day">Tag: %1$s</string>
+    <string name="bank_dialog_amount">Kontostand (€)</string>
+    <string name="bank_dialog_invalid">Bitte einen Betrag eingeben.</string>
     <string name="networth_row_assets">Sachwerte</string>
     <string name="networth_row_liabilities">Schulden</string>
     <string name="networth_row_net">Nettovermögen</string>
@@ -997,7 +1012,8 @@
     <string name="mapping_target_crypto">Krypto</string>
     <string name="mapping_target_securities">Wertpapiere</string>
     <string name="mapping_target_card">Karte</string>
-    <string name="mapping_target_cash">Konto</string>
+    <string name="mapping_target_cash">Bargeld-Wallet</string>
+    <string name="mapping_target_bank">Bankkonto</string>
     <string name="mapping_section_format">Dateiformat</string>
     <string name="mapping_delimiter">Trennzeichen</string>
     <string name="mapping_delimiter_tab">Tab</string>

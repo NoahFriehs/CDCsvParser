@@ -294,10 +294,13 @@ internal fun ChartSelectionCaption(series: ChartSeries?, point: ChartPoint?, tim
 
 /** The note under a chart whose leading buckets are estimated. */
 @Composable
-internal fun ChartEstimatedNote() {
+internal fun ChartEstimatedNote(series: ChartSeries? = null) {
     Spacer(Modifier.height(6.dp))
     Text(
-        text = stringResource(R.string.chart_history_estimated_note),
+        // The net-worth line's dashed part is no estimate: the balance sheet was not recorded yet.
+        text = stringResource(
+            if (series == ChartSeries.NET_WORTH) R.string.chart_net_worth_without_sheet_note else R.string.chart_history_estimated_note,
+        ),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -361,6 +364,7 @@ internal val ChartSeries.labelRes: Int
         ChartSeries.VALUE -> R.string.series_portfolio_value
         ChartSeries.PL -> R.string.profit_loss
         ChartSeries.BONUS -> R.string.series_bonus
+        ChartSeries.NET_WORTH -> R.string.series_net_worth
     }
 
 /** String resource for a money-spent scope chip (mixed model). */
@@ -368,6 +372,7 @@ internal val SpendScope.labelRes: Int
     get() = when (this) {
         SpendScope.WALLET -> R.string.spend_scope_wallet
         SpendScope.CARD -> R.string.spend_scope_card
+        SpendScope.BANK -> R.string.spend_scope_bank
         SpendScope.BLENDED -> R.string.spend_scope_both
     }
 

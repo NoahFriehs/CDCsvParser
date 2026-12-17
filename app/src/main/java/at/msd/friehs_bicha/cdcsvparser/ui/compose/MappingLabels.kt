@@ -14,6 +14,7 @@ internal fun targetLabel(target: MappingTarget): Int = when (target) {
     MappingTarget.SECURITIES -> R.string.mapping_target_securities
     MappingTarget.CARD -> R.string.mapping_target_card
     MappingTarget.CASH -> R.string.mapping_target_cash
+    MappingTarget.BANK -> R.string.mapping_target_bank
 }
 
 @StringRes

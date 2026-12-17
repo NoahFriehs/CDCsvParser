@@ -1,0 +1,95 @@
+package at.msd.friehs_bicha.cdcsvparser.app
+
+import java.time.LocalDate
+import java.time.format.DateTimeParseException
+
+/** One bank account as the core's `BANK` query reports it (EUR). */
+data class BankAccount(
+    val name: String,
+    /** The statement's net flow, or anchored on the user's known balance. */
+    val balance: Double,
+    /** Payments less refunds (the Spending rule). */
+    val spent: Double,
+    val inflow: Double,
+    val outflow: Double,
+    /** true = derived from a balance the user entered ("BK"), false = from the rows alone. */
+    val anchored: Boolean,
+    val firstDay: LocalDate?,
+)
+
+/** The `BANK` query: the accounts + whether a card scope beside them exists. */
+data class BankSummary(val accounts: List<BankAccount>, val cardRows: Int) {
+    val balance: Double get() = accounts.sumOf { it.balance }
+    val spent: Double get() = accounts.sumOf { it.spent }
+    val anchored: Boolean get() = accounts.isNotEmpty() && accounts.all { it.anchored }
+
+    companion object {
+        val EMPTY = BankSummary(emptyList(), 0)
+
+        /** null = a line off the contract. */
+        fun parse(lines: List<String>): BankSummary? {
+            val accounts = mutableListOf<BankAccount>()
+            var cardRows = 0
+            for (line in lines) {
+                val f = LiabilityLine.splitLine(line)
+                when (f.firstOrNull()) {
+                    "BANK" -> {
+                        if (f.size != 8) return null
+                        val numbers = f.subList(2, 6).map { it.toDoubleOrNull() ?: return null }
+                        val day = f[7].takeIf { it.isNotEmpty() }?.let { dayOf(it) ?: return null }
+                        accounts += BankAccount(
+                            f[1], numbers[0], numbers[1], numbers[2], numbers[3], f[6] == "1", day,
+                        )
+                    }
+                    "CARDROWS" -> cardRows = f.getOrNull(1)?.toIntOrNull() ?: return null
+                    else -> return null
+                }
+            }
+            return BankSummary(accounts, cardRows)
+        }
+
+        /** The `BANKSERIES` lines `BD;<day>;<eur>`, in day order; bad lines are skipped. */
+        fun parseSeries(lines: List<String>): List<Pair<LocalDate, Double>> = lines.mapNotNull { line ->
+            val f = line.split(';')
+            if (f.size != 3 || f[0] != "BD") return@mapNotNull null
+            val day = dayOf(f[1]) ?: return@mapNotNull null
+            val eur = f[2].toDoubleOrNull()?.takeIf { it.isFinite() } ?: return@mapNotNull null
+            day to eur
+        }
+
+        internal fun dayOf(s: String): LocalDate? = try {
+            LocalDate.parse(s)
+        } catch (e: DateTimeParseException) {
+            null
+        }
+    }
+}
+
+/**
+ * A bank account's balance the user knows on one day, the sheet kind "BK":
+ * `BK;<id>;<account>;<YYYY-MM-DD>;<eur>` (the core validates and owns it).
+ * One entry per account: [idFor] gives the account its stable id.
+ */
+data class BankBalanceLine(val id: String, val account: String, val day: LocalDate, val eur: Double) {
+    fun toLine(): String =
+        "$KIND;$id;${LiabilityLine.escapeField(account)};$day;${signedCents(eur)}"
+
+    companion object {
+        const val KIND = "BK"
+
+        /** Signed (an overdrawn account), cents: the shared formatter clamps at 0. */
+        internal fun signedCents(eur: Double): String =
+            java.math.BigDecimal.valueOf(eur).setScale(2, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+
+        /** A stable id per account name (the sheet upserts by id). */
+        fun idFor(account: String): String = "bk-" + Integer.toHexString(account.hashCode())
+
+        fun parse(line: String): BankBalanceLine? {
+            val f = LiabilityLine.splitLine(line)
+            if (f.size != 5 || f[0] != KIND || f[2].isEmpty()) return null
+            val day = BankSummary.dayOf(f[3]) ?: return null
+            val eur = f[4].toDoubleOrNull()?.takeIf { it.isFinite() } ?: return null
+            return BankBalanceLine(f[1], f[2], day, eur)
+        }
+    }
+}

@@ -277,6 +277,7 @@ private val RowSource.labelRes: Int
         RowSource.BLOCKPIT -> R.string.source_blockpit
         RowSource.EXCHANGE -> R.string.source_exchange
         RowSource.CARD -> R.string.source_card
+        RowSource.BANK -> R.string.source_bank
         RowSource.KRAKEN -> R.string.source_kraken
         RowSource.TRADE_REPUBLIC -> R.string.source_trade_republic
         RowSource.FLATEX -> R.string.source_flatex

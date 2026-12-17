@@ -6,7 +6,7 @@ package at.msd.friehs_bicha.cdcsvparser.ui.display
  * exports carry no tag, so they share [EXCHANGE]. [OTHER] = a core source
  * tag this app does not know: shown as such, never folded into another.
  */
-enum class RowSource { CDC, BLOCKPIT, EXCHANGE, CARD, KRAKEN, TRADE_REPUBLIC, FLATEX, MAPPED, MANUAL, OTHER }
+enum class RowSource { CDC, BLOCKPIT, EXCHANGE, CARD, BANK, KRAKEN, TRADE_REPUBLIC, FLATEX, MAPPED, MANUAL, OTHER }
 
 /** The core's source tags (`RowSource.h`, `RowSourceTag`); a test keeps the two in step. */
 internal val SOURCE_TAGS: Map<String, RowSource> = mapOf(
@@ -19,13 +19,16 @@ internal val SOURCE_TAGS: Map<String, RowSource> = mapOf(
     "flatex" to RowSource.FLATEX,
     "mapped" to RowSource.MAPPED,
     "manual" to RowSource.MANUAL,
+    "bank" to RowSource.BANK,
 )
 
 /**
  * A row's source: the core's tag ([source], set by its parser) when there is
- * one, else the hash prefix; a card row is a card row either way.
+ * one, else the hash prefix; a card row is a card row either way, except a
+ * bank account's row (it rides the card ledger).
  */
 fun rowSourceOf(hash: String?, isCard: Boolean, source: String = ""): RowSource = when {
+    source == "bank" -> RowSource.BANK
     isCard -> RowSource.CARD
     source.isNotEmpty() -> SOURCE_TAGS[source] ?: RowSource.OTHER
     hash == null -> RowSource.EXCHANGE

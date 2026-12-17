@@ -177,4 +177,25 @@ class SpendScopeTest {
         )
         assertTrue(spend.chipVisible)
     }
+
+    @Test
+    fun aBankAccountIsItsOwnScope() {
+        // Bank only: no chip, the bank figure.
+        val bankOnly = SpendCard.resolve(null, null, null, null, bankText = "200.305,01 €")
+        assertFalse(bankOnly.chipVisible)
+        assertEquals(SpendScope.BANK, bankOnly.scope)
+        assertEquals("200.305,01 €", bankOnly.text)
+        // Wallet + bank: chips, the wallet first; Konto and Alle selectable.
+        val mixed = SpendCard.resolve("-85.00 €", null, "1.000,00 €", null, bankText = "915,00 €")
+        assertTrue(mixed.chipVisible)
+        assertEquals(SpendScope.WALLET, mixed.scope)
+        assertEquals(listOf(SpendScope.WALLET, SpendScope.BANK, SpendScope.BLENDED), mixed.scopes)
+        assertEquals("915,00 €", SpendCard.resolve("-85.00 €", null, "1.000,00 €", SpendScope.BANK, bankText = "915,00 €").text)
+        // Card + bank (no wallet): the card scope leads.
+        val cards = SpendCard.resolve(null, "-72.00 €", "843,00 €", null, bankText = "915,00 €")
+        assertEquals(SpendScope.CARD, cards.scope)
+        assertEquals(listOf(SpendScope.CARD, SpendScope.BANK, SpendScope.BLENDED), cards.scopes)
+        // A stale bank selection after the bank file is gone falls back.
+        assertEquals(SpendScope.WALLET, SpendCard.resolve("-85.00 €", "-72.00 €", "-157.00 €", SpendScope.BANK).scope)
+    }
 }

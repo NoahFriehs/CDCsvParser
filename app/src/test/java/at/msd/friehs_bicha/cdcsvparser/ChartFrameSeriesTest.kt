@@ -75,7 +75,7 @@ class ChartFrameSeriesTest {
         val m = daily(rangeStart = d2, cumulative = false)
         assertEquals(pts(d2 to 110.0, d3 to 120.0) to 1, m[ChartSeries.VALUE])
         assertEquals(pts(d2 to 5.0, d3 to 10.0) to 1, m[ChartSeries.PL])
-        assertEquals(ChartSeries.entries.toSet(), m.keys)
+        assertEquals(ChartSeries.coreSeries.toSet(), m.keys)
     }
 
     @Test

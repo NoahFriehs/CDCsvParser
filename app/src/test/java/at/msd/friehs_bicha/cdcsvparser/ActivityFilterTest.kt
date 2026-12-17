@@ -75,6 +75,15 @@ class ActivityFilterTest {
         assertEquals(RowSource.EXCHANGE, rowSourceOf("0xabc", false))
         assertEquals(RowSource.EXCHANGE, rowSourceOf(null, false))
         assertEquals(RowSource.CARD, rowSourceOf("whatever", true))
+        // A bank account's rows live in the card ledger but are no card rows.
+        assertEquals(RowSource.BANK, rowSourceOf("mp:stmk-umsaetze:DEPOSIT:1", true, "bank"))
+        // ... also after the core's row XML became a card Transaction.
+        val data = at.msd.friehs_bicha.cdcsvparser.transactions.TransactionData(transactionId = 1).apply {
+            transHash = "mp:stmk-umsaetze:DEPOSIT:1"
+            source = "bank"
+        }
+        val card = at.msd.friehs_bicha.cdcsvparser.transactions.Transaction.fromData(data, isCard = true)
+        assertEquals(RowSource.BANK, rowSourceOf(card.transHash, card.isCard, card.source))
     }
 
     @Test

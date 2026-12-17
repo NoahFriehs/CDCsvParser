@@ -1,0 +1,207 @@
+package at.msd.friehs_bicha.cdcsvparser.ui.compose
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.app.BankAccount
+import at.msd.friehs_bicha.cdcsvparser.app.BankBalanceLine
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
+import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
+import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
+import java.time.LocalDate
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
+import kotlinx.coroutines.launch
+
+/**
+ * The bank accounts under the Net worth breakdown: each account's balance
+ * and its basis - the statement's net flow, or a balance the user entered
+ * for one day (the core's "BK" line; the core derives every other day).
+ * An entered balance edits on tap and removes like any sheet entry.
+ */
+@Composable
+fun BankAccountsSection(accounts: List<BankAccount>, onChanged: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    // The Overview's bank figure and the net-worth chart read the balance from the post.
+    val section = rememberSheetSection(BankBalanceLine.KIND, BankBalanceLine::parse, { it.id }, onChanged = {
+        onChanged()
+        scope.launch { coreOrBusy { CoreService.repost() } }
+    })
+    var editing by remember { mutableStateOf<Pair<String, BankBalanceLine?>?>(null) }
+    val anchors = section.rows.associateBy { it.account }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        accounts.forEach { account ->
+            val anchor = anchors[account.name]
+            if (anchor == null) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { editing = account.name to null }
+                        .padding(vertical = 8.dp),
+                ) {
+                    AccountHeadline(account.name, account.balance)
+                    Detail(
+                        stringResource(
+                            R.string.bank_basis_flow,
+                            account.firstDay?.let { DateFormats.day(it) } ?: "–",
+                        ),
+                    )
+                }
+            } else {
+                EditableEntry(
+                    onEdit = { editing = account.name to anchor },
+                    onDelete = { scope.launch { section.delete(anchor) } },
+                    onUndo = section.lineOf(anchor)?.let(section::undoOf),
+                ) {
+                    AccountHeadline(account.name, account.balance)
+                    Detail(
+                        stringResource(
+                            R.string.bank_basis_known,
+                            DateFormats.day(anchor.day),
+                            StringHelper.formatAmountToString(anchor.eur),
+                        ),
+                    )
+                }
+            }
+        }
+        // A balance kept for an account whose rows are gone: counted nowhere, removable.
+        section.rows.filter { row -> accounts.none { it.name == row.account } }.forEach { orphan ->
+            EditableEntry(
+                onEdit = { editing = orphan.account to orphan },
+                onDelete = { scope.launch { section.delete(orphan) } },
+                onUndo = section.lineOf(orphan)?.let(section::undoOf),
+            ) {
+                AccountHeadline(orphan.account, null)
+                Detail(stringResource(R.string.bank_basis_orphan))
+            }
+        }
+    }
+
+    val (account, initial) = editing ?: return
+    BankBalanceDialog(
+        initial = initial,
+        coreRejected = section.coreRejected,
+        onDismiss = {
+            editing = null
+            section.coreRejected = false
+        },
+        onSave = { day, eur ->
+            val line = BankBalanceLine(BankBalanceLine.idFor(account), account, day, eur).toLine()
+            scope.launch { if (section.upsert(line) == true) editing = null }
+        },
+    )
+}
+
+@Composable
+private fun AccountHeadline(name: String, balance: Double?) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(text = name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        if (balance != null) {
+            Text(text = StringHelper.formatAmountToString(balance), style = MaterialTheme.typography.bodyLarge)
+        }
+    }
+}
+
+@Composable
+private fun Detail(text: String) {
+    Text(text = text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BankBalanceDialog(
+    initial: BankBalanceLine?,
+    coreRejected: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (LocalDate, Double) -> Unit,
+) {
+    val today = remember { LocalDate.now() }
+    var day by remember(initial) { mutableStateOf(initial?.day ?: today) }
+    var amount by remember(initial) { mutableStateOf(initial?.eur?.let { TypedNumber.editText(it) } ?: "") }
+    var invalid by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.bank_dialog_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.bank_dialog_help), style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = { picking = true }) {
+                    Text(stringResource(R.string.bank_dialog_day, DateFormats.day(day)))
+                }
+                TextField(
+                    value = amount,
+                    onValueChange = {
+                        amount = it
+                        invalid = false
+                    },
+                    label = { Text(stringResource(R.string.bank_dialog_amount)) },
+                    singleLine = true,
+                    isError = invalid || coreRejected,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (invalid || coreRejected) {
+                    Text(
+                        stringResource(R.string.bank_dialog_invalid),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val eur = TypedNumber.parse(amount)?.takeIf { it.isFinite() }
+                if (eur == null) invalid = true else onSave(day, eur)
+            }) { Text(stringResource(R.string.ok)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+
+    if (picking) {
+        val state = rememberDatePickerState(
+            initialSelectedDateMillis = utcDateMillis(day),
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long) = utcDateOf(utcTimeMillis) <= today
+            },
+        )
+        DatePickerDialog(
+            onDismissRequest = { picking = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let { day = utcDateOf(it) }
+                    picking = false
+                }) { Text(stringResource(R.string.ok)) }
+            },
+            dismissButton = { TextButton(onClick = { picking = false }) { Text(stringResource(R.string.cancel)) } },
+        ) { DatePicker(state = state) }
+    }
+}

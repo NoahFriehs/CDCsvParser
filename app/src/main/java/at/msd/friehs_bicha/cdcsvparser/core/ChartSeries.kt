@@ -20,4 +20,10 @@ data class ChartSeries(
     val wallet: List<String>,
     /** The core's zero-cost coin movements (`TransferCost` prices them). */
     val uncosted: List<String> = emptyList(),
+    /**
+     * The net-worth line's core inputs, on the same post so they can never
+     * lag the model: the bank accounts' end-of-day balances (`BD;…`) and
+     * the net-worth snapshot lines (`NW`, `GP`, `SV`).
+     */
+    val netWorth: Pair<List<String>, List<String>> = emptyList<String>() to emptyList(),
 )

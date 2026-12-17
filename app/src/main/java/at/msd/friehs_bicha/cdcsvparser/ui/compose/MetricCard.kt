@@ -37,6 +37,14 @@ internal fun cashSubline(data: ParseData?): String? {
     return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 }
 
+/** The bank scope's balance under its money spent: entered by the user, or the statement's net flow. */
+@Composable
+internal fun bankSubline(data: ParseData?, scope: SpendScope): String? {
+    val balance = data?.bankBalance ?: return null
+    if (scope != SpendScope.BANK) return null
+    return stringResource(if (data.bankAnchored) R.string.bank_balance_known else R.string.bank_balance_flow, balance)
+}
+
 internal fun displayValue(context: android.content.Context, raw: String?): String? {
     if (raw == null) return null
     return when (raw) {

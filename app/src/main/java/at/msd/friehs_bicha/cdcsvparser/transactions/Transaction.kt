@@ -53,7 +53,8 @@ class Transaction(
             toCurrency = data.toCurrency,
             toAmount = BigDecimal(data.toAmount),
             isOutsideTransaction = data.isOutsideTransaction,
-            source = if (isCard) "" else data.source,
+            // A card row's own tag matters only for a bank account's rows (they ride the card ledger).
+            source = if (isCard && data.source != "bank") "" else data.source,
             isCard = isCard,
             transactionTypeString = if (isCard) data.transactionTypeString else "",
         )

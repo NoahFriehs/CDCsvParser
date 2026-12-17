@@ -169,6 +169,13 @@ class MappingTest {
     }
 
     @Test
+    fun theBankTargetRoundTrips() {
+        assertEquals(MappingTarget.BANK, MappingTarget.of("bank"))
+        val p = MappingGuess.guess(bank, "u9", "Giro").copy(target = MappingTarget.BANK)
+        assertEquals(MappingTarget.BANK, MappingProfile.fromLine(p.toLine())?.target)
+    }
+
+    @Test
     fun everyFieldHasItsOwnLabel() {
         assertEquals(MappingProfile.FIELDS.size, MappingProfile.FIELDS.map { fieldLabel(it) }.toSet().size)
     }

@@ -28,15 +28,21 @@ enum class ChartSeries(
     SPENT("spent", true),
     VALUE("value", false),
     PL("pl", false),
-    BONUS("bonus", false);
+    BONUS("bonus", false),
+
+    /** App-built (no core daily line): portfolio + cash + bank + the balance sheet ([netWorthSeries]). */
+    NET_WORTH("networth", false);
 
     companion object {
         val fromRaw: (String) -> ChartSeries? = { key ->
             entries.firstOrNull { it.rawKey == key }
         }
 
+        /** The series the core's daily lines carry (the rest are app-built). */
+        val coreSeries: List<ChartSeries> = listOf(SPENT, VALUE, PL, BONUS)
+
         /** Chip order: the portfolio value first (the default selection). */
-        val chipOrder: List<ChartSeries> = listOf(VALUE, SPENT, PL, BONUS)
+        val chipOrder: List<ChartSeries> = listOf(VALUE, NET_WORTH, SPENT, PL, BONUS)
     }
 }
 

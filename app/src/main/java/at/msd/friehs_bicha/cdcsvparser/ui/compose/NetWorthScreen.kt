@@ -39,6 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.app.BankSummary
 import at.msd.friehs_bicha.cdcsvparser.app.FireOverview
 import at.msd.friehs_bicha.cdcsvparser.app.GoalProgressRow
 import at.msd.friehs_bicha.cdcsvparser.app.NetWorthSnapshot
@@ -72,6 +73,8 @@ fun NetWorthScreen(
     fire: FireOverview? = null,
     /** The FIRE card tap: the FIRE screen. */
     onFireClick: () -> Unit = {},
+    /** The bank accounts (inside the tracked assets); empty = no row. */
+    bank: BankSummary = BankSummary.EMPTY,
 ) {
     val trackedLabel = stringResource(R.string.networth_row_tracked)
     val assetsLabel = stringResource(R.string.networth_row_assets)
@@ -83,6 +86,7 @@ fun NetWorthScreen(
     // The balance-sheet editors open in place under their row.
     var assetsOpen by rememberSaveable { mutableStateOf(false) }
     var liabilitiesOpen by rememberSaveable { mutableStateOf(false) }
+    var bankOpen by rememberSaveable { mutableStateOf(false) }
 
     Scaffold { padding ->
         Column(
@@ -122,6 +126,18 @@ fun NetWorthScreen(
                         amount = StringHelper.formatAmountToString(snapshot.trackedAssetsEur),
                         onClick = onTrackedAssetsClick,
                     )
+                    if (bank.accounts.isNotEmpty()) {
+                        // Part of the tracked assets above, each account editable.
+                        SnapshotRow(
+                            label = stringResource(R.string.networth_row_bank),
+                            amount = StringHelper.formatAmountToString(bank.balance),
+                            onClick = { bankOpen = !bankOpen },
+                            expanded = bankOpen,
+                        )
+                        ExpandSection(bankOpen) {
+                            BankAccountsSection(accounts = bank.accounts, onChanged = onGoalsChanged)
+                        }
+                    }
                     SnapshotRow(
                         label = assetsLabel,
                         amount = StringHelper.formatAmountToString(snapshot.nonFinancialEur),

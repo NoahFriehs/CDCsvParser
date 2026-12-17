@@ -65,6 +65,8 @@ fun ParseScreen(
      *  basis for historical (point-in-time) pricing of the stock series. */
     walletSeries: List<String>,
     uncostedSeries: List<String> = emptyList(),
+    /** The chart's net-worth inputs (bank balances, sheet values), see [ChartSeries][at.msd.friehs_bicha.cdcsvparser.core.ChartSeries]. */
+    netWorthSeries: Pair<List<String>, List<String>> = emptyList<String>() to emptyList(),
     /** ISIN -> fund name: the chart's wallet chips show the name. */
     walletNames: Map<String, String> = emptyMap(),
     /** Fetched daily EUR price history per currency (may arrive in parts). */
@@ -161,6 +163,7 @@ fun ParseScreen(
                         dailySeries = dailySeries,
                         walletSeries = walletSeries,
                         uncostedSeries = uncostedSeries,
+                        netWorthSeries = netWorthSeries,
                         walletNames = walletNames,
                         history = history,
                         intraday = intraday,
@@ -209,14 +212,21 @@ fun ParseScreen(
                 if (data == null) {
                     SpendCard.resolve(null, null, null, null)
                 } else if (data.assets == null) {
-                    // The card shape's moneySpent is the card-scope number.
-                    SpendCard.resolve(null, data.moneySpent, null, null)
+                    // The card shape: card and / or bank account numbers.
+                    SpendCard.resolve(
+                        walletText = null,
+                        cardText = data.cardMoneySpent ?: data.moneySpent.takeIf { data.bankMoneySpent == null },
+                        blendedText = data.blendedMoneySpent,
+                        requested = spendScope,
+                        bankText = data.bankMoneySpent,
+                    )
                 } else {
                     SpendCard.resolve(
                         walletText = data.moneySpent,
                         cardText = data.cardMoneySpent,
                         blendedText = data.blendedMoneySpent,
                         requested = spendScope,
+                        bankText = data.bankMoneySpent,
                     )
                 }
             }
@@ -227,7 +237,7 @@ fun ParseScreen(
                     modifier = Modifier.selectableGroup(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    SpendScope.entries.forEach { scope ->
+                    spend.scopes.forEach { scope ->
                         PanelChip(
                             selected = spend.scope == scope,
                             onClick = { onSpendScopeChanged(scope) },
@@ -250,6 +260,7 @@ fun ParseScreen(
                     label = stringResource(R.string.money_spent_label),
                     value = displayValue(context, spend.text),
                     valueStyle = HeroValueStyle,
+                    subline = bankSubline(data, spend.scope),
                 )
             } else {
                 Row(
@@ -276,9 +287,14 @@ fun ParseScreen(
                         tint = MaterialTheme.colorScheme.secondary,
                         // The wallet scope is what went into the portfolio; card payments are spending.
                         label = stringResource(
-                            if (spend.scope == SpendScope.CARD) R.string.money_spent_label else R.string.invested_label,
+                            if (spend.scope == SpendScope.CARD || spend.scope == SpendScope.BANK) {
+                                R.string.money_spent_label
+                            } else {
+                                R.string.invested_label
+                            },
                         ),
                         value = displayValue(context, spend.text),
+                        subline = bankSubline(data, spend.scope),
                     )
                 }
                 Spacer(Modifier.height(8.dp))

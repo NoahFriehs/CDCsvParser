@@ -22,7 +22,7 @@ enum class SignMode(val token: String) {
 
 /** Where an asset row books: a coin wallet, a wallet per ISIN, or none (card / cash files). */
 enum class MappingTarget(val token: String) {
-    CRYPTO("crypto"), SECURITIES("securities"), CARD("card"), CASH("cash");
+    CRYPTO("crypto"), SECURITIES("securities"), CARD("card"), CASH("cash"), BANK("bank");
 
     companion object {
         fun of(token: String): MappingTarget? = entries.firstOrNull { it.token == token }

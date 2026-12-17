@@ -511,6 +511,11 @@ class CoreService private constructor() {
             instance.heldCurrencies().filter { it != "EUR" }
         }
 
+        /** Re-posts the live state after a sheet entry the post reads changed (a bank balance). */
+        fun repost() = onCoreThread {
+            if (isRunning) instance.provideDataToActivity()
+        }
+
         /** Re-posts the live state so the pre-formatted amounts follow a new display currency. */
         fun repostForDisplay() = onCoreThread {
             if (isRunning) instance.provideDataToActivity()

@@ -114,8 +114,14 @@ data class ParseData(
     val moneySpentEur: Double? = null,
     /** The value of the assets, EUR; null while the cards show a price placeholder. */
     val assetsEur: Double? = null,
-    /** The card-scope money spent of a mixed model, EUR; null otherwise. */
+    /** What the blended number adds to the wallet scope (card + bank money spent) of a mixed model, EUR; null otherwise. */
     val cardMoneySpentEur: Double? = null,
+    /** The bank accounts' payments (outflow-signed like the card figure); null without a bank account. */
+    val bankMoneySpent: String? = null,
+    /** The bank accounts' balance; null without a bank account. */
+    val bankBalance: String? = null,
+    /** true = the balance derives from a balance the user entered, false = from the statement alone. */
+    val bankAnchored: Boolean = false,
     /** Coin movements valued at the oldest known price (before the price history): invested and P/L are approximate. */
     val transferEstimated: Int = 0,
     /** Coin movements without any price, left out of invested and P/L (which are approximate then). */
@@ -160,6 +166,9 @@ data class ParseData(
             moneySpentEur: Double? = null,
             assetsEur: Double? = null,
             cardMoneySpentEur: Double? = null,
+            bankMoneySpent: String? = null,
+            bankBalance: String? = null,
+            bankAnchored: Boolean = false,
         ): ParseData = ParseData(
             moneySpent = moneySpentText,
             assets = assetsText,
@@ -177,6 +186,9 @@ data class ParseData(
             moneySpentEur = moneySpentEur,
             assetsEur = assetsEur,
             cardMoneySpentEur = cardMoneySpentEur,
+            bankMoneySpent = bankMoneySpent,
+            bankBalance = bankBalance,
+            bankAnchored = bankAnchored,
         )
     }
 }

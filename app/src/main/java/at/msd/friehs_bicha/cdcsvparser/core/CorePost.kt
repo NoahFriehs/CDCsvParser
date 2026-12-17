@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
 import at.msd.friehs_bicha.cdcsvparser.App
+import at.msd.friehs_bicha.cdcsvparser.app.BankSummary
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.PARSE_BUDGET_MS
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.allWalletsFeed
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.assetMaps
@@ -133,19 +134,26 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     // scope; null in every single-scope model, which is what hides
     // the chip. Spend is a ledger fact - no price involved, so all
     // three price states below carry identical scope texts.
-    val cardMoneySpentText: String?
-    val blendedMoneySpentText: String?
-    var cardSpentEur: Double? = null
-    if (hasCryptoTx && hasCardTx) {
-        val cardSpent = getTotalMoneySpentCard()
-        cardSpentEur = cardSpent
-        cardMoneySpentText = StringHelper.formatAmountToString(cardSpent)
-        blendedMoneySpentText =
-            StringHelper.formatAmountToString(totalMoneySpent + cardSpent)
-    } else {
-        cardMoneySpentText = null
-        blendedMoneySpentText = null
-    }
+    // A bank account's rows ride the card ledger but are no card scope:
+    // the core reports them apart (their payments, outflow-signed like the
+    // card figure, and the account balance).
+    val bank = if (hasCardTx) {
+        BankSummary.parse(CoreService.query("BANK")) ?: BankSummary.EMPTY.also { nullRead("bank") }
+    } else BankSummary.EMPTY
+    val hasBank = bank.accounts.isNotEmpty()
+    val hasCard = hasCardTx && (!hasBank || bank.cardRows > 0)
+    val cardSpent = if (hasCard) getTotalMoneySpentCard() else null
+    val bankSpent = if (hasBank) -bank.spent else null
+    val cardMoneySpentText = cardSpent?.let { StringHelper.formatAmountToString(it) }
+    val bankMoneySpentText = bankSpent?.let { StringHelper.formatAmountToString(it) }
+    val bankBalanceText = if (hasBank) StringHelper.formatAmountToString(bank.balance) else null
+    val scopeCount = listOf(hasCryptoTx, hasCard, hasBank).count { it }
+    // What the blended number adds to the wallet scope (card + bank).
+    val otherSpent = (cardSpent ?: 0.0) + (bankSpent ?: 0.0)
+    val blendedMoneySpentText = if (scopeCount >= 2) {
+        StringHelper.formatAmountToString((if (hasCryptoTx) totalMoneySpent else 0.0) + otherSpent)
+    } else null
+    val cardSpentEur: Double? = if (hasCryptoTx && scopeCount >= 2) otherSpent else null
     // Set in the offline branch below: there the 5 s retry loop owns
     // the recovery, so the phase-2 fetch must not stack on top of it.
     var offlinePlaceholder = false
@@ -205,12 +213,21 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
             moneySpentEur = totalMoneySpent,
             assetsEur = if (placeholder == null) amountOfAsset else null,
             cardMoneySpentEur = cardSpentEur,
+            bankMoneySpent = bankMoneySpentText,
+            bankBalance = bankBalanceText,
+            bankAnchored = bank.anchored,
         )
     } else {
-        // Files without crypto (card/fiat scope): only "money spent"
+        // Files without crypto (card / bank scope): only "money spent"
         // exists, the attribution footer is hidden (ParseData.card).
-        totalMoneySpent = getTotalMoneySpentCard()
-        ParseData.card(StringHelper.formatAmountToString(totalMoneySpent), parseBudgetNote)
+        totalMoneySpent = cardSpent ?: 0.0
+        ParseData.card(cardMoneySpentText ?: bankMoneySpentText, parseBudgetNote).copy(
+            cardMoneySpent = cardMoneySpentText,
+            blendedMoneySpent = blendedMoneySpentText,
+            bankMoneySpent = bankMoneySpentText,
+            bankBalance = bankBalanceText,
+            bankAnchored = bank.anchored,
+        )
     }
     parsedDataFeed.post(parseData)
 
@@ -224,7 +241,8 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     val walletRows: List<String> = getDailyWalletSeries()?.toList() ?: emptyList()
     val uncostedRows: List<String> = getUncostedLegs()?.toList() ?: emptyList<String>().also { nullRead("uncosted legs") }
     FileLog.i(TAG, "chart series post: ${dailyRows.size} daily, ${walletRows.size} wallet rows, ${uncostedRows.size} uncosted legs")
-    chartSeriesFeed.post(ChartSeries(dailyRows, walletRows, uncostedRows))
+    val bankRows = if (hasBank) CoreService.query("BANKSERIES") else emptyList()
+    chartSeriesFeed.post(ChartSeries(dailyRows, walletRows, uncostedRows, bankRows to CoreService.netWorthSnapshot()))
 
     //get transactions from core and post them
     val transactions = getTransactionsAsString() ?: emptyArray<String>().also { nullRead("transactions") }

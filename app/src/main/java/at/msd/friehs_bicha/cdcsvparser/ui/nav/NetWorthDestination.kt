@@ -11,6 +11,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import at.msd.friehs_bicha.cdcsvparser.core.orBusy
+import at.msd.friehs_bicha.cdcsvparser.app.BankSummary
 import at.msd.friehs_bicha.cdcsvparser.app.FireOverview
 import at.msd.friehs_bicha.cdcsvparser.app.FireSettings
 import at.msd.friehs_bicha.cdcsvparser.app.GoalLine
@@ -82,6 +83,9 @@ class NetWorthViewModel(
         private set
     /** The composition Sankey's figures; null before the first read. */
     var sankeyInputs by mutableStateOf<SankeyInputs?>(null)
+
+    /** The bank accounts (their balances sit inside the tracked assets). */
+    var bank by mutableStateOf(BankSummary.EMPTY)
         private set
     /** The last chart-series post (the returns builder's input). */
     var chartSeries by mutableStateOf<ChartSeries?>(null)
@@ -128,6 +132,7 @@ class NetWorthViewModel(
         val goals = withContext(io) {
             sheet.sheetLines(GoalLine.KIND).mapNotNull { GoalLine.parse(it) }
         }
+        val bankNow = withContext(io) { BankSummary.parse(sheet.bank()) ?: BankSummary.EMPTY }
         val inputs = withContext(io) {
             val wallets = wallets()
             val held = wallets
@@ -140,7 +145,8 @@ class NetWorthViewModel(
             val cash = cashOnExchange(wallets)
             SankeyInputs(
                 cryptoValues = crypto.associate { (cur, ws) -> cur to valueOf(cur, ws) },
-                cashEur = cash.eur,
+                // A bank balance is cash too (the core counts it in the tracked assets).
+                cashEur = cash.eur + bankNow.balance,
                 unratedCash = cash.unrated.map { (code, amount) -> StringHelper.formatAmountToString(amount, 2, code) },
                 // Securities held as wallets, by fund name.
                 stocks = securities.map { (isin, ws) ->
@@ -158,6 +164,7 @@ class NetWorthViewModel(
         snapshot = lines.firstOrNull()?.let { NetWorthSnapshot.parse(it) }
         goalRows = GoalProgressRow.from(goals, lines.mapNotNull { GoalProgress.parse(it) })
         sankeyInputs = inputs
+        bank = bankNow
         refreshFire()
     }
 
@@ -380,6 +387,7 @@ fun NetWorthDestination(
         sankeyInputs = viewModel.sankeyInputs,
         fire = viewModel.fire,
         onFireClick = onFireClick,
+        bank = viewModel.bank,
     )
 }
 

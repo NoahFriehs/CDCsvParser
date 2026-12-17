@@ -19,6 +19,8 @@ add_library(${CMAKE_PROJECT_NAME} SHARED
         library.h
         library.cpp
         JniBridge.cpp
+        Bank.h
+        Bank.cpp
         BalanceSheet.h
         BalanceSheetTypes.h
         BalanceSheet.cpp

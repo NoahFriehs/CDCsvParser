@@ -9,6 +9,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import at.msd.friehs_bicha.cdcsvparser.app.BankSummary
+import at.msd.friehs_bicha.cdcsvparser.app.NetWorthSnapshot
 import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
@@ -193,6 +195,7 @@ internal fun rememberChartModel(
     dailySeries: List<String>,
     walletSeries: List<String>,
     uncostedSeries: List<String>,
+    netWorthSeries: Pair<List<String>, List<String>>,
     history: Map<String, PriceHistoryProvider.DailyPrices>,
     intraday: Map<String, IntradayHistory.IntradayData>,
     currentPrices: Map<String, Double>,
@@ -315,9 +318,27 @@ internal fun rememberChartModel(
     val display by DisplayCurrency.state.collectAsState()
     // ALL FOUR series of the current frame (see [aggregateFrameSeries]); the
     // intraday frames' stock series are computed for all series at once.
+    // Net worth is the whole of it: offered on the daily frames without a part chosen.
+    val netWorth by rememberOffMain(historical, walletData, netWorthSeries, timeFrame, activePart) {
+        val inputs = netWorthSeries
+        if (activePart != ChartPart.ALL || timeFrame.intradayFrame != null) {
+            null
+        } else {
+            val snapshot = inputs.second.firstNotNullOfOrNull { NetWorthSnapshot.parse(it) }
+            netWorthSeries(
+                value = historical.value,
+                eurCash = walletData["EUR"].orEmpty(),
+                bank = BankSummary.parseSeries(inputs.first),
+                sheetLines = inputs.second,
+                sheetEmpty = snapshot == null || (snapshot.nonFinancialEur == 0.0 && snapshot.liabilitiesEur == 0.0),
+                frame = timeFrame,
+                today = today,
+            )
+        }
+    }
     val frameSeries by rememberOffMain(
         aggregateSpent, historical, subDaily, transferFlow, timeFrame, window, nowTsSec, rangeStart, rangeEnd,
-        spentCumulative, spentKnown, history, intraday, currentPrices, aggregateWallets, display,
+        spentCumulative, spentKnown, history, intraday, currentPrices, aggregateWallets, display, netWorth,
     ) {
         val sub = subDaily
         // The ledger's sub-daily cost plus the uncosted transfer legs, as on the daily frames.
@@ -352,7 +373,14 @@ internal fun rememberChartModel(
             rangeEnd = rangeEnd,
             spentCumulative = spentCumulative,
             spentKnown = spentKnown,
-        ).mapValues { (_, v) -> v.first.inDisplayCurrency() to v.second }
+        ).let { m ->
+            val line = netWorth
+            if (line == null || line.points.isEmpty()) {
+                m
+            } else {
+                m + (ChartSeries.NET_WORTH to limitRange(line.points, line.withoutSheetCount, timeFrame, rangeStart, rangeEnd))
+            }
+        }.mapValues { (_, v) -> v.first.inDisplayCurrency() to v.second }
     }
     val isAll = state.isAll
     val allVisible = state.allVisible

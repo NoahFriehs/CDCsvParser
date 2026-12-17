@@ -100,6 +100,7 @@ class OverviewViewModel : ViewModel() {
     var walletSeries by mutableStateOf<List<String>>(emptyList())
         private set
     var uncostedSeries by mutableStateOf<List<String>>(emptyList())
+    var netWorthSeries by mutableStateOf<Pair<List<String>, List<String>>>(emptyList<String>() to emptyList())
         private set
     var currentPrices by mutableStateOf<Map<String, Double>>(emptyMap())
         private set
@@ -167,6 +168,7 @@ class OverviewViewModel : ViewModel() {
         dailySeries = series.daily
         walletSeries = series.wallet
         uncostedSeries = series.uncosted
+        netWorthSeries = series.netWorth
         uncostedLegs = TransferCost.parse(series.uncosted)
         FileLog.d(TAG, "chartSeriesFeed changed: ${series.daily.size} daily, ${series.wallet.size} wallet rows")
         attachHistoryPass()
@@ -435,6 +437,7 @@ fun OverviewDestination(
         dailySeries = viewModel.dailySeries,
         walletSeries = viewModel.walletSeries,
         uncostedSeries = viewModel.uncostedSeries,
+        netWorthSeries = viewModel.netWorthSeries,
         walletNames = viewModel.walletNames,
         history = history,
         intraday = PriceHistoryPass.intraday.value,

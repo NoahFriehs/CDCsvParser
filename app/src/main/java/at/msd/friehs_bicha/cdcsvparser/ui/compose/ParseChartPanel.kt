@@ -41,6 +41,8 @@ internal fun ChartPanel(
     walletSeries: List<String>,
     /** The core's zero-cost coin movements ([TransferCost]). */
     uncostedSeries: List<String> = emptyList(),
+    /** The net-worth line's core inputs: bank balances + the snapshot lines. */
+    netWorthSeries: Pair<List<String>, List<String>> = emptyList<String>() to emptyList(),
     /** ISIN -> fund name: a securities chip shows the (shortened) name. */
     walletNames: Map<String, String> = emptyMap(),
     history: Map<String, PriceHistoryProvider.DailyPrices>,
@@ -61,6 +63,7 @@ internal fun ChartPanel(
         dailySeries = dailySeries,
         walletSeries = walletSeries,
         uncostedSeries = uncostedSeries,
+        netWorthSeries = netWorthSeries,
         history = history,
         intraday = intraday,
         currentPrices = currentPrices,
@@ -146,6 +149,7 @@ internal fun ChartPanel(
         ChartSeries.SPENT to toArgbInt(MaterialTheme.colorScheme.secondary),
         ChartSeries.PL to toArgbInt(chartPlColor()),
         ChartSeries.BONUS to toArgbInt(MaterialTheme.colorScheme.tertiary),
+        ChartSeries.NET_WORTH to toArgbInt(MaterialTheme.colorScheme.inversePrimary),
     )
 
 
@@ -233,7 +237,7 @@ internal fun ChartPanel(
                 if (benchmarkAllowed && benchmark.isNotEmpty()) {
                     BenchmarkResult(selected = benchmark, line = model.benchmarkLine, loading = model.benchmarkLoading)
                 }
-                if (estimatedCount > 0) ChartEstimatedNote()
+                if (estimatedCount > 0) ChartEstimatedNote(if (inWalletMode || isAll) null else selectedSeries)
             }
         }
         Spacer(Modifier.height(8.dp))

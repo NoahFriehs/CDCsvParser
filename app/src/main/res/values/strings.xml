@@ -14,7 +14,10 @@
          only): which outflow ledger the card's one number covers. -->
     <string name="spend_scope_wallet">Wallet</string>
     <string name="spend_scope_card">Card</string>
-    <string name="spend_scope_both">Both</string>
+    <string name="spend_scope_both">All</string>
+    <string name="spend_scope_bank">Account</string>
+    <string name="bank_balance_flow">Balance from transactions: %1$s</string>
+    <string name="bank_balance_known">Account balance: %1$s</string>
     <string name="choose_asset">Switch wallet</string>
     <string name="position_price">Price</string>
     <string name="position_avg_cost">Avg. cost</string>
@@ -45,6 +48,8 @@
     <string name="series_spent">Spent</string>
     <string name="series_portfolio_value">Portfolio value</string>
     <string name="series_bonus">Rewards</string>
+    <string name="series_net_worth">Net worth</string>
+    <string name="chart_net_worth_without_sheet_note">Dashed section: without the balance sheet - other assets and debts are recorded only from their first daily value on.</string>
     <!-- Accessibility label of the Σ (running-total spent) chip; the
          visible glyph is language-neutral. -->
     <string name="chart_cumulative_spent_cd">Cumulative spent</string>
@@ -194,6 +199,7 @@
     <string name="source_trade_republic">Trade Republic</string>
     <string name="source_flatex">flatex</string>
     <string name="source_mapped">Mapped file</string>
+    <string name="source_bank">Bank account</string>
     <string name="source_other">Other source</string>
     <string name="allocation_title">Portfolio allocation</string>
     <string name="no_allocation_data">No values to chart yet</string>
@@ -284,6 +290,15 @@
     <string name="asset_category_other">Other</string>
     <string name="networth_title">Net worth</string>
     <string name="networth_row_tracked">Portfolio &amp; cash</string>
+    <string name="networth_row_bank">of which bank accounts</string>
+    <string name="bank_basis_flow">From transactions since %1$s · tap to enter the balance</string>
+    <string name="bank_basis_known">Balance on %1$s: %2$s</string>
+    <string name="bank_basis_orphan">No transactions imported</string>
+    <string name="bank_dialog_title">Account balance</string>
+    <string name="bank_dialog_help">The balance at the end of one day, e.g. today\'s from the banking app. The other days follow from the transactions.</string>
+    <string name="bank_dialog_day">Day: %1$s</string>
+    <string name="bank_dialog_amount">Balance (€)</string>
+    <string name="bank_dialog_invalid">Enter an amount.</string>
     <string name="networth_row_assets">Other assets</string>
     <string name="networth_row_liabilities">Liabilities</string>
     <string name="networth_row_net">Net worth</string>
@@ -1005,7 +1020,8 @@
     <string name="mapping_target_crypto">Crypto</string>
     <string name="mapping_target_securities">Securities</string>
     <string name="mapping_target_card">Card</string>
-    <string name="mapping_target_cash">Account</string>
+    <string name="mapping_target_cash">Cash wallet</string>
+    <string name="mapping_target_bank">Bank account</string>
     <string name="mapping_section_format">File format</string>
     <string name="mapping_delimiter">Separator</string>
     <string name="mapping_delimiter_tab">Tab</string>

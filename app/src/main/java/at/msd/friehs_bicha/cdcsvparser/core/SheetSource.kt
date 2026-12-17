@@ -21,6 +21,9 @@ interface SheetSource {
     /** The FIRE tracker lines over the priced returns series. */
     fun fire(series: List<String>): List<String> = emptyList()
 
+    /** The bank accounts (the core's BANK query). */
+    fun bank(): List<String> = emptyList()
+
     /** Adds or replaces one sheet line; false = the core rejected it. */
     fun upsert(line: String): Boolean = false
 
@@ -37,6 +40,8 @@ object CoreSheet : SheetSource {
     override fun returnMetrics(series: List<String>): List<String> = CoreService.returnMetrics(series)
 
     override fun fire(series: List<String>): List<String> = CoreService.query("FIRE;" + series.joinToString("|"))
+
+    override fun bank(): List<String> = CoreService.query("BANK")
 
     override fun upsert(line: String): Boolean = CoreService.sheetUpsert(line)
 
