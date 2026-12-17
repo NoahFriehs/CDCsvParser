@@ -16,6 +16,7 @@ import at.msd.friehs_bicha.cdcsvparser.alerting.Notifier
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.ui.activity.StartingActivity
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.attributionAnnotatedString
 import at.msd.friehs_bicha.cdcsvparser.util.AppTypePrefs
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -379,15 +380,20 @@ class ComposeUiTest {
         // short screen (the CI AVD), so scroll for them.
         waitForScrolling(By.text(str(R.string.invested_label)), "invested card not posted")
         // Crypto was detected in the file -> the provider attribution
-        // shows — at the very bottom of the column, so scroll for it.
+        // shows — at the very bottom of the column, so scroll for it. The
+        // source list comes from the resource, so a renamed provider cannot
+        // leave the test waiting for an old name.
+        val sources = attributionAnnotatedString(target).text.substringAfterLast('\n').trim()
         waitForScrolling(
-            By.textContains("CryptoCompare API"),
+            By.textContains(sources),
             "price attribution not posted",
         )
         waitForScrolling(By.desc(str(R.string.chart_options)), "chart panel header not posted")
         // The range row sits under the chart; the series chips are in the options sheet.
         waitForScrolling(By.text(str(R.string.range_all)), "range row not posted")
         openChartOptions()
+        // On a narrow screen the Spent chip sits beyond the row's viewport.
+        if (device.findObject(By.text(str(R.string.series_spent))) == null) swipeSeriesRowToLeft()
         waitText(str(R.string.series_spent))
         closeChartOptions()
     }
