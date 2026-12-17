@@ -15,7 +15,9 @@ import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import java.text.DecimalFormat
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.abs
 
 /** Row icon family, resolved by the adapter to a drawable + tint. */
@@ -104,8 +106,14 @@ fun transactionIcon(typeName: String?): TransactionIcon {
     }
 }
 
-/** A transaction's timestamp in the device locale ("8 Feb 2024, 18:19" / "08.02.2024, 18:19"). */
-fun formatTransactionDate(date: LocalDateTime): String = DateFormats.dayTime(date)
+/**
+ * A transaction's timestamp in the device locale ("8 Feb 2024, 18:19" / "08.02.2024, 18:19").
+ * Midnight on the dot is the core's "no time held" marker (date-only sources
+ * such as bank statements): such a row shows its day only.
+ */
+fun formatTransactionDate(date: LocalDateTime, locale: Locale = Locale.getDefault()): String =
+    if (date.toLocalTime() == LocalTime.MIDNIGHT) DateFormats.day(date.toLocalDate(), locale)
+    else DateFormats.dayTime(date, locale)
 
 /** [transactionRow] over a whole list with one month formatter (the device locale is read once). */
 fun transactionRows(transactions: List<Transaction>): List<TransactionRow> {

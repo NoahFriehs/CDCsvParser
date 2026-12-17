@@ -14,6 +14,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletSortKey
 import at.msd.friehs_bicha.cdcsvparser.ui.display.avatarLabel
 import at.msd.friehs_bicha.cdcsvparser.ui.display.cashOnExchange
 import at.msd.friehs_bicha.cdcsvparser.ui.display.donutSlices
+import at.msd.friehs_bicha.cdcsvparser.ui.display.formatTransactionDate
 import at.msd.friehs_bicha.cdcsvparser.ui.display.partSummaries
 import at.msd.friehs_bicha.cdcsvparser.ui.display.priceRows
 import at.msd.friehs_bicha.cdcsvparser.ui.display.rowKindLabel
@@ -27,6 +28,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.walletRow
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import java.math.BigDecimal
 import java.time.LocalDateTime
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -416,5 +418,14 @@ class RowModelsTest {
         assertEquals(null, shownTransactionHash(null))
         assertEquals("0xabc", shownTransactionHash("0xabc"))
         assertEquals("manual:x", shownTransactionHash("manual:x"))
+    }
+
+    @Test
+    fun aDateOnlyRowShowsNoTime() {
+        // Midnight on the dot is the core's "no time held" marker (bank
+        // statements, TR statements carry only a day).
+        assertEquals("02.01.2023", formatTransactionDate(LocalDateTime.of(2023, 1, 2, 0, 0), Locale.GERMANY))
+        val timed = formatTransactionDate(LocalDateTime.of(2023, 1, 2, 0, 1), Locale.GERMANY)
+        assertTrue(timed, timed.startsWith("02.01.2023") && timed.endsWith("00:01"))
     }
 }
