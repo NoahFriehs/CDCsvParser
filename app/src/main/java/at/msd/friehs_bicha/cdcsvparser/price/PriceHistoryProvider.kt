@@ -19,9 +19,10 @@ import java.io.File
  * [deepChain] (Bitstamp → Kraken → Binance → Crypto.com; the budget-limited
  * keyed CryptoCompare as the LAST deep source; then the keyless CoinGecko
  * 365-window as the catch-all) is asked for the missing days. Free keyless sources serve
- * the recent tail in one call each, so only first-time symbols beyond the
- * 365-day window spend the CC monthly budget — once, ever, because the
- * result is cached forever.
+ * the recent tail in one call each, so only symbols needing days older than
+ * CC's 400-day horizon spend the CC monthly budget: the settled days are
+ * cached forever, and [CcDeepLedger] keeps CC from re-buying a window it
+ * already served (a late listing never fills the window start) for 30 days.
  *
  * Cache lifetime is incremental by design: every completed day's close is
  * FINAL, so a stale cache is never thrown away and refetched wholesale —
