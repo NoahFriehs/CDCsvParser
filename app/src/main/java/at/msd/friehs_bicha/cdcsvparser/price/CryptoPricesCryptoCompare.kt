@@ -38,9 +38,11 @@ import java.util.concurrent.atomic.AtomicInteger
  *
  * @return null on failure, 0.0 when the symbol is unknown.
  */
-class CryptoPricesCryptoCompare : BaseCryptoPrices() {
+class CryptoPricesCryptoCompare(
     /** Typed Retrofit endpoints (shared client keeps the old timeouts). */
-    private val ccApi = PriceApi.cryptoCompare
+    private val ccApi: PriceApi.CryptoCompareApi = PriceApi.cryptoCompare,
+    private val clockMs: () -> Long = System::currentTimeMillis,
+) : BaseCryptoPrices() {
     private val cgApi = PriceApi.coinGecko
 
     /**
@@ -59,6 +61,10 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
     }
 
     private val ccKeyCircuit = KeyCircuit()
+
+    /** Until when CryptoCompare is skipped after a rate-limit reply (epoch ms). */
+    @Volatile
+    private var ccRateLimitedUntilMs = 0L
     private val cgThrottle = CoinGeckoThrottle()
     private val symbolToId = ConcurrentHashMap<String, String>()
     private val unknownSymbols = ConcurrentHashMap<String, Long>() // symbol -> first-seen ts
@@ -142,10 +148,18 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
             ""
         }
 
-    private fun fetchCryptoCompare(symbol: String, apiKey: String): Double? {
+    internal fun fetchCryptoCompare(symbol: String, apiKey: String): Double? {
         if (!ccKeyCircuit.isOpen(apiKey)) return null
+        if (clockMs() < ccRateLimitedUntilMs) return null
         return try {
             executeClosed(ccApi.price(symbol, "EUR", apiKey.ifBlank { null })) { response ->
+                // Over quota the API still answers each call (HTTP 200, Type 99):
+                // without a pause every symbol of every refresh costs a call.
+                if (response.code() == 429 || response.body()?.Type == CC_RATE_LIMITED) {
+                    ccRateLimitedUntilMs = clockMs() + CC_RATE_LIMIT_COOLDOWN_MS
+                    FileLog.w(TAG_CC, "CryptoCompare rate limit reached; using CoinGecko for the next hour.")
+                    return null
+                }
                 if (KeyCircuit.isAuthRejection(response.code())) {
                     ccKeyCircuit.reject(apiKey)
                     if (apiKey.isBlank()) {
@@ -487,6 +501,12 @@ class CryptoPricesCryptoCompare : BaseCryptoPrices() {
         }
 
         private const val TAG_CC = "CryptoCompare"
+
+        /** `Type` of a reply over one of the key's rate limits. */
+        private const val CC_RATE_LIMITED = 99
+
+        /** The limit hit may be the monthly one: retry hourly, not per symbol. */
+        private const val CC_RATE_LIMIT_COOLDOWN_MS = 3_600_000L
         private const val TAG_CG = "CoinGecko"
 
         /** Max ids per bulk `simple/price` call; larger lists are chunked. */

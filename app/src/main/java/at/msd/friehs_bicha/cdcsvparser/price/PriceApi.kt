@@ -143,6 +143,8 @@ object PriceApi {
         // Error replies: {"Response":"Error","Message":"...","Data":{}}
         val Response: String? = null,
         val Message: String? = null,
+        /** 99 = over one of the key's rate limits (minute .. month). */
+        val Type: Int? = null,
     )
 
     interface CoinGeckoApi {

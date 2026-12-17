@@ -18,13 +18,15 @@ import kotlinx.serialization.json.jsonPrimitive
  *
  * - DEEP-ONLY: it declines any window inside the last [DEEP_HORIZON_DAYS]
  *   days — recent tails are one cheap call on every free source (Bitstamp,
- *   Kraken, keyless CoinGecko 365), and the cache keeps the settled CC days
- *   forever, so a symbol only ever spends CC budget ONCE (for its deep
- *   backfill), not per refresh.
- * - Budgets: [MAX_CALLS_PER_PASS] per pass, [MAX_CALLS_PER_PROCESS] per app
- *   process, plus per-page accounting below; hitting any of them, or a
- *   rate-limit reply from the API, exhausts the source for the pass (the
- *   rest of the day/next visit continues on the free sources).
+ *   Kraken, keyless CoinGecko 365), and the cache keeps the settled CC days.
+ * - Never twice for the same answer: the [CcDeepLedger] remembers coins CC
+ *   does not list (404) and the days it already served per coin, so a coin
+ *   listed after the window start (cache older days never fill) or one whose
+ *   CC series the cache rejected is not bought again every pass.
+ * - Budgets: [MAX_CALLS_PER_PASS] per pass and [MAX_CALLS_PER_MONTH] in the
+ *   shared ledger (the pass builds a new source each time); hitting either,
+ *   or a rate-limit reply from the API, exhausts the source for the pass
+ *   (the rest of the day/next visit continues on the free sources).
  *
  * Endpoint: the CoinDesk Data API's CADLI index, which quotes EUR directly
  * ([PriceApi.CryptoCompareDeepApi]). Pagination walks BACKWARDS via `to_ts`.
@@ -35,14 +37,13 @@ import kotlinx.serialization.json.jsonPrimitive
 class CryptoCompareHistorySource(
     private val api: CryptoCompareDeepApi = PriceApi.cryptoCompareDeep,
     private val apiKey: String = BuildConfig.CC_API_KEY,
+    private val ledger: CcDeepLedger = CcDeepLedger.shared,
 ) : DeepHistorySource {
 
     override val name = "CryptoCompare"
     override var passExhausted = false
 
     private var callsThisPass = 0
-    @Volatile
-    private var callsThisProcess = 0
     private val spacer = CallSpacer(SPACING_MS)
 
     override fun onPassStart() {
@@ -55,50 +56,83 @@ class CryptoCompareHistorySource(
         if (fromDay > toDay - DEEP_HORIZON_DAYS) {
             return null   // recent-only window: the free sources handle it
         }
-        if (callsThisPass >= MAX_CALLS_PER_PASS || callsThisProcess >= MAX_CALLS_PER_PROCESS) {
+        if (ledger.isUnknown(symbol)) return null
+        if (ledger.covers(symbol, fromDay, toDay - DEEP_HORIZON_DAYS)) {
+            FileLog.d(TAG, "CC $symbol: these days were served before; not buying them again.")
+            return null
+        }
+        if (callsThisPass >= MAX_CALLS_PER_PASS || ledger.callsThisMonth() >= MAX_CALLS_PER_MONTH) {
             passExhausted = true
-            FileLog.w(TAG, "CC budget exhausted (${callsThisPass} this pass / ${callsThisProcess} this process); skipping CC for this pass.")
+            FileLog.w(TAG, "CC budget exhausted (${callsThisPass} this pass / ${ledger.callsThisMonth()} this month); skipping CC for this pass.")
             return null
         }
         val candles = ArrayList<Candle>()
         var toTs = toDay * DAY_SECONDS
         var pages = 0
+        // The oldest day CC vouches for; MIN = it has nothing older.
+        var servedFrom: Long? = null
         while (pages < MAX_PAGES) {
             pages++
             callBudget() ?: break    // budget gone → keep what the earlier pages brought
             spacer.space()
-            val page = fetchPage(symbol, toTs) ?: break
-            if (page.isEmpty()) break
+            val page = when (val reply = fetchPage(symbol, toTs)) {
+                is Page.Candles -> reply.candles
+                Page.Unknown -> {
+                    ledger.markUnknown(symbol)
+                    null
+                }
+                Page.Failed -> null
+            } ?: break
+            if (page.isEmpty()) {
+                servedFrom = Long.MIN_VALUE
+                break
+            }
             candles.addAll(page)
             val oldestDay = page.minOf { it.day }
-            if (oldestDay <= fromDay) break
-            if (page.size < PAGE_SIZE) break   // reached the listing day
+            if (oldestDay <= fromDay) {
+                servedFrom = fromDay
+                break
+            }
+            if (page.size < PAGE_SIZE) {   // reached the listing day
+                servedFrom = Long.MIN_VALUE
+                break
+            }
             toTs = (oldestDay - 1) * DAY_SECONDS
         }
+        servedFrom?.let { ledger.markServed(symbol, it, toDay) }
         val byDay = candles.prices()?.toMap().orEmpty()
         val out = trimWindow(fromDay, toDay, byDay)
         if (out == null) {
             FileLog.d(TAG, "CC $symbol: pages came back without data for the window.")
             return null
         }
-        FileLog.d(TAG, "CC deep history for $symbol: ${out.size} days in $pages call(s) (process total now ${callsThisProcess}/100 per month).")
+        FileLog.d(TAG, "CC deep history for $symbol: ${out.size} days in $pages call(s) (${ledger.callsThisMonth()} this month).")
         return out
     }
 
     /** Counts the call; null when the budget is gone (and exhausts the pass). */
     private fun callBudget(): Boolean? {
-        if (callsThisPass >= MAX_CALLS_PER_PASS || callsThisProcess >= MAX_CALLS_PER_PROCESS) {
+        if (callsThisPass >= MAX_CALLS_PER_PASS || ledger.callsThisMonth() >= MAX_CALLS_PER_MONTH) {
             passExhausted = true
-            FileLog.w(TAG, "CC budget exhausted mid-series; stopping at ${callsThisProcess} calls this process.")
+            FileLog.w(TAG, "CC budget exhausted mid-series; stopping at ${ledger.callsThisMonth()} calls this month.")
             return null
         }
         callsThisPass++
-        callsThisProcess++
+        ledger.countCall()
         return true
     }
 
-    /** One page's candles; null for a miss or a failure (a quota or key reply also exhausts the pass). */
-    private fun fetchPage(symbol: String, toTs: Long): List<Candle>? {
+    private sealed interface Page {
+        data class Candles(val candles: List<Candle>) : Page
+
+        /** CC does not list the instrument. */
+        data object Unknown : Page
+
+        /** Any other failure (a quota or key reply also exhausts the pass). */
+        data object Failed : Page
+    }
+
+    private fun fetchPage(symbol: String, toTs: Long): Page {
         return try {
             val response = api.historicalDays(
                 market = MARKET, instrument = "$symbol-EUR", limit = PAGE_SIZE, toTs = toTs, apiKey = apiKey,
@@ -110,25 +144,30 @@ class CryptoCompareHistorySource(
                 code == 429 || reply?.let(::errorType) == RATE_LIMITED -> {
                     passExhausted = true
                     FileLog.w(TAG, "CC rate limited (HTTP $code); skipping CC for this pass.")
-                    null
+                    Page.Failed
                 }
 
                 code == 401 || code == 403 -> {
                     passExhausted = true
                     FileLog.w(TAG, "CC key rejected (HTTP $code); skipping CC for this pass.")
-                    null
+                    Page.Failed
+                }
+
+                code == 404 -> {
+                    FileLog.d(TAG, "CC $symbol: not listed (HTTP 404); not asked again for a while.")
+                    Page.Unknown
                 }
 
                 code != 200 || reply == null -> {
                     FileLog.d(TAG, "CC $symbol: no history (HTTP $code, error type ${reply?.let(::errorType)}).")
-                    null
+                    Page.Failed
                 }
 
-                else -> parseCandles(reply)
+                else -> parseCandles(reply)?.let(Page::Candles) ?: Page.Failed
             }
         } catch (e: Exception) {
             FileLog.d(TAG, "CC history failed for $symbol: $e")
-            null
+            Page.Failed
         }
     }
 
@@ -151,11 +190,11 @@ class CryptoCompareHistorySource(
         private const val DEEP_HORIZON_DAYS = 400L
 
         /**
-         * Hard caps — the monthly 100-call budget is the real constraint; a
-         * pass stays inside the API's 10-per-minute window.
+         * Hard caps — the key's 100 calls per month, with room left for the
+         * live price path; a pass stays inside the API's 10-per-minute window.
          */
         private const val MAX_CALLS_PER_PASS = 10
-        private const val MAX_CALLS_PER_PROCESS = 60
+        private const val MAX_CALLS_PER_MONTH = 60
 
         /** The API allows one call per second; the margin absorbs clock skew. */
         private const val SPACING_MS = 1100L
