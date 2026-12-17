@@ -12,6 +12,11 @@ object MappingGuess {
     /** Header-name keywords per field, most specific first. */
     private val COLUMN_WORDS: List<Pair<String, List<String>>> = listOf(
         "isin" to listOf("isin"),
+        // Before "iban": a statement names the own account and the partner's.
+        "account" to listOf("eigene iban", "own iban", "own account", "account iban"),
+        "iban" to listOf("iban"),
+        "mandate" to listOf("mandats id", "mandatsreferenz", "mandate reference", "mandate id", "mandate"),
+        "creditor" to listOf("creditor id", "gläubiger-id", "gläubiger id", "glaeubiger id", "creditor"),
         "date" to listOf("date", "datum", "buchtag", "buchungsdatum", "buchungstag", "timestamp", "time", "zeit"),
         "quantity" to listOf("quantity", "qty", "stück", "stueck", "anzahl", "nominal", "units", "shares", "menge", "volume"),
         "price" to listOf("price", "kurs", "preis", "rate"),
@@ -117,7 +122,8 @@ object MappingGuess {
     fun columnsOf(cells: List<String>): Map<String, String> {
         val used = mutableSetOf<String>()
         val out = mutableMapOf<String, String>()
-        // Exact names first, then names holding a keyword as a word ("EUR Amount").
+        // Exact names first, then names holding a keyword as a word ("EUR
+        // Amount") or ending a German compound ("Partnername").
         for (exact in listOf(true, false)) {
             for ((field, words) in COLUMN_WORDS) {
                 if (field in out) continue
@@ -125,7 +131,7 @@ object MappingGuess {
                     val c = cell.lowercase()
                     val tokens = c.split(Regex("[^\\p{L}0-9]+"))
                     cell !in used && words.any { w ->
-                        if (exact) c == w else if (' ' in w) w in c else w in tokens
+                        if (exact) c == w else if (' ' in w) w in c else w in tokens || compoundEnd(tokens, w)
                     }
                 } ?: continue
                 out[field] = hit
@@ -134,6 +140,10 @@ object MappingGuess {
         }
         return out
     }
+
+    // Short words ("art", "id") end too many unrelated compounds.
+    private fun compoundEnd(tokens: List<String>, word: String): Boolean =
+        word.length >= 4 && tokens.any { it.length > word.length && it.endsWith(word) }
 
     fun guess(lines: List<String>, id: String, name: String): MappingProfile {
         val delimiter = delimiterOf(lines)

@@ -1020,6 +1020,10 @@
     <string name="mapping_field_currency">Währung</string>
     <string name="mapping_field_description">Beschreibung</string>
     <string name="mapping_field_id">Zeilen-ID</string>
+    <string name="mapping_field_iban">Partner-IBAN</string>
+    <string name="mapping_field_mandate">SEPA-Mandat</string>
+    <string name="mapping_field_creditor">SEPA-Gläubiger-ID</string>
+    <string name="mapping_field_account">Eigenes Konto (IBAN)</string>
     <string name="mapping_section_amounts">Beträge</string>
     <string name="mapping_sign_asis">Vorzeichen wie in der Datei</string>
     <string name="mapping_sign_negate">Vorzeichen umgekehrt</string>

@@ -54,6 +54,10 @@ internal fun fieldLabel(field: String): Int = when (field) {
     "tax" -> R.string.mapping_field_tax
     "currency" -> R.string.mapping_field_currency
     "description" -> R.string.mapping_field_description
+    "iban" -> R.string.mapping_field_iban
+    "mandate" -> R.string.mapping_field_mandate
+    "creditor" -> R.string.mapping_field_creditor
+    "account" -> R.string.mapping_field_account
     else -> R.string.mapping_field_id
 }
 

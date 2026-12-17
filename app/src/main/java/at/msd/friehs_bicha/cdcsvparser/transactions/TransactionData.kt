@@ -31,6 +31,9 @@ class TransactionData(
     /** Which export the row came from (the core's RowSource tag); "" = unknown. */
     var source: String = ""
 
+    /** A bank row's counterparty and account, the core's `iban=…|mandate=…` pairs; "" = none. */
+    var party: String = ""
+
     fun toXml(): String {
         val serializer: XmlSerializer = Xml.newSerializer()
         val writer = StringWriter()
@@ -103,6 +106,10 @@ class TransactionData(
         serializer.text(source)
         serializer.endTag("", "source")
 
+        serializer.startTag("", "party")
+        serializer.text(party)
+        serializer.endTag("", "party")
+
         val formattedDate = STORAGE_DATE.format(requireNotNull(date) { "transaction $transactionId has no date" })
 
         serializer.startTag("", "transactionDate")
@@ -153,6 +160,7 @@ class TransactionData(
                         "outTx" -> isOutsideTransaction = parser.text.toBoolean()
                         "notes" -> notes = parser.text
                         "source" -> source = parser.text
+                        "party" -> party = parser.text
                     }
                 }
             }

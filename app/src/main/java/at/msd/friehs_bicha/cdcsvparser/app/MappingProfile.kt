@@ -84,7 +84,7 @@ data class MappingProfile(
         /** The fields a profile can map, in the order the editor shows them. */
         val FIELDS = listOf(
             "date", "amount", "kind", "asset", "isin", "name", "quantity", "price", "fee", "tax",
-            "currency", "description", "id",
+            "currency", "description", "id", "iban", "mandate", "creditor", "account",
         )
 
         private val ID = Regex("[A-Za-z0-9-]{1,64}")

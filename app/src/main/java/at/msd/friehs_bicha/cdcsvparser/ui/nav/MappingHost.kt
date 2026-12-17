@@ -34,10 +34,24 @@ import kotlinx.coroutines.withContext
 
 private const val UTF8 = "UTF-8"
 private const val CP1252 = "windows-1252"
-private val CHARSETS = listOf(UTF8, CP1252)
+private const val UTF16LE = "UTF-16LE"
+private const val UTF16BE = "UTF-16BE"
+private val CHARSETS = listOf(UTF8, CP1252, UTF16LE, UTF16BE)
 
-/** UTF-8 when the bytes are valid UTF-8, else the Windows code page German bank exports use. */
-internal fun detectCharset(bytes: ByteArray): String = try {
+/**
+ * UTF-16 by its byte order mark (Austrian bank apps export it; without the
+ * check it "decodes" as Windows-1252 with a NUL between the letters), UTF-8
+ * when the bytes are valid UTF-8, else the Windows code page German bank
+ * exports use. The UTF-16 decoders keep the mark as U+FEFF, which every
+ * reader strips like a UTF-8 one.
+ */
+internal fun detectCharset(bytes: ByteArray): String = when {
+    bytes.size >= 2 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte() -> UTF16LE
+    bytes.size >= 2 && bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte() -> UTF16BE
+    else -> utf8OrCp1252(bytes)
+}
+
+private fun utf8OrCp1252(bytes: ByteArray): String = try {
     Charsets.UTF_8.newDecoder()
         .onMalformedInput(CodingErrorAction.REPORT)
         .onUnmappableCharacter(CodingErrorAction.REPORT)
@@ -50,8 +64,8 @@ internal fun detectCharset(bytes: ByteArray): String = try {
 /**
  * The mapping editor for a stored [file] the app has no parser for:
  * Import stages the profile for the file and starts its import as a
- * mapped CSV (a file read as Windows-1252 is rewritten as UTF-8 first, the
- * encoding the import reads). [onSupportedExport] = the user says it is
+ * mapped CSV (a file read in another encoding is rewritten as UTF-8 first,
+ * the encoding the import reads). [onSupportedExport] = the user says it is
  * one of the known exports (the type picker takes over).
  */
 @Composable

@@ -1028,6 +1028,10 @@
     <string name="mapping_field_currency">Currency</string>
     <string name="mapping_field_description">Description</string>
     <string name="mapping_field_id">Row id</string>
+    <string name="mapping_field_iban">Partner IBAN</string>
+    <string name="mapping_field_mandate">SEPA mandate</string>
+    <string name="mapping_field_creditor">SEPA creditor ID</string>
+    <string name="mapping_field_account">Own account (IBAN)</string>
     <string name="mapping_section_amounts">Amounts</string>
     <string name="mapping_sign_asis">Sign as in the file</string>
     <string name="mapping_sign_negate">Sign inverted</string>

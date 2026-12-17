@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.fieldLabel
 import org.junit.Test
 import kotlin.random.Random
 
@@ -139,6 +140,37 @@ class MappingTest {
         assertEquals(SignMode.AS_IS, p.sign)
         assertEquals(listOf("02.06.2025", "Billa", "Kartenzahlung", "-23,40"), MappingGuess.split(bank[3], ';'))
         assertEquals("Kartenzahlung; online", MappingGuess.split(bank[4], ';')[2])
+    }
+
+    @Test
+    fun guessesTheSparkasseStatementColumns() {
+        val header = listOf(
+            "Buchungsdatum", "Partnername", "Partner IBAN", "BIC/SWIFT", "Partner Kontonummer", "Bankleitzahl",
+            "Betrag", "Währung", "Buchungs-Details", "Buchungsreferenz", "Notiz", "Valutadatum",
+            "Virtuelle Kartennummer", "Bezahlt mit", "App", "Zahlungsreferenz", "Mandats ID", "Creditor ID",
+            "Eigener Kontoname", "Eigene IBAN", "Empfänger-Überprüfung", "Diese IBAN ist registriert auf",
+        ).joinToString(";") { "\"$it\"" }
+        val row = "\"02.01.2023\";\"Nova Smith\";\"AT099999900077979860\";\"2SKB2SXXX\";\"77979860\";\"99999\";" +
+            "\"-1.234,56\";\"EUR\";\"\";\"61750849-5517\";\"\";\"02.01.2023\";\"\";\"\";\"\";\"\";\"\";\"\";" +
+            "\"Girokonto\";\"AT989999900000004711\";\"\";\"\""
+        val p = MappingGuess.guess(listOf(header, row), "u3", "Giro")
+        assertEquals(';', p.delimiter)
+        assertEquals(0, p.headerRows)
+        // German compounds: "Partnername" holds "name", "Buchungsreferenz" holds "referenz".
+        val expected = mapOf(
+            "date" to "Buchungsdatum", "name" to "Partnername", "amount" to "Betrag", "currency" to "Währung",
+            "description" to "Buchungs-Details", "id" to "Buchungsreferenz", "iban" to "Partner IBAN",
+            "mandate" to "Mandats ID", "creditor" to "Creditor ID", "account" to "Eigene IBAN",
+        )
+        assertEquals(expected, p.columns)
+        assertEquals(MappingTarget.CASH, p.target)
+        assertEquals(RowKind.DEPOSIT, p.defaultKind)
+        assertEquals(SignMode.AS_IS, p.sign)
+    }
+
+    @Test
+    fun everyFieldHasItsOwnLabel() {
+        assertEquals(MappingProfile.FIELDS.size, MappingProfile.FIELDS.map { fieldLabel(it) }.toSet().size)
     }
 
     @Test
