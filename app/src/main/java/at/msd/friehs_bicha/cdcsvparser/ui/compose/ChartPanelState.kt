@@ -318,19 +318,34 @@ internal fun rememberChartModel(
     val display by DisplayCurrency.state.collectAsState()
     // ALL FOUR series of the current frame (see [aggregateFrameSeries]); the
     // intraday frames' stock series are computed for all series at once.
-    // Net worth is the whole of it: offered on the daily frames without a part chosen.
-    val netWorth by rememberOffMain(historical, walletData, netWorthSeries, timeFrame, activePart) {
+    // Net worth is the whole of it: offered without a part chosen. Its
+    // day-level inputs (cash, bank, sheet) are parsed once here; the
+    // intraday frames add them to the slot portfolio inside [frameSeries].
+    val netWorthInputs by rememberOffMain(walletData, netWorthSeries, activePart) {
         val inputs = netWorthSeries
-        if (activePart != ChartPart.ALL || timeFrame.intradayFrame != null) {
+        if (activePart != ChartPart.ALL) {
             null
         } else {
             val snapshot = inputs.second.firstNotNullOfOrNull { NetWorthSnapshot.parse(it) }
-            netWorthSeries(
-                value = historical.value,
+            NetWorthInputs(
                 eurCash = walletData["EUR"].orEmpty(),
                 bank = BankSummary.parseSeries(inputs.first),
                 sheetLines = inputs.second,
                 sheetEmpty = snapshot == null || (snapshot.nonFinancialEur == 0.0 && snapshot.liabilitiesEur == 0.0),
+            )
+        }
+    }
+    val netWorth by rememberOffMain(historical, netWorthInputs, timeFrame) {
+        val inputs = netWorthInputs
+        if (inputs == null || timeFrame.intradayFrame != null) {
+            null
+        } else {
+            netWorthSeries(
+                value = historical.value,
+                eurCash = inputs.eurCash,
+                bank = inputs.bank,
+                sheetLines = inputs.sheetLines,
+                sheetEmpty = inputs.sheetEmpty,
                 frame = timeFrame,
                 today = today,
             )
@@ -339,6 +354,7 @@ internal fun rememberChartModel(
     val frameSeries by rememberOffMain(
         aggregateSpent, historical, subDaily, transferFlow, timeFrame, window, nowTsSec, rangeStart, rangeEnd,
         spentCumulative, spentKnown, history, intraday, currentPrices, aggregateWallets, display, netWorth,
+        netWorthInputs,
     ) {
         val sub = subDaily
         // The ledger's sub-daily cost plus the uncosted transfer legs, as on the daily frames.
@@ -374,11 +390,21 @@ internal fun rememberChartModel(
             spentCumulative = spentCumulative,
             spentKnown = spentKnown,
         ).let { m ->
+            val inputs = netWorthInputs
             val line = netWorth
-            if (line == null || line.points.isEmpty()) {
-                m
-            } else {
-                m + (ChartSeries.NET_WORTH to limitRange(line.points, line.withoutSheetCount, timeFrame, rangeStart, rangeEnd))
+            when {
+                intradayStock != null && inputs != null -> {
+                    val slots = intradayNetWorthSeries(
+                        value = intradayStock.value,
+                        eurCash = inputs.eurCash,
+                        bank = inputs.bank,
+                        sheetLines = inputs.sheetLines,
+                        sheetEmpty = inputs.sheetEmpty,
+                    )
+                    if (slots.points.isEmpty()) m else m + (ChartSeries.NET_WORTH to (slots.points to slots.withoutSheetCount))
+                }
+                line == null || line.points.isEmpty() -> m
+                else -> m + (ChartSeries.NET_WORTH to limitRange(line.points, line.withoutSheetCount, timeFrame, rangeStart, rangeEnd))
             }
         }.mapValues { (_, v) -> v.first.inDisplayCurrency() to v.second }
     }

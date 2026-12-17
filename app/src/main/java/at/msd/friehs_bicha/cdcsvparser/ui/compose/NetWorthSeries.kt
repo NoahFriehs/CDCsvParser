@@ -11,6 +11,14 @@ import java.time.LocalDate
  */
 data class NetWorthLine(val points: List<ChartPoint>, val withoutSheetCount: Int)
 
+/** The net-worth line's day-level inputs, parsed once per post. */
+data class NetWorthInputs(
+    val eurCash: List<WalletDay>,
+    val bank: List<Pair<LocalDate, Double>>,
+    val sheetLines: List<String>,
+    val sheetEmpty: Boolean,
+)
+
 /**
  * Per bucket, at its last day (today for the open one): the priced
  * portfolio ([value], the chart's VALUE buckets by key) + the EUR cash
@@ -43,18 +51,50 @@ fun netWorthSeries(
         lastDayOf[bucketKey(day, frame)] = day
         day = day.plusDays(1)
     }
+    return sumPerDay(lastDayOf.map { (key, at) -> Triple(key, at, valueByKey[key] ?: 0.0) }, eurCash, bank, sheetLines, sheetEmpty)
+}
+
+/**
+ * The net-worth line on an intraday frame: per window slot of [value] (the
+ * intraday portfolio, keys "YYYY-MM-DD HH:MM"), the slot's priced
+ * portfolio + the cash, bank and sheet value held on the slot's day (those
+ * three are only known per day, so they step at midnight).
+ */
+fun intradayNetWorthSeries(
+    value: List<ChartPoint>,
+    eurCash: List<WalletDay>,
+    bank: List<Pair<LocalDate, Double>>,
+    sheetLines: List<String>,
+    sheetEmpty: Boolean,
+): NetWorthLine = sumPerDay(
+    value.mapNotNull { p -> bucketEndDay(p.key)?.let { Triple(p.key, it, p.value) } },
+    eurCash,
+    bank,
+    sheetLines,
+    sheetEmpty,
+)
+
+/** Each (key, day, portfolio) + the cash, bank and sheet value held on that day; days ascending. */
+private fun sumPerDay(
+    slots: List<Triple<String, LocalDate, Double>>,
+    eurCash: List<WalletDay>,
+    bank: List<Pair<LocalDate, Double>>,
+    sheetLines: List<String>,
+    sheetEmpty: Boolean,
+): NetWorthLine {
     var eurAt = 0
     var bankAt = 0
     var leading = true
     var withoutSheet = 0
-    val points = lastDayOf.map { (key, at) ->
+    val points = slots.map { (key, at, portfolio) ->
         while (eurAt < eurCash.size && eurCash[eurAt].date <= at) eurAt++
         while (bankAt < bank.size && bank[bankAt].first <= at) bankAt++
         val cash = eurCash.getOrNull(eurAt - 1)?.balance?.coerceAtLeast(0.0) ?: 0.0
         val bankEur = bank.getOrNull(bankAt - 1)?.second ?: 0.0
         val sheet = if (sheetEmpty) 0.0 else NetWorthSnapshot.sheetValueAt(sheetLines, at)
         if (sheet == null && leading) withoutSheet++ else leading = false
-        ChartPoint(key, (valueByKey[key] ?: 0.0) + cash + bankEur + (sheet ?: 0.0))
+        ChartPoint(key, portfolio + cash + bankEur + (sheet ?: 0.0))
     }
     return NetWorthLine(points, withoutSheet)
 }
+

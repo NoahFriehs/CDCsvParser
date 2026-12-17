@@ -3,6 +3,7 @@ package at.msd.friehs_bicha.cdcsvparser
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ChartPoint
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TimeFrame
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.WalletDay
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.intradayNetWorthSeries
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.netWorthSeries
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -55,5 +56,29 @@ class NetWorthSeriesTest {
     fun nothingToDraw() {
         val line = netWorthSeries(emptyList(), emptyList(), emptyList(), emptyList(), true, TimeFrame.DAY, d(5, 3))
         assertEquals(0, line.points.size)
+    }
+
+    @Test
+    fun anIntradayFrameAddsEachSlotsDayStateToItsPortfolioValue() {
+        val line = intradayNetWorthSeries(
+            value = listOf(
+                ChartPoint("2026-05-01 23:30", 100.0),
+                ChartPoint("2026-05-01 23:45", 110.0),
+                ChartPoint("2026-05-02 00:00", 105.0),
+            ),
+            eurCash = listOf(WalletDay(d(4, 1), 20.0, 0.0), WalletDay(d(5, 2), 30.0, 0.0)),
+            bank = listOf(d(4, 1) to 1000.0, d(5, 2) to 900.0),
+            sheetLines = listOf("NW;1;2;3;4", "SV;2026-05-02;-50"),
+            sheetEmpty = false,
+        )
+        assertEquals(
+            listOf(
+                ChartPoint("2026-05-01 23:30", 100.0 + 20.0 + 1000.0),
+                ChartPoint("2026-05-01 23:45", 110.0 + 20.0 + 1000.0),
+                ChartPoint("2026-05-02 00:00", 105.0 + 30.0 + 900.0 - 50.0),
+            ),
+            line.points,
+        )
+        assertEquals(2, line.withoutSheetCount)
     }
 }
