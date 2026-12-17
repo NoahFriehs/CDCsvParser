@@ -65,7 +65,7 @@
     <string name="chart_intraday_note_window">Zeitraum %1$s – %2$s · Daten bis %3$s</string>
     <string name="chart_no_data">Keine Daten für diese Auswahl.</string>
     <string name="chart_history_loading">Preisverlauf: %1$d von %2$d …</string>
-    <string name="chart_history_estimated_note">Gestrichelter Abschnitt: geschätzt – die kostenlose Preisgeschichte reicht nur ~1 Jahr zurück.</string>
+    <string name="chart_history_estimated_note">Gestrichelter Abschnitt: geschätzt – keine Preisquelle kennt die früheren Tage dieser Münze.</string>
     <string name="chart_wallet_total">Gesamt</string>
     <string name="range_all">Max</string>
     <string name="range_one_week">1 W</string>
@@ -101,7 +101,7 @@
     <string name="export_not_ready">Noch nichts zu exportieren - zuerst Daten importieren.</string>
     <string name="export_failed">Export fehlgeschlagen.</string>
     <string name="type_other">Sonstiges</string>
-    <string name="priceAttribution">Preise bereitgestellt von \n<a href="https://www.bitstamp.net/">Bitstamp</a>, <a href="https://min-api.cryptocompare.com/">CryptoCompare API</a>, <a href="https://www.kraken.com/">Kraken</a> &amp; <a href="https://www.coingecko.com/">CoinGecko</a></string>
+    <string name="priceAttribution">Preise bereitgestellt von \n<a href="https://www.bitstamp.net/">Bitstamp</a>, <a href="https://www.binance.com/">Binance</a>, <a href="https://crypto.com/">Crypto.com</a>, <a href="https://developers.coindesk.com/">CryptoCompare (CoinDesk Data)</a>, <a href="https://www.kraken.com/">Kraken</a> &amp; <a href="https://www.coingecko.com/">CoinGecko</a></string>
     <string name="settings">Einstellungen</string>
     <string name="wallet_incomplete_history">Negativ durch unvollständigen Export – die frühesten Transaktionen fehlen</string>
     <string name="email">E-Mail</string>

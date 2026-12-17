@@ -66,7 +66,7 @@
     <string name="chart_intraday_note_window">Range %1$s – %2$s · data until %3$s</string>
     <string name="chart_no_data">No data for this selection.</string>
     <string name="chart_history_loading">Price history: %1$d of %2$d …</string>
-    <string name="chart_history_estimated_note">Dashed section: estimated — the free price history only goes back ~1 year.</string>
+    <string name="chart_history_estimated_note">Dashed section: estimated — no price source has this coin\'s earlier days.</string>
     <string name="chart_wallet_total">Total</string>
     <string name="range_all">Max</string>
     <string name="range_one_week">1W</string>
@@ -102,7 +102,7 @@
     <string name="export_not_ready">Nothing to export yet - import data first.</string>
     <string name="export_failed">Export failed.</string>
     <string name="type_other">Other</string>
-    <string name="priceAttribution">Prices provided by \n<a href="https://www.bitstamp.net/">Bitstamp</a>, <a href="https://min-api.cryptocompare.com/">CryptoCompare API</a>, <a href="https://www.kraken.com/">Kraken</a> &amp; <a href="https://www.coingecko.com/">CoinGecko</a></string>
+    <string name="priceAttribution">Prices provided by \n<a href="https://www.bitstamp.net/">Bitstamp</a>, <a href="https://www.binance.com/">Binance</a>, <a href="https://crypto.com/">Crypto.com</a>, <a href="https://developers.coindesk.com/">CryptoCompare (CoinDesk Data)</a>, <a href="https://www.kraken.com/">Kraken</a> &amp; <a href="https://www.coingecko.com/">CoinGecko</a></string>
     <string name="settings">Settings</string>
     <string name="wallet_incomplete_history">Negative from a partial export — the earliest transactions are missing</string>
     <string name="email">Email</string>
