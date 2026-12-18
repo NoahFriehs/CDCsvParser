@@ -423,7 +423,8 @@ class RowModelsTest {
     @Test
     fun aDateOnlyRowShowsNoTime() {
         // Midnight on the dot is the core's "no time held" marker (bank
-        // statements, TR statements carry only a day).
+        // statements, TR statements and a flatex note without an execution
+        // time carry only a day).
         assertEquals("02.01.2023", formatTransactionDate(LocalDateTime.of(2023, 1, 2, 0, 0), Locale.GERMANY))
         val timed = formatTransactionDate(LocalDateTime.of(2023, 1, 2, 0, 1), Locale.GERMANY)
         assertTrue(timed, timed.startsWith("02.01.2023") && timed.endsWith("00:01"))
