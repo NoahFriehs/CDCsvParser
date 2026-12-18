@@ -48,6 +48,50 @@ class FireLinesTest {
     }
 
     @Test
+    fun flatSavingRoundTrips() {
+        val flat = FireSettings(savingsMonthly = 500.0, savingsIndexed = false)
+        assertEquals("FI;4;-;500;7.1;15;-;-;2;-;-;-;-;flat", flat.toLine())
+        assertEquals(flat, FireSettings.parse(flat.toLine()))
+        assertEquals(FireSettings(), FireSettings.parse("FI;4;-;-;7.1;15;-;-;2;-;-;-;-;indexed"))
+        assertNull(FireSettings.parse("FI;4;-;-;7.1;15;-;-;2;-;-;-;-;x"))
+        assertEquals(false, fireSettingsFrom("", "500", "4", "7.1", "15", "", "", currentYear = 2026, savingsIndexed = false)?.savingsIndexed)
+    }
+
+    @Test
+    fun futureEurosDateEveryFigure() {
+        val fire = FireOverview.parse(
+            listOf("FI;4;-;-;7.1;15;1990;60;2;1000;67;-;-") + coreOutput.drop(1) +
+                listOf("WD;2037-02;11480;2057-01;forever;-;0.9;2090-03"),
+        )!!
+        val now = YearMonth.of(2026, 1)
+        val today = fire.shown(now, future = false)
+        assertEquals(FireOverview.Dated(587000.0, null), today.fireNumber)
+        assertEquals(FireOverview.Dated(1000.0, null), today.pension)
+        val future = fire.shown(now, future = true)
+        // The FIRE number and the expenses in the euros of the FIRE month (2037-02, 133 months on).
+        val grown = Math.pow(1.02, 133 / 12.0)
+        assertEquals(YearMonth.of(2037, 2), future.fireNumber!!.month)
+        assertEquals(587000.0 * grown, future.fireNumber!!.eur, 1e-6)
+        assertEquals(23480.0 * grown, future.expensesYear!!.eur, 1e-6)
+        assertEquals(YearMonth.of(2037, 2), future.expensesYear!!.month)
+        // The pension from its start, the withdrawal at the stop.
+        assertEquals(FireOverview.Dated(1000.0 * Math.pow(1.02, 372 / 12.0), YearMonth.of(2057, 1)), future.pension)
+        assertEquals(FireOverview.Dated(11480.0 * grown, YearMonth.of(2037, 2)), future.withdrawYear)
+    }
+
+    @Test
+    fun futureChartKeepsTheTargetAndTheRecordedHistory() {
+        val fire = FireOverview.parse(coreOutput)!!
+        val future = fireChartSeries(fire, YearMonth.of(2026, 1), nominal = true)
+        // The core's history is in today's euros: future euros show it as recorded.
+        assertEquals(230000.0 / Math.pow(1.02, 2 / 12.0), future.history[0].second, 1e-6)
+        assertEquals(listOf(2f, 14f, 62f), future.targetRising.map { it.first })
+        assertEquals(587000.0, future.targetRising[0].second, 1e-6)
+        assertEquals(587000.0 * Math.pow(1.02, 5.0), future.targetRising[2].second, 1e-6)
+        assertEquals(emptyList<Pair<Float, Double>>(), fireChartSeries(fire, YearMonth.of(2026, 1)).targetRising)
+    }
+
+    @Test
     fun parsesTheWithdrawalPhaseAndTheCoastDate() {
         val lines = coreOutput + listOf(
             "CD;2031-04",

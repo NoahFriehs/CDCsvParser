@@ -27,6 +27,8 @@ internal data class FireChartSeries(
     val p50: List<Pair<Float, Double>>,
     val p90: List<Pair<Float, Double>>,
     val target: Double?,
+    /** Future euros: the FIRE number in the euros of each month (a rising line instead of [target]). */
+    val targetRising: List<Pair<Float, Double>> = emptyList(),
     /** After the saving stops (empty without a withdrawal phase); joins the lines above at one point. */
     val afterExpected: List<Pair<Float, Double>> = emptyList(),
     val afterP10: List<Pair<Float, Double>> = emptyList(),
@@ -38,18 +40,19 @@ internal data class FireChartSeries(
  * Maps the core's lines onto one month axis: the history at its months, the
  * projection from [now] (today's investable value) at yearly steps. With a
  * withdrawal phase its path (saving until the stop, then withdrawing)
- * replaces the projection and splits at the stop. [nominal] = the projected
- * values in the euros of their month (the history is as recorded; the FIRE
- * number line is dropped - it is a today's-euros figure).
+ * replaces the projection and splits at the stop. [nominal] = every value
+ * in the euros of its month: the projection grown, the history (today's
+ * euros from the core) back to as recorded, the FIRE number a rising line.
  */
 internal fun fireChartSeries(fire: FireOverview, now: YearMonth, nominal: Boolean = false): FireChartSeries {
     val start = fire.history.firstOrNull()?.first?.takeIf { it < now } ?: now
     fun x(month: YearMonth): Float = (month.year * 12L + month.monthValue - (start.year * 12L + start.monthValue)).toFloat()
     val origin = x(now) to fire.investableEur
     val years = fire.phase.ifEmpty { fire.projection }
+    fun shown(eur: Double, month: YearMonth) = if (nominal) fire.nominal(eur, month, now) else eur
     fun line(pick: (FireOverview.ProjectionYear) -> Double) = listOf(origin) + years.map {
         val month = now.plusYears(it.year.toLong())
-        x(month) to (if (nominal) fire.nominal(pick(it), month, now) else pick(it))
+        x(month) to shown(pick(it), month)
     }
     val stopX = fire.withdrawal?.takeIf { fire.phase.isNotEmpty() }?.start?.let { x(it) }
     // The first point at or after the stop belongs to both parts, so they join.
@@ -65,12 +68,18 @@ internal fun fireChartSeries(fire: FireOverview, now: YearMonth, nominal: Boolea
     val (p90, afterP90) = split(line { it.p90Eur })
     return FireChartSeries(
         start = start,
-        history = fire.history.map { (m, v) -> x(m) to v },
+        history = fire.history.map { (m, v) -> x(m) to shown(v, m) },
         expected = expected,
         p10 = p10,
         p50 = p50,
         p90 = p90,
         target = fire.fireNumberEur.takeIf { !nominal },
+        targetRising = fire.fireNumberEur?.takeIf { nominal }?.let { number ->
+            listOf(x(now) to number) + years.map {
+                val month = now.plusYears(it.year.toLong())
+                x(month) to shown(number, month)
+            }
+        }.orEmpty(),
         afterExpected = afterExpected,
         afterP10 = afterP10,
         afterP50 = afterP50,
@@ -143,7 +152,7 @@ private fun LineChart.applyFire(series: FireChartSeries, colors: FireChartColors
     val target = series.target?.let { DisplayCurrency.fromEur(it) }
     // The upper band of the decades after the stop runs to many times the
     // rest: it is clipped at the top rather than flattening the way there.
-    val all = (series.history + series.expected + series.p10 + series.p90 + series.afterExpected + series.afterP10)
+    val all = (series.history + series.expected + series.p10 + series.p90 + series.afterExpected + series.afterP10 + series.targetRising)
         .map { DisplayCurrency.fromEur(it.second) }
     val bottom = minOf(0.0, all.minOrNull() ?: 0.0)
     axisLeft.axisMinimum = bottom.toFloat()
@@ -187,6 +196,9 @@ private fun LineChart.applyFire(series: FireChartSeries, colors: FireChartColors
         add(line(series.p50, 1f, colors.line, 140))
         if (series.history.isNotEmpty()) add(line(series.history, 2f, colors.line))
         add(line(series.expected, 2f, colors.line))
+        if (series.targetRising.isNotEmpty()) {
+            add(line(series.targetRising, 1.5f, colors.target).apply { enableDashedLine(10f, 6f, 0f) })
+        }
     }
     data = LineData(sets)
     extraBottomOffset = 4f

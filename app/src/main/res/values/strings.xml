@@ -763,6 +763,9 @@
     <string name="fire_expenses_measured">measured from your bank account (last 12 months)</string>
     <string name="fire_savings_measured">income less spending, measured from your bank account (last 12 months)</string>
     <string name="fire_savings_none">no history yet, counted as 0</string>
+    <string name="fire_savings_growth">Saving over the years</string>
+    <string name="fire_savings_indexed">rises with inflation</string>
+    <string name="fire_savings_flat">same euro amount, worth less each year</string>
     <string name="fire_swr">Withdrawal rate</string>
     <string name="fire_return">Return per year (before inflation)</string>
     <string name="fire_volatility">Volatility per year</string>
@@ -784,10 +787,11 @@
         <item quantity="one">within %1$d year</item>
         <item quantity="other">within %1$d years</item>
     </plurals>
-    <string name="fire_footnote">The return is entered before inflation; the model takes the inflation off, so all figures are in today\'s money unless you switch to future euros. FIRE number = yearly expenses ÷ withdrawal rate. Withdrawals and pension are before tax. Investable net worth leaves out non-financial assets such as a home. A model, not financial advice.</string>
+    <string name="fire_footnote">The return is entered before inflation; the model takes the inflation off, so all figures are in today\'s money unless you switch to future euros. Past spending, saving and the history are grown to today\'s money too. FIRE number = yearly expenses ÷ withdrawal rate. Withdrawals and pension are before tax. Investable net worth leaves out non-financial assets such as a home. A model, not financial advice.</string>
     <string name="fire_dialog_title">FIRE inputs</string>
     <string name="fire_field_expenses">Monthly expenses (empty = automatic)</string>
     <string name="fire_field_savings">Monthly saving (empty = automatic)</string>
+    <string name="fire_field_savings_indexed">Raise the saving with inflation</string>
     <string name="fire_field_swr">Withdrawal rate in %</string>
     <string name="fire_field_return">Return in % (before inflation)</string>
     <string name="fire_field_volatility">Volatility in %</string>
@@ -823,7 +827,8 @@
     <string name="fire_coast_date_never">not by age %1$d</string>
     <string name="fire_show_today">Today\'s euros</string>
     <string name="fire_show_nominal">Future euros</string>
-    <string name="fire_nominal_note">Future euros at %1$s inflation a year; the FIRE number line is hidden.</string>
+    <string name="fire_nominal_note">Future euros at %1$s inflation a year: each value in the euros of its month, the history as recorded.</string>
+    <string name="fire_in_euros_of">in euros of %1$s</string>
     <string name="privacy_hide">Hide amounts</string>
     <string name="privacy_show">Show amounts</string>
     <string name="privacy_mode_title">Privacy mode</string>

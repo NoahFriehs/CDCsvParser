@@ -8,10 +8,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -21,8 +23,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
@@ -46,6 +50,7 @@ internal fun FireDialog(initial: FireSettings, onDismiss: () -> Unit, onSave: su
     var pensionAge by remember { mutableStateOf(initial.pensionAge?.toString() ?: "") }
     var endAge by remember { mutableStateOf(initial.endAge?.toString() ?: "") }
     var stop by remember { mutableStateOf(initial.stopMonth?.toString() ?: initial.stopAge?.toString() ?: "") }
+    var savingsIndexed by remember { mutableStateOf(initial.savingsIndexed) }
     var error by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -60,6 +65,17 @@ internal fun FireDialog(initial: FireSettings, onDismiss: () -> Unit, onSave: su
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 FireField(stringResource(R.string.fire_field_expenses), expenses) { expenses = it; error = false }
                 FireField(stringResource(R.string.fire_field_savings), savings) { savings = it; error = false }
+                // The whole row toggles, so the label is the switch's accessible name.
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .toggleable(value = savingsIndexed, role = Role.Switch, onValueChange = { savingsIndexed = it })
+                        .padding(vertical = 8.dp),
+                ) {
+                    Text(stringResource(R.string.fire_field_savings_indexed), modifier = Modifier.weight(1f))
+                    Switch(checked = savingsIndexed, onCheckedChange = null)
+                }
                 FireField(stringResource(R.string.fire_field_swr), swr) { swr = it; error = false }
                 FireField(stringResource(R.string.fire_field_return), returnPct, signed = true) { returnPct = it; error = false }
                 FireField(stringResource(R.string.fire_field_inflation), inflation, signed = true) { inflation = it; error = false }
@@ -86,6 +102,7 @@ internal fun FireDialog(initial: FireSettings, onDismiss: () -> Unit, onSave: su
                     val settings = fireSettingsFrom(
                         expenses, savings, swr, returnPct, volatility, birth, retire,
                         inflation = inflation, pension = pension, pensionAge = pensionAge, endAge = endAge, stop = stop,
+                        savingsIndexed = savingsIndexed,
                     )
                     if (settings == null) error = true else save(settings)
                 },
@@ -123,6 +140,7 @@ internal fun fireSettingsFrom(
     pensionAge: String = "",
     endAge: String = "",
     stop: String = "",
+    savingsIndexed: Boolean = true,
 ): FireSettings? {
     fun num(s: String) = TypedNumber.parse(s)?.takeIf { it.isFinite() }
     fun optNum(s: String): Result<Double?> =
@@ -149,6 +167,7 @@ internal fun fireSettingsFrom(
         endAge = optInt(endAge, 50..120).getOrElse { return null },
         stopMonth = stopMonth,
         stopAge = stopAge,
+        savingsIndexed = savingsIndexed,
     )
 }
 

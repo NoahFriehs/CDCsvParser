@@ -13,7 +13,8 @@ enum class FireSource { AUTO, MEASURED, MANUAL, NONE }
  * NOMINAL - the core subtracts [inflationPct]. Saving stops at [stopMonth],
  * or at [stopAge], or (both null) at the FIRE month.
  * Line: `FI;<swrPct>;<expensesMonthly|->;<savingsMonthly|->;<returnPct>;<volatilityPct>;<birthYear|->;<retireAge|->;
- * <inflationPct>;<pensionMonthly|->;<pensionAge|->;<endAge|->;<stop YYYY-MM|age|->`
+ * <inflationPct>;<pensionMonthly|->;<pensionAge|->;<endAge|->;<stop YYYY-MM|age|->[;flat]`
+ * (the saving field: absent = indexed; the core writes it only for flat).
  */
 data class FireSettings(
     val swrPct: Double = 4.0,
@@ -32,6 +33,8 @@ data class FireSettings(
     val endAge: Int? = null,
     val stopMonth: YearMonth? = null,
     val stopAge: Int? = null,
+    /** true = the saving rises with inflation; false = the same euros every month. */
+    val savingsIndexed: Boolean = true,
 ) {
     fun toLine(): String = listOf(
         KIND,
@@ -47,14 +50,19 @@ data class FireSettings(
         pensionAge?.toString() ?: "-",
         endAge?.toString() ?: "-",
         stopMonth?.toString() ?: stopAge?.toString() ?: "-",
-    ).joinToString(";")
+    ).joinToString(";") + if (savingsIndexed) "" else ";flat"
 
     companion object {
         const val KIND = "FI"
 
         fun parse(line: String): FireSettings? {
             val f = line.split(';')
-            if (f.size != 13 || f[0] != KIND) return null
+            if ((f.size != 13 && f.size != 14) || f[0] != KIND) return null
+            val indexed = when (f.getOrNull(13)) {
+                null, "indexed" -> true
+                "flat" -> false
+                else -> return null
+            }
             fun opt(s: String): Double? = if (s == "-") null else s.toDoubleOrNull()
             fun optInt(s: String): Result<Int?> =
                 if (s == "-") Result.success(null) else s.toIntOrNull()?.let { Result.success(it) } ?: Result.failure(IllegalArgumentException())
@@ -74,6 +82,7 @@ data class FireSettings(
                 endAge = optInt(f[11]).getOrElse { return null },
                 stopMonth = stopMonth,
                 stopAge = if (stopMonth != null) null else optInt(stop).getOrElse { return null },
+                savingsIndexed = indexed,
             )
         }
 
@@ -131,6 +140,26 @@ data class FireOverview(
         val successShare: Double,
         val end: YearMonth,
     )
+
+    /** A money figure in the euros of [month] (null = today's). */
+    data class Dated(val eur: Double, val month: YearMonth?)
+
+    /** The screen's dated figures; null = not known. */
+    data class Shown(val fireNumber: Dated?, val expensesYear: Dated?, val pension: Dated?, val withdrawYear: Dated?)
+
+    /** The dated figures in today's euros, or with [future] in the euros of their month. */
+    fun shown(now: YearMonth, future: Boolean): Shown {
+        // Without a month (no FIRE month, no pension start) a figure stays in today's euros.
+        fun at(eur: Double?, month: YearMonth?) = eur?.let {
+            if (future && month != null) Dated(nominal(it, month, now), month) else Dated(it, null)
+        }
+        return Shown(
+            fireNumber = at(fireNumberEur, fireMonth),
+            expensesYear = at(expensesYearEur, fireMonth),
+            pension = at(settings.pensionMonthly, withdrawal?.pensionFrom),
+            withdrawYear = at(withdrawal?.withdrawYearEur, withdrawal?.start),
+        )
+    }
 
     /** [eur] in today's euros as the euros of [month] at the settings' inflation. */
     fun nominal(eur: Double, month: YearMonth, now: YearMonth): Double {
