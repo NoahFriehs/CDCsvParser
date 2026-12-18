@@ -24,6 +24,9 @@ interface SheetSource {
     /** The bank accounts (the core's BANK query). */
     fun bank(): List<String> = emptyList()
 
+    /** The cash flows (the core's FLOWS query). */
+    fun flows(): List<String> = emptyList()
+
     /** Adds or replaces one sheet line; false = the core rejected it. */
     fun upsert(line: String): Boolean = false
 
@@ -42,6 +45,8 @@ object CoreSheet : SheetSource {
     override fun fire(series: List<String>): List<String> = CoreService.query("FIRE;" + series.joinToString("|"))
 
     override fun bank(): List<String> = CoreService.query("BANK")
+
+    override fun flows(): List<String> = CoreService.query("FLOWS")
 
     override fun upsert(line: String): Boolean = CoreService.sheetUpsert(line)
 

@@ -13,6 +13,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.BankSummary
 import at.msd.friehs_bicha.cdcsvparser.app.NetWorthSnapshot
 import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
+import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.price.IntradayHistory
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
@@ -178,6 +179,8 @@ internal class ChartModel(
     val benchmarkAllowed: Boolean,
     val benchmarkLine: List<Double?>?,
     val benchmarkLoading: Boolean,
+    /** The bank data's salary level jumps (the net-worth line marks them). */
+    val salaryJumps: List<FlowLines.Jump> = emptyList(),
 ) {
     /** Wallet mode keys off the scope, not the line: a loading wallet line keeps the chip selected. */
     val inWalletMode: Boolean get() = activeScope != null
@@ -205,6 +208,10 @@ internal fun rememberChartModel(
 ): ChartModel {
     val today = state.today
     val seriesData by rememberOffMain(dailySeries) { parseDailySeries(dailySeries) }
+    // Keyed on the bank rows: a price re-post leaves them, an import moves them.
+    val salaryJumps by produceState(emptyList<FlowLines.Jump>(), netWorthSeries.first) {
+        value = coreOrBusy { core.salaryJumps() } ?: value
+    }
     val walletData by rememberOffMain(walletSeries) { parseWalletSeries(walletSeries) }
     // The aggregate (all-wallets) chart keeps the card scope: the cash
     // wallets (EUR, USD, ...) are first-class per-wallet scope entries (face
@@ -482,5 +489,6 @@ internal fun rememberChartModel(
         benchmarkAllowed = benchmarkAllowed,
         benchmarkLine = benchmarkLine,
         benchmarkLoading = benchmarkDaily == null,
+        salaryJumps = salaryJumps,
     )
 }

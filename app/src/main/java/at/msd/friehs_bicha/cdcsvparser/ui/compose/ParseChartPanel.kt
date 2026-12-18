@@ -9,6 +9,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,6 +87,12 @@ internal fun ChartPanel(
     val (points, estimatedCount) = if (inWalletMode)
         model.walletLine ?: (emptyList<ChartPoint>() to 0)
         else model.frameSeries[selectedSeries] ?: (emptyList<ChartPoint>() to 0)
+    // Salary jumps mark the net-worth line only: a salary says nothing about a coin's value.
+    val jumpMarkers by rememberOffMain(points, model.salaryJumps, timeFrame, selectedSeries, useOverlay, inWalletMode) {
+        if (useOverlay || inWalletMode || selectedSeries != ChartSeries.NET_WORTH) emptyList()
+        else salaryJumpMarkers(points, model.salaryJumps, timeFrame)
+    }
+    val salaryLabel = stringResource(R.string.chart_salary_jump)
     val visibleStock = when {
         inWalletMode -> true   // the wallet line is a valued (stock) line
         isAll -> state.allVisible.any { !it.isFlow }
@@ -233,6 +240,8 @@ internal fun ChartPanel(
                     onPointSelected = { state.selectedPoint = it },
                     benchmark = model.benchmarkLine,
                     benchmarkColor = benchmarkColor,
+                    markers = jumpMarkers.map { (i, pct) -> i to salaryLabel.format("%+d".format(pct)) },
+                    markerColor = toArgbInt(MaterialTheme.colorScheme.tertiary),
                 )
                 if (benchmarkAllowed && benchmark.isNotEmpty()) {
                     BenchmarkResult(selected = benchmark, line = model.benchmarkLine, loading = model.benchmarkLoading)

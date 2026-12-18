@@ -43,6 +43,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.BankSummary
 import at.msd.friehs_bicha.cdcsvparser.app.FireOverview
 import at.msd.friehs_bicha.cdcsvparser.app.GoalProgressRow
 import at.msd.friehs_bicha.cdcsvparser.app.NetWorthSnapshot
+import at.msd.friehs_bicha.cdcsvparser.app.networth.NetWorthBridge
 import at.msd.friehs_bicha.cdcsvparser.app.networth.NetWorthSankey
 import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyInputs
 import at.msd.friehs_bicha.cdcsvparser.ui.display.goalMetricLabelRes
@@ -75,6 +76,8 @@ fun NetWorthScreen(
     onFireClick: () -> Unit = {},
     /** The bank accounts (inside the tracked assets); empty = no row. */
     bank: BankSummary = BankSummary.EMPTY,
+    /** The "What changed" bridges per period; null or empty = no card. */
+    bridges: List<NetWorthBridge.Bridge>? = null,
 ) {
     val trackedLabel = stringResource(R.string.networth_row_tracked)
     val assetsLabel = stringResource(R.string.networth_row_assets)
@@ -225,6 +228,10 @@ fun NetWorthScreen(
             // The goals card: hidden until the user has a goal (no goals
             // = nothing to show, no empty-state noise on the headline
             // screen).
+            if (!bridges.isNullOrEmpty()) {
+                Spacer(Modifier.height(24.dp))
+                NetWorthBridgeCard(bridges)
+            }
             if (fire != null) {
                 Spacer(Modifier.height(24.dp))
                 FireSummaryCard(fire, onFireClick)

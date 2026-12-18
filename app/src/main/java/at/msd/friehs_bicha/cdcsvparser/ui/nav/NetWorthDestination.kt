@@ -18,8 +18,10 @@ import at.msd.friehs_bicha.cdcsvparser.app.GoalLine
 import at.msd.friehs_bicha.cdcsvparser.app.GoalProgress
 import at.msd.friehs_bicha.cdcsvparser.app.GoalProgressRow
 import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
+import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
 import at.msd.friehs_bicha.cdcsvparser.app.NetWorthSnapshot
 import at.msd.friehs_bicha.cdcsvparser.app.NonFinancialAssetLine
+import at.msd.friehs_bicha.cdcsvparser.app.networth.NetWorthBridge
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnSeriesBuilder
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
 import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyInputs
@@ -94,8 +96,17 @@ class NetWorthViewModel(
     var fire by mutableStateOf<FireOverview?>(null)
         private set
 
+    /** The "What changed" bridges per period, the first the default; null before the first build. */
+    var bridges by mutableStateOf<List<NetWorthBridge.Bridge>?>(null)
+        private set
+
     // The priced returns lines the FIRE query reads its saving and history from.
     private var fireSeries: List<String> = emptyList()
+
+    private var bridgesFor: Pair<ChartSeries?, List<String>>? = null
+
+    // The FLOWS months, read once per chart-series post (not per price publish).
+    private var flowMonths: Pair<ChartSeries, List<FlowLines.Month>>? = null
 
     val seriesCursor = CoreFeed.Cursor()
 
@@ -227,6 +238,33 @@ class NetWorthViewModel(
         if (built.pricedLines != fireSeries) {
             fireSeries = built.pricedLines
             refreshFire()
+        }
+        // A new post (a taught link moves the flows) or new prices.
+        if (series !== bridgesFor?.first || built.pricedLines != bridgesFor?.second) {
+            bridgesFor = series to built.pricedLines
+            refreshBridges(series, built.pricedLines)
+        }
+    }
+
+    /** Rebuilds every period's bridge off the main thread (the priced lines or the post moved). */
+    private suspend fun refreshBridges(series: ChartSeries?, priced: List<String>) {
+        if (series == null) return
+        val months = flowMonths?.takeIf { it.first === series }?.second
+            ?: (withContext(io) { orBusy { FlowLines.parse(sheet.flows()).months } } ?: return)
+                .also { flowMonths = series to it }
+        bridges = withContext(io) {
+            val (bankLines, sheetLines) = series.netWorth
+            val snapshot = sheetLines.firstNotNullOfOrNull { NetWorthSnapshot.parse(it) }
+            val sheetEmpty = snapshot == null || (snapshot.nonFinancialEur == 0.0 && snapshot.liabilitiesEur == 0.0)
+            val bankDays = BankSummary.parseSeries(bankLines)
+            val today = LocalDate.now()
+            val firstDay = listOfNotNull(
+                priced.firstOrNull()?.split(';')?.getOrNull(1)?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+                bankDays.firstOrNull()?.first,
+            ).minOrNull()
+            NetWorthBridge.periods(firstDay, today).mapNotNull {
+                NetWorthBridge.build(it, today, priced, bankDays, sheetLines, sheetEmpty, months)
+            }
         }
     }
 }
@@ -388,6 +426,7 @@ fun NetWorthDestination(
         fire = viewModel.fire,
         onFireClick = onFireClick,
         bank = viewModel.bank,
+        bridges = viewModel.bridges,
     )
 }
 

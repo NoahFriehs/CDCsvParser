@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
+import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import kotlinx.coroutines.Dispatchers
@@ -56,6 +57,9 @@ interface CoreSource {
      * lines over the full ledger, like [subDailySpentSeries] from 0.
      */
     suspend fun spentOf(currencies: Collection<String>, windowSeconds: Int): List<String> = emptyList()
+
+    /** The salaries' level jumps of the bank data (the FLOWS `FJ` lines). */
+    suspend fun salaryJumps(): List<FlowLines.Jump> = emptyList()
 
     /** One wallet's typed asset state (standard layout). */
     fun getAssetMap(walletId: Int): WalletAssets
@@ -137,6 +141,9 @@ object Core : CoreSource {
         val q = if (windowSeconds == 0) "SPENTBY;$list" else "SPENTBYSUB;$windowSeconds;$list"
         return withContext(Dispatchers.Default) { CoreService.query(q) }
     }
+
+    override suspend fun salaryJumps(): List<FlowLines.Jump> =
+        withContext(Dispatchers.Default) { FlowLines.parse(CoreService.query("FLOWS")).jumps }
 
     override fun getAssetMap(walletId: Int): WalletAssets =
         CoreService.getAssetMap(walletId)

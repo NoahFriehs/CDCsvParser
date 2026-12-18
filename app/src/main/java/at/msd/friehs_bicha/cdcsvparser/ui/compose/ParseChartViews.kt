@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import android.graphics.drawable.GradientDrawable
 import com.github.mikephil.charting.charts.LineChart
+import com.github.mikephil.charting.components.LimitLine
 import com.github.mikephil.charting.data.Entry
 import com.github.mikephil.charting.data.LineData
 import com.github.mikephil.charting.data.LineDataSet
@@ -46,6 +47,9 @@ internal fun ChartLine(
     /** The benchmark value per point (null = no line there); null = no benchmark. */
     benchmark: List<Double?>? = null,
     benchmarkColor: Int = 0,
+    /** Vertical markers: (point index, label). */
+    markers: List<Pair<Int, String>> = emptyList(),
+    markerColor: Int = 0,
 ) {
     // Rendering signature: the apply happens (re)only when the data or the
     // theme actually changed. A selection-only change (the tooltip state)
@@ -56,14 +60,14 @@ internal fun ChartLine(
     val dataSignature = System.identityHashCode(points).toString() +
         "|" + estimatedCount + "|" + timeFrame +
         "|" + lineColor + "|" + labelColor + "|" + gridColor + "|" + a11yDescription +
-        "|" + System.identityHashCode(benchmark) + "|" + benchmarkColor
+        "|" + System.identityHashCode(benchmark) + "|" + benchmarkColor + "|" + markers.hashCode() + "|" + markerColor
 
     AndroidView(
         factory = { context ->
             LineChart(context).apply {
                 applyChartState(
                     points, timeFrame, estimatedCount, lineColor, labelColor, gridColor, onPointSelected,
-                    benchmark, benchmarkColor,
+                    benchmark, benchmarkColor, markers, markerColor,
                 )
                 // The summary rides the VIEW itself (TalkBack reads the
                 // chart node on focus; a wrapper-level semantics node would
@@ -77,7 +81,7 @@ internal fun ChartLine(
             if (chart.getTag() != dataSignature) {
                 chart.applyChartState(
                     points, timeFrame, estimatedCount, lineColor, labelColor, gridColor, onPointSelected,
-                    benchmark, benchmarkColor,
+                    benchmark, benchmarkColor, markers, markerColor,
                 )
                 chart.contentDescription = a11yDescription
                 chart.setTag(dataSignature)
@@ -262,12 +266,40 @@ internal fun LineChart.applyChartState(
     onPointSelected: (ChartPoint?) -> Unit,
     benchmark: List<Double?>? = null,
     benchmarkColor: Int = 0,
+    markers: List<Pair<Int, String>> = emptyList(),
+    markerColor: Int = 0,
 ) {
     legend.isEnabled = false
     // The chart may ask beyond the data range when zoomed.
     applyAxesStyle(timeFrame, labelColor, gridColor) { value ->
         points.getOrNull(value.toInt())?.let { bucketLabel(it.key, timeFrame) } ?: ""
     }
+    xAxis.removeAllLimitLines()
+    // A label takes about a fifth of the width: it goes on top where it
+    // fits, else at the bottom, else the line stands alone (no overlap). In
+    // the right quarter a label sits left of its line (else it is cut off).
+    val width = maxOf(points.size / 5, 1)
+    val rows = listOf(mutableListOf<IntRange>(), mutableListOf())
+    markers.forEach { (index, label) ->
+        val left = index > points.size * 3 / 4
+        val span = if (left) (index - width)..index else index..(index + width)
+        val row = rows.indexOfFirst { taken -> taken.none { it.first <= span.last && span.first <= it.last } }
+        if (row >= 0) rows[row] += span
+        xAxis.addLimitLine(LimitLine(index.toFloat(), if (row >= 0) label else "").apply {
+            this.lineColor = markerColor
+            lineWidth = 1f
+            enableDashedLine(8f, 6f, 0f)
+            textColor = markerColor
+            textSize = 10f
+            labelPosition = when {
+                row == 0 && left -> LimitLine.LimitLabelPosition.LEFT_TOP
+                row == 0 -> LimitLine.LimitLabelPosition.RIGHT_TOP
+                left -> LimitLine.LimitLabelPosition.LEFT_BOTTOM
+                else -> LimitLine.LimitLabelPosition.RIGHT_BOTTOM
+            }
+        })
+    }
+    xAxis.setDrawLimitLinesBehindData(true)
 
     val estimated = points.take(estimatedCount)
     val real = points.drop(estimatedCount)

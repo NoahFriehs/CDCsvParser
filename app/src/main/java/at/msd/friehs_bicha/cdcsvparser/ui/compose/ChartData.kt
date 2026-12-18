@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
 import at.msd.friehs_bicha.cdcsvparser.util.DAY_SECONDS
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
@@ -297,6 +298,20 @@ fun bucketize(
         buckets[key] = if (isFlow) (buckets[key] ?: 0.0) + point.value else point.value
     }
     return buckets.map { ChartPoint(it.key, it.value) }
+}
+
+/**
+ * The salary level jumps on the buckets of [points]: (bucket index, the
+ * change in whole percent), the first jump per bucket. None on the intraday
+ * frames (their keys are slots, a salary moves per month).
+ */
+fun salaryJumpMarkers(points: List<ChartPoint>, jumps: List<FlowLines.Jump>, timeFrame: TimeFrame): List<Pair<Int, Int>> {
+    if (timeFrame.intradayFrame != null || points.isEmpty() || jumps.isEmpty()) return emptyList()
+    val index = points.withIndex().associate { it.value.key to it.index }
+    return jumps.filter { it.beforeEur > 0.0 }
+        .mapNotNull { j -> index[bucketKey(j.day, timeFrame)]?.let { it to Math.round((j.afterEur / j.beforeEur - 1.0) * 100.0).toInt() } }
+        .distinctBy { it.first }
+        .sortedBy { it.first }
 }
 
 /** Fixed-format bucket key (see [bucketLabel] for the display form). */
