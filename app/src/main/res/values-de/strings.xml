@@ -1364,6 +1364,25 @@
     <string name="flows_save">Gespart</string>
     <string name="flows_needs_bank">Braucht Bankdaten: Einkommen und Ersparnis sind für diesen Zeitraum unbekannt.</string>
     <string name="flows_partial_bank">Die Bankdaten decken nur einen Teil dieses Jahres ab.</string>
+    <string name="flows_sankey_show">Geldfluss-Diagramm anzeigen</string>
+    <string name="flows_sankey_action">Geldfluss-Diagramm</string>
+    <string name="flows_sankey_title">Geldfluss · %1$s</string>
+    <string name="flows_sankey_all">Alle Bankdaten</string>
+    <string name="flows_sankey_money_in">Zufluss</string>
+    <string name="flows_sankey_from_savings">Aus Ersparnissen</string>
+    <string name="flows_sankey_unnamed">Ohne Namen</string>
+    <string name="flows_sankey_empty">Kein Geldfluss für diesen Zeitraum: dafür braucht es Bankdaten mit Geldeingängen.</string>
+    <string name="flows_sankey_desc">Geldfluss: %1$s</string>
+    <string name="flows_sankey_selected">%1$s: %2$s · %3$s des Zuflusses</string>
+    <string name="flows_sankey_own">Auf eigene Konten übertragen (Teil von Gespart, nicht gezeichnet): %1$s</string>
+    <plurals name="flows_sankey_other">
+        <item quantity="one">Sonstige (%d)</item>
+        <item quantity="other">Sonstige (%d)</item>
+    </plurals>
+    <plurals name="flows_sankey_summary">
+        <item quantity="one">%1$s kamen in %2$d Bankmonat herein.</item>
+        <item quantity="other">%1$s kamen in %2$d Bankmonaten herein.</item>
+    </plurals>
     <string name="flows_destinations">Wohin es fließt</string>
     <plurals name="flows_dest_detail">
         <item quantity="one">%1$d Überweisung · %2$s – %3$s</item>

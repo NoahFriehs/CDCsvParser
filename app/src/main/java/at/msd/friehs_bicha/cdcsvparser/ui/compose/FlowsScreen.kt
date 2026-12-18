@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -45,12 +46,11 @@ import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
-import at.msd.friehs_bicha.cdcsvparser.ui.display.RowSource
-import at.msd.friehs_bicha.cdcsvparser.ui.display.SOURCE_TAGS
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 
 /** How many rows a list card shows before "show all". */
@@ -65,9 +65,11 @@ private const val STALE_DAYS = 45L
  * transfers to the broker and card rows they paid for; this screen shows the
  * months or years as bars, lets the user rule on a row, and lists the
  * direct debits, salaries, fees, the data's age and the user's own accounts.
+ * A period's money opens as a Sankey; [sankeyRequest] (the top bar's action)
+ * opens the whole bank range's.
  */
 @Composable
-fun FlowsScreen(onImport: () -> Unit = {}) {
+fun FlowsScreen(onImport: () -> Unit = {}, sankeyRequest: Boolean = false, onSankeyRequestHandled: () -> Unit = {}) {
     val model = rememberModelPost()
     var refresh by remember { mutableIntStateOf(0) }
     val data by produceState<FlowLines.Data?>(null, model, refresh) {
@@ -85,7 +87,7 @@ fun FlowsScreen(onImport: () -> Unit = {}) {
             Text(stringResource(R.string.tax_loading), style = MaterialTheme.typography.bodyMedium)
             return@Column
         }
-        FlowsContent(d, LocalDate.now(), onImport, onChanged = { refresh++ })
+        FlowsContent(d, LocalDate.now(), onImport, onChanged = { refresh++ }, sankeyRequest, onSankeyRequestHandled)
     }
 }
 
@@ -93,7 +95,23 @@ private enum class FlowScale { MONTH, YEAR }
 
 /** The flows of [data] (stateless but for the view choices). */
 @Composable
-internal fun FlowsContent(data: FlowLines.Data, today: LocalDate, onImport: () -> Unit, onChanged: () -> Unit) {
+internal fun FlowsContent(
+    data: FlowLines.Data,
+    today: LocalDate,
+    onImport: () -> Unit,
+    onChanged: () -> Unit,
+    sankeyRequest: Boolean = false,
+    onSankeyRequestHandled: () -> Unit = {},
+) {
+    // The open Sankey and whether its period is only partly bank data.
+    var sankey by remember { mutableStateOf<Pair<FlowSankeyPeriod, Boolean>?>(null) }
+    val wholeRange = stringResource(R.string.flows_sankey_all)
+    LaunchedEffect(sankeyRequest) {
+        if (!sankeyRequest) return@LaunchedEffect
+        sankey = FlowSankeyPeriod(wholeRange) to false
+        onSankeyRequestHandled()
+    }
+    sankey?.let { (period, partial) -> FlowSankeySheet(data, period, partial, onDismiss = { sankey = null }) }
     if (data.isEmpty) {
         EmptyState(
             icon = R.drawable.ic_payments_24,
@@ -133,7 +151,7 @@ internal fun FlowsContent(data: FlowLines.Data, today: LocalDate, onImport: () -
             Legend()
             val shown = selected?.let { periods.getOrNull(it) } ?: periods.lastOrNull()
             shown?.let { p ->
-                PeriodFigures(p)
+                PeriodFigures(p, onShowFlow = { sankey = FlowSankeyPeriod(p.label, p.year, p.month) to p.partial })
                 if (scale == FlowScale.YEAR && drillYear == null) {
                     TaxNote(stringResource(R.string.flows_open_year, p.label)) { drillYear = p.year }
                 }
@@ -168,6 +186,8 @@ internal data class FlowPeriod(
     val bank: Boolean,
     /** Bank data covers part of it (a year): the figures are partial. */
     val partial: Boolean,
+    /** The month of a month bar (null for a year). */
+    val month: YearMonth? = null,
 )
 
 private fun periodsOf(data: FlowLines.Data, scale: FlowScale, drillYear: Int?): List<FlowPeriod> = when {
@@ -180,7 +200,7 @@ private fun periodsOf(data: FlowLines.Data, scale: FlowScale, drillYear: Int?): 
     else -> (drillYear?.let { FlowLines.monthsOf(data.months, it) } ?: data.months).map { m ->
         FlowPeriod(
             m.month.format(DateFormats.axisMonth()), m.month.year, m.incomeEur, m.spendEur, m.feesEur, m.cashEur,
-            m.investEur, m.internalEur, m.saveEur, bank = m.bank, partial = false,
+            m.investEur, m.internalEur, m.saveEur, bank = m.bank, partial = false, month = m.month,
         )
     }
 }
@@ -220,11 +240,16 @@ private fun LegendDot(color: Color, label: String) {
 
 private fun money(eur: Double): String = StringHelper.formatAmountToString(eur)
 
+/** [onShowFlow] opens the period's Sankey (only with bank data: without it the income is unknown). */
 @Composable
-private fun PeriodFigures(p: FlowPeriod) {
+private fun PeriodFigures(p: FlowPeriod, onShowFlow: () -> Unit) {
     Text(p.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
     val unknown = "–"
-    TaxRow(stringResource(R.string.flows_income), if (p.bank) money(p.incomeEur) else unknown)
+    TaxRow(
+        stringResource(R.string.flows_income),
+        if (p.bank) money(p.incomeEur) else unknown,
+        onClick = if (p.bank) onShowFlow else null,
+    )
     TaxRow(stringResource(R.string.flows_spend), money(p.spendEur))
     if (p.feesEur != 0.0) TaxRow(stringResource(R.string.flows_fees), money(p.feesEur))
     if (p.cashEur != 0.0) TaxRow(stringResource(R.string.flows_cash), money(p.cashEur))
@@ -235,16 +260,12 @@ private fun PeriodFigures(p: FlowPeriod) {
         !p.bank -> TaxNote(stringResource(R.string.flows_needs_bank))
         p.partial -> TaxNote(stringResource(R.string.flows_partial_bank))
     }
+    if (p.bank) TaxNote(stringResource(R.string.flows_sankey_show), onClick = onShowFlow)
 }
 
 /** The label of a core source tag ("tr", "mapped:<profile>", ...); else the text itself. */
 @Composable
-private fun sourceLabel(tag: String): String {
-    val base = tag.substringBefore(':')
-    val source = SOURCE_TAGS[base] ?: return tag
-    if (source == RowSource.MAPPED && tag.contains(':')) return tag.substringAfter(':')
-    return stringResource(source.labelRes)
-}
+private fun sourceLabel(tag: String): String = sourceText(LocalResources.current, tag)
 
 @Composable
 private fun DestinationsCard(data: FlowLines.Data) {

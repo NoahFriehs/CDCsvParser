@@ -1372,6 +1372,25 @@
     <string name="flows_save">Saved</string>
     <string name="flows_needs_bank">Needs bank data: income and savings are unknown for this period.</string>
     <string name="flows_partial_bank">Bank data covers only part of this year.</string>
+    <string name="flows_sankey_show">Show money flow</string>
+    <string name="flows_sankey_action">Money flow</string>
+    <string name="flows_sankey_title">Money flow · %1$s</string>
+    <string name="flows_sankey_all">All bank data</string>
+    <string name="flows_sankey_money_in">Money in</string>
+    <string name="flows_sankey_from_savings">From savings</string>
+    <string name="flows_sankey_unnamed">Unnamed</string>
+    <string name="flows_sankey_empty">No money flow for this period: it needs bank data with money coming in.</string>
+    <string name="flows_sankey_desc">Money flow: %1$s</string>
+    <string name="flows_sankey_selected">%1$s: %2$s · %3$s of the money in</string>
+    <string name="flows_sankey_own">Moved to own accounts (part of Saved, not drawn): %1$s</string>
+    <plurals name="flows_sankey_other">
+        <item quantity="one">Other (%d)</item>
+        <item quantity="other">Other (%d)</item>
+    </plurals>
+    <plurals name="flows_sankey_summary">
+        <item quantity="one">%1$s came in over %2$d bank month.</item>
+        <item quantity="other">%1$s came in over %2$d bank months.</item>
+    </plurals>
     <string name="flows_destinations">Where it goes</string>
     <plurals name="flows_dest_detail">
         <item quantity="one">%1$d transfer · %2$s – %3$s</item>

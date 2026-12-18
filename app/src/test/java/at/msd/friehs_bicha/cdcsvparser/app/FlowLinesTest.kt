@@ -118,6 +118,35 @@ class FlowLinesTest {
     }
 
     @Test
+    fun readsTheMoneyFlowParts() {
+        val d = FlowLines.parse(
+            listOf(
+                "FS;2025-01;IN;INCOME;Employer GmbH;3000",
+                "FS;2025-01;OUT;CARD;DINING;42.5",
+                "FS;2025-01;OUT;SPEND;Super;;markt;45",
+                "FS;2025-01;OUT;FEE;-;4.9",
+                "FS;2025-06;OUT;SAVE;-;-600",
+                "FS;2025-01;OWN;INTERNAL;Me Savings;1000",
+                "FS;2025-01;OUT;BOGUS;x;1",
+                "FS;2025-01;SIDEWAYS;SPEND;x;1",
+                "FS;2025-01;OUT;SPEND;x",
+            ),
+        )
+        assertEquals(6, d.flows.size)
+        val income = d.flows[0]
+        assertEquals(YearMonth.of(2025, 1), income.month)
+        assertEquals(FlowLines.Side.IN, income.side)
+        assertEquals(FlowLines.FlowKind.INCOME, income.kind)
+        assertEquals("Employer GmbH", income.label)
+        assertEquals("Super;markt", d.flows[2].label)   // ';;' unescaped
+        assertEquals("", d.flows[3].label)               // "-" = empty
+        assertEquals(-600.0, d.flows[4].eur, 1e-9)
+        assertEquals(FlowLines.Side.OWN, d.flows[5].side)
+        // The flow parts alone are no months: the screen still reads empty.
+        assertTrue(d.isEmpty)
+    }
+
+    @Test
     fun readsTheCandidates() {
         val c = FlowLines.parseCandidates(
             listOf("FO;trc:f02|2025-01-21|24900|Transfer;2025-01-21;249;tr;Transfer", "FO;bad;line"),

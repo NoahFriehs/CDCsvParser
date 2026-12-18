@@ -1,11 +1,19 @@
 package at.msd.friehs_bicha.cdcsvparser.app.networth
 
-/** What a Sankey node stands for (the view picks its colour from it). */
-enum class SankeyKind { CRYPTO, STOCKS, CASH, OTHER_ASSETS, TOTAL, NET, LIABILITY, SHORTFALL }
+/**
+ * What a Sankey node stands for (the view picks its colour from it): the
+ * net-worth kinds, then the money-flow kinds. TOTAL is a hub: its bands take
+ * the colour of the node they lead to.
+ */
+enum class SankeyKind {
+    CRYPTO, STOCKS, CASH, OTHER_ASSETS, TOTAL, NET, LIABILITY, SHORTFALL,
+    INCOME, BACK_IN, FROM_SAVINGS, SPEND, FEES, INVEST, SAVED, OTHER,
+}
 
 /**
- * One node: [column] 0 = holdings, 1 = asset classes, 2 = the assets total
- * (and the shortfall), 3 = net worth + liabilities.
+ * One node. Net worth: [column] 0 = holdings, 1 = asset classes, 2 = the
+ * assets total (and the shortfall), 3 = net worth + liabilities. Money flow:
+ * 0 = sources, 1 = the money in, 2 = where it went.
  */
 data class SankeyNode(
     val id: String,
@@ -20,7 +28,7 @@ data class SankeyLink(val from: String, val to: String, val value: Double)
 data class SankeyModel(
     val nodes: List<SankeyNode>,
     val links: List<SankeyLink>,
-    /** The assets total: the base of every share shown on tap. */
+    /** The base of every share shown on tap: the assets total (net worth), the money in (flows). */
     val assetsTotal: Double,
 )
 
@@ -161,10 +169,11 @@ object NetWorthSankey {
     private fun positive(entries: List<Pair<String, Double>>) = entries.filter { it.second > 0.0 }
 
     /**
-     * Places the nodes in four columns of [width] × [height] px: every
+     * Places the nodes in [columns] columns of [width] × [height] px: every
      * column shares one value→px scale (so a band is as thick at both ends),
      * nodes stack top-down with [gap] px between them; holdings start at
-     * the top of their class node, [holdingGap] px apart.
+     * the top of their class node, [holdingGap] px apart. Column 0 always
+     * hugs the node it flows into (the money-flow sources hug the money in).
      */
     fun layout(
         model: SankeyModel,
@@ -173,16 +182,17 @@ object NetWorthSankey {
         nodeWidth: Float,
         gap: Float,
         holdingGap: Float = 2f,
+        columns: Int = 4,
     ): SankeyLayout {
         val byColumn = model.nodes.groupBy { it.column }
-        val scale = (0..3).mapNotNull { col ->
+        val scale = (0 until columns).mapNotNull { col ->
             val nodes = byColumn[col].orEmpty()
             val sum = nodes.sumOf { it.value }
             if (sum <= 0.0) null else ((height - gap * (nodes.size - 1)).coerceAtLeast(1f) / sum).toFloat()
         }.minOrNull() ?: return SankeyLayout(emptyMap(), emptyList())
-        val step = (width - nodeWidth) / 3f
+        val step = (width - nodeWidth) / (columns - 1)
         val rects = LinkedHashMap<String, SankeyRect>()
-        for (col in listOf(1, 2, 3)) {
+        for (col in 1 until columns) {
             var y = 0f
             for (n in byColumn[col].orEmpty()) {
                 val h = (n.value * scale).toFloat()

@@ -8,7 +8,8 @@ import java.time.YearMonth
  * fees, cash, investing, internal transfers and the saved rest, the
  * destinations, the links between bank rows and broker / card rows, the
  * outflows nothing explains, the direct-debit mandates, salaries, fees per
- * year, the newest row per source and the measured FIRE figures. Parsed thin
+ * year, the newest row per source, the measured FIRE figures and each bank
+ * month's money split for the Sankey. Parsed thin
  * and pure (JVM-tested); the classification is the core's. Years are a
  * fold of the months - nothing is computed twice.
  */
@@ -17,6 +18,19 @@ object FlowLines {
     enum class Kind { INVEST, INTERNAL, SPEND, INCOME, FEE, CASH, UNKNOWN }
 
     enum class How { EXACT, COVER, PARTNER, SETTLED, BATCH, TOPUP, TAUGHT }
+
+    /** A money-flow part's side: money in, money out, or own accounts (outside the balance). */
+    enum class Side { IN, OUT, OWN }
+
+    /** The money-flow part kinds (`FS` lines). */
+    enum class FlowKind { INCOME, CARD, SPEND, FEE, CASH, INVEST, SAVE, INTERNAL }
+
+    /**
+     * One part of a bank month's money: [label] is a partner, a spend
+     * category token (CARD), a broker's source tag (INVEST) or empty. Signed:
+     * a negative OUT part is money in (a refund, a payout, a negative save).
+     */
+    data class Flow(val month: YearMonth, val side: Side, val kind: FlowKind, val label: String, val eur: Double)
 
     /** One month (or a folded year) of the flows, EUR. */
     data class Month(
@@ -125,6 +139,8 @@ object FlowLines {
         val fees: List<FeeYear>,
         val fresh: List<Fresh>,
         val measured: Measured?,
+        /** The bank months' money split (only months inside the bank span). */
+        val flows: List<Flow>,
         /** Bank rows in another currency, left out. */
         val foreign: Int,
         val noBank: Boolean,
@@ -148,6 +164,7 @@ object FlowLines {
         val jumps = mutableListOf<Jump>()
         val fees = mutableListOf<FeeYear>()
         val fresh = mutableListOf<Fresh>()
+        val flows = mutableListOf<Flow>()
         var measured: Measured? = null
         var foreign = 0
         var noBank = false
@@ -155,6 +172,7 @@ object FlowLines {
             val f = LiabilityLine.splitLine(line)
             when (f[0]) {
                 "FM" -> monthOf(f)?.let { months += it }
+                "FS" -> flowOf(f)?.let { flows += it }
                 "FD" -> destinationOf(f)?.let { destinations += it }
                 "FK" -> linkOf(f)?.let { links += it }
                 "FU" -> unmatchedOf(f)?.let { unmatched += it }
@@ -190,7 +208,7 @@ object FlowLines {
             }
         }
         return Data(
-            months, destinations, links, unmatched, subscriptions, salaries, jumps, fees, fresh, measured,
+            months, destinations, links, unmatched, subscriptions, salaries, jumps, fees, fresh, measured, flows,
             foreign, noBank,
         )
     }
@@ -257,6 +275,15 @@ object FlowLines {
         val month = runCatching { YearMonth.parse(f[1]) }.getOrNull() ?: return null
         val n = f.subList(2, 9).map { num(it) ?: return null }
         return Month(month, n[0], n[1], n[2], n[3], n[4], n[5], n[6], f[9] == "1")
+    }
+
+    private fun flowOf(f: List<String>): Flow? {
+        if (f.size != 6) return null
+        val month = runCatching { YearMonth.parse(f[1]) }.getOrNull() ?: return null
+        val side = runCatching { Side.valueOf(f[2]) }.getOrNull() ?: return null
+        val kind = runCatching { FlowKind.valueOf(f[3]) }.getOrNull() ?: return null
+        val eur = num(f[5]) ?: return null
+        return Flow(month, side, kind, text(f[4]), eur)
     }
 
     private fun destinationOf(f: List<String>): Destination? {

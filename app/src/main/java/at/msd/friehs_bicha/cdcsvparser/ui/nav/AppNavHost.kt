@@ -91,6 +91,8 @@ fun AppNavHost(showLoginFirst: Boolean) {
     var progressVisible by remember { mutableStateOf(false) }
     // A Holdings section another tab asked for, applied once by the Holdings root.
     var holdingsRequest by remember { mutableStateOf<HoldingsSection?>(null) }
+    // The Flows top bar's "money flow" action, handled (and reset) by the screen.
+    var flowSankeyRequest by remember { mutableStateOf(false) }
     /** The open position's name for the app bar; null = the route's own title. */
     var positionTitle by remember { mutableStateOf<String?>(null) }
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -198,6 +200,14 @@ fun AppNavHost(showLoginFirst: Boolean) {
                 if (routeClass == OverviewRoute::class) {
                     IconButton(onClick = imports.pickFile) {
                         Icon(painterResource(R.drawable.ic_file_open_24), contentDescription = stringResource(R.string.upload_file))
+                    }
+                }
+                if (routeClass == FlowsRoute::class) {
+                    IconButton(onClick = { flowSankeyRequest = true }) {
+                        Icon(
+                            painterResource(R.drawable.ic_account_tree_24),
+                            contentDescription = stringResource(R.string.flows_sankey_action),
+                        )
                     }
                 }
             }
@@ -367,7 +377,11 @@ fun AppNavHost(showLoginFirst: Boolean) {
                         }
                         composable<FlowsRoute> {
                             SecureWhileShown()
-                            FlowsScreen(onImport = imports.pickFile)
+                            FlowsScreen(
+                                onImport = imports.pickFile,
+                                sankeyRequest = flowSankeyRequest,
+                                onSankeyRequestHandled = { flowSankeyRequest = false },
+                            )
                         }
                         composable<AssistantRoute> {
                             SecureWhileShown()
