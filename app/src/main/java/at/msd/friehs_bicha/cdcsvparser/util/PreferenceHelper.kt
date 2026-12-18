@@ -72,6 +72,7 @@ object PreferenceHelper {
     // compared against (true = 30 days ago, default false = 24 hours).
     const val DELTA_BASIS_30D = "delta_basis_30d"
     const val ALLOCATION_EXPANDED = "allocation_expanded"
+    const val RAISE_ALERTS = "raise_alerts"
 
     /** Loads the store into the cache and migrates the legacy prefs once. Safe to call more than once. */
     fun init(context: Context) = PreferenceStore.init(context)

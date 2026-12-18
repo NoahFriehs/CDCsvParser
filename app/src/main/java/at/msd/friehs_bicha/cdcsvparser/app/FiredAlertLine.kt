@@ -1,5 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
+import java.time.LocalDate
+
 /**
  * ONE FIRED line of the core's alert pass - the ONLY part of the alert
  * check that crosses the C boundary (the state, the prices and the math
@@ -9,8 +11,9 @@ package at.msd.friehs_bicha.cdcsvparser.app
  * `FIRED;PRICE;<id>;<symbol>;<ABOVE|BELOW>;<thresholdEur>;<priceEur>`
  * `FIRED;GOAL;<id>;<label>;<metric>;<currentEur>;<targetEur>`
  * `FIRED;BUDGET;<id>;<category>;<80|100>;<spentEur>;<limitEur>`
- * (the goal [Goal.label] is `;;`-escaped, the single shared escape
- * rule of the line format; both kinds carry exactly 7 fields.)
+ * `FIRED;RAISE;<creditor>;<mandate>;<partner>;<prevEur>;<lastEur>;<lastDay>`
+ * (texts are `;;`-escaped, the single shared escape rule of the line
+ * format, an empty text "-"; RAISE carries 8 fields, the others 7.)
  */
 sealed interface FiredLine {
     val id: String
@@ -42,11 +45,26 @@ sealed interface FiredLine {
         val limitEur: Double,
     ) : FiredLine
 
+    /** A direct-debit mandate got dearer: its newest payment over the one before. */
+    data class Raise(
+        val creditor: String,
+        val mandate: String,
+        /** The payee's name; empty when the bank row named none. */
+        val partner: String,
+        val prevEur: Double,
+        val lastEur: Double,
+        val lastDay: LocalDate,
+    ) : FiredLine {
+        /** One notification per mandate: a later raise replaces the earlier one. */
+        override val id: String get() = "$creditor/$mandate"
+    }
+
     companion object {
         const val PREFIX = "FIRED"
         private const val KIND_PRICE = "PRICE"
         private const val KIND_GOAL = "GOAL"
         private const val KIND_BUDGET = "BUDGET"
+        private const val KIND_RAISE = "RAISE"
         private const val MAX_ID_LENGTH = 64
         private const val MAX_SYMBOL_LENGTH = 16
         private const val MAX_LABEL_LENGTH = 512
@@ -58,6 +76,7 @@ sealed interface FiredLine {
          */
         fun parse(line: String): FiredLine? {
             val f = LiabilityLine.splitLine(line)
+            if (f.size == 8 && f[0] == PREFIX && f[1] == KIND_RAISE) return raiseOf(f)
             if (f.size != 7 || f[0] != PREFIX) return null
             val kind = f[1]
             if (kind != KIND_PRICE && kind != KIND_GOAL && kind != KIND_BUDGET) return null
@@ -84,6 +103,15 @@ sealed interface FiredLine {
             val current = parseFinite(f[5]) ?: return null
             val target = parseFinite(f[6]) ?: return null
             return Goal(id, label, metric, current, target)
+        }
+
+        private fun raiseOf(f: List<String>): Raise? {
+            fun text(token: String) = if (token == "-") "" else token
+            val mandate = text(f[3]).ifEmpty { return null }
+            val prev = parseFinite(f[5]) ?: return null
+            val last = parseFinite(f[6]) ?: return null
+            val day = runCatching { LocalDate.parse(f[7]) }.getOrNull() ?: return null
+            return Raise(text(f[2]), mandate, text(f[4]), prev, last, day)
         }
 
         private fun parseFinite(token: String): Double? {

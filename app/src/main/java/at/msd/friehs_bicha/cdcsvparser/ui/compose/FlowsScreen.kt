@@ -1,5 +1,10 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,10 +41,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
 import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
@@ -48,6 +55,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
+import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
@@ -448,7 +456,28 @@ private fun LinkDialog(link: FlowLines.Link, onDone: () -> Unit, onDismiss: () -
 private fun SubscriptionsCard(data: FlowLines.Data) {
     if (data.subscriptions.isEmpty()) return
     var all by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    var alerts by remember { mutableStateOf(UiPrefs.raiseAlerts) }
+    // Asked where the alert is switched on (API 33+); denied = the switch
+    // stays on, delivery waits for the permission like the other alerts.
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     TaxCard(stringResource(R.string.flows_subscriptions)) {
+        SwitchRow(
+            label = stringResource(R.string.flows_raise_alerts),
+            supporting = stringResource(R.string.flows_raise_alerts_help),
+            checked = alerts,
+            enabled = true,
+            onCheckedChange = { on ->
+                alerts = on
+                UiPrefs.raiseAlerts = on
+                if (on && Build.VERSION.SDK_INT >= 33 &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                    PackageManager.PERMISSION_GRANTED
+                ) {
+                    permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            },
+        )
         (if (all) data.subscriptions else data.subscriptions.take(LIST_PREVIEW)).forEach { s ->
             val detail = if (s.raised) {
                 stringResource(R.string.flows_sub_raised, money(s.prevEur), money(s.lastEur))

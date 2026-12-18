@@ -8,6 +8,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.CHART_PART
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.DELTA_BASIS_30D
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.DISPLAY_CURRENCY
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.PRIVACY_MODE
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.RAISE_ALERTS
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.SECURE_SCREENS
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.WRAPUP_HIDE_SMALL
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.WRAPUP_MIN_PERCENT
@@ -65,6 +66,11 @@ object UiPrefs {
     var wrapUpMinPercent: String
         get() = PreferenceStore.str(WRAPUP_MIN_PERCENT) ?: "1"
         set(value) = PreferenceStore.write(WRAPUP_MIN_PERCENT, value)
+
+    /** A direct debit that got dearer posts a notification (default off). */
+    var raiseAlerts: Boolean
+        get() = PreferenceStore.bool(RAISE_ALERTS, false)
+        set(value) = PreferenceStore.write(RAISE_ALERTS, value)
 
     /** The currency amounts are shown in (ISO code; "EUR" = the core's own). */
     var displayCurrency: String

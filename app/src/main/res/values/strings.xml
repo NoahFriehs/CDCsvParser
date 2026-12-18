@@ -575,6 +575,8 @@
     <string name="alert_budget_near_title">%1$s: 80 %% of the budget used</string>
     <string name="alert_budget_over_title">%1$s: budget exceeded</string>
     <string name="alert_budget_body">%1$s of %2$s spent on %3$s this month.</string>
+    <string name="alert_raise_title">%1$s got dearer</string>
+    <string name="alert_raise_body">Direct debit of %3$s: %2$s instead of %1$s.</string>
     <plurals name="spending_payments">
         <item quantity="one">%1$d payment</item>
         <item quantity="other">%1$d payments</item>
@@ -1221,6 +1223,7 @@
         <item quantity="other">Income before tax per month, %1$d months</item>
     </plurals>
     <string name="income_by_position">By position, last 12 months</string>
+    <string name="income_salary_note">From the bank data (More › Cash flow): the last 12 months up to the latest payment, not part of the figures above.</string>
     <string name="income_next_short">next 12 months about %1$s</string>
     <string name="income_none_expected">nothing more expected</string>
     <string name="income_expected">Expected payments</string>
@@ -1424,6 +1427,8 @@
     <string name="flows_link_undo">Undo my choice</string>
     <string name="flows_subscriptions">Direct debits</string>
     <string name="flows_sub_raised">raised from %1$s to %2$s</string>
+    <string name="flows_raise_alerts">Notify me when a direct debit gets dearer</string>
+    <string name="flows_raise_alerts_help">One notification per raise of the last 45 days, checked with the price refresh.</string>
     <plurals name="flows_sub_detail">
         <item quantity="one">%1$d payment since %2$s</item>
         <item quantity="other">%1$d payments since %2$s</item>

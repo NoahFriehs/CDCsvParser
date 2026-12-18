@@ -7,6 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 
 /**
  * The JVM parse of the core's FIRED lines (the only part of the alert
@@ -63,6 +64,28 @@ class FiredAlertLineTest {
         val goal = fired as FiredLine.Goal
         assertEquals(-500.0, goal.currentEur, 0.0)
         assertEquals(100.0, goal.targetEur, 0.0)
+    }
+
+    @Test
+    fun parseRaiseLine() {
+        val fired = FiredLine.parse("FIRED;RAISE;CR1;MD;;1;Streaming;;AG;9.99;12.99;2026-12-08")
+        assertEquals(
+            FiredLine.Raise("CR1", "MD;1", "Streaming;AG", 9.99, 12.99, LocalDate.of(2026, 12, 8)),
+            fired,
+        )
+        assertEquals("CR1/MD;1", fired!!.id)
+        // "-" is the core's empty text: a mandate without creditor or partner.
+        val bare = FiredLine.parse("FIRED;RAISE;-;MD2;-;30;35;2026-12-01") as FiredLine.Raise
+        assertEquals("", bare.creditor)
+        assertEquals("", bare.partner)
+    }
+
+    @Test
+    fun parseRejectsBadRaise() {
+        assertNull(FiredLine.parse("FIRED;RAISE;CR1;-;P;9.99;12.99;2026-12-08"))  // no mandate
+        assertNull(FiredLine.parse("FIRED;RAISE;CR1;MD;P;x;12.99;2026-12-08"))   // bad amount
+        assertNull(FiredLine.parse("FIRED;RAISE;CR1;MD;P;9.99;12.99;08.12.2026")) // bad day
+        assertNull(FiredLine.parse("FIRED;RAISE;CR1;MD;P;9.99;12.99"))             // short
     }
 
     @Test

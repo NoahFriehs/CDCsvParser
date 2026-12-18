@@ -22,6 +22,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
 import at.msd.friehs_bicha.cdcsvparser.app.IncomeLines
 import at.msd.friehs_bicha.cdcsvparser.app.TaxLines
 import at.msd.friehs_bicha.cdcsvparser.app.TaxPriceLine
@@ -47,9 +48,11 @@ fun IncomeScreen(
     onImport: () -> Unit = {},
 ) {
     val model = rememberModelPost()
-    val data by produceState<IncomeLines.Data?>(null, model) {
-        value = coreOrBusy { loadIncome() } ?: value
+    // One load for both, so the empty state never shows before the salaries are in.
+    val loaded by produceState<Pair<IncomeLines.Data, List<FlowLines.Salary>>?>(null, model) {
+        value = coreOrBusy { loadIncome() to FlowLines.parse(CoreService.query("FLOWS")).salaries } ?: value
     }
+    val data = loaded?.first
     val names = remember(data) { Securities.fundNames(Core.walletsFeed.value.orEmpty()) }
     Column(
         modifier = Modifier
@@ -63,7 +66,7 @@ fun IncomeScreen(
             Text(stringResource(R.string.tax_loading), style = MaterialTheme.typography.bodyMedium)
             return@Column
         }
-        IncomeContent(d, names, YearMonth.now(), onOpenRows, onImport)
+        IncomeContent(d, names, YearMonth.now(), onOpenRows, onImport, loaded?.second.orEmpty())
     }
 }
 
@@ -75,8 +78,10 @@ internal fun IncomeContent(
     current: YearMonth,
     onOpenRows: (label: String, ids: List<Int>) -> Unit,
     onImport: () -> Unit = {},
+    /** The salaries the bank data shows (Flows); a card of their own, not in the totals. */
+    salaries: List<FlowLines.Salary> = emptyList(),
 ) {
-    if (data.isEmpty) {
+    if (data.isEmpty && salaries.isEmpty()) {
         var guide by remember { mutableStateOf(false) }
         if (guide) ExportGuideSheet(start = ExportSource.TrCsv, onDismiss = { guide = false })
         EmptyState(
@@ -99,6 +104,10 @@ internal fun IncomeContent(
     }
     fun amount(eur: Double) = StringHelper.formatAmountToString(eur)
 
+    if (data.isEmpty) {
+        SalaryCard(salaries)
+        return
+    }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(
             shape = CardCorners,
@@ -176,6 +185,22 @@ internal fun IncomeContent(
 
         if (data.unpriced > 0) TaxNote(pluralStringResource(R.plurals.income_note_noprice, data.unpriced, data.unpriced))
         data.noQty.forEach { TaxNote(stringResource(R.string.income_note_noqty, nameOf(it))) }
+
+        SalaryCard(salaries)
+    }
+}
+
+/** Per employer: the last 12 months up to the latest payment, the typical month. */
+@Composable
+private fun SalaryCard(salaries: List<FlowLines.Salary>) {
+    if (salaries.isEmpty()) return
+    TaxCard(stringResource(R.string.flows_salaries)) {
+        salaries.forEach { s ->
+            val amount = StringHelper.formatAmountToString(s.typicalEur)
+            val detail = pluralStringResource(R.plurals.flows_salary_detail, s.payments, amount, s.payments)
+            TaxRow("${s.partner}\n$detail", StringHelper.formatAmountToString(s.last12mEur))
+        }
+        TaxNote(stringResource(R.string.income_salary_note))
     }
 }
 

@@ -11,8 +11,10 @@ import at.msd.friehs_bicha.cdcsvparser.app.AlertDirection
 import at.msd.friehs_bicha.cdcsvparser.app.FiredLine
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.ui.activity.StartingActivity
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
+import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 
 /**
  * The delivery channel of the core's alert pass: ONE notification
@@ -129,6 +131,22 @@ object Notifier {
                     )
                     // One notification per budget: the 100 % one replaces the 80 % one.
                     id = notificationId("B", fired.id)
+                }
+                is FiredLine.Raise -> {
+                    // Switched off: the core latched the raise all the same,
+                    // so switching on later posts only the raises after it.
+                    if (!UiPrefs.raiseAlerts) continue
+                    title = appContext.getString(
+                        R.string.alert_raise_title,
+                        fired.partner.ifEmpty { fired.creditor.ifEmpty { fired.mandate } },
+                    )
+                    body = appContext.getString(
+                        R.string.alert_raise_body,
+                        StringHelper.formatAmountToString(fired.prevEur, respectPrivacy = false),
+                        StringHelper.formatAmountToString(fired.lastEur, respectPrivacy = false),
+                        DateFormats.day(fired.lastDay),
+                    )
+                    id = notificationId("R", fired.id)
                 }
             }
             val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
