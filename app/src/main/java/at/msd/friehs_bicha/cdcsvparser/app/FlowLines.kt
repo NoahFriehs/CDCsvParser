@@ -1,0 +1,319 @@
+package at.msd.friehs_bicha.cdcsvparser.app
+
+import java.time.LocalDate
+import java.time.YearMonth
+
+/**
+ * The core's cash flows (`coreQuery("FLOWS")`): per month income, spend,
+ * fees, cash, investing, internal transfers and the saved rest, the
+ * destinations, the links between bank rows and broker / card rows, the
+ * outflows nothing explains, the direct-debit mandates, salaries, fees per
+ * year, the newest row per source and the measured FIRE figures. Parsed thin
+ * and pure (JVM-tested); the classification is the core's. Years are a
+ * fold of the months - nothing is computed twice.
+ */
+object FlowLines {
+
+    enum class Kind { INVEST, INTERNAL, SPEND, INCOME, FEE, CASH, UNKNOWN }
+
+    enum class How { EXACT, COVER, PARTNER, SETTLED, BATCH, TOPUP, TAUGHT }
+
+    /** One month (or a folded year) of the flows, EUR. */
+    data class Month(
+        val month: YearMonth,
+        val incomeEur: Double,
+        val spendEur: Double,
+        val feesEur: Double,
+        val cashEur: Double,
+        val investEur: Double,
+        val internalEur: Double,
+        val saveEur: Double,
+        /** Inside the bank data's span: income and save are known. */
+        val bank: Boolean,
+    )
+
+    data class Year(
+        val year: Int,
+        val incomeEur: Double,
+        val spendEur: Double,
+        val feesEur: Double,
+        val cashEur: Double,
+        val investEur: Double,
+        val internalEur: Double,
+        val saveEur: Double,
+        val bankMonths: Int,
+        val months: Int,
+    ) {
+        /** No month of the year has bank data: income and save are unknown. */
+        val needsBank: Boolean get() = bankMonths == 0
+    }
+
+    data class Destination(
+        val kind: Kind,
+        val name: String,
+        val eur: Double,
+        val rows: Int,
+        val firstDay: LocalDate,
+        val lastDay: LocalDate,
+    )
+
+    data class Link(
+        val bankKey: String,
+        val kind: Kind,
+        val how: How,
+        val day: LocalDate,
+        val eur: Double,
+        val text: String,
+        val otherKey: String?,
+        val otherDay: LocalDate?,
+        val otherEur: Double,
+        val otherSource: String?,
+        /** The user's ruling behind it (its sheet id), null = derived. */
+        val taughtId: String?,
+    )
+
+    data class Unmatched(
+        val bankKey: String,
+        val day: LocalDate,
+        val eur: Double,
+        val partner: String,
+        val purpose: String,
+        val recurring: Boolean,
+    )
+
+    data class Subscription(
+        val creditor: String,
+        val mandate: String,
+        val partner: String,
+        val payments: Int,
+        val lastEur: Double,
+        val prevEur: Double,
+        val firstDay: LocalDate,
+        val lastDay: LocalDate,
+        val raised: Boolean,
+    )
+
+    data class Salary(
+        val partnerKey: String,
+        val partner: String,
+        val payments: Int,
+        val last12mEur: Double,
+        val typicalEur: Double,
+        val lastDay: LocalDate,
+    )
+
+    data class Jump(val partnerKey: String, val day: LocalDate, val beforeEur: Double, val afterEur: Double)
+
+    data class FeeYear(val year: Int, val eur: Double, val rows: Int)
+
+    data class Fresh(val source: String, val lastDay: LocalDate, val rows: Int)
+
+    data class Measured(val expensesMonthlyEur: Double, val savingsMonthlyEur: Double, val months: Int)
+
+    data class Candidate(val otherKey: String, val day: LocalDate, val eur: Double, val source: String, val text: String)
+
+    data class OwnAccount(val id: String, val iban: String, val label: String)
+
+    data class Data(
+        val months: List<Month>,
+        val destinations: List<Destination>,
+        val links: List<Link>,
+        val unmatched: List<Unmatched>,
+        val subscriptions: List<Subscription>,
+        val salaries: List<Salary>,
+        val jumps: List<Jump>,
+        val fees: List<FeeYear>,
+        val fresh: List<Fresh>,
+        val measured: Measured?,
+        /** Bank rows in another currency, left out. */
+        val foreign: Int,
+        val noBank: Boolean,
+    ) {
+        val isEmpty: Boolean get() = months.isEmpty()
+        /** The months folded per year (computed once, off the screen's main thread by the first reader). */
+        val years: List<Year> by lazy { years(months) }
+    }
+
+    const val MARK_KIND = "FL"
+    const val OWN_KIND = "OA"
+
+    /** Every line off the contract is skipped (a newer core's extra kinds too). */
+    fun parse(lines: List<String>): Data {
+        val months = mutableListOf<Month>()
+        val destinations = mutableListOf<Destination>()
+        val links = mutableListOf<Link>()
+        val unmatched = mutableListOf<Unmatched>()
+        val subscriptions = mutableListOf<Subscription>()
+        val salaries = mutableListOf<Salary>()
+        val jumps = mutableListOf<Jump>()
+        val fees = mutableListOf<FeeYear>()
+        val fresh = mutableListOf<Fresh>()
+        var measured: Measured? = null
+        var foreign = 0
+        var noBank = false
+        for (line in lines) {
+            val f = LiabilityLine.splitLine(line)
+            when (f[0]) {
+                "FM" -> monthOf(f)?.let { months += it }
+                "FD" -> destinationOf(f)?.let { destinations += it }
+                "FK" -> linkOf(f)?.let { links += it }
+                "FU" -> unmatchedOf(f)?.let { unmatched += it }
+                "FA" -> subscriptionOf(f)?.let { subscriptions += it }
+                "FP" -> salaryOf(f)?.let { salaries += it }
+                "FJ" -> if (f.size == 5) {
+                    val day = dayOf(f[2])
+                    val before = num(f[3])
+                    val after = num(f[4])
+                    if (day != null && before != null && after != null) jumps += Jump(text(f[1]), day, before, after)
+                }
+                "FE" -> if (f.size == 4) {
+                    val year = f[1].toIntOrNull()
+                    val eur = num(f[2])
+                    val rows = f[3].toIntOrNull()
+                    if (year != null && eur != null && rows != null) fees += FeeYear(year, eur, rows)
+                }
+                "FF" -> if (f.size == 4) {
+                    val day = dayOf(f[2])
+                    val rows = f[3].toIntOrNull()
+                    if (day != null && rows != null) fresh += Fresh(text(f[1]), day, rows)
+                }
+                "FR" -> if (f.size == 4) {
+                    val e = num(f[1])
+                    val s = num(f[2])
+                    val m = f[3].toIntOrNull()
+                    if (e != null && s != null && m != null) measured = Measured(e, s, m)
+                }
+                "FW" -> when (f.getOrNull(1)) {
+                    "FOREIGN" -> foreign = f.getOrNull(2)?.toIntOrNull() ?: foreign
+                    "NOBANK" -> noBank = true
+                }
+            }
+        }
+        return Data(
+            months, destinations, links, unmatched, subscriptions, salaries, jumps, fees, fresh, measured,
+            foreign, noBank,
+        )
+    }
+
+    /** The months folded per calendar year, oldest first. */
+    fun years(months: List<Month>): List<Year> = months.groupBy { it.month.year }.toSortedMap().map { (year, list) ->
+        Year(
+            year = year,
+            incomeEur = list.sumOf { it.incomeEur },
+            spendEur = list.sumOf { it.spendEur },
+            feesEur = list.sumOf { it.feesEur },
+            cashEur = list.sumOf { it.cashEur },
+            investEur = list.sumOf { it.investEur },
+            internalEur = list.sumOf { it.internalEur },
+            saveEur = list.sumOf { it.saveEur },
+            bankMonths = list.count { it.bank },
+            months = list.size,
+        )
+    }
+
+    /** The months of [year] (the year drill). */
+    fun monthsOf(months: List<Month>, year: Int): List<Month> = months.filter { it.month.year == year }
+
+    /** The `FLOWCAND` lines `FO;<otherKey>;<day>;<eur>;<source>;<text>`. */
+    fun parseCandidates(lines: List<String>): List<Candidate> = lines.mapNotNull { line ->
+        val f = LiabilityLine.splitLine(line)
+        if (f.size != 6 || f[0] != "FO") return@mapNotNull null
+        val day = dayOf(f[2]) ?: return@mapNotNull null
+        val eur = num(f[3]) ?: return@mapNotNull null
+        Candidate(f[1], day, eur, text(f[4]), text(f[5]))
+    }
+
+    /**
+     * The ruling on one bank row: a link to [otherKey] with [kind], a re-tag
+     * ([otherKey] null) or, with [kind] null, a rejection of the derived link.
+     */
+    fun markLine(id: String, bankKey: String, otherKey: String?, kind: Kind?): String =
+        "$MARK_KIND;$id;${LiabilityLine.escapeField(bankKey)};" +
+            (otherKey?.let { LiabilityLine.escapeField(it) } ?: "-") + ";" + (kind?.name ?: "NONE")
+
+    /** A stable sheet id per bank row (the core keeps one ruling per row anyway). */
+    fun markId(bankKey: String): String = "fl-" + Integer.toHexString(bankKey.hashCode())
+
+    /** Upper case without spaces; null unless 15-34 letters and digits, two letters first. */
+    fun normalizeIban(raw: String): String? {
+        val iban = raw.filter { it != ' ' }.uppercase()
+        if (iban.length !in 15..34 || !iban.all { it in 'A'..'Z' || it in '0'..'9' }) return null
+        if (!iban[0].isLetter() || !iban[1].isLetter()) return null
+        return iban
+    }
+
+    /** `OA;<id>;<IBAN>;<label|->`; the IBAN must pass [normalizeIban]. */
+    fun ownAccountLine(id: String, iban: String, label: String): String =
+        "$OWN_KIND;$id;${normalizeIban(iban) ?: iban};" + label.trim().ifEmpty { "-" }.let { LiabilityLine.escapeField(it) }
+
+    fun parseOwnAccount(line: String): OwnAccount? {
+        val f = LiabilityLine.splitLine(line)
+        if (f.size != 4 || f[0] != OWN_KIND) return null
+        return OwnAccount(f[1], f[2], text(f[3]))
+    }
+
+    private fun monthOf(f: List<String>): Month? {
+        if (f.size != 10) return null
+        val month = runCatching { YearMonth.parse(f[1]) }.getOrNull() ?: return null
+        val n = f.subList(2, 9).map { num(it) ?: return null }
+        return Month(month, n[0], n[1], n[2], n[3], n[4], n[5], n[6], f[9] == "1")
+    }
+
+    private fun destinationOf(f: List<String>): Destination? {
+        if (f.size != 7) return null
+        val kind = kindOf(f[1]) ?: return null
+        val eur = num(f[3]) ?: return null
+        val rows = f[4].toIntOrNull() ?: return null
+        val first = dayOf(f[5]) ?: return null
+        val last = dayOf(f[6]) ?: return null
+        return Destination(kind, text(f[2]), eur, rows, first, last)
+    }
+
+    private fun linkOf(f: List<String>): Link? {
+        if (f.size != 12) return null
+        val kind = kindOf(f[2]) ?: return null
+        val how = runCatching { How.valueOf(f[3]) }.getOrNull() ?: return null
+        val day = dayOf(f[4]) ?: return null
+        val eur = num(f[5]) ?: return null
+        val otherEur = num(f[9]) ?: return null
+        return Link(
+            f[1], kind, how, day, eur, text(f[6]), f[7].takeIf { it != "-" }, dayOf(f[8]), otherEur,
+            f[10].takeIf { it != "-" }, f[11].takeIf { it != "-" },
+        )
+    }
+
+    private fun unmatchedOf(f: List<String>): Unmatched? {
+        if (f.size != 7) return null
+        val day = dayOf(f[2]) ?: return null
+        val eur = num(f[3]) ?: return null
+        return Unmatched(f[1], day, eur, text(f[4]), text(f[5]), f[6] == "1")
+    }
+
+    private fun subscriptionOf(f: List<String>): Subscription? {
+        if (f.size != 10) return null
+        val payments = f[4].toIntOrNull() ?: return null
+        val last = num(f[5]) ?: return null
+        val prev = num(f[6]) ?: return null
+        val first = dayOf(f[7]) ?: return null
+        val lastDay = dayOf(f[8]) ?: return null
+        return Subscription(text(f[1]), text(f[2]), text(f[3]), payments, last, prev, first, lastDay, f[9] == "1")
+    }
+
+    private fun salaryOf(f: List<String>): Salary? {
+        if (f.size != 7) return null
+        val payments = f[3].toIntOrNull() ?: return null
+        val last12m = num(f[4]) ?: return null
+        val typical = num(f[5]) ?: return null
+        val day = dayOf(f[6]) ?: return null
+        return Salary(text(f[1]), text(f[2]), payments, last12m, typical, day)
+    }
+
+    private fun kindOf(s: String): Kind? = runCatching { Kind.valueOf(s) }.getOrNull()
+
+    private fun num(s: String): Double? = s.toDoubleOrNull()?.takeIf { it.isFinite() }
+
+    private fun dayOf(s: String): LocalDate? = BankSummary.dayOf(s)
+
+    /** "-" is the core's empty text. */
+    private fun text(s: String): String = if (s == "-") "" else s
+}

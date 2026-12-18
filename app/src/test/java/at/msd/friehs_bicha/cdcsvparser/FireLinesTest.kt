@@ -98,6 +98,15 @@ class FireLinesTest {
     }
 
     @Test
+    fun readsTheMeasuredSource() {
+        val fire = FireOverview.parse(
+            listOf("FI;4;-;-;7.1;15;-;-;2;-;-;-;-", "FN;100;34641;MEASURED;12;866025;0.0001;1879.91;MEASURED;300;2051-12"),
+        )!!
+        assertEquals(FireSource.MEASURED, fire.expensesSource)
+        assertEquals(FireSource.MEASURED, fire.savingsSource)
+    }
+
+    @Test
     fun noFireNumberStaysNull() {
         val fire = FireOverview.parse(listOf("FI;4;-;-;7.1;15;-;-;2;-;-;-;-", "FN;100;-;NONE;0;-;-;-;NONE;-;-", "PJ;1;100;100;100;100;-"))!!
         assertNull(fire.fireNumberEur)

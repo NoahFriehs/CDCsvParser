@@ -200,6 +200,7 @@ private fun InputsCard(fire: FireOverview, onEdit: () -> Unit) {
             fire.expensesYearEur?.let { money(it) } ?: notSet,
             when (fire.expensesSource) {
                 FireSource.AUTO -> pluralStringResource(R.plurals.fire_expenses_auto, fire.expenseMonths, fire.expenseMonths)
+                FireSource.MEASURED -> stringResource(R.string.fire_expenses_measured)
                 FireSource.MANUAL -> stringResource(R.string.fire_manual)
                 // Card spending exists but spans too few months for a year.
                 FireSource.NONE -> if (fire.expenseMonths > 0) {
@@ -214,6 +215,7 @@ private fun InputsCard(fire: FireOverview, onEdit: () -> Unit) {
             money(fire.savingsMonthEur ?: 0.0),
             when (fire.savingsSource) {
                 FireSource.AUTO -> stringResource(R.string.fire_savings_auto)
+                FireSource.MEASURED -> stringResource(R.string.fire_savings_measured)
                 FireSource.MANUAL -> stringResource(R.string.fire_manual)
                 FireSource.NONE -> stringResource(R.string.fire_savings_none)
             },

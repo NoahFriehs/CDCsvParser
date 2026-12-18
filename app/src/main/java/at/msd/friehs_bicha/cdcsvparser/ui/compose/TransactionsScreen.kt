@@ -271,7 +271,7 @@ private fun SearchField(value: String, onChange: (String) -> Unit, hint: Int = R
     )
 }
 
-private val RowSource.labelRes: Int
+internal val RowSource.labelRes: Int
     get() = when (this) {
         RowSource.CDC -> R.string.source_cdc
         RowSource.BLOCKPIT -> R.string.source_blockpit

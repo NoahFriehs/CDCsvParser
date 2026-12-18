@@ -59,6 +59,7 @@ import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.core.CoreBusy
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.AssistantScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.HoldingsSection
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.FlowsScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.IncomeScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.LocalSnackbarHost
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ManualScreen
@@ -314,6 +315,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                                 onWrapUp = { navController.navigate(WrapUpRoute) },
                                 onTax = { navController.navigate(TaxRoute) },
                                 onIncome = { navController.navigate(IncomeRoute) },
+                                onFlows = { navController.navigate(FlowsRoute) },
                                 onAssistant = { navController.navigate(AssistantRoute) },
                                 onSettings = { navController.navigate(SettingsRoute) },
                                 onAbout = { navController.navigate(AboutRoute) },
@@ -362,6 +364,10 @@ fun AppNavHost(showLoginFirst: Boolean) {
                                 onOpenRows = { label, ids -> navController.navigate(DrillRowsRoute(label, ids.toList())) },
                                 onImport = imports.pickFile,
                             )
+                        }
+                        composable<FlowsRoute> {
+                            SecureWhileShown()
+                            FlowsScreen(onImport = imports.pickFile)
                         }
                         composable<AssistantRoute> {
                             SecureWhileShown()

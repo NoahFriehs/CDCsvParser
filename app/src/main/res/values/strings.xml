@@ -760,6 +760,8 @@
     <string name="fire_manual">entered by you</string>
     <string name="fire_savings">Saving per month</string>
     <string name="fire_savings_auto">average net inflow of the last 12 months</string>
+    <string name="fire_expenses_measured">measured from your bank account (last 12 months)</string>
+    <string name="fire_savings_measured">income less spending, measured from your bank account (last 12 months)</string>
     <string name="fire_savings_none">no history yet, counted as 0</string>
     <string name="fire_swr">Withdrawal rate</string>
     <string name="fire_return">Return per year (before inflation)</string>
@@ -1339,4 +1341,95 @@
     <string name="tax_other_income_hint">Income tax at your personal rate, not KESt: not in the estimate above.</string>
     <string name="tax_gift_basis">Gift of %1$s on %2$s: the donor\'s cost is missing - counted as 0 €. Enter it on the transaction.</string>
     <string name="cancel">Cancel</string>
+    <!-- Cash flows (More › Cash flow) -->
+    <string name="flows_title">Cash flow</string>
+    <string name="more_flows_hint">Where your money comes from and where it goes</string>
+    <string name="flows_empty_title">No bank account yet</string>
+    <string name="flows_empty">Import your bank account statement to see income, spending, investing and saving per month.</string>
+    <string name="flows_import_bank">Import a bank statement</string>
+    <string name="flows_no_bank_note">Only card data so far: import your bank statement for income and savings.</string>
+    <string name="flows_months">Months</string>
+    <string name="flows_years">Years</string>
+    <string name="flows_back_years">%1$d · back to all years</string>
+    <string name="flows_open_year">Show the months of %1$s</string>
+    <string name="flows_per_period">Income and where it went</string>
+    <plurals name="flows_chart_a11y">
+        <item quantity="one">Cash flow bars for %d period</item>
+        <item quantity="other">Cash flow bars for %d periods</item>
+    </plurals>
+    <string name="flows_income">Income</string>
+    <string name="flows_spend">Spending</string>
+    <string name="flows_fees">Bank fees</string>
+    <string name="flows_cash">Cash withdrawals</string>
+    <string name="flows_fees_cash">Fees and cash</string>
+    <string name="flows_invest">Invested</string>
+    <string name="flows_internal">To your own accounts</string>
+    <string name="flows_save">Saved</string>
+    <string name="flows_needs_bank">Needs bank data: income and savings are unknown for this period.</string>
+    <string name="flows_partial_bank">Bank data covers only part of this year.</string>
+    <string name="flows_destinations">Where it goes</string>
+    <plurals name="flows_dest_detail">
+        <item quantity="one">%1$d transfer · %2$s – %3$s</item>
+        <item quantity="other">%1$d transfers · %2$s – %3$s</item>
+    </plurals>
+    <string name="flows_show_all">Show all (%1$d)</string>
+    <string name="flows_kind_invest">Investing</string>
+    <string name="flows_kind_internal">Own account</string>
+    <string name="flows_kind_spend">Spending</string>
+    <string name="flows_kind_income">Income</string>
+    <string name="flows_kind_fee">Bank fee</string>
+    <string name="flows_kind_cash">Cash</string>
+    <string name="flows_how_exact">same amount</string>
+    <string name="flows_how_cover">covers the deposit</string>
+    <string name="flows_how_partner">same recipient</string>
+    <string name="flows_how_settled">pays a card payment</string>
+    <string name="flows_how_batch">pays the day\'s card payments</string>
+    <string name="flows_how_topup">tops up a card</string>
+    <string name="flows_how_taught">set by you</string>
+    <string name="flows_unmatched">Unexplained outflows</string>
+    <string name="flows_unmatched_hint">Counted as spending. Tap one to say what it was.</string>
+    <string name="flows_recurring">recurring</string>
+    <string name="flows_teach_title">What was this?</string>
+    <string name="flows_teach_kind">Mark as</string>
+    <string name="flows_teach_link">Or link it to a broker deposit</string>
+    <string name="flows_teach_none">No broker deposit within 14 days.</string>
+    <string name="flows_rejected">The core refused this change.</string>
+    <string name="flows_links">Linked transfers</string>
+    <string name="flows_link_title">Linked transfer</string>
+    <string name="flows_link_reject">Not linked</string>
+    <string name="flows_link_undo">Undo my choice</string>
+    <string name="flows_subscriptions">Direct debits</string>
+    <string name="flows_sub_raised">raised from %1$s to %2$s</string>
+    <plurals name="flows_sub_detail">
+        <item quantity="one">%1$d payment since %2$s</item>
+        <item quantity="other">%1$d payments since %2$s</item>
+    </plurals>
+    <string name="flows_salaries">Salary</string>
+    <plurals name="flows_salary_detail">
+        <item quantity="one">%1$s typically · %2$d payment</item>
+        <item quantity="other">%1$s typically · %2$d payments</item>
+    </plurals>
+    <string name="flows_jump">From %1$s: %2$s → %3$s</string>
+    <string name="flows_salary_note">The figure is the last 12 months up to the latest payment.</string>
+    <string name="flows_fees_card">Bank fees per year</string>
+    <plurals name="flows_fee_rows">
+        <item quantity="one">%d booking</item>
+        <item quantity="other">%d bookings</item>
+    </plurals>
+    <string name="flows_fresh">Data freshness</string>
+    <string name="flows_fresh_hint">Your figures are only as current as your latest import.</string>
+    <plurals name="flows_fresh_age">
+        <item quantity="one">%d day old</item>
+        <item quantity="other">%d days old</item>
+    </plurals>
+    <string name="flows_own">Your other accounts</string>
+    <string name="flows_own_hint">Transfers to and from these IBANs count as moving your own money, not as spending.</string>
+    <string name="flows_own_add">Add an account</string>
+    <string name="flows_own_iban">IBAN</string>
+    <string name="flows_own_label">Name (optional)</string>
+    <string name="flows_own_invalid">Not a valid IBAN</string>
+    <plurals name="flows_foreign">
+        <item quantity="one">%d bank booking in another currency is left out.</item>
+        <item quantity="other">%d bank bookings in another currency are left out.</item>
+    </plurals>
 </resources>

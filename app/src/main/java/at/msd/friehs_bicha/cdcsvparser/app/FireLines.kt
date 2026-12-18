@@ -4,7 +4,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.Converter
 import java.time.YearMonth
 
 /** Where a FIRE input comes from: the app's own data, the user, or nowhere. */
-enum class FireSource { AUTO, MANUAL, NONE }
+enum class FireSource { AUTO, MEASURED, MANUAL, NONE }
 
 /**
  * The FIRE inputs as the core's `FI` sheet line (the core validates and

@@ -753,6 +753,8 @@
     <string name="fire_manual">von Ihnen eingegeben</string>
     <string name="fire_savings">Sparrate pro Monat</string>
     <string name="fire_savings_auto">durchschnittlicher Nettozufluss der letzten 12 Monate</string>
+    <string name="fire_expenses_measured">gemessen an Ihrem Bankkonto (letzte 12 Monate)</string>
+    <string name="fire_savings_measured">Einkommen minus Ausgaben, gemessen an Ihrem Bankkonto (letzte 12 Monate)</string>
     <string name="fire_savings_none">noch kein Verlauf, als 0 gerechnet</string>
     <string name="fire_swr">Entnahmerate</string>
     <string name="fire_return">Rendite pro Jahr (vor Inflation)</string>
@@ -1331,4 +1333,95 @@
     <string name="tax_other_income_hint">Einkommensteuer zu Ihrem persönlichen Satz, nicht KESt: nicht in der Schätzung oben.</string>
     <string name="tax_gift_basis">Geschenk %1$s am %2$s: die Kosten des Schenkenden fehlen - mit 0 € gerechnet. Geben Sie sie bei der Transaktion ein.</string>
     <string name="cancel">Abbrechen</string>
+    <!-- Cash flows (Mehr › Geldfluss) -->
+    <string name="flows_title">Geldfluss</string>
+    <string name="more_flows_hint">Woher Ihr Geld kommt und wohin es geht</string>
+    <string name="flows_empty_title">Noch kein Bankkonto</string>
+    <string name="flows_empty">Importieren Sie Ihren Kontoauszug, um Einkommen, Ausgaben, Investitionen und Ersparnisse pro Monat zu sehen.</string>
+    <string name="flows_import_bank">Kontoauszug importieren</string>
+    <string name="flows_no_bank_note">Bisher nur Kartendaten: Importieren Sie Ihren Kontoauszug für Einkommen und Ersparnis.</string>
+    <string name="flows_months">Monate</string>
+    <string name="flows_years">Jahre</string>
+    <string name="flows_back_years">%1$d · zurück zu allen Jahren</string>
+    <string name="flows_open_year">Monate von %1$s anzeigen</string>
+    <string name="flows_per_period">Einkommen und wohin es ging</string>
+    <plurals name="flows_chart_a11y">
+        <item quantity="one">Geldfluss-Balken für %d Zeitraum</item>
+        <item quantity="other">Geldfluss-Balken für %d Zeiträume</item>
+    </plurals>
+    <string name="flows_income">Einkommen</string>
+    <string name="flows_spend">Ausgaben</string>
+    <string name="flows_fees">Bankgebühren</string>
+    <string name="flows_cash">Bargeldbehebungen</string>
+    <string name="flows_fees_cash">Gebühren und Bargeld</string>
+    <string name="flows_invest">Investiert</string>
+    <string name="flows_internal">Auf Ihre eigenen Konten</string>
+    <string name="flows_save">Gespart</string>
+    <string name="flows_needs_bank">Braucht Bankdaten: Einkommen und Ersparnis sind für diesen Zeitraum unbekannt.</string>
+    <string name="flows_partial_bank">Die Bankdaten decken nur einen Teil dieses Jahres ab.</string>
+    <string name="flows_destinations">Wohin es fließt</string>
+    <plurals name="flows_dest_detail">
+        <item quantity="one">%1$d Überweisung · %2$s – %3$s</item>
+        <item quantity="other">%1$d Überweisungen · %2$s – %3$s</item>
+    </plurals>
+    <string name="flows_show_all">Alle anzeigen (%1$d)</string>
+    <string name="flows_kind_invest">Investieren</string>
+    <string name="flows_kind_internal">Eigenes Konto</string>
+    <string name="flows_kind_spend">Ausgabe</string>
+    <string name="flows_kind_income">Einkommen</string>
+    <string name="flows_kind_fee">Bankgebühr</string>
+    <string name="flows_kind_cash">Bargeld</string>
+    <string name="flows_how_exact">gleicher Betrag</string>
+    <string name="flows_how_cover">deckt die Einzahlung</string>
+    <string name="flows_how_partner">gleicher Empfänger</string>
+    <string name="flows_how_settled">bezahlt eine Kartenzahlung</string>
+    <string name="flows_how_batch">bezahlt die Kartenzahlungen des Tages</string>
+    <string name="flows_how_topup">lädt eine Karte auf</string>
+    <string name="flows_how_taught">von Ihnen festgelegt</string>
+    <string name="flows_unmatched">Ungeklärte Abflüsse</string>
+    <string name="flows_unmatched_hint">Als Ausgaben gezählt. Tippen Sie auf einen, um festzulegen, was er war.</string>
+    <string name="flows_recurring">regelmäßig</string>
+    <string name="flows_teach_title">Was war das?</string>
+    <string name="flows_teach_kind">Markieren als</string>
+    <string name="flows_teach_link">Oder mit einer Broker-Einzahlung verknüpfen</string>
+    <string name="flows_teach_none">Keine Broker-Einzahlung innerhalb von 14 Tagen.</string>
+    <string name="flows_rejected">Der Kern hat diese Änderung abgelehnt.</string>
+    <string name="flows_links">Verknüpfte Überweisungen</string>
+    <string name="flows_link_title">Verknüpfte Überweisung</string>
+    <string name="flows_link_reject">Nicht verknüpft</string>
+    <string name="flows_link_undo">Meine Auswahl zurücknehmen</string>
+    <string name="flows_subscriptions">Lastschriften</string>
+    <string name="flows_sub_raised">erhöht von %1$s auf %2$s</string>
+    <plurals name="flows_sub_detail">
+        <item quantity="one">%1$d Zahlung seit %2$s</item>
+        <item quantity="other">%1$d Zahlungen seit %2$s</item>
+    </plurals>
+    <string name="flows_salaries">Gehalt</string>
+    <plurals name="flows_salary_detail">
+        <item quantity="one">üblich %1$s · %2$d Zahlung</item>
+        <item quantity="other">üblich %1$s · %2$d Zahlungen</item>
+    </plurals>
+    <string name="flows_jump">Ab %1$s: %2$s → %3$s</string>
+    <string name="flows_salary_note">Der Betrag umfasst die letzten 12 Monate bis zur jüngsten Zahlung.</string>
+    <string name="flows_fees_card">Bankgebühren pro Jahr</string>
+    <plurals name="flows_fee_rows">
+        <item quantity="one">%d Buchung</item>
+        <item quantity="other">%d Buchungen</item>
+    </plurals>
+    <string name="flows_fresh">Aktualität der Daten</string>
+    <string name="flows_fresh_hint">Ihre Zahlen sind nur so aktuell wie Ihr letzter Import.</string>
+    <plurals name="flows_fresh_age">
+        <item quantity="one">%d Tag alt</item>
+        <item quantity="other">%d Tage alt</item>
+    </plurals>
+    <string name="flows_own">Ihre anderen Konten</string>
+    <string name="flows_own_hint">Überweisungen von und zu diesen IBANs zählen als Umbuchung Ihres eigenen Geldes, nicht als Ausgaben.</string>
+    <string name="flows_own_add">Konto hinzufügen</string>
+    <string name="flows_own_iban">IBAN</string>
+    <string name="flows_own_label">Name (optional)</string>
+    <string name="flows_own_invalid">Keine gültige IBAN</string>
+    <plurals name="flows_foreign">
+        <item quantity="one">%d Bankbuchung in einer anderen Währung wird nicht berücksichtigt.</item>
+        <item quantity="other">%d Bankbuchungen in einer anderen Währung werden nicht berücksichtigt.</item>
+    </plurals>
 </resources>

@@ -1,0 +1,557 @@
+package at.msd.friehs_bicha.cdcsvparser.ui.compose
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
+import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
+import at.msd.friehs_bicha.cdcsvparser.ui.display.RowSource
+import at.msd.friehs_bicha.cdcsvparser.ui.display.SOURCE_TAGS
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
+import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+
+/** How many rows a list card shows before "show all". */
+private const val LIST_PREVIEW = 8
+
+/** A source whose newest row is older than this reads as stale. */
+private const val STALE_DAYS = 45L
+
+/**
+ * Where the money comes from and goes: the core classifies every bank row
+ * (income, spending, fees, cash, investing, own accounts) and links bank
+ * transfers to the broker and card rows they paid for; this screen shows the
+ * months or years as bars, lets the user rule on a row, and lists the
+ * direct debits, salaries, fees, the data's age and the user's own accounts.
+ */
+@Composable
+fun FlowsScreen(onImport: () -> Unit = {}) {
+    val model = rememberModelPost()
+    var refresh by remember { mutableIntStateOf(0) }
+    val data by produceState<FlowLines.Data?>(null, model, refresh) {
+        value = coreOrBusy { FlowLines.parse(CoreService.query("FLOWS")) } ?: value
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        val d = data
+        if (d == null) {
+            Text(stringResource(R.string.tax_loading), style = MaterialTheme.typography.bodyMedium)
+            return@Column
+        }
+        FlowsContent(d, LocalDate.now(), onImport, onChanged = { refresh++ })
+    }
+}
+
+private enum class FlowScale { MONTH, YEAR }
+
+/** The flows of [data] (stateless but for the view choices). */
+@Composable
+internal fun FlowsContent(data: FlowLines.Data, today: LocalDate, onImport: () -> Unit, onChanged: () -> Unit) {
+    if (data.isEmpty) {
+        EmptyState(
+            icon = R.drawable.ic_payments_24,
+            title = stringResource(R.string.flows_empty_title),
+            text = stringResource(R.string.flows_empty),
+            action = stringResource(R.string.flows_import_bank),
+            onAction = onImport,
+        )
+        return
+    }
+    var scale by remember { mutableStateOf(FlowScale.MONTH) }
+    var drillYear by remember { mutableStateOf<Int?>(null) }
+    var selected by remember(data, scale, drillYear) { mutableStateOf<Int?>(null) }
+    val periods = remember(data, scale, drillYear) { periodsOf(data, scale, drillYear) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (data.noBank) TaxNote(stringResource(R.string.flows_no_bank_note), onClick = onImport)
+        ScaleToggle(scale, drillYear) {
+            scale = it
+            drillYear = null
+        }
+        drillYear?.let { year ->
+            TaxNote(stringResource(R.string.flows_back_years, year)) { drillYear = null }
+        }
+        TaxCard(stringResource(R.string.flows_per_period)) {
+            FlowBarsChart(
+                periods = periods,
+                spendColor = toArgbInt(MaterialTheme.colorScheme.tertiary),
+                otherColor = toArgbInt(MaterialTheme.colorScheme.outline),
+                investColor = toArgbInt(MaterialTheme.colorScheme.primary),
+                saveColor = toArgbInt(MaterialTheme.colorScheme.secondary),
+                labelColor = toArgbInt(MaterialTheme.colorScheme.onSurfaceVariant),
+                gridColor = toArgbInt(MaterialTheme.colorScheme.outlineVariant),
+                a11yDescription = pluralStringResource(R.plurals.flows_chart_a11y, periods.size, periods.size),
+                onSelect = { selected = it },
+            )
+            Legend()
+            val shown = selected?.let { periods.getOrNull(it) } ?: periods.lastOrNull()
+            shown?.let { p ->
+                PeriodFigures(p)
+                if (scale == FlowScale.YEAR && drillYear == null) {
+                    TaxNote(stringResource(R.string.flows_open_year, p.label)) { drillYear = p.year }
+                }
+            }
+        }
+        DestinationsCard(data)
+        UnmatchedCard(data, onChanged)
+        LinksCard(data, onChanged)
+        SubscriptionsCard(data)
+        SalaryCard(data)
+        FeesCard(data)
+        FreshnessCard(data, today)
+        OwnAccountsCard(onChanged)
+        if (data.foreign > 0) {
+            TaxNote(pluralStringResource(R.plurals.flows_foreign, data.foreign, data.foreign))
+        }
+    }
+}
+
+/** One bar of the chart: a month or a year, its label and figures. */
+internal data class FlowPeriod(
+    val label: String,
+    val year: Int,
+    val incomeEur: Double,
+    val spendEur: Double,
+    val feesEur: Double,
+    val cashEur: Double,
+    val investEur: Double,
+    val internalEur: Double,
+    val saveEur: Double,
+    /** Bank data covers it fully (income and save known). */
+    val bank: Boolean,
+    /** Bank data covers part of it (a year): the figures are partial. */
+    val partial: Boolean,
+)
+
+private fun periodsOf(data: FlowLines.Data, scale: FlowScale, drillYear: Int?): List<FlowPeriod> = when {
+    scale == FlowScale.YEAR && drillYear == null -> data.years.map { y ->
+        FlowPeriod(
+            y.year.toString(), y.year, y.incomeEur, y.spendEur, y.feesEur, y.cashEur, y.investEur, y.internalEur,
+            y.saveEur, bank = !y.needsBank, partial = !y.needsBank && y.bankMonths < y.months,
+        )
+    }
+    else -> (drillYear?.let { FlowLines.monthsOf(data.months, it) } ?: data.months).map { m ->
+        FlowPeriod(
+            m.month.format(DateFormats.axisMonth()), m.month.year, m.incomeEur, m.spendEur, m.feesEur, m.cashEur,
+            m.investEur, m.internalEur, m.saveEur, bank = m.bank, partial = false,
+        )
+    }
+}
+
+@Composable
+private fun ScaleToggle(scale: FlowScale, drillYear: Int?, onPick: (FlowScale) -> Unit) {
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+        FlowScale.entries.forEachIndexed { i, s ->
+            SegmentedButton(
+                selected = scale == s && (s == FlowScale.MONTH || drillYear == null),
+                onClick = { onPick(s) },
+                shape = SegmentedButtonDefaults.itemShape(i, FlowScale.entries.size),
+            ) {
+                Text(stringResource(if (s == FlowScale.MONTH) R.string.flows_months else R.string.flows_years))
+            }
+        }
+    }
+}
+
+@Composable
+private fun Legend() {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(vertical = 4.dp)) {
+        LegendDot(MaterialTheme.colorScheme.tertiary, stringResource(R.string.flows_spend))
+        LegendDot(MaterialTheme.colorScheme.outline, stringResource(R.string.flows_fees_cash))
+        LegendDot(MaterialTheme.colorScheme.primary, stringResource(R.string.flows_invest))
+        LegendDot(MaterialTheme.colorScheme.secondary, stringResource(R.string.flows_save))
+    }
+}
+
+@Composable
+private fun LegendDot(color: Color, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(modifier = Modifier.size(10.dp).background(color, CircleShape))
+        Text(label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 4.dp))
+    }
+}
+
+private fun money(eur: Double): String = StringHelper.formatAmountToString(eur)
+
+@Composable
+private fun PeriodFigures(p: FlowPeriod) {
+    Text(p.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+    val unknown = "–"
+    TaxRow(stringResource(R.string.flows_income), if (p.bank) money(p.incomeEur) else unknown)
+    TaxRow(stringResource(R.string.flows_spend), money(p.spendEur))
+    if (p.feesEur != 0.0) TaxRow(stringResource(R.string.flows_fees), money(p.feesEur))
+    if (p.cashEur != 0.0) TaxRow(stringResource(R.string.flows_cash), money(p.cashEur))
+    TaxRow(stringResource(R.string.flows_invest), money(p.investEur))
+    if (p.internalEur != 0.0) TaxRow(stringResource(R.string.flows_internal), money(p.internalEur))
+    TaxRow(stringResource(R.string.flows_save), if (p.bank) money(p.saveEur) else unknown, warn = p.bank && p.saveEur < 0)
+    when {
+        !p.bank -> TaxNote(stringResource(R.string.flows_needs_bank))
+        p.partial -> TaxNote(stringResource(R.string.flows_partial_bank))
+    }
+}
+
+/** The label of a core source tag ("tr", "mapped:<profile>", ...); else the text itself. */
+@Composable
+private fun sourceLabel(tag: String): String {
+    val base = tag.substringBefore(':')
+    val source = SOURCE_TAGS[base] ?: return tag
+    if (source == RowSource.MAPPED && tag.contains(':')) return tag.substringAfter(':')
+    return stringResource(source.labelRes)
+}
+
+@Composable
+private fun DestinationsCard(data: FlowLines.Data) {
+    if (data.destinations.isEmpty()) return
+    TaxCard(stringResource(R.string.flows_destinations)) {
+        for (kind in listOf(FlowLines.Kind.INVEST, FlowLines.Kind.INTERNAL, FlowLines.Kind.INCOME)) {
+            val list = data.destinations.filter { it.kind == kind }
+            if (list.isEmpty()) continue
+            key(kind) {
+                Text(stringResource(kindLabel(kind)), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+                var all by remember { mutableStateOf(false) }
+                (if (all) list else list.take(LIST_PREVIEW)).forEach { dest ->
+                    val detail = pluralStringResource(
+                        R.plurals.flows_dest_detail, dest.rows, dest.rows,
+                        DateFormats.day(dest.firstDay), DateFormats.day(dest.lastDay),
+                    )
+                    TaxRow("${sourceLabel(dest.name)}\n$detail", money(dest.eur))
+                }
+                if (!all && list.size > LIST_PREVIEW) TaxNote(stringResource(R.string.flows_show_all, list.size)) { all = true }
+            }
+        }
+    }
+}
+
+private fun kindLabel(kind: FlowLines.Kind): Int = when (kind) {
+    FlowLines.Kind.INVEST -> R.string.flows_kind_invest
+    FlowLines.Kind.INTERNAL -> R.string.flows_kind_internal
+    FlowLines.Kind.SPEND -> R.string.flows_kind_spend
+    FlowLines.Kind.INCOME -> R.string.flows_kind_income
+    FlowLines.Kind.FEE -> R.string.flows_kind_fee
+    FlowLines.Kind.CASH -> R.string.flows_kind_cash
+    FlowLines.Kind.UNKNOWN -> R.string.source_other
+}
+
+private fun howLabel(how: FlowLines.How): Int = when (how) {
+    FlowLines.How.EXACT -> R.string.flows_how_exact
+    FlowLines.How.COVER -> R.string.flows_how_cover
+    FlowLines.How.PARTNER -> R.string.flows_how_partner
+    FlowLines.How.SETTLED -> R.string.flows_how_settled
+    FlowLines.How.BATCH -> R.string.flows_how_batch
+    FlowLines.How.TOPUP -> R.string.flows_how_topup
+    FlowLines.How.TAUGHT -> R.string.flows_how_taught
+}
+
+@Composable
+private fun UnmatchedCard(data: FlowLines.Data, onChanged: () -> Unit) {
+    if (data.unmatched.isEmpty()) return
+    var all by remember { mutableStateOf(false) }
+    var teaching by remember { mutableStateOf<FlowLines.Unmatched?>(null) }
+    TaxCard(stringResource(R.string.flows_unmatched)) {
+        TaxNote(stringResource(R.string.flows_unmatched_hint))
+        (if (all) data.unmatched else data.unmatched.take(LIST_PREVIEW)).forEach { u ->
+            val detail = DateFormats.day(u.day) + (if (u.recurring) " · " + stringResource(R.string.flows_recurring) else "")
+            val name = listOf(u.partner, u.purpose).filter { it.isNotEmpty() }.distinct().joinToString(" · ")
+            TaxRow("$name\n$detail", money(u.eur), onClick = { teaching = u })
+        }
+        if (!all && data.unmatched.size > LIST_PREVIEW) {
+            TaxNote(stringResource(R.string.flows_show_all, data.unmatched.size)) { all = true }
+        }
+    }
+    teaching?.let { u -> TeachDialog(u, onDone = { teaching = null; onChanged() }, onDismiss = { teaching = null }) }
+}
+
+/** The ruling on one outflow: a kind, or a link to one broker row nearby. */
+@Composable
+private fun TeachDialog(row: FlowLines.Unmatched, onDone: () -> Unit, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var rejected by remember { mutableStateOf(false) }
+    val candidates by produceState<List<FlowLines.Candidate>?>(null, row.bankKey) {
+        value = coreOrBusy {
+            FlowLines.parseCandidates(CoreService.query("FLOWCAND;" + LiabilityLine.escapeField(row.bankKey)))
+        } ?: emptyList()
+    }
+    fun save(otherKey: String?, kind: FlowLines.Kind) {
+        scope.launch {
+            val ok = coreOrBusy {
+                CoreService.sheetUpsert(FlowLines.markLine(FlowLines.markId(row.bankKey), row.bankKey, otherKey, kind))
+            }
+            if (ok == true) onDone() else rejected = ok == false
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.flows_teach_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Text(listOf(row.partner, row.purpose).filter { it.isNotEmpty() }.distinct().joinToString(" · "))
+                Text(DateFormats.day(row.day) + " · " + money(row.eur), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.flows_teach_kind), style = MaterialTheme.typography.labelLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        FlowLines.Kind.INVEST, FlowLines.Kind.INTERNAL, FlowLines.Kind.SPEND,
+                        FlowLines.Kind.FEE, FlowLines.Kind.CASH,
+                    ).forEach { kind ->
+                        FilterChip(selected = false, onClick = { save(null, kind) }, label = { Text(stringResource(kindLabel(kind))) })
+                    }
+                }
+                Text(stringResource(R.string.flows_teach_link), style = MaterialTheme.typography.labelLarge)
+                val list = candidates
+                when {
+                    list == null -> Text(stringResource(R.string.tax_loading), style = MaterialTheme.typography.bodySmall)
+                    list.isEmpty() -> Text(stringResource(R.string.flows_teach_none), style = MaterialTheme.typography.bodySmall)
+                    else -> list.forEach { c ->
+                        TaxRow(
+                            sourceLabel(c.source) + " · " + DateFormats.day(c.day) + "\n" + c.text,
+                            money(c.eur),
+                            onClick = { save(c.otherKey, FlowLines.Kind.INVEST) },
+                        )
+                    }
+                }
+                if (rejected) {
+                    Text(stringResource(R.string.flows_rejected), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun LinksCard(data: FlowLines.Data, onChanged: () -> Unit) {
+    if (data.links.isEmpty()) return
+    var all by remember { mutableStateOf(false) }
+    var open by remember { mutableStateOf<FlowLines.Link?>(null) }
+    // Newest first: the recent months are the ones a user checks.
+    val links = remember(data) { data.links.sortedByDescending { it.day } }
+    TaxCard(stringResource(R.string.flows_links)) {
+        (if (all) links else links.take(LIST_PREVIEW)).forEach { l ->
+            val target = l.otherSource?.let { sourceLabel(it) } ?: stringResource(kindLabel(l.kind))
+            val detail = DateFormats.day(l.day) + " · " + stringResource(howLabel(l.how))
+            TaxRow("${l.text} → $target\n$detail", money(l.eur), onClick = { open = l })
+        }
+        if (!all && links.size > LIST_PREVIEW) TaxNote(stringResource(R.string.flows_show_all, links.size)) { all = true }
+    }
+    open?.let { l -> LinkDialog(l, onDone = { open = null; onChanged() }, onDismiss = { open = null }) }
+}
+
+/** A link's two rows; a derived one can be rejected, a ruling taken back. */
+@Composable
+private fun LinkDialog(link: FlowLines.Link, onDone: () -> Unit, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var rejected by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.flows_link_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(link.text + " · " + DateFormats.day(link.day) + " · " + money(link.eur))
+                Text(stringResource(kindLabel(link.kind)) + " · " + stringResource(howLabel(link.how)))
+                if (link.otherDay != null) {
+                    val source = link.otherSource?.let { sourceLabel(it) } ?: ""
+                    Text("→ $source · ${DateFormats.day(link.otherDay)} · ${money(link.otherEur)}")
+                }
+                if (rejected) Text(stringResource(R.string.flows_rejected), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        confirmButton = {
+            val taught = link.taughtId
+            TextButton(onClick = {
+                scope.launch {
+                    val ok = coreOrBusy {
+                        if (taught != null) {
+                            CoreService.sheetDeleteEntry(FlowLines.MARK_KIND + taught)
+                        } else {
+                            CoreService.sheetUpsert(FlowLines.markLine(FlowLines.markId(link.bankKey), link.bankKey, null, null))
+                        }
+                    }
+                    if (ok == true) onDone() else rejected = ok == false
+                }
+            }) {
+                Text(stringResource(if (taught != null) R.string.flows_link_undo else R.string.flows_link_reject))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun SubscriptionsCard(data: FlowLines.Data) {
+    if (data.subscriptions.isEmpty()) return
+    var all by remember { mutableStateOf(false) }
+    TaxCard(stringResource(R.string.flows_subscriptions)) {
+        (if (all) data.subscriptions else data.subscriptions.take(LIST_PREVIEW)).forEach { s ->
+            val detail = if (s.raised) {
+                stringResource(R.string.flows_sub_raised, money(s.prevEur), money(s.lastEur))
+            } else {
+                pluralStringResource(R.plurals.flows_sub_detail, s.payments, s.payments, DateFormats.day(s.firstDay))
+            }
+            TaxRow("${s.partner.ifEmpty { s.mandate }}\n$detail", money(s.lastEur), warn = s.raised)
+        }
+        if (!all && data.subscriptions.size > LIST_PREVIEW) {
+            TaxNote(stringResource(R.string.flows_show_all, data.subscriptions.size)) { all = true }
+        }
+    }
+}
+
+@Composable
+private fun SalaryCard(data: FlowLines.Data) {
+    if (data.salaries.isEmpty()) return
+    TaxCard(stringResource(R.string.flows_salaries)) {
+        data.salaries.forEach { s ->
+            val detail = pluralStringResource(R.plurals.flows_salary_detail, s.payments, money(s.typicalEur), s.payments)
+            TaxRow("${s.partner}\n$detail", money(s.last12mEur))
+            data.jumps.filter { it.partnerKey == s.partnerKey }.forEach { j ->
+                TaxNote(stringResource(R.string.flows_jump, DateFormats.day(j.day), money(j.beforeEur), money(j.afterEur)))
+            }
+        }
+        TaxNote(stringResource(R.string.flows_salary_note))
+    }
+}
+
+@Composable
+private fun FeesCard(data: FlowLines.Data) {
+    if (data.fees.isEmpty()) return
+    TaxCard(stringResource(R.string.flows_fees_card)) {
+        data.fees.sortedByDescending { it.year }.forEach { f ->
+            TaxRow(f.year.toString() + "\n" + pluralStringResource(R.plurals.flows_fee_rows, f.rows, f.rows), money(f.eur))
+        }
+    }
+}
+
+@Composable
+private fun FreshnessCard(data: FlowLines.Data, today: LocalDate) {
+    if (data.fresh.isEmpty()) return
+    TaxCard(stringResource(R.string.flows_fresh)) {
+        TaxNote(stringResource(R.string.flows_fresh_hint))
+        data.fresh.sortedBy { it.lastDay }.forEach { f ->
+            val age = ChronoUnit.DAYS.between(f.lastDay, today).coerceAtLeast(0).toInt()
+            TaxRow(
+                sourceLabel(f.source) + "\n" + DateFormats.day(f.lastDay),
+                pluralStringResource(R.plurals.flows_fresh_age, age, age),
+                warn = age > STALE_DAYS,
+            )
+        }
+    }
+}
+
+@Composable
+private fun OwnAccountsCard(onChanged: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val section = rememberSheetSection(FlowLines.OWN_KIND, FlowLines::parseOwnAccount, { it.id }, onChanged = onChanged)
+    var adding by remember { mutableStateOf(false) }
+    TaxCard(stringResource(R.string.flows_own)) {
+        TaxNote(stringResource(R.string.flows_own_hint))
+        section.rows.forEach { a ->
+            EditableEntry(
+                onEdit = {},
+                onDelete = { scope.launch { section.delete(a) } },
+                onUndo = section.lineOf(a)?.let(section::undoOf),
+            ) {
+                Text(a.label.ifEmpty { a.iban }, style = MaterialTheme.typography.bodyLarge)
+                if (a.label.isNotEmpty()) Text(a.iban, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        TaxNote(stringResource(R.string.flows_own_add)) { adding = true }
+    }
+    if (!adding) return
+    OwnAccountDialog(
+        coreRejected = section.coreRejected,
+        onDismiss = {
+            adding = false
+            section.coreRejected = false
+        },
+        onSave = { iban, label ->
+            val line = FlowLines.ownAccountLine("oa-" + Integer.toHexString(iban.hashCode()), iban, label)
+            scope.launch { if (section.upsert(line) == true) adding = false }
+        },
+    )
+}
+
+@Composable
+private fun OwnAccountDialog(coreRejected: Boolean, onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
+    var iban by remember { mutableStateOf("") }
+    var label by remember { mutableStateOf("") }
+    val valid = FlowLines.normalizeIban(iban)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.flows_own_add)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = iban,
+                    onValueChange = { iban = it },
+                    label = { Text(stringResource(R.string.flows_own_iban)) },
+                    isError = iban.isNotBlank() && valid == null,
+                    supportingText = if (iban.isNotBlank() && valid == null) {
+                        { Text(stringResource(R.string.flows_own_invalid)) }
+                    } else {
+                        null
+                    },
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = label,
+                    onValueChange = { label = it },
+                    label = { Text(stringResource(R.string.flows_own_label)) },
+                    singleLine = true,
+                )
+                if (coreRejected) Text(stringResource(R.string.flows_rejected), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = valid != null, onClick = { valid?.let { onSave(it, label) } }) {
+                Text(stringResource(R.string.ok))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}

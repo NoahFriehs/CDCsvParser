@@ -44,6 +44,9 @@ object TaxRoute
 object IncomeRoute
 
 @Serializable
+object FlowsRoute
+
+@Serializable
 object AssistantRoute
 
 /** One wallet's aggregates + transactions; -1 = the first wallet. */
