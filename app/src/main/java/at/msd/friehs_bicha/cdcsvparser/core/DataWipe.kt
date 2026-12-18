@@ -58,7 +58,7 @@ object DataWipe {
         PRICE_CACHE_MEMORY,
         /** The imported CSV history files (the upload history list). */
         HISTORY_FILES,
-        /** The home-screen widget's snapshot (the widget then shows its empty state). */
+        /** The home-screen widgets' snapshots (the widgets then show their empty state). */
         WIDGET_SNAPSHOT,
         /** The connected sources: their state and the Kraken key (their history files go with HISTORY_FILES). */
         SYNC_SOURCES,

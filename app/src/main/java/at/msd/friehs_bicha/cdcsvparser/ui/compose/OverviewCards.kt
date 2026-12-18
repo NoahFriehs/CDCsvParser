@@ -159,7 +159,7 @@ fun AllocationCard(rows: List<WalletRow>, onOpen: () -> Unit) {
     }
 }
 
-/** This month's card spending at a glance; tap = Spending. */
+/** This month's spending at a glance; tap = Spending. */
 @Composable
 fun SpendingSummaryCard(glance: SpendingLines.MonthGlance, onOpen: () -> Unit) {
     // Locale captured once per composition (a per-app locale switch recreates the activity).

@@ -16,6 +16,7 @@ import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.FundHoldings
 import at.msd.friehs_bicha.cdcsvparser.sync.SyncRunner
 import at.msd.friehs_bicha.cdcsvparser.util.stepCatching
+import at.msd.friehs_bicha.cdcsvparser.widget.MonthWidgetStore
 import at.msd.friehs_bicha.cdcsvparser.widget.WidgetStore
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.currentCoroutineContext
@@ -63,6 +64,10 @@ class PriceRefreshWorker(context: Context, params: WorkerParameters) :
             stepCatching { WidgetStore.fromCore(applicationContext) }
                 .onFailure { FileLog.e(TAG, "Widget snapshot failed: $it") }
         }
+        // The month widget does not wait for prices: a new month or a
+        // background sync changes its figures.
+        stepCatching { MonthWidgetStore.fromCore(applicationContext) }
+            .onFailure { FileLog.e(TAG, "Month widget snapshot failed: $it") }
         // The steps below block: a worker stopped by now must not start them.
         currentCoroutineContext().ensureActive()
         // The fund compositions of the held ETFs: each is due once a month.

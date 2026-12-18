@@ -13,6 +13,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceStore
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
+import at.msd.friehs_bicha.cdcsvparser.widget.MonthWidgetStore
 import at.msd.friehs_bicha.cdcsvparser.widget.WidgetStore
 
 /** The top-bar eye: hides or shows every amount; the choice persists. */
@@ -36,7 +37,8 @@ fun setPrivacy(context: Context, on: Boolean) {
     PreferenceStore.saveInBackground {
         UiPrefs.privacyMode = on
         orBusy { CoreService.repostForDisplay() }
-        // The widget reads the setting when it draws.
+        // The widgets read the setting when they draw.
         WidgetStore.redraw(context)
+        MonthWidgetStore.redraw(context)
     }
 }

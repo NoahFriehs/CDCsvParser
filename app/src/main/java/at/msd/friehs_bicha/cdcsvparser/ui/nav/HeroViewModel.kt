@@ -21,6 +21,7 @@ import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import at.msd.friehs_bicha.cdcsvparser.widget.WidgetSnapshot
+import at.msd.friehs_bicha.cdcsvparser.widget.MonthWidgetStore
 import at.msd.friehs_bicha.cdcsvparser.widget.WidgetStore
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.CoroutineDispatcher
@@ -47,6 +48,8 @@ class HeroViewModel(
     private val widgetSink: (SummaryDelta, List<Double>) -> Unit = { summary, spark ->
         WidgetStore.writeFromHero(App.instance, summary, spark)
     },
+    /** Asks the "this month" widget to re-read the month after a core post. */
+    private val monthSink: () -> Unit = { MonthWidgetStore.refreshSoon(App.instance) },
 ) : ViewModel() {
 
     var chartSeries by mutableStateOf<ChartSeries?>(null)
@@ -83,6 +86,7 @@ class HeroViewModel(
     fun onChartSeries(series: ChartSeries) {
         chartSeries = series
         refreshSheetLines()
+        monthSink()
         attachSummaryHistoryPass(series)
     }
 

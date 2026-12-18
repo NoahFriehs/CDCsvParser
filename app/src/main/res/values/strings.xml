@@ -336,7 +336,7 @@
     <string name="performance_title">Performance</string>
     <string name="top_holdings_title">Top holdings</string>
     <string name="see_all">See all</string>
-    <string name="overview_spending_title">Card spending · %1$s</string>
+    <string name="overview_spending_title">Spending · %1$s</string>
     <string name="overview_spending_more">%1$s more than the month before</string>
     <string name="overview_spending_less">%1$s less than the month before</string>
     <string name="overview_spending_same">Same as the month before</string>
@@ -368,6 +368,15 @@
     <string name="widget_empty">Open the app to show your net worth here.</string>
     <string name="widget_updated">Updated %1$s</string>
     <string name="widget_preview_amount" translatable="false">•••• €</string>
+    <string name="month_widget_label">This month</string>
+    <string name="month_widget_description">This month\'s spending, your budgets and what you saved so far</string>
+    <string name="month_widget_title">This month</string>
+    <string name="month_widget_empty">Open the app to show this month\'s spending here.</string>
+    <string name="month_widget_spent">Spent %1$s</string>
+    <string name="month_widget_budgets">Budgets %1$s / %2$s · %3$d %%</string>
+    <string name="month_widget_left">%1$s left</string>
+    <string name="month_widget_over">%1$s over</string>
+    <string name="month_widget_saved">Saved so far %1$s</string>
     <string name="summary_delta_basis_30d_title">30-day change</string>
     <string name="summary_delta_basis_30d_hint">On the overview instead of 24 hours</string>
     <string name="summary_hint_networth">Add liabilities for net worth</string>
@@ -513,7 +522,7 @@
     <string name="spending_older_month">Previous month</string>
     <string name="spending_newer_month">Next month</string>
     <string name="spending_categories">By category</string>
-    <string name="spending_empty_month">No card spending in this month.</string>
+    <string name="spending_empty_month">No spending in this month.</string>
     <string name="spending_add_budget">Set a budget</string>
     <string name="spending_budget_progress">%1$s of %2$s (%3$d %%)</string>
     <string name="spending_merchants">Merchants</string>
@@ -521,7 +530,7 @@
     <string name="spending_category_set_by_you">%1$s (set by you)</string>
     <string name="spending_history">Over time</string>
     <string name="spending_history_all">All</string>
-    <string name="spending_history_empty">No card spending yet.</string>
+    <string name="spending_history_empty">No spending yet.</string>
     <string name="spending_history_average">Ø %1$s per month</string>
     <string name="spending_history_budget">Budget %1$s</string>
     <string name="wrapup_title">Monthly wrap-up</string>
@@ -767,7 +776,7 @@
     <string name="fire_in">FIRE in %1$s</string>
     <string name="fire_reached">FIRE number reached</string>
     <string name="fire_out_of_reach">Not within 100 years at this pace</string>
-    <string name="fire_no_number">No expenses yet: import card spending or enter your monthly expenses.</string>
+    <string name="fire_no_number">No expenses yet: import a card or bank export or enter your monthly expenses.</string>
     <string name="fire_investable">Investable net worth</string>
     <string name="fire_number">FIRE number</string>
     <string name="fire_percent_reached">%1$s reached</string>
@@ -775,12 +784,12 @@
     <string name="fire_inputs_title">Inputs</string>
     <string name="fire_expenses">Expenses per year</string>
     <plurals name="fire_expenses_auto">
-        <item quantity="one">from the last month of card spending</item>
-        <item quantity="other">from the last %1$d months of card spending</item>
+        <item quantity="one">from the last month of spending</item>
+        <item quantity="other">from the last %1$d months of spending</item>
     </plurals>
     <plurals name="fire_expenses_short">
-        <item quantity="one">only %1$d month of card spending - too little for a year; enter your expenses (Edit)</item>
-        <item quantity="other">only %1$d months of card spending - too little for a year; enter your expenses (Edit)</item>
+        <item quantity="one">only %1$d month of spending - too little for a year; enter your expenses (Edit)</item>
+        <item quantity="other">only %1$d months of spending - too little for a year; enter your expenses (Edit)</item>
     </plurals>
     <string name="fire_manual">entered by you</string>
     <string name="fire_savings">Saving per month</string>
@@ -874,7 +883,7 @@
     <string name="more_group_insights">Insights</string>
     <string name="more_group_data">Data</string>
     <string name="more_group_app">App</string>
-    <string name="more_spending_hint">Card spending by category, budgets, recurring payments</string>
+    <string name="more_spending_hint">Spending by category (card and bank account), budgets, recurring payments</string>
     <string name="more_wrapup_hint">One month at a glance</string>
     <string name="more_tax_hint">Gains, income and the estimated tax per year</string>
     <string name="more_history_hint">Your imported files: open, combine or delete</string>

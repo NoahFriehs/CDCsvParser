@@ -69,14 +69,14 @@ object AssistantTools {
                 obj("limit", "integer", "Rows, at most $MAX_TRANSACTIONS"),
             ),
         ),
-        tool("spending", "Card spending of one month by category, plus the top merchants.", schema(monthArg, required = listOf("month"))),
+        tool("spending", "Spending (card and bank) of one month by category, plus the top merchants.", schema(monthArg, required = listOf("month"))),
         tool(
             "spending_history",
-            "Card spending per month for every month with data; optionally one category token (e.g. GROCERIES).",
+            "Spending (card and bank) per month for every month with data; optionally one category token (e.g. GROCERIES).",
             schema(obj("category", "string", "Category token; omit for all")),
         ),
         tool("budgets", "The budgets of a month: limit, spent, percent.", schema(monthArg, required = listOf("month"))),
-        tool("recurring", "Recurring payments (subscriptions, rent) detected in the card spending.", schema()),
+        tool("recurring", "Recurring payments (subscriptions, rent) detected in the spending.", schema()),
         tool("monthly_wrapup", "One month at a glance: spending, categories, investments, rewards, price moves.", schema(monthArg, required = listOf("month"))),
         tool("tax_year", "Austrian tax overview of a year: crypto and securities gains, dividends, interest, estimated tax.", schema(yearArg, required = listOf("year"))),
         tool("e1kv", "The E1kv form figures (Kennzahlen) of a tax year.", schema(yearArg, required = listOf("year"))),
@@ -107,7 +107,7 @@ object AssistantTools {
                 "transactions" -> "transactions" to transactions(args, source)
                 "spending" -> month(args).let { "spending ($it)" to spending(it, source) }
                 "spending_history" -> "spending history" to spendingHistory(args.str("category"), source)
-                "budgets" -> month(args).let { "budgets ($it)" to lines("BUD;id;category;limitEur;spentEur;percent", source.query("BUDGETS;$it")) }
+                "budgets" -> month(args).let { "budgets ($it)" to lines("BUD;id;category;limitEur;spentEur;percent;bankEur", source.query("BUDGETS;$it")) }
                 "recurring" -> "recurring" to lines(
                     "REC;merchant;category;typicalEur;cadence;...",
                     source.query("RECURRING"),
@@ -169,7 +169,7 @@ object AssistantTools {
 
     private fun spending(month: YearMonth, source: ToolSource): String {
         val categories = source.query("SPEND;$month")
-        if (categories.isEmpty()) return "no card spending in $month"
+        if (categories.isEmpty()) return "no spending in $month"
         val merchants = source.query("MERCHANTS;$month").take(10)
         return lines("CAT;category;eur;payments", categories) + "\n" + lines("MER;merchant;category;eur;payments;overridden", merchants)
     }

@@ -330,7 +330,7 @@
     <string name="performance_title">Performance</string>
     <string name="top_holdings_title">Größte Positionen</string>
     <string name="see_all">Alle anzeigen</string>
-    <string name="overview_spending_title">Kartenausgaben · %1$s</string>
+    <string name="overview_spending_title">Ausgaben · %1$s</string>
     <string name="overview_spending_more">%1$s mehr als im Vormonat</string>
     <string name="overview_spending_less">%1$s weniger als im Vormonat</string>
     <string name="overview_spending_same">Gleich viel wie im Vormonat</string>
@@ -361,6 +361,15 @@
     <string name="widget_description">Ihr Nettovermögen, die Änderung seit gestern und die letzten 30 Tage</string>
     <string name="widget_empty">Öffnen Sie die App, um hier Ihr Nettovermögen zu sehen.</string>
     <string name="widget_updated">Stand %1$s</string>
+    <string name="month_widget_label">Dieser Monat</string>
+    <string name="month_widget_description">Ausgaben dieses Monats, Ihre Budgets und was Sie bisher gespart haben</string>
+    <string name="month_widget_title">Dieser Monat</string>
+    <string name="month_widget_empty">Öffnen Sie die App, um hier die Ausgaben dieses Monats zu sehen.</string>
+    <string name="month_widget_spent">Ausgaben %1$s</string>
+    <string name="month_widget_budgets">Budgets %1$s / %2$s · %3$d %%</string>
+    <string name="month_widget_left">%1$s übrig</string>
+    <string name="month_widget_over">%1$s darüber</string>
+    <string name="month_widget_saved">Bisher gespart %1$s</string>
     <string name="summary_delta_basis_30d_title">30-Tage-Veränderung</string>
     <string name="summary_delta_basis_30d_hint">In der Übersicht statt 24 Stunden</string>
     <string name="summary_hint_networth">Schulden erfassen für das Nettovermögen</string>
@@ -506,7 +515,7 @@
     <string name="spending_older_month">Vorheriger Monat</string>
     <string name="spending_newer_month">Nächster Monat</string>
     <string name="spending_categories">Nach Kategorie</string>
-    <string name="spending_empty_month">Keine Kartenausgaben in diesem Monat.</string>
+    <string name="spending_empty_month">Keine Ausgaben in diesem Monat.</string>
     <string name="spending_add_budget">Budget festlegen</string>
     <string name="spending_budget_progress">%1$s von %2$s (%3$d %%)</string>
     <string name="spending_merchants">Händler</string>
@@ -514,7 +523,7 @@
     <string name="spending_category_set_by_you">%1$s (von Ihnen gewählt)</string>
     <string name="spending_history">Verlauf</string>
     <string name="spending_history_all">Alle</string>
-    <string name="spending_history_empty">Noch keine Kartenausgaben.</string>
+    <string name="spending_history_empty">Noch keine Ausgaben.</string>
     <string name="spending_history_average">Ø %1$s pro Monat</string>
     <string name="spending_history_budget">Budget %1$s</string>
     <string name="wrapup_title">Monatsrückblick</string>
@@ -760,7 +769,7 @@
     <string name="fire_in">FIRE im %1$s</string>
     <string name="fire_reached">FIRE-Zahl erreicht</string>
     <string name="fire_out_of_reach">Bei diesem Tempo nicht innerhalb von 100 Jahren</string>
-    <string name="fire_no_number">Noch keine Ausgaben: Kartenausgaben importieren oder monatliche Ausgaben eingeben.</string>
+    <string name="fire_no_number">Noch keine Ausgaben: Importieren Sie eine Karten- oder Kontodatei oder geben Sie Ihre monatlichen Ausgaben ein.</string>
     <string name="fire_investable">Investierbares Nettovermögen</string>
     <string name="fire_number">FIRE-Zahl</string>
     <string name="fire_percent_reached">%1$s erreicht</string>
@@ -768,12 +777,12 @@
     <string name="fire_inputs_title">Annahmen</string>
     <string name="fire_expenses">Ausgaben pro Jahr</string>
     <plurals name="fire_expenses_auto">
-        <item quantity="one">aus den Kartenausgaben des letzten Monats</item>
-        <item quantity="other">aus den Kartenausgaben der letzten %1$d Monate</item>
+        <item quantity="one">aus den Ausgaben des letzten Monats</item>
+        <item quantity="other">aus den Ausgaben der letzten %1$d Monate</item>
     </plurals>
     <plurals name="fire_expenses_short">
-        <item quantity="one">nur %1$d Monat Kartenausgaben - zu wenig für ein Jahr; tragen Sie Ihre Ausgaben ein (Bearbeiten)</item>
-        <item quantity="other">nur %1$d Monate Kartenausgaben - zu wenig für ein Jahr; tragen Sie Ihre Ausgaben ein (Bearbeiten)</item>
+        <item quantity="one">nur %1$d Monat Ausgaben - zu wenig für ein Jahr; tragen Sie Ihre Ausgaben ein (Bearbeiten)</item>
+        <item quantity="other">nur %1$d Monate Ausgaben - zu wenig für ein Jahr; tragen Sie Ihre Ausgaben ein (Bearbeiten)</item>
     </plurals>
     <string name="fire_manual">von Ihnen eingegeben</string>
     <string name="fire_savings">Sparrate pro Monat</string>
@@ -866,7 +875,7 @@
     <string name="more_group_insights">Auswertungen</string>
     <string name="more_group_data">Daten</string>
     <string name="more_group_app">App</string>
-    <string name="more_spending_hint">Kartenausgaben nach Kategorie, Budgets, wiederkehrende Zahlungen</string>
+    <string name="more_spending_hint">Ausgaben nach Kategorie (Karte und Konto), Budgets, wiederkehrende Zahlungen</string>
     <string name="more_wrapup_hint">Ein Monat auf einen Blick</string>
     <string name="more_tax_hint">Gewinne, Erträge und die geschätzte Steuer pro Jahr</string>
     <string name="more_history_hint">Ihre importierten Dateien: öffnen, kombinieren oder löschen</string>

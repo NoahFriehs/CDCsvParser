@@ -36,7 +36,7 @@ class LlmSummaryTest {
         assertEquals(
             """
             Month: November 2026
-            Card spending: 476.65 EUR in 6 payments (previous month 368.80 EUR)
+            Spending (card and bank): 476.65 EUR in 6 payments (previous month 368.80 EUR)
             Top categories: Groceries 396.67 EUR, Dining 66.99 EUR
             Budgets: Groceries 396.67 EUR of 400.00 EUR
             Portfolio profit in the month: -669.24 EUR

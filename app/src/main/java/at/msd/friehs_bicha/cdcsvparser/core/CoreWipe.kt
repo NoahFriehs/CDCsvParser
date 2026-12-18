@@ -5,6 +5,7 @@ import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.AssetLogos
 import at.msd.friehs_bicha.cdcsvparser.sync.SyncStore
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.widget.MonthWidgetStore
 import at.msd.friehs_bicha.cdcsvparser.widget.WidgetStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -84,6 +85,7 @@ suspend fun CoreService.Companion.deleteAllData(): DataWipe.Result {
             DataWipe.Step.WIDGET_SNAPSHOT ->
                 withContext(Dispatchers.IO) {
                     if (WidgetStore.clear(App.instance)) filesDeleted++
+                    if (MonthWidgetStore.clear(App.instance)) filesDeleted++
                 }
 
             // Emptied, not deleted: both writers append to the

@@ -78,7 +78,7 @@ object LlmSummary {
 
     fun userPrompt(f: Facts): String = buildString {
         appendLine("Month: ${f.month}")
-        append("Card spending: ${eur(f.spentEur)} in ${f.payments} payments")
+        append("Spending (card and bank): ${eur(f.spentEur)} in ${f.payments} payments")
         if (f.previousSpentEur > 0.0) append(" (previous month ${eur(f.previousSpentEur)})")
         appendLine()
         if (f.categories.isNotEmpty()) {

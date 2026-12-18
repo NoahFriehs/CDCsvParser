@@ -5,7 +5,7 @@ import java.time.YearMonth
 
 /**
  * The core's monthly wrap-up (`coreQuery("WRAPUP;YYYY-MM")`), parsed thin:
- * card spending vs the previous month, its categories and budgets, the
+ * spending (card and bank) vs the previous month, its categories and budgets, the
  * crypto side (purchase money, rewards) and each coin's balance change.
  * The core computes every figure; [movers] only prices the coins that moved.
  */

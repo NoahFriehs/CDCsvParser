@@ -57,6 +57,18 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/net_worth_widget_info" />
         </receiver>
+        <!-- The home-screen "this month" widget (renders a snapshot file only). -->
+        <receiver
+            android:name=".widget.MonthWidgetReceiver"
+            android:exported="true"
+            android:label="@string/month_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/month_widget_info" />
+        </receiver>
     </application>
 
 </manifest>

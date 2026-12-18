@@ -386,7 +386,7 @@ fun OverviewDestination(
     val wallets: WalletsViewModel = viewModel()
     val walletRows by wallets.allRows.collectAsState()
     val top = remember(walletRows) { topHoldings(walletRows) }
-    // Card spending at a glance: the newest month with card payments vs the one before.
+    // Spending at a glance: the newest month with spending vs the one before.
     var spendingGlance by remember { mutableStateOf<SpendingLines.MonthGlance?>(null) }
     LaunchedEffect(viewModel.data) {
         // Posts come in bursts (a fast start posts twice within ms): the

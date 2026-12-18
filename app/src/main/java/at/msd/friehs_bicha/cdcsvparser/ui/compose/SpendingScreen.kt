@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
@@ -23,6 +24,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.SpendingLines
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportSource
+import at.msd.friehs_bicha.cdcsvparser.widget.MonthWidgetStore
 import java.time.YearMonth
 import java.util.UUID
 import kotlinx.coroutines.launch
@@ -50,7 +52,7 @@ private sealed interface SpendingDialog {
 }
 
 /**
- * Card spending by category, monthly budgets, the merchants behind the
+ * Spending (card payments and the bank's classified spend) by category, monthly budgets, the merchants behind the
  * figures (tap one to re-file it or merge it with another spelling) and the
  * recurring payments. Every figure is CORE-computed (`coreQuery`); the
  * overrides, merges and budgets are core sheet entries - this screen builds
@@ -67,7 +69,7 @@ fun SpendingScreen(onImport: () -> Unit = {}) {
     var historyCategory by remember { mutableStateOf<String?>(null) }
     var history by remember { mutableStateOf(SpendingLines.SpendHistory(emptyList(), null)) }
     val month = months.getOrElse(monthIndex) { YearMonth.now() }
-    /** null = not read yet; false = the model has no card payments at all. */
+    /** null = not read yet; false = the model has no spending at all. */
     var hasCardData by remember { mutableStateOf<Boolean?>(null) }
 
     LaunchedEffect(Unit) {
@@ -100,6 +102,7 @@ fun SpendingScreen(onImport: () -> Unit = {}) {
 
     val snackbar = LocalSnackbarHost.current
     val saveFailed = stringResource(R.string.assets_save_failed)
+    val appContext = LocalContext.current.applicationContext
     fun edit(line: String?, deleteId: String?) {
         scope.launch {
             val ok = coreOrBusy {
@@ -113,6 +116,8 @@ fun SpendingScreen(onImport: () -> Unit = {}) {
             }
             dialog = null
             reloadKey++
+            // A budget or a category change moves the month widget's figures.
+            MonthWidgetStore.refreshSoon(appContext)
         }
     }
 
