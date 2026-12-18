@@ -119,6 +119,21 @@ private fun CategoryRow(category: String, eur: Double, budget: SpendingLines.Bud
                 style = MaterialTheme.typography.bodySmall,
                 color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            budget.splitParts()?.let { (card, bank) ->
+                Text(
+                    text = if (card == null) {
+                        stringResource(R.string.spending_budget_bank_only, StringHelper.formatAmountToString(bank))
+                    } else {
+                        stringResource(
+                            R.string.spending_budget_split,
+                            StringHelper.formatAmountToString(card),
+                            StringHelper.formatAmountToString(bank),
+                        )
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

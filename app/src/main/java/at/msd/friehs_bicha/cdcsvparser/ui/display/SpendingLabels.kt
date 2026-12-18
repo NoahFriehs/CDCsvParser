@@ -13,6 +13,10 @@ fun categoryLabelRes(token: String): Int = when (token) {
     "ENTERTAINMENT" -> R.string.category_entertainment
     "TRAVEL" -> R.string.category_travel
     "HEALTH" -> R.string.category_health
+    "HOUSING" -> R.string.category_housing
+    "INSURANCE" -> R.string.category_insurance
+    "LOANS" -> R.string.category_loans
+    "TAXES" -> R.string.category_taxes
     "CASH" -> R.string.category_cash
     else -> R.string.category_other
 }

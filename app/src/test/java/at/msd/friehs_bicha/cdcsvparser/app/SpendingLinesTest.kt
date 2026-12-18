@@ -35,9 +35,22 @@ class SpendingLinesTest {
         assertTrue(orders.variable)
         assertEquals(64.2 * 30.4375 / 42, orders.monthlyEur, 1e-9)
         assertEquals(
-            SpendingLines.BudgetStatus("b1", "GROCERIES", 100.0, 105.0, 105.0),
-            SpendingLines.parseBudget("BUD;b1;GROCERIES;100;105;105"),
+            SpendingLines.BudgetStatus("b1", "GROCERIES", 100.0, 105.0, 105.0, 0.0),
+            SpendingLines.parseBudget("BUD;b1;GROCERIES;100;105;105;0"),
         )
+        // The bank's part of the spend rides last.
+        assertEquals(
+            SpendingLines.BudgetStatus("b2", "HOUSING", 900.0, 950.0, 105.56, 950.0),
+            SpendingLines.parseBudget("BUD;b2;HOUSING;900;950;105.56;950"),
+        )
+    }
+
+    @Test
+    fun namesTheBudgetsCardAndBankParts() {
+        fun status(spent: Double, bank: Double) = SpendingLines.BudgetStatus("b", "GROCERIES", 500.0, spent, 0.0, bank)
+        assertNull(status(230.0, 0.0).splitParts())
+        assertEquals(230.0 to 182.0, status(412.0, 182.0).splitParts()!!.let { it.first!! to it.second })
+        assertEquals(null to 950.0, status(950.0, 950.0).splitParts())
     }
 
     @Test
@@ -46,7 +59,8 @@ class SpendingLinesTest {
         assertNull(SpendingLines.parseMerchant("MER;x;DINING;1;1"))
         assertNull(SpendingLines.parseRecurring("REC;x;DINING;1;DAILY;2026-05-22;2026-05-29;4"))
         assertNull(SpendingLines.parseRecurring("REC;x;DINING;1;WEEKLY;2026-02-30;2026-05-29;4"))
-        assertNull(SpendingLines.parseBudget("BUD;b1;GROCERIES;x;1;1"))
+        assertNull(SpendingLines.parseBudget("BUD;b1;GROCERIES;x;1;1;0"))
+        assertNull(SpendingLines.parseBudget("BUD;b1;GROCERIES;1;1;1;x"))
     }
 
     @Test
@@ -55,7 +69,7 @@ class SpendingLinesTest {
         assertEquals("BG;b1;GROCERIES;250.5", SpendingLines.budgetLine("b1", "GROCERIES", "250,50"))
         assertNull(SpendingLines.budgetLine("b1", "GROCERIES", "0"))
         assertNull(SpendingLines.budgetLine("b1", "FOOD", "10"))
-        assertTrue(SpendingLines.CATEGORIES.size == 11)
+        assertTrue(SpendingLines.CATEGORIES.size == 15)
     }
 
     @Test

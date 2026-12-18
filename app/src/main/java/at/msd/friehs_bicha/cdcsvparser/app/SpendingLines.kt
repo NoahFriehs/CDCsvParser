@@ -19,7 +19,7 @@ object SpendingLines {
     /** The core's category tokens, display order (the core's `CATEGORIES` query returns the same). */
     val CATEGORIES = listOf(
         "GROCERIES", "DINING", "TRANSPORT", "SHOPPING", "SUBSCRIPTIONS", "UTILITIES",
-        "ENTERTAINMENT", "TRAVEL", "HEALTH", "CASH", "OTHER",
+        "ENTERTAINMENT", "TRAVEL", "HEALTH", "HOUSING", "INSURANCE", "LOANS", "TAXES", "CASH", "OTHER",
     )
 
     data class CategorySpend(val category: String, val eur: Double, val payments: Int)
@@ -66,7 +66,20 @@ object SpendingLines {
         val limitEur: Double,
         val spentEur: Double,
         val percent: Double,
-    )
+        /** The part of [spentEur] paid from the bank account (the rest by card). */
+        val bankEur: Double,
+    ) {
+        /**
+         * The card and bank parts to name under the budget: null without a
+         * bank part (card only, as before bank imports); card null when the
+         * bank paid it all.
+         */
+        fun splitParts(): Pair<Double?, Double>? {
+            if (bankEur < 0.005) return null
+            val card = spentEur - bankEur
+            return (if (card >= 0.005) card else null) to bankEur
+        }
+    }
 
     /**
      * The month list (newest first) and the month to open on: the newest
@@ -145,13 +158,14 @@ object SpendingLines {
 
     fun parseBudget(line: String): BudgetStatus? {
         val f = LiabilityLine.splitLine(line)
-        if (f.size != 6 || f[0] != "BUD" || f[2] !in CATEGORIES) return null
+        if (f.size != 7 || f[0] != "BUD" || f[2] !in CATEGORIES) return null
         return BudgetStatus(
             id = f[1],
             category = f[2],
             limitEur = f[3].finite() ?: return null,
             spentEur = f[4].finite() ?: return null,
             percent = f[5].finite() ?: return null,
+            bankEur = f[6].finite() ?: return null,
         )
     }
 

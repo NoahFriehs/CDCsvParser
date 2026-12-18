@@ -16,7 +16,7 @@ class WrapUpLinesTest {
                 "WSP;85;1;120.5",
                 "CAT;DINING;10;1",
                 "CAT;GROCERIES;75;3",
-                "BUD;b1;GROCERIES;100;75;75",
+                "BUD;b1;GROCERIES;100;75;75;0",
                 "WCR;342.81;8.93;3",
                 "WMV;BTC;0.0004",
                 "WMV;CRO;666.91",

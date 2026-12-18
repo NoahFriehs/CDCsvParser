@@ -587,6 +587,12 @@
     <string name="category_entertainment">Leisure</string>
     <string name="category_travel">Travel</string>
     <string name="category_health">Health &amp; fitness</string>
+    <string name="spending_budget_split">Card %1$s · bank %2$s</string>
+    <string name="spending_budget_bank_only">From the bank account: %1$s</string>
+    <string name="category_housing">Housing</string>
+    <string name="category_insurance">Insurance</string>
+    <string name="category_loans">Loans &amp; leasing</string>
+    <string name="category_taxes">Taxes &amp; levies</string>
     <string name="category_cash">Cash</string>
     <string name="category_other">Other</string>
     <string name="alert_budget_near_title">%1$s: 80 %% of the budget used</string>

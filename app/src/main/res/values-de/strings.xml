@@ -580,6 +580,12 @@
     <string name="category_entertainment">Freizeit</string>
     <string name="category_travel">Reisen</string>
     <string name="category_health">Gesundheit &amp; Fitness</string>
+    <string name="spending_budget_split">Karte %1$s · Konto %2$s</string>
+    <string name="spending_budget_bank_only">Vom Konto: %1$s</string>
+    <string name="category_housing">Wohnen</string>
+    <string name="category_insurance">Versicherungen</string>
+    <string name="category_loans">Kredite &amp; Leasing</string>
+    <string name="category_taxes">Steuern &amp; Abgaben</string>
     <string name="category_cash">Bargeld</string>
     <string name="category_other">Sonstiges</string>
     <string name="alert_budget_near_title">%1$s: 80 %% des Budgets verbraucht</string>
