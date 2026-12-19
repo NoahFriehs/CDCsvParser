@@ -135,7 +135,7 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     // the chip. Spend is a ledger fact - no price involved, so all
     // three price states below carry identical scope texts.
     // A bank account's rows ride the card ledger but are no card scope:
-    // the core reports them apart (their payments, outflow-signed like the
+    // the core reports them apart (their classified spend, outflow-signed like the
     // card figure, and the account balance).
     val bank = if (hasCardTx) {
         BankSummary.parse(CoreService.query("BANK")) ?: BankSummary.EMPTY.also { nullRead("bank") }

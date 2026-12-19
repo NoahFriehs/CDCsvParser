@@ -8,7 +8,7 @@ data class BankAccount(
     val name: String,
     /** The statement's net flow, or anchored on the user's known balance. */
     val balance: Double,
-    /** Payments less refunds (the Spending rule). */
+    /** The account's share of the Spending total (its classified spend and cash). */
     val spent: Double,
     val inflow: Double,
     val outflow: Double,
