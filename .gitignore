@@ -33,3 +33,6 @@ local.properties
 /build/
 
 app/.cxx/
+
+# Kotlin 2.x project-level state (KMP: errors, metadata, sessions)
+.kotlin/
