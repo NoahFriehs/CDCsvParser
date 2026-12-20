@@ -3,6 +3,7 @@ package at.msd.friehs_bicha.cdcsvparser.price
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -237,6 +238,12 @@ object PriceHistoryPass {
                 "History pass complete: ${history.value.size}/${symbols.size} symbols priced " +
                     "(range ${days} d).",
             )
+            // No fresh live price (a rate-limited source): the held coins were
+            // valued without the closes that just arrived - value them again.
+            if (!AssetValue.getInstance().hasFreshPrices()) {
+                runCatching { CoreService.repost() }
+                    .onFailure { FileLog.w(TAG, "Re-valuing after the history pass failed: $it") }
+            }
         }
     }
 

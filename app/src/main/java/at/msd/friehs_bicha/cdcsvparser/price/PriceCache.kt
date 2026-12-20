@@ -80,6 +80,9 @@ class PriceCache : Serializable {
      */
     fun getStale(symbol: String): Double? = cache[symbol]?.price
 
+    /** When [symbol]'s entry was stored; null = never cached. */
+    fun createdAt(symbol: String): Instant? = cache[symbol]?.creationTime
+
     /**
      * Creation times of the entries for [symbols] that have a cache
      * entry (fresh or stale); symbols without an entry simply don't

@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
+
 import android.os.Looper
 import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
@@ -9,6 +10,7 @@ import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
 import java.io.File
 import java.io.Serializable
+import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -80,6 +82,30 @@ class AssetValue private constructor() : Serializable {
      * real one is the JNI binding into the C++ canon; the JVM tests
      * substitute a fake table, exactly like they do for [priceProvider]).
      */
+    /**
+     * The history pass's close of the last days for a symbol (test seam):
+     * real market data, newer than the static table's snapshot.
+     */
+    internal var recentCloseLookup: (String) -> Double? = { symbol ->
+        val today = PriceHistoryProvider.todayUtcDay()
+        PriceHistoryPass.history.value[symbol]?.points?.lastOrNull()
+            ?.takeIf { (day, close) -> day >= today - RECENT_CLOSE_DAYS && close.isFinite() && close > 0.0 }
+            ?.second
+    }
+
+    /**
+     * A price without a fresh one: a cache entry of today, else the history
+     * pass's recent close, else an older cache entry, else the static
+     * baseline (0.0 = none). A rate-limited live source must not hand the
+     * valuation to the static snapshot while a real close is known.
+     */
+    private fun degradedPrice(symbol: String): Double {
+        val stale = cache.getStale(symbol)?.let { withNoLiveStatic(symbol, it) }
+        val young = cache.createdAt(symbol)?.let { Instant.now().minusMillis(YOUNG_CACHE_MS).isBefore(it) } == true
+        if (stale != null && young) return stale
+        return priceFallback(null, recentCloseLookup(symbol) ?: stale, staticPrice(symbol))
+    }
+
     internal var staticLookup: (String) -> Double =
         { symbol -> CoreService.staticBaselinePrice(symbol) }
 
@@ -167,6 +193,12 @@ class AssetValue private constructor() : Serializable {
          *
          * @return a instance of AssetValue
          */
+        /** A history close at most this many days old still prices a held coin. */
+        private const val RECENT_CLOSE_DAYS = 3L
+
+        /** A cache entry younger than this beats the history close. */
+        private const val YOUNG_CACHE_MS = 24 * 60 * 60 * 1000L
+
         @JvmStatic
         fun getInstance(): AssetValue {
             // Double-checked locking; the instance is final after construction.
@@ -209,7 +241,7 @@ class AssetValue private constructor() : Serializable {
             // the TTL gap between passes the stale value is shown instead
             // of 0.0 (a 0.0 price reads as a -100% position), and a never-
             // cached symbol degrades to its static baseline before the 0.0.
-            val price = priceFallback(null, cache.getStale(symbol_)?.let { withNoLiveStatic(symbol_, it) }, staticPrice(symbol_))
+            val price = degradedPrice(symbol_)
             FileLog.d("AssetValue", "No fresh price for $symbol_ on the main thread; fallback chain yields $price.")
             return price
         }
@@ -220,7 +252,7 @@ class AssetValue private constructor() : Serializable {
             // Offline: the same hierarchy as everywhere else (the fresh
             // check above already returned; stale of any age beats the
             // static baseline, which beats nothing).
-            return priceFallback(null, cache.getStale(symbol_)?.let { withNoLiveStatic(symbol_, it) }, staticPrice(symbol_))
+            return degradedPrice(symbol_)
         }
 
         val epoch = WipeEpoch.current()
@@ -230,7 +262,7 @@ class AssetValue private constructor() : Serializable {
                 markOfflineUnlessRateLimited()
                 // Provider error: degrade through the hierarchy (stale
                 // -> static -> 0.0) instead of a bare 0.0.
-                return priceFallback(null, cache.getStale(symbol_)?.let { withNoLiveStatic(symbol_, it) }, staticPrice(symbol_))
+                return degradedPrice(symbol_)
             }
 
             0.0 -> {
@@ -248,7 +280,7 @@ class AssetValue private constructor() : Serializable {
                 FileLog.e("AssetValue", "API error")
                 isRunning = false
                 markOfflineUnlessRateLimited()
-                return priceFallback(null, cache.getStale(symbol_)?.let { withNoLiveStatic(symbol_, it) }, staticPrice(symbol_))
+                return degradedPrice(symbol_)
             }
 
             else -> {
@@ -294,15 +326,13 @@ class AssetValue private constructor() : Serializable {
                 symbol == "EUR" -> prices[symbol] = 1.0
                 // A fresh or a stale entry: the newest known price either way.
                 // A 0.0 a namesake ticker cached before it kept its static price.
-                else -> cache.getStale(symbol)?.let { prices[symbol] = withNoLiveStatic(symbol, it) }
-                    ?: run {
-                        // No cache entry at all: the static baseline.
-                        // A table price of 0.0 is a curated "no
-                        // trustworthy price" (like an unknown symbol)
-                        // and stays missing.
-                        val static = staticPrice(symbol)
-                        if (static > 0.0) prices[symbol] = static
-                    }
+                // A table price of 0.0 is a curated "no trustworthy price"
+                // (like an unknown symbol) and stays missing - unless a
+                // cache entry says 0.0 (the provider's own answer).
+                else -> {
+                    val price = degradedPrice(symbol)
+                    if (price > 0.0 || cache.getStale(symbol) != null) prices[symbol] = price
+                }
             }
         }
         return prices

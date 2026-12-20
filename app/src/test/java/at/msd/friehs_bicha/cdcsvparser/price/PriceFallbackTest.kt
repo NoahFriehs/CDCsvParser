@@ -52,6 +52,7 @@ class PriceFallbackTest {
         AssetValue.clearPriceCache()
         assetValue.priceProvider = provider
         assetValue.staticLookup = { symbol -> fakeStatic[symbol] ?: 0.0 }
+        assetValue.recentCloseLookup = { null }
         assetValue.isConnected = true
         assetValue.isRunning = true
         provider.bulkResult = emptyMap()
@@ -211,5 +212,20 @@ class PriceFallbackTest {
         assertTrue(assetValue.isConnected)
         assertTrue(assetValue.isRunning)
         assertEquals(50_000.0, assetValue.cachedPrice("BTC")!!, 0.0)
+    }
+
+    @Test
+    fun aRecentHistoryCloseBeatsTheStaticTableAndAnOldCacheEntry() {
+        // The live sources are rate-limited: the static table (a snapshot)
+        // must not price a coin whose real close of yesterday is known.
+        assetValue.recentCloseLookup = { symbol -> if (symbol == "XLT") 30.0 else null }
+        assertEquals(30.0, assetValue.getPricesFromCache(listOf("XLT"))["XLT"]!!, 0.0)
+        // A cache entry from last week loses to it, one from this hour wins.
+        assetValue.cache.addPrice("XLT", 50.0, Instant.now().minusSeconds(7 * 86_400))
+        assertEquals(30.0, assetValue.getPricesFromCache(listOf("XLT"))["XLT"]!!, 0.0)
+        assetValue.cache.addPrice("XLT", 31.0, Instant.now().minusSeconds(600))
+        assertEquals(31.0, assetValue.getPricesFromCache(listOf("XLT"))["XLT"]!!, 0.0)
+        // Without a recent close the static table still answers.
+        assertEquals(1.5, assetValue.getPricesFromCache(listOf("ZZR"))["ZZR"]!!, 0.0)
     }
 }
