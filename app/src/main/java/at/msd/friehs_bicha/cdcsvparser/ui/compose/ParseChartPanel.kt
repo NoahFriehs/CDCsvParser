@@ -93,6 +93,18 @@ internal fun ChartPanel(
         else salaryJumpMarkers(points, model.salaryJumps, timeFrame)
     }
     val salaryLabel = stringResource(R.string.chart_salary_jump)
+    // The change over the shown range (to the touched point while one is
+    // touched); the single aggregate line only - a wallet line has no P/L
+    // to tell its buys from its gains.
+    val plPoints = model.frameSeries[ChartSeries.PL]?.first
+    val touchedKey = state.selectedPoint?.key
+    val rangeChange by rememberOffMain(points, estimatedCount, plPoints, touchedKey, selectedSeries, useOverlay, inWalletMode, state.spentCumulative) {
+        if (useOverlay || inWalletMode) {
+            null
+        } else {
+            ChartRangeChange.of(selectedSeries, points, estimatedCount, plPoints, touchedKey, state.spentCumulative)
+        }
+    }
     val visibleStock = when {
         inWalletMode -> true   // the wallet line is a valued (stock) line
         isAll -> state.allVisible.any { !it.isFlow }
@@ -188,6 +200,7 @@ internal fun ChartPanel(
                 if (useOverlay) {
                     ChartSelectionCaption(state.overlaySelection?.first, state.overlaySelection?.second, timeFrame)
                 } else {
+                    ChartRangeChangeCaption(selectedSeries, rangeChange, timeFrame)
                     ChartSelectionCaption(null, state.selectedPoint, timeFrame)
                 }
             }

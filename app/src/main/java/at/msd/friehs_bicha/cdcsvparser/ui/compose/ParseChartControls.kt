@@ -41,6 +41,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.util.DAY_SECONDS
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
+import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
 import java.time.LocalDate
 
@@ -290,6 +291,27 @@ internal fun ChartSelectionCaption(series: ChartSeries?, point: ChartPoint?, tim
             modifier = Modifier.align(Alignment.CenterStart),
         )
     }
+}
+
+/**
+ * The change over the shown range under the chart's title: the amount and,
+ * where it means something, the percentage (the value line's return).
+ */
+@Composable
+internal fun ChartRangeChangeCaption(series: ChartSeries, change: ChartRangeChange?, timeFrame: TimeFrame) {
+    if (change == null) return
+    val amount = formatAmountToString(change.amount, 2, DisplayCurrency.symbol, true)
+    val figure = change.fraction?.let { "$amount (${StringHelper.formatTrendPercent(it)})" } ?: amount
+    val since = bucketLabel(change.fromKey, timeFrame)
+    Text(
+        text = stringResource(
+            if (series == ChartSeries.VALUE) R.string.chart_range_gain else R.string.chart_range_change,
+            figure,
+            since,
+        ),
+        style = MaterialTheme.typography.bodySmall.tabular(),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /** The note under a chart whose leading buckets are estimated. */
