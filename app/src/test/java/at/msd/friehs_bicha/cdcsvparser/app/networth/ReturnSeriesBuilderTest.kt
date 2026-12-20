@@ -340,6 +340,38 @@ class ReturnSeriesBuilderTest {
     }
 
     @Test
+    fun aHoldingWithOnlyALivePriceBacksOnlyTheLastDay() {
+        // BTC's history is still loading: the past days would value it at 0
+        // and today at its live price - its whole value as a month's profit.
+        val history = mapOf("ETH" to listOf(d0.toEpochDay() to 20.0))
+        val series = listOf("ETH;$d0;5.0;0.0", "BTC;$d0;1.0;0.0")
+        val withCost = ReturnSeriesBuilder.build(
+            walletSeries = series,
+            history = history,
+            livePrices = mapOf("BTC" to 30000.0, "ETH" to 20.0),
+            today = d2,
+            costEur = mapOf("ETH" to 100.0, "BTC" to 20000.0),
+        )
+        assertEquals(d2, withCost.backedFrom)
+        // No cost known: the live value decides that it is material.
+        val noCost = ReturnSeriesBuilder.build(
+            walletSeries = series,
+            history = history,
+            livePrices = mapOf("BTC" to 30000.0, "ETH" to 20.0),
+            today = d2,
+        )
+        assertEquals(d2, noCost.backedFrom)
+        // Once its history is there, every day is backed.
+        val loaded = ReturnSeriesBuilder.build(
+            walletSeries = series,
+            history = history + ("BTC" to listOf(d0.toEpochDay() to 25000.0)),
+            livePrices = mapOf("BTC" to 30000.0, "ETH" to 20.0),
+            today = d2,
+        )
+        assertEquals(d0, loaded.backedFrom)
+    }
+
+    @Test
     fun unpricedDustDoesNotBlockTheWindow() {
         val history = mapOf("ETH" to listOf(d0.toEpochDay() to 20.0))
         val priced = ReturnSeriesBuilder.build(

@@ -112,9 +112,21 @@ object ReturnSeriesBuilder {
         }
 
         val totalCost = costEur.values.sumOf { max(0.0, it) }
+        fun materialByCost(cur: String) =
+            totalCost > 0.0 && max(0.0, costEur[cur] ?: 0.0) >= totalCost * ESTIMATED_SHARE
         val materialUnpriced = walletDays.keys.filter { cur ->
-            cur != "EUR" && priceSeries[cur] == null && livePrices[cur] == null &&
-                totalCost > 0.0 && max(0.0, costEur[cur] ?: 0.0) >= totalCost * ESTIMATED_SHARE
+            cur != "EUR" && priceSeries[cur] == null && livePrices[cur] == null && materialByCost(cur)
+        }.toSet()
+        // A holding with a live price but no history yet (still loading) is
+        // priced on the last day only: before it, it would count as 0 and
+        // its whole value as a gain. By cost, or by its share of today's value.
+        val finalValue = walletDays.mapValues { (cur, days) ->
+            abs(days.last().balance * (priceAt(cur, pinDay) ?: 0.0))
+        }
+        val totalValue = finalValue.values.sum()
+        val liveOnly = walletDays.keys.filter { cur ->
+            cur != "EUR" && priceSeries[cur] == null && livePrices[cur] != null &&
+                (materialByCost(cur) || totalValue > 0.0 && (finalValue[cur] ?: 0.0) >= totalValue * ESTIMATED_SHARE)
         }.toSet()
 
         val capacity = (pinDay.toEpochDay() - firstDate.toEpochDay() + 1).toInt()
@@ -160,7 +172,8 @@ object ReturnSeriesBuilder {
                 value += balance * p
                 if (estimated(cur, day)) estimatedValue += abs(balance * p)
             }
-            val unpricedHeld = materialUnpriced.any { abs(lastBalance[it] ?: 0.0) > 1e-9 }
+            val unpricedHeld = materialUnpriced.any { abs(lastBalance[it] ?: 0.0) > 1e-9 } ||
+                day != pinDay && liveOnly.any { abs(lastBalance[it] ?: 0.0) > 1e-9 }
             if (unpricedHeld || estimatedValue > 0.0 && (value <= 0.0 || estimatedValue >= value * ESTIMATED_SHARE)) {
                 lastEstimatedDay = day
             }
