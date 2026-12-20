@@ -56,6 +56,13 @@ data class MonthSnapshot(
     fun sameFigures(other: MonthSnapshot?): Boolean =
         other != null && copy(writtenAtMs = 0L) == other.copy(writtenAtMs = 0L)
 
+    /**
+     * This read replaces [prev] on disk: new figures, or the same ones after
+     * [REWRITE_MS] (the time shows the widget is current, not stale).
+     */
+    fun needsWrite(prev: MonthSnapshot?): Boolean =
+        prev == null || !sameFigures(prev) || writtenAtMs - prev.writtenAtMs >= REWRITE_MS
+
     /** [eur] in the display currency, masked in privacy mode. */
     fun amountText(eur: Double, privacy: Boolean, locale: Locale): String {
         if (privacy) return Privacy.MASK
@@ -68,6 +75,9 @@ data class MonthSnapshot(
     companion object {
         const val FILE_NAME = "widget_month.json"
         const val TIGHT = 3
+
+        /** The same figures are rewritten (new time) at most this often. */
+        const val REWRITE_MS = 15 * 60_000L
 
         private val json = Json { ignoreUnknownKeys = true }
 

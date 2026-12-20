@@ -56,6 +56,19 @@ class MonthSnapshotTest {
     }
 
     @Test
+    fun `a re-read with the same figures renews the time once in a while`() {
+        val prev = MonthSnapshot.of(dec, listOf(cat("GROCERIES", 40.0)), emptyList(), null, now, "EUR", 1.0)
+        val soon = prev.copy(writtenAtMs = now + 60_000)
+        val nextDay = prev.copy(writtenAtMs = now + 20 * 3_600_000L)
+        // A burst of posts writes once; a day of no change must not read as stale.
+        assertFalse(soon.needsWrite(prev))
+        assertTrue(nextDay.needsWrite(prev))
+        assertFalse(nextDay.isStale(now + 25 * 3_600_000L, ZoneOffset.UTC))
+        assertTrue(prev.copy(spentEur = 41.0, writtenAtMs = now + 60_000).needsWrite(prev))
+        assertTrue(prev.needsWrite(null))
+    }
+
+    @Test
     fun `stale after a day or in a later month`() {
         val s = MonthSnapshot.of(dec, emptyList(), emptyList(), null, now, "EUR", 1.0)
         assertFalse(s.isStale(now + 60_000, ZoneOffset.UTC))

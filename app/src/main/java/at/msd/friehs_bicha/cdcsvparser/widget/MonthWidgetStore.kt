@@ -77,7 +77,7 @@ object MonthWidgetStore {
             month, categories, budgets, flows, System.currentTimeMillis(), display.code, display.perEur,
         )
         mutex.withLock {
-            if (snapshot.sameFigures(read(context))) return
+            if (!snapshot.needsWrite(read(context))) return
             try {
                 FileUtil.writeAtomic(file(context), MonthSnapshot.encode(snapshot))
             } catch (e: IOException) {
