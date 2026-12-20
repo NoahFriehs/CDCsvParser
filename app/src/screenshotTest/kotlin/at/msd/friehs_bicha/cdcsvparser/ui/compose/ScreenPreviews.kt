@@ -61,6 +61,7 @@ fun MoreScreenPreview() = Themed {
         onWrapUpClick = {},
         onTaxClick = {},
         onIncomeClick = {},
+        onFlowsClick = {},
         onAssistantClick = {},
         onSettingsClick = {},
         onAboutClick = {},
