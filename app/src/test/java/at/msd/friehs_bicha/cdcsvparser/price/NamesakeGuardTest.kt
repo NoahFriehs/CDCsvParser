@@ -78,7 +78,7 @@ class NamesakeGuardTest {
         val mark = CryptoPricesCryptoCompare.rejectionMark(now - 10)
         assertEquals(now - 10, CryptoPricesCryptoCompare.rejectedAt(mark, now))
         assertNull("expired", CryptoPricesCryptoCompare.rejectedAt(CryptoPricesCryptoCompare.rejectionMark(now - ttl), now))
-        assertEquals("a mark from before expiry counts from now", now, CryptoPricesCryptoCompare.rejectedAt("#namesake", now))
+        assertNull("a mark from before expiry is judged again", CryptoPricesCryptoCompare.rejectedAt("#namesake", now))
         assertNull(CryptoPricesCryptoCompare.rejectedAt("#namesake:x", now))
         assertNull("an id, not a rejection", CryptoPricesCryptoCompare.rejectedAt("bitcoin", now))
     }

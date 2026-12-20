@@ -172,6 +172,19 @@ class CryptoCompareHistorySourceTest {
     }
 
     @Test
+    fun `a window older than CC's pages reach is not bought again`() {
+        // Every page is full: CC has more than the pages a call may buy.
+        val api = FakeApi { ok(days(*(0 until 2000).map { (15_000L + it) to 1.0 }.toTypedArray())) }
+        val ledger = ledger()
+
+        source(api, ledger).dailyEur("OLD", 10_000, 20_000)
+        today += 1
+        assertNull(source(api, ledger).dailyEur("OLD", 10_000, 20_001))
+
+        assertEquals(2, api.calls)
+    }
+
+    @Test
     fun `what CC taught is kept over a restart`() {
         val file = File(tmp.newFolder(), CcDeepLedger.FILE_NAME)
         val api = FakeApi { error(404, unknownInstrument) }

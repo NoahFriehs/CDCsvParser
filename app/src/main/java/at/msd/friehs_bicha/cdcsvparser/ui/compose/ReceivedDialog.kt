@@ -34,7 +34,33 @@ import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 
-private enum class Sender { OWN, GIFT, PAYMENT }
+internal enum class Sender { OWN, GIFT, PAYMENT }
+
+/**
+ * The dialog's two kinds of error: [invalid] = a field the user must fix,
+ * [refused] = the core did not accept the save (nothing was saved).
+ */
+internal class ReceivedErrors {
+    var invalid by mutableStateOf(false)
+        private set
+    var refused by mutableStateOf(false)
+        private set
+
+    fun fieldsInvalid() {
+        invalid = true
+        refused = false
+    }
+
+    /** A field edit or another sender: both errors belong to the old input. */
+    fun edited() {
+        invalid = false
+        refused = false
+    }
+
+    fun saved(ok: Boolean) {
+        refused = !ok
+    }
+}
 
 /**
  * An incoming transfer's sender: the user's own wallet (no mark), a gift or
@@ -87,48 +113,61 @@ private fun ReceivedDialog(
     }
     var cost by rememberSaveable { mutableStateOf(mark?.basisEur?.let { TypedNumber.editText(it) }.orEmpty()) }
     var day by rememberSaveable { mutableStateOf(mark?.acqDay?.toString().orEmpty()) }
-    var invalid by remember { mutableStateOf(false) }
+    val errors = remember { ReceivedErrors() }
     val scope = rememberCoroutineScope()
     fun write(block: () -> Boolean) {
         scope.launch {
             val ok = coreOrBusy { block() } ?: return@launch
-            if (ok) onChanged() else invalid = true
+            errors.saved(ok)
+            if (ok) onChanged()
         }
+    }
+    fun select(next: Sender) {
+        if (next != sender) errors.edited()
+        sender = next
     }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.received_title)) },
         text = {
             Column {
-                SenderOption(stringResource(R.string.received_own), sender == Sender.OWN) { sender = Sender.OWN }
-                SenderOption(stringResource(R.string.received_gift), sender == Sender.GIFT) { sender = Sender.GIFT }
+                SenderOption(stringResource(R.string.received_own), sender == Sender.OWN) { select(Sender.OWN) }
+                SenderOption(stringResource(R.string.received_gift), sender == Sender.GIFT) { select(Sender.GIFT) }
                 if (sender == Sender.GIFT) {
                     Text(stringResource(R.string.received_gift_hint), style = MaterialTheme.typography.bodySmall)
                     TextField(
                         value = cost,
                         onValueChange = {
                             cost = it
-                            invalid = false
+                            errors.edited()
                         },
                         label = { Text(stringResource(R.string.received_gift_cost)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
-                        isError = invalid,
+                        isError = errors.invalid,
                     )
                     TextField(
                         value = day,
                         onValueChange = {
                             day = it
-                            invalid = false
+                            errors.edited()
                         },
                         label = { Text(stringResource(R.string.received_gift_day)) },
                         singleLine = true,
-                        isError = invalid,
+                        isError = errors.invalid,
                     )
                 }
-                SenderOption(stringResource(R.string.received_payment), sender == Sender.PAYMENT) { sender = Sender.PAYMENT }
+                SenderOption(stringResource(R.string.received_payment), sender == Sender.PAYMENT) { select(Sender.PAYMENT) }
                 if (sender == Sender.PAYMENT) {
                     Text(stringResource(R.string.received_payment_hint), style = MaterialTheme.typography.bodySmall)
+                }
+                if (errors.refused) {
+                    Text(
+                        stringResource(R.string.received_save_failed),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
                 }
             }
         },
@@ -144,7 +183,7 @@ private fun ReceivedDialog(
                         val acq = day.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it.trim()) }.getOrNull() }
                         val bothEmpty = cost.isBlank() && day.isBlank()
                         if (!bothEmpty && (basis == null || acq == null || acq.isAfter(LocalDate.now()))) {
-                            invalid = true
+                            errors.fieldsInvalid()
                         } else {
                             write { CoreService.sheetUpsert(ReceivedMark(coin, minute, amount, gift = true, basis, acq).line()) }
                         }

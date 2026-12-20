@@ -84,7 +84,8 @@ fun priceRows(
     )
 }
 
-private val INCOME_TYPES = setOf(
+/** Rows that add to a wallet (the CREDIT icon) - not only income: transfers in and splits too. */
+private val CREDIT_TYPES = setOf(
     "crypto_deposit", "crypto_transfer", "crypto_earn_interest_paid",
     "crypto_airdrop_credited", "crypto_bounty_credited", "crypto_gift_received",
     "dust_conversion_credited", "rewards_platform_deposit_credited",
@@ -97,7 +98,7 @@ private val PURCHASE_TYPES = setOf("crypto_purchase", "viban_purchase")
 /** Maps a transaction type to its row icon family. */
 fun transactionIcon(typeName: String?): TransactionIcon {
     return when (typeName) {
-        in INCOME_TYPES -> TransactionIcon.CREDIT
+        in CREDIT_TYPES -> TransactionIcon.CREDIT
         in PURCHASE_TYPES -> TransactionIcon.PURCHASE
         "crypto_withdrawal", "crypto_wallet_swap_debited", "supercharger_withdrawal", "lockup_lock" ->
             TransactionIcon.DEBIT

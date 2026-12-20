@@ -71,7 +71,7 @@
     <string name="chart_intraday_note_window">Range %1$s – %2$s · data until %3$s</string>
     <string name="chart_no_data">No data for this selection.</string>
     <string name="chart_history_loading">Price history: %1$d of %2$d …</string>
-    <string name="chart_history_estimated_note">Dashed section: estimated — no price source has this coin\'s earlier days.</string>
+    <string name="chart_history_estimated_note">Dashed section: estimated — no price source answered for this coin\'s earlier days.</string>
     <string name="chart_wallet_total">Total</string>
     <string name="range_all">Max</string>
     <string name="range_one_week">1W</string>
@@ -1375,6 +1375,7 @@
     <string name="received_payment">A payment (income)</string>
     <string name="received_payment_hint">Taxed as income at its value on arrival (income tax, not KESt).</string>
     <string name="received_state_gift">Marked as a gift</string>
+    <string name="received_save_failed">Saving failed: the mark was not accepted. Nothing was saved.</string>
     <string name="received_state_payment">Marked as a payment (income)</string>
     <string name="tax_other_income_title">Received as payment %1$d</string>
     <string name="tax_other_income">Value on arrival</string>

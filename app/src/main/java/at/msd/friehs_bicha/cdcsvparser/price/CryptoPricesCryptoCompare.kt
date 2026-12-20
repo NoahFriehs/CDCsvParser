@@ -582,11 +582,12 @@ class CryptoPricesCryptoCompare(
         /**
          * When the rejection in id-cache [value] was made; null = expired
          * or not a rejection. A mark without a time (written before
-         * rejections expired) counts from [now].
+         * rejections expired) is expired: dating it on load would restart
+         * its week on every start that writes nothing back.
          */
         internal fun rejectedAt(value: String, now: Long): Long? {
             if (!value.startsWith(REJECTED_MARK)) return null
-            val at = if (value == REJECTED_MARK) now else value.substringAfter(':', "").toLongOrNull() ?: return null
+            val at = value.substringAfter(':', "").toLongOrNull() ?: return null
             return at.takeIf { now - it < REJECTION_TTL_MS }
         }
 

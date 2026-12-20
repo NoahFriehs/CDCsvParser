@@ -98,6 +98,8 @@ class CryptoCompareHistorySource(
                 break
             }
             toTs = (oldestDay - 1) * DAY_SECONDS
+            // Out of pages with more to come: the same ask would buy the same pages.
+            if (pages == MAX_PAGES) ledger.markCapped(symbol, oldestDay, toDay)
         }
         servedFrom?.let { ledger.markServed(symbol, it, toDay) }
         val byDay = candles.prices()?.toMap().orEmpty()

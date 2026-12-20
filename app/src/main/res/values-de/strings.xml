@@ -70,7 +70,7 @@
     <string name="chart_intraday_note_window">Zeitraum %1$s – %2$s · Daten bis %3$s</string>
     <string name="chart_no_data">Keine Daten für diese Auswahl.</string>
     <string name="chart_history_loading">Preisverlauf: %1$d von %2$d …</string>
-    <string name="chart_history_estimated_note">Gestrichelter Abschnitt: geschätzt – keine Preisquelle kennt die früheren Tage dieser Münze.</string>
+    <string name="chart_history_estimated_note">Gestrichelter Abschnitt: geschätzt – keine Preisquelle hat die früheren Tage dieser Münze beantwortet.</string>
     <string name="chart_wallet_total">Gesamt</string>
     <string name="range_all">Max</string>
     <string name="range_one_week">1 W</string>
@@ -1367,6 +1367,7 @@
     <string name="received_payment">Eine Zahlung (Einkommen)</string>
     <string name="received_payment_hint">Als Einkommen zum Wert bei Eingang versteuert (Einkommensteuer, nicht KESt).</string>
     <string name="received_state_gift">Als Geschenk markiert</string>
+    <string name="received_save_failed">Speichern fehlgeschlagen: Die Markierung wurde nicht angenommen. Es wurde nichts gespeichert.</string>
     <string name="received_state_payment">Als Zahlung (Einkommen) markiert</string>
     <string name="tax_other_income_title">Als Zahlung erhalten %1$d</string>
     <string name="tax_other_income">Wert bei Eingang</string>

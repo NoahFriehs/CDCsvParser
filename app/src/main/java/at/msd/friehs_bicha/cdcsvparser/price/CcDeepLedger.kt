@@ -21,7 +21,8 @@ import java.time.LocalDate
  * - Served windows: the days CC already answered for a coin (back to its
  *   listing day when the reply ended there). A coin whose cache starts after
  *   the wanted window is asked from the window start every pass; CC's answer
- *   would be the same, so it is not bought again for [MARKER_TTL_DAYS].
+ *   would be the same, so it is not bought again for [MARKER_TTL_DAYS]. The
+ *   same holds when CC has more than a call's pages reach (capped).
  *
  * Deleting the price caches deletes the file; the [WipeEpoch] bump makes this
  * instance forget the markers too (the month's call count stays - those calls
@@ -32,7 +33,7 @@ class CcDeepLedger(
     private val todayUtcDay: () -> Long = PriceHistoryProvider::todayUtcDay,
 ) {
     @Serializable
-    private data class Served(val from: Long, val to: Long, val day: Long)
+    private data class Served(val from: Long, val to: Long, val day: Long, val capped: Boolean = false)
 
     @Serializable
     private data class State(
@@ -68,7 +69,7 @@ class CcDeepLedger(
     @Synchronized
     fun covers(symbol: String, fromDay: Long, toDay: Long): Boolean {
         val served = current().served[symbol] ?: return false
-        return fresh(served.day) && fromDay >= served.from && toDay <= served.to
+        return fresh(served.day) && (served.capped || fromDay >= served.from) && toDay <= served.to
     }
 
     /** CC answered [fromDay]..[toDay] ([Long.MIN_VALUE] = back to the listing day). */
@@ -76,6 +77,16 @@ class CcDeepLedger(
     fun markServed(symbol: String, fromDay: Long, toDay: Long) {
         val s = current()
         update(s.copy(served = s.served + (symbol to Served(fromDay, toDay, todayUtcDay()))))
+    }
+
+    /**
+     * CC's pages for [symbol] ran out at [fromDay] with older days left: a
+     * call buys at most that reach, so any older window is covered too.
+     */
+    @Synchronized
+    fun markCapped(symbol: String, fromDay: Long, toDay: Long) {
+        val s = current()
+        update(s.copy(served = s.served + (symbol to Served(fromDay, toDay, todayUtcDay(), capped = true))))
     }
 
     private fun fresh(day: Long) = todayUtcDay() - day <= MARKER_TTL_DAYS
