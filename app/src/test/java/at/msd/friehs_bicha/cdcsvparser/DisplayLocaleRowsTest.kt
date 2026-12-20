@@ -17,7 +17,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -73,6 +75,22 @@ class DisplayLocaleRowsTest {
         Locale.setDefault(previous)
         DisplayLocale.refresh()
         Dispatchers.resetMain()
+    }
+
+    @Test
+    fun theSearchFieldShowsEachTypedLetterAtOnce() = runTest(dispatcher) {
+        // The filter runs on a background dispatcher that has not caught up:
+        // the field must still show what was typed, else it resets its
+        // cursor and the next letters land in front ("tree" -> "reet").
+        val lagging = StandardTestDispatcher(testScheduler)
+        val vm = TransactionsViewModel(core = FakeCore(), compute = lagging)
+        backgroundScope.launch { vm.filter.collect {} }
+        vm.onSearchChanged("t")
+        assertEquals("t", vm.searchText)
+        vm.onSearchChanged("tr")
+        assertEquals("tr", vm.searchText)
+        advanceUntilIdle()
+        assertEquals("tr", vm.filter.value.query)
     }
 
     @Test

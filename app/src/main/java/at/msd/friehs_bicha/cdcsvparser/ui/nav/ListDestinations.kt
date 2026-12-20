@@ -180,7 +180,7 @@ fun TransactionsDestination(onTransactionClick: (Int) -> Unit) {
         rows = rows,
         allRows = allRows,
         holdingValues = holdingValues,
-        filter = filter,
+        filter = filter.copy(query = viewModel.searchText),
         onRowClick = onTransactionClick,
         onSearchChanged = viewModel::onSearchChanged,
         onFilterChanged = viewModel::onFilterChanged,

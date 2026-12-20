@@ -1,6 +1,9 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.viewmodel
 
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import at.msd.friehs_bicha.cdcsvparser.core.Core
@@ -88,7 +91,17 @@ class TransactionsViewModel(
             .flowOn(compute)
             .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
+    /**
+     * The search field's text, set as typed: the field must not show the
+     * filtered round trip, which runs off the main thread and lags - a field
+     * given an older text resets its cursor and the next letters land in
+     * front of the first.
+     */
+    var searchText by mutableStateOf("")
+        private set
+
     fun onSearchChanged(query: String) {
+        searchText = query
         activityFilter.value = activityFilter.value.copy(query = query)
     }
 
