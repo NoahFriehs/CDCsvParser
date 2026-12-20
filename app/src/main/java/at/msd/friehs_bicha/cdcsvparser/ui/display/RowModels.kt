@@ -199,7 +199,8 @@ data class WalletRow(
     val transactionCount: Int,
     val amountValue: Double,
     val assetValue: Double,
-    val percentProfit: Double,
+    // The shown percent as a number (+10.0 = "+10 %"); null = none shown.
+    val percentProfit: Double?,
     val isOutside: Boolean,
     // A card "wallet" (a merchant of a card export), not a crypto holding.
     val isCard: Boolean = false,
@@ -251,6 +252,14 @@ fun walletRow(wallet: Wallet, transfer: TransferCost.Cost? = null): WalletRow {
         percentProfit == 100.0 || percentProfit == 0.0 -> ProfitTrend.NEUTRAL
         else -> ProfitTrend.NEGATIVE
     }
+    // Without a cost (a gift, a transfer in, a reward) a percent would
+    // be infinite: none is shown.
+    val shownPercent = when {
+        FiatCash.isFiat(wallet.currencyType) || unpriced || costUnknown -> null
+        closed -> if (boughtEur > 0.0) (assetValue - cost) / boughtEur * 100 else null
+        cost <= 0.0 -> null
+        else -> percentProfit - 100
+    }
     return WalletRow(
         walletId = wallet.walletId,
         name = wallet.typeString,
@@ -259,22 +268,12 @@ fun walletRow(wallet: Wallet, transfer: TransferCost.Cost? = null): WalletRow {
         incompleteHistory = isIncompleteHistory(wallet),
         amountText = StringHelper.formatAmountToString(wallet.amount.toDouble(), 5, wallet.currencyType),
         assetValueText = (if (priceEstimated) APPROX_PREFIX else "") + StringHelper.formatAmountToString(assetValue),
-        // Without a cost (a gift, a transfer in, a reward) a percent would
-        // be infinite: none is shown.
-        percentText = if (FiatCash.isFiat(wallet.currencyType) || unpriced || costUnknown) {
-            null
-        } else if (closed) {
-            if (boughtEur > 0.0) StringHelper.formatAmountToString((assetValue - cost) / boughtEur * 100, 2, "%", true) else null
-        } else if (cost <= 0.0) {
-            null
-        } else {
-            StringHelper.formatAmountToString(percentProfit - 100, 2, "%", true)
-        },
+        percentText = shownPercent?.let { StringHelper.formatAmountToString(it, 2, "%", true) },
         trend = trend,
         transactionCount = wallet.transactions.count(),
         amountValue = wallet.amount.toDouble(),
         assetValue = assetValue,
-        percentProfit = percentProfit,
+        percentProfit = shownPercent,
         isOutside = wallet.isOutsideWallet,
         isCard = wallet.isCard,
         part = part,
@@ -399,13 +398,15 @@ fun sortWalletRows(
     if (list.size <= 1) return list
     // Must match the UI labels: "amount €" sorts the EUR value, "amount
     // Asset" the raw amount in the wallet's own unit.
-    val byValue: (WalletRow) -> Double = when (key) {
+    val byValue: (WalletRow) -> Double? = when (key) {
         WalletSortKey.AMOUNT -> { it -> it.assetValue }
         WalletSortKey.ASSET_VALUE -> { it -> it.amountValue }
         WalletSortKey.PERCENT -> { it -> it.percentProfit }
         WalletSortKey.TRANSACTIONS -> { it -> it.transactionCount.toDouble() }
     }
-    return if (ascending) list.sortedBy(byValue) else list.sortedByDescending(byValue)
+    // A row without a value (no percent shown) stays last either way.
+    val order = if (ascending) compareBy(nullsLast(), byValue) else compareBy<WalletRow, Double?>(nullsLast(reverseOrder()), byValue)
+    return list.sortedWith(order)
 }
 
 /**

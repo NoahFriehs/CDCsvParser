@@ -344,16 +344,37 @@ class RowModelsTest {
             walletId = 1, name = "BTC", currencyType = "BTC", isFiatBuffer = false,
             amountText = "1 BTC", assetValueText = "100.00 €", percentText = "+10 %",
             trend = ProfitTrend.POSITIVE, transactionCount = 5,
-            amountValue = 1.0, assetValue = 100.0, percentProfit = 110.0, isOutside = false)
+            amountValue = 1.0, assetValue = 100.0, percentProfit = 10.0, isOutside = false)
         val shib = WalletRow(
             walletId = 2, name = "SHIB", currencyType = "SHIB", isFiatBuffer = false,
             amountText = "1000000 SHIB", assetValueText = "5.10 €", percentText = "+5 %",
             trend = ProfitTrend.POSITIVE, transactionCount = 5,
-            amountValue = 1_000_000.0, assetValue = 5.1, percentProfit = 105.0, isOutside = false)
+            amountValue = 1_000_000.0, assetValue = 5.1, percentProfit = 5.0, isOutside = false)
         val byEur = sortWalletRows(listOf(shib, btc), WalletSortKey.AMOUNT, false)
         assertEquals("BTC", byEur.first().name) // 100 € > 5.10 € although 1 < 1,000,000 units
         val byUnits = sortWalletRows(listOf(shib, btc), WalletSortKey.ASSET_VALUE, false)
         assertEquals("SHIB", byUnits.first().name) // 1,000,000 units > 1 unit
+    }
+
+    @Test
+    fun sortingByPercentFollowsTheShownPercent() {
+        AssetValue.getInstance().staticLookup = { 1500.0 }
+        // Open: 150 EUR worth for 100 EUR = +50 %.
+        val open = walletRow(Wallet(0, "ETH", BigDecimal("0.1"), moneySpent = BigDecimal("100")))
+        // Sold out: bought for 100, sold for 200 = +100 % against its buys.
+        val soldWallet = Wallet(0, "XAU", BigDecimal.ZERO, moneySpent = BigDecimal("-100"))
+        soldWallet.transactions.add(tx("buy", 2.0, "XAU", 100.0, TransactionType.crypto_purchase))
+        soldWallet.transactions.add(tx("sell", -2.0, "XAU", -200.0, TransactionType.crypto_purchase))
+        val sold = walletRow(soldWallet)
+        // A gift: no cost, so no percent at all.
+        val gift = walletRow(Wallet(0, "SOL", BigDecimal("1"), moneySpent = BigDecimal.ZERO))
+        assertTrue(sold.percentText, sold.percentText!!.startsWith("+100"))
+        assertTrue(open.percentText, open.percentText!!.startsWith("+50"))
+        assertNull(gift.percentText)
+        val rows = listOf(gift, open, sold)
+        assertEquals(listOf("XAU", "ETH", "SOL"), sortWalletRows(rows, WalletSortKey.PERCENT, false).map { it.currencyType })
+        // A row without a percent stays last in both directions.
+        assertEquals(listOf("ETH", "XAU", "SOL"), sortWalletRows(rows, WalletSortKey.PERCENT, true).map { it.currencyType })
     }
 
     @Test
