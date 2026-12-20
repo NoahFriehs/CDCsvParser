@@ -12,8 +12,9 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * Pins the price fallback order: fresh (TTL) -> stale (any age) ->
- * static baseline -> 0.0, against a fake cache + fake static table
+ * Pins the price fallback order: fresh (TTL) -> stale of today -> the
+ * history pass's recent close -> older stale -> static baseline -> 0.0,
+ * against a fake cache + fake static table
  * (the JVM cannot reach the JNI canon; the chain itself is pure).
  * Also pins the result-based connectivity flag: a failed fetch flips
  * it offline, a 429 rate-limit does not.

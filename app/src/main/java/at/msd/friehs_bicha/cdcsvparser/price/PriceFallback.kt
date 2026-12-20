@@ -5,7 +5,9 @@ import android.os.Looper
 /**
  * The pinned price fallback hierarchy (pure, so the JVM tests can pin
  * the order without the executor / Looper / provider machinery):
- * fresh (5-minute TTL) -> stale (any age) -> static baseline -> 0.0.
+ * fresh (5-minute TTL) -> stale -> static baseline -> 0.0. The caller
+ * (`AssetValue.degradedPrice`) puts the history pass's recent close in
+ * front of a stale entry older than a day.
  * A stored 0.0 (the endpoint's explicit "no value" answer) counts as
  * the stale entry and beats the static table: a symbol the provider
  * says is priceless keeps pricing at 0.0, not at an invented baseline.
