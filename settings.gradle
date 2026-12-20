@@ -18,4 +18,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "CDCsvParser"
 include ':app'
+include ':shared'
 include ':appbenchmark'

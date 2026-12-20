@@ -5,7 +5,9 @@
 # Generated from dev-tooling (scripts/verify-android.sh) by its install
 # script: edit the source there, not this copy. Repo-neutral on purpose:
 # the package comes from app/build.gradle, the launch activity from the
-# installed package's launcher entry.
+# installed package's launcher entry. A Kotlin Multiplatform `shared/`
+# module, when present, runs its Android host tests too and its count
+# joins the total.
 #
 # Test results are cleared first: stale result XMLs accumulate across
 # runs and once doubled the reported count. The count may rise, never
@@ -25,7 +27,12 @@ PKG=$(grep -Eo "applicationId[[:space:]=]+['\"][^'\"]+" app/build.gradle | head 
 [ -n "$PKG" ] || { echo "no applicationId in app/build.gradle" >&2; exit 1; }
 ADB="$HOME/Android/Sdk/platform-tools/adb"
 DUMP="/tmp/${PKG##*.}-ui.xml"
-RESULTS=app/build/test-results/testDebugUnitTest
+RESULTS=(app/build/test-results/testDebugUnitTest)
+TASKS=(:app:assembleDebug :app:testDebugUnitTest :app:lintDebug)
+if [ -f shared/build.gradle.kts ] || [ -f shared/build.gradle ]; then
+  RESULTS+=(shared/build/test-results/testAndroidHostTest)
+  TASKS+=(:shared:testAndroidHostTest)
+fi
 COUNT_FILE="$(git rev-parse --git-dir)/verify-test-count"
 export JAVA_HOME="${JAVA_HOME:-$HOME/.jdks/jbr-17.0.14}"
 
@@ -37,14 +44,15 @@ case "$ANDROID_SERIAL" in
   *) echo "refusing: ANDROID_SERIAL=$ANDROID_SERIAL is not an emulator" >&2; exit 1 ;;
 esac
 
-rm -rf "$RESULTS"
+rm -rf "${RESULTS[@]}"
 
 # --continue: a test failure must not hide the lint result (and vice versa).
-./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug --continue --no-daemon -q
+./gradlew "${TASKS[@]}" --continue --no-daemon -q
 status=$?
 
 sum() {
-  cat "$RESULTS"/*.xml 2>/dev/null | grep -o "<testsuite [^>]*" | grep -o " $1=\"[0-9]*\"" \
+  local d
+  for d in "${RESULTS[@]}"; do cat "$d"/*.xml 2>/dev/null; done | grep -o "<testsuite [^>]*" | grep -o " $1=\"[0-9]*\"" \
     | grep -o '[0-9]*' | awk '{s+=$1} END {print s+0}'
 }
 tests=$(sum tests)

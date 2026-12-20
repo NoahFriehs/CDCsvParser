@@ -29,7 +29,8 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle', 'gradle/wrapper/gradle-wrapper.properties') }}
+            ~/.konan
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle', '**/*.gradle.kts', 'gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
             gradle-${{ runner.os }}-
 
@@ -102,6 +103,14 @@ jobs:
 
       - name: Run JVM unit tests
         run: ./gradlew testDebugUnitTest --no-daemon
+
+      - name: Run the shared module's Android host tests
+        run: ./gradlew :shared:testAndroidHostTest --no-daemon
+
+      # The iOS klib compiles on Linux (cross-compilation; linking needs a
+      # Mac): a JVM-only API slipping into commonMain fails here first.
+      - name: Compile the shared module for iOS
+        run: ./gradlew :shared:compileKotlinIosArm64 --no-daemon
 
       # Compose previews rendered on the JVM (layoutlib, no device) and
       # diffed against the committed references in
