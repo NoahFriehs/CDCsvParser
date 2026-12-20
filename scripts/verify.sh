@@ -7,7 +7,8 @@
 # the package comes from app/build.gradle, the launch activity from the
 # installed package's launcher entry. A Kotlin Multiplatform `shared/`
 # module, when present, runs its Android host tests too and its count
-# joins the total.
+# joins the total. Screenshot previews (app/src/screenshotTest) are
+# compiled too.
 #
 # Test results are cleared first: stale result XMLs accumulate across
 # runs and once doubled the reported count. The count may rise, never
@@ -29,6 +30,9 @@ ADB="$HOME/Android/Sdk/platform-tools/adb"
 DUMP="/tmp/${PKG##*.}-ui.xml"
 RESULTS=(app/build/test-results/testDebugUnitTest)
 TASKS=(:app:assembleDebug :app:testDebugUnitTest :app:lintDebug)
+# Screenshot previews compile only in their own source set: a previewed
+# composable's changed signature otherwise first fails in CI.
+[ -d app/src/screenshotTest ] && TASKS+=(:app:compileDebugScreenshotTestKotlin)
 if [ -f shared/build.gradle.kts ] || [ -f shared/build.gradle ]; then
   RESULTS+=(shared/build/test-results/testAndroidHostTest)
   TASKS+=(:shared:testAndroidHostTest)
