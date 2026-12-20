@@ -22,6 +22,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.app.networth.BenchmarkComparison
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
@@ -34,7 +35,8 @@ import java.time.LocalDate
  * caption ("since first record (date, N days)", gaining the skipped-day
  * note when the core reports unvalued periods), and with a [benchmark]
  * the same money's TWR / IRR in it (the core's public-market
- * equivalent). Everything rendered is
+ * equivalent; a benchmark younger than the window adds the portfolio's
+ * own TWR / IRR over the shared window). Everything rendered is
  * core output - the block never computes a figure of its own.
  */
 @Composable
@@ -42,6 +44,7 @@ internal fun ReturnsBlock(
     returns: ReturnsMetrics,
     firstDay: LocalDate,
     benchmark: String = "",
+    comparison: BenchmarkComparison? = null,
     estimatedBefore: Boolean = false,
     selectedBenchmark: String = "",
     onBenchmarkPick: (String) -> Unit = {},
@@ -109,8 +112,10 @@ internal fun ReturnsBlock(
                         .padding(bottom = 4.dp),
                 )
             }
-            val compared = returns.benchmark
-            if (compared != null && benchmark.isNotEmpty()) {
+            if (comparison != null && benchmark.isNotEmpty()) {
+                val compared = comparison.benchmark
+                val you = comparison.you
+                val from = comparison.from
                 val name = if (benchmark == ChartBenchmark.MSCI_WORLD) stringResource(R.string.benchmark_msci_world) else benchmark
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
                 Text(
@@ -118,20 +123,45 @@ internal fun ReturnsBlock(
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
+                // A younger benchmark: both sides over the shared window, so
+                // the portfolio's own figures for it sit next to the benchmark's.
+                if (from != null) {
+                    Text(
+                        text = stringResource(R.string.networth_returns_benchmark_late, name, DateFormats.day(from)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                }
+                if (you != null) {
+                    MetricRow(
+                        label = stringResource(R.string.networth_returns_you_twr),
+                        value = metricText(you.twrAbsolute, you.twrAnnualized),
+                        explanation = stringResource(R.string.networth_returns_twr_explain),
+                    )
+                }
                 MetricRow(
-                    label = twrLabel,
+                    label = if (you != null) stringResource(R.string.networth_returns_in_twr, name) else twrLabel,
                     value = metricText(compared.twrAbsolute, compared.twrAnnualized),
                     explanation = stringResource(R.string.networth_returns_benchmark_twr_explain, name),
                 )
+                if (you != null) {
+                    MetricRow(
+                        label = stringResource(R.string.networth_returns_you_irr),
+                        value = metricText(you.mwrAbsolute, you.mwrAnnualized),
+                        explanation = stringResource(R.string.networth_returns_irr_explain),
+                    )
+                }
                 MetricRow(
-                    label = irrLabel,
+                    label = if (you != null) stringResource(R.string.networth_returns_in_irr, name) else irrLabel,
                     value = metricText(compared.mwrAbsolute, compared.mwrAnnualized),
                     explanation = stringResource(R.string.networth_returns_benchmark_irr_explain, name),
                 )
-                if (compared.twrAbsolute == null || compared.mwrAbsolute == null) {
+                val marked = listOfNotNull(compared, you).filter { it.twrAbsolute == null || it.mwrAbsolute == null }
+                if (marked.isNotEmpty()) {
                     Text(
                         text = stringResource(
-                            if (compared.valuationGap) R.string.networth_returns_valuation_gap else R.string.networth_returns_insufficient,
+                            if (marked.any { it.valuationGap }) R.string.networth_returns_valuation_gap else R.string.networth_returns_insufficient,
                         ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -342,6 +342,11 @@
     <string name="networth_returns_benchmark_title">Dasselbe Geld in %1$s</string>
     <string name="networth_returns_benchmark_twr_explain">Wie sich %1$s selbst im gleichen Zeitraum entwickelt hat: die Kursrendite, unabhängig davon, wann Ihr Geld floss.</string>
     <string name="networth_returns_benchmark_irr_explain">Was Ihre Ein- und Auszahlungen verdient hätten, wäre jede am selben Tag in %1$s geflossen. Liegt der Wert über Ihrer eigenen IRR oben, hätte %1$s mit Ihrem Geld besser abgeschnitten.</string>
+    <string name="networth_returns_benchmark_late">Für %1$s gibt es Kurse erst seit %2$s: beide Seiten werden ab dann verglichen.</string>
+    <string name="networth_returns_you_twr">Ihre TWR</string>
+    <string name="networth_returns_you_irr">Ihre IRR</string>
+    <string name="networth_returns_in_twr">TWR in %1$s</string>
+    <string name="networth_returns_in_irr">IRR in %1$s</string>
     <string name="networth_returns_annualized">p. a.</string>
     <plurals name="networth_returns_since">
         <item quantity="one">seit %1$s · %2$d Tag</item>

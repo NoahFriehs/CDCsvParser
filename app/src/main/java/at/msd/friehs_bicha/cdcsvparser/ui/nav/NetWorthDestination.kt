@@ -21,6 +21,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
 import at.msd.friehs_bicha.cdcsvparser.app.NetWorthSnapshot
 import at.msd.friehs_bicha.cdcsvparser.app.NonFinancialAssetLine
+import at.msd.friehs_bicha.cdcsvparser.app.networth.BenchmarkComparison
 import at.msd.friehs_bicha.cdcsvparser.app.networth.NetWorthBridge
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnSeriesBuilder
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
@@ -75,6 +76,8 @@ class NetWorthViewModel(
         val firstDay: LocalDate,
         val benchmark: String = "",
         val estimatedBefore: Boolean = false,
+        /** The benchmark's TWR / IRR next to the portfolio's; null = none (yet). */
+        val comparison: BenchmarkComparison? = null,
     )
 
     var snapshot by mutableStateOf<NetWorthSnapshot?>(null)
@@ -322,12 +325,17 @@ suspend fun buildReturns(
     } else {
         withContext(io) { orBusy { sheet.returnMetrics(lines) } } ?: return null
     }
+    val metrics = metricLines?.let { ReturnsMetrics.fromLines(it) }
+    // A benchmark younger than the window compares over the shared part (a second core run).
+    val comparison = if (benchmarkDaily == null || metrics == null) {
+        null
+    } else {
+        BenchmarkComparison.of(lines, metrics) { withContext(io) { orBusy { sheet.returnMetrics(it) } } }
+    }
     val state = firstDay?.let {
-        metricLines
-            ?.let { ReturnsMetrics.fromLines(it) }
-            ?.let {
-                NetWorthViewModel.ReturnsState(it, firstDay, if (benchmarkDaily != null) benchmark else "", estimatedBefore)
-            }
+        metrics?.let {
+            NetWorthViewModel.ReturnsState(it, firstDay, if (benchmarkDaily != null) benchmark else "", estimatedBefore, comparison)
+        }
     }
     return ReturnsBuild(state, priced.lines)
 }
