@@ -39,26 +39,11 @@ import java.util.concurrent.atomic.AtomicInteger
  * @return null on failure, 0.0 when the symbol is unknown.
  */
 class CryptoPricesCryptoCompare(
-    /** Typed Retrofit endpoints (shared client keeps the old timeouts). */
+    /** Typed endpoints (the shared price client and its timeouts). */
     private val ccApi: PriceApi.CryptoCompareApi = PriceApi.cryptoCompare,
     private val clockMs: () -> Long = System::currentTimeMillis,
 ) : BaseCryptoPrices() {
     private val cgApi = PriceApi.coinGecko
-
-    /**
-     * Executes a Retrofit call, runs [block] on the response and releases
-     * any unconsumed body afterwards. (Retrofit 3's `Response` is no longer
-     * `Closeable`: a converted body has already drained its source, and any
-     * error/early-exit path exposes the unconsumed stream as `errorBody()`.)
-     */
-    private inline fun <T, R> executeClosed(call: retrofit2.Call<T>, block: (retrofit2.Response<T>) -> R): R {
-        val response = call.execute()
-        return try {
-            block(response)
-        } finally {
-            response.errorBody()?.close()
-        }
-    }
 
     private val ccKeyCircuit = KeyCircuit()
 
@@ -152,15 +137,15 @@ class CryptoPricesCryptoCompare(
         if (!ccKeyCircuit.isOpen(apiKey)) return null
         if (clockMs() < ccRateLimitedUntilMs) return null
         return try {
-            executeClosed(ccApi.price(symbol, "EUR", apiKey.ifBlank { null })) { response ->
+            ccApi.price(symbol, "EUR", apiKey.ifBlank { null }).execute().let { response ->
                 // Over quota the API still answers each call (HTTP 200, Type 99):
                 // without a pause every symbol of every refresh costs a call.
-                if (response.code() == 429 || response.body()?.Type == CC_RATE_LIMITED) {
+                if (response.code == 429 || response.body?.Type == CC_RATE_LIMITED) {
                     ccRateLimitedUntilMs = clockMs() + CC_RATE_LIMIT_COOLDOWN_MS
                     FileLog.w(TAG_CC, "CryptoCompare rate limit reached; using CoinGecko for the next hour.")
                     return null
                 }
-                if (KeyCircuit.isAuthRejection(response.code())) {
+                if (KeyCircuit.isAuthRejection(response.code)) {
                     ccKeyCircuit.reject(apiKey)
                     if (apiKey.isBlank()) {
                         FileLog.w(TAG_CC, "CryptoCompare requires an API key now; falling back to CoinGecko.")
@@ -169,7 +154,7 @@ class CryptoPricesCryptoCompare(
                     }
                     return null
                 }
-                ccPriceOf(response.body())
+                ccPriceOf(response.body)
             }
         } catch (e: Exception) {
             FileLog.d(TAG_CC, "Failed to get price for $symbol from CryptoCompare: $e")
@@ -187,7 +172,7 @@ class CryptoPricesCryptoCompare(
         // price; a failed (rate-limited) search is a retry, not a zero.
         val coinId = resolveCoinGeckoId(symbol) ?: return if (isKnownPriceless(symbol)) 0.0 else null
         return cgCall("Price for $symbol", cgApi.simplePrice(coinId, "eur")) { response ->
-            val json = response.body()?.jsonObject
+            val json = response.body?.jsonObject
             val price = (json?.get(coinId) as? JsonObject)?.get("eur")?.jsonPrimitive?.doubleOrNull
             // A namesake answers 0.0 (no live price by design), not a retry.
             price?.takeIf(::isUsableQuote)?.let { judged(symbol, coinId, it) ?: 0.0 }
@@ -320,7 +305,7 @@ class CryptoPricesCryptoCompare(
         }
         // Only a 2xx answers about the catalog; anything else is a retry, never a cached miss.
         return cgCall("Search for $symbol", cgApi.search(symbol)) { response ->
-            val found = response.body()?.coins
+            val found = response.body?.coins
                 ?.firstOrNull { it.symbol.equals(symbol, ignoreCase = true) }
                 ?.id
                 ?.ifEmpty { null }
@@ -366,7 +351,7 @@ class CryptoPricesCryptoCompare(
         val coinId = resolveCoinGeckoId(symbol) ?: return null
         return cgCall("History for $symbol (days=$days)", cgApi.marketChart(coinId, "eur", days)) { response ->
             // One point per UTC day: the day's last.
-            chartPoints(response.body()?.prices) { ts -> (ts / 86_400_000L).toLong() }.toMap().toList()
+            chartPoints(response.body?.prices) { ts -> (ts / 86_400_000L).toLong() }.toMap().toList()
         }
     }
 
@@ -391,7 +376,7 @@ class CryptoPricesCryptoCompare(
         val coinId = resolveCoinGeckoId(symbol) ?: return null
         val range = cgApi.marketChartRange(coinId, "eur", clampedFrom * DAY_SECONDS, (toDay - 1) * DAY_SECONDS + 86_399L)
         return cgCall("Raw history for $symbol", range) { response ->
-            chartPoints(response.body()?.prices) { ts -> (ts / 1000L).toLong() }
+            chartPoints(response.body?.prices) { ts -> (ts / 1000L).toLong() }
         }
     }
 
@@ -411,7 +396,7 @@ class CryptoPricesCryptoCompare(
         }
         if (idToSymbol.isEmpty()) return emptyMap()
         return cgCall("Logo urls", cgApi.markets("eur", idToSymbol.keys.joinToString(","))) { response ->
-            response.body().orEmpty().mapNotNull { row ->
+            response.body.orEmpty().mapNotNull { row ->
                 val symbol = idToSymbol[row.id] ?: return@mapNotNull null
                 row.image?.takeIf { it.startsWith("https://") }?.let { symbol to it }
             }.toMap()
@@ -440,7 +425,7 @@ class CryptoPricesCryptoCompare(
         }
         if (idList.isEmpty()) return null
         return cgCall("Bulk prices", cgApi.simplePrice(idList.toString(), "eur")) { response ->
-            val json = response.body()?.jsonObject
+            val json = response.body?.jsonObject
             val error = (json?.get("error") as? JsonPrimitive)?.contentOrNull
             if (error != null) {
                 FileLog.w(TAG_CG, "CoinGecko bulk error: $error")
@@ -460,17 +445,17 @@ class CryptoPricesCryptoCompare(
      * success noted only on a 2xx. [onOk] reads the 2xx reply; any other
      * reply or a network error answers null.
      */
-    private inline fun <T, R> cgCall(label: String, call: retrofit2.Call<T>, onOk: (retrofit2.Response<T>) -> R?): R? =
+    private inline fun <T, R> cgCall(label: String, call: ApiCall<T>, onOk: (ApiResponse<T>) -> R?): R? =
         try {
             cgThrottle.space()
-            executeClosed(call) { response ->
-                when (cgReply(response.code())) {
+            call.execute().let { response ->
+                when (cgReply(response.code)) {
                     CgReply.RATE_LIMITED -> {
                         cgThrottle.note429()
                         null
                     }
                     CgReply.FAILED -> {
-                        FileLog.w(TAG_CG, "$label failed: HTTP ${response.code()}")
+                        FileLog.w(TAG_CG, "$label failed: HTTP ${response.code}")
                         null
                     }
                     CgReply.OK -> {

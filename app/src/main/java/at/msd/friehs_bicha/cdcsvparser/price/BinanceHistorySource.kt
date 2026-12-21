@@ -97,18 +97,14 @@ class BinanceHistorySource(
         spacer.space()
         return try {
             val response = api.klines(pair, "1d", startMs, endMs, PAGE_SIZE).execute()
-            try {
-                when (response.code()) {
-                    200 -> response.body()?.let { parseCandles(it) } ?: emptyList()
-                    403, 418, 429, 451 -> {
-                        passExhausted = true
-                        FileLog.w(TAG, "Binance rate / access wall (HTTP ${response.code()}); skipping Binance for this pass.")
-                        null
-                    }
-                    else -> null   // 400 -1121 = unknown pair: not served here
+            when (response.code) {
+                200 -> response.body?.let { parseCandles(it) } ?: emptyList()
+                403, 418, 429, 451 -> {
+                    passExhausted = true
+                    FileLog.w(TAG, "Binance rate / access wall (HTTP ${response.code}); skipping Binance for this pass.")
+                    null
                 }
-            } finally {
-                response.errorBody()?.close()
+                else -> null   // 400 -1121 = unknown pair: not served here
             }
         } catch (e: Exception) {
             FileLog.d(TAG, "Binance klines failed for $pair: $e")

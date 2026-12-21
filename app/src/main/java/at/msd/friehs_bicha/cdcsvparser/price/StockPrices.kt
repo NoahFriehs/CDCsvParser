@@ -419,19 +419,15 @@ object StockPriceStore {
     }
 
     /**
-     * The body of a 200 reply, else null (an error body is released). A
+     * The body of a 200 reply, else null. A
      * throttle or server error throws instead: the caller's failure path
      * arms its cooldown, where a plain "no answer" would retry every pass.
      */
-    private fun bodyOf(call: retrofit2.Call<JsonElement>): JsonElement? {
+    private fun bodyOf(call: ApiCall<JsonElement>): JsonElement? {
         val response = call.execute()
-        return try {
-            val code = response.code()
-            if (code == 429 || code >= 500) throw java.io.IOException("HTTP $code")
-            if (code == 200) response.body() else null
-        } finally {
-            response.errorBody()?.close()
-        }
+        val code = response.code
+        if (code == 429 || code >= 500) throw java.io.IOException("HTTP $code")
+        return if (code == 200) response.body else null
     }
 
     /** The FX entry for [currency], refetched when older than the TTL; null = unavailable. */
@@ -451,22 +447,18 @@ object StockPriceStore {
     private fun fetch(symbol: String, period1: Long, period2: Long): YahooChart? {
         return try {
             val response = PriceApi.yahoo.chart(symbol, period1, period2).execute()
-            try {
-                when (response.code()) {
-                    200 -> response.body()?.let { StockPriceMath.parseChart(it) }
-                        .also { if (it == null) FileLog.w(TAG, "$symbol: unusable chart reply") }
-                    429 -> {
-                        cooldownUntilMs = System.currentTimeMillis() + COOLDOWN_MS
-                        FileLog.w(TAG, "Yahoo throttled (HTTP 429); stock prices cool down.")
-                        null
-                    }
-                    else -> {
-                        FileLog.w(TAG, "$symbol: no quote (HTTP ${response.code()})")
-                        null
-                    }
+            when (response.code) {
+                200 -> response.body?.let { StockPriceMath.parseChart(it) }
+                    .also { if (it == null) FileLog.w(TAG, "$symbol: unusable chart reply") }
+                429 -> {
+                    cooldownUntilMs = System.currentTimeMillis() + COOLDOWN_MS
+                    FileLog.w(TAG, "Yahoo throttled (HTTP 429); stock prices cool down.")
+                    null
                 }
-            } finally {
-                response.errorBody()?.close()
+                else -> {
+                    FileLog.w(TAG, "$symbol: no quote (HTTP ${response.code})")
+                    null
+                }
             }
         } catch (e: Exception) {
             cooldownUntilMs = System.currentTimeMillis() + COOLDOWN_MS

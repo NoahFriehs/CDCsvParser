@@ -3,10 +3,6 @@ package at.msd.friehs_bicha.cdcsvparser.price
 import at.msd.friehs_bicha.cdcsvparser.core.WipeEpoch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.Request
-import okhttp3.ResponseBody.Companion.toResponseBody
-import okio.Timeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -14,9 +10,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import retrofit2.Call
-import retrofit2.Callback
-import retrofit2.Response
 import java.io.File
 
 /** The keyed deep source against canned replies: budget and quota handling. */
@@ -41,33 +34,22 @@ class CryptoCompareHistorySourceTest {
     private val unknownInstrument = "{\"Data\":[],\"Err\":{\"type\":1,\"message\":\"Invalid: instrument parameter.\"," +
         "\"other_info\":{\"param\":\"instrument\",\"values\":[\"ZZZ-EUR\"]}}}"
 
-    private class FakeApi(private val reply: () -> Response<JsonElement>) : CryptoCompareDeepApi {
+    private class FakeApi(private val reply: () -> ApiResponse<JsonElement>) : CryptoCompareDeepApi {
         val asked = ArrayList<String>()
         val calls get() = asked.size
-        override fun historicalDays(market: String, instrument: String, limit: Int, toTs: Long, apiKey: String): Call<JsonElement> {
+        override fun historicalDays(market: String, instrument: String, limit: Int, toTs: Long, apiKey: String): ApiCall<JsonElement> {
             asked.add("$market $instrument $limit $toTs")
-            return FakeCall(reply())
+            val response = reply()
+            return ApiCall { response }
         }
     }
 
-    private fun ok(body: String): Response<JsonElement> = Response.success(json.parseToJsonElement(body))
+    private fun ok(body: String): ApiResponse<JsonElement> = ApiResponse.success(json.parseToJsonElement(body))
 
-    private fun error(code: Int, body: String): Response<JsonElement> =
-        Response.error(code, body.toResponseBody("application/json".toMediaType()))
+    private fun error(code: Int, body: String): ApiResponse<JsonElement> = ApiResponse.error(code, body)
 
     private fun days(vararg dayClose: Pair<Long, Double>) = dayClose.joinToString(",", "{\"Data\":[", "]}") { (day, close) ->
         "{\"UNIT\":\"DAY\",\"TIMESTAMP\":${day * 86_400},\"INSTRUMENT\":\"CRO-EUR\",\"CLOSE\":$close,\"VOLUME\":5.0}"
-    }
-
-    private class FakeCall(private val response: Response<JsonElement>) : Call<JsonElement> {
-        override fun execute(): Response<JsonElement> = response
-        override fun enqueue(callback: Callback<JsonElement>) = callback.onResponse(this, response)
-        override fun isExecuted() = true
-        override fun cancel() {}
-        override fun isCanceled() = false
-        override fun clone(): Call<JsonElement> = FakeCall(response)
-        override fun request(): Request = Request.Builder().url("https://example.invalid/").build()
-        override fun timeout(): Timeout = Timeout.NONE
     }
 
     @Test

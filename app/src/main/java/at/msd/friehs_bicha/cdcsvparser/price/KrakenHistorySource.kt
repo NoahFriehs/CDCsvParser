@@ -61,32 +61,28 @@ class KrakenHistorySource(
     private fun fetchPage(pair: String, since: Long): List<Pair<Long, Double>>? {
         return try {
             val response = api.ohlc(pair, INTERVAL_DAY_SECONDS, since).execute()
-            try {
-                val body = if (response.isSuccessful) response.body() else null
-                if (body != null) {
-                    val errors = runCatching { body.jsonObject["error"]?.jsonArray }.getOrNull()
-                    if (errors != null && errors.isNotEmpty()) {
-                        val first = errors.getOrNull(0)?.jsonPrimitive?.content ?: "unknown"
-                        if (first.contains("rate", ignoreCase = true) ||
-                            first.contains("EGeneral:API key", ignoreCase = true)
-                        ) {
-                            passExhausted = true
-                            FileLog.w(TAG, "Kraken rate wall ($first); skipping Kraken for this pass.")
-                            return null
-                        }
-                        // "EQuery:Unknown asset pair" & co: just not served here.
+            val body = if (response.isSuccessful) response.body else null
+            if (body != null) {
+                val errors = runCatching { body.jsonObject["error"]?.jsonArray }.getOrNull()
+                if (errors != null && errors.isNotEmpty()) {
+                    val first = errors.getOrNull(0)?.jsonPrimitive?.content ?: "unknown"
+                    if (first.contains("rate", ignoreCase = true) ||
+                        first.contains("EGeneral:API key", ignoreCase = true)
+                    ) {
+                        passExhausted = true
+                        FileLog.w(TAG, "Kraken rate wall ($first); skipping Kraken for this pass.")
                         return null
                     }
-                    parsePage(body)
-                } else {
-                    if (response.code() == 429 || response.code() == 403) {
-                        passExhausted = true
-                        FileLog.w(TAG, "Kraken auth/rate wall (HTTP ${response.code()}); skipping Kraken for this pass.")
-                    }
-                    null
+                    // "EQuery:Unknown asset pair" & co: just not served here.
+                    return null
                 }
-            } finally {
-                response.errorBody()?.close()
+                parsePage(body)
+            } else {
+                if (response.code == 429 || response.code == 403) {
+                    passExhausted = true
+                    FileLog.w(TAG, "Kraken auth/rate wall (HTTP ${response.code}); skipping Kraken for this pass.")
+                }
+                null
             }
         } catch (e: Exception) {
             FileLog.d(TAG, "Kraken OHLC failed for $pair: $e")

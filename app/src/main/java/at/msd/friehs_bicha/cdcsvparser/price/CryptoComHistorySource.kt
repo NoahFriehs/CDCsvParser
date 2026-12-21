@@ -60,18 +60,14 @@ class CryptoComHistorySource(
         spacer.space()
         return try {
             val response = api.candles(instrument, "1D", PAGE_SIZE, startMs, endMs).execute()
-            try {
-                when (response.code()) {
-                    200 -> response.body()?.let { parseCandles(it) }
-                    403, 429 -> {
-                        passExhausted = true
-                        FileLog.w(TAG, "Crypto.com rate / access wall (HTTP ${response.code()}); skipping it for this pass.")
-                        null
-                    }
-                    else -> null
+            when (response.code) {
+                200 -> response.body?.let { parseCandles(it) }
+                403, 429 -> {
+                    passExhausted = true
+                    FileLog.w(TAG, "Crypto.com rate / access wall (HTTP ${response.code}); skipping it for this pass.")
+                    null
                 }
-            } finally {
-                response.errorBody()?.close()
+                else -> null
             }
         } catch (e: Exception) {
             FileLog.d(TAG, "Crypto.com candles failed for $instrument: $e")

@@ -2,32 +2,42 @@ package at.msd.friehs_bicha.cdcsvparser.app
 
 import android.content.Context
 import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
-import okhttp3.Call
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import java.io.IOException
-import java.util.concurrent.TimeUnit
+import at.msd.friehs_bicha.cdcsvparser.price.HttpTimeouts
+import at.msd.friehs_bicha.cdcsvparser.price.httpClient
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.preparePost
+import io.ktor.client.request.setBody
+import io.ktor.client.request.url
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.Url
+import io.ktor.http.content.TextContent
+import io.ktor.http.withCharset
+import io.ktor.utils.io.charsets.Charsets
+import io.ktor.utils.io.readUTF8Line
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
+import kotlinx.io.IOException
 
 /**
  * Sends a [LlmSummary] request. Blocking - call it off the main thread.
- * Own client: a local model on a phone-class host can take a minute or two
- * for a few sentences, far past the price client's timeouts.
+ * Own clients: a local model on a phone-class host can take a minute or two
+ * for a few sentences, far past the price client's timeouts. None follows a
+ * redirect: it would carry the x-api-key header and the summary to a host
+ * the endpoint check never saw, so a 3xx is a failure instead.
  */
 object LlmClient {
 
-    private val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .writeTimeout(30, TimeUnit.SECONDS)
-        .readTimeout(180, TimeUnit.SECONDS)
-        .callTimeout(240, TimeUnit.SECONDS)
-        // A redirect would carry the x-api-key header (OkHttp strips only
-        // Authorization) and the summary to a host the endpoint check never
-        // saw: a 3xx is a failure instead.
-        .followRedirects(false)
-        .followSslRedirects(false)
-        .build()
+    private val client: HttpClient = httpClient(OkHttp.create(), HttpTimeouts(10_000, 180_000, 240_000), followRedirects = false)
 
     /** The endpoint from Settings, or null when none is configured. */
     fun configured(context: Context): LlmSummary.Endpoint? {
@@ -75,25 +85,23 @@ object LlmClient {
 
     // A streamed round can run for minutes: no total cap, but a stall
     // between two lines still ends it. Stop cancels the call instead.
-    private val streamClient: OkHttpClient = client.newBuilder()
-        .callTimeout(0, TimeUnit.SECONDS)
-        .build()
+    private val streamClient: HttpClient = httpClient(OkHttp.create(), HttpTimeouts(10_000, 180_000, null), followRedirects = false)
 
     /** Lets another thread stop a running [streamTurn] (the Assistant's Stop button). */
     class Handle {
-        @Volatile private var call: Call? = null
+        @Volatile private var job: Job? = null
 
         @Volatile var cancelled = false
             private set
 
-        internal fun attach(c: Call) {
-            call = c
-            if (cancelled) c.cancel()
+        internal fun attach(j: Job) {
+            job = j
+            if (cancelled) j.cancel()
         }
 
         fun cancel() {
             cancelled = true
-            call?.cancel()
+            job?.cancel()
         }
     }
 
@@ -116,45 +124,41 @@ object LlmClient {
         if (handle.cancelled) return LlmWire.Turn.Failed(STOPPED)
         val request = LlmWire.request(endpoint, system, messages, tools, allowTools, stream = true)
             .getOrElse { return LlmWire.Turn.Failed(it.message ?: "bad endpoint") }
-        val http = try {
-            Request.Builder()
-                .url(request.url)
-                .apply { request.headers.forEach { (k, v) -> header(k, v) } }
-                .post(request.body.toRequestBody("application/json".toMediaType()))
-                .build()
-        } catch (e: IllegalArgumentException) {
-            return LlmWire.Turn.Failed(e.message ?: "bad endpoint")
-        }
-        val call = streamClient.newCall(http)
-        handle.attach(call)
+        val url = httpUrl(request.url) ?: return LlmWire.Turn.Failed("bad endpoint")
         return try {
-            call.execute().use { response ->
-                val events = response.body.contentType()?.toString().orEmpty().contains("text/event-stream", ignoreCase = true)
-                when {
-                    !response.isSuccessful -> {
-                        val body = response.body.string()
-                        if (response.code == 400 && body.contains("stream", ignoreCase = true)) {
-                            sendTurn(endpoint, system, messages, tools, allowTools, handle)
-                        } else {
-                            LlmWire.parse(endpoint.provider, response.code, body)
+            runBlocking {
+                handle.attach(coroutineContext.job)
+                streamClient.preparePost { json(url, request) }.execute { response ->
+                    val code = response.status.value
+                    val events = response.headers[HttpHeaders.ContentType].orEmpty().contains("text/event-stream", ignoreCase = true)
+                    when {
+                        code !in 200..299 -> {
+                            val body = response.bodyAsText()
+                            if (code == 400 && body.contains("stream", ignoreCase = true)) {
+                                sendTurn(endpoint, system, messages, tools, allowTools, handle)
+                            } else {
+                                LlmWire.parse(endpoint.provider, code, body)
+                            }
                         }
-                    }
-                    !events -> LlmWire.parse(endpoint.provider, response.code, response.body.string())
-                    else -> {
-                        val round = LlmStream.Round()
-                        val source = response.body.source()
-                        while (!source.exhausted()) {
-                            val line = source.readUtf8Line() ?: break
-                            if (LlmStream.isDone(line)) break
-                            val delta = LlmStream.delta(line) ?: continue
-                            round.feed(delta)
-                            if (delta.error != null) break
-                            onShown(round.shown())
+                        !events -> LlmWire.parse(endpoint.provider, code, response.bodyAsText())
+                        else -> {
+                            val round = LlmStream.Round()
+                            val source = response.bodyAsChannel()
+                            while (true) {
+                                val line = source.readUTF8Line() ?: break
+                                if (LlmStream.isDone(line)) break
+                                val delta = LlmStream.delta(line) ?: continue
+                                round.feed(delta)
+                                if (delta.error != null) break
+                                onShown(round.shown())
+                            }
+                            round.turn()
                         }
-                        round.turn()
                     }
                 }
             }
+        } catch (e: CancellationException) {
+            LlmWire.Turn.Failed(STOPPED)
         } catch (e: IOException) {
             LlmWire.Turn.Failed(if (handle.cancelled) STOPPED else e.message ?: e.javaClass.simpleName)
         }
@@ -164,28 +168,18 @@ object LlmClient {
     const val STOPPED = "stopped"
 
     // The connection test answers in seconds or not at all.
-    private val probeClient: OkHttpClient = client.newBuilder()
-        .readTimeout(15, TimeUnit.SECONDS)
-        .callTimeout(30, TimeUnit.SECONDS)
-        .build()
+    private val probeClient: HttpClient = httpClient(OkHttp.create(), HttpTimeouts(10_000, 15_000, 30_000), followRedirects = false)
 
     /** Lists the server's models - the AI settings' connection test. */
     fun probe(endpoint: LlmSummary.Endpoint): LlmProbe.Result {
         val request = LlmProbe.request(endpoint)
             .getOrElse { return LlmProbe.Result.Failed(it.message ?: "bad endpoint") }
         val started = System.nanoTime()
-        val http = try {
-            Request.Builder()
-                .url(request.url)
-                .apply { request.headers.forEach { (k, v) -> header(k, v) } }
-                .get()
-                .build()
-        } catch (e: IllegalArgumentException) {
-            return LlmProbe.Result.Failed(e.message ?: "bad endpoint")
-        }
+        val url = httpUrl(request.url) ?: return LlmProbe.Result.Failed("bad endpoint")
         return try {
-            probeClient.newCall(http).execute().use { response ->
-                LlmProbe.parse(response.code, response.body.string(), (System.nanoTime() - started) / 1_000_000)
+            runBlocking {
+                val response = probeClient.get(url) { request.headers.forEach { (k, v) -> header(k, v) } }
+                LlmProbe.parse(response.status.value, response.bodyAsText(), (System.nanoTime() - started) / 1_000_000)
             }
         } catch (e: IOException) {
             LlmProbe.Result.Failed(e.message ?: e.javaClass.simpleName)
@@ -194,21 +188,28 @@ object LlmClient {
 
     /** The status code and body of [request]; a transport error (or a [handle] cancel) as a failure. */
     private fun post(request: LlmSummary.Request, handle: Handle? = null): Result<Pair<Int, String>> {
-        val http = try {
-            Request.Builder()
-                .url(request.url)
-                .apply { request.headers.forEach { (k, v) -> header(k, v) } }
-                .post(request.body.toRequestBody("application/json".toMediaType()))
-                .build()
-        } catch (e: IllegalArgumentException) {
-            return Result.failure(IllegalArgumentException(e.message ?: "bad endpoint"))
-        }
+        val url = httpUrl(request.url) ?: return Result.failure(IllegalArgumentException("bad endpoint"))
         return try {
-            val call = client.newCall(http)
-            handle?.attach(call)
-            call.execute().use { response -> Result.success(response.code to response.body.string()) }
+            runBlocking {
+                handle?.attach(coroutineContext.job)
+                val response = client.post { json(url, request) }
+                Result.success(response.status.value to response.bodyAsText())
+            }
+        } catch (e: CancellationException) {
+            Result.failure(IOException(STOPPED))
         } catch (e: IOException) {
             Result.failure(e)
         }
+    }
+
+    /** An http(s) URL with a host, else null. */
+    private fun httpUrl(text: String): Url? =
+        runCatching { Url(text) }.getOrNull()?.takeIf { it.protocol.name in setOf("http", "https") && it.host.isNotEmpty() }
+
+    /** A JSON POST of [request]'s body with its headers (the content type comes with the body). */
+    private fun HttpRequestBuilder.json(url: Url, request: LlmSummary.Request) {
+        url(url)
+        request.headers.forEach { (k, v) -> if (!k.equals(HttpHeaders.ContentType, ignoreCase = true)) header(k, v) }
+        setBody(TextContent(request.body, ContentType.Application.Json.withCharset(Charsets.UTF_8)))
     }
 }

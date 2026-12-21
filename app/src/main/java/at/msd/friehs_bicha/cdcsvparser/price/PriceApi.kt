@@ -1,28 +1,20 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
 import at.msd.friehs_bicha.cdcsvparser.App
-
 import at.msd.friehs_bicha.cdcsvparser.BuildConfig
+import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.http.URLBuilder
+import io.ktor.http.Url
+import io.ktor.http.encodeURLPathPart
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import retrofit2.Call
-import retrofit2.Retrofit
-import retrofit2.converter.kotlinx.serialization.asConverterFactory
-import retrofit2.http.GET
-import retrofit2.http.Header
-import retrofit2.http.Path
-import retrofit2.http.Query
-import java.util.concurrent.TimeUnit
 
 /**
- * Typed Retrofit clients for the two price APIs.
- *
- * Replaces the hand-built OkHttp request/response code while keeping the
- * exact endpoint shapes:
+ * Typed clients for the price APIs: one endpoint per function, each an
+ * [ApiCall] the caller executes on its own (background) thread.
  *
  * - CryptoCompare `data/price?fsym=..&tsyms=EUR` (keyless public tier; the
  *   free endpoint now 401s, which the circuit breaker in
@@ -30,9 +22,8 @@ import java.util.concurrent.TimeUnit
  * - CoinGecko `simple/price` (bulk, ids as a comma list) + `search`
  *   (symbol -> id resolution).
  *
- * One shared [OkHttpClient] carries the existing timeouts (10 s
- * connect/write, 15 s read, 30 s call) - no new network behavior, only a
- * typed surface.
+ * One shared [KeyedHttp] carries the timeouts (10 s connect, 15 s per
+ * read / write, 30 s per call).
  */
 object PriceApi {
     private const val CC_BASE = "https://min-api.cryptocompare.com/data/"
@@ -45,72 +36,152 @@ object PriceApi {
     private const val YH_BASE = "https://query1.finance.yahoo.com/"
     private const val OV_BASE = "https://api.onvista.de/"
 
-    private val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .writeTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .callTimeout(30, TimeUnit.SECONDS)
-        // A network interceptor runs per hop: a redirect away from
-        // coingecko.com goes out without the key.
-        .addNetworkInterceptor { chain ->
-            // Runtime user key (Settings) > build-time debug key
-            // (gitignored root local.properties; release always "") >
-            // keyless. Read per request so a changed key applies without a
-            // restart; the header is only ever set for *.coingecko.com.
-            val request = chain.request()
-            val appContext = runCatching { App.instance }.getOrNull()
-            val key = if (appContext != null) {
-                PriceApiKey.coinGeckoKey(appContext)
-            } else {
-                BuildConfig.CG_API_KEY // pre-init fallback (never logged)
-            }
-            chain.proceed(keyedForHost(request, key))
-        }
-        .build()
+    // Runtime user key (Settings) > build-time debug key (gitignored root
+    // local.properties; release always "") > keyless. Read per request so a
+    // changed key applies without a restart; never logged.
+    private val http = KeyedHttp(OkHttp.create(), HttpTimeouts(10_000, 15_000, 30_000)) {
+        val appContext = runCatching { App.instance }.getOrNull()
+        if (appContext != null) PriceApiKey.coinGeckoKey(appContext) else BuildConfig.CG_API_KEY
+    }
 
     private fun isHostOf(host: String, domain: String) = host == domain || host.endsWith(".$domain")
 
+    /** A request as it may leave for its host. */
+    data class Keyed(val url: Url, val headers: Map<String, String>)
+
     /**
-     * [request] as it may leave for its host: the CoinGecko key header only
-     * to coingecko.com, the CryptoCompare `api_key` query only to
+     * [url] as it may leave for its host: the CoinGecko key header only to
+     * coingecko.com, the CryptoCompare `api_key` query only to
      * cryptocompare.com and its successor coindesk.com (a redirect elsewhere
      * that echoes it loses it).
      */
-    internal fun keyedForHost(request: Request, cgKey: String): Request {
-        val host = request.url.host
-        var out = request
+    internal fun keyedForHost(url: Url, cgKey: String): Keyed {
+        val host = url.host
         val ccHost = isHostOf(host, "cryptocompare.com") || isHostOf(host, "coindesk.com")
-        if (request.url.queryParameter("api_key") != null && !ccHost) {
-            out = out.newBuilder().url(request.url.newBuilder().removeAllQueryParameters("api_key").build()).build()
+        val out = if (url.parameters.contains("api_key") && !ccHost) {
+            URLBuilder(url).apply { parameters.remove("api_key") }.build()
+        } else {
+            url
         }
-        if (cgKey.isNotEmpty() && isHostOf(host, "coingecko.com")) {
-            out = out.newBuilder().header("x-cg-demo-api-key", cgKey).build()
+        val headers = if (cgKey.isNotEmpty() && isHostOf(host, "coingecko.com")) {
+            mapOf("x-cg-demo-api-key" to cgKey)
+        } else {
+            emptyMap()
         }
-        return out
+        return Keyed(out, headers)
     }
 
     private val json: Json = Json { ignoreUnknownKeys = true }
 
-    private fun retrofitOf(baseUrl: String): Retrofit = Retrofit.Builder()
-        .baseUrl(baseUrl)
-        .client(client)
-        .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
-        .build()
+    /**
+     * A GET of [base] + [path] with [query] (null values left out), the
+     * 2xx body decoded by [serializer]; a decode failure throws from
+     * [ApiCall.execute].
+     */
+    private fun <T> get(
+        base: String,
+        path: String,
+        serializer: KSerializer<T>,
+        vararg query: Pair<String, Any?>,
+        headers: Map<String, String> = emptyMap(),
+    ): ApiCall<T> = ApiCall {
+        val url = URLBuilder(base + path).apply {
+            query.forEach { (k, v) -> if (v != null) parameters.append(k, v.toString()) }
+        }.build()
+        val (code, text) = http.get(url, headers)
+        if (code in 200..299) {
+            ApiResponse(code, if (code == 204 || code == 205) null else json.decodeFromString(serializer, text))
+        } else {
+            ApiResponse(code, null, text)
+        }
+    }
 
-    /** CryptoCompare (current price keyless or keyed, the deep history keyed). */
-    private val ccRetrofit: Retrofit = retrofitOf(CC_BASE)
-    private val cgRetrofit: Retrofit = retrofitOf(CG_BASE)
+    private fun seg(value: String) = value.encodeURLPathPart()
 
-    val cryptoCompare: CryptoCompareApi = ccRetrofit.create(CryptoCompareApi::class.java)
-    val coinGecko: CoinGeckoApi = cgRetrofit.create(CoinGeckoApi::class.java)
-    val cryptoCompareDeep: CryptoCompareDeepApi =
-        retrofitOf(CD_BASE).create(CryptoCompareDeepApi::class.java)
-    val bitstamp: BitstampApi = retrofitOf(BS_BASE).create(BitstampApi::class.java)
-    val kraken: KrakenApi = retrofitOf(KR_BASE).create(KrakenApi::class.java)
-    val binance: BinanceApi = retrofitOf(BN_BASE).create(BinanceApi::class.java)
-    val cryptoCom: CryptoComApi = retrofitOf(CDC_BASE).create(CryptoComApi::class.java)
-    val yahoo: YahooApi = retrofitOf(YH_BASE).create(YahooApi::class.java)
-    val onvista: OnvistaApi = retrofitOf(OV_BASE).create(OnvistaApi::class.java)
+    private val element = JsonElement.serializer()
+    private fun ua(userAgent: String) = mapOf("User-Agent" to userAgent)
+
+    val cryptoCompare: CryptoCompareApi = object : CryptoCompareApi {
+        override fun price(fsym: String, tsyms: String, apiKey: String?) =
+            get(CC_BASE, "price", CcPriceResponse.serializer(), "fsym" to fsym, "tsyms" to tsyms, "api_key" to apiKey)
+    }
+
+    val coinGecko: CoinGeckoApi = object : CoinGeckoApi {
+        override fun simplePrice(ids: String, vsCurrencies: String) =
+            get(CG_BASE, "simple/price", element, "ids" to ids, "vs_currencies" to vsCurrencies)
+
+        override fun search(query: String) =
+            get(CG_BASE, "search", CoinGeckoSearchResponse.serializer(), "query" to query)
+
+        override fun markets(vsCurrency: String, ids: String) =
+            get(CG_BASE, "coins/markets", ListSerializer(CoinGeckoMarket.serializer()), "vs_currency" to vsCurrency, "ids" to ids)
+
+        override fun marketChart(id: String, vsCurrency: String, days: Int) =
+            get(CG_BASE, "coins/${seg(id)}/market_chart", MarketChartResponse.serializer(), "vs_currency" to vsCurrency, "days" to days)
+
+        override fun marketChartRange(id: String, vsCurrency: String, fromSec: Long, toSec: Long) =
+            get(
+                CG_BASE, "coins/${seg(id)}/market_chart/range", MarketChartResponse.serializer(),
+                "vs_currency" to vsCurrency, "from" to fromSec, "to" to toSec,
+            )
+    }
+
+    val cryptoCompareDeep: CryptoCompareDeepApi = object : CryptoCompareDeepApi {
+        override fun historicalDays(market: String, instrument: String, limit: Int, toTs: Long, apiKey: String) =
+            get(
+                CD_BASE, "index/cc/v1/historical/days", element,
+                "market" to market, "instrument" to instrument, "limit" to limit, "to_ts" to toTs, "api_key" to apiKey,
+            )
+    }
+
+    val bitstamp: BitstampApi = object : BitstampApi {
+        override fun ohlc(pair: String, step: Int, limit: Int, end: Long?) =
+            get(BS_BASE, "api/v2/ohlc/${seg(pair)}/", element, "step" to step, "limit" to limit, "end" to end)
+    }
+
+    val kraken: KrakenApi = object : KrakenApi {
+        override fun ohlc(pair: String, interval: Int, since: Long?) =
+            get(KR_BASE, "0/public/OHLC", element, "pair" to pair, "interval" to interval, "since" to since)
+    }
+
+    val binance: BinanceApi = object : BinanceApi {
+        override fun klines(symbol: String, interval: String, startMs: Long, endMs: Long, limit: Int) =
+            get(
+                BN_BASE, "api/v3/klines", element,
+                "symbol" to symbol, "interval" to interval, "startTime" to startMs, "endTime" to endMs, "limit" to limit,
+            )
+    }
+
+    val cryptoCom: CryptoComApi = object : CryptoComApi {
+        override fun candles(instrument: String, timeframe: String, count: Int, startMs: Long, endMs: Long) =
+            get(
+                CDC_BASE, "exchange/v1/public/get-candlestick", element,
+                "instrument_name" to instrument, "timeframe" to timeframe, "count" to count,
+                "start_ts" to startMs, "end_ts" to endMs,
+            )
+    }
+
+    val yahoo: YahooApi = object : YahooApi {
+        override fun chart(symbol: String, period1: Long, period2: Long, interval: String, userAgent: String) =
+            get(
+                YH_BASE, "v8/finance/chart/${seg(symbol)}", element,
+                "period1" to period1, "period2" to period2, "interval" to interval, headers = ua(userAgent),
+            )
+
+        override fun search(query: String, count: Int, newsCount: Int, userAgent: String) =
+            get(
+                YH_BASE, "v1/finance/search", element,
+                "q" to query, "quotesCount" to count, "newsCount" to newsCount, headers = ua(userAgent),
+            )
+    }
+
+    val onvista: OnvistaApi = object : OnvistaApi {
+        override fun search(value: String, limit: Int, userAgent: String) =
+            get(OV_BASE, "api/v1/instruments/query", element, "searchValue" to value, "limit" to limit, headers = ua(userAgent))
+
+        override fun snapshot(kind: String, isin: String, userAgent: String) =
+            get(OV_BASE, "api/v1/${seg(kind)}/ISIN:${seg(isin)}/snapshot", element, headers = ua(userAgent))
+    }
 
     // ------------------------------------------------------------------
     // Endpoint interfaces + stable DTOs
@@ -124,13 +195,12 @@ object PriceApi {
      * [CryptoPricesCryptoCompare.ccPriceOf]).
      */
     interface CryptoCompareApi {
-        @GET("price")
         fun price(
-            @Query("fsym") fsym: String,
-            @Query("tsyms") tsyms: String,
-            // null = keyless (Retrofit omits the parameter)
-            @Query("api_key") apiKey: String? = null,
-        ): Call<CcPriceResponse>
+            fsym: String,
+            tsyms: String,
+            // null = keyless (the parameter is left out)
+            apiKey: String? = null,
+        ): ApiCall<CcPriceResponse>
     }
 
     @Serializable
@@ -152,29 +222,26 @@ object PriceApi {
          * One bulk price call: `simple/price?ids=a,b&vs_currencies=eur` ->
          * `{"a":{"eur":1.0},"b":{"eur":2.0}}` or `{"error":"..."}`.
          */
-        @GET("simple/price")
         fun simplePrice(
-            @Query("ids") ids: String,
-            @Query("vs_currencies") vsCurrencies: String,
-        ): Call<JsonElement>
+            ids: String,
+            vsCurrencies: String,
+        ): ApiCall<JsonElement>
 
         /**
          * Catalog search: `search?query=BTC` -> `{"coins":[{"id":"bitcoin",
          * "symbol":"BTC", ...}]}`.
          */
-        @GET("search")
-        fun search(@Query("query") query: String): Call<CoinGeckoSearchResponse>
+        fun search(query: String): ApiCall<CoinGeckoSearchResponse>
 
         /**
          * Market rows of known coins: `coins/markets?vs_currency=eur&ids=a,b`
          * -> `[{"id":"bitcoin","image":"https://…/bitcoin.png", ...}]` (the
          * logo URLs).
          */
-        @GET("coins/markets")
         fun markets(
-            @Query("vs_currency") vsCurrency: String,
-            @Query("ids") ids: String,
-        ): Call<List<CoinGeckoMarket>>
+            vsCurrency: String,
+            ids: String,
+        ): ApiCall<List<CoinGeckoMarket>>
 
         /**
          * Daily price history: `coins/{id}/market_chart?vs_currency=eur&days=N`
@@ -182,25 +249,23 @@ object PriceApi {
          * replies with ~5-minute points, days > 90 with one point per day
          * (free/demo tier).
          */
-        @GET("coins/{id}/market_chart")
         fun marketChart(
-            @Path("id") id: String,
-            @Query("vs_currency") vsCurrency: String,
-            @Query("days") days: Int,
-        ): Call<MarketChartResponse>
+            id: String,
+            vsCurrency: String,
+            days: Int,
+        ): ApiCall<MarketChartResponse>
 
         /**
          * Intraday refinement: the same endpoint with an ABSOLUTE window (unix
          * seconds) so the intraday refinement can be anchored to the
          * export's last transaction day instead of "now".
          */
-        @GET("coins/{id}/market_chart/range")
         fun marketChartRange(
-            @Path("id") id: String,
-            @Query("vs_currency") vsCurrency: String,
-            @Query("from") fromSec: Long,
-            @Query("to") toSec: Long,
-        ): Call<MarketChartResponse>
+            id: String,
+            vsCurrency: String,
+            fromSec: Long,
+            toSec: Long,
+        ): ApiCall<MarketChartResponse>
     }
 
     @Serializable
@@ -233,14 +298,13 @@ object PriceApi {
      * (HTTP 404), type 99 = over a rate limit; 401 without a valid `api_key`.
      */
     interface CryptoCompareDeepApi {
-        @GET("index/cc/v1/historical/days")
         fun historicalDays(
-            @Query("market") market: String,
-            @Query("instrument") instrument: String,
-            @Query("limit") limit: Int,
-            @Query("to_ts") toTs: Long,
-            @Query("api_key") apiKey: String,
-        ): Call<JsonElement>
+            market: String,
+            instrument: String,
+            limit: Int,
+            toTs: Long,
+            apiKey: String,
+        ): ApiCall<JsonElement>
     }
 
     /**
@@ -251,13 +315,12 @@ object PriceApi {
      * pairs: HTTP 404.
      */
     interface BitstampApi {
-        @GET("api/v2/ohlc/{pair}/")
         fun ohlc(
-            @Path("pair") pair: String,
-            @Query("step") step: Int,
-            @Query("limit") limit: Int,
-            @Query("end") end: Long?,
-        ): Call<JsonElement>
+            pair: String,
+            step: Int,
+            limit: Int,
+            end: Long?,
+        ): ApiCall<JsonElement>
     }
 
     /**
@@ -268,19 +331,16 @@ object PriceApi {
      * {"name"}}]}}` (one quote per venue, several in EUR).
      */
     interface OnvistaApi {
-        @GET("api/v1/instruments/query")
         fun search(
-            @Query("searchValue") value: String,
-            @Query("limit") limit: Int = 5,
-            @Header("User-Agent") userAgent: String = YAHOO_USER_AGENT,
-        ): Call<JsonElement>
-
-        @GET("api/v1/{kind}/ISIN:{isin}/snapshot")
+            value: String,
+            limit: Int = 5,
+            userAgent: String = YAHOO_USER_AGENT,
+        ): ApiCall<JsonElement>
         fun snapshot(
-            @Path("kind") kind: String,
-            @Path("isin") isin: String,
-            @Header("User-Agent") userAgent: String = YAHOO_USER_AGENT,
-        ): Call<JsonElement>
+            kind: String,
+            isin: String,
+            userAgent: String = YAHOO_USER_AGENT,
+        ): ApiCall<JsonElement>
     }
 
     /**
@@ -291,23 +351,21 @@ object PriceApi {
      * A bare client User-Agent is answered with 429; an unknown symbol 404s.
      */
     interface YahooApi {
-        @GET("v8/finance/chart/{symbol}")
         fun chart(
-            @Path("symbol") symbol: String,
-            @Query("period1") period1: Long,
-            @Query("period2") period2: Long,
-            @Query("interval") interval: String = "1d",
-            @Header("User-Agent") userAgent: String = YAHOO_USER_AGENT,
-        ): Call<JsonElement>
+            symbol: String,
+            period1: Long,
+            period2: Long,
+            interval: String = "1d",
+            userAgent: String = YAHOO_USER_AGENT,
+        ): ApiCall<JsonElement>
 
         /** Symbol search: `{"quotes":[{"symbol":"WEBN.DE","exchange":"GER","quoteType":"ETF",…}]}`. */
-        @GET("v1/finance/search")
         fun search(
-            @Query("q") query: String,
-            @Query("quotesCount") count: Int = 10,
-            @Query("newsCount") newsCount: Int = 0,
-            @Header("User-Agent") userAgent: String = YAHOO_USER_AGENT,
-        ): Call<JsonElement>
+            query: String,
+            count: Int = 10,
+            newsCount: Int = 0,
+            userAgent: String = YAHOO_USER_AGENT,
+        ): ApiCall<JsonElement>
     }
 
     /** Yahoo throttles non-browser agents outright (verified 2026-11-29). */
@@ -321,12 +379,11 @@ object PriceApi {
      * vwap, vol, count], …],"last":…}}`, max 720 candles per call.
      */
     interface KrakenApi {
-        @GET("0/public/OHLC")
         fun ohlc(
-            @Query("pair") pair: String,
-            @Query("interval") interval: Int,
-            @Query("since") since: Long?,
-        ): Call<JsonElement>
+            pair: String,
+            interval: Int,
+            since: Long?,
+        ): ApiCall<JsonElement>
     }
 
     /**
@@ -336,14 +393,13 @@ object PriceApi {
      * Unknown symbol: HTTP 400 `{"code":-1121}`; rate wall 418 / 429.
      */
     interface BinanceApi {
-        @GET("api/v3/klines")
         fun klines(
-            @Query("symbol") symbol: String,
-            @Query("interval") interval: String,
-            @Query("startTime") startMs: Long,
-            @Query("endTime") endMs: Long,
-            @Query("limit") limit: Int,
-        ): Call<JsonElement>
+            symbol: String,
+            interval: String,
+            startMs: Long,
+            endMs: Long,
+            limit: Int,
+        ): ApiCall<JsonElement>
     }
 
     /**
@@ -354,14 +410,13 @@ object PriceApi {
      * unknown instrument answers an empty `data`.
      */
     interface CryptoComApi {
-        @GET("exchange/v1/public/get-candlestick")
         fun candles(
-            @Query("instrument_name") instrument: String,
-            @Query("timeframe") timeframe: String,
-            @Query("count") count: Int,
-            @Query("start_ts") startMs: Long,
-            @Query("end_ts") endMs: Long,
-        ): Call<JsonElement>
+            instrument: String,
+            timeframe: String,
+            count: Int,
+            startMs: Long,
+            endMs: Long,
+        ): ApiCall<JsonElement>
     }
 }
 

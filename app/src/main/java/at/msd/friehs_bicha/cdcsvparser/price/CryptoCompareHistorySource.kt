@@ -139,9 +139,9 @@ class CryptoCompareHistorySource(
             val response = api.historicalDays(
                 market = MARKET, instrument = "$symbol-EUR", limit = PAGE_SIZE, toTs = toTs, apiKey = apiKey,
             ).execute()
-            val reply = response.body()
-                ?: response.errorBody()?.use { body -> runCatching { lenient.parseToJsonElement(body.string()) }.getOrNull() }
-            val code = response.code()
+            val reply = response.body
+                ?: response.errorText?.let { text -> runCatching { lenient.parseToJsonElement(text) }.getOrNull() }
+            val code = response.code
             when {
                 code == 429 || reply?.let(::errorType) == RATE_LIMITED -> {
                     passExhausted = true

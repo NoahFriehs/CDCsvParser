@@ -213,25 +213,21 @@ class IntradayHistory(
         return try {
             val intervalMinutes = (intervalMs / 60_000L).toInt()
             val response = PriceApi.kraken.ohlc(pair, intervalMinutes, sinceSec).execute()
-            try {
-                val body = if (response.isSuccessful) response.body() else null
-                if (body == null) {
-                    FileLog.d(TAG, "Kraken intraday declined for $pair (HTTP ${response.code()}).")
+            val body = if (response.isSuccessful) response.body else null
+            if (body == null) {
+                FileLog.d(TAG, "Kraken intraday declined for $pair (HTTP ${response.code}).")
+                return null
+            }
+            val errors = runCatching { body.jsonObject["error"]?.jsonArray }.getOrNull()
+            if (errors != null && errors.isNotEmpty()) {
+                val first = errors.getOrNull(0)?.jsonPrimitive?.content ?: "unknown"
+                if (first.contains("rate", ignoreCase = true)) {
+                    FileLog.w(TAG, "Kraken intraday rate wall ($first); falling back to CoinGecko hourly.")
                     return null
                 }
-                val errors = runCatching { body.jsonObject["error"]?.jsonArray }.getOrNull()
-                if (errors != null && errors.isNotEmpty()) {
-                    val first = errors.getOrNull(0)?.jsonPrimitive?.content ?: "unknown"
-                    if (first.contains("rate", ignoreCase = true)) {
-                        FileLog.w(TAG, "Kraken intraday rate wall ($first); falling back to CoinGecko hourly.")
-                        return null
-                    }
-                    return null // "EQuery:Unknown asset pair" & co
-                }
-                KrakenHistorySource.parsePage(body, perDay = false)
-            } finally {
-                response.errorBody()?.close()
+                return null // "EQuery:Unknown asset pair" & co
             }
+            KrakenHistorySource.parsePage(body, perDay = false)
         } catch (e: Exception) {
             FileLog.d(TAG, "Kraken intraday OHLC failed for $pair: $e")
             null

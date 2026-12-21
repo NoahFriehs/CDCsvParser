@@ -9,12 +9,21 @@ import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
+import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.Url
+import io.ktor.http.content.TextContent
+import io.ktor.http.isSuccess
+import io.ktor.http.withCharset
+import io.ktor.utils.io.charsets.Charsets
+import kotlinx.coroutines.runBlocking
 import java.io.File
-import java.util.concurrent.TimeUnit
 
 /**
  * The fund compositions of the held ETFs, fetched from their issuers and
@@ -33,12 +42,8 @@ object FundHoldings {
 
     private const val AMUNDI_URL = "https://www.amundietf.de/mapi/ProductAPI/getProductsData"
     private const val VANGUARD_URL = "https://www.de.vanguard/gpx/graphql"
-    private val JSON_TYPE = "application/json".toMediaType()
 
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
-        .build()
+    private val client = httpClient(OkHttp.create(), HttpTimeouts(15_000, 60_000, null), followRedirects = true)
     private val json = Json { ignoreUnknownKeys = true }
     private val serializer = MapSerializer(String.serializer(), Fund.serializer())
     private val lock = Any()
@@ -151,22 +156,24 @@ object FundHoldings {
     private const val MAX_VANGUARD_PAGES = 6
     private val vanguardHeaders = mapOf("x-consumer-id" to "de0", "apollographql-client-name" to "gpx")
 
-    private fun get(url: String): String? =
-        call(Request.Builder().url(url).get().build())
+    private fun get(url: String): String? = call(url) { client.get(url) }
 
-    private fun post(url: String, body: String, headers: Map<String, String> = emptyMap()): String? {
-        val request = Request.Builder().url(url).post(body.toRequestBody(JSON_TYPE))
-        headers.forEach { (k, v) -> request.header(k, v) }
-        return call(request.build())
-    }
-
-    private fun call(request: Request): String? =
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) {
-                FileLog.d(TAG, "${request.url.host}: HTTP ${response.code}")
-                null
-            } else {
-                response.body.string()
+    private fun post(url: String, body: String, headers: Map<String, String> = emptyMap()): String? =
+        call(url) {
+            client.post(url) {
+                headers.forEach { (k, v) -> header(k, v) }
+                setBody(TextContent(body, ContentType.Application.Json.withCharset(Charsets.UTF_8)))
             }
         }
+
+    /** The body of a 2xx reply to [send], else null; blocks the calling thread. */
+    private fun call(url: String, send: suspend () -> HttpResponse): String? = runBlocking {
+        val response = send()
+        if (response.status.isSuccess()) {
+            response.bodyAsText()
+        } else {
+            FileLog.d(TAG, "${Url(url).host}: HTTP ${response.status.value}")
+            null
+        }
+    }
 }

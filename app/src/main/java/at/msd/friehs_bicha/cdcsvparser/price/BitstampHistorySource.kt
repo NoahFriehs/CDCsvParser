@@ -39,22 +39,18 @@ class BitstampHistorySource(
     private fun fetchPage(pair: String, end: Long): List<Candle>? {
         return try {
             val response = api.ohlc(pair, STEP_DAY_SECONDS, PAGE_SIZE, end).execute()
-            try {
-                when (response.code()) {
-                    200 -> response.body()?.let { parseCandles(it) }
-                    401, 403, 429 -> {
-                        passExhausted = true
-                        FileLog.w(TAG, "Bitstamp auth/rate wall (HTTP ${response.code()}); skipping Bitstamp for this pass.")
-                        null
-                    }
-
-                    else -> {
-                        // 404/400 = unknown pair / bad request: just not served here.
-                        null
-                    }
+            when (response.code) {
+                200 -> response.body?.let { parseCandles(it) }
+                401, 403, 429 -> {
+                    passExhausted = true
+                    FileLog.w(TAG, "Bitstamp auth/rate wall (HTTP ${response.code}); skipping Bitstamp for this pass.")
+                    null
                 }
-            } finally {
-                response.errorBody()?.close()
+
+                else -> {
+                    // 404/400 = unknown pair / bad request: just not served here.
+                    null
+                }
             }
         } catch (e: Exception) {
             FileLog.d(TAG, "Bitstamp ohlc failed for $pair: $e")
