@@ -6,7 +6,6 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.CloudMigration
 import at.msd.friehs_bicha.cdcsvparser.price.DisplayRates
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.work.PriceRefreshWorker
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -16,12 +15,20 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 import kotlinx.io.files.Path
+import at.msd.friehs_bicha.cdcsvparser.core.AndroidWipeHooks
+import at.msd.friehs_bicha.cdcsvparser.core.FirebaseCloudSync
+import at.msd.friehs_bicha.cdcsvparser.core.cloudSync
+import at.msd.friehs_bicha.cdcsvparser.core.wipeHooks
+import at.msd.friehs_bicha.cdcsvparser.price.PriceApiKey
+import at.msd.friehs_bicha.cdcsvparser.util.AndroidPreferences
+import at.msd.friehs_bicha.cdcsvparser.util.KeystoreSecretCipher
+import at.msd.friehs_bicha.cdcsvparser.util.SecretStore
 
 /**
  * Application entry point: boots the crash hook, then the app
  * instances (logging + the core library probe: this class is
  * their single owner),
- * the [PreferenceHelper] (DataStore) cache and the periodic
+ * the platform seams, the preference (DataStore) cache and the periodic
  * price-refresh [PriceRefreshWorker] before any activity runs.
  */
 class App : Application() {
@@ -34,7 +41,7 @@ class App : Application() {
         // First, so an early-startup failure still leaves a line behind.
         installCrashHook()
         initAppInstances()
-        PreferenceHelper.init(this)
+        AndroidPreferences.init(this)
         PriceRefreshWorker.enqueue(this)
         // The one-shot post-update cloud migration (re-encrypts a legacy
         // plaintext document under the key model in force): it is a
@@ -54,6 +61,11 @@ class App : Application() {
     private fun initAppInstances() {
         instance = this
         AppDirs.init(Path(filesDir.path))
+        SecretStore.cipherProvider = { KeystoreSecretCipher(SecretStore.KEY_ALIAS) }
+        PriceApiKey.builtInCoinGecko = BuildConfig.CG_API_KEY
+        PriceApiKey.builtInCryptoCompare = BuildConfig.CC_API_KEY
+        cloudSync = FirebaseCloudSync
+        wipeHooks = AndroidWipeHooks(this)
         FileLog.init()
         CoreService.isInitialized // init core service companion to check for .so
     }

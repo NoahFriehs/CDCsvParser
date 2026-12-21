@@ -8,7 +8,6 @@ import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
-import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -48,7 +47,7 @@ object FundHoldings {
     private const val AMUNDI_URL = "https://www.amundietf.de/mapi/ProductAPI/getProductsData"
     private const val VANGUARD_URL = "https://www.de.vanguard/gpx/graphql"
 
-    private val client = httpClient(OkHttp.create(), HttpTimeouts(15_000, 60_000, null), followRedirects = true)
+    private val client = httpClient(httpEngine(), HttpTimeouts(15_000, 60_000, null), followRedirects = true)
     private val json = Json { ignoreUnknownKeys = true }
     private val serializer = MapSerializer(String.serializer(), Fund.serializer())
     private val lock = SynchronizedObject()

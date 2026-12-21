@@ -7,13 +7,27 @@ import androidx.datastore.preferences.preferencesDataStore
 private val Context.dataStore by preferencesDataStore(name = PreferenceStore.DATASTORE_FILE)
 
 /** The Android side of [PreferenceStore]: the DataStore file and the pre-DataStore SharedPreferences. */
-internal object AndroidPreferences {
+object AndroidPreferences {
 
+    /** Loads the store into the cache and migrates the legacy prefs once. Safe to call more than once. */
     fun init(context: Context) {
         val app = context.applicationContext
         PreferenceStore.init(app.dataStore, SharedPrefsLegacy(app))
     }
 
+    /**
+     * Clears ALL stored settings: the DataStore store AND the
+     * in-process cache. Both are required - the facade reads from the
+     * cache, so clearing only the store would keep the pre-clear values
+     * alive for the rest of the process lifetime. The legacy
+     * `settings_prefs` SharedPreferences are cleared too, so the
+     * one-shot migration can never resurrect an old key into the
+     * freshly emptied store.
+     *
+     * The in-memory reset is synchronous (the next getter read sees
+     * defaults at once); the store file itself is cleared on the
+     * facade's IO lane, like every other write here.
+     */
     fun clearAll(context: Context) {
         val app = context.applicationContext
         PreferenceStore.clearAll(app.dataStore, SharedPrefsLegacy(app))

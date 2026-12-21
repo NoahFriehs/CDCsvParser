@@ -11,6 +11,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.io.files.Path
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 import at.msd.friehs_bicha.cdcsvparser.util.ConcurrentMap
+import at.msd.friehs_bicha.cdcsvparser.util.nowMs
 
 /**
  * Intraday EUR price REFINEMENT for the intraday chart frames.
@@ -105,9 +106,9 @@ class IntradayHistory(
         if (cached != null && cached.anchorDay == anchorDay.toEpochDays() &&
             cached.points.isNotEmpty() &&
             cached.points.last().first >= minFreshTsSec &&
-            isFresh(cached.points.last().first, lastFetchMs[symbol], System.currentTimeMillis())
+            isFresh(cached.points.last().first, lastFetchMs[symbol], nowMs())
         ) return cached
-        lastFetchMs[symbol] = System.currentTimeMillis()
+        lastFetchMs[symbol] = nowMs()
 
         val refined = (fetch ?: ::fetchRefined)(symbol, anchorDay)
         if (refined != null && refined.first.isNotEmpty()) {
@@ -263,13 +264,13 @@ class IntradayHistory(
      */
     private fun saveCacheSoon() {
         unsaved = true
-        if (System.currentTimeMillis() - lastSaveMs >= SAVE_INTERVAL_MS) flushCache()
+        if (nowMs() - lastSaveMs >= SAVE_INTERVAL_MS) flushCache()
     }
 
     fun flushCache() {
         if (!unsaved) return
         unsaved = false
-        lastSaveMs = System.currentTimeMillis()
+        lastSaveMs = nowMs()
         saveCache()
     }
 

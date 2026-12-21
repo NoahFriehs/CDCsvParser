@@ -1,5 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
+import at.msd.friehs_bicha.cdcsvparser.util.sortedByKey
+
 /** The row kinds a mapping profile turns the file's kind words into (the core's tokens). */
 enum class RowKind(val token: String) {
     BUY("BUY"), SELL("SELL"), DEPOSIT("DEPOSIT"), WITHDRAWAL("WITHDRAWAL"), DIVIDEND("DIVIDEND"),
@@ -66,7 +68,7 @@ data class MappingProfile(
             add("hr" to headerRows.toString())
             if (signature.isNotEmpty()) add("sig" to signature)
             if (matchByColumns) add("mc" to "1")
-            columns.toSortedMap().forEach { (field, name) -> add("c.$field" to name) }
+            columns.sortedByKey().forEach { (field, name) -> add("c.$field" to name) }
             kinds.forEach { (word, kind) -> add("k.$word" to kind.token) }
             add("kd" to defaultKind.token)
             add("sg" to sign.token)
@@ -139,23 +141,23 @@ data class MappingProfile(
         }
 
         fun decode(s: String): String {
-            val bytes = java.io.ByteArrayOutputStream()
+            val bytes = ArrayList<Byte>()
             var i = 0
-            val raw = s.toByteArray(Charsets.UTF_8)
+            val raw = s.encodeToByteArray()
             while (i < raw.size) {
                 val b = raw[i]
                 if (b == '%'.code.toByte() && i + 2 < raw.size) {
-                    val hex = String(raw, i + 1, 2, Charsets.US_ASCII).toIntOrNull(16)
+                    val hex = raw.decodeToString(i + 1, i + 3).toIntOrNull(16)
                     if (hex != null) {
-                        bytes.write(hex)
+                        bytes.add(hex.toByte())
                         i += 3
                         continue
                     }
                 }
-                bytes.write(b.toInt())
+                bytes.add(b)
                 i++
             }
-            return bytes.toString(Charsets.UTF_8.name())
+            return bytes.toByteArray().decodeToString()
         }
     }
 }

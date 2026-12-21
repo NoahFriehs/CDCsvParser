@@ -8,6 +8,7 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import javax.crypto.SecretKey
 import at.msd.friehs_bicha.cdcsvparser.util.writeAtomic
+import at.msd.friehs_bicha.cdcsvparser.core.SYNC_FILE_PREFIX
 
 /**
  * The connected sources and their sync state (`sync_state.json`), and the
@@ -18,7 +19,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.writeAtomic
  */
 object SyncStore {
 
-    const val FILE_PREFIX = "sync-"
+    const val FILE_PREFIX = SYNC_FILE_PREFIX
     const val STATE_FILE = "sync_state.json"
     const val SECRET_FILE = "sync_secret.bin"
     private const val KEY_ALIAS = "cdcsv_sync_key"

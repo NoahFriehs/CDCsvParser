@@ -9,6 +9,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.io.files.Path
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
+import at.msd.friehs_bicha.cdcsvparser.util.nowMs
+import kotlinx.coroutines.IO
 
 /**
  * Historical EUR price series for the chart panels. Per symbol the
@@ -124,7 +126,7 @@ class PriceHistoryProvider(
         private const val MIN_OVERLAP_DAYS = 30
 
         /** Current UTC day (epoch days) - pass bookkeeping. */
-        fun todayUtcDay(): Long = System.currentTimeMillis() / DAY_MS
+        fun todayUtcDay(): Long = nowMs() / DAY_MS
 
         /**
          * Merges an old cached series with a freshly fetched tail (days
@@ -175,13 +177,13 @@ class PriceHistoryProvider(
      */
     private fun saveCacheSoon() {
         unsaved = true
-        if (System.currentTimeMillis() - lastSaveMs >= SAVE_INTERVAL_MS) flushCache()
+        if (nowMs() - lastSaveMs >= SAVE_INTERVAL_MS) flushCache()
     }
 
     fun flushCache() {
         if (!unsaved) return
         unsaved = false
-        lastSaveMs = System.currentTimeMillis()
+        lastSaveMs = nowMs()
         saveCache()
     }
 

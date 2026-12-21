@@ -14,7 +14,6 @@ import at.msd.friehs_bicha.cdcsvparser.util.mkdirs
 import at.msd.friehs_bicha.cdcsvparser.util.readBytes
 import at.msd.friehs_bicha.cdcsvparser.util.readText
 import at.msd.friehs_bicha.cdcsvparser.util.writeAtomic
-import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsBytes
 import kotlin.time.Clock
@@ -32,6 +31,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.IO
 
 /**
  * Coin logos for the list avatars: the URL from CoinGecko's market rows of
@@ -48,7 +48,7 @@ object AssetLogos {
     const val REFRESH_MS = 30L * 24 * 60 * 60 * 1000
 
     private val codec: ImageCodec = AndroidImageCodec
-    private val client = httpClient(OkHttp.create(), HttpTimeouts(10_000, 15_000, null), followRedirects = false)
+    private val client = httpClient(httpEngine(), HttpTimeouts(10_000, 15_000, null), followRedirects = false)
     private val memory = LruMap<String, ImageBitmap>(64)
     private val misses = HashSet<String>()
     private val missesLock = SynchronizedObject()

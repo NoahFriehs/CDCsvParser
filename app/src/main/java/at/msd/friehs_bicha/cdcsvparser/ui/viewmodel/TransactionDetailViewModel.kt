@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 
 /** Detail screen state for a single transaction (looked up by id). */
 sealed interface TransactionDetailState {
@@ -43,10 +45,6 @@ class TransactionDetailViewModel(
 
     companion object {
         fun factory(transactionId: Int): ViewModelProvider.Factory =
-            object : ViewModelProvider.Factory {
-                @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                    TransactionDetailViewModel(transactionId) as T
-            }
+            viewModelFactory { initializer { TransactionDetailViewModel(transactionId) } }
     }
 }

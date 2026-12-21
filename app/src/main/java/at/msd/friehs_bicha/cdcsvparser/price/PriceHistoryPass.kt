@@ -18,6 +18,8 @@ import at.msd.friehs_bicha.cdcsvparser.util.now
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlin.concurrent.Volatile
+import at.msd.friehs_bicha.cdcsvparser.util.nowMs
+import kotlinx.coroutines.IO
 
 /**
  * The single process-wide price-history pass. Screen visits are
@@ -159,7 +161,7 @@ object PriceHistoryPass {
             passDays >= days &&
             (anchorDay == null || passAnchorDay == anchorDay.toEpochDays())
         val intradayCurrent = anchorDay == null ||
-            System.currentTimeMillis() - passCompletedAtMs < INTRADAY_MAX_AGE_MS
+            nowMs() - passCompletedAtMs < INTRADAY_MAX_AGE_MS
         if (covers && (live || (passCompletedDay >= PriceHistoryProvider.todayUtcDay() && intradayCurrent))) {
             FileLog.d(
                 TAG,
@@ -196,7 +198,7 @@ object PriceHistoryPass {
             running.value = false
             // A fiat-only request never touches the chain.
             passCompletedDay = PriceHistoryProvider.todayUtcDay()
-            passCompletedAtMs = System.currentTimeMillis()
+            passCompletedAtMs = nowMs()
             setProgressNow(symbols.size to symbols.size)
             return
         }
@@ -233,7 +235,7 @@ object PriceHistoryPass {
                 return@launch
             }
             passCompletedDay = PriceHistoryProvider.todayUtcDay()
-            passCompletedAtMs = System.currentTimeMillis()
+            passCompletedAtMs = nowMs()
             // The settled state must hold every symbol when running drops.
             flush()
             setProgressNow(symbols.size to symbols.size)

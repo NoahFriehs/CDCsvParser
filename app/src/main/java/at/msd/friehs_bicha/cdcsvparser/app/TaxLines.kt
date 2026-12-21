@@ -2,6 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.app
 
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import kotlinx.datetime.LocalDate
+import at.msd.friehs_bicha.cdcsvparser.util.sortedByKey
 
 /**
  * The core's tax overview (`coreQuery("TAX;...")`), parsed thin, and the
@@ -176,12 +177,12 @@ object TaxLines {
         val uncovered = LinkedHashMap<String, Double>()
         val missing = ArrayList<String>()
         val skipped = LinkedHashMap<String, Int>()
-        val netSales = sortedMapOf<Int, Int>()
-        val unpairedIn = sortedMapOf<Int, Int>()
-        val incomplete = sortedMapOf<Int, Int>()
-        val otherIncome = sortedMapOf<Int, Double>()
+        val netSales = mutableMapOf<Int, Int>()
+        val unpairedIn = mutableMapOf<Int, Int>()
+        val incomplete = mutableMapOf<Int, Int>()
+        val otherIncome = mutableMapOf<Int, Double>()
         val giftBasis = ArrayList<String>()
-        val combined = sortedMapOf<Int, Combined>()
+        val combined = mutableMapOf<Int, Combined>()
         val secYears = ArrayList<SecYear>()
         val secDisposals = ArrayList<SecDisposal>()
         val deemed = ArrayList<Int>()
@@ -292,8 +293,8 @@ object TaxLines {
         }
         return Overview(
             years.sortedByDescending { it.year }, disposals, uncovered, missing, skipped,
-            secYears.sortedByDescending { it.year }, secDisposals, deemed, deemedFunds, rows, netSales,
-            incomplete, unpairedIn, otherIncome, giftBasis, combined,
+            secYears.sortedByDescending { it.year }, secDisposals, deemed, deemedFunds, rows, netSales.sortedByKey(),
+            incomplete.sortedByKey(), unpairedIn.sortedByKey(), otherIncome.sortedByKey(), giftBasis, combined.sortedByKey(),
         )
     }
 

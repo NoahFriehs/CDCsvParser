@@ -1,5 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.util
 
+import kotlin.math.abs
+import kotlin.math.pow
+
 
 /**
  * Helper-class to manipulate Strings
@@ -89,7 +92,7 @@ object StringHelper {
         // Money (up to two decimals) keeps them all, grouped ("7.163,45",
         // "0,00"); finer quantities drop their trailing zeros.
         // A value that rounds to zero shows no sign ("-0,00").
-        if (Math.abs(shown) < 0.5 * Math.pow(10.0, -decimalNumbers.toDouble())) shown = 0.0
+        if (abs(shown) < 0.5 * 10.0.pow(-decimalNumbers.toDouble())) shown = 0.0
         val digits = Fmt.number(shown, decimalNumbers, decimalNumbers).let { if (decimalNumbers > 2) removeLastZeros(it) else it }
         if (writePlusIfPositive && shown > 0)
             return "+$digits $unit"

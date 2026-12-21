@@ -18,6 +18,7 @@ import kotlinx.datetime.YearMonth
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.number
 import kotlinx.datetime.yearMonth
+import kotlin.math.roundToLong
 
 
 /**
@@ -132,7 +133,7 @@ fun intradayWindow(
     val defaultStart = intradayGridStart(nowTsSec, frame)
     val ws = frame.windowSeconds.toLong()
     val floor = cachedDepthStart
-        ?.let { it - Math.floorMod(it, ws) }
+        ?.let { it - it.mod(ws) }
         ?.coerceAtMost(defaultStart)
         ?: defaultStart
     val start = rangeStart?.toEpochDays()?.times(DAY_SECONDS)?.coerceAtLeast(floor)
@@ -319,7 +320,7 @@ fun salaryJumpMarkers(points: List<ChartPoint>, jumps: List<FlowLines.Jump>, tim
     if (timeFrame.intradayFrame != null || points.isEmpty() || jumps.isEmpty()) return emptyList()
     val index = points.withIndex().associate { it.value.key to it.index }
     return jumps.filter { it.beforeEur > 0.0 }
-        .mapNotNull { j -> index[bucketKey(j.day, timeFrame)]?.let { it to Math.round((j.afterEur / j.beforeEur - 1.0) * 100.0).toInt() } }
+        .mapNotNull { j -> index[bucketKey(j.day, timeFrame)]?.let { it to ((j.afterEur / j.beforeEur - 1.0) * 100.0).roundToLong().toInt() } }
         .distinctBy { it.first }
         .sortedBy { it.first }
 }

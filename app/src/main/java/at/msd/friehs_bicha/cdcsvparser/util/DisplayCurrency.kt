@@ -21,8 +21,10 @@ object DisplayCurrency {
         /** (epoch day, units per EUR), ascending; empty for EUR. */
         val daily: List<Pair<Long, Double>> = emptyList(),
     ) {
+        private val dailyHash by lazy { daily.hashCode() }
+
         /** Changes whenever a chart drawn from this state must redraw. */
-        val chartKey: String get() = code + perEur + "|" + System.identityHashCode(daily)
+        val chartKey: String get() = code + perEur + "|" + dailyHash
     }
 
     private val _state = MutableStateFlow(State())

@@ -15,6 +15,7 @@ import kotlinx.io.files.Path
 import at.msd.friehs_bicha.cdcsvparser.util.exists
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 import kotlinx.atomicfu.atomic
+import kotlinx.coroutines.IO
 
 /**
  * Rows in another currency than EUR (Crypto.com, Kraken, BlockPit, mapped

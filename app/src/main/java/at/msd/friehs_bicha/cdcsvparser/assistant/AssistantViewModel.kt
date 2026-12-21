@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.concurrent.Volatile
+import kotlinx.coroutines.IO
+import kotlin.time.TimeSource
 
 /**
  * The assistant chat of one visit: kept in memory only - closing the screen
@@ -63,10 +65,11 @@ class AssistantViewModel : ViewModel() {
             val outcome = withContext(Dispatchers.IO) {
                 // Everything below runs on this one IO thread, in order.
                 var current = Live()
+                val clock = TimeSource.Monotonic.markNow()
                 var lastPublish = 0L
                 fun publish(next: Live, force: Boolean) {
                     current = next.copy(stopping = h.cancelled)
-                    val now = System.nanoTime()
+                    val now = clock.elapsedNow().inWholeNanoseconds
                     if (force || now - lastPublish >= PUBLISH_MS * 1_000_000) {
                         _live.value = current
                         lastPublish = now

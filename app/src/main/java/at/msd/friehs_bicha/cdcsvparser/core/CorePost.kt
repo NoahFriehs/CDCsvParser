@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
-import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.app.BankSummary
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.PARSE_BUDGET_MS
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.allWalletsFeed
@@ -48,6 +47,8 @@ import kotlinx.atomicfu.atomic
 import at.msd.friehs_bicha.cdcsvparser.util.ConcurrentMap
 import kotlinx.coroutines.Dispatchers
 import kotlin.concurrent.Volatile
+import at.msd.friehs_bicha.cdcsvparser.util.nowMs
+import kotlinx.coroutines.IO
 
 
 private const val TAG = "CoreService"
@@ -356,7 +357,7 @@ private const val SECURITY_QUOTE_RETRY_MS = 15 * 60_000L
  * with nothing new.
  */
 private fun CoreService.fetchMissingSecurityQuotes(isins: List<String>) {
-    val now = System.currentTimeMillis()
+    val now = nowMs()
     // An ISIN no source lists keeps no quote: without a floor every post
     // would search for it again.
     val missing = isins.filterNot(StockPriceStore.currentPrices()::containsKey)
@@ -377,7 +378,7 @@ private fun CoreService.fetchMissingSecurityQuotes(isins: List<String>) {
 }
 
 private val securityQuoteJobs = coreScope(Dispatchers.IO) { e ->
-    FileLog.e(TAG, "Security quotes failed: ${e.javaClass.name}: ${e.message}")
+    FileLog.e(TAG, "Security quotes failed: ${e::class.qualifiedName}: ${e.message}")
 }
 
 internal fun CoreService.getCardAssetMap(walletId: Int): WalletAssets {

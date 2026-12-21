@@ -4,7 +4,6 @@ import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
 import at.msd.friehs_bicha.cdcsvparser.price.HttpTimeouts
 import at.msd.friehs_bicha.cdcsvparser.price.httpClient
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -27,6 +26,8 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.io.IOException
 import kotlin.concurrent.Volatile
+import kotlin.time.TimeSource
+import at.msd.friehs_bicha.cdcsvparser.price.httpEngine
 
 /**
  * Sends a [LlmSummary] request. Blocking - call it off the main thread.
@@ -37,7 +38,7 @@ import kotlin.concurrent.Volatile
  */
 object LlmClient {
 
-    private val client: HttpClient = httpClient(OkHttp.create(), HttpTimeouts(10_000, 180_000, 240_000), followRedirects = false)
+    private val client: HttpClient = httpClient(httpEngine(), HttpTimeouts(10_000, 180_000, 240_000), followRedirects = false)
 
     /** The endpoint from Settings, or null when none is configured. */
     fun configured(): LlmSummary.Endpoint? {
@@ -58,7 +59,7 @@ object LlmClient {
             .getOrElse { return LlmSummary.Reply.Failed(it.message ?: "bad endpoint") }
         return post(request).fold(
             { (code, body) -> LlmSummary.parse(endpoint.provider, code, body) },
-            { LlmSummary.Reply.Failed(it.message ?: it.javaClass.simpleName) },
+            { LlmSummary.Reply.Failed(it.message ?: it::class.simpleName.orEmpty()) },
         )
     }
 
@@ -79,13 +80,13 @@ object LlmClient {
             .getOrElse { return LlmWire.Turn.Failed(it.message ?: "bad endpoint") }
         return post(request, handle).fold(
             { (code, body) -> LlmWire.parse(endpoint.provider, code, body) },
-            { LlmWire.Turn.Failed(if (handle?.cancelled == true) STOPPED else it.message ?: it.javaClass.simpleName) },
+            { LlmWire.Turn.Failed(if (handle?.cancelled == true) STOPPED else it.message ?: it::class.simpleName.orEmpty()) },
         )
     }
 
     // A streamed round can run for minutes: no total cap, but a stall
     // between two lines still ends it. Stop cancels the call instead.
-    private val streamClient: HttpClient = httpClient(OkHttp.create(), HttpTimeouts(10_000, 180_000, null), followRedirects = false)
+    private val streamClient: HttpClient = httpClient(httpEngine(), HttpTimeouts(10_000, 180_000, null), followRedirects = false)
 
     /** Lets another thread stop a running [streamTurn] (the Assistant's Stop button). */
     class Handle {
@@ -160,7 +161,7 @@ object LlmClient {
         } catch (e: CancellationException) {
             LlmWire.Turn.Failed(STOPPED)
         } catch (e: IOException) {
-            LlmWire.Turn.Failed(if (handle.cancelled) STOPPED else e.message ?: e.javaClass.simpleName)
+            LlmWire.Turn.Failed(if (handle.cancelled) STOPPED else e.message ?: e::class.simpleName.orEmpty())
         }
     }
 
@@ -168,21 +169,21 @@ object LlmClient {
     const val STOPPED = "stopped"
 
     // The connection test answers in seconds or not at all.
-    private val probeClient: HttpClient = httpClient(OkHttp.create(), HttpTimeouts(10_000, 15_000, 30_000), followRedirects = false)
+    private val probeClient: HttpClient = httpClient(httpEngine(), HttpTimeouts(10_000, 15_000, 30_000), followRedirects = false)
 
     /** Lists the server's models - the AI settings' connection test. */
     fun probe(endpoint: LlmSummary.Endpoint): LlmProbe.Result {
         val request = LlmProbe.request(endpoint)
             .getOrElse { return LlmProbe.Result.Failed(it.message ?: "bad endpoint") }
-        val started = System.nanoTime()
+        val started = TimeSource.Monotonic.markNow()
         val url = httpUrl(request.url) ?: return LlmProbe.Result.Failed("bad endpoint")
         return try {
             runBlocking {
                 val response = probeClient.get(url) { request.headers.forEach { (k, v) -> header(k, v) } }
-                LlmProbe.parse(response.status.value, response.bodyAsText(), (System.nanoTime() - started) / 1_000_000)
+                LlmProbe.parse(response.status.value, response.bodyAsText(), started.elapsedNow().inWholeMilliseconds)
             }
         } catch (e: IOException) {
-            LlmProbe.Result.Failed(e.message ?: e.javaClass.simpleName)
+            LlmProbe.Result.Failed(e.message ?: e::class.simpleName.orEmpty())
         }
     }
 

@@ -16,6 +16,10 @@ import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.LLM_PROVIDER
  * [SecretStore] (outside the backed-up settings), never in the DataStore.
  */
 object ServicePrefs {
+
+    /** The cloud document's key models: the device key, or one derived from the cloud password. */
+    const val KEY_MODEL_KEYSTORE = "keystore"
+    const val KEY_MODEL_PASSWORD = "password"
     /** The user-supplied CoinGecko API key ("" = unset: the build-time key or keyless). */
     var coinGeckoApiKey: String
         get() = secret(CG_API_KEY)
@@ -50,10 +54,10 @@ object ServicePrefs {
      * keystore model.
      */
     var cloudKeyModel: String
-        get() = if (PreferenceStore.str(CLOUD_KEY_MODEL) == CoreCipher.KEY_MODEL_PASSWORD) {
-            CoreCipher.KEY_MODEL_PASSWORD
+        get() = if (PreferenceStore.str(CLOUD_KEY_MODEL) == KEY_MODEL_PASSWORD) {
+            KEY_MODEL_PASSWORD
         } else {
-            CoreCipher.KEY_MODEL_KEYSTORE
+            KEY_MODEL_KEYSTORE
         }
         set(value) = PreferenceStore.write(CLOUD_KEY_MODEL, value)
 

@@ -12,6 +12,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import kotlin.math.abs
 
 /**
  * The assistant's read-only tools: the catalogue the model sees and what
@@ -126,7 +127,7 @@ object AssistantTools {
         } catch (e: IllegalArgumentException) {
             Output(name, e.message ?: "bad arguments", isError = true)
         } catch (e: Exception) {
-            Output(name, "failed: ${e.javaClass.simpleName}", isError = true)
+            Output(name, "failed: ${e::class.simpleName}", isError = true)
         }
     }
 
@@ -265,7 +266,7 @@ object AssistantTools {
 
     /** A EUR figure: cents, no trailing zeros ("134.33", "1150"). */
     private fun eur(v: Double): String =
-        if (Math.abs(v) < 0.005) "0" else Fmt.fixed(v, 2).trimEnd('0').trimEnd('.')
+        if (abs(v) < 0.005) "0" else Fmt.fixed(v, 2).trimEnd('0').trimEnd('.')
 
     private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
 

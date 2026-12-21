@@ -20,6 +20,7 @@ import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.concurrent.Volatile
+import kotlinx.coroutines.IO
 
 /**
  * The storage behind [PreferenceHelper]: the DataStore, its in-memory cache
@@ -251,7 +252,7 @@ internal object PreferenceStore {
         dataStore?.data?.first()?.get(booleanPreferencesKey(key))
     }
 
-    /** Clears the store ([ds] until [init] ran), the cache and the [legacy] values (see [PreferenceHelper.clearAllStored]). */
+    /** Clears the store ([ds] until [init] ran), the cache and the [legacy] values (see `AndroidPreferences.clearAll`). */
     fun clearAll(ds: DataStore<Preferences>, legacy: LegacyPrefs) {
         synchronized(cacheLock) { cache.clear() }
         val store = dataStore ?: ds

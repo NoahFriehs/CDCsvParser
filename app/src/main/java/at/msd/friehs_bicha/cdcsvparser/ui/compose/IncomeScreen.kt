@@ -36,6 +36,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import kotlinx.datetime.YearMonth
+import at.msd.friehs_bicha.cdcsvparser.app.fxRatesFor
 
 /**
  * What the portfolio pays: the core groups every dividend, fund distribution

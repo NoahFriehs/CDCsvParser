@@ -25,6 +25,8 @@ import kotlinx.io.IOException
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlin.concurrent.Volatile
+import at.msd.friehs_bicha.cdcsvparser.util.sortedByKey
+import at.msd.friehs_bicha.cdcsvparser.util.nowMs
 
 /** One parsed Yahoo chart reply: the quote currency, the live price and the daily closes. */
 data class YahooChart(
@@ -54,13 +56,13 @@ object StockPriceMath {
         val closes = result["indicators"]?.jsonObject?.get("quote")?.jsonArray?.firstOrNull()
             ?.jsonObject?.get("close")?.jsonArray?.map { it.jsonPrimitive.doubleOrNull }
             ?: emptyList()
-        val byDay = sortedMapOf<Long, Double>()
+        val byDay = HashMap<Long, Double>()
         for (i in 0 until minOf(stamps.size, closes.size)) {
             val close = closes[i] ?: continue
-            if (close.isFinite() && close > 0.0) byDay[Math.floorDiv(stamps[i], DAY_SECONDS)] = close
+            if (close.isFinite() && close > 0.0) byDay[stamps[i].floorDiv(DAY_SECONDS)] = close
         }
         if (!price.isFinite() || price <= 0.0 || currency.isEmpty()) return null
-        YahooChart(currency, price, byDay.map { it.key to it.value })
+        YahooChart(currency, price, byDay.sortedByKey().map { it.key to it.value })
     }.getOrNull()
 
     /**
@@ -267,11 +269,11 @@ object StockPriceStore {
 
     /** Refreshes the [currency] rate when older than the TTL. Blocking network; true = it changed. */
     fun refreshFxSync(currency: String): Boolean = synchronized(passLock) {
-        if (System.currentTimeMillis() < cooldownUntilMs) return false
+        if (nowMs() < cooldownUntilMs) return false
         val startGeneration = synchronized(lock) { generation }
         val current = loaded()
         val old = current.fx[currency]
-        val fx = fxEntry(current, currency, System.currentTimeMillis() / 1000) ?: return false
+        val fx = fxEntry(current, currency, nowMs() / 1000) ?: return false
         if (fx === old) return false
         val next = current.copy(fx = current.fx + (currency to fx))
         store(next, startGeneration)
@@ -310,7 +312,7 @@ object StockPriceStore {
 
     private fun refreshLocked(symbols: Collection<String>): Boolean {
         if (symbols.isEmpty()) return false
-        val nowSec = System.currentTimeMillis() / 1000
+        val nowSec = nowMs() / 1000
         val startGeneration = synchronized(lock) { generation }
         var current = loaded()
         var changed = false
@@ -319,12 +321,12 @@ object StockPriceStore {
             if (old != null && nowSec - old.fetchedAtSec < TTL_SECONDS) continue
             // A Yahoo throttle or network failure skips Yahoo for the rest
             // of the pass; the fallback still refreshes the current price.
-            val yahooCooling = System.currentTimeMillis() < cooldownUntilMs
+            val yahooCooling = nowMs() < cooldownUntilMs
             var chart = if (yahooCooling) null else fetch(current.resolved[symbol] ?: symbol, period1(old, nowSec), nowSec)
             // A ticker entered without its venue (WEBN for Xetra's WEBN.DE)
             // is unknown to the chart endpoint: resolve it once by search.
             if (chart == null && old == null && symbol !in current.resolved && !symbol.contains('.') &&
-                System.currentTimeMillis() >= cooldownUntilMs
+                nowMs() >= cooldownUntilMs
             ) {
                 val yahooSymbol = resolve(symbol)
                 if (yahooSymbol != null && yahooSymbol != symbol) {
@@ -338,7 +340,7 @@ object StockPriceStore {
             // A pick without daily closes (a fund line) cannot draw a chart:
             // an ISIN looks once per pass for a listing that has them.
             if (chart != null && chart.closes.isEmpty() && Securities.isIsin(symbol) &&
-                System.currentTimeMillis() >= cooldownUntilMs
+                nowMs() >= cooldownUntilMs
             ) {
                 val better = resolve(symbol)
                 if (better != null && better != (current.resolved[symbol] ?: symbol)) {
@@ -393,7 +395,7 @@ object StockPriceStore {
      * is [StockPriceMath.plausible]. null = no trusted price.
      */
     private fun fallbackEur(symbol: String, reference: Double): Double? {
-        if (System.currentTimeMillis() < onvistaCooldownUntilMs) return null
+        if (nowMs() < onvistaCooldownUntilMs) return null
         return try {
             val known = onvistaIds[symbol]
             val candidates = if (known != null) {
@@ -409,7 +411,7 @@ object StockPriceStore {
                     ?.also { onvistaIds[symbol] = id }
             }.also { if (it == null) FileLog.w(TAG, "$symbol: no plausible onvista quote") }
         } catch (e: Exception) {
-            onvistaCooldownUntilMs = System.currentTimeMillis() + COOLDOWN_MS
+            onvistaCooldownUntilMs = nowMs() + COOLDOWN_MS
             FileLog.w(TAG, "$symbol: onvista fetch failed: $e")
             null
         }
@@ -420,7 +422,7 @@ object StockPriceStore {
         bodyOf(PriceApi.yahoo.search(symbol))?.let { StockPriceMath.yahooSymbolFor(it, symbol) }
             .also { if (it == null) FileLog.w(TAG, "$symbol: no Yahoo listing found") }
     } catch (e: Exception) {
-        cooldownUntilMs = System.currentTimeMillis() + COOLDOWN_MS
+        cooldownUntilMs = nowMs() + COOLDOWN_MS
         FileLog.w(TAG, "$symbol: Yahoo search failed: $e")
         null
     }
@@ -458,7 +460,7 @@ object StockPriceStore {
                 200 -> response.body?.let { StockPriceMath.parseChart(it) }
                     .also { if (it == null) FileLog.w(TAG, "$symbol: unusable chart reply") }
                 429 -> {
-                    cooldownUntilMs = System.currentTimeMillis() + COOLDOWN_MS
+                    cooldownUntilMs = nowMs() + COOLDOWN_MS
                     FileLog.w(TAG, "Yahoo throttled (HTTP 429); stock prices cool down.")
                     null
                 }
@@ -468,7 +470,7 @@ object StockPriceStore {
                 }
             }
         } catch (e: Exception) {
-            cooldownUntilMs = System.currentTimeMillis() + COOLDOWN_MS
+            cooldownUntilMs = nowMs() + COOLDOWN_MS
             FileLog.w(TAG, "$symbol: Yahoo fetch failed: $e")
             null
         }

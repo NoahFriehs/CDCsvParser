@@ -1,21 +1,18 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
-import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.AssetLogos
-import at.msd.friehs_bicha.cdcsvparser.sync.SyncStore
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.util.delete
 import at.msd.friehs_bicha.cdcsvparser.util.exists
 import at.msd.friehs_bicha.cdcsvparser.util.isFile
 import at.msd.friehs_bicha.cdcsvparser.util.listFiles
 import at.msd.friehs_bicha.cdcsvparser.util.writeText
-import at.msd.friehs_bicha.cdcsvparser.widget.MonthWidgetStore
-import at.msd.friehs_bicha.cdcsvparser.widget.WidgetStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.io.files.Path
+import kotlinx.coroutines.IO
+import at.msd.friehs_bicha.cdcsvparser.util.SecretStore
 
 /**
  * The "delete all data" action (the in-app data-deletion
@@ -72,9 +69,13 @@ suspend fun CoreService.Companion.deleteAllData(): DataWipe.Result {
                 }
 
             DataWipe.Step.LEGACY_DB ->
-                withContext(Dispatchers.IO) { App.deleteLegacyDatabase(App.instance) }
+                withContext(Dispatchers.IO) { wipeHooks?.deleteLegacyDatabase() }
 
-            DataWipe.Step.DATASTORE -> PreferenceHelper.clearAllStored(App.instance)
+            // The settings, then the secrets: the stored password and keys go with them.
+            DataWipe.Step.DATASTORE -> {
+                wipeHooks?.clearPreferences()
+                SecretStore.clear()
+            }
 
             DataWipe.Step.PRICE_CACHE_MEMORY -> {
                 QuoteStores.clearAll()
@@ -84,14 +85,12 @@ suspend fun CoreService.Companion.deleteAllData(): DataWipe.Result {
 
             DataWipe.Step.SYNC_SOURCES ->
                 withContext(Dispatchers.IO) {
-                    filesDeleted += listOf(SyncStore.STATE_FILE, SyncStore.SECRET_FILE)
-                        .count { Path(AppDirs.filesDir, it).delete() }
+                    filesDeleted += wipeHooks?.deleteSyncFiles() ?: 0
                 }
 
             DataWipe.Step.WIDGET_SNAPSHOT ->
                 withContext(Dispatchers.IO) {
-                    if (WidgetStore.clear(App.instance)) filesDeleted++
-                    if (MonthWidgetStore.clear(App.instance)) filesDeleted++
+                    filesDeleted += wipeHooks?.clearWidgets() ?: 0
                 }
 
             // Emptied, not deleted: both writers append to the

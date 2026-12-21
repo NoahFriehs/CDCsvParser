@@ -10,7 +10,6 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import org.json.JSONObject
 import kotlinx.io.files.Path
 import at.msd.friehs_bicha.cdcsvparser.util.exists
 import at.msd.friehs_bicha.cdcsvparser.util.readText
@@ -20,6 +19,10 @@ import kotlinx.atomicfu.AtomicInt
 import kotlinx.atomicfu.atomic
 import at.msd.friehs_bicha.cdcsvparser.util.ConcurrentMap
 import kotlin.concurrent.Volatile
+import at.msd.friehs_bicha.cdcsvparser.util.nowMs
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /**
  * Crypto prices with a two-layer strategy:
@@ -46,7 +49,7 @@ import kotlin.concurrent.Volatile
 class CryptoPricesCryptoCompare(
     /** Typed endpoints (the shared price client and its timeouts). */
     private val ccApi: PriceApi.CryptoCompareApi = PriceApi.cryptoCompare,
-    private val clockMs: () -> Long = System::currentTimeMillis,
+    private val clockMs: () -> Long = ::nowMs,
 ) : BaseCryptoPrices() {
     private val cgApi = PriceApi.coinGecko
 
@@ -127,7 +130,7 @@ class CryptoPricesCryptoCompare(
     private fun isKnownPriceless(symbol: String): Boolean {
         if (noLivePrice(symbol)) return true
         val seenAt = unknownSymbols[symbol] ?: return false
-        return System.currentTimeMillis() - seenAt < NEGATIVE_CACHE_TTL_MS
+        return nowMs() - seenAt < NEGATIVE_CACHE_TTL_MS
     }
 
     /** The effective CryptoCompare key ("" = keyless, also before the app context exists). */
@@ -202,7 +205,7 @@ class CryptoPricesCryptoCompare(
         }
         symbolToId[symbol]?.let { return it }
         unknownSymbols[symbol]?.let { seenAt ->
-            if (System.currentTimeMillis() - seenAt < NEGATIVE_CACHE_TTL_MS) return null
+            if (nowMs() - seenAt < NEGATIVE_CACHE_TTL_MS) return null
             unknownSymbols.remove(symbol) // stale; search again
         }
         if (searchBudget != null && searchBudget.decrementAndGet() < 0) {
@@ -253,7 +256,7 @@ class CryptoPricesCryptoCompare(
     }
 
     private fun rememberUnknown(symbol: String) {
-        unknownSymbols[symbol] = System.currentTimeMillis()
+        unknownSymbols[symbol] = nowMs()
         FileLog.d(TAG_CG, "No CoinGecko id found for $symbol (remembered for ${NEGATIVE_CACHE_TTL_MS / 3_600_000} h)")
         saveIdCacheFile()
     }
@@ -263,9 +266,9 @@ class CryptoPricesCryptoCompare(
         val file = idCacheFile ?: return
         if (!file.exists()) return
         try {
-            val json = JSONObject(file.readText())
-            for (key in json.keys()) {
-                val value = json.optString(key, "")
+            val json = Json.parseToJsonElement(file.readText()).jsonObject
+            for ((key, element) in json) {
+                val value = (element as? JsonPrimitive)?.contentOrNull.orEmpty()
                 when {
                     value.isEmpty() -> {}
 
@@ -276,7 +279,7 @@ class CryptoPricesCryptoCompare(
 
                     value.startsWith("!") -> {
                         val seenAt = value.drop(1).toLongOrNull() ?: continue
-                        if (System.currentTimeMillis() - seenAt < NEGATIVE_CACHE_TTL_MS) {
+                        if (nowMs() - seenAt < NEGATIVE_CACHE_TTL_MS) {
                             unknownSymbols[key] = seenAt
                         }
                     }
@@ -293,10 +296,11 @@ class CryptoPricesCryptoCompare(
     private fun saveIdCacheFile() {
         val file = idCacheFile ?: return
         try {
-            val json = JSONObject()
-            symbolToId.forEach { (key, id) -> json.put(key, id) }
-            unknownSymbols.forEach { (key, seenAt) -> json.put(key, "!$seenAt") }
-            rejectedSymbols.forEach { (symbol, at) -> json.put(symbol, rejectionMark(at)) }
+            val json = buildJsonObject {
+                symbolToId.forEach { (key, id) -> put(key, id) }
+                unknownSymbols.forEach { (key, seenAt) -> put(key, "!$seenAt") }
+                rejectedSymbols.forEach { (symbol, at) -> put(symbol, rejectionMark(at)) }
+            }
             file.writeAtomic(json.toString())
         } catch (e: Exception) {
             FileLog.d(TAG_CG, "Failed to save the symbol id cache: $e")
@@ -397,7 +401,7 @@ class CryptoPricesCryptoCompare(
         for (symbol in symbols) {
             if (noLivePrice(symbol)) continue
             val id = curatedId(symbol.uppercase()) ?: symbolToId[symbol] ?: continue
-            idToSymbol.putIfAbsent(id, symbol)
+            idToSymbol.getOrPut(id) { symbol }
         }
         if (idToSymbol.isEmpty()) return emptyMap()
         return cgCall("Logo urls", cgApi.markets("eur", idToSymbol.keys.joinToString(","))) { response ->
@@ -424,7 +428,7 @@ class CryptoPricesCryptoCompare(
         val idList = StringBuilder()
         for (symbol in symbols) {
             val coinId = resolveCoinGeckoId(symbol, searchBudget) ?: continue // unresolved: no price
-            idToSymbol.putIfAbsent(coinId, symbol)
+            idToSymbol.getOrPut(coinId) { symbol }
             if (idList.isNotEmpty()) idList.append(',')
             idList.append(coinId)
         }
@@ -561,7 +565,7 @@ class CryptoPricesCryptoCompare(
         internal const val REJECTION_TTL_MS = 7L * 24 * 3_600_000
 
         /** The clock of the rejection expiry; a seam for JVM tests. */
-        internal var now: () -> Long = System::currentTimeMillis
+        internal var now: () -> Long = ::nowMs
 
         /** Uppercase symbols whose searched CoinGecko id priced as a namesake, with when. */
         private val rejectedSymbols = ConcurrentMap<String, Long>()

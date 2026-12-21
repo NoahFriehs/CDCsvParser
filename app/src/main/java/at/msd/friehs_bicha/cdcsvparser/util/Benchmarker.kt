@@ -8,11 +8,11 @@ class Benchmarker {
         private var endTime: Long = 0
 
         fun start() {
-            startTime = System.currentTimeMillis()
+            startTime = nowMs()
         }
 
         fun stop() {
-            endTime = System.currentTimeMillis()
+            endTime = nowMs()
             FileLog.i("Benchmarker", "Duration: " + duration() + "ms")
             FileLog.i("Benchmarker", "Duration: " + durationInSeconds() + "s")
         }

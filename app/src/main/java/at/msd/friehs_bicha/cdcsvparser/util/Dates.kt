@@ -16,6 +16,9 @@ import kotlinx.datetime.yearMonth
 // The calendar math the app does, over kotlinx-datetime. Month and year
 // steps clamp the day to the target month's end (Jan 31 + 1 month = Feb 28/29).
 
+/** The wall clock in epoch milliseconds. */
+fun nowMs(): Long = Clock.System.now().toEpochMilliseconds()
+
 /** Today in the device's time zone. */
 fun LocalDate.Companion.now(): LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault())
 

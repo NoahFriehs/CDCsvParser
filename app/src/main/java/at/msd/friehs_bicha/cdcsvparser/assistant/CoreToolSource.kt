@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.assistant
 
+import at.msd.friehs_bicha.cdcsvparser.app.fxRatesFor
 import at.msd.friehs_bicha.cdcsvparser.app.TaxLines
 import at.msd.friehs_bicha.cdcsvparser.app.TaxPriceLine
 import at.msd.friehs_bicha.cdcsvparser.core.Core
@@ -8,7 +9,6 @@ import at.msd.friehs_bicha.cdcsvparser.price.FundHoldings
 import at.msd.friehs_bicha.cdcsvparser.price.FundSources
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.fxRatesFor
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.util.minusMonths
 import at.msd.friehs_bicha.cdcsvparser.util.now

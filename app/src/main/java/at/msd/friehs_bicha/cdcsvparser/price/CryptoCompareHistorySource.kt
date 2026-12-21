@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
-import at.msd.friehs_bicha.cdcsvparser.BuildConfig
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.DAY_SECONDS
 import kotlinx.serialization.json.Json
@@ -36,7 +35,7 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 class CryptoCompareHistorySource(
     private val api: CryptoCompareDeepApi = PriceApi.cryptoCompareDeep,
-    private val apiKey: String = BuildConfig.CC_API_KEY,
+    private val apiKey: String = PriceApiKey.builtInCryptoCompare,
     private val ledger: CcDeepLedger = CcDeepLedger.shared,
 ) : DeepHistorySource {
 

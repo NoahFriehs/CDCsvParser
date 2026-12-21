@@ -82,7 +82,7 @@ data class BankBalanceLine(val id: String, val account: String, val day: LocalDa
             Decimal.rounded(eur, 2)
 
         /** A stable id per account name (the sheet upserts by id). */
-        fun idFor(account: String): String = "bk-" + Integer.toHexString(account.hashCode())
+        fun idFor(account: String): String = "bk-" + account.hashCode().toUInt().toString(16)
 
         fun parse(line: String): BankBalanceLine? {
             val f = LiabilityLine.splitLine(line)

@@ -1,7 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
-import at.msd.friehs_bicha.cdcsvparser.BuildConfig
 import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
+import kotlin.concurrent.Volatile
 
 /**
  * Price API key resolution. Precedence (one channel each):
@@ -20,15 +20,22 @@ import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
  */
 object PriceApiKey {
 
+    /** The build-time keys (step 2), set by the app at start; "" until then. */
+    @Volatile
+    var builtInCoinGecko: String = ""
+
+    @Volatile
+    var builtInCryptoCompare: String = ""
+
     /** Pure precedence function (JVM-tested). */
     fun resolve(runtime: String, buildTime: String): String =
         if (runtime.isNotBlank()) runtime.trim() else buildTime
 
     /** Effective CoinGecko key ("" = keyless). */
     fun coinGeckoKey(): String =
-        resolve(ServicePrefs.coinGeckoApiKey, BuildConfig.CG_API_KEY)
+        resolve(ServicePrefs.coinGeckoApiKey, builtInCoinGecko)
 
     /** Effective CryptoCompare key ("" = no deep history source). */
     fun cryptoCompareKey(): String =
-        resolve(ServicePrefs.cryptoCompareApiKey, BuildConfig.CC_API_KEY)
+        resolve(ServicePrefs.cryptoCompareApiKey, builtInCryptoCompare)
 }

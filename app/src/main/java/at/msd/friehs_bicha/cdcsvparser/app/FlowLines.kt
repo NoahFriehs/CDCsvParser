@@ -2,6 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.app
 
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
+import at.msd.friehs_bicha.cdcsvparser.util.sortedByKey
 
 /**
  * The core's cash flows (`coreQuery("FLOWS")`): per month income, spend,
@@ -214,7 +215,7 @@ object FlowLines {
     }
 
     /** The months folded per calendar year, oldest first. */
-    fun years(months: List<Month>): List<Year> = months.groupBy { it.month.year }.toSortedMap().map { (year, list) ->
+    fun years(months: List<Month>): List<Year> = months.groupBy { it.month.year }.sortedByKey().map { (year, list) ->
         Year(
             year = year,
             incomeEur = list.sumOf { it.incomeEur },
@@ -250,7 +251,7 @@ object FlowLines {
             (otherKey?.let { LiabilityLine.escapeField(it) } ?: "-") + ";" + (kind?.name ?: "NONE")
 
     /** A stable sheet id per bank row (the core keeps one ruling per row anyway). */
-    fun markId(bankKey: String): String = "fl-" + Integer.toHexString(bankKey.hashCode())
+    fun markId(bankKey: String): String = "fl-" + bankKey.hashCode().toUInt().toString(16)
 
     /** Upper case without spaces; null unless 15-34 letters and digits, two letters first. */
     fun normalizeIban(raw: String): String? {

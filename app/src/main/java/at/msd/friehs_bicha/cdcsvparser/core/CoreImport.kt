@@ -13,10 +13,8 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.savePath
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.app.ImportComposition
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
-import at.msd.friehs_bicha.cdcsvparser.sync.SyncStore
 import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
 import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
-import com.google.firebase.Firebase
 import kotlinx.io.files.Path
 import kotlinx.io.IOException
 import at.msd.friehs_bicha.cdcsvparser.util.exists
@@ -46,7 +44,7 @@ internal fun CoreService.handleFileImport(fileName: String, mode: Int) {
     val model = ImportPrefs.modelFiles.filter { Path(dir, it).exists() }
     val files = ImportComposition.compose(model, fileName, { a, b -> typeOfFile(a)?.let { it == typeOfFile(b) } == true }) { name ->
         // Synced sources accumulate next to the user's own imports.
-        if (name.startsWith(SyncStore.FILE_PREFIX)) {
+        if (name.startsWith(SYNC_FILE_PREFIX)) {
             ImportComposition.Part.BROKER
         } else {
             typeOfFile(name)?.let { ImportComposition.partOf(it) }

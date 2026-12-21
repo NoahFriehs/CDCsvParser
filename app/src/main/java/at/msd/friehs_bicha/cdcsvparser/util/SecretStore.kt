@@ -17,7 +17,8 @@ import kotlinx.atomicfu.locks.synchronized
 object SecretStore {
 
     const val FILE = "app_secrets.bin"
-    private const val KEY_ALIAS = "cdcsv_app_secrets_key"
+    /** The device key the app's cipher seals with. */
+    const val KEY_ALIAS = "cdcsv_app_secrets_key"
     private const val TAG = "SecretStore"
 
     private val serializer = MapSerializer(String.serializer(), String.serializer())
@@ -25,12 +26,13 @@ object SecretStore {
     private var cache: MutableMap<String, String>? = null
 
     /**
-     * Where the secrets live and the cipher that seals them (test seams: the
-     * JVM has no Keystore). The provider throws while the device key is not
-     * available; the cipher's [SecretCipher.open] throws on a file it cannot read.
+     * Where the secrets live and the cipher that seals them: the app sets the
+     * platform's cipher at start (tests a JVM one). The provider throws while
+     * the device key is not available; the cipher's [SecretCipher.open] throws
+     * on a file it cannot read.
      */
     internal var fileProvider: () -> Path = { Path(AppDirs.filesDir, FILE) }
-    internal var cipherProvider: () -> SecretCipher = { KeystoreSecretCipher(KEY_ALIAS) }
+    var cipherProvider: () -> SecretCipher = { throw IllegalStateException("No secret cipher on this platform") }
 
     fun get(key: String): String = synchronized(lock) { load()?.get(key).orEmpty() }
 
@@ -45,7 +47,7 @@ object SecretStore {
             cache = secrets
             true
         } catch (e: Exception) {
-            FileLog.e(TAG, "Writing the secrets failed: ${e.javaClass.simpleName}")
+            FileLog.e(TAG, "Writing the secrets failed: ${e::class.simpleName}")
             false
         }
     }
@@ -69,14 +71,14 @@ object SecretStore {
             val (cipher, sealed) = try {
                 cipher() to f.readBytes()
             } catch (e: Exception) {
-                FileLog.w(TAG, "The secrets are not readable right now: ${e.javaClass.simpleName}")
+                FileLog.w(TAG, "The secrets are not readable right now: ${e::class.simpleName}")
                 return null
             }
             try {
                 Json.decodeFromString(serializer, cipher.open(sealed).decodeToString()).toMutableMap()
             } catch (e: Exception) {
                 // Another device's file (the key never leaves the device) or a damaged one.
-                FileLog.w(TAG, "The secrets file is not readable here: ${e.javaClass.simpleName}")
+                FileLog.w(TAG, "The secrets file is not readable here: ${e::class.simpleName}")
                 mutableMapOf()
             }
         }

@@ -24,6 +24,8 @@ import kotlinx.coroutines.launch
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlin.concurrent.Volatile
+import kotlin.jvm.JvmStatic
+import at.msd.friehs_bicha.cdcsvparser.util.nowMs
 
 /**
  * Asset value class
@@ -371,7 +373,7 @@ class AssetValue private constructor() {
         val staticUsed = held.filter { cache.getStale(it) == null && staticPrice(it) > 0.0 }
         if (cacheUsed.isEmpty() && staticUsed.isEmpty()) return null
         val oldestMs = cache.creationTimesFor(cacheUsed).minOrNull()
-            ?.let { System.currentTimeMillis() - it.toEpochMilliseconds() }
+            ?.let { nowMs() - it.toEpochMilliseconds() }
         return OfflinePriceNote(
             oldestAgeMinutes = oldestMs?.let { (it / 60_000L).toInt() },
             usesStaticBaseline = staticUsed.isNotEmpty(),

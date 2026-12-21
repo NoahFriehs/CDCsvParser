@@ -4,6 +4,7 @@ import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.PlatformThread
 import kotlinx.datetime.LocalDate
 import kotlinx.atomicfu.atomic
+import at.msd.friehs_bicha.cdcsvparser.util.nowMs
 
 /**
  * A deep daily-EUR price source (history beyond CoinGecko's public 365-day
@@ -230,7 +231,7 @@ class CallSpacer(private val spacingMs: Long) {
     private val nextCallMs = atomic(0L)
 
     fun space() {
-        val now = System.currentTimeMillis()
+        val now = nowMs()
         val target = nextCallMs.value
         if (now < target) PlatformThread.sleep(target - now)
         nextCallMs.value = maxOf(now, target) + spacingMs

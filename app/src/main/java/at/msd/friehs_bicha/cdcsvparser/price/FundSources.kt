@@ -164,8 +164,8 @@ object FundSources {
         val byKey = LinkedHashMap<String, Top>()
         for (h in holdings) {
             if (!(h.weightPct > 0.0)) continue
-            h.country?.let { countries.merge(it, h.weightPct, Double::plus) }
-            h.sector?.let { sectors.merge(it, h.weightPct, Double::plus) }
+            h.country?.let { countries[it] = (countries[it] ?: 0.0) + h.weightPct }
+            h.sector?.let { sectors[it] = (sectors[it] ?: 0.0) + h.weightPct }
             val key = keyOf(h.isin ?: h.name)
             if (key.isEmpty()) continue
             val old = byKey[key]

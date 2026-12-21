@@ -32,7 +32,7 @@ internal object LogTrim {
         val kept = ArrayDeque<String>()
         var size = 0L
         for (line in file.readLines().asReversed()) {
-            val lineBytes = line.toByteArray().size + 1L
+            val lineBytes = line.encodeToByteArray().size + 1L
             if (size + lineBytes > budget) break
             kept.addFirst(line)
             size += lineBytes

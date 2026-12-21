@@ -2,6 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.price
 
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import kotlin.concurrent.Volatile
+import at.msd.friehs_bicha.cdcsvparser.util.nowMs
 
 /**
  * CoinGecko rate-limit state.
@@ -34,7 +35,7 @@ internal class CoinGeckoThrottle {
      * the network right now (cooldown or blackout), else 0.
      */
     fun skipMs(): Long {
-        val now = System.currentTimeMillis()
+        val now = nowMs()
         val until = maxOf(cooldownUntilMs, blackoutUntilMs)
         return (until - now).coerceAtLeast(0)
     }
@@ -46,9 +47,9 @@ internal class CoinGeckoThrottle {
     fun note429() {
         consecutive429++
         val cooldownMs = minOf(45_000L * consecutive429, 300_000L)
-        cooldownUntilMs = System.currentTimeMillis() + cooldownMs
+        cooldownUntilMs = nowMs() + cooldownMs
         if (consecutive429 >= BLACKOUT_AFTER_429S) {
-            blackoutUntilMs = System.currentTimeMillis() + BLACKOUT_MS
+            blackoutUntilMs = nowMs() + BLACKOUT_MS
             FileLog.w(
                 TAG,
                 "Rate limited (consecutive #$consecutive429); backing off for ${BLACKOUT_MS / 60_000} min instead of retrying."

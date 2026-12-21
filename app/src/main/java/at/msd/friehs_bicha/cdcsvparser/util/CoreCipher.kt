@@ -53,8 +53,8 @@ object CoreCipher {
     // this build cannot read; see DocCipherDecision.CiphertextTooNew).
     const val CIPHER_VERSION = 1
 
-    const val KEY_MODEL_KEYSTORE = "keystore"
-    const val KEY_MODEL_PASSWORD = "password"
+    const val KEY_MODEL_KEYSTORE = ServicePrefs.KEY_MODEL_KEYSTORE
+    const val KEY_MODEL_PASSWORD = ServicePrefs.KEY_MODEL_PASSWORD
     val KEY_MODELS = setOf(KEY_MODEL_KEYSTORE, KEY_MODEL_PASSWORD)
 
     // Document field names (top level, next to `appSettings`).

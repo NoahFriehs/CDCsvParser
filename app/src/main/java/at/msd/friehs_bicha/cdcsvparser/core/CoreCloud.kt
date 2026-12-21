@@ -4,7 +4,6 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.errorCounter
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.hasCryptoTx
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.hasCardTx
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.isCoreInitialized
-import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.user
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.logFilePath
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.savePath
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.isRunning
@@ -50,8 +49,7 @@ private const val TAG = "CoreService"
  * Saves the data to Firebase
  */
 internal suspend fun CoreService.handleSaveDataToFirebase() {
-    user = FirebaseAuth.getInstance().currentUser
-    if (user == null) {
+    if (FirebaseAuth.getInstance().currentUser == null) {
         FileLog.e(TAG, "User is null")
         return
     }
@@ -283,4 +281,11 @@ private fun CoreService.restoreFromExport(export: String): Boolean {
         Toasts.show(App.instance, App.instance.getString(R.string.cloud_restore_sheet_kept), Toast.LENGTH_LONG)
     }
     return restored
+}
+
+/** The Firebase [CloudSync]. */
+object FirebaseCloudSync : CloudSync {
+    override suspend fun load(service: CoreService) = service.handleLoadFromCloud()
+
+    override suspend fun save(service: CoreService) = service.handleSaveDataToFirebase()
 }

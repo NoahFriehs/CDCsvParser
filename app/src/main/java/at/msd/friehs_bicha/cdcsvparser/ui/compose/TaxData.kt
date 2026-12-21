@@ -11,9 +11,9 @@ import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.E1kvLines
 import at.msd.friehs_bicha.cdcsvparser.app.TaxLines
 import at.msd.friehs_bicha.cdcsvparser.app.TaxPriceLine
+import at.msd.friehs_bicha.cdcsvparser.app.fxRatesFor
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
-import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.now
@@ -77,13 +77,6 @@ internal fun e1kvReport(year: Int, data: E1kvLines.Year?, o: TaxLines.Overview):
 
 /** A tax day as the user reads dates (the locale's medium style). */
 internal fun dayText(day: LocalDate): String = DateFormats.day(day)
-
-/** The daily EUR rates of every currency in [needs]' FX lines (fetched when missing; blocking). */
-internal fun fxRatesFor(needs: List<String>): Map<String, List<Pair<Long, Double>>> {
-    val currencies = needs.filter { it.startsWith("FX;") }.map { it.split(';')[1] }.distinct()
-    currencies.forEach { StockPriceStore.refreshFxSync(it) }
-    return currencies.associateWith { StockPriceStore.fxRate(it)?.second.orEmpty() }
-}
 
 /** Asks the core what it needs, answers from the FX and coin histories, runs the overview. */
 internal fun computeOverview(coins: Map<String, List<Pair<Long, Double>>>): TaxData {

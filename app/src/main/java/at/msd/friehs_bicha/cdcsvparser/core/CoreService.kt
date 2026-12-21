@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.app.MappingPreview
 import at.msd.friehs_bicha.cdcsvparser.app.MappingProfile
@@ -12,8 +11,6 @@ import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
-import com.google.firebase.Firebase
-import com.google.firebase.auth.FirebaseAuth
 import kotlinx.io.files.Path
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -28,6 +25,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.serialDispatcher
 import kotlin.time.Duration.Companion.seconds
 import kotlin.concurrent.Volatile
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.IO
 
 /**
  * The app-scoped host of the C++ core: one instance per process, created
@@ -38,7 +36,7 @@ import kotlinx.coroutines.runBlocking
 class CoreService private constructor() {
 
     internal val scope = coreScope(coreDispatcher) { e ->
-        FileLog.e(TAG, "Core job failed: ${e.javaClass.name}: ${e.message}")
+        FileLog.e(TAG, "Core job failed: ${e::class.qualifiedName}: ${e.message}")
         errorCounter.post((errorCounter.value ?: 0) + 1)
     }
 
@@ -62,11 +60,13 @@ class CoreService private constructor() {
     }
 
     fun dispatchLoadFromCloud() {
-        scope.launch { handleLoadFromCloud() }
+        val sync = cloudSync ?: return
+        scope.launch { sync.load(this@CoreService) }
     }
 
     fun dispatchSaveToCloud() {
-        scope.launch { handleSaveDataToFirebase() }
+        val sync = cloudSync ?: return
+        scope.launch { sync.save(this@CoreService) }
     }
 
     /**
@@ -206,7 +206,7 @@ class CoreService private constructor() {
         internal const val PARSE_BUDGET_MS = 120_000L
 
         /** Every core call: the codec over the native library's one verb entry. */
-        private val codec = CoreCodec(JniCoreNative) { FileLog.e(TAG, it) }
+        private val codec = CoreCodec(coreNative) { FileLog.e(TAG, it) }
 
         fun getDailySeries(): Array<String>? = codec.dailySeries()?.toTypedArray()
 
@@ -419,7 +419,7 @@ class CoreService private constructor() {
 
         private val stockPassRunning = atomic(false)
         private val stockScope = coreScope(Dispatchers.IO) { e ->
-            FileLog.e(TAG, "Stock price pass failed: ${e.javaClass.name}: ${e.message}")
+            FileLog.e(TAG, "Stock price pass failed: ${e::class.qualifiedName}: ${e.message}")
         }
 
         /** Runs [refreshStockPricesSync] in the background, at most one at a time. */
@@ -628,7 +628,7 @@ class CoreService private constructor() {
 
         /** Fire-and-forget core work (a re-post); a failure is logged, never thrown. */
         private val coreJobs = coreScope(coreDispatcher) { e ->
-            FileLog.e(TAG, "Core task failed: ${e.javaClass.name}: ${e.message}")
+            FileLog.e(TAG, "Core task failed: ${e::class.qualifiedName}: ${e.message}")
         }
 
         /** Queues [block] on the core thread without waiting for it. */
@@ -723,7 +723,6 @@ class CoreService private constructor() {
         val assetMaps = CoreFeed<ArrayList<AssetEntry>>()
         val errorCounter = CoreFeed<Int>()
         val priceProvider: AssetValue = AssetValue.getInstance()
-        @Volatile var user = FirebaseAuth.getInstance().currentUser
 
         val path: String
             get() = AppDirs.filesDir.toString()
@@ -740,13 +739,10 @@ class CoreService private constructor() {
         init {
             assetMaps.post(ArrayList())
             //mkdir for save
-            try {
-                System.loadLibrary("cdcsvparser")
+            if (coreNative.load()) {
                 isCoreInitialized = true
                 isInitialized = true
                 FileLog.d(TAG, "Core library loaded.")
-            } catch (e: UnsatisfiedLinkError) {
-                FileLog.e(TAG, "Failed to load native library: ${e.message}")
             }
         }
 

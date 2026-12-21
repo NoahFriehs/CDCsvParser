@@ -7,6 +7,9 @@ package at.msd.friehs_bicha.cdcsvparser.core
  */
 interface CoreNative {
 
+    /** Makes the library callable; false = the core is unavailable (logged). */
+    fun load(): Boolean = true
+
     /** Runs [verb] with the UTF-8 [payload]; the UTF-8 result, null when none came back. Core thread only. */
     fun call(verb: String, payload: ByteArray): ByteArray?
 

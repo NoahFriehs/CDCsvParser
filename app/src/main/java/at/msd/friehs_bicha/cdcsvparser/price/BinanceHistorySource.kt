@@ -6,6 +6,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
+import at.msd.friehs_bicha.cdcsvparser.util.sortedByKey
 
 /**
  * Binance deep history - free, keyless (the public market-data host), daily
@@ -51,7 +52,7 @@ class BinanceHistorySource(
             }
             usdt?.forEach { (day, close) ->
                 val rate = rateOn(day) ?: return@forEach
-                byDay.putIfAbsent(day, close * rate)
+                byDay.getOrPut(day) { close * rate }
             }
         }
         return trimWindow(fromDay, toDay, byDay)
@@ -69,7 +70,7 @@ class BinanceHistorySource(
                 eurUsdtFrom = fromDay
             }
         }
-        return eurUsdt.filterKeys { it in fromDay..toDay }.toSortedMap().map { it.key to it.value }
+        return eurUsdt.filterKeys { it in fromDay..toDay }.sortedByKey().map { it.key to it.value }
     }
 
     /** The EUR-per-USDT rate valid on [day]: that day's, else the last one at most [MAX_RATE_GAP_DAYS] before. */
