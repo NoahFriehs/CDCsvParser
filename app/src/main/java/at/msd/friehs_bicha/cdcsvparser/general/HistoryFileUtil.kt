@@ -1,8 +1,11 @@
 package at.msd.friehs_bicha.cdcsvparser.general
 
-import java.io.File
+import kotlinx.io.files.Path
 import java.security.MessageDigest
 import kotlinx.datetime.LocalDate
+import at.msd.friehs_bicha.cdcsvparser.util.readBytes
+import at.msd.friehs_bicha.cdcsvparser.util.length
+import at.msd.friehs_bicha.cdcsvparser.util.lastModified
 
 /**
  * Pure kernels for the upload history list : content-identity
@@ -27,7 +30,7 @@ object HistoryFileUtil {
      * equal-size pre-filter (the cheap miss check), then a full SHA-256
      * compare on the size-equal candidates. Null when nothing matches.
      */
-    fun findIdentical(existing: List<File>, incomingBytes: ByteArray): File? {
+    fun findIdentical(existing: List<Path>, incomingBytes: ByteArray): Path? {
         val incomingHash = sha256(incomingBytes)
         return existing.firstOrNull {
             it.length() == incomingBytes.size.toLong() &&
@@ -51,7 +54,7 @@ object HistoryFileUtil {
      * for another full window). Newest first, like the history list; an
      * empty result is valid.
      */
-    fun purgeCandidates(files: List<File>, now: Long, maxAgeMs: Long = PURGE_MAX_AGE_MS): List<File> =
+    fun purgeCandidates(files: List<Path>, now: Long, maxAgeMs: Long = PURGE_MAX_AGE_MS): List<Path> =
         files
             .filter { it.lastModified() < now - maxAgeMs }
             .sortedByDescending { it.lastModified() }

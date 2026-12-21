@@ -59,6 +59,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDateTime
+import at.msd.friehs_bicha.cdcsvparser.util.toFile
 
 /**
  * Settings state: every toggle/field mirrors its DataStore value (written
@@ -219,7 +220,7 @@ class SettingsViewModel : ViewModel() {
     fun changeLogFilter(index: Int) { logFilterIndex = index; refreshLog() }
 
     private fun logFile(fileIndex: Int): File =
-        if (fileIndex == 0) FileLog.getLogFiles() else File(Core.logFilePath)
+        if (fileIndex == 0) FileLog.getLogFiles().toFile() else File(Core.logFilePath)
 
     private fun refreshLog() {
         if (!logVisible) return

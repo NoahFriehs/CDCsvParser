@@ -7,7 +7,6 @@ import at.msd.friehs_bicha.cdcsvparser.app.SpendingLines
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
-import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -23,6 +22,7 @@ import kotlinx.datetime.toJavaYearMonth
 import java.io.File
 import java.io.IOException
 import java.time.YearMonth
+import at.msd.friehs_bicha.cdcsvparser.util.writeAtomic
 
 /**
  * The "this month" widget's snapshot file and its writer: the current
@@ -80,7 +80,7 @@ object MonthWidgetStore {
         mutex.withLock {
             if (!snapshot.needsWrite(read(context))) return
             try {
-                FileUtil.writeAtomic(file(context), MonthSnapshot.encode(snapshot))
+                file(context).writeAtomic(MonthSnapshot.encode(snapshot))
             } catch (e: IOException) {
                 FileLog.w(TAG, "Month widget snapshot not written: $e")
                 return

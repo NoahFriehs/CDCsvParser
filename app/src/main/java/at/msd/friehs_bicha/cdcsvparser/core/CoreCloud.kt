@@ -38,8 +38,10 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
-import java.io.File
-import java.io.IOException
+import kotlinx.io.files.Path
+import kotlinx.io.IOException
+import at.msd.friehs_bicha.cdcsvparser.util.writeText
+import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 
 
 private const val TAG = "CoreService"
@@ -262,7 +264,7 @@ private fun CoreService.restoreFromExport(export: String): Boolean {
         return false
     }
     try {
-        File(App.instance.filesDir, CLOUD_EXPORT_FILE).writeText(export)
+        Path(AppDirs.filesDir, CLOUD_EXPORT_FILE).writeText(export)
     } catch (e: IOException) {
         FileLog.e(TAG, "Writing the cloud export failed: $e")
         errorCounter.post((errorCounter.value ?: 0) + 1)

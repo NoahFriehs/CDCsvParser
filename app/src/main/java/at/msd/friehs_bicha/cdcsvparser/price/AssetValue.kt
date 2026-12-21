@@ -2,13 +2,12 @@ package at.msd.friehs_bicha.cdcsvparser.price
 
 
 import android.os.Looper
-import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.OfflinePriceNote
 import at.msd.friehs_bicha.cdcsvparser.core.WipeEpoch
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
-import java.io.File
+import kotlinx.io.files.Path
 import java.io.Serializable
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
@@ -16,6 +15,10 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
+import at.msd.friehs_bicha.cdcsvparser.util.exists
+import at.msd.friehs_bicha.cdcsvparser.util.readText
+import at.msd.friehs_bicha.cdcsvparser.util.writeAtomic
+import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 
 /**
  * Asset value class
@@ -31,7 +34,7 @@ class AssetValue private constructor() : Serializable {
      * context exists, e.g. in JVM tests): a cold start values the cards from
      * them at once, the first fetch refreshes them.
      */
-    internal var cacheFile: File? = runCatching { File(App.instance.filesDir, CACHE_FILE_NAME) }.getOrNull()
+    internal var cacheFile: Path? = runCatching { Path(AppDirs.filesDir, CACHE_FILE_NAME) }.getOrNull()
 
     init {
         cacheFile?.takeIf { it.exists() }?.let { file ->
@@ -48,7 +51,7 @@ class AssetValue private constructor() : Serializable {
     @Synchronized
     private fun persistCache() {
         val file = cacheFile ?: return
-        runCatching { FileUtil.writeAtomic(file, cache.toJson()) }.onFailure { FileLog.w("AssetValue", "Writing the price cache file failed: $it") }
+        runCatching { file.writeAtomic(cache.toJson()) }.onFailure { FileLog.w("AssetValue", "Writing the price cache file failed: $it") }
     }
 
     /**

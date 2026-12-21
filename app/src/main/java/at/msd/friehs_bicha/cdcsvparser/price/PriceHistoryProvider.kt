@@ -8,7 +8,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
-import java.io.File
+import kotlinx.io.files.Path
+import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 
 /**
  * Historical EUR price series for the chart panels. Per symbol the
@@ -40,7 +41,7 @@ class PriceHistoryProvider(
     private val prices: CryptoPricesCryptoCompare,
     private val deepChain: DeepHistoryChain = defaultDeepChain(),
     /** Where `history_prices.json` lives (the app's files dir). */
-    private val cacheDir: () -> File = { App.instance.filesDir },
+    private val cacheDir: () -> Path = { AppDirs.filesDir },
     /** The phase-1b / phase-3 intraday refinement. */
     private val newIntraday: () -> IntradayHistory = { IntradayHistory(prices) },
 ) {
@@ -51,8 +52,8 @@ class PriceHistoryProvider(
         val firstDay: Long get() = points.firstOrNull()?.first ?: fetchedDay
     }
 
-    private val cacheFile: File by lazy {
-        File(cacheDir(), CACHE_FILE_NAME)
+    private val cacheFile: Path by lazy {
+        Path(cacheDir(), CACHE_FILE_NAME)
     }
 
     /** In-memory copy of the cache file, loaded on demand. */

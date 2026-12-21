@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
-import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.core.WipeEpoch
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
@@ -8,7 +7,11 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.number
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import java.io.File
+import kotlinx.io.files.Path
+import at.msd.friehs_bicha.cdcsvparser.util.exists
+import at.msd.friehs_bicha.cdcsvparser.util.readText
+import at.msd.friehs_bicha.cdcsvparser.util.writeAtomic
+import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 
 /**
  * What the keyed CryptoCompare deep source has spent and already learned,
@@ -30,7 +33,7 @@ import java.io.File
  * were spent).
  */
 class CcDeepLedger(
-    private val file: () -> File? = { null },
+    private val file: () -> Path? = { null },
     private val todayUtcDay: () -> Long = PriceHistoryProvider::todayUtcDay,
 ) {
     @Serializable
@@ -115,7 +118,7 @@ class CcDeepLedger(
         state = next
         val target = file() ?: return
         try {
-            FileUtil.writeAtomic(target, json.encodeToString(State.serializer(), next))
+            target.writeAtomic(json.encodeToString(State.serializer(), next))
         } catch (e: Exception) {
             FileLog.w(TAG, "Failed to save the CC ledger: $e")
         }
@@ -131,7 +134,7 @@ class CcDeepLedger(
         private val json = Json { ignoreUnknownKeys = true }
 
         val shared: CcDeepLedger by lazy {
-            CcDeepLedger(file = { runCatching { File(App.instance.filesDir, FILE_NAME) }.getOrNull() })
+            CcDeepLedger(file = { runCatching { Path(AppDirs.filesDir, FILE_NAME) }.getOrNull() })
         }
     }
 }

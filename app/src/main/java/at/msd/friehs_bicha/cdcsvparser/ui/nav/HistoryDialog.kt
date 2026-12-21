@@ -40,6 +40,8 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.ExportGuideSheet
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.HistoryDialogContent
 import at.msd.friehs_bicha.cdcsvparser.ui.display.providerLabel
 import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
+import at.msd.friehs_bicha.cdcsvparser.util.toFile
+import at.msd.friehs_bicha.cdcsvparser.util.toKotlinxPath
 import java.io.File
 
 /**
@@ -219,7 +221,8 @@ private fun rememberHistorySetup(prechecked: Boolean): HistorySetup {
             .filterTo(mutableSetOf()) { it in existingNames }
         HistorySetup(
             files = fileList,
-            purgeCandidates = HistoryFileUtil.purgeCandidates(fileList, System.currentTimeMillis()),
+            purgeCandidates = HistoryFileUtil.purgeCandidates(fileList.map { it.toKotlinxPath() }, System.currentTimeMillis())
+                .map { it.toFile() },
             initialSelected = initialSelected,
             partialNames = partialNames,
             inUseNames = ImportPrefs.modelFiles.filterTo(mutableSetOf()) { it in existingNames },

@@ -2,12 +2,12 @@ package at.msd.friehs_bicha.cdcsvparser.sync
 
 import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.util.CoreCipher
-import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import java.io.File
 import javax.crypto.SecretKey
+import at.msd.friehs_bicha.cdcsvparser.util.writeAtomic
 
 /**
  * The connected sources and their sync state (`sync_state.json`), and the
@@ -77,7 +77,7 @@ object SyncStore {
     }
 
     fun save(sources: List<Source>) = synchronized(lock) {
-        FileUtil.writeAtomic(File(dir(), STATE_FILE), json.encodeToString(ListSerializer(Source.serializer()), sources))
+        File(dir(), STATE_FILE).writeAtomic(json.encodeToString(ListSerializer(Source.serializer()), sources))
     }
 
     fun update(id: String, change: (Source) -> Source) = synchronized(lock) {
@@ -103,7 +103,7 @@ object SyncStore {
 
     fun saveKrakenKey(key: KrakenKey) {
         val blob = CoreCipher.encrypt(deviceKey(), json.encodeToString(KrakenKey.serializer(), key).toByteArray())
-        FileUtil.writeAtomic(File(dir(), SECRET_FILE), blob)
+        File(dir(), SECRET_FILE).writeAtomic(blob)
     }
 
     fun krakenKey(): KrakenKey? {

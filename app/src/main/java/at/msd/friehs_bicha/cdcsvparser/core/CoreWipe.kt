@@ -4,12 +4,18 @@ import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.AssetLogos
 import at.msd.friehs_bicha.cdcsvparser.sync.SyncStore
+import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.delete
+import at.msd.friehs_bicha.cdcsvparser.util.exists
+import at.msd.friehs_bicha.cdcsvparser.util.isFile
+import at.msd.friehs_bicha.cdcsvparser.util.listFiles
+import at.msd.friehs_bicha.cdcsvparser.util.writeText
 import at.msd.friehs_bicha.cdcsvparser.widget.MonthWidgetStore
 import at.msd.friehs_bicha.cdcsvparser.widget.WidgetStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
+import kotlinx.io.files.Path
 
 /**
  * The "delete all data" action (the in-app data-deletion
@@ -46,21 +52,21 @@ suspend fun CoreService.Companion.deleteAllData(): DataWipe.Result {
                         // there; deleting the directory content
                         // covers any of them present).
                         DataWipe.Step.CORE_SAVE_FILES ->
-                            File(savePath).listFiles()
+                            Path(savePath).listFiles()
                                 ?.filter { it.isFile }
                                 ?.count { it.delete() } ?: 0
 
                         DataWipe.Step.PRICE_CACHE_FILES ->
                             DataWipe.PRICE_CACHE_FILE_NAMES.count {
-                                File(App.instance.filesDir, it).delete()
+                                Path(AppDirs.filesDir, it).delete()
                             }
 
                         // The upload history list is exactly the
                         // CSV files in the app's files dir (the
                         // history dialog lists the same set).
                         else ->
-                            App.instance.filesDir
-                                .listFiles { f -> f.isFile && f.name.endsWith(".csv") }
+                            AppDirs.filesDir
+                                .listFiles()?.filter { f -> f.isFile && f.name.endsWith(".csv") }
                                 ?.count { it.delete() } ?: 0
                     }
                 }
@@ -79,7 +85,7 @@ suspend fun CoreService.Companion.deleteAllData(): DataWipe.Result {
             DataWipe.Step.SYNC_SOURCES ->
                 withContext(Dispatchers.IO) {
                     filesDeleted += listOf(SyncStore.STATE_FILE, SyncStore.SECRET_FILE)
-                        .count { File(App.instance.filesDir, it).delete() }
+                        .count { Path(AppDirs.filesDir, it).delete() }
                 }
 
             DataWipe.Step.WIDGET_SNAPSHOT ->
@@ -94,7 +100,7 @@ suspend fun CoreService.Companion.deleteAllData(): DataWipe.Result {
                 withContext(Dispatchers.IO) {
                     runCatching { FileLog.clearLog() }
                     runCatching {
-                        val coreLog = File(logFilePath)
+                        val coreLog = Path(logFilePath)
                         if (coreLog.exists()) coreLog.writeText("")
                     }
                 }

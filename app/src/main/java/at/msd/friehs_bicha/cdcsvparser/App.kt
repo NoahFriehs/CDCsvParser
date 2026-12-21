@@ -14,6 +14,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
+import kotlinx.io.files.Path
 
 /**
  * Application entry point: boots the crash hook, then the app
@@ -51,6 +53,7 @@ class App : Application() {
      */
     private fun initAppInstances() {
         instance = this
+        AppDirs.init(Path(filesDir.path))
         FileLog.init()
         CoreService.isInitialized // init core service companion to check for .so
     }

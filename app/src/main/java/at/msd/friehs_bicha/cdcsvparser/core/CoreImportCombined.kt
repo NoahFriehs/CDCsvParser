@@ -9,13 +9,13 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.lastParseBudge
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.lastParseUnprocessedRows
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.logFilePath
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.savePath
-import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
 import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
-import java.io.File
-import java.io.IOException
+import kotlinx.io.files.Path
+import kotlinx.io.IOException
+import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 
 private const val TAG = "CoreService"
 
@@ -59,7 +59,7 @@ internal fun CoreService.parseCombinedSelection(fileNames: List<String>, setting
     val contents = ArrayList<List<String>>(fileNames.size)
     for (name in fileNames) {
         val data = try {
-            FileUtil.getFileContent(File(App.instance.filesDir, name))
+            FileUtil.getFileContent(Path(AppDirs.filesDir, name))
         } catch (e: IOException) {
             FileLog.e(TAG, "Combined selection: reading $name from storage failed: $e")
             errorCounter.post(errorCounter.value?.plus(1) ?: 1)

@@ -9,7 +9,10 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
-import java.io.File
+import kotlinx.io.files.Path
+import at.msd.friehs_bicha.cdcsvparser.util.exists
+import at.msd.friehs_bicha.cdcsvparser.util.readText
+import at.msd.friehs_bicha.cdcsvparser.util.writeAtomic
 
 /**
  * The on-disk shape both price-history caches share:
@@ -27,7 +30,7 @@ internal object SeriesCacheFile {
      * skipped, malformed points dropped. A missing file reads as empty;
      * an unparsable one throws (the caller logs and refetches).
      */
-    fun read(file: File, stampKey: String): Map<String, Entry> {
+    fun read(file: Path, stampKey: String): Map<String, Entry> {
         if (!file.exists()) return emptyMap()
         val root = Json.parseToJsonElement(file.readText()).jsonObject
         val out = LinkedHashMap<String, Entry>()
@@ -55,7 +58,7 @@ internal object SeriesCacheFile {
      * write gets its own temp file and the renames are serialized: two
      * writers sharing one temp name interleave into an unreadable cache.
      */
-    fun write(file: File, stampKey: String, entries: Map<String, Entry>) {
+    fun write(file: Path, stampKey: String, entries: Map<String, Entry>) {
         val root = JsonObject(
             entries.mapValues { (_, entry) ->
                 JsonObject(
@@ -68,6 +71,6 @@ internal object SeriesCacheFile {
                 )
             },
         )
-        FileUtil.writeAtomic(file, root.toString())
+        file.writeAtomic(root.toString())
     }
 }

@@ -7,8 +7,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.File
+import kotlinx.io.files.Path
 import kotlinx.datetime.LocalDate
+import at.msd.friehs_bicha.cdcsvparser.util.writeText
+import at.msd.friehs_bicha.cdcsvparser.util.lastModified
+import at.msd.friehs_bicha.cdcsvparser.util.setLastModified
+import at.msd.friehs_bicha.cdcsvparser.util.toKotlinxPath
 
 class HistoryFileUtilTest {
 
@@ -18,8 +22,8 @@ class HistoryFileUtilTest {
 
     private val now = 1_730_000_000_000L  // arbitrary, far from the 30-d math
 
-    private fun mk(name: String, content: String, mtime: Long): File {
-        val f = tmp.newFile(name)
+    private fun mk(name: String, content: String, mtime: Long): Path {
+        val f = tmp.newFile(name).toKotlinxPath()
         f.writeText(content)
         assertTrue("test precondition: mtime must stick", f.setLastModified(mtime))
         return f
@@ -84,7 +88,7 @@ class HistoryFileUtilTest {
         val oneMsOlder = mk("older.csv", "x", boundary - 1)
         val fresh = mk("fresh.csv", "x", now - 1)
         val out = HistoryFileUtil.purgeCandidates(listOf(exactly30dOld, oneMsOlder, fresh), now)
-        assertEquals(listOf<File>(oneMsOlder), out)
+        assertEquals(listOf<Path>(oneMsOlder), out)
     }
 
     @Test
@@ -99,7 +103,7 @@ class HistoryFileUtilTest {
         val old2 = mk("old2.csv", "x", now - 31 * 24 * 60 * 60 * 1000L - 250)
         val new1 = mk("new1.csv", "x", now - 1000)
         val allOld = HistoryFileUtil.purgeCandidates(listOf(old1, old2, old3), now)
-        assertEquals(listOf<File>(old3, old2, old1), allOld)
+        assertEquals(listOf<Path>(old3, old2, old1), allOld)
         assertTrue(HistoryFileUtil.purgeCandidates(listOf(new1), now).isEmpty())
     }
 
@@ -108,7 +112,7 @@ class HistoryFileUtilTest {
         val justInside = mk("in.csv", "x", now - 5_000)
         val justOutside = mk("out.csv", "x", now - 5_001)
         val out = HistoryFileUtil.purgeCandidates(listOf(justInside, justOutside), now, maxAgeMs = 5_000)
-        assertEquals(listOf<File>(justOutside), out)
+        assertEquals(listOf<Path>(justOutside), out)
     }
 
     // ---------- normalizeCombinedSelection ----------

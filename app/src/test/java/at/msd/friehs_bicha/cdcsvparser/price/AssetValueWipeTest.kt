@@ -6,9 +6,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
-import java.io.File
+import kotlinx.io.files.Path
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import at.msd.friehs_bicha.cdcsvparser.util.exists
+import at.msd.friehs_bicha.cdcsvparser.util.delete
+import at.msd.friehs_bicha.cdcsvparser.util.deleteRecursively
 
 /**
  * "Delete all data" while a price fetch is on the network: the answer of
@@ -27,8 +30,8 @@ class AssetValueWipeTest {
     }
 
     private val assetValue = AssetValue.getInstance()
-    private lateinit var dir: File
-    private var savedFile: File? = null
+    private lateinit var dir: Path
+    private var savedFile: Path? = null
 
     /** What the wipe does to the crypto price cache. */
     private fun wipe() {
@@ -41,8 +44,8 @@ class AssetValueWipeTest {
     fun setUp() {
         AssetValue.clearPriceCache()
         savedFile = assetValue.cacheFile
-        dir = kotlin.io.path.createTempDirectory("prices").toFile()
-        assetValue.cacheFile = File(dir, AssetValue.CACHE_FILE_NAME)
+        dir = Path(kotlin.io.path.createTempDirectory("prices").toString())
+        assetValue.cacheFile = Path(dir, AssetValue.CACHE_FILE_NAME)
         assetValue.staticLookup = { 0.0 }
         assetValue.isConnected = true
         assetValue.isRunning = true

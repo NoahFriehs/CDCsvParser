@@ -7,7 +7,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.File
+import kotlinx.io.files.Path
+import at.msd.friehs_bicha.cdcsvparser.util.exists
+import at.msd.friehs_bicha.cdcsvparser.util.delete
+import at.msd.friehs_bicha.cdcsvparser.util.toKotlinxPath
 
 /**
  * "Delete all data" while the chart's history pass is on the network: the
@@ -29,7 +32,7 @@ class HistoryCacheWipeTest {
         }
     }
 
-    private fun provider(dir: File, source: DeepHistorySource): PriceHistoryProvider {
+    private fun provider(dir: Path, source: DeepHistorySource): PriceHistoryProvider {
         val prices = CryptoPricesCryptoCompare()
         return PriceHistoryProvider(
             prices,
@@ -41,8 +44,8 @@ class HistoryCacheWipeTest {
 
     @Test
     fun aPassRunningThroughAWipeLeavesTheCacheDeleted() = runTest {
-        val dir = tmp.newFolder()
-        val cache = File(dir, PriceHistoryProvider.CACHE_FILE_NAME)
+        val dir = tmp.newFolder().toKotlinxPath()
+        val cache = Path(dir, PriceHistoryProvider.CACHE_FILE_NAME)
         var fetches = 0
         val source = Source {
             // The wipe lands while the second symbol is fetched: the first
@@ -59,8 +62,8 @@ class HistoryCacheWipeTest {
 
     @Test
     fun aPassWithoutAWipeStillSaves() = runTest {
-        val dir = tmp.newFolder()
+        val dir = tmp.newFolder().toKotlinxPath()
         provider(dir, Source {}).ensureAll(symbols = listOf("BTC"), days = 30, anchorDay = null)
-        assertTrue(File(dir, PriceHistoryProvider.CACHE_FILE_NAME).exists())
+        assertTrue(Path(dir, PriceHistoryProvider.CACHE_FILE_NAME).exists())
     }
 }

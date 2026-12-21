@@ -1,14 +1,10 @@
 package at.msd.friehs_bicha.cdcsvparser.logging
 
-import at.msd.friehs_bicha.cdcsvparser.App
 
 import android.util.Log
 import at.msd.friehs_bicha.cdcsvparser.util.LogPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.now
-import java.io.BufferedWriter
-import java.io.File
-import java.io.FileWriter
-import java.io.PrintWriter
+import kotlinx.io.files.Path
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -16,6 +12,14 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.format
 import kotlinx.datetime.format.char
+import at.msd.friehs_bicha.cdcsvparser.util.exists
+import at.msd.friehs_bicha.cdcsvparser.util.mkdirs
+import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
+import kotlinx.io.buffered
+import kotlinx.io.files.SystemFileSystem
+import kotlinx.io.writeString
+import at.msd.friehs_bicha.cdcsvparser.util.writeText
+import kotlinx.io.Sink
 
 /**
  * This class is used to log to a file.
@@ -97,7 +101,7 @@ class FileLog {
         private fun startWriterThread() {
             if (writerThread?.isAlive == true) return
             writerThread = thread(name = "filelog-writer", isDaemon = true) {
-                var buffer: BufferedWriter? = null
+                var buffer: Sink? = null
                 var openEpoch = Int.MIN_VALUE
                 var sinceFlush = 0
                 while (true) {
@@ -108,9 +112,7 @@ class FileLog {
                         } catch (_: Exception) {
                             // ignore
                         }
-                        buffer = BufferedWriter(
-                            FileWriter(File(App.instance.filesDir, LOG_FILENAME), true)
-                        )
+                        buffer = SystemFileSystem.sink(Path(AppDirs.filesDir, LOG_FILENAME), append = true).buffered()
                         openEpoch = epoch
                         sinceFlush = 0
                     }
@@ -124,8 +126,7 @@ class FileLog {
                             continue
                         }
                         val timestamp = LocalDateTime.now().format(dateTimeFormatter)
-                        buffer.write("$timestamp ${logLevelToString(entry.level)} ${entry.tag}: ${entry.message}")
-                        buffer.newLine()
+                        buffer.writeString("$timestamp ${logLevelToString(entry.level)} ${entry.tag}: ${entry.message}\n")
                         sinceFlush++
                         if (sinceFlush >= 20) {
                             buffer.flush()
@@ -182,10 +183,10 @@ class FileLog {
         }
 
         private fun createLogFileIfNeeded() {
-            val logFile = File(App.instance.filesDir, LOG_FILENAME)
+            val logFile = Path(AppDirs.filesDir, LOG_FILENAME)
             if (!logFile.exists()) {
-                logFile.parentFile?.mkdirs()
-                logFile.createNewFile()
+                logFile.parent?.mkdirs()
+                logFile.writeText("")
             } else {
                 try {
                     // The trim renames a new file over the old one: a live
@@ -199,12 +200,12 @@ class FileLog {
         }
 
         fun clearLog() {
-            val logFile = File(App.instance.filesDir, LOG_FILENAME)
-            PrintWriter(BufferedWriter(FileWriter(logFile, false))).close()
+            val logFile = Path(AppDirs.filesDir, LOG_FILENAME)
+            logFile.writeText("")
         }
 
-        fun getLogFiles(): File {
-            return File(App.instance.filesDir, LOG_FILENAME)
+        fun getLogFiles(): Path {
+            return Path(AppDirs.filesDir, LOG_FILENAME)
         }
 
         /**

@@ -1,7 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
 import at.msd.friehs_bicha.cdcsvparser.core.WipeEpoch
-import at.msd.friehs_bicha.cdcsvparser.App
 
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.DAY_SECONDS
@@ -9,7 +8,8 @@ import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import java.io.File
+import kotlinx.io.files.Path
+import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 
 /**
  * Intraday EUR price REFINEMENT for the intraday chart frames.
@@ -48,7 +48,7 @@ import java.io.File
 class IntradayHistory(
     private val prices: CryptoPricesCryptoCompare,
     /** Where `history_prices_intraday.json` lives (the app's files dir). */
-    private val cacheDir: () -> File = { App.instance.filesDir },
+    private val cacheDir: () -> Path = { AppDirs.filesDir },
     /** The network fetch of one symbol's refinement; a test passes a fake. */
     private val fetch: ((String, LocalDate) -> Pair<List<Pair<Long, Double>>, String>?)? = null,
 ) {
@@ -57,8 +57,8 @@ class IntradayHistory(
      *  window ended at (today - the frames' end day). */
     data class IntradayData(val anchorDay: Long, val points: List<Pair<Long, Double>>)
 
-    private val cacheFile: File
-        get() = File(cacheDir(), "history_prices_intraday.json")
+    private val cacheFile: Path
+        get() = Path(cacheDir(), "history_prices_intraday.json")
 
     private val memo = HashMap<String, IntradayData>()
 

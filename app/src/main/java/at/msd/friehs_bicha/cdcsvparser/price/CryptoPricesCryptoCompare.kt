@@ -12,9 +12,13 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.json.JSONObject
-import java.io.File
+import kotlinx.io.files.Path
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
+import at.msd.friehs_bicha.cdcsvparser.util.exists
+import at.msd.friehs_bicha.cdcsvparser.util.readText
+import at.msd.friehs_bicha.cdcsvparser.util.writeAtomic
+import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 
 /**
  * Crypto prices with a two-layer strategy:
@@ -55,9 +59,9 @@ class CryptoPricesCryptoCompare(
     private val unknownSymbols = ConcurrentHashMap<String, Long>() // symbol -> first-seen ts
 
     /** App-private `symbol_id_cache.json`; null when no context is available yet. */
-    private val idCacheFile: File? by lazy {
+    private val idCacheFile: Path? by lazy {
         try {
-            File(App.instance.filesDir, "symbol_id_cache.json")
+            Path(AppDirs.filesDir, "symbol_id_cache.json")
         } catch (e: Exception) {
             FileLog.d(TAG_CG, "No app context yet; the id cache stays in memory only.")
             null
@@ -292,7 +296,7 @@ class CryptoPricesCryptoCompare(
             symbolToId.forEach { (key, id) -> json.put(key, id) }
             unknownSymbols.forEach { (key, seenAt) -> json.put(key, "!$seenAt") }
             rejectedSymbols.forEach { (symbol, at) -> json.put(symbol, rejectionMark(at)) }
-            FileUtil.writeAtomic(file, json.toString())
+            file.writeAtomic(json.toString())
         } catch (e: Exception) {
             FileLog.d(TAG_CG, "Failed to save the symbol id cache: $e")
         }

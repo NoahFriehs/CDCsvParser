@@ -1,12 +1,13 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
-import java.io.File
+import kotlinx.io.files.Path
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import kotlinx.datetime.LocalDate
+import at.msd.friehs_bicha.cdcsvparser.util.toKotlinxPath
 
 /**
  * The 30-minute freshness rule at its call site: a cached refinement whose
@@ -20,9 +21,9 @@ class IntradayFreshnessWiringTest {
     private val today = LocalDate.now()
     private val nowSec = System.currentTimeMillis() / 1000
 
-    private fun history(dir: File, symbol: String, lastPointSec: Long, fetches: MutableList<String>): IntradayHistory {
+    private fun history(dir: Path, symbol: String, lastPointSec: Long, fetches: MutableList<String>): IntradayHistory {
         SeriesCacheFile.write(
-            File(dir, "history_prices_intraday.json"),
+            Path(dir, "history_prices_intraday.json"),
             "a",
             mapOf(symbol to SeriesCacheFile.Entry(today.toEpochDays(), listOf(lastPointSec - 3600 to 99.0, lastPointSec to 100.0))),
         )
@@ -36,7 +37,7 @@ class IntradayFreshnessWiringTest {
     fun aFreshCacheServesWithoutAFetch() {
         val fetches = mutableListOf<String>()
         // A symbol no other test fetched: the process-wide throttle has no entry for it.
-        val h = history(tmp.newFolder(), "WIREFRESH", nowSec - 60, fetches)
+        val h = history(tmp.newFolder().toKotlinxPath(), "WIREFRESH", nowSec - 60, fetches)
         h.ensure("WIREFRESH", emptyList(), today)
         assertEquals(emptyList<String>(), fetches)
     }
@@ -44,7 +45,7 @@ class IntradayFreshnessWiringTest {
     @Test
     fun aStaleCacheIsFetchedAgain() {
         val fetches = mutableListOf<String>()
-        val h = history(tmp.newFolder(), "WIRESTALE", nowSec - 2 * 3600, fetches)
+        val h = history(tmp.newFolder().toKotlinxPath(), "WIRESTALE", nowSec - 2 * 3600, fetches)
         val data = h.ensure("WIRESTALE", emptyList(), today)
         assertEquals(listOf("WIRESTALE"), fetches)
         assertEquals(101.0, data!!.points.last().second, 0.0)

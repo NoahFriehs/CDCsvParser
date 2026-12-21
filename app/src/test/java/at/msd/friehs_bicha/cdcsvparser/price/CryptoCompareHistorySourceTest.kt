@@ -10,7 +10,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.File
+import kotlinx.io.files.Path
+import at.msd.friehs_bicha.cdcsvparser.util.delete
+import at.msd.friehs_bicha.cdcsvparser.util.toKotlinxPath
 
 /** The keyed deep source against canned replies: budget and quota handling. */
 class CryptoCompareHistorySourceTest {
@@ -22,7 +24,7 @@ class CryptoCompareHistorySourceTest {
 
     private var today = 20_500L
 
-    private fun ledger(file: File? = null) = CcDeepLedger(file = { file }, todayUtcDay = { today })
+    private fun ledger(file: Path? = null) = CcDeepLedger(file = { file }, todayUtcDay = { today })
 
     /** A fresh source per pass, as the history pass builds one. */
     private fun source(api: FakeApi, ledger: CcDeepLedger) =
@@ -168,7 +170,7 @@ class CryptoCompareHistorySourceTest {
 
     @Test
     fun `what CC taught is kept over a restart`() {
-        val file = File(tmp.newFolder(), CcDeepLedger.FILE_NAME)
+        val file = Path(tmp.newFolder().toKotlinxPath(), CcDeepLedger.FILE_NAME)
         val api = FakeApi { error(404, unknownInstrument) }
         source(api, ledger(file)).dailyEur("KFEE", 18_000, 20_000)
 
@@ -190,7 +192,7 @@ class CryptoCompareHistorySourceTest {
 
     @Test
     fun `deleting the price caches forgets what CC taught`() {
-        val file = File(tmp.newFolder(), CcDeepLedger.FILE_NAME)
+        val file = Path(tmp.newFolder().toKotlinxPath(), CcDeepLedger.FILE_NAME)
         val api = FakeApi { error(404, unknownInstrument) }
         val ledger = ledger(file)
         source(api, ledger).dailyEur("ZZZ", 18_000, 20_000)

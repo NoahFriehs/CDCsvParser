@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
-import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.app.MappingPreview
@@ -15,13 +14,15 @@ import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
-import java.io.File
+import kotlinx.io.files.Path
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import at.msd.friehs_bicha.cdcsvparser.util.exists
+import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 
 /**
  * The app-scoped host of the C++ core: one instance per process, created
@@ -71,7 +72,7 @@ class CoreService private constructor() {
      */
     private fun ensureLiveCore() {
         if (isRunning) return
-        if (File(savePath, "state").exists()) {
+        if (Path(savePath, "state").exists()) {
             if (init(logFilePath, savePath)) {
                 isRunning = true
                 checkAndSetModes()
@@ -711,7 +712,7 @@ class CoreService private constructor() {
         @Volatile var user = FirebaseAuth.getInstance().currentUser
 
         val path: String
-            get() = App.instance.filesDir.absolutePath
+            get() = AppDirs.filesDir.toString()
         /**
          * Directory of the persisted C++ state (fast start).
          * Trailing slash required: the core writes `<dirPath> +

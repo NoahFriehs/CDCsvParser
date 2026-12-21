@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
-import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.util.AppTypePrefs
@@ -12,8 +11,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
-import java.io.File
+import kotlinx.io.files.Path
 import java.util.concurrent.atomic.AtomicBoolean
+import at.msd.friehs_bicha.cdcsvparser.util.exists
+import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 
 /**
  * Rows in another currency than EUR (Crypto.com, Kraken, BlockPit, mapped
@@ -106,11 +107,11 @@ internal fun CoreService.resumeNativeFx() {
 
 /** Parses the model files again (the fast-start rebuild path), so the new rates apply; false = no file. */
 private fun CoreService.reparseModelForFx(): Boolean {
-    val dir = App.instance.filesDir
-    val files = ImportPrefs.modelFiles.filter { File(dir, it).exists() }
+    val dir = AppDirs.filesDir
+    val files = ImportPrefs.modelFiles.filter { Path(dir, it).exists() }
     when {
         files.size >= 2 -> parseCombinedSelection(files, AppTypePrefs.selectedType.ordinal)
-        files.size == 1 -> rebuildCppStateFrom(File(dir, files[0]))
+        files.size == 1 -> rebuildCppStateFrom(Path(dir, files[0]))
         else -> {
             FileLog.w("CoreFx", "New EUR rates, but no model file to parse again; the next import converts.")
             return false

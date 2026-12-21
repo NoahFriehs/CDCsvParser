@@ -1,7 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
 import at.msd.friehs_bicha.cdcsvparser.core.WipeEpoch
-import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.FundSources.Fund
 import at.msd.friehs_bicha.cdcsvparser.price.FundSources.Issuer
@@ -23,7 +22,11 @@ import io.ktor.http.isSuccess
 import io.ktor.http.withCharset
 import io.ktor.utils.io.charsets.Charsets
 import kotlinx.coroutines.runBlocking
-import java.io.File
+import kotlinx.io.files.Path
+import at.msd.friehs_bicha.cdcsvparser.util.exists
+import at.msd.friehs_bicha.cdcsvparser.util.readText
+import at.msd.friehs_bicha.cdcsvparser.util.writeAtomic
+import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 
 /**
  * The fund compositions of the held ETFs, fetched from their issuers and
@@ -49,7 +52,7 @@ object FundHoldings {
     private val lock = Any()
     private val refreshLock = Any()
 
-    private fun file() = File(App.instance.filesDir, CACHE_FILE_NAME)
+    private fun file() = Path(AppDirs.filesDir, CACHE_FILE_NAME)
 
     /** Every cached fund (ISIN -> summary). */
     fun cached(): Map<String, Fund> = synchronized(lock) {
@@ -61,7 +64,7 @@ object FundHoldings {
     }
 
     private fun save(all: Map<String, Fund>) = synchronized(lock) {
-        FileUtil.writeAtomic(file(), json.encodeToString(serializer, all))
+        file().writeAtomic(json.encodeToString(serializer, all))
     }
 
     /** Whether [fund] should be fetched again on [today] (pure, JVM-tested). */

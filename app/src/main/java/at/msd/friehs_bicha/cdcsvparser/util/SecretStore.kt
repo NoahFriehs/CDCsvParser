@@ -1,11 +1,10 @@
 package at.msd.friehs_bicha.cdcsvparser.util
 
-import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
-import java.io.File
+import kotlinx.io.files.Path
 import javax.crypto.SecretKey
 
 /**
@@ -25,7 +24,7 @@ object SecretStore {
     private var cache: MutableMap<String, String>? = null
 
     /** Where the secrets live and the key that seals them (test seams: the JVM has no Keystore). */
-    internal var fileProvider: () -> File = { File(App.instance.filesDir, FILE) }
+    internal var fileProvider: () -> Path = { Path(AppDirs.filesDir, FILE) }
     internal var keyProvider: () -> SecretKey = ::keystoreKey
 
     fun get(key: String): String = synchronized(lock) { load()?.get(key).orEmpty() }
@@ -37,7 +36,7 @@ object SecretStore {
         val secrets = load()?.toMutableMap() ?: return@synchronized false
         if (value.isEmpty()) secrets.remove(key) else secrets[key] = value
         try {
-            FileUtil.writeAtomic(file(), CoreCipher.encrypt(deviceKey(), Json.encodeToString(serializer, secrets).toByteArray()))
+            file().writeAtomic(CoreCipher.encrypt(deviceKey(), Json.encodeToString(serializer, secrets).toByteArray()))
             cache = secrets
             true
         } catch (e: Exception) {

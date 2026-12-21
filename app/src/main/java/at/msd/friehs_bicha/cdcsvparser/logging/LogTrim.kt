@@ -1,7 +1,11 @@
 package at.msd.friehs_bicha.cdcsvparser.logging
 
 import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
-import java.io.File
+import at.msd.friehs_bicha.cdcsvparser.util.exists
+import at.msd.friehs_bicha.cdcsvparser.util.length
+import at.msd.friehs_bicha.cdcsvparser.util.readLines
+import at.msd.friehs_bicha.cdcsvparser.util.writeAtomic
+import kotlinx.io.files.Path
 
 /**
  * Size cap for the app log file. Pure file logic (JVM testable): the
@@ -22,7 +26,7 @@ internal object LogTrim {
      *
      * @return true when the file was rewritten
      */
-    fun trimIfNeeded(file: File, maxBytes: Long = MAX_BYTES): Boolean {
+    fun trimIfNeeded(file: Path, maxBytes: Long = MAX_BYTES): Boolean {
         if (!file.exists() || file.length() <= maxBytes) return false
         val budget = maxBytes / 2
         val kept = ArrayDeque<String>()
@@ -35,7 +39,7 @@ internal object LogTrim {
         }
         // Trailing newline: the appending writer continues on a fresh line.
         return runCatching {
-            FileUtil.writeAtomic(file, kept.joinToString(separator = "\n", postfix = if (kept.isEmpty()) "" else "\n"))
+            file.writeAtomic(kept.joinToString(separator = "\n", postfix = if (kept.isEmpty()) "" else "\n"))
         }.isSuccess
     }
 }

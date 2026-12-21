@@ -18,7 +18,7 @@ class WriteAtomicTest {
     fun replacesTheFileAndLeavesNoTempBehind() {
         val f = File(dir.root, "cache.json")
         f.writeText("old")
-        FileUtil.writeAtomic(f, "new")
+        f.writeAtomic("new")
         assertEquals("new", f.readText())
         assertEquals(listOf("cache.json"), dir.root.list()!!.toList())
     }
@@ -26,7 +26,7 @@ class WriteAtomicTest {
     @Test
     fun writesANewFileAndShortNames() {
         val f = File(dir.root, "k")
-        FileUtil.writeAtomic(f, byteArrayOf(1, 2, 3))
+        f.writeAtomic(byteArrayOf(1, 2, 3))
         assertEquals(listOf<Byte>(1, 2, 3), f.readBytes().toList())
     }
 
@@ -36,7 +36,7 @@ class WriteAtomicTest {
         f.writeText("old")
         val missing = File(File(dir.root, "gone"), "secret.bin")
         try {
-            FileUtil.writeAtomic(missing, "new")
+            missing.writeAtomic("new")
             fail("a write into a missing directory must throw")
         } catch (_: IOException) {
         }

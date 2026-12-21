@@ -6,7 +6,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.io.File
+import kotlinx.io.files.Path
 import java.security.KeyStoreException
 import java.security.SecureRandom
 import javax.crypto.KeyGenerator
@@ -20,14 +20,14 @@ import javax.crypto.SecretKey
  */
 class SecretStoreTest {
 
-    private lateinit var dir: File
+    private lateinit var dir: Path
     private val key: SecretKey = KeyGenerator.getInstance("AES").apply { init(256, SecureRandom()) }.generateKey()
     private var keyFails = false
 
     @Before
     fun setUp() {
-        dir = kotlin.io.path.createTempDirectory("secrets").toFile()
-        SecretStore.fileProvider = { File(dir, SecretStore.FILE) }
+        dir = Path(kotlin.io.path.createTempDirectory("secrets").toString())
+        SecretStore.fileProvider = { Path(dir, SecretStore.FILE) }
         SecretStore.keyProvider = {
             if (keyFails) throw KeyStoreException("keystore not ready")
             key
@@ -78,7 +78,7 @@ class SecretStoreTest {
 
     @Test
     fun anUndecryptableFileIsReplaced() {
-        File(dir, SecretStore.FILE).writeBytes(ByteArray(64) { it.toByte() })
+        Path(dir, SecretStore.FILE).writeBytes(ByteArray(64) { it.toByte() })
         assertEquals("", SecretStore.get("cloud_password"))
         assertTrue(SecretStore.set("cloud_password", "new"))
         SecretStore.dropCache()

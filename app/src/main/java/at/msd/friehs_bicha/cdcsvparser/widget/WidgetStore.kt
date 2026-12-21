@@ -15,7 +15,6 @@ import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
-import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
@@ -30,6 +29,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.toKotlinLocalDate
 import java.io.File
 import java.time.LocalDate
+import at.msd.friehs_bicha.cdcsvparser.util.writeAtomic
+import at.msd.friehs_bicha.cdcsvparser.util.toKotlinxPath
 
 /**
  * The widget's snapshot file and its writers. Two paths write it: the
@@ -66,7 +67,7 @@ object WidgetStore {
             val prev = last ?: read(context)
             if (prev != null && snapshot.sameFigures(prev) && snapshot.writtenAtMs - prev.writtenAtMs < REWRITE_MS) return
             try {
-                FileUtil.writeAtomic(file(context), WidgetSnapshot.encode(snapshot))
+                file(context).writeAtomic(WidgetSnapshot.encode(snapshot))
             } catch (e: IOException) {
                 FileLog.w(TAG, "Widget snapshot not written: $e")
                 return
@@ -130,7 +131,7 @@ object WidgetStore {
      */
     private fun cachedHistory(context: Context, currencies: List<String>): Map<String, List<Pair<Long, Double>>> {
         val coins = runCatching {
-            SeriesCacheFile.read(File(context.filesDir, PriceHistoryProvider.CACHE_FILE_NAME), "d")
+            SeriesCacheFile.read(File(context.filesDir, PriceHistoryProvider.CACHE_FILE_NAME).toKotlinxPath(), "d")
         }.getOrDefault(emptyMap())
         val out = HashMap<String, List<Pair<Long, Double>>>()
         for (cur in currencies) coins[cur]?.let { out[cur] = it.points }

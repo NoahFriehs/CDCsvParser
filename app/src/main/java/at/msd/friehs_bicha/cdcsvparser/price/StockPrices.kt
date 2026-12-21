@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
-import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.util.DAY_SECONDS
@@ -17,7 +16,12 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
-import java.io.File
+import kotlinx.io.files.Path
+import at.msd.friehs_bicha.cdcsvparser.util.delete
+import at.msd.friehs_bicha.cdcsvparser.util.readText
+import at.msd.friehs_bicha.cdcsvparser.util.writeAtomic
+import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
+import kotlinx.io.IOException
 
 /** One parsed Yahoo chart reply: the quote currency, the live price and the daily closes. */
 data class YahooChart(
@@ -229,8 +233,8 @@ object StockPriceStore {
         _version.value++
     }
 
-    private val file: File
-        get() = File(App.instance.filesDir, "stock_prices.json")
+    private val file: Path
+        get() = Path(AppDirs.filesDir, "stock_prices.json")
 
     private fun loaded(): FileModel = synchronized(lock) {
         model ?: runCatching { json.decodeFromString<FileModel>(file.readText()) }
@@ -287,7 +291,7 @@ object StockPriceStore {
             return false
         }
         model = next
-        runCatching { FileUtil.writeAtomic(file, json.encodeToString(FileModel.serializer(), next)) }
+        runCatching { file.writeAtomic(json.encodeToString(FileModel.serializer(), next)) }
             .onFailure { FileLog.e(TAG, "Writing the stock price cache failed: $it") }
         true
     }
@@ -426,7 +430,7 @@ object StockPriceStore {
     private fun bodyOf(call: ApiCall<JsonElement>): JsonElement? {
         val response = call.execute()
         val code = response.code
-        if (code == 429 || code >= 500) throw java.io.IOException("HTTP $code")
+        if (code == 429 || code >= 500) throw IOException("HTTP $code")
         return if (code == 200) response.body else null
     }
 

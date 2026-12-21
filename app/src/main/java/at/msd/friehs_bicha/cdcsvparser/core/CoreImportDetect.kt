@@ -1,11 +1,12 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.isCoreInitialized
-import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
-import java.io.File
-import java.io.IOException
+import kotlinx.io.files.Path
+import kotlinx.io.IOException
+import at.msd.friehs_bicha.cdcsvparser.util.useLines
+import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 
 /**
  * Lines a PDF's text may need before it names its bank: a flatex trade
@@ -19,7 +20,7 @@ private const val PDF_HEAD_LINES = 200
  */
 internal fun CoreService.typeOfFile(fileName: String): AppType? {
     val head = try {
-        File(App.instance.filesDir, fileName).useLines { lines -> lines.take(PDF_HEAD_LINES).toList() }
+        Path(AppDirs.filesDir, fileName).useLines { lines -> lines.take(PDF_HEAD_LINES).toList() }
     } catch (e: IOException) {
         return null
     }

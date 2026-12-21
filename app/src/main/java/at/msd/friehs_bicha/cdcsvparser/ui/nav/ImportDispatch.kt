@@ -15,6 +15,8 @@ import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.PdfText
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import at.msd.friehs_bicha.cdcsvparser.util.plusSeconds
+import at.msd.friehs_bicha.cdcsvparser.util.toFile
+import at.msd.friehs_bicha.cdcsvparser.util.toKotlinxPath
 import com.google.firebase.auth.FirebaseAuth
 import java.io.File
 import java.io.IOException
@@ -140,7 +142,7 @@ object ImportDispatch {
             java.nio.charset.Charset.forName(detectCharset(bytes)),
         ).readLines()
         val incomingBytes = (lines.joinToString("\n") + "\n").toByteArray()
-        val duplicate = HistoryFileUtil.findIdentical(historyFiles(context), incomingBytes)
+        val duplicate = HistoryFileUtil.findIdentical(historyFiles(context).map { it.toKotlinxPath() }, incomingBytes)?.toFile()
         val importFile = if (duplicate != null) {
             duplicate.setLastModified(System.currentTimeMillis())
             FileLog.i(TAG, "Dedup: re-upload content-identical to ${duplicate.name}; refreshing the entry.")

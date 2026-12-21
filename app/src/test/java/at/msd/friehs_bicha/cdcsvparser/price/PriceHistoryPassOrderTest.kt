@@ -7,7 +7,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.File
+import kotlinx.io.files.Path
+import at.msd.friehs_bicha.cdcsvparser.util.writeText
+import at.msd.friehs_bicha.cdcsvparser.util.toKotlinxPath
 
 /**
  * The history pass's phase order on disk caches + a recording deep source
@@ -36,23 +38,23 @@ class PriceHistoryPassOrderTest {
         }
     }
 
-    private fun writeDaily(dir: File, entries: Map<String, Pair<Long, LongRange>>) {
+    private fun writeDaily(dir: Path, entries: Map<String, Pair<Long, LongRange>>) {
         SeriesCacheFile.write(
-            File(dir, "history_prices.json"),
+            Path(dir, "history_prices.json"),
             "d",
             entries.mapValues { (_, e) -> SeriesCacheFile.Entry(e.first, e.second.map { it to 100.0 }) },
         )
     }
 
-    private fun writeIntraday(dir: File, symbols: List<String>) {
+    private fun writeIntraday(dir: Path, symbols: List<String>) {
         SeriesCacheFile.write(
-            File(dir, "history_prices_intraday.json"),
+            Path(dir, "history_prices_intraday.json"),
             "a",
             symbols.associateWith { SeriesCacheFile.Entry(today, listOf(nowSec - 60 to 100.0)) },
         )
     }
 
-    private fun provider(dir: File, source: DeepHistorySource): PriceHistoryProvider {
+    private fun provider(dir: Path, source: DeepHistorySource): PriceHistoryProvider {
         val prices = CryptoPricesCryptoCompare()
         return PriceHistoryProvider(
             prices,
@@ -64,7 +66,7 @@ class PriceHistoryPassOrderTest {
 
     @Test
     fun `cached daily and intraday data publish before the first deep fetch`() = runTest {
-        val dir = tmp.newFolder()
+        val dir = tmp.newFolder().toKotlinxPath()
         // ETH fresh and covering the window, BTC five days stale.
         writeDaily(dir, mapOf("ETH" to (today to (today - 40..today)), "BTC" to (today - 5 to (today - 40..today - 5))))
         writeIntraday(dir, listOf("BTC", "ETH"))
@@ -92,7 +94,7 @@ class PriceHistoryPassOrderTest {
 
     @Test
     fun `a fresh cache that does not reach the window start is refetched from it`() = runTest {
-        val dir = tmp.newFolder()
+        val dir = tmp.newFolder().toKotlinxPath()
         writeDaily(dir, mapOf("ETH" to (today to (today - 10..today))))
         val source = RecordingSource(ArrayList())
 
@@ -104,7 +106,7 @@ class PriceHistoryPassOrderTest {
 
     @Test
     fun `a merged fetch is saved and served from disk by the next pass`() = runTest {
-        val dir = tmp.newFolder()
+        val dir = tmp.newFolder().toKotlinxPath()
         val first = RecordingSource(ArrayList())
         provider(dir, first).ensureAll(symbols = listOf("BTC"), days = 30, anchorDay = null)
         assertEquals(1, first.fromDays.size)
@@ -119,7 +121,7 @@ class PriceHistoryPassOrderTest {
 
     @Test
     fun `a cache written by the old org-json code still reads`() {
-        val file = File(tmp.newFolder(), "history_prices.json")
+        val file = Path(tmp.newFolder().toKotlinxPath(), "history_prices.json")
         // org.json's output: integral prices without a fraction, tiny ones
         // in exponent form; a broken entry and a bad point are skipped.
         file.writeText(

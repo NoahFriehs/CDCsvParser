@@ -10,7 +10,6 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.lastParseBudge
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.lastParseUnprocessedRows
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.logFilePath
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.savePath
-import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.app.ImportComposition
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
@@ -18,8 +17,10 @@ import at.msd.friehs_bicha.cdcsvparser.sync.SyncStore
 import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
 import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
 import com.google.firebase.Firebase
-import java.io.File
-import java.io.IOException
+import kotlinx.io.files.Path
+import kotlinx.io.IOException
+import at.msd.friehs_bicha.cdcsvparser.util.exists
+import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 
 private const val TAG = "CoreService"
 
@@ -41,8 +42,8 @@ internal fun CoreService.replaceClearsCombinedState() {
  * the fallback type for a file neither its content nor the user decided.
  */
 internal fun CoreService.handleFileImport(fileName: String, mode: Int) {
-    val dir = App.instance.filesDir
-    val model = ImportPrefs.modelFiles.filter { File(dir, it).exists() }
+    val dir = AppDirs.filesDir
+    val model = ImportPrefs.modelFiles.filter { Path(dir, it).exists() }
     val files = ImportComposition.compose(model, fileName, { a, b -> typeOfFile(a)?.let { it == typeOfFile(b) } == true }) { name ->
         // Synced sources accumulate next to the user's own imports.
         if (name.startsWith(SyncStore.FILE_PREFIX)) {
@@ -70,7 +71,7 @@ internal fun CoreService.handleImport(lines: ArrayList<String>?, fileName: Strin
     val data = when {
         fileName != null -> {
             try {
-                FileUtil.getFileContent(File(App.instance.filesDir, fileName))
+                FileUtil.getFileContent(Path(AppDirs.filesDir, fileName))
             } catch (e: IOException) {
                 FileLog.e(TAG, "Reading $fileName from storage failed: $e")
                 errorCounter.post((errorCounter.value ?: 0) + 1)

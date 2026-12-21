@@ -8,14 +8,19 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.lastParseBudge
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.lastParseUnprocessedRows
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.logFilePath
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.savePath
-import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.AppTypePrefs
 import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
 import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
 import kotlinx.coroutines.launch
-import java.io.File
-import java.io.IOException
+import kotlinx.io.files.Path
+import kotlinx.io.IOException
+import at.msd.friehs_bicha.cdcsvparser.util.exists
+import at.msd.friehs_bicha.cdcsvparser.util.listFiles
+import at.msd.friehs_bicha.cdcsvparser.util.length
+import at.msd.friehs_bicha.cdcsvparser.util.lastModified
+import at.msd.friehs_bicha.cdcsvparser.util.isFile
+import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 
 private const val TAG = "CoreService"
 
@@ -29,7 +34,7 @@ private const val TAG = "CoreService"
  * fast start in the same process would take as initialized.
  */
 internal fun CoreService.loadFromSaveForBackground(): Boolean {
-    if (!File(savePath, "state").exists()) return false
+    if (!Path(savePath, "state").exists()) return false
     if (!init(logFilePath, savePath)) return false
     isRunning = true
     checkAndSetModes()
@@ -45,7 +50,7 @@ internal fun CoreService.loadFromSaveForBackground(): Boolean {
  * core.
  */
 internal fun CoreService.keepStoredSheet() {
-    if (!isRunning && File(savePath, "state").exists() && init(logFilePath, savePath)) {
+    if (!isRunning && Path(savePath, "state").exists() && init(logFilePath, savePath)) {
         FileLog.d(TAG, "Stored state loaded before the import; its balance sheet is kept.")
     }
 }
@@ -77,12 +82,12 @@ internal fun CoreService.handleStartService() {
                 provideDataToActivity()
                 // A combined model rebuilds from ALL its files: the newest
                 // file alone would drop the other part (card vs crypto).
-                val dir = App.instance.filesDir
-                val modelFiles = ImportPrefs.modelFiles.filter { File(dir, it).exists() }
+                val dir = AppDirs.filesDir
+                val modelFiles = ImportPrefs.modelFiles.filter { Path(dir, it).exists() }
                 // The newest CSV only stands in when no record exists: a
                 // model from no file (a cloud restore) or from a deleted file
                 // must not be replaced by an unrelated history file.
-                val csvFile = modelFiles.singleOrNull()?.let { File(dir, it) }
+                val csvFile = modelFiles.singleOrNull()?.let { Path(dir, it) }
                     ?: if (ImportPrefs.hasModelFilesRecord) null else latestImportedCsv()
                 when {
                     modelFiles.size >= 2 -> scope.launch {
@@ -120,8 +125,8 @@ internal fun CoreService.handleStartService() {
  * restores the transaction lists but not the applied
  * per-transaction ledger series behind the daily chart.
  */
-internal fun CoreService.latestImportedCsv(): File? =
-    App.instance.filesDir.listFiles { f -> f.isFile && f.name.endsWith(".csv") }
+internal fun CoreService.latestImportedCsv(): Path? =
+    AppDirs.filesDir.listFiles()?.filter { f -> f.isFile && f.name.endsWith(".csv") }
         ?.filterNot { it.length() == 0L }
         ?.maxByOrNull { it.lastModified() }
 
@@ -132,7 +137,7 @@ internal fun CoreService.latestImportedCsv(): File? =
  * after this re-parse. Any failure keeps the previously posted
  * leg-1 values (the loaded state) in place - nothing is zeroed.
  */
-internal fun CoreService.rebuildCppStateFrom(csvFile: File) {
+internal fun CoreService.rebuildCppStateFrom(csvFile: Path) {
     scope.launch {
         val data = try {
             FileUtil.getFileContent(csvFile)
