@@ -101,7 +101,7 @@ fun TaxScreen(
         }
     }
     val pdfTarget = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
-        pendingPdf?.let { lines -> writeTo(uri) { E1kvPdf.write(lines, it) } }
+        pendingPdf?.let { lines -> writeTo(uri) { it.write(E1kvPdf.render(lines)) } }
         pendingPdf = null
     }
     val csvTarget = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->

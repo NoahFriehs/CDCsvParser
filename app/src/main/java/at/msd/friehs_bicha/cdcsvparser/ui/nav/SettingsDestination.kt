@@ -170,7 +170,7 @@ class SettingsViewModel : ViewModel() {
         QuoteStores.clearAll()
         CryptoPricesCryptoCompare.forgetRejections()
         val hadLogos = File(context.filesDir, "logos").exists()
-        AssetLogos.wipe(context)
+        AssetLogos.wipe()
         deleted > 0 || hadLogos
     }
 

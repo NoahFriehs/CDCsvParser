@@ -71,6 +71,8 @@ adb -s "$SERIAL" shell am force-stop "$PKG"
 instrument plain-compose "$PKG.ComposeUiTest" || { fail "plain suite (ComposeUiTest)"; exit 1; }
 instrument plain-context "$PKG.AppContextCheck" || { fail "plain suite (AppContextCheck)"; exit 1; }
 instrument plain-cipher "$PKG.KeystoreCipherCheck" || { fail "plain suite (KeystoreCipherCheck)"; exit 1; }
+instrument plain-xml "$PKG.RowXmlParityCheck" || { fail "plain suite (RowXmlParityCheck)"; exit 1; }
+instrument plain-pdf "$PKG.PdfSeamsCheck" || { fail "plain suite (PdfSeamsCheck)"; exit 1; }
 
 # 2: persistence across a full process restart.
 #    Leg 1: the imported model (the C++ state blob + fast-start marker) survives.

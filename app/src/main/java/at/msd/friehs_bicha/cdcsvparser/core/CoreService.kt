@@ -23,6 +23,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.exists
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 import kotlinx.atomicfu.atomic
 import at.msd.friehs_bicha.cdcsvparser.util.awaitBlocking
+import at.msd.friehs_bicha.cdcsvparser.util.PlatformThread
 import at.msd.friehs_bicha.cdcsvparser.util.serialDispatcher
 import kotlin.time.Duration.Companion.seconds
 import kotlin.concurrent.Volatile
@@ -623,7 +624,7 @@ class CoreService private constructor() {
 
         // Compared by identity, not by name: coroutine debug mode renames a
         // thread while it runs a coroutine ("cpp-core @coroutine#7").
-        private val coreThread: Thread = runBlocking(coreDispatcher) { Thread.currentThread() }
+        private val coreThread: Any = runBlocking(coreDispatcher) { PlatformThread.current() }
 
         /** Fire-and-forget core work (a re-post); a failure is logged, never thrown. */
         private val coreJobs = coreScope(coreDispatcher) { e ->
@@ -661,7 +662,7 @@ class CoreService private constructor() {
          *   started yet is dropped. Screen callers go through [coreOrBusy].
          */
         fun <T> onCoreThread(block: () -> T): T {
-            if (Thread.currentThread() === coreThread) return block()
+            if (PlatformThread.current() === coreThread) return block()
             return awaitBlocking(
                 coreJobs,
                 CORE_BUSY_TIMEOUT,

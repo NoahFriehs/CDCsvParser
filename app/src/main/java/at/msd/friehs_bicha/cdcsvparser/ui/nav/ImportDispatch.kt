@@ -134,7 +134,7 @@ object ImportDispatch {
             ?: throw IOException("InputStream is null for Uri: $uri")
         // A PDF (a bank statement) is kept as its text: the history, the
         // fast-start re-parse and the type detection all read text lines.
-        val lines = if (PdfText.isPdf(bytes)) PdfText.lines(context, bytes)
+        val lines = if (PdfText.isPdf(bytes)) PdfText.lines(bytes)
         // A UTF-16 export (by its byte order mark) or a file that is not
         // valid UTF-8 (a Windows-1252 export, German banks) is decoded as
         // such, or its text became NULs or U+FFFD here.

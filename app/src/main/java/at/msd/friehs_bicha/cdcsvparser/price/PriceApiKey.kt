@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
-import android.content.Context
 import at.msd.friehs_bicha.cdcsvparser.BuildConfig
 import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
 
@@ -26,10 +25,10 @@ object PriceApiKey {
         if (runtime.isNotBlank()) runtime.trim() else buildTime
 
     /** Effective CoinGecko key ("" = keyless). */
-    fun coinGeckoKey(context: Context): String =
+    fun coinGeckoKey(): String =
         resolve(ServicePrefs.coinGeckoApiKey, BuildConfig.CG_API_KEY)
 
     /** Effective CryptoCompare key ("" = no deep history source). */
-    fun cryptoCompareKey(context: Context): String =
+    fun cryptoCompareKey(): String =
         resolve(ServicePrefs.cryptoCompareApiKey, BuildConfig.CC_API_KEY)
 }

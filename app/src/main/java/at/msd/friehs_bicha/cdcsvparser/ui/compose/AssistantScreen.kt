@@ -70,7 +70,7 @@ fun AssistantScreen(vm: AssistantViewModel = viewModel(), onOpenAiSettings: () -
     var consentHost by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         val (ep, agreed) = withContext(Dispatchers.IO) {
-            LlmClient.configured(context) to UiPrefs.assistantConsentHost.orEmpty()
+            LlmClient.configured() to UiPrefs.assistantConsentHost.orEmpty()
         }
         endpoint = ep
         consentHost = agreed

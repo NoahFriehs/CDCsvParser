@@ -20,6 +20,9 @@ object AppDirs {
         files = filesDir
     }
 
+    /** False before [init]: no app yet (a JVM test), so no stored settings or secrets either. */
+    val ready: Boolean get() = files != null
+
     /** The app-private files directory; throws before [init] (a JVM test without an app). */
     val filesDir: Path get() = files ?: throw IllegalStateException("AppDirs not initialized")
 }

@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -40,10 +39,9 @@ fun AssetAvatar(
     colorKey: String = symbol,
     tint: Color = assetTint(colorKey),
 ) {
-    val context = LocalContext.current
     val logosVersion by AssetLogos.version.collectAsState()
     val logo by produceState<ImageBitmap?>(null, colorKey, logosVersion) {
-        value = withContext(Dispatchers.IO) { AssetLogos.cached(context.applicationContext, colorKey) }
+        value = withContext(Dispatchers.IO) { AssetLogos.cached(colorKey) }
     }
     logo?.let {
         Image(

@@ -86,7 +86,7 @@ fun MappingHost(
     val lines = remember(raw, charset) { String(raw, Charset.forName(charset)).removePrefix("\uFEFF").lines().dropLastWhile { it.isBlank() } }
     val defaultName = stringResource(R.string.mapping_default_name)
     val initial = remember(raw) { MappingGuess.guess(lines, "u${System.currentTimeMillis()}", defaultName) }
-    val endpoint = remember { LlmClient.configured(context) }
+    val endpoint = remember { LlmClient.configured() }
     val templates by produceState(emptyList<MappingProfile>()) {
         value = coreOrBusy { CoreService.builtinProfiles() + CoreService.userProfiles() }.orEmpty()
     }

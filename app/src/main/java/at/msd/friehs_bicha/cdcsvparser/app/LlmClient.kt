@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
-import android.content.Context
 import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
 import at.msd.friehs_bicha.cdcsvparser.price.HttpTimeouts
 import at.msd.friehs_bicha.cdcsvparser.price.httpClient
@@ -41,7 +40,7 @@ object LlmClient {
     private val client: HttpClient = httpClient(OkHttp.create(), HttpTimeouts(10_000, 180_000, 240_000), followRedirects = false)
 
     /** The endpoint from Settings, or null when none is configured. */
-    fun configured(context: Context): LlmSummary.Endpoint? {
+    fun configured(): LlmSummary.Endpoint? {
         val provider = ServicePrefs.llmProvider ?: return null
         val model = ServicePrefs.llmModel.ifBlank {
             if (provider == LlmSummary.Provider.ANTHROPIC) LlmSummary.ANTHROPIC_DEFAULT_MODEL else ""

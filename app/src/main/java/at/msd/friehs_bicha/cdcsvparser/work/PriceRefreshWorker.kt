@@ -9,7 +9,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import at.msd.friehs_bicha.cdcsvparser.BuildConfig
-import at.msd.friehs_bicha.cdcsvparser.alerting.Notifier
+import at.msd.friehs_bicha.cdcsvparser.alerting.Alerts
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.QuoteStores
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
@@ -97,7 +97,7 @@ class PriceRefreshWorker(context: Context, params: WorkerParameters) :
     private fun runAlertPass() {
         try {
             val fired = CoreService.alertPass()
-            val sent = if (fired.isEmpty()) 0 else Notifier.sendAlertNotifications(applicationContext, fired)
+            val sent = if (fired.isEmpty()) 0 else Alerts.send(fired)
             FileLog.i(TAG, "Alert pass: ${fired.size} crossing(es), $sent notification(s).")
         } catch (e: Exception) {
             FileLog.e(TAG, "Alert pass failed (the core's latch state stays intact): $e")

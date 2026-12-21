@@ -25,7 +25,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.SpendingLines
 import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
@@ -287,7 +286,7 @@ class OverviewViewModel : ViewModel() {
         currentPrices = HeldPrices.fromCache(currencies)
         PriceHistoryPass.ensureAll(currencies, rangeDays, LocalDate.now(), intradaySymbols = heldSymbols)
         // The held coins' logos ride the same pass (cached for 30 days).
-        viewModelScope.launch { AssetLogos.refresh(App.instance, heldSymbols) }
+        viewModelScope.launch { AssetLogos.refresh(heldSymbols) }
     }
 
     /** Prices the model's zero-cost movements with [history] (a newer pass re-prices them). */

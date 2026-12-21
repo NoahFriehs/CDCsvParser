@@ -1,25 +1,35 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
-import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.core.graphics.scale
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
+import at.msd.friehs_bicha.cdcsvparser.util.AndroidImageCodec
+import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
+import at.msd.friehs_bicha.cdcsvparser.util.ImageCodec
+import at.msd.friehs_bicha.cdcsvparser.util.LruMap
+import at.msd.friehs_bicha.cdcsvparser.util.delete
+import at.msd.friehs_bicha.cdcsvparser.util.deleteRecursively
+import at.msd.friehs_bicha.cdcsvparser.util.isFile
+import at.msd.friehs_bicha.cdcsvparser.util.mkdirs
+import at.msd.friehs_bicha.cdcsvparser.util.readBytes
+import at.msd.friehs_bicha.cdcsvparser.util.readText
 import at.msd.friehs_bicha.cdcsvparser.util.writeAtomic
-import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
+import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.request.get
+import io.ktor.client.statement.bodyAsBytes
+import kotlin.time.Clock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
+import kotlinx.io.files.Path
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.longOrNull
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 
@@ -37,7 +47,9 @@ object AssetLogos {
     private const val SIZE_PX = 64
     const val REFRESH_MS = 30L * 24 * 60 * 60 * 1000
 
-    private val memory = LruCache<String, ImageBitmap>(64)
+    private val codec: ImageCodec = AndroidImageCodec
+    private val client = httpClient(OkHttp.create(), HttpTimeouts(10_000, 15_000, null), followRedirects = false)
+    private val memory = LruMap<String, ImageBitmap>(64)
     private val misses = HashSet<String>()
     private val missesLock = SynchronizedObject()
     private val lock = Mutex()
@@ -57,9 +69,11 @@ object AssetLogos {
                 (fetchedAt[symbol]?.let { now - it >= REFRESH_MS } ?: true)
         }
 
-    private fun dir(context: Context) = File(context.filesDir, DIR)
+    private fun dir() = Path(AppDirs.filesDir, DIR)
 
-    private fun fileOf(context: Context, symbol: String) = File(dir(context), "$symbol.png")
+    private fun fileOf(symbol: String) = Path(dir(), "$symbol.png")
+
+    private fun nowMs() = Clock.System.now().toEpochMilliseconds()
 
     /**
      * The cached logo of [symbol]; null = none (the monogram). A symbol with
@@ -67,54 +81,54 @@ object AssetLogos {
      * judged one shows another coin's brand. Reads the disk: call off the
      * main thread.
      */
-    fun cached(context: Context, symbol: String): ImageBitmap? {
+    fun cached(symbol: String): ImageBitmap? {
         if (CryptoPricesCryptoCompare.noLivePrice(symbol)) return null
         memory.get(symbol)?.let { return it }
         synchronized(missesLock) { if (symbol in misses) return null }
-        val file = fileOf(context, symbol)
-        val bitmap = if (file.isFile) runCatching { BitmapFactory.decodeFile(file.path) }.getOrNull() else null
+        val file = fileOf(symbol)
+        val bitmap = if (file.isFile) runCatching { codec.decode(file.readBytes()) }.getOrNull() else null
         if (bitmap == null) {
             synchronized(missesLock) { misses.add(symbol) }
             return null
         }
-        return bitmap.asImageBitmap().also { memory.put(symbol, it) }
+        return bitmap.also { memory.put(symbol, it) }
     }
 
     /** Fetches the missing / stale logos of [symbols]: at most one markets call per pass. */
-    suspend fun refresh(context: Context, symbols: Collection<String>) = withContext(Dispatchers.IO) {
+    suspend fun refresh(symbols: Collection<String>) = withContext(Dispatchers.IO) {
         lock.withLock {
-            val index = readIndex(context)
+            val index = readIndex()
             val (namesakes, coins) = symbols.partition { CryptoPricesCryptoCompare.noLivePrice(it) }
             // Drop a namesake's stale file; it is fetched again if the ruling expires.
-            val purged = namesakes.filter { it in index || fileOf(context, it).isFile }
+            val purged = namesakes.filter { it in index || fileOf(it).isFile }
             purged.forEach {
                 index.remove(it)
-                fileOf(context, it).delete()
+                fileOf(it).delete()
                 memory.remove(it)
             }
             if (purged.isNotEmpty()) {
-                writeIndex(context, index)
+                writeIndex(index)
                 FileLog.d(TAG, "${purged.size} namesake logo(s) dropped")
             }
-            val wanted = due(coins, index, System.currentTimeMillis())
+            val wanted = due(coins, index, nowMs())
             if (wanted.isEmpty()) return@withLock
             val provider = AssetValue.getInstance().priceProvider as? CryptoPricesCryptoCompare ?: return@withLock
             val urls = provider.fetchLogoUrls(wanted) ?: return@withLock
             var landed = 0
             for ((symbol, url) in urls) {
-                val bitmap = download(url) ?: continue
-                dir(context).mkdirs()
+                val png = download(url)?.let { codec.scaledPng(it, SIZE_PX) } ?: continue
                 runCatching {
-                    fileOf(context, symbol).outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    dir().mkdirs()
+                    fileOf(symbol).writeAtomic(png)
                 }.onSuccess {
-                    index[symbol] = System.currentTimeMillis()
+                    index[symbol] = nowMs()
                     memory.remove(symbol)
                     synchronized(missesLock) { misses.remove(symbol) }
                     landed++
                 }
             }
             if (landed > 0) {
-                writeIndex(context, index)
+                writeIndex(index)
                 versionState.value++
                 FileLog.d(TAG, "$landed logo(s) cached")
             }
@@ -122,43 +136,33 @@ object AssetLogos {
     }
 
     /** Removes every cached logo (delete all data, delete price caches). */
-    fun wipe(context: Context) {
-        dir(context).deleteRecursively()
-        memory.evictAll()
+    fun wipe() {
+        dir().deleteRecursively()
+        memory.clear()
         synchronized(missesLock) { misses.clear() }
         versionState.value++
     }
 
-    private fun download(url: String): Bitmap? = runCatching {
-        val connection = URL(url).openConnection() as HttpURLConnection
-        connection.connectTimeout = 10_000
-        connection.readTimeout = 15_000
-        connection.instanceFollowRedirects = false
-        try {
-            if (connection.responseCode != 200) return@runCatching null
-            val raw = connection.inputStream.use { BitmapFactory.decodeStream(it) } ?: return@runCatching null
-            raw.scale(SIZE_PX, SIZE_PX)
-        } finally {
-            connection.disconnect()
-        }
+    private suspend fun download(url: String): ByteArray? = runCatching {
+        val response = client.get(url)
+        if (response.status.value != 200) null else response.bodyAsBytes()
     }.getOrNull()
 
-    private fun readIndex(context: Context): MutableMap<String, Long> {
-        val file = File(dir(context), INDEX)
+    private fun readIndex(): MutableMap<String, Long> {
+        val file = Path(dir(), INDEX)
         val out = HashMap<String, Long>()
         if (!file.isFile) return out
         runCatching {
-            val json = JSONObject(file.readText())
-            for (key in json.keys()) out[key] = json.optLong(key)
+            Json.parseToJsonElement(file.readText()).jsonObject.forEach { (key, value) ->
+                out[key] = (value as? JsonPrimitive)?.longOrNull ?: 0L
+            }
         }
         return out
     }
 
-    private fun writeIndex(context: Context, index: Map<String, Long>) {
+    private fun writeIndex(index: Map<String, Long>) {
         runCatching {
-            val json = JSONObject()
-            index.forEach { (k, v) -> json.put(k, v) }
-            File(dir(context), INDEX).writeAtomic(json.toString())
+            Path(dir(), INDEX).writeAtomic(JsonObject(index.mapValues { JsonPrimitive(it.value) }).toString())
         }
     }
 }

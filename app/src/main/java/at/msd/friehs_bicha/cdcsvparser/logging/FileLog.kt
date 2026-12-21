@@ -1,7 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.logging
 
 
-import android.util.Log
 import at.msd.friehs_bicha.cdcsvparser.util.LogPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import kotlinx.io.files.Path
@@ -42,7 +41,7 @@ import kotlin.concurrent.Volatile
  * The level values are the canonical ones for the whole app: the C++ core
  * mirrors them exactly (`FileLog::LOG_VERBOSE..LOG_ERROR` in the core's
  * FileLog.h) so a level can cross the JNI boundary unchanged; treat any new
- * level plumbing as this scale (android.util.Log).
+ * level plumbing as this scale ([LogLevel]).
  */
 class FileLog {
 
@@ -61,7 +60,9 @@ class FileLog {
 
         // A level is written if it is at least this "minimum" level.
         // (Legacy naming: stored as "maxLogLevel" in the preferences.)
-        private var minLogLevel = Log.DEBUG
+        private var minLogLevel = LogLevel.DEBUG
+
+        private val console: ConsoleLog = AndroidConsoleLog
 
         private val logQueue = Channel<LogEntry>(Channel.UNLIMITED)
         private var writer: Job? = null
@@ -87,7 +88,7 @@ class FileLog {
                 LogPrefs.logFilename = logFilename
                 logFilename
             }
-            if (maxLogLevel != -1 && (maxLogLevel < Log.VERBOSE || maxLogLevel > Log.ERROR)) {
+            if (maxLogLevel != -1 && (maxLogLevel < LogLevel.VERBOSE || maxLogLevel > LogLevel.ERROR)) {
                 e("FileLog", "Invalid min log level $maxLogLevel")
                 return false
             }
@@ -157,7 +158,7 @@ class FileLog {
                         }
                         buffer = null
                         try {
-                            Log.e("FileLog", "Failed to write log: ${e.message}")
+                            console.println(LogLevel.ERROR, "FileLog", "Failed to write log: ${e.message}")
                         } catch (_: Exception) {
                             // ignore, logging must never crash the app
                         }
@@ -173,7 +174,7 @@ class FileLog {
         }
 
         fun setMaxLogLevel(maxLogLevel: Int) {
-            if (maxLogLevel < Log.VERBOSE || maxLogLevel > Log.ERROR) {
+            if (maxLogLevel < LogLevel.VERBOSE || maxLogLevel > LogLevel.ERROR) {
                 e("FileLog", "Invalid min log level $maxLogLevel")
                 return
             }
@@ -208,7 +209,7 @@ class FileLog {
                     // replaced file.
                     if (LogTrim.trimIfNeeded(logFile)) logFileEpoch++
                 } catch (e: Exception) {
-                    Log.w("FileLog", "Could not trim log file: ${e.message}")
+                    console.println(LogLevel.WARN, "FileLog", "Could not trim log file: ${e.message}")
                 }
             }
         }
@@ -229,10 +230,10 @@ class FileLog {
          */
         fun v(tag: String?, message: String) {
             if (!logIsEnabled) return
-            if (Log.VERBOSE < minLogLevel) return
-            Log.v(tag, message)
+            if (LogLevel.VERBOSE < minLogLevel) return
+            console.println(LogLevel.VERBOSE, tag, message)
             if (!isInitialized) return
-            logQueue.trySend(LogEntry(Log.VERBOSE, tag, message))
+            logQueue.trySend(LogEntry(LogLevel.VERBOSE, tag, message))
         }
 
         /**
@@ -242,10 +243,10 @@ class FileLog {
          */
         fun d(tag: String?, message: String) {
             if (!logIsEnabled) return
-            if (Log.DEBUG < minLogLevel) return
-            Log.d(tag, message)
+            if (LogLevel.DEBUG < minLogLevel) return
+            console.println(LogLevel.DEBUG, tag, message)
             if (!isInitialized) return
-            logQueue.trySend(LogEntry(Log.DEBUG, tag, message))
+            logQueue.trySend(LogEntry(LogLevel.DEBUG, tag, message))
         }
 
         /**
@@ -255,10 +256,10 @@ class FileLog {
          */
         fun i(tag: String?, message: String) {
             if (!logIsEnabled) return
-            if (Log.INFO < minLogLevel) return
-            Log.i(tag, message)
+            if (LogLevel.INFO < minLogLevel) return
+            console.println(LogLevel.INFO, tag, message)
             if (!isInitialized) return
-            logQueue.trySend(LogEntry(Log.INFO, tag, "Info: $message"))
+            logQueue.trySend(LogEntry(LogLevel.INFO, tag, "Info: $message"))
         }
 
         /**
@@ -268,10 +269,10 @@ class FileLog {
          */
         fun e(tag: String?, message: String) {
             if (!logIsEnabled) return
-            if (Log.ERROR < minLogLevel) return
-            Log.e(tag, message)
+            if (LogLevel.ERROR < minLogLevel) return
+            console.println(LogLevel.ERROR, tag, message)
             if (!isInitialized) return
-            logQueue.trySend(LogEntry(Log.ERROR, tag, "Error: $message"))
+            logQueue.trySend(LogEntry(LogLevel.ERROR, tag, "Error: $message"))
         }
 
         /**
@@ -281,18 +282,18 @@ class FileLog {
          */
         fun w(tag: String?, message: String) {
             if (!logIsEnabled) return
-            if (Log.WARN < minLogLevel) return
-            Log.w(tag, message)
+            if (LogLevel.WARN < minLogLevel) return
+            console.println(LogLevel.WARN, tag, message)
             if (!isInitialized) return
-            logQueue.trySend(LogEntry(Log.WARN, tag, "Warning: $message"))
+            logQueue.trySend(LogEntry(LogLevel.WARN, tag, "Warning: $message"))
         }
 
         private fun logLevelToString(logLevel: Int) = when (logLevel) {
-            Log.VERBOSE -> "VERBOSE"
-            Log.DEBUG -> "DEBUG"
-            Log.INFO -> "INFO"
-            Log.WARN -> "WARN"
-            Log.ERROR -> "ERROR"
+            LogLevel.VERBOSE -> "VERBOSE"
+            LogLevel.DEBUG -> "DEBUG"
+            LogLevel.INFO -> "INFO"
+            LogLevel.WARN -> "WARN"
+            LogLevel.ERROR -> "ERROR"
             else -> "UNKNOWN"
         }
     }

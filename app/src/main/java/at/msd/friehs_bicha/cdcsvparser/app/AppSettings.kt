@@ -1,11 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
-import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.R
-
-import android.widget.Toast
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
-import at.msd.friehs_bicha.cdcsvparser.util.Toasts
+import at.msd.friehs_bicha.cdcsvparser.util.UiMessages
 
 /**
  * App settings class.
@@ -53,7 +50,7 @@ class AppSettings(var userID: String, var appType: AppType, var useStrictType: B
     fun compareVersionsWithDefault(): Boolean {
         if (StringHelper.compareVersions(dbVersion, "1.0.0")) {
             // A document written by a newer version of the app.
-            Toasts.show(App.instance, R.string.cloud_cipher_too_new, Toast.LENGTH_LONG)
+            UiMessages.show(R.string.cloud_cipher_too_new, long = true)
             return false
         }
         return true

@@ -1,6 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.util
 
-import android.util.Log
+import at.msd.friehs_bicha.cdcsvparser.logging.LogLevel
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.LOG_FILENAME
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.MAX_LOG_LEVEL
 
@@ -13,7 +13,7 @@ object LogPrefs {
     var maxLogLevel: Int
         get() {
             PreferenceStore.awaitLoaded()
-            return PreferenceStore.cachedInt(MAX_LOG_LEVEL) ?: Log.DEBUG
+            return PreferenceStore.cachedInt(MAX_LOG_LEVEL) ?: LogLevel.DEBUG
         }
         set(value) = PreferenceStore.write(MAX_LOG_LEVEL, value)
 }

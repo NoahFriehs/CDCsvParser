@@ -6,6 +6,7 @@ import android.content.Intent
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.AlertDirection
 import at.msd.friehs_bicha.cdcsvparser.app.FiredLine
@@ -27,9 +28,11 @@ import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
  * Posting from a WorkManager worker is a plain local post (no network,
  * no alarm) - the always-success worker contract is unaffected.
  */
-object Notifier {
+object Notifier : AlertNotifier {
     private const val TAG = "AlertNotifier"
     private const val CHANNEL_ID = "price_goal_alerts"
+
+    override fun send(firedLines: List<String>): Int = sendAlertNotifications(App.instance, firedLines)
 
     /**
      * Creates the channel when it does not exist yet (idempotent; called

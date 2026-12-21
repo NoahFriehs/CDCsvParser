@@ -1,7 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
 import at.msd.friehs_bicha.cdcsvparser.core.WipeEpoch
-import at.msd.friehs_bicha.cdcsvparser.App
 
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import kotlinx.coroutines.Dispatchers
@@ -409,7 +408,7 @@ private fun defaultDeepChain(): DeepHistoryChain {
             KrakenHistorySource(),
             binance,
             CryptoComHistorySource(eurPerUsd = binance::eurPerUsd),
-            CryptoCompareHistorySource(apiKey = PriceApiKey.cryptoCompareKey(App.instance)),
+            CryptoCompareHistorySource(apiKey = PriceApiKey.cryptoCompareKey()),
         ),
     )
 }

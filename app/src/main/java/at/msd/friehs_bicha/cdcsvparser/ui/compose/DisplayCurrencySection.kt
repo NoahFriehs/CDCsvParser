@@ -17,7 +17,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -36,7 +35,6 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 fun DisplayCurrencySection() {
-    val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     val state by DisplayCurrency.state.collectAsState()
     var selected by remember { mutableStateOf(UiPrefs.displayCurrency) }
@@ -59,7 +57,7 @@ fun DisplayCurrencySection() {
                         selected = code
                         loading = true
                         scope.launch {
-                            withContext(Dispatchers.IO) { DisplayRates.select(context, code) }
+                            withContext(Dispatchers.IO) { DisplayRates.select(code) }
                             loading = false
                         }
                     },

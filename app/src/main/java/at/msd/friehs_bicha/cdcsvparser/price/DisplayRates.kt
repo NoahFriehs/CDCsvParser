@@ -1,7 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
 import at.msd.friehs_bicha.cdcsvparser.core.orBusy
-import android.content.Context
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
@@ -16,7 +15,7 @@ object DisplayRates {
     private const val TAG = "DisplayRates"
 
     /** The setting with the cached rate, then a refresh when it is stale. */
-    fun loadAndRefresh(context: Context) {
+    fun loadAndRefresh() {
         val before = DisplayCurrency.state.value
         val code = UiPrefs.displayCurrency
         applyCached(code)
@@ -26,12 +25,12 @@ object DisplayRates {
     }
 
     /** The saved display currency at its cached rate (no network): a background pass formats with it. */
-    fun applySaved(context: Context) = applyCached(UiPrefs.displayCurrency)
+    fun applySaved() = applyCached(UiPrefs.displayCurrency)
 
     /** Switches the display to [code] (saved) and fetches its rate if needed. */
-    fun select(context: Context, code: String) {
+    fun select(code: String) {
         UiPrefs.displayCurrency = code
-        loadAndRefresh(context)
+        loadAndRefresh()
         if (code != "EUR" && !DisplayCurrency.converting) {
             FileLog.w(TAG, "No $code rate yet: amounts stay in EUR until one arrives.")
         }

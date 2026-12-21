@@ -79,7 +79,7 @@ suspend fun CoreService.Companion.deleteAllData(): DataWipe.Result {
             DataWipe.Step.PRICE_CACHE_MEMORY -> {
                 QuoteStores.clearAll()
                 // The coin logos are a price-side cache too (re-fetched on demand).
-                withContext(Dispatchers.IO) { AssetLogos.wipe(App.instance) }
+                withContext(Dispatchers.IO) { AssetLogos.wipe() }
             }
 
             DataWipe.Step.SYNC_SOURCES ->

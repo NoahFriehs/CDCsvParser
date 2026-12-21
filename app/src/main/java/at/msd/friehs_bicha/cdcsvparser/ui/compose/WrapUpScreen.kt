@@ -30,7 +30,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -78,7 +77,6 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
     var back by remember { mutableIntStateOf(0) }
     val month = now.minusMonths(back.toLong())
     val history = PriceHistoryPass.history.value
-    val context = LocalContext.current
     val resources = LocalResources.current
 
     val model = rememberModelPost()
@@ -264,7 +262,7 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
                 },
             )
         }
-        val endpoint = remember { LlmClient.configured(context) }
+        val endpoint = remember { LlmClient.configured() }
         if (endpoint != null) {
             val fundNames = Securities.fundNames(Core.walletsFeed.value.orEmpty())
             val facts = LlmSummary.Facts(

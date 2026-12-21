@@ -1,11 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.transactions
 
-import android.util.Xml
 import at.msd.friehs_bicha.cdcsvparser.app.DAY_SECOND
 import at.msd.friehs_bicha.cdcsvparser.util.Converter.doubleToStringConverter
-import org.xmlpull.v1.XmlPullParser
-import org.xmlpull.v1.XmlSerializer
-import java.io.StringWriter
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.format.DateTimeFormat
 
@@ -35,136 +31,54 @@ class TransactionData(
     var party: String = ""
 
     fun toXml(): String {
-        val serializer: XmlSerializer = Xml.newSerializer()
-        val writer = StringWriter()
-        serializer.setOutput(writer)
-
-        serializer.startDocument("UTF-8", true)
-        serializer.startTag("", "TransactionData")
-
-        serializer.startTag("", "transactionId")
-        serializer.text(transactionId.toString())
-        serializer.endTag("", "transactionId")
-
-        serializer.startTag("", "description")
-        serializer.text(description)
-        serializer.endTag("", "description")
-
-        serializer.startTag("", "walletId")
-        serializer.text(walletId.toString())
-        serializer.endTag("", "walletId")
-
-        serializer.startTag("", "fromWalletId")
-        serializer.text(fromWalletId.toString())
-        serializer.endTag("", "fromWalletId")
-
-        serializer.startTag("", "currencyType")
-        serializer.text(currencyType)
-        serializer.endTag("", "currencyType")
-
-        serializer.startTag("", "toCurrencyType")
-        serializer.text(toCurrency)
-        serializer.endTag("", "toCurrencyType")
-
-        serializer.startTag("", "amount")
-        serializer.text(doubleToStringConverter(amount))
-        serializer.endTag("", "amount")
-
-        serializer.startTag("", "toAmount")
-        serializer.text(doubleToStringConverter(toAmount))
-        serializer.endTag("", "toAmount")
-
-        serializer.startTag("", "nativeAmount")
-        serializer.text(doubleToStringConverter(nativeAmount))
-        serializer.endTag("", "nativeAmount")
-
-        serializer.startTag("", "amountBonus")
-        serializer.text(doubleToStringConverter(amountBonus))
-        serializer.endTag("", "amountBonus")
-
-        serializer.startTag("", "tTO")
-        serializer.text(transactionType.ordinal.toString())
-        serializer.endTag("", "tTO")
-
-        serializer.startTag("", "tTS")
-        serializer.text(transactionTypeString)
-        serializer.endTag("", "tTS")
-
-        serializer.startTag("", "transactionHash")
-        serializer.text(transHash)
-        serializer.endTag("", "transactionHash")
-
-        serializer.startTag("", "outTx")
-        serializer.text(isOutsideTransaction.toString())
-        serializer.endTag("", "outTx")
-
-        serializer.startTag("", "notes")
-        serializer.text(notes)
-        serializer.endTag("", "notes")
-
-        serializer.startTag("", "source")
-        serializer.text(source)
-        serializer.endTag("", "source")
-
-        serializer.startTag("", "party")
-        serializer.text(party)
-        serializer.endTag("", "party")
-
         val formattedDate = STORAGE_DATE.format(requireNotNull(date) { "transaction $transactionId has no date" })
-
-        serializer.startTag("", "transactionDate")
-        serializer.text(formattedDate)
-        serializer.endTag("", "transactionDate")
-
-        serializer.endTag("", "TransactionData")
-        serializer.endDocument()
-
-        return writer.toString()
+        return RowXml.write(
+            "TransactionData",
+            listOf(
+                "transactionId" to transactionId.toString(),
+                "description" to description,
+                "walletId" to walletId.toString(),
+                "fromWalletId" to fromWalletId.toString(),
+                "currencyType" to currencyType,
+                "toCurrencyType" to toCurrency,
+                "amount" to number(amount),
+                "toAmount" to number(toAmount),
+                "nativeAmount" to number(nativeAmount),
+                "amountBonus" to number(amountBonus),
+                "tTO" to transactionType.ordinal.toString(),
+                "tTS" to transactionTypeString,
+                "transactionHash" to transHash,
+                "outTx" to isOutsideTransaction.toString(),
+                "notes" to notes,
+                "source" to source,
+                "party" to party,
+                "transactionDate" to formattedDate,
+            ),
+        )
     }
 
-    fun fromXml(xml: String) {
-        val parser = Xml.newPullParser()
-        parser.setInput(xml.reader())
+    private fun number(value: Double): String = requireNotNull(doubleToStringConverter(value)) { "amount $value not writable" }
 
-        var eventType = parser.eventType
-        var tagName = ""
-
-        while (eventType != XmlPullParser.END_DOCUMENT) {
-            when (eventType) {
-                XmlPullParser.START_TAG -> tagName = parser.name
-                // The whitespace after the last element would otherwise
-                // land in it (it is still the current tag).
-                XmlPullParser.END_TAG -> tagName = ""
-                XmlPullParser.TEXT -> {
-                    when (tagName) {
-                        "transactionId" -> transactionId = parser.text.toInt()
-                        "description" -> description = parser.text
-                        "walletId" -> walletId = parser.text.toInt()
-                        "fromWalletId" -> fromWalletId = parser.text.toInt()
-                        "transactionDate" -> date = LocalDateTime.parse(parser.text, STORAGE_DATE)
-
-                        "currencyType" -> currencyType = parser.text
-                        "toCurrencyType" -> toCurrency = parser.text
-                        "amount" -> amount = parser.text.toDouble()
-                        "toAmount" -> toAmount = parser.text.toDouble()
-                        "nativeAmount" -> nativeAmount = parser.text.toDouble()
-                        "amountBonus" -> amountBonus = parser.text.toDouble()
-                        "tTO" -> transactionType =
-                            fromOrdinal(parser.text.toInt())
-
-                        "tTS" -> transactionTypeString =
-                            parser.text
-
-
-                        "transactionHash" -> transHash = parser.text
-                        "outTx" -> isOutsideTransaction = parser.text.toBoolean()
-                        "notes" -> notes = parser.text
-                        "source" -> source = parser.text
-                        "party" -> party = parser.text
-                    }
-                }
-            }
-            eventType = parser.next()
+    fun fromXml(xml: String) = RowXml.read(xml) { tag, text ->
+        when (tag) {
+            "transactionId" -> transactionId = text.toInt()
+            "description" -> description = text
+            "walletId" -> walletId = text.toInt()
+            "fromWalletId" -> fromWalletId = text.toInt()
+            "transactionDate" -> date = LocalDateTime.parse(text, STORAGE_DATE)
+            "currencyType" -> currencyType = text
+            "toCurrencyType" -> toCurrency = text
+            "amount" -> amount = text.toDouble()
+            "toAmount" -> toAmount = text.toDouble()
+            "nativeAmount" -> nativeAmount = text.toDouble()
+            "amountBonus" -> amountBonus = text.toDouble()
+            "tTO" -> transactionType = fromOrdinal(text.toInt())
+            "tTS" -> transactionTypeString = text
+            "transactionHash" -> transHash = text
+            "outTx" -> isOutsideTransaction = text.toBoolean()
+            "notes" -> notes = text
+            "source" -> source = text
+            "party" -> party = text
         }
     }
 

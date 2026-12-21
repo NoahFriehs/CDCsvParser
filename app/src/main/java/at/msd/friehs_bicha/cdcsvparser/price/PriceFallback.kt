@@ -1,10 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
-import android.os.Looper
-
 /**
  * The pinned price fallback hierarchy (pure, so the JVM tests can pin
- * the order without the executor / Looper / provider machinery):
+ * the order without the price thread / main-thread / provider machinery):
  * fresh (5-minute TTL) -> stale -> static baseline -> 0.0. The caller
  * (`AssetValue.degradedPrice`) puts the history pass's recent close in
  * front of a stale entry older than a day.

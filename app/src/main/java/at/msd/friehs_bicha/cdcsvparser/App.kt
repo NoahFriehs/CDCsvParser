@@ -43,7 +43,7 @@ class App : Application() {
         cloudScope.launch { CloudMigration.runFirstLaunchMigration() }
         cloudScope.launch { deleteLegacyDatabase(this@App) }
         // The display currency's rate (amounts show in EUR until it is known).
-        cloudScope.launch { DisplayRates.loadAndRefresh(this@App) }
+        cloudScope.launch { DisplayRates.loadAndRefresh() }
     }
 
     /**

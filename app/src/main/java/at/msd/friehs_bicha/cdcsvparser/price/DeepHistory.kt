@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.util.PlatformThread
 import kotlinx.datetime.LocalDate
 import kotlinx.atomicfu.atomic
 
@@ -231,7 +232,7 @@ class CallSpacer(private val spacingMs: Long) {
     fun space() {
         val now = System.currentTimeMillis()
         val target = nextCallMs.value
-        if (now < target) Thread.sleep(target - now)
+        if (now < target) PlatformThread.sleep(target - now)
         nextCallMs.value = maxOf(now, target) + spacingMs
     }
 }

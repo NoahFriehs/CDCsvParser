@@ -1,6 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
-import at.msd.friehs_bicha.cdcsvparser.App
+import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 import at.msd.friehs_bicha.cdcsvparser.BuildConfig
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.http.URLBuilder
@@ -40,8 +40,7 @@ object PriceApi {
     // local.properties; release always "") > keyless. Read per request so a
     // changed key applies without a restart; never logged.
     private val http = KeyedHttp(OkHttp.create(), HttpTimeouts(10_000, 15_000, 30_000)) {
-        val appContext = runCatching { App.instance }.getOrNull()
-        if (appContext != null) PriceApiKey.coinGeckoKey(appContext) else BuildConfig.CG_API_KEY
+        if (AppDirs.ready) PriceApiKey.coinGeckoKey() else BuildConfig.CG_API_KEY
     }
 
     private fun isHostOf(host: String, domain: String) = host == domain || host.endsWith(".$domain")

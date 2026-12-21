@@ -114,7 +114,7 @@ object WidgetStore {
         val currencies = parseWalletSeries(wallet).keys.toList()
         if (currencies.isEmpty()) return
         val sheet = CoreService.netWorthSnapshot()
-        DisplayRates.applySaved(context)
+        DisplayRates.applySaved()
         val history = cachedHistory(context, currencies)
         val live = HeldPrices.fromCache(currencies)
         val basis = if (UiPrefs.deltaBasis30d) DeltaBasis.THIRTY_DAYS else DeltaBasis.DAY

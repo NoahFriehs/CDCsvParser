@@ -1,11 +1,11 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
 
-import android.os.Looper
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.OfflinePriceNote
 import at.msd.friehs_bicha.cdcsvparser.core.WipeEpoch
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.util.PlatformThread
 import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
 import kotlinx.io.files.Path
 import kotlin.time.Clock
@@ -247,7 +247,7 @@ class AssetValue private constructor() {
 
         cache.freshPrice(symbol_)?.let { return withNoLiveStatic(symbol_, it) }
 
-        if (Looper.myLooper() == Looper.getMainLooper()) {
+        if (PlatformThread.isMainThread()) {
             // Row-building on the UI thread must never hit the network (a
             // cache-cold file with many symbols would be one API call per
             // row). The price comes from the bulk pass or later checks; in

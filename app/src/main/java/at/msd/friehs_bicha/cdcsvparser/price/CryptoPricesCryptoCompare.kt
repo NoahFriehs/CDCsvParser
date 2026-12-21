@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
-import at.msd.friehs_bicha.cdcsvparser.App
 
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.DAY_SECONDS
@@ -134,7 +133,7 @@ class CryptoPricesCryptoCompare(
     /** The effective CryptoCompare key ("" = keyless, also before the app context exists). */
     private fun cryptoCompareKey(): String =
         try {
-            PriceApiKey.cryptoCompareKey(App.instance)
+            PriceApiKey.cryptoCompareKey()
         } catch (e: Exception) {
             ""
         }
