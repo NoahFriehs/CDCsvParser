@@ -386,6 +386,45 @@ class ChartDataTest {
     }
 
     @Test
+    fun `a dust coin with late history does not dash the line`() {
+        // BTC (real history all year) carries the value; DUST is held all
+        // year too but has its first real close only in June and is worth
+        // ~0.1 % of the bucket: a rounding error must not mark Jan..May.
+        val wallet = mapOf(
+            "BTC" to (1..7).map { WalletDay(day(2023, it, 2), 1.0, 0.0) },
+            "DUST" to (1..7).map { WalletDay(day(2023, it, 2), 1.0, 0.0) },
+        )
+        val prices = mapOf(
+            "BTC" to PriceSeries(listOf(ed(2023, 1, 1) to 1000.0)),
+            "DUST" to PriceSeries(listOf(ed(2023, 6, 1) to 1.0)),
+        )
+        val (value, _, _, estimatedCount) = historicalStockSeries(
+            wallet, prices, emptyList(), TimeFrame.MONTH, day(2023, 7, 15),
+        )
+        assertEquals(7, value.size)
+        assertEquals(0, estimatedCount)
+    }
+
+    @Test
+    fun `a material coin with late history still dashes the line`() {
+        // ALT is ~5 % of the value and has no real close before June: the
+        // Jan..May buckets ride its back-filled price - an estimate.
+        val wallet = mapOf(
+            "BTC" to (1..7).map { WalletDay(day(2023, it, 2), 1.0, 0.0) },
+            "ALT" to (1..7).map { WalletDay(day(2023, it, 2), 1.0, 0.0) },
+        )
+        val prices = mapOf(
+            "BTC" to PriceSeries(listOf(ed(2023, 1, 1) to 1000.0)),
+            "ALT" to PriceSeries(listOf(ed(2023, 6, 1) to 50.0)),
+        )
+        val (value, _, _, estimatedCount) = historicalStockSeries(
+            wallet, prices, emptyList(), TimeFrame.MONTH, day(2023, 7, 15),
+        )
+        assertEquals(7, value.size)
+        assertEquals(5, estimatedCount)
+    }
+
+    @Test
     fun `a later-listed symbol does not mark the buckets before its purchase as estimated`() {
         // FUND_A held all year with history since January; FUND_B listed
         // (first price) and bought only in May. The Jan..Apr buckets carry

@@ -1,10 +1,12 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnSeriesBuilder
 import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlin.math.abs
 
 /** One line of the core's per-wallet daily series: running token
  *  `balance` / `bonus` of one currency after one active day. */
@@ -109,9 +111,11 @@ class PriceSeries(val points: List<Pair<Long, Double>>) {
  * @return the bucket points (value, P/L, bonus, chronological) plus
  *         [HistoricalSeries.estimatedCount] — the number of LEADING points
  *         priced by first-price back-fill (an estimate) rather than real
- *         history: a bucket is estimated when a symbol held in it has no real
- *         price yet (per symbol, from its own first real day; no history
- *         at all counts too, except the live-price-pinned last bucket).
+ *         history: a bucket is estimated when the symbols held in it without
+ *         a real price yet (per symbol, from its own first real day) carry at
+ *         least [ReturnSeriesBuilder.ESTIMATED_SHARE] of its value - a dust
+ *         coin listed late must not dash the whole line; no history at all
+ *         counts too, except the live-price-pinned last bucket.
  *         The count runs through the LAST such bucket, so the dashed
  *         prefix may contain real buckets.
  */
@@ -193,16 +197,17 @@ fun historicalStockSeries(
         val key = bucketKey(at, frame)
         var value = 0.0
         var bonus = 0.0
-        var estimated = false
+        var estimatedValue = 0.0
+        var held = false
         for ((cur, days) in walletSeries) {
             var i = cursor.getValue(cur)
             while (i < days.size && days[i].date <= at) i++
             cursor[cur] = i
             val last = days.getOrNull(i - 1) ?: continue   // no position yet
-            if (last.balance != 0.0 || last.bonus != 0.0) {
-                val start = realStart[cur]
-                if (noHistory || (start != null && at.toEpochDay() < start)) estimated = true
-            }
+            val holds = last.balance != 0.0 || last.bonus != 0.0
+            if (holds) held = true
+            val start = realStart[cur]
+            val beforeRealStart = holds && start != null && at.toEpochDay() < start
             val price = if (at == pinDay) {
                 // The still-open bucket is valued with the live card prices
                 // (card parity), falling back to the history for symbols
@@ -213,7 +218,10 @@ fun historicalStockSeries(
             } ?: continue   // no history available for this symbol (yet)
             value += last.balance * price
             bonus += last.bonus * price
+            if (beforeRealStart) estimatedValue += abs(last.balance * price)
         }
+        val estimated = noHistory && held ||
+            estimatedValue > 0.0 && (value <= 0.0 || estimatedValue >= value * ReturnSeriesBuilder.ESTIMATED_SHARE)
         spentSoFar += spentPerBucket[key] ?: 0.0
         // The live-price-pinned bucket is never estimated (it carries the
         // card prices). The dashed region is a prefix: it runs through the
