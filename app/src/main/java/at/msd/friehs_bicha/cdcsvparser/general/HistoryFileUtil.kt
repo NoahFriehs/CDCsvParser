@@ -1,11 +1,11 @@
 package at.msd.friehs_bicha.cdcsvparser.general
 
 import kotlinx.io.files.Path
-import java.security.MessageDigest
 import kotlinx.datetime.LocalDate
 import at.msd.friehs_bicha.cdcsvparser.util.readBytes
 import at.msd.friehs_bicha.cdcsvparser.util.length
 import at.msd.friehs_bicha.cdcsvparser.util.lastModified
+import org.kotlincrypto.hash.sha2.SHA256
 
 /**
  * Pure kernels for the upload history list : content-identity
@@ -23,7 +23,7 @@ object HistoryFileUtil {
 
     /** Lowercase hex digest; used only for content-identity comparisons. */
     fun sha256(bytes: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+        SHA256().digest(bytes).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 
     /**
      * First file of [existing] that is content-identical to [incomingBytes]:

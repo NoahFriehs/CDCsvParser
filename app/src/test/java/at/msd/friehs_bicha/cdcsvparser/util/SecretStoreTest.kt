@@ -28,9 +28,9 @@ class SecretStoreTest {
     fun setUp() {
         dir = Path(kotlin.io.path.createTempDirectory("secrets").toString())
         SecretStore.fileProvider = { Path(dir, SecretStore.FILE) }
-        SecretStore.keyProvider = {
+        SecretStore.cipherProvider = {
             if (keyFails) throw KeyStoreException("keystore not ready")
-            key
+            KeystoreSecretCipher(key)
         }
         SecretStore.dropCache()
     }

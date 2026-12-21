@@ -5,7 +5,6 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.io.files.Path
-import javax.crypto.SecretKey
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 
@@ -25,9 +24,13 @@ object SecretStore {
     private val lock = SynchronizedObject()
     private var cache: MutableMap<String, String>? = null
 
-    /** Where the secrets live and the key that seals them (test seams: the JVM has no Keystore). */
+    /**
+     * Where the secrets live and the cipher that seals them (test seams: the
+     * JVM has no Keystore). The provider throws while the device key is not
+     * available; the cipher's [SecretCipher.open] throws on a file it cannot read.
+     */
     internal var fileProvider: () -> Path = { Path(AppDirs.filesDir, FILE) }
-    internal var keyProvider: () -> SecretKey = ::keystoreKey
+    internal var cipherProvider: () -> SecretCipher = { KeystoreSecretCipher(KEY_ALIAS) }
 
     fun get(key: String): String = synchronized(lock) { load()?.get(key).orEmpty() }
 
@@ -38,7 +41,7 @@ object SecretStore {
         val secrets = load()?.toMutableMap() ?: return@synchronized false
         if (value.isEmpty()) secrets.remove(key) else secrets[key] = value
         try {
-            file().writeAtomic(CoreCipher.encrypt(deviceKey(), Json.encodeToString(serializer, secrets).toByteArray()))
+            file().writeAtomic(cipher().seal(Json.encodeToString(serializer, secrets).encodeToByteArray()))
             cache = secrets
             true
         } catch (e: Exception) {
@@ -63,14 +66,14 @@ object SecretStore {
         val loaded = if (!f.exists()) {
             mutableMapOf()
         } else {
-            val (key, sealed) = try {
-                deviceKey() to f.readBytes()
+            val (cipher, sealed) = try {
+                cipher() to f.readBytes()
             } catch (e: Exception) {
                 FileLog.w(TAG, "The secrets are not readable right now: ${e.javaClass.simpleName}")
                 return null
             }
             try {
-                Json.decodeFromString(serializer, String(CoreCipher.decrypt(key, sealed))).toMutableMap()
+                Json.decodeFromString(serializer, cipher.open(sealed).decodeToString()).toMutableMap()
             } catch (e: Exception) {
                 // Another device's file (the key never leaves the device) or a damaged one.
                 FileLog.w(TAG, "The secrets file is not readable here: ${e.javaClass.simpleName}")
@@ -83,7 +86,13 @@ object SecretStore {
 
     private fun file() = fileProvider()
 
-    private fun deviceKey(): SecretKey = keyProvider()
+    private fun cipher(): SecretCipher = cipherProvider()
+}
 
-    private fun keystoreKey(): SecretKey = CoreCipher.keystoreKey(KEY_ALIAS)
+/** Seals and opens the secrets file under a key that never leaves the device. */
+interface SecretCipher {
+    fun seal(plain: ByteArray): ByteArray
+
+    /** Throws when [sealed] is not this key's (another device's file, a damaged one). */
+    fun open(sealed: ByteArray): ByteArray
 }

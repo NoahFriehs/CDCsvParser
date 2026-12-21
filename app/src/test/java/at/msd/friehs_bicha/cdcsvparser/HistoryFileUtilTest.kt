@@ -32,6 +32,17 @@ class HistoryFileUtilTest {
     // ---------- sha256 ----------
 
     @Test
+    fun sha256MatchesTheJdkDigestAcrossBlockBoundaries() {
+        val random = java.util.Random(7)
+        for (size in listOf(0, 1, 55, 56, 63, 64, 65, 119, 120, 1000, 1 shl 20)) {
+            val bytes = ByteArray(size).also(random::nextBytes)
+            val jdk = java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+                .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+            assertEquals("size $size", jdk, HistoryFileUtil.sha256(bytes))
+        }
+    }
+
+    @Test
     fun sha256MatchesKnownVectorAndIsStable() {
         // NIST known answer: SHA-256("abc").
         assertEquals(
