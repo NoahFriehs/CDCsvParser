@@ -7,7 +7,6 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.walletRow
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnSeriesBuilder
 import java.io.File
-import java.math.BigDecimal
 import java.time.LocalDate
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -35,7 +34,7 @@ class FiatCashTest {
         FiatCash.dailyLookup = defaultDaily
     }
 
-    private fun wallet(code: String, amount: Double) = Wallet(0, code, BigDecimal(amount))
+    private fun wallet(code: String, amount: Double) = Wallet(0, code, amount)
 
     @Test
     fun theFiatCodesAreTheCoresTable() {

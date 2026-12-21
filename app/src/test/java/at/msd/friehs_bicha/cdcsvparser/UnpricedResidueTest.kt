@@ -5,7 +5,6 @@ import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.math.BigDecimal
 
 class UnpricedResidueTest {
 
@@ -20,8 +19,8 @@ class UnpricedResidueTest {
     ) = Wallet(
         walletId = nextId++,
         currencyType = cur,
-        amount = BigDecimal(amount),
-        moneySpent = BigDecimal(spent),
+        amount = amount.toDouble(),
+        moneySpent = spent.toDouble(),
         isOutsideWallet = outside,
         isCard = isCard,
     )

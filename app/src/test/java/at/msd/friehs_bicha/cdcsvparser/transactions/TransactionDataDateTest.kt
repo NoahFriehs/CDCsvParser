@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.transactions
 
-import java.math.BigDecimal
 import java.time.LocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -12,8 +11,8 @@ class TransactionDataDateTest {
     private fun tx(year: Int, month: Int, day: Int, h: Int, m: Int, s: Int) =
         Transaction(
             transactionId = 0, description = "t", walletId = 0, date = at(year, month, day, h, m, s),
-            currencyType = "BTC", amount = BigDecimal.ONE, nativeAmount = BigDecimal.ONE,
-            amountBonus = BigDecimal.ZERO, transactionType = TransactionType.crypto_purchase,
+            currencyType = "BTC", amount = 1.0, nativeAmount = 1.0,
+            amountBonus = 0.0, transactionType = TransactionType.crypto_purchase,
         )
 
     @Test
@@ -42,9 +41,9 @@ class TransactionDataDateTest {
     fun keepsTheFieldsTheCoreReadsBeyondTheDate() {
         val sale = Transaction(
             transactionId = 0, description = "t", walletId = 0, date = at(2024, 5, 2, 10, 0, 0),
-            currencyType = "BTC", amount = BigDecimal.ONE, nativeAmount = BigDecimal.ONE,
-            amountBonus = BigDecimal.ZERO, transactionType = TransactionType.crypto_purchase,
-            transHash = "trs:", toCurrency = "EUR", toAmount = BigDecimal("123.45"),
+            currencyType = "BTC", amount = 1.0, nativeAmount = 1.0,
+            amountBonus = 0.0, transactionType = TransactionType.crypto_purchase,
+            transHash = "trs:", toCurrency = "EUR", toAmount = 123.45,
             isOutsideTransaction = true, notes = "USD",
         )
         val data = TransactionData.fromTransaction(sale)
@@ -60,7 +59,7 @@ class TransactionDataDateTest {
     fun aCardRowKeepsItsTypeText() {
         val card = Transaction(
             transactionId = 0, description = "Coffee", walletId = 0, date = null, currencyType = "EUR",
-            amount = BigDecimal.ONE, nativeAmount = BigDecimal.ONE, amountBonus = BigDecimal.ZERO,
+            amount = 1.0, nativeAmount = 1.0, amountBonus = 0.0,
             transactionType = TransactionType.STRING, isCard = true, transactionTypeString = "Coffee shop",
         )
         assertEquals("Coffee shop", TransactionData.fromTransaction(card).transactionTypeString)

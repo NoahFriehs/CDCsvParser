@@ -10,7 +10,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.math.BigDecimal
 import java.text.DecimalFormat
 
 /**
@@ -24,12 +23,12 @@ import java.text.DecimalFormat
 class IncompleteHistoryTest {
 
     private fun tokenWallet(currencyType: String, amount: String, outside: Boolean = false): Wallet =
-        Wallet(0, currencyType, BigDecimal(amount), isOutsideWallet = outside)
+        Wallet(0, currencyType, amount.toDouble(), isOutsideWallet = outside)
 
     /** The same formatting the production note uses (locale-proof). */
     private fun expectedBalanceText(amount: String): String =
         StringHelper.removeLastZeros(
-            DecimalFormat("#0.00000").format(BigDecimal(amount).toDouble())
+            DecimalFormat("#0.00000").format(amount.toDouble())
         )
 
     @Test
@@ -69,7 +68,7 @@ class IncompleteHistoryTest {
 
     @Test
     fun `card wallets are out of scope`() {
-        val card = Wallet(0, "EUR", BigDecimal("-12.5"), moneySpent = BigDecimal("-12.5"), isCard = true, typeString = "credit")
+        val card = Wallet(0, "EUR", -12.5, moneySpent = -12.5, isCard = true, typeString = "credit")
         assertFalse(isIncompleteHistory(card))
     }
 

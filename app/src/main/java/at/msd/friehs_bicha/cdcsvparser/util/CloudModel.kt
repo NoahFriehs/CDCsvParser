@@ -6,7 +6,6 @@ import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionType
 import at.msd.friehs_bicha.cdcsvparser.transactions.stringToTransactionType
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import com.google.firebase.Timestamp
-import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -108,9 +107,9 @@ internal fun walletFromCloud(entry: Map<String, *>, isCard: Boolean = false): Wa
     return Wallet(
         walletId = entry.long("walletId").toInt(),
         currencyType = currencyType,
-        amount = BigDecimal(entry.double("amount")),
-        amountBonus = BigDecimal(entry.double("amountBonus")),
-        moneySpent = BigDecimal(entry.double("moneySpent")),
+        amount = entry.double("amount"),
+        amountBonus = entry.double("amountBonus"),
+        moneySpent = entry.double("moneySpent"),
         isOutsideWallet = entry["outsideWallet"] as? Boolean ?: false,
         isCard = isCard,
         typeString = if (isCard) entry.string("transactionType") ?: "" else currencyType,
@@ -128,13 +127,13 @@ internal fun transactionFromCloud(entry: Map<String, *>, isCard: Boolean = false
         FileLog.w("Transaction", "Cloud row ${entry["transactionId"]} has no date: restored as 1970-01-01")
     },
     currencyType = entry.string("currencyType") ?: "",
-    amount = BigDecimal(entry.double("amount")),
-    nativeAmount = BigDecimal(entry.double("nativeAmount")),
-    amountBonus = BigDecimal(entry.double("amountBonus")),
+    amount = entry.double("amount"),
+    nativeAmount = entry.double("nativeAmount"),
+    amountBonus = entry.double("amountBonus"),
     transactionType = if (isCard) TransactionType.STRING else stringToTransactionType(entry.string("transactionType")),
     transHash = entry.string("transHash"),
     toCurrency = entry.string("toCurrency"),
-    toAmount = (entry["toAmount"] as? Number)?.let { BigDecimal(it.toDouble()) },
+    toAmount = (entry["toAmount"] as? Number)?.toDouble(),
     isOutsideTransaction = entry["outsideTransaction"] as? Boolean ?: false,
     isCard = isCard,
     transactionTypeString = if (isCard) entry.string("transactionTypeString") ?: "" else "",

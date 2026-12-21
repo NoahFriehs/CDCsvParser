@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.util
 
-import java.math.BigDecimal
 import java.text.DecimalFormat
 
 /**
@@ -97,26 +96,6 @@ object StringHelper {
         if (writePlusIfPositive && shown > 0)
             return "+$digits $unit"
         return "$digits $unit"
-    }
-
-
-    /**
-     * Formats an amount to a String
-     *
-     * @param amount the amount to be formatted
-     * @param decimalNumbers the amount of decimal numbers
-     * @param symbol the symbol of the currency
-     * @param writePlusIfPositive if true, a plus will be written if the amount is positive
-     * @return the formatted amount as String
-     */
-    fun formatAmountToString(
-        amount: BigDecimal,
-        decimalNumbers: Int = 2,
-        symbol: String = "€",
-        writePlusIfPositive: Boolean = false,
-        respectPrivacy: Boolean = true,
-    ): String {
-        return formatAmountToString(amount.toDouble(), decimalNumbers, symbol, writePlusIfPositive, respectPrivacy)
     }
 
 

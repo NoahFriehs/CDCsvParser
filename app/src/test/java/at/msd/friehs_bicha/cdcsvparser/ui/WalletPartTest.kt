@@ -14,17 +14,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.math.BigDecimal
 import java.time.LocalDate
 
 class WalletPartTest {
 
     @Test
     fun eachWalletOpensItsPart() {
-        val crypto = Wallet(900, "BTC", BigDecimal.ONE, moneySpent = BigDecimal.TEN)
-        val etf = Wallet(901, "LU1681043599", BigDecimal.ONE, moneySpent = BigDecimal(500))
-        val cash = Wallet(902, "EUR", BigDecimal.TEN, moneySpent = BigDecimal.TEN)
-        val card = Wallet(903, "EUR", BigDecimal("12.5"), moneySpent = BigDecimal("12.5"), isCard = true, typeString = "Groceries")
+        val crypto = Wallet(900, "BTC", 1.0, moneySpent = 10.0)
+        val etf = Wallet(901, "LU1681043599", 1.0, moneySpent = 500.0)
+        val cash = Wallet(902, "EUR", 10.0, moneySpent = 10.0)
+        val card = Wallet(903, "EUR", 12.5, moneySpent = 12.5, isCard = true, typeString = "Groceries")
         val wallets = listOf(crypto, etf, cash, card)
         assertEquals(WalletPart.CARD, partOfWallet(wallets, card.walletId))
         assertEquals(WalletPart.CRYPTO, partOfWallet(wallets, crypto.walletId))

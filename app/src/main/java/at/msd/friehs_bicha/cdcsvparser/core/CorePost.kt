@@ -164,7 +164,7 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
 
     // A closed position is worth 0 at any price: it needs none. A sale of
     // the whole position can leave a float residue, hence the tolerance.
-    val open = wallets_.filter { it.amount.abs().toDouble() > 1e-9 }.map { it.currencyType }.toSet()
+    val open = wallets_.filter { kotlin.math.abs(it.amount) > 1e-9 }.map { it.currencyType }.toSet()
 
     val parseData = if (hasCryptoTx) {
         // A symbol is "known" when the cache holds ANY entry for it

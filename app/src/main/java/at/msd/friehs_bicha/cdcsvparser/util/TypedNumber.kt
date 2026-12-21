@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.util
 
-import java.math.BigDecimal
 import java.util.Locale
 
 /**
@@ -34,7 +33,7 @@ object TypedNumber {
      */
     fun editText(value: Double, dotGroups: Boolean = isGermanLocale()): String {
         if (!value.isFinite()) return ""
-        val plain = BigDecimal(String.format(Locale.US, "%.10g", value)).stripTrailingZeros().toPlainString()
+        val plain = Decimal.trimmed(Fmt.significant(value, 10))
         return if (dotGroups) plain.replace('.', ',') else plain
     }
 

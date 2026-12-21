@@ -4,7 +4,6 @@ import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionType
 import at.msd.friehs_bicha.cdcsvparser.util.toFirestoreMap
 import at.msd.friehs_bicha.cdcsvparser.util.walletFromCloud
-import java.math.BigDecimal
 import java.time.LocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,15 +24,15 @@ class WalletCtorNullSafetyTest {
             walletId = 0,
             date = LocalDateTime.of(2022, 7, 20, 18, 19, 24),
             currencyType = currency,
-            amount = BigDecimal(amount),
-            nativeAmount = BigDecimal(amount),
-            amountBonus = BigDecimal(0.0),
+            amount = amount,
+            nativeAmount = amount,
+            amountBonus = 0.0,
             transactionType = TransactionType.crypto_deposit,
         )
 
     @Test
     fun theCloudEntryCopiesAllFields() {
-        val source = Wallet(1, "EUR", BigDecimal(105.0), BigDecimal.ZERO, BigDecimal(47.5), isOutsideWallet = true)
+        val source = Wallet(1, "EUR", 105.0, 0.0, 47.5, isOutsideWallet = true)
         source.transactions.add(tx("spend", 5.0, "EUR"))
         val entry = source.toFirestoreMap()
         assertEquals(1L, entry["walletId"])
@@ -59,7 +58,7 @@ class WalletCtorNullSafetyTest {
 
     @Test
     fun aCardWalletEntryCarriesNoNestedRows() {
-        val card = Wallet(3, "Groceries", BigDecimal(-3.5), isCard = true)
+        val card = Wallet(3, "Groceries", -3.5, isCard = true)
         card.transactions.add(tx("coffee", -3.5, "EUR"))
         val entry = card.toFirestoreMap()
         assertNull(entry["transactions"])

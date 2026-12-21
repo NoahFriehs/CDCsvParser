@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
+import at.msd.friehs_bicha.cdcsvparser.util.Decimal
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
@@ -79,7 +80,7 @@ data class BankBalanceLine(val id: String, val account: String, val day: LocalDa
 
         /** Signed (an overdrawn account), cents: the shared formatter clamps at 0. */
         internal fun signedCents(eur: Double): String =
-            java.math.BigDecimal.valueOf(eur).setScale(2, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+            Decimal.rounded(eur, 2)
 
         /** A stable id per account name (the sheet upserts by id). */
         fun idFor(account: String): String = "bk-" + Integer.toHexString(account.hashCode())

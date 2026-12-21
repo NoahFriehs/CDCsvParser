@@ -26,7 +26,6 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionRows
 import at.msd.friehs_bicha.cdcsvparser.ui.display.walletRow
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
-import java.math.BigDecimal
 import java.time.LocalDateTime
 import java.util.Locale
 import org.junit.Assert.assertEquals
@@ -62,14 +61,14 @@ class RowModelsTest {
             walletId = 0,
             date = LocalDateTime.of(2022, 7, 20, 18, 19, 24),
             currencyType = currency,
-            amount = BigDecimal(amount),
-            nativeAmount = BigDecimal(native),
-            amountBonus = BigDecimal(0.0),
+            amount = amount,
+            nativeAmount = native,
+            amountBonus = 0.0,
             transactionType = type,
         )
 
     private fun cardWallet(name: String, amount: Double, txCount: Int, spent: Double = amount): Wallet {
-        val card = Wallet(0, "EUR", BigDecimal(amount), moneySpent = BigDecimal(spent), isCard = true, typeString = name)
+        val card = Wallet(0, "EUR", amount, moneySpent = spent, isCard = true, typeString = name)
         repeat(txCount) { card.transactions.add(tx("t$it", 1.0, "EUR")) }
         return card
     }
@@ -201,10 +200,10 @@ class RowModelsTest {
 
     @Test
     fun cashOnExchangeIsThePlainEurWalletAndNeverNegative() {
-        val eur = Wallet(0, "EUR", BigDecimal(123.45), BigDecimal.ZERO, BigDecimal.ZERO)
-        val btc = Wallet(0, "BTC", BigDecimal(1.0), BigDecimal.ZERO, BigDecimal.ZERO)
+        val eur = Wallet(0, "EUR", 123.45, 0.0, 0.0)
+        val btc = Wallet(0, "BTC", 1.0, 0.0, 0.0)
         assertEquals(123.45, cashOnExchange(listOf(eur, btc, cardWallet("CASHBACK", 50.0, 0))).eur, 1e-9)
-        val overdrawn = Wallet(0, "EUR", BigDecimal(-50.0), BigDecimal.ZERO, BigDecimal.ZERO)
+        val overdrawn = Wallet(0, "EUR", -50.0, 0.0, 0.0)
         assertEquals(0.0, cashOnExchange(listOf(overdrawn)).eur, 0.0)
         assertEquals(0.0, cashOnExchange(listOf(btc)).eur, 0.0)
     }
@@ -219,10 +218,10 @@ class RowModelsTest {
 
     @Test
     fun fiatWalletRowsCarryNoPercent() {
-        assertNull(walletRow(Wallet(0, "EUR", BigDecimal(-200.0), BigDecimal(100.0), BigDecimal.ZERO)).percentText)
+        assertNull(walletRow(Wallet(0, "EUR", -200.0, 100.0, 0.0)).percentText)
         // No price known (no cache in a JVM run): the value is unknown, not
         // a total loss - no profit, no percent.
-        val unpriced = walletRow(Wallet(0, "BTC", BigDecimal(1.0), BigDecimal(100.0), BigDecimal(50.0)))
+        val unpriced = walletRow(Wallet(0, "BTC", 1.0, 100.0, 50.0))
         assertTrue(unpriced.unpriced)
         assertNull(unpriced.pnlEur)
         assertNull(unpriced.percentText)
@@ -231,32 +230,32 @@ class RowModelsTest {
     @Test
     fun aSoldOutPositionShowsItsResultAgainstWhatItsBuysCost() {
         // Bought for 200, sold for 198.17: 0 held, 1.83 net cost left.
-        val xau = Wallet(0, "XAU", BigDecimal.ZERO, moneySpent = BigDecimal("1.83"))
+        val xau = Wallet(0, "XAU", 0.0, moneySpent = 1.83)
         xau.transactions.add(tx("buy", 2.0, "XAU", 200.0, TransactionType.crypto_purchase))
         xau.transactions.add(tx("sell", -2.0, "XAU", -198.17, TransactionType.crypto_purchase))
         val row = walletRow(xau)
         assertEquals(-1.83, row.pnlEur!!, 1e-9)
         assertTrue(row.percentText, row.percentText!!.matches(Regex("-0[.,]92 ?%")))
         // A closed position with no known buy (only moved in) gets no percent.
-        assertNull(walletRow(Wallet(0, "XAU", BigDecimal.ZERO, moneySpent = BigDecimal("1.83"))).percentText)
+        assertNull(walletRow(Wallet(0, "XAU", 0.0, moneySpent = 1.83)).percentText)
     }
 
     @Test
     fun aTransferredCoinCountsAtItsArrivalValueNotAsProfit() {
         AssetValue.getInstance().staticLookup = { 1500.0 }
         // 0.1 ETH deposited (no cost in the export), priced 150 EUR on arrival.
-        val row = walletRow(Wallet(0, "ETH", BigDecimal("0.1"), moneySpent = BigDecimal.ZERO), TransferCost.Cost(150.0))
+        val row = walletRow(Wallet(0, "ETH", 0.1, moneySpent = 0.0), TransferCost.Cost(150.0))
         assertEquals(150.0, row.costEur, 1e-9)
         assertEquals(0.0, row.pnlEur!!, 1e-9)
         assertFalse(row.costUnknown)
         // Without the movement priced the coins would read as pure profit.
-        assertEquals(150.0, walletRow(Wallet(0, "ETH", BigDecimal("0.1"), moneySpent = BigDecimal.ZERO)).pnlEur!!, 1e-9)
+        assertEquals(150.0, walletRow(Wallet(0, "ETH", 0.1, moneySpent = 0.0)).pnlEur!!, 1e-9)
     }
 
     @Test
     fun aLoadingHistoryLeavesCostAndProfitUnknown() {
         AssetValue.getInstance().staticLookup = { 1500.0 }
-        val row = walletRow(Wallet(0, "ETH", BigDecimal("0.1"), moneySpent = BigDecimal("20")), TransferCost.Cost(0.0, pending = true))
+        val row = walletRow(Wallet(0, "ETH", 0.1, moneySpent = 20.0), TransferCost.Cost(0.0, pending = true))
         assertTrue(row.costUnknown)
         assertNull(row.pnlEur)
         assertNull(row.percentText)
@@ -268,7 +267,7 @@ class RowModelsTest {
     @Test
     fun anEstimatedMovementKeepsTheFiguresMarkedApproximate() {
         AssetValue.getInstance().staticLookup = { 1500.0 }
-        val row = walletRow(Wallet(0, "ETH", BigDecimal("0.1"), moneySpent = BigDecimal.ZERO), TransferCost.Cost(120.0, estimated = 1))
+        val row = walletRow(Wallet(0, "ETH", 0.1, moneySpent = 0.0), TransferCost.Cost(120.0, estimated = 1))
         assertTrue(row.costEstimated)
         assertEquals(30.0, row.pnlEur!!, 1e-9)
         assertTrue(partSummaries(listOf(row)).single().costEstimated)
@@ -279,12 +278,12 @@ class RowModelsTest {
         // The internal fiat buffer is a plain (non-card) EUR wallet; card
         // wallets are fiat-denominated but never the buffer.
         assertTrue(
-            walletRow(Wallet(0, "EUR", BigDecimal(12453.14), BigDecimal.ZERO, BigDecimal.ZERO))
+            walletRow(Wallet(0, "EUR", 12453.14, 0.0, 0.0))
                 .isFiatBuffer)
         assertEquals(false, walletRow(cardWallet("CASHBACK", 100.0, 1)).isFiatBuffer)
         assertEquals(
             false,
-            walletRow(Wallet(0, "BTC", BigDecimal(1.0), BigDecimal.ZERO, BigDecimal.ZERO)).isFiatBuffer)
+            walletRow(Wallet(0, "BTC", 1.0, 0.0, 0.0)).isFiatBuffer)
     }
 
     @Test
@@ -318,7 +317,7 @@ class RowModelsTest {
     @Test
     fun cryptoWalletRowFallsBackToZeroWithoutPrices() {
         // No native price cache in JVM tests -> price 0 -> asset value 0.
-        val w = Wallet(1, "BTC", BigDecimal(2.0))
+        val w = Wallet(1, "BTC", 2.0)
         val row = walletRow(w)
         assertEquals("BTC", row.name)
         assertEquals(0.0, row.assetValue, 0.0001)
@@ -360,14 +359,14 @@ class RowModelsTest {
     fun sortingByPercentFollowsTheShownPercent() {
         AssetValue.getInstance().staticLookup = { 1500.0 }
         // Open: 150 EUR worth for 100 EUR = +50 %.
-        val open = walletRow(Wallet(0, "ETH", BigDecimal("0.1"), moneySpent = BigDecimal("100")))
+        val open = walletRow(Wallet(0, "ETH", 0.1, moneySpent = 100.0))
         // Sold out: bought for 100, sold for 200 = +100 % against its buys.
-        val soldWallet = Wallet(0, "XAU", BigDecimal.ZERO, moneySpent = BigDecimal("-100"))
+        val soldWallet = Wallet(0, "XAU", 0.0, moneySpent = -100.0)
         soldWallet.transactions.add(tx("buy", 2.0, "XAU", 100.0, TransactionType.crypto_purchase))
         soldWallet.transactions.add(tx("sell", -2.0, "XAU", -200.0, TransactionType.crypto_purchase))
         val sold = walletRow(soldWallet)
         // A gift: no cost, so no percent at all.
-        val gift = walletRow(Wallet(0, "SOL", BigDecimal("1"), moneySpent = BigDecimal.ZERO))
+        val gift = walletRow(Wallet(0, "SOL", 1.0, moneySpent = 0.0))
         assertTrue(sold.percentText, sold.percentText!!.startsWith("+100"))
         assertTrue(open.percentText, open.percentText!!.startsWith("+50"))
         assertNull(gift.percentText)

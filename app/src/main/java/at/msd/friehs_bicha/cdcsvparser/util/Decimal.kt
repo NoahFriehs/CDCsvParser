@@ -2,8 +2,8 @@ package at.msd.friehs_bicha.cdcsvparser.util
 
 /**
  * Plain decimal text for core lines and edit fields, without a big-number
- * type: a double's shortest text ([Double.toString], the digits
- * `java.math.BigDecimal.valueOf` takes) is re-scaled digit by digit, so
+ * type: a double's shortest text ([Double.toString], the digits the JDK's
+ * `BigDecimal.valueOf` takes) is re-scaled digit by digit, so
  * the result never shows an exponent and matches what `BigDecimal`'s
  * `setScale(HALF_UP)` / `stripTrailingZeros` / `toPlainString` wrote.
  */

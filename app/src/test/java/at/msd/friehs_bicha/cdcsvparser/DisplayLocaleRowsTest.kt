@@ -10,7 +10,6 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.DisplayLocale
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionsViewModel
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.WalletsViewModel
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
-import java.math.BigDecimal
 import java.time.LocalDateTime
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
@@ -98,7 +97,7 @@ class DisplayLocaleRowsTest {
         Locale.setDefault(Locale.US)
         DisplayLocale.refresh()
         val core = FakeCore()
-        core.allWalletsFeed.post(arrayListOf(Wallet(0, "EUR", BigDecimal(1011.59), moneySpent = BigDecimal(1011.59), isCard = true, typeString = "CASHBACK")))
+        core.allWalletsFeed.post(arrayListOf(Wallet(0, "EUR", 1011.59, moneySpent = 1011.59, isCard = true, typeString = "CASHBACK")))
         core.walletsFeed.post(arrayListOf())
         val vm = WalletsViewModel(core = core, compute = dispatcher)
         val job = backgroundScope.launch { vm.allRows.collect {} }
@@ -117,7 +116,7 @@ class DisplayLocaleRowsTest {
         val core = FakeCore()
         val deposit = Transaction(
             transactionId = 1, description = "Deposit", walletId = 7, date = LocalDateTime.of(1970, 1, 1, 0, 0), currencyType = "EUR",
-            amount = BigDecimal("1011.59"), nativeAmount = BigDecimal("1011.59"), transactionType = null,
+            amount = 1011.59, nativeAmount = 1011.59, transactionType = null,
         )
         core.transactionsFeed.post(arrayListOf(deposit))
         core.cardTransactionsFeed.post(arrayListOf())

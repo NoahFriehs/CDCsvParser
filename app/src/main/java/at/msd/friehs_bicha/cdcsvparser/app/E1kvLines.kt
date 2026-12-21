@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
+import at.msd.friehs_bicha.cdcsvparser.util.Decimal
 import java.util.Locale
 
 /**
@@ -129,5 +130,5 @@ object E1kvLines {
         }
     }
 
-    private fun plain(v: Double): String = java.math.BigDecimal.valueOf(v).stripTrailingZeros().toPlainString()
+    private fun plain(v: Double): String = Decimal.trimmed(v)
 }

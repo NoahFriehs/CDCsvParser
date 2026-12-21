@@ -8,7 +8,6 @@ import at.msd.friehs_bicha.cdcsvparser.wallet.WalletData
 import com.google.firebase.Timestamp
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.math.BigDecimal
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.Instant
@@ -29,32 +28,32 @@ class CloudModelPinsTest {
 
     private fun swap(): Transaction = Transaction(
         transactionId = 41, description = "BTC -> ETH", walletId = 7, date = swapDate,
-        currencyType = "BTC", amount = BigDecimal("0.5"), nativeAmount = BigDecimal("1000.25"),
-        amountBonus = BigDecimal("0.01"), transactionType = TransactionType.viban_purchase,
-        transHash = "cdc:abc", toCurrency = "ETH", toAmount = BigDecimal("8"), notes = "note", source = "cdc",
+        currencyType = "BTC", amount = 0.5, nativeAmount = 1000.25,
+        amountBonus = 0.01, transactionType = TransactionType.viban_purchase,
+        transHash = "cdc:abc", toCurrency = "ETH", toAmount = 8.0, notes = "note", source = "cdc",
     )
 
     private fun deposit(): Transaction = Transaction(
         transactionId = 42, description = "in", walletId = 8, date = swapDate, currencyType = "EUR",
-        amount = BigDecimal("100"), nativeAmount = BigDecimal("100"), transactionType = null,
+        amount = 100.0, nativeAmount = 100.0, transactionType = null,
         isOutsideTransaction = true,
     )
 
     private fun cardTx(): Transaction = Transaction(
         transactionId = 43, description = "Coffee", walletId = 3, date = cardDate, currencyType = "EUR",
-        amount = BigDecimal("-3.5"), nativeAmount = BigDecimal("-3.5"), amountBonus = BigDecimal.ZERO,
+        amount = -3.5, nativeAmount = -3.5, amountBonus = 0.0,
         transactionType = TransactionType.STRING, transHash = "card:1", isCard = true,
         transactionTypeString = "Coffee shop",
     )
 
-    private fun cryptoWallet() = Wallet(7, "BTC", BigDecimal("0.5"), BigDecimal("0.01"), BigDecimal("1000.25"))
+    private fun cryptoWallet() = Wallet(7, "BTC", 0.5, 0.01, 1000.25)
         .apply { transactions.add(swap()) }
 
-    private fun outsideWallet() = Wallet(8, "EUR", BigDecimal("100"), BigDecimal.ZERO, BigDecimal("100"), true)
+    private fun outsideWallet() = Wallet(8, "EUR", 100.0, 0.0, 100.0, true)
         .apply { transactions.add(deposit()) }
 
     private fun cardWallet() = Wallet(
-        3, "Groceries", BigDecimal(-3.5), BigDecimal.ZERO, BigDecimal(-3.5), isCard = true, typeString = "Groceries",
+        3, "Groceries", -3.5, 0.0, -3.5, isCard = true, typeString = "Groceries",
     ).apply { transactions.add(cardTx()) }
 
     /** The upload path's collections map for the fixture model. */

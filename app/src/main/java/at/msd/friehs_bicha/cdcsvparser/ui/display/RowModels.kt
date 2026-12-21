@@ -132,7 +132,7 @@ private fun transactionRow(transaction: Transaction, monthFormat: DateTimeFormat
     // (a deposit, a withdrawal) has no known value: "–", not 0 €.
     val ownValue = transaction.currencyType == "EUR" && tokenAmount != 0.0
     val isCash = transaction.currencyType == "EUR" || transaction.isCard
-    val known = ownValue || transaction.nativeAmount.signum() != 0
+    val known = ownValue || transaction.nativeAmount != 0.0
     // Below a cent the row shows a neutral 0 (no "-0 €", no colour).
     val native = (if (ownValue) tokenAmount else transaction.nativeAmount.toDouble()).let { eur ->
         when {
@@ -299,7 +299,7 @@ internal fun grossBuyCostEur(wallet: Wallet): Double =
     wallet.transactions.sumOf { tx ->
         val buy = tx.transactionType == TransactionType.crypto_purchase ||
             tx.transactionType == TransactionType.viban_purchase
-        if (buy && tx.amount.signum() > 0 && tx.nativeAmount.signum() > 0) tx.nativeAmount.toDouble() else 0.0
+        if (buy && tx.amount > 0.0 && tx.nativeAmount > 0.0) tx.nativeAmount.toDouble() else 0.0
     }
 
 /**
@@ -320,7 +320,7 @@ fun isIncompleteHistory(wallet: Wallet): Boolean =
     !wallet.isCard &&
         !wallet.isOutsideWallet &&
         !FiatCash.isFiat(wallet.currencyType) &&
-        wallet.amount.signum() < 0
+        wallet.amount < 0.0
 
 /** The flagged wallets (empty = the hint stays off on every surface). */
 fun incompleteHistory(wallets: List<Wallet>): List<Wallet> =

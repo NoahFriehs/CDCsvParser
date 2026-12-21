@@ -1,7 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.wallet
 
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
-import java.math.BigDecimal
 
 /**
  * One wallet as the core posts it, or as an older cloud document
@@ -10,9 +9,9 @@ import java.math.BigDecimal
 class Wallet(
     val walletId: Int,
     val currencyType: String,
-    val amount: BigDecimal,
-    val amountBonus: BigDecimal = BigDecimal.ZERO,
-    val moneySpent: BigDecimal = BigDecimal.ZERO,
+    val amount: Double,
+    val amountBonus: Double = 0.0,
+    val moneySpent: Double = 0.0,
     val isOutsideWallet: Boolean = false,
     /** A card category wallet: EUR-denominated, named by its category. */
     val isCard: Boolean = false,
@@ -32,9 +31,9 @@ class Wallet(
         fun fromData(data: WalletData, isCard: Boolean = false): Wallet = Wallet(
             walletId = data.walletId,
             currencyType = data.currencyType,
-            amount = BigDecimal(data.balance),
-            amountBonus = BigDecimal(data.bonusBalance),
-            moneySpent = BigDecimal(data.moneySpent),
+            amount = data.balance,
+            amountBonus = data.bonusBalance,
+            moneySpent = data.moneySpent,
             isOutsideWallet = data.isOutsideWallet,
             isCard = isCard,
         )

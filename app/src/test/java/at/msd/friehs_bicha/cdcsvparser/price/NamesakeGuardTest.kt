@@ -2,7 +2,6 @@ package at.msd.friehs_bicha.cdcsvparser.price
 
 import at.msd.friehs_bicha.cdcsvparser.ui.display.walletRow
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
-import java.math.BigDecimal
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -87,7 +86,7 @@ class NamesakeGuardTest {
     fun aHeldNamesakeIsMarkedAsValuedAtTheBaselinePrice() {
         val assetValue = AssetValue.getInstance()
         assetValue.staticLookup = { if (it == "ZZX") 0.5 else 0.0 }
-        fun held(symbol: String) = Wallet(0, symbol, BigDecimal(10))
+        fun held(symbol: String) = Wallet(0, symbol, 10.0)
         assertFalse(walletRow(held("ZZX")).baselinePrice)
         CryptoPricesCryptoCompare.reject("ZZX")
         val row = walletRow(held("ZZX"))

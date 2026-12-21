@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.transactions
 
-import java.math.BigDecimal
 import java.time.LocalDateTime
 
 /**
@@ -15,13 +14,13 @@ class Transaction(
     /** The row time as the core holds it: local wall-clock time, no zone. */
     val date: LocalDateTime?,
     val currencyType: String,
-    val amount: BigDecimal,
-    val nativeAmount: BigDecimal,
-    val amountBonus: BigDecimal? = null,
+    val amount: Double,
+    val nativeAmount: Double,
+    val amountBonus: Double? = null,
     val transactionType: TransactionType?,
     val transHash: String? = null,
     val toCurrency: String? = null,
-    val toAmount: BigDecimal? = null,
+    val toAmount: Double? = null,
     val isOutsideTransaction: Boolean = false,
     val notes: String = "",
     /** Which export the row came from (the core's RowSource tag); "" = unknown. */
@@ -45,13 +44,13 @@ class Transaction(
             fromWalletId = data.fromWalletId,
             date = data.date,
             currencyType = data.currencyType,
-            amount = BigDecimal(data.amount),
-            nativeAmount = BigDecimal(data.nativeAmount),
-            amountBonus = BigDecimal(data.amountBonus),
+            amount = data.amount,
+            nativeAmount = data.nativeAmount,
+            amountBonus = data.amountBonus,
             transactionType = if (isCard) TransactionType.STRING else data.transactionType,
             transHash = data.transHash,
             toCurrency = data.toCurrency,
-            toAmount = BigDecimal(data.toAmount),
+            toAmount = data.toAmount,
             isOutsideTransaction = data.isOutsideTransaction,
             // A card row's own tag matters only for a bank account's rows (they ride the card ledger).
             source = if (isCard && data.source != "bank") "" else data.source,

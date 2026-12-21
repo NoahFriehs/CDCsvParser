@@ -69,7 +69,6 @@ import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.WalletsViewModel
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.pricedRows
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import com.google.firebase.auth.FirebaseAuth
-import java.math.BigDecimal
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -230,7 +229,7 @@ fun TransactionDetailDestination(transactionId: Int, onGone: () -> Unit, onEditM
         date = tx.date?.let(::formatTransactionDate).orEmpty(),
         description = tx.description,
         amount = StringHelper.formatAmountToString(tx.amount, 6, assetLabel(tx)),
-        toAmount = tx.toAmount?.takeIf { it != BigDecimal.ZERO }?.let { to ->
+        toAmount = tx.toAmount?.takeIf { it != 0.0 }?.let { to ->
             tx.toCurrency?.takeIf { it != "" }?.let { StringHelper.formatAmountToString(to, 6, it) }
         },
         txHash = shownTransactionHash(tx.transHash),
@@ -245,7 +244,7 @@ fun TransactionDetailDestination(transactionId: Int, onGone: () -> Unit, onEditM
 @Composable
 private fun receivedSlot(tx: Transaction): (@Composable () -> Unit)? {
     val incoming = (tx.transactionType == TransactionType.crypto_transfer || tx.transactionType == TransactionType.crypto_deposit) &&
-        tx.amount.signum() > 0 && !FiatCash.isFiat(tx.currencyType) && !tx.isCard
+        tx.amount > 0.0 && !FiatCash.isFiat(tx.currencyType) && !tx.isCard
     val date = tx.date
     if (!incoming || date == null) return null
     val minute = ReceivedMark.minuteOf(date)

@@ -34,7 +34,7 @@ object UnpricedResidue {
     fun of(wallets: List<Wallet>, prices: Map<String, Double>, unratedCash: List<String>): Residue {
         val unpriced = wallets
             .filter { !it.isCard && !it.isOutsideWallet && !FiatCash.isFiat(it.currencyType) }
-            .filter { it.amount.abs().toDouble() > 1e-9 && it.currencyType !in prices }
+            .filter { kotlin.math.abs(it.amount) > 1e-9 && it.currencyType !in prices }
             .groupBy { it.currencyType }
         val cost = unpriced.values.sumOf { ws -> ws.sumOf { it.moneySpent.toDouble() }.coerceAtLeast(0.0) }
         return Residue(unpriced.keys.sorted(), cost, unratedCash)
