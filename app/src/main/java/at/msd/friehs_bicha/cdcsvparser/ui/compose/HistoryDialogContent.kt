@@ -46,8 +46,8 @@ import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.general.HistoryFileUtil
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.historyTimeOf
+import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import java.time.LocalDate
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
@@ -396,7 +396,7 @@ private fun BoxCenter(background: androidx.compose.ui.graphics.Color, tint: andr
 
 /** A file size in decimal units ("1.2 MB"). */
 private fun formatSize(bytes: Long): String = when {
-    bytes >= 1_000_000 -> String.format(Locale.US, "%.1f MB", bytes / 1_000_000.0)
+    bytes >= 1_000_000 -> Fmt.fixed(bytes / 1_000_000.0, 1) + " MB"
     bytes >= 1_000 -> "${(bytes + 500) / 1_000} kB"
     else -> "$bytes B"
 }

@@ -57,9 +57,9 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.withTransferCost
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.WalletsViewModel
 import at.msd.friehs_bicha.cdcsvparser.util.Benchmarker
+import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
-import java.text.DecimalFormat
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.Job
@@ -315,7 +315,7 @@ class OverviewViewModel : ViewModel() {
     /** The amount in a card text, read back in the locale it was formatted in ("-0,45 €" is -0.45). */
     private fun firstNumber(formatted: String): Double? {
         val match = Regex("-?\\d[\\d.,\u00A0\u202F\u2019']*").find(formatted) ?: return null
-        return runCatching { DecimalFormat("#,##0.##").parse(match.value)?.toDouble() }.getOrNull()
+        return Fmt.parseNumber(match.value)
     }
 
     private companion object {

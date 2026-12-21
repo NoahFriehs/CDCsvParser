@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.price.DisplayRates
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
+import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -70,7 +71,7 @@ fun DisplayCurrencySection() {
         val caption = when {
             selected == "EUR" -> null
             state.code == selected ->
-                stringResource(R.string.display_currency_rate, String.format(LocalLocale.current.platformLocale, "%.4f", state.perEur), DisplayCurrency.symbolOf(selected))
+                stringResource(R.string.display_currency_rate, Fmt.fixed(state.perEur, 4, LocalLocale.current.toLanguageTag()), DisplayCurrency.symbolOf(selected))
             loading -> stringResource(R.string.display_currency_loading, selected)
             else -> stringResource(R.string.display_currency_no_rate, selected)
         }

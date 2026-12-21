@@ -3,10 +3,10 @@ package at.msd.friehs_bicha.cdcsvparser.ui.compose
 import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
 import at.msd.friehs_bicha.cdcsvparser.util.DAY_SECONDS
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
+import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import java.time.LocalDate
 import java.time.YearMonth
-import java.util.Locale
 import kotlin.math.abs
 
 
@@ -178,18 +178,18 @@ fun timeFrameFromStored(name: String?): TimeFrame =
 /**
  * A short EUR axis label: whole euros below 1 000, then one decimal with a
  * k / M suffix ("950 €", "1.2k €", "3M €"); a trailing ",0"/".0" is
- * dropped. [locale] picks the decimal separator.
+ * dropped. [localeTag] picks the decimal separator.
  */
-fun compactEuro(value: Double, locale: Locale, symbol: String = "€"): String {
+fun compactEuro(value: Double, localeTag: String, symbol: String = "€"): String {
     if (Privacy.hidden) return Privacy.MASK
     val magnitude = abs(value)
     // The unit is picked on the ROUNDED value: 999.6 is "1k €", not "1000 €".
     val (scaled, suffix) = when {
         magnitude >= 999_950 -> value / 1_000_000 to "M"
         magnitude >= 999.5 -> value / 1_000 to "k"
-        else -> return String.format(locale, "%.0f %s", value, symbol)
+        else -> return Fmt.fixed(value, 0, localeTag) + " " + symbol
     }
-    val text = String.format(locale, "%.1f", scaled)
+    val text = Fmt.fixed(scaled, 1, localeTag)
     val trimmed = if (text.length > 2 && text.endsWith("0") && !text[text.length - 2].isDigit()) {
         text.dropLast(2)
     } else {
@@ -331,18 +331,18 @@ fun bucketKey(date: LocalDate, timeFrame: TimeFrame): String = when (timeFrame) 
         // Thursday; no modulo needed (reducing mod 7 would map Fri/Sat/Sun
         // to offsets +6/+5/+4 = NEXT week's Thursday).
         val thursday = date.plusDays((4 - date.dayOfWeek.value).toLong())
-        "%04d-W%02d".format(Locale.ROOT, thursday.year, (thursday.dayOfYear - 1) / 7 + 1)
+        thursday.year.toString().padStart(4, '0') + "-W" + ((thursday.dayOfYear - 1) / 7 + 1).toString().padStart(2, '0')
     }
 
     TimeFrame.MONTH -> {
         val ym = YearMonth.from(date)
-        "%04d-%02d".format(Locale.ROOT, ym.year, ym.monthValue)
+        ym.year.toString().padStart(4, '0') + "-" + ym.monthValue.toString().padStart(2, '0')
     }
 
     TimeFrame.QUARTER -> {
         // java.time.YearQuarter is Java 21+ and not on Android - derive it.
-        "%04d-Q%d".format(Locale.ROOT, date.year, (date.monthValue - 1) / 3 + 1)
+        date.year.toString().padStart(4, '0') + "-Q" + ((date.monthValue - 1) / 3 + 1)
     }
 
-    TimeFrame.YEAR -> "%04d".format(Locale.ROOT, date.year)
+    TimeFrame.YEAR -> date.year.toString().padStart(4, '0')
 }

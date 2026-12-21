@@ -41,12 +41,12 @@ import at.msd.friehs_bicha.cdcsvparser.price.FundSources
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
+import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
-import java.util.Locale
 
 /** Everything the tab shows for one dimension. */
 internal data class LookThroughState(
@@ -193,12 +193,12 @@ private const val MAX_SLICES = 20
 @Composable
 private fun SliceRow(label: String, slice: LookThroughLines.Slice) {
     // A per-app locale switch recreates the activity: captured once is truthful.
-    val locale = remember { Locale.getDefault() }
+    val localeTag = remember { Fmt.languageTag() }
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             Text(
-                String.format(locale, "%.1f %%", slice.percent) + "  " +
+                Fmt.fixed(slice.percent, 1, localeTag) + " %" + "  " +
                     StringHelper.formatAmountToString(slice.eur),
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -222,7 +222,7 @@ private fun FundRow(p: LookThroughLines.Position, s: LookThroughState, onEditSpl
             val from = stringResource(R.string.lookthrough_source_issuer, issuerName(fund?.issuer), day)
             val stale = if ((fund?.failures ?: 0) > 0) from + " · " + stringResource(R.string.lookthrough_source_stale) else from
             s.data.scaled[p.isin]?.let { sum ->
-                stale + " · " + stringResource(R.string.lookthrough_scaled, String.format(Locale.getDefault(), "%.1f %%", sum))
+                stale + " · " + stringResource(R.string.lookthrough_scaled, Fmt.fixed(sum, 1, null) + " %")
             } ?: stale
         }
         else -> when {
@@ -343,7 +343,7 @@ private fun sliceLabel(key: String, dimension: Dimension, s: LookThroughState): 
     "MIDDLE_EAST_AFRICA" -> stringResource(R.string.lookthrough_region_middle_east_africa)
     else -> when (dimension) {
         Dimension.COUNTRY -> if (key.length == 2) {
-            runCatching { Locale.Builder().setRegion(key).build().displayCountry }.getOrNull()?.ifEmpty { null } ?: key
+            Fmt.countryName(key) ?: key
         } else {
             key
         }

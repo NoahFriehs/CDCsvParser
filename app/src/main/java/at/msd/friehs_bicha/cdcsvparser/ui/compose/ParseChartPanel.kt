@@ -92,7 +92,6 @@ internal fun ChartPanel(
         if (useOverlay || inWalletMode || selectedSeries != ChartSeries.NET_WORTH) emptyList()
         else salaryJumpMarkers(points, model.salaryJumps, timeFrame)
     }
-    val salaryLabel = stringResource(R.string.chart_salary_jump)
     // The change over the shown range (to the touched point while one is
     // touched); the single aggregate line only - a wallet line has no P/L
     // to tell its buys from its gains.
@@ -253,7 +252,7 @@ internal fun ChartPanel(
                     onPointSelected = { state.selectedPoint = it },
                     benchmark = model.benchmarkLine,
                     benchmarkColor = benchmarkColor,
-                    markers = jumpMarkers.map { (i, pct) -> i to salaryLabel.format("%+d".format(pct)) },
+                    markers = jumpMarkers.map { (i, pct) -> i to stringResource(R.string.chart_salary_jump, (if (pct >= 0) "+" else "") + pct) },
                     markerColor = toArgbInt(MaterialTheme.colorScheme.tertiary),
                 )
                 if (benchmarkAllowed && benchmark.isNotEmpty()) {

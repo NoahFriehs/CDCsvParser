@@ -34,7 +34,7 @@ object Converter {
     fun doubleToStringConverter(number: Double?): String? {
         if (number == null) return null
         return try {
-            // Locale-independent: String.format would write a comma as the
+            // Locale-independent: a localized format would write a comma as the
             // decimal separator on e.g. de_DE devices.
             Decimal.plain(number)
         } catch (e: Exception) {

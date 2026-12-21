@@ -45,6 +45,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.LlmClient
 import at.msd.friehs_bicha.cdcsvparser.app.LlmSummary
 import at.msd.friehs_bicha.cdcsvparser.assistant.AssistantLoop
 import at.msd.friehs_bicha.cdcsvparser.assistant.AssistantViewModel
+import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceStore
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
@@ -52,7 +53,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.YearMonth
-import java.util.Locale
 
 /**
  * More → Assistant: questions about the user's own money, answered by the
@@ -72,7 +72,7 @@ fun AssistantScreen(vm: AssistantViewModel = viewModel(), onOpenAiSettings: () -
         endpoint = ep
         consentHost = agreed
     }
-    val language = remember { Locale.getDefault().getDisplayLanguage(Locale.ENGLISH) }
+    val language = remember { Fmt.displayLanguageEnglish() }
     val e = endpoint
     Column(
         modifier = Modifier
@@ -210,7 +210,7 @@ internal fun AssistantContent(
 @Composable
 private fun StarterQuestions(enabled: Boolean, onAsk: (String) -> Unit) {
     val (lastMonth, lastYear) = remember {
-        YearMonth.now().minusMonths(1).month.getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault()) to
+        Fmt.monthName(YearMonth.now().minusMonths(1).monthValue) to
             LocalDate.now().year - 1
     }
     val questions = listOf(

@@ -207,7 +207,7 @@ private fun periodsOf(data: FlowLines.Data, scale: FlowScale, drillYear: Int?): 
     }
     else -> (drillYear?.let { FlowLines.monthsOf(data.months, it) } ?: data.months).map { m ->
         FlowPeriod(
-            m.month.format(DateFormats.axisMonth()), m.month.year, m.incomeEur, m.spendEur, m.feesEur, m.cashEur,
+            DateFormats.axisMonth(m.month), m.month.year, m.incomeEur, m.spendEur, m.feesEur, m.cashEur,
             m.investEur, m.internalEur, m.saveEur, bank = m.bank, partial = false, month = m.month,
         )
     }

@@ -37,16 +37,15 @@ import at.msd.friehs_bicha.cdcsvparser.app.FireSettings
 import at.msd.friehs_bicha.cdcsvparser.app.FireSource
 import at.msd.friehs_bicha.cdcsvparser.app.networth.UnpricedResidue
 import at.msd.friehs_bicha.cdcsvparser.ui.display.monthTitle
+import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
-import java.text.NumberFormat
 import java.time.YearMonth
-import java.util.Locale
 
 /** The FIRE month as the user reads it ("January 2037"). */
 private fun monthText(month: YearMonth): String = monthTitle(month)
 
 private fun percentText(fraction: Double): String =
-    NumberFormat.getPercentInstance(Locale.getDefault()).apply { maximumFractionDigits = 0 }.format(fraction)
+    Fmt.percent(fraction)
 
 private fun money(eur: Double): String = StringHelper.formatAmountToString(eur, 0)
 
@@ -279,7 +278,7 @@ private fun InputsCard(fire: FireOverview, shown: FireOverview.Shown, onEdit: ()
 }
 
 private fun percentOf(pct: Double): String =
-    NumberFormat.getNumberInstance(Locale.getDefault()).apply { maximumFractionDigits = 2 }.format(pct) + " %"
+    Fmt.number(pct, 0, 2) + " %"
 
 @Composable
 private fun CoastCard(fire: FireOverview) {

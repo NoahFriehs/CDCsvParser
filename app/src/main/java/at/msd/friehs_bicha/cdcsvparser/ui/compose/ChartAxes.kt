@@ -1,10 +1,10 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
+import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import com.github.mikephil.charting.charts.BarLineChartBase
 import com.github.mikephil.charting.components.XAxis
 import com.github.mikephil.charting.formatter.ValueFormatter
-import java.util.Locale
 
 /**
  * The axes of the money charts: x labels along the bottom without a
@@ -39,8 +39,8 @@ internal fun BarLineChartBase<*>.applyMoneyAxes(
     }
     axisLeft.setLabelCount(yLabels, false)
     axisLeft.textColor = labelColor
-    val locale = Locale.getDefault()
+    val localeTag = Fmt.languageTag()
     axisLeft.valueFormatter = object : ValueFormatter() {
-        override fun getFormattedValue(value: Float): String = compactEuro(value.toDouble(), locale, DisplayCurrency.symbol)
+        override fun getFormattedValue(value: Float): String = compactEuro(value.toDouble(), localeTag, DisplayCurrency.symbol)
     }
 }

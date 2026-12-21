@@ -30,8 +30,8 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
 import at.msd.friehs_bicha.cdcsvparser.ui.display.monthTitle
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.NetWorthViewModel
+import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
-import java.util.Locale
 
 /** How many positions the Overview lists before "See all". */
 const val TOP_HOLDINGS = 5
@@ -164,8 +164,8 @@ fun AllocationCard(rows: List<WalletRow>, onOpen: () -> Unit) {
 @Composable
 fun SpendingSummaryCard(glance: SpendingLines.MonthGlance, onOpen: () -> Unit) {
     // Locale captured once per composition (a per-app locale switch recreates the activity).
-    val locale = remember { Locale.getDefault() }
-    val monthName = monthTitle(glance.month, locale)
+    val localeTag = remember { Fmt.languageTag() }
+    val monthName = monthTitle(glance.month, localeTag)
     val delta = glance.deltaEur?.let { d ->
         when {
             d > 0.005 -> stringResource(R.string.overview_spending_more, formatAmountToString(d))

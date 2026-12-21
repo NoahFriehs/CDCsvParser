@@ -39,9 +39,9 @@ import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.DeltaBasis
 import at.msd.friehs_bicha.cdcsvparser.app.SummaryDelta
+import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
-import java.util.Locale
 
 /**
  * The Overview tab before any model is posted: the import-first layout
@@ -252,11 +252,11 @@ private fun DeltaChip(summary: SummaryDelta) {
     val amountText = StringHelper.formatAmountToString(kotlin.math.abs(deltaEur))
     // Locale captured once per composition (a per-app locale switch
     // recreates the activity, so the captured value stays truthful).
-    val locale = remember { Locale.getDefault() }
+    val localeTag = remember { Fmt.languageTag() }
     // Absolute percent (the arrow + the tint carry the direction - no
     // sign doubling in the visible chip or the announced sentence).
     val pctText = summary.deltaPercent?.let {
-        String.format(locale, "%.1f", kotlin.math.abs(it))
+        Fmt.fixed(kotlin.math.abs(it), 1, localeTag)
     }
 
     // The announced sentence carries the whole value incl. the active

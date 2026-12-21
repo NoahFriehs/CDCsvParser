@@ -148,7 +148,7 @@ internal fun IncomeContent(
             )
             // The newest months with a payment: gross, tax, net, tap = the rows.
             data.months.takeLast(6).reversed().forEach { m ->
-                val label = m.month.format(DateFormats.axisMonth())
+                val label = DateFormats.axisMonth(m.month)
                 TaxRow(
                     label = label,
                     value = amount(m.grossEur),

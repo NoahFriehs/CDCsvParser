@@ -292,7 +292,6 @@ private fun otherFormat(): (Int) -> String {
  */
 @Composable
 private fun GoalRowEntry(row: GoalProgressRow) {
-    val toGoLabel = stringResource(R.string.networth_goal_to_go)
     val reachedLabel = stringResource(R.string.networth_goal_reached)
     val noTargetLabel = stringResource(R.string.networth_goal_no_target)
     val metricLabel = stringResource(goalMetricLabelRes(row.metric))
@@ -301,7 +300,7 @@ private fun GoalRowEntry(row: GoalProgressRow) {
     val stateText = when {
         row.reached -> reachedLabel
         row.progress != null ->
-            String.format(toGoLabel, StringHelper.formatAmountToString(row.targetEur - row.currentEur))
+            stringResource(R.string.networth_goal_to_go, StringHelper.formatAmountToString(row.targetEur - row.currentEur))
         else -> noTargetLabel   // the core's insufficient marker (degenerate target)
     }
     // The bar is a DISPLAY clamp (0..1): the core's own value is
@@ -349,7 +348,7 @@ private fun GoalRowEntry(row: GoalProgressRow) {
             )
             row.targetDate?.let {
                 Text(
-                    text = String.format(byDate, it),
+                    text = stringResource(R.string.goals_by_date, it),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

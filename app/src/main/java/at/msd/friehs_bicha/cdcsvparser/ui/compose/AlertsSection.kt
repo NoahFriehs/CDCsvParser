@@ -75,7 +75,6 @@ fun AlertsSection() {
     val permissionHint = stringResource(R.string.alerts_permission_hint)
     val openSettings = stringResource(R.string.alerts_permission_open_settings)
     val armedText = stringResource(R.string.alerts_armed)
-    val firedLabel = stringResource(R.string.alerts_fired)
 
     val section = rememberSheetSection(PriceAlertLine.KIND, PriceAlertLine::parse, { it.id }, load = false)
     var heldSymbols by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -166,7 +165,6 @@ fun AlertsSection() {
                 AlertEntryRow(
                     row = row,
                     armedText = armedText,
-                    firedLabel = firedLabel,
                     onEdit = { dialog = AlertDialogState(row) },
                     onUndo = raw?.let(section::undoOf),
                     onDelete = { scope.launch { section.delete(row) } },
@@ -206,7 +204,6 @@ fun AlertsSection() {
 private fun AlertEntryRow(
     row: PriceAlertLine,
     armedText: String,
-    firedLabel: String,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onUndo: (suspend () -> Boolean?)?,
@@ -231,7 +228,7 @@ private fun AlertEntryRow(
             append(directionText)
             append(" \u00B7 ")
             if (row.fired && row.firedIso != null) {
-                append(String.format(firedLabel, row.firedIso))
+                append(stringResource(R.string.alerts_fired, row.firedIso))
             } else {
                 append(armedText)
             }

@@ -103,7 +103,7 @@ private fun GoalEntryRow(
     onDelete: () -> Unit,
     onUndo: (suspend () -> Boolean?)?,
 ) {
-    val byDate = stringResource(R.string.goals_by_date)
+    val byDate = row.targetDate?.let { stringResource(R.string.goals_by_date, it) }
     EditableEntry(onEdit = onEdit, onDelete = onDelete, onUndo = onUndo) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -121,9 +121,9 @@ private fun GoalEntryRow(
         }
         val detail = buildString {
             append(stringResource(goalMetricLabelRes(row.metric)))
-            row.targetDate?.let {
+            byDate?.let {
                 append(" \u00B7 ")
-                append(String.format(byDate, it))
+                append(it)
             }
         }
         Text(

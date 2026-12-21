@@ -387,7 +387,7 @@ fun bucketLabel(key: String, timeFrame: TimeFrame): String = when (timeFrame) {
     }
 
     TimeFrame.MONTH -> runCatching {
-        YearMonth.parse(key).format(DateFormats.axisMonth())
+        DateFormats.axisMonth(YearMonth.parse(key))
     }.getOrDefault(key)
 
     TimeFrame.QUARTER -> {

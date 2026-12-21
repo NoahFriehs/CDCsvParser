@@ -1543,8 +1543,8 @@ class ChartDataTest {
 
     @Test
     fun compactEuroAxisLabels() {
-        val en = java.util.Locale.ENGLISH
-        val de = java.util.Locale.GERMAN
+        val en = "en"
+        val de = "de"
         assertEquals("0 €", compactEuro(0.0, en))
         assertEquals("950 €", compactEuro(950.4, en))
         assertEquals("-300 €", compactEuro(-300.0, en))
@@ -1558,7 +1558,7 @@ class ChartDataTest {
 
     @Test
     fun compactEuroPicksTheUnitAfterRounding() {
-        val en = java.util.Locale.ENGLISH
+        val en = "en"
         assertEquals("1k €", compactEuro(999.6, en))
         assertEquals("999 €", compactEuro(999.4, en))
         assertEquals("1M €", compactEuro(999_960.0, en))

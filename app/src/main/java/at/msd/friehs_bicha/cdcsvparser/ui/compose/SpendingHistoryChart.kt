@@ -73,10 +73,9 @@ private fun BarChart.applyHistory(
     setPinchZoom(false)
     isHighlightPerTapEnabled = false
     isHighlightPerDragEnabled = false
-    val monthFormat = DateFormats.axisMonth()
     xAxis.granularity = 1f
     applyMoneyAxes(labelColor, gridColor, xLabels = 6, yLabels = 5) { value ->
-        months.getOrNull(value.toInt())?.first?.format(monthFormat) ?: ""
+        months.getOrNull(value.toInt())?.first?.let { DateFormats.axisMonth(it) } ?: ""
     }
     // The display currency: each month at its last day's rate, the budget at today's.
     val shown = months.map { (m, eur) -> m to DisplayCurrency.fromEurOn(eur, m.atEndOfMonth().toEpochDay()) }

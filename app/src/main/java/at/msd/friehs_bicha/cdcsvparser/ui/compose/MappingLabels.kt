@@ -5,8 +5,9 @@ import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.MappingTarget
 import at.msd.friehs_bicha.cdcsvparser.app.RowKind
 import at.msd.friehs_bicha.cdcsvparser.app.SignMode
+import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 
-internal fun number(v: Double): String = java.text.DecimalFormat("#,##0.########").format(v)
+internal fun number(v: Double): String = Fmt.number(v, 0, 8)
 
 @StringRes
 internal fun targetLabel(target: MappingTarget): Int = when (target) {

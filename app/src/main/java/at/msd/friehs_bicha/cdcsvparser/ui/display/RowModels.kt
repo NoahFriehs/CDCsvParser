@@ -9,15 +9,14 @@ import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionType
+import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
-import java.text.DecimalFormat
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import java.time.YearMonth
 import kotlin.math.abs
 
 /** Row icon family, resolved by the adapter to a drawable + tint. */
@@ -112,19 +111,19 @@ fun transactionIcon(typeName: String?): TransactionIcon {
  * Midnight on the dot is the core's "no time held" marker (date-only sources
  * such as bank statements): such a row shows its day only.
  */
-fun formatTransactionDate(date: LocalDateTime, locale: Locale = Locale.getDefault()): String =
-    if (date.toLocalTime() == LocalTime.MIDNIGHT) DateFormats.day(date.toLocalDate(), locale)
-    else DateFormats.dayTime(date, locale)
+fun formatTransactionDate(date: LocalDateTime, localeTag: String? = null): String =
+    if (date.toLocalTime() == LocalTime.MIDNIGHT) DateFormats.day(date.toLocalDate(), localeTag)
+    else DateFormats.dayTime(date, localeTag)
 
-/** [transactionRow] over a whole list with one month formatter (the device locale is read once). */
+/** [transactionRow] over a whole list (the device locale is read once). */
 fun transactionRows(transactions: List<Transaction>): List<TransactionRow> {
-    val monthFormat = DateFormats.month()
-    return transactions.map { transactionRow(it, monthFormat) }
+    val localeTag = Fmt.languageTag()
+    return transactions.map { transactionRow(it, localeTag) }
 }
 
-fun transactionRow(transaction: Transaction): TransactionRow = transactionRow(transaction, DateFormats.month())
+fun transactionRow(transaction: Transaction): TransactionRow = transactionRow(transaction, Fmt.languageTag())
 
-private fun transactionRow(transaction: Transaction, monthFormat: DateTimeFormatter): TransactionRow {
+private fun transactionRow(transaction: Transaction, localeTag: String): TransactionRow {
     // The export's EUR column is unsigned; the EUR amount takes the sign of
     // the token amount, so an outflow reads red in both columns.
     val tokenAmount = transaction.amount.toDouble()
@@ -143,8 +142,8 @@ private fun transactionRow(transaction: Transaction, monthFormat: DateTimeFormat
     }
     return TransactionRow(
         id = transaction.transactionId,
-        date = transaction.date?.let(::formatTransactionDate) ?: "",
-        monthKey = transaction.date?.let { monthFormat.format(it) } ?: "",
+        date = transaction.date?.let { formatTransactionDate(it, localeTag) } ?: "",
+        monthKey = transaction.date?.let { DateFormats.month(YearMonth.from(it), localeTag) } ?: "",
         description = transaction.description,
         currency = transaction.currencyType,
         nativeAmount = if (known) StringHelper.formatAmountToString(native) else UNKNOWN_VALUE,
@@ -334,7 +333,7 @@ fun incompleteHistoryNotes(wallets: List<Wallet>): List<IncompleteWalletNote> =
             IncompleteWalletNote(
                 name = it.typeString,
                 balanceText = Privacy.mask(
-                    StringHelper.removeLastZeros(DecimalFormat("#0.00000").format(it.amount.toDouble())),
+                    StringHelper.removeLastZeros(Fmt.number(it.amount, 5, 5, grouping = false)),
                 ),
             )
         }

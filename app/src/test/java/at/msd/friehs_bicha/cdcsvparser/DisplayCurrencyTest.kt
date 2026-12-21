@@ -47,7 +47,7 @@ class DisplayCurrencyTest {
         assertEquals(100.0, shown[0].value, 1e-9)    // 1.0 EUR/GBP on Jan 31
         assertEquals(80.0, shown[1].value, 1e-9)     // 1.25 EUR/GBP on Feb 28
         assertEquals(100.0, shown[2].value, 1e-9)    // before the data: the first rate
-        assertEquals("1.2k £", compactEuro(1_234.0, java.util.Locale.ENGLISH, DisplayCurrency.symbol))
+        assertEquals("1.2k £", compactEuro(1_234.0, "en", DisplayCurrency.symbol))
     }
 
     @Test

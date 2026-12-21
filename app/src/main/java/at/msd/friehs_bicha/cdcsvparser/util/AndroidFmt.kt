@@ -12,6 +12,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 /** [PlatformFmt] over the JDK formatters the screens used before. */
 object AndroidFmt : PlatformFmt {
@@ -21,6 +22,12 @@ object AndroidFmt : PlatformFmt {
         Fmt.ROOT -> Locale.ROOT
         else -> Locale.forLanguageTag(tag)
     }
+
+    /** Date formatters are immutable: one per style and locale (row lists format thousands of dates). */
+    private val dateFormatters = ConcurrentHashMap<Pair<String, Locale>, DateTimeFormatter>()
+
+    private fun dateFormatter(key: String, locale: Locale, build: () -> DateTimeFormatter): DateTimeFormatter =
+        dateFormatters.getOrPut(key to locale) { build().withLocale(locale) }
 
     override fun languageTag(): String = Locale.getDefault().toLanguageTag()
 
@@ -56,11 +63,12 @@ object AndroidFmt : PlatformFmt {
             DateStyle.SHORT -> FormatStyle.SHORT
         }
         // Android's java.time has no 2-arg ofLocalizedDate(style, locale).
-        return DateTimeFormatter.ofLocalizedDate(format).withLocale(locale(localeTag)).format(date.toJavaLocalDate())
+        return dateFormatter("date-$style", locale(localeTag)) { DateTimeFormatter.ofLocalizedDate(format) }
+            .format(date.toJavaLocalDate())
     }
 
     override fun dateTime(dateTime: LocalDateTime, localeTag: String?): String =
-        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale(localeTag))
+        dateFormatter("dateTime", locale(localeTag)) { DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT) }
             .format(dateTime.toJavaLocalDateTime())
 
     override fun yearMonth(month: YearMonth, style: MonthStyle, localeTag: String?): String {
@@ -69,7 +77,9 @@ object AndroidFmt : PlatformFmt {
             MonthStyle.STANDALONE -> "LLLL yyyy"
             MonthStyle.AXIS -> "MMM yy"
         }
-        return DateTimeFormatter.ofPattern(pattern, locale(localeTag)).format(java.time.YearMonth.of(month.year, month.month.ordinal + 1))
+        val locale = locale(localeTag)
+        return dateFormatter(pattern, locale) { DateTimeFormatter.ofPattern(pattern, locale) }
+            .format(java.time.YearMonth.of(month.year, month.month.ordinal + 1))
     }
 
     override fun monthName(month: Int, localeTag: String?): String =

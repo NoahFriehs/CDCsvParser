@@ -110,7 +110,7 @@ internal fun NetWorthBridgeCard(bridges: List<NetWorthBridge.Bridge>) {
         when {
             b.incomeEur == null -> TaxNote(stringResource(R.string.networth_bridge_no_bank))
             b.bankFrom != null -> TaxNote(
-                stringResource(R.string.networth_bridge_bank_from, b.bankFrom.format(DateFormats.month())),
+                stringResource(R.string.networth_bridge_bank_from, DateFormats.month(b.bankFrom)),
             )
         }
         if (b.sheetEur == null) TaxNote(stringResource(R.string.networth_bridge_no_sheet))

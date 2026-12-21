@@ -49,11 +49,11 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
 import at.msd.friehs_bicha.cdcsvparser.ui.display.monthTitle
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
+import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import java.time.LocalDate
 import java.time.YearMonth
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -287,7 +287,7 @@ private fun SummaryCard(month: YearMonth, endpoint: LlmSummary.Endpoint, facts: 
     val scope = rememberCoroutineScope()
     var reply by remember(month) { mutableStateOf<LlmSummary.Reply?>(null) }
     var writing by remember(month) { mutableStateOf(false) }
-    val language = remember { Locale.getDefault().getDisplayLanguage(Locale.ENGLISH) }
+    val language = remember { Fmt.displayLanguageEnglish() }
     val target = remember(endpoint) {
         LlmSummary.request(endpoint, "", "").getOrNull()?.let { LlmSummary.hostOf(it.url) } ?: endpoint.baseUrl
     }

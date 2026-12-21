@@ -59,7 +59,7 @@ class FormatPinsTest {
                 val month = YearMonth.of(2026, m)
                 assertEquals(
                     month.format(DateTimeFormatter.ofPattern("MMMM yyyy", locale)),
-                    monthTitle(month, locale),
+                    monthTitle(month, locale.toLanguageTag()),
                 )
             }
         }
