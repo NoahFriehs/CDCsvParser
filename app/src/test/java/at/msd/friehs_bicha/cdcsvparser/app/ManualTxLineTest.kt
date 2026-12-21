@@ -6,8 +6,8 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDateTime
 import java.util.Locale
+import kotlinx.datetime.LocalDateTime
 
 class ManualTxLineTest {
 
@@ -57,7 +57,7 @@ class ManualTxLineTest {
         val parsed = ManualTxLine.parse(line)!!
         assertEquals("A;B", parsed.symbol)
         assertEquals(ManualTxLine.Type.SPEND, parsed.type)
-        assertEquals(LocalDateTime.of(2026, 11, 30, 14, 5), parsed.time)
+        assertEquals(LocalDateTime(2026, 11, 30, 14, 5), parsed.time)
         assertNull(parsed.note)
         assertEquals(line, ManualTxLine.buildLine(parsed))
         assertNull(ManualTxLine.parse("T;m1;2026-11-30T14:05:00;SWAP;BTC;1;1;-"))

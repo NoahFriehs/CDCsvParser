@@ -2,6 +2,8 @@ package at.msd.friehs_bicha.cdcsvparser.assistant
 
 import at.msd.friehs_bicha.cdcsvparser.app.LlmWire
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.YearMonth
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -10,8 +12,6 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
-import java.time.LocalDate
-import java.time.YearMonth
 
 /**
  * The assistant's read-only tools: the catalogue the model sees and what

@@ -1,16 +1,17 @@
 package at.msd.friehs_bicha.cdcsvparser.app.networth
 
-import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import at.msd.friehs_bicha.cdcsvparser.util.plusDays
+import kotlinx.datetime.LocalDate
 
 class TransferCostTest {
 
-    private val d0 = LocalDate.of(2025, 3, 1)
-    private val d1 = LocalDate.of(2026, 3, 20)
-    private val d2 = LocalDate.of(2026, 5, 2)
+    private val d0 = LocalDate(2025, 3, 1)
+    private val d1 = LocalDate(2026, 3, 20)
+    private val d2 = LocalDate(2026, 5, 2)
 
     private fun leg(currency: String, day: LocalDate, qty: Double, eur: Double = 0.0) =
         TransferCost.Leg(currency, day, qty, eur)
@@ -32,7 +33,7 @@ class TransferCostTest {
     @Test
     fun anUnvaluedLegTakesTheCloseOfItsDay() {
         val history = mapOf(
-            "ETH" to listOf(d0.toEpochDay() to 1000.0, d1.toEpochDay() to 1500.0, d2.toEpochDay() to 2000.0),
+            "ETH" to listOf(d0.toEpochDays() to 1000.0, d1.toEpochDays() to 1500.0, d2.toEpochDays() to 2000.0),
         )
         val legs = listOf(leg("ETH", d1, 0.1), leg("ETH", d1.plusDays(3), -0.04))
         val cost = TransferCost.price(legs, history).getValue("ETH")
@@ -42,7 +43,7 @@ class TransferCostTest {
 
     @Test
     fun aLegBeforeTheHistoryIsEstimatedAtTheOldestClose() {
-        val history = mapOf("ETH" to listOf(d1.toEpochDay() to 1500.0, d2.toEpochDay() to 2000.0))
+        val history = mapOf("ETH" to listOf(d1.toEpochDays() to 1500.0, d2.toEpochDays() to 2000.0))
         val cost = TransferCost.price(listOf(leg("ETH", d0, 1.0)), history).getValue("ETH")
         assertEquals(1500.0, cost.eur, 1e-9)
         assertEquals(1, cost.estimated)
@@ -53,7 +54,7 @@ class TransferCostTest {
     fun anUnvaluedLegWithoutHistoryIsPending() {
         val cost = TransferCost.price(
             listOf(leg("ETH", d1, 1.0, 20.0)),
-            mapOf("ETH" to listOf(d1.toEpochDay() to 0.0)),
+            mapOf("ETH" to listOf(d1.toEpochDays() to 0.0)),
             historyLoading = true,
         ).getValue("ETH")
         assertTrue(cost.pending)
@@ -75,7 +76,7 @@ class TransferCostTest {
 
     @Test
     fun dailyFlowsAddTheExportValueAndThePricedQty() {
-        val history = mapOf("ETH" to listOf(d1.toEpochDay() to 1500.0))
+        val history = mapOf("ETH" to listOf(d1.toEpochDays() to 1500.0))
         val flows = TransferCost.dailyFlows(listOf(leg("ETH", d2, -0.1, 30.0)), history)
         assertEquals(listOf(d2 to 30.0 - 150.0), flows)
     }

@@ -1,6 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 /**
  * The core's metric vocabulary for goals (the C++ core OWNS the tokens
@@ -82,7 +82,7 @@ data class GoalLine(
             if (!target.isFinite() || target < 0.0) return null
             val date = if (f[4] == "-") null else try {
                 LocalDate.parse(f[4])   // ISO YYYY-MM-DD (the core validates the day)
-            } catch (e: java.time.format.DateTimeParseException) {
+            } catch (e: IllegalArgumentException) {
                 return null
             }
             val metric = GoalMetric.fromToken(f[5]) ?: return null

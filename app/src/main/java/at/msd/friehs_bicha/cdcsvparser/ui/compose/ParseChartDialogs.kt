@@ -40,9 +40,11 @@ import com.github.mikephil.charting.data.Entry
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneOffset
+import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.toLocalDateTime
 
 /**
  * The chart's non-graphical data path: every point the panel currently
@@ -221,10 +223,10 @@ internal fun ChartRangeDialog(
 
 /** M3 DatePicker dates are UTC-midnight epoch millis. */
 internal fun utcDateMillis(date: LocalDate): Long =
-    date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    date.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
 
 internal fun utcDateOf(millis: Long): LocalDate =
-    Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+    Instant.fromEpochMilliseconds(millis).toLocalDateTime(TimeZone.UTC).date
 
 /** Entries with GLOBAL x positions (index-in-[points] + [offset]) so the
  *  dashed/solid split keeps the x-axis and the label formatter aligned. */

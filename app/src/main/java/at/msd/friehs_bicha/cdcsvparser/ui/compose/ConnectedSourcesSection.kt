@@ -41,10 +41,10 @@ import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.Instant
-import java.time.LocalDateTime
-import java.time.ZoneId
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import java.util.UUID
+import kotlin.time.Instant
 
 /**
  * Settings → Connected sources: a Kraken account (a read-only API key) and
@@ -162,7 +162,7 @@ private fun SourceCard(source: SyncStore.Source, syncing: Boolean, onSync: () ->
                 source.lastSyncMs > 0 -> pluralStringResource(
                     R.plurals.sync_status,
                     source.lastAdded,
-                    DateFormats.dayTime(LocalDateTime.ofInstant(Instant.ofEpochMilli(source.lastSyncMs), ZoneId.systemDefault())),
+                    DateFormats.dayTime(Instant.fromEpochMilliseconds(source.lastSyncMs).toLocalDateTime(TimeZone.currentSystemDefault())),
                     source.lastAdded,
                 )
                 else -> stringResource(R.string.sync_never)

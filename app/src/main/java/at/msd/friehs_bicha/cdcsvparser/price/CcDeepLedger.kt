@@ -4,10 +4,11 @@ import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.core.WipeEpoch
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.number
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
-import java.time.LocalDate
 
 /**
  * What the keyed CryptoCompare deep source has spent and already learned,
@@ -91,7 +92,7 @@ class CcDeepLedger(
 
     private fun fresh(day: Long) = todayUtcDay() - day <= MARKER_TTL_DAYS
 
-    private fun month(): String = LocalDate.ofEpochDay(todayUtcDay()).let { "${it.year}-${it.monthValue}" }
+    private fun month(): String = LocalDate.fromEpochDays(todayUtcDay()).let { "${it.year}-${it.month.number}" }
 
     private fun current(): State {
         val epoch = WipeEpoch.current()

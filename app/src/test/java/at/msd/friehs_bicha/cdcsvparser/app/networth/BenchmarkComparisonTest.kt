@@ -1,11 +1,12 @@
 package at.msd.friehs_bicha.cdcsvparser.app.networth
 
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
-import java.time.LocalDate
+import at.msd.friehs_bicha.cdcsvparser.util.plusDays
 
 /**
  * The benchmark comparison's window: a benchmark whose first close comes
@@ -33,7 +34,7 @@ class BenchmarkComparisonTest {
     }
 
     private fun series(days: Int, firstClose: Int?): List<String> {
-        val start = LocalDate.of(2024, 1, 1)
+        val start = LocalDate(2024, 1, 1)
         return (0 until days).map { i ->
             val close = if (firstClose != null && i >= firstClose) "10.000000" else "-"
             "R;${start.plusDays(i.toLong())};100.000000;0.000000;$close"
@@ -61,7 +62,7 @@ class BenchmarkComparisonTest {
         val core = FakeCore()
         val c = compare(series(100, firstClose = 40), core)
         assertNotNull("a young benchmark must still compare", c)
-        assertEquals(LocalDate.of(2024, 2, 10), c!!.from)
+        assertEquals(LocalDate(2024, 2, 10), c!!.from)
         // Both sides from the benchmark's first close: the second core run
         // starts there and its own TWR / IRR are the portfolio's side.
         assertEquals(2, core.calls.size)

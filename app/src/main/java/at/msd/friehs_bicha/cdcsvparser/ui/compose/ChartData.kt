@@ -5,9 +5,19 @@ import at.msd.friehs_bicha.cdcsvparser.util.DAY_SECONDS
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
-import java.time.LocalDate
-import java.time.YearMonth
+import at.msd.friehs_bicha.cdcsvparser.util.minusDays
+import at.msd.friehs_bicha.cdcsvparser.util.minusMonths
+import at.msd.friehs_bicha.cdcsvparser.util.minusWeeks
+import at.msd.friehs_bicha.cdcsvparser.util.minusYears
+import at.msd.friehs_bicha.cdcsvparser.util.plusDays
+import at.msd.friehs_bicha.cdcsvparser.util.plusWeeks
+import at.msd.friehs_bicha.cdcsvparser.util.startOfYear
 import kotlin.math.abs
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.YearMonth
+import kotlinx.datetime.isoDayNumber
+import kotlinx.datetime.number
+import kotlinx.datetime.yearMonth
 
 
 /**
@@ -125,9 +135,9 @@ fun intradayWindow(
         ?.let { it - Math.floorMod(it, ws) }
         ?.coerceAtMost(defaultStart)
         ?: defaultStart
-    val start = rangeStart?.toEpochDay()?.times(DAY_SECONDS)?.coerceAtLeast(floor)
+    val start = rangeStart?.toEpochDays()?.times(DAY_SECONDS)?.coerceAtLeast(floor)
         ?: defaultStart
-    val end = rangeEnd?.toEpochDay()?.plus(1L)?.times(DAY_SECONDS)?.coerceAtMost(nowTsSec)
+    val end = rangeEnd?.toEpochDays()?.plus(1L)?.times(DAY_SECONDS)?.coerceAtMost(nowTsSec)
         ?: nowTsSec
     return if (start < end) start..end else null
 }
@@ -153,7 +163,7 @@ enum class ChartRange {
         ALL -> null
         ONE_WEEK -> today.minusWeeks(1)
         ONE_MONTH -> today.minusMonths(1)
-        YEAR_TO_DATE -> today.withDayOfYear(1)
+        YEAR_TO_DATE -> today.startOfYear()
         THREE_MONTHS -> today.minusMonths(3)
         SIX_MONTHS -> today.minusMonths(6)
         ONE_YEAR -> today.minusYears(1)
@@ -208,13 +218,13 @@ fun bucketEndDay(key: String): LocalDate? = runCatching {
         key.length >= 10 && key[4] == '-' && key[7] == '-' -> LocalDate.parse(key.substring(0, 10))
         key.length == 8 && key[5] == 'W' -> {
             // The ISO week holding Jan 4 is week 1.
-            val jan4 = LocalDate.of(key.substring(0, 4).toInt(), 1, 4)
-            val week1Monday = jan4.minusDays((jan4.dayOfWeek.value - 1).toLong())
+            val jan4 = LocalDate(key.substring(0, 4).toInt(), 1, 4)
+            val week1Monday = jan4.minusDays((jan4.dayOfWeek.isoDayNumber - 1).toLong())
             week1Monday.plusWeeks(key.substring(6).toLong() - 1).plusDays(6)
         }
-        key.length == 7 && key[5] == 'Q' -> YearMonth.of(key.substring(0, 4).toInt(), key[6].digitToInt() * 3).atEndOfMonth()
-        key.length == 7 && key[4] == '-' -> YearMonth.parse(key).atEndOfMonth()
-        key.length == 4 -> LocalDate.of(key.toInt(), 12, 31)
+        key.length == 7 && key[5] == 'Q' -> YearMonth(key.substring(0, 4).toInt(), key[6].digitToInt() * 3).lastDay
+        key.length == 7 && key[4] == '-' -> YearMonth.parse(key).lastDay
+        key.length == 4 -> LocalDate(key.toInt(), 12, 31)
         else -> null
     }
 }.getOrNull()
@@ -230,7 +240,7 @@ fun List<ChartPoint>.inDisplayCurrency(): List<ChartPoint> {
         val shown = if (day == null) {
             DisplayCurrency.fromEur(p.value)
         } else {
-            DisplayCurrency.fromEurOn(p.value, day.toEpochDay())
+            DisplayCurrency.fromEurOn(p.value, day.toEpochDays())
         }
         ChartPoint(p.key, shown)
     }
@@ -324,24 +334,24 @@ fun bucketKey(date: LocalDate, timeFrame: TimeFrame): String = when (timeFrame) 
     TimeFrame.MINUTES_15 -> date.toString()
 
     TimeFrame.WEEK -> {
-        // java.time.YearWeek is not on Android: ISO-8601 week derived by
+        // No week-year type in the date library: ISO-8601 week derived by
         // hand - the week is owned by its Thursday, whose ordinal day in
         // its year gives the week number. `4 - dow` is already in the
         // range [-3, +3] (Mon..Sun), i.e. the offset to the OWNING
         // Thursday; no modulo needed (reducing mod 7 would map Fri/Sat/Sun
         // to offsets +6/+5/+4 = NEXT week's Thursday).
-        val thursday = date.plusDays((4 - date.dayOfWeek.value).toLong())
+        val thursday = date.plusDays((4 - date.dayOfWeek.isoDayNumber).toLong())
         thursday.year.toString().padStart(4, '0') + "-W" + ((thursday.dayOfYear - 1) / 7 + 1).toString().padStart(2, '0')
     }
 
     TimeFrame.MONTH -> {
-        val ym = YearMonth.from(date)
-        ym.year.toString().padStart(4, '0') + "-" + ym.monthValue.toString().padStart(2, '0')
+        val ym = date.yearMonth
+        ym.year.toString().padStart(4, '0') + "-" + ym.month.number.toString().padStart(2, '0')
     }
 
     TimeFrame.QUARTER -> {
-        // java.time.YearQuarter is Java 21+ and not on Android - derive it.
-        date.year.toString().padStart(4, '0') + "-Q" + ((date.monthValue - 1) / 3 + 1)
+        // No year-quarter type in the date library - derive it.
+        date.year.toString().padStart(4, '0') + "-Q" + ((date.month.number - 1) / 3 + 1)
     }
 
     TimeFrame.YEAR -> date.year.toString().padStart(4, '0')

@@ -1,9 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
-import java.time.LocalDate
-import java.time.YearMonth
-import java.time.format.DateTimeParseException
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.YearMonth
 
 /**
  * The JVM mirror of the core's spending views (`coreQuery`) and of the
@@ -151,7 +150,7 @@ object SpendingLines {
                 intervalDays = if (f.size == 10) f[8].toIntOrNull() ?: return null else 30,
                 variable = f.size == 10 && f[9] == "1",
             )
-        } catch (e: DateTimeParseException) {
+        } catch (e: IllegalArgumentException) {
             null
         }
     }
@@ -180,7 +179,7 @@ object SpendingLines {
             val f = LiabilityLine.splitLine(line)
             when {
                 f.size == 3 && f[0] == "HIS" -> {
-                    val month = try { YearMonth.parse(f[1]) } catch (e: DateTimeParseException) { null }
+                    val month = try { YearMonth.parse(f[1]) } catch (e: IllegalArgumentException) { null }
                     val eur = f[2].finite()
                     if (month != null && eur != null) months.add(month to eur)
                 }

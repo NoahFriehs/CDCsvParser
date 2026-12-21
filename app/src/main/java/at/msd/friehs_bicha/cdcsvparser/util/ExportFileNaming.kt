@@ -1,7 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.util
 
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.format.char
 
 /**
  * The suggested file name of the SAF data export: the app prefix + the
@@ -11,9 +12,13 @@ import java.time.format.DateTimeFormatter
  */
 object ExportFileNaming {
 
-    private val PATTERN = DateTimeFormatter.ofPattern("yyyy-MM-dd-HH-mm-ss")
+    private val PICK_TIME = LocalDateTime.Format {
+        date(LocalDate.Formats.ISO)
+        char('-')
+        hour(); char('-'); minute(); char('-'); second()
+    }
 
     /** The suggested name for an export picked at [now]. */
     fun suggestedName(now: LocalDateTime): String =
-        "cdcsvparser-export-" + PATTERN.format(now) + ".csv"
+        "cdcsvparser-export-" + PICK_TIME.format(now) + ".csv"
 }

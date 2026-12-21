@@ -1,8 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
-import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.datetime.LocalDate
 
 /**
  * A deep daily-EUR price source (history beyond CoinGecko's public 365-day
@@ -151,7 +151,7 @@ data class TickerRename(val oldTicker: String, val sinceDay: Long)
  * Terra Classic traded as LUNA until 2022-05-28; LUNA is Terra 2.0 after it.
  */
 internal val TICKER_RENAMES: Map<String, TickerRename> = mapOf(
-    "LUNC" to TickerRename("LUNA", LocalDate.of(2022, 5, 28).toEpochDay()),
+    "LUNC" to TickerRename("LUNA", LocalDate(2022, 5, 28).toEpochDays()),
 )
 
 /** A close ratio beyond this between two weeks is another asset, not a market move. */

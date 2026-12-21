@@ -6,7 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.YearMonth
+import kotlinx.datetime.YearMonth
 
 /** The money-flow Sankey of a period: sides, sign flips, folding and the layout. */
 class FlowSankeyTest {
@@ -16,8 +16,8 @@ class FlowSankeyTest {
         unnamed = "?", category = { "cat:$it" }, broker = { "broker:$it" }, other = { "Other ($it)" },
     )
 
-    private val jan = YearMonth.of(2025, 1)
-    private val feb = YearMonth.of(2025, 2)
+    private val jan = YearMonth(2025, 1)
+    private val feb = YearMonth(2025, 2)
 
     private fun f(month: YearMonth, side: String, kind: String, label: String, eur: Double) =
         FlowLines.Flow(month, FlowLines.Side.valueOf(side), FlowLines.FlowKind.valueOf(kind), label, eur)

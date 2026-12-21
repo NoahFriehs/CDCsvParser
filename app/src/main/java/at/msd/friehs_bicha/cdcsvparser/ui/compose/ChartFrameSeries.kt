@@ -1,6 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 /**
  * ALL FOUR aggregate series of the current frame as (points, estimated

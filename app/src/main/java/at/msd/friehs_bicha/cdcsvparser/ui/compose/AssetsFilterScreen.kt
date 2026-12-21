@@ -44,7 +44,8 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.investedLine
 import at.msd.friehs_bicha.cdcsvparser.ui.display.markerIndexes
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
-import java.time.LocalDate
+import at.msd.friehs_bicha.cdcsvparser.util.now
+import kotlinx.datetime.LocalDate
 
 /**
  * Asset filter screen (Compose): per-wallet aggregates above the
@@ -78,7 +79,7 @@ fun AssetsFilterScreen(
     var range by remember { mutableStateOf(ChartRange.ALL) }
     val shownPoints = remember(valuePoints, range) {
         val start = range.startDate(LocalDate.now())
-        if (start == null) valuePoints else valuePoints.filter { !it.first.isBefore(start) }.ifEmpty { valuePoints }
+        if (start == null) valuePoints else valuePoints.filter { it.first >= start }.ifEmpty { valuePoints }
     }
     val tradeDays = remember(walletTransactions) { walletTransactions.mapNotNull { it.day } }
     val extras = WalletChartExtras(

@@ -3,7 +3,7 @@ package at.msd.friehs_bicha.cdcsvparser.ui.compose
 import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 class SalaryJumpMarkersTest {
 

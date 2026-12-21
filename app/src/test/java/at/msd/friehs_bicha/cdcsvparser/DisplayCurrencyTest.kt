@@ -11,11 +11,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Test
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 class DisplayCurrencyTest {
 
-    private val day = { y: Int, m: Int, d: Int -> LocalDate.of(y, m, d).toEpochDay() }
+    private val day = { y: Int, m: Int, d: Int -> LocalDate(y, m, d).toEpochDays() }
 
     @After
     fun backToEur() = DisplayCurrency.apply("EUR", null, emptyList())
@@ -58,12 +58,12 @@ class DisplayCurrencyTest {
 
     @Test
     fun bucketKeysMapToTheirLastDay() {
-        assertEquals(LocalDate.of(2026, 3, 5), bucketEndDay("2026-03-05"))
-        assertEquals(LocalDate.of(2026, 3, 5), bucketEndDay("2026-03-05 14:00"))
-        assertEquals(LocalDate.of(2026, 1, 4), bucketEndDay("2026-W01"))   // ISO week 1 of 2026: Dec 29 .. Jan 4
-        assertEquals(LocalDate.of(2026, 2, 28), bucketEndDay("2026-02"))
-        assertEquals(LocalDate.of(2026, 6, 30), bucketEndDay("2026-Q2"))
-        assertEquals(LocalDate.of(2026, 12, 31), bucketEndDay("2026"))
+        assertEquals(LocalDate(2026, 3, 5), bucketEndDay("2026-03-05"))
+        assertEquals(LocalDate(2026, 3, 5), bucketEndDay("2026-03-05 14:00"))
+        assertEquals(LocalDate(2026, 1, 4), bucketEndDay("2026-W01"))   // ISO week 1 of 2026: Dec 29 .. Jan 4
+        assertEquals(LocalDate(2026, 2, 28), bucketEndDay("2026-02"))
+        assertEquals(LocalDate(2026, 6, 30), bucketEndDay("2026-Q2"))
+        assertEquals(LocalDate(2026, 12, 31), bucketEndDay("2026"))
         assertEquals(null, bucketEndDay("nope"))
     }
 }

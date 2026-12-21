@@ -36,8 +36,10 @@ import at.msd.friehs_bicha.cdcsvparser.app.ManualTxLine
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
+import at.msd.friehs_bicha.cdcsvparser.util.now
 import kotlinx.coroutines.launch
-import java.time.LocalDateTime
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.format
 import java.util.UUID
 
 /** The dialog state: [initial] = null is an add, a parsed row is an edit. */

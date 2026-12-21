@@ -29,7 +29,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.time.YearMonth
+import kotlinx.datetime.YearMonth
 
 /** The period a money-flow Sankey shows: a month, a year, or (both null) the whole bank range. */
 internal data class FlowSankeyPeriod(val label: String, val year: Int? = null, val month: YearMonth? = null) {

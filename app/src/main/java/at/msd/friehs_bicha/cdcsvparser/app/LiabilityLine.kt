@@ -2,7 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.app
 
 import at.msd.friehs_bicha.cdcsvparser.util.Decimal
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 /**
  * ONE liability entry of the user-owned balance sheet, as one line of the
@@ -107,12 +107,12 @@ data class LiabilityLine(
             if (!principal.isFinite() || !rate.isFinite() || principal < 0.0 || rate < 0.0) return null
             val start = try {
                 LocalDate.parse(f[5])   // ISO YYYY-MM-DD (the core validates the day)
-            } catch (e: java.time.format.DateTimeParseException) {
+            } catch (e: IllegalArgumentException) {
                 return null
             }
             val end = if (f[6] == "-") null else try {
                 LocalDate.parse(f[6])
-            } catch (e: java.time.format.DateTimeParseException) {
+            } catch (e: IllegalArgumentException) {
                 return null
             }
             // The core rejects non-finite and negative values; note the

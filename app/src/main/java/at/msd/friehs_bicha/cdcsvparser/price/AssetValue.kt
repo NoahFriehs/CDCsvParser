@@ -10,11 +10,12 @@ import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
 import java.io.File
 import java.io.Serializable
-import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Asset value class
@@ -101,7 +102,7 @@ class AssetValue private constructor() : Serializable {
      */
     private fun degradedPrice(symbol: String): Double {
         val stale = cache.getStale(symbol)?.let { withNoLiveStatic(symbol, it) }
-        val young = cache.createdAt(symbol)?.let { Instant.now().minusMillis(YOUNG_CACHE_MS).isBefore(it) } == true
+        val young = cache.createdAt(symbol)?.let { Clock.System.now() - YOUNG_CACHE_MS.milliseconds < it } == true
         if (stale != null && young) return stale
         return priceFallback(null, recentCloseLookup(symbol) ?: stale, staticPrice(symbol))
     }
@@ -358,7 +359,7 @@ class AssetValue private constructor() : Serializable {
         val staticUsed = held.filter { cache.getStale(it) == null && staticPrice(it) > 0.0 }
         if (cacheUsed.isEmpty() && staticUsed.isEmpty()) return null
         val oldestMs = cache.creationTimesFor(cacheUsed).minOrNull()
-            ?.let { System.currentTimeMillis() - it.toEpochMilli() }
+            ?.let { System.currentTimeMillis() - it.toEpochMilliseconds() }
         return OfflinePriceNote(
             oldestAgeMinutes = oldestMs?.let { (it / 60_000L).toInt() },
             usesStaticBaseline = staticUsed.isNotEmpty(),

@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 class ReceivedMarkTest {
 
@@ -18,7 +18,7 @@ class ReceivedMarkTest {
 
     @Test
     fun aGiftKeepsTheDonorsCostAndDayTogether() {
-        val full = ReceivedMark("BTC", "2024-03-01 09:30", 0.01, true, 150.5, LocalDate.of(2020, 6, 1))
+        val full = ReceivedMark("BTC", "2024-03-01 09:30", 0.01, true, 150.5, LocalDate(2020, 6, 1))
         assertTrue(full.line().endsWith(";GIFT;150.5;2020-06-01"))
         assertEquals(full, ReceivedMark.parse(full.line()))
         // A cost without its day is written as neither (the core takes both or none).

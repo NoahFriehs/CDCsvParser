@@ -8,10 +8,11 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
-import java.time.LocalDate
-import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.YearMonth
+import kotlinx.datetime.toJavaYearMonth
 
 /**
  * The text the screens and the core lines get from the shared formatters,
@@ -56,9 +57,9 @@ class FormatPinsTest {
     fun monthTitleMatchesTheFormatPatternInEnglishAndGerman() {
         for (locale in listOf(Locale.US, Locale.GERMANY)) {
             for (m in 1..12) {
-                val month = YearMonth.of(2026, m)
+                val month = YearMonth(2026, m)
                 assertEquals(
-                    month.format(DateTimeFormatter.ofPattern("MMMM yyyy", locale)),
+                    month.toJavaYearMonth().format(DateTimeFormatter.ofPattern("MMMM yyyy", locale)),
                     monthTitle(month, locale.toLanguageTag()),
                 )
             }
@@ -73,7 +74,7 @@ class FormatPinsTest {
         assertEquals("0.00000001", LiabilityLine.formatDecimal(1e-8))
         assertEquals("0.3333333333", LiabilityLine.formatDecimal(1.0 / 3.0))
 
-        val day = LocalDate.of(2024, 3, 1)
+        val day = LocalDate(2024, 3, 1)
         assertEquals("TP;PX-BTC-2024-03-01;PX;BTC;2024-03-01;61234.5", TaxPriceLine("PX", "BTC", day, 61234.5).line())
         assertEquals("TP;FX-USD-2024-03-01;FX;USD;2024-03-01;0.9", TaxPriceLine("FX", "USD", day, 0.9).line())
         assertEquals("TP;PX-X-2024-03-01;PX;X;2024-03-01;3", TaxPriceLine("PX", "X", day, 3.0).line())

@@ -26,7 +26,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.networth.BenchmarkComparison
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 /**
  * The Returns block card: the two core-computed metric lines (TWR,

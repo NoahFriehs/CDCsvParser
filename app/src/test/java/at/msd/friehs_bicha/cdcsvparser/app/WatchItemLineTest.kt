@@ -5,11 +5,11 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 class WatchItemLineTest {
 
-    private fun day(d: Int) = LocalDate.of(2026, 1, d)
+    private fun day(d: Int) = LocalDate(2026, 1, d)
 
     @Test
     fun buildsAndParsesTheSheetLine() {
@@ -32,7 +32,7 @@ class WatchItemLineTest {
 
     @Test
     fun backtestBuysAtTheCloseOfTheDayOrBefore() {
-        val closes = listOf(day(2).toEpochDay() to 100.0, day(5).toEpochDay() to 80.0, day(9).toEpochDay() to 120.0)
+        val closes = listOf(day(2).toEpochDays() to 100.0, day(5).toEpochDays() to 80.0, day(9).toEpochDays() to 120.0)
         val r = Backtest.run(1000.0, day(4), closes)!!
         assertEquals(day(2), r.buyDay)
         assertEquals(10.0, r.units, 1e-9)
@@ -47,7 +47,7 @@ class WatchItemLineTest {
 
     @Test
     fun changeSinceFallsBackToTheFirstClose() {
-        val closes = listOf(day(2).toEpochDay() to 100.0, day(9).toEpochDay() to 150.0)
+        val closes = listOf(day(2).toEpochDays() to 100.0, day(9).toEpochDays() to 150.0)
         assertEquals(0.5, Backtest.changeSince(day(5), closes)!!, 1e-9)
         assertEquals(0.5, Backtest.changeSince(day(1), closes)!!, 1e-9)
         assertEquals(0.0, Backtest.changeSince(day(9), closes)!!, 1e-9)

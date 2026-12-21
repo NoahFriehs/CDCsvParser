@@ -1,6 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 /**
  * The benchmark overlay of the portfolio-value chart (pure, JVM-tested):
@@ -27,7 +27,7 @@ object ChartBenchmark {
         if (values.isEmpty() || daily.isEmpty()) return List(values.size) { null }
         val closeByKey = LinkedHashMap<String, Double>()
         for ((day, close) in daily) {
-            if (close > 0.0 && close.isFinite()) closeByKey[bucketKey(LocalDate.ofEpochDay(day), timeFrame)] = close
+            if (close > 0.0 && close.isFinite()) closeByKey[bucketKey(LocalDate.fromEpochDays(day), timeFrame)] = close
         }
         // Bucket keys sort chronologically in every frame: carry forward in key order.
         val sortedKeys = closeByKey.keys.sorted()

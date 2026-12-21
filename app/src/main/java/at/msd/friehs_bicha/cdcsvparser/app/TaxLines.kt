@@ -1,7 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 /**
  * The core's tax overview (`coreQuery("TAX;...")`), parsed thin, and the
@@ -324,7 +324,7 @@ object TaxLines {
     ): Double? {
         val f = need.split(';')
         if (f.size != 3) return null
-        val day = runCatching { LocalDate.parse(f[2]).toEpochDay() }.getOrNull() ?: return null
+        val day = runCatching { LocalDate.parse(f[2]).toEpochDays() }.getOrNull() ?: return null
         val series = (if (f[0] == "FX") fx else coins)[f[1]] ?: return null
         val close = series.lastOrNull { it.first <= day && it.second > 0.0 } ?: return null
         if (day - close.first > maxGapDays) return null

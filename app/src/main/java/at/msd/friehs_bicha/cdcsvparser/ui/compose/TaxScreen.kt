@@ -53,10 +53,10 @@ import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
-import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
 
 /**
  * The Austrian tax overview per year: the core computes every figure from

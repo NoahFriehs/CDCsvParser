@@ -1,9 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 
 /**
  * The user's mark on an incoming transfer someone else sent (sheet kind
@@ -30,10 +28,8 @@ data class ReceivedMark(
     companion object {
         const val KIND = "GI"
 
-        private val MINUTE: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ROOT)
-
         /** The row's minute key: the core's date fields. */
-        fun minuteOf(date: LocalDateTime): String = MINUTE.format(date)
+        fun minuteOf(date: LocalDateTime): String = DAY_MINUTE.format(date)
 
         /** The sheet id: letters, digits and '-' only. */
         fun idOf(coin: String, minute: String, amount: Double): String =

@@ -5,8 +5,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
-import java.time.YearMonth
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.YearMonth
 
 /** The core's FLOWS / FLOWCAND lines, the year fold and the FL / OA sheet lines. */
 class FlowLinesTest {
@@ -38,7 +38,7 @@ class FlowLinesTest {
         val d = FlowLines.parse(lines)
         assertEquals(4, d.months.size)
         val jan = d.months[1]
-        assertEquals(YearMonth.of(2025, 1), jan.month)
+        assertEquals(YearMonth(2025, 1), jan.month)
         assertEquals(3000.12, jan.incomeEur, 1e-9)
         assertEquals(1097.49, jan.spendEur, 1e-9)
         assertEquals(750.0, jan.investEur, 1e-9)
@@ -48,7 +48,7 @@ class FlowLinesTest {
 
         assertEquals(FlowLines.Kind.INVEST, d.destinations[0].kind)
         assertEquals("tr", d.destinations[0].name)
-        assertEquals(LocalDate.of(2025, 3, 11), d.destinations[0].lastDay)
+        assertEquals(LocalDate(2025, 3, 11), d.destinations[0].lastDay)
 
         val exact = d.links[0]
         assertEquals("mp:stmk:WITHDRAWAL:B02|2025-01-05|-50000", exact.bankKey)
@@ -70,7 +70,7 @@ class FlowLinesTest {
         assertEquals("", d.subscriptions[1].creditor)
         assertEquals("Employer GmbH", d.salaries.single().partner)
         assertEquals(3150.0, d.salaries.single().typicalEur, 1e-9)
-        assertEquals(LocalDate.of(2025, 4, 2), d.jumps.single().day)
+        assertEquals(LocalDate(2025, 4, 2), d.jumps.single().day)
         assertEquals(4.9, d.fees.single().eur, 1e-9)
         assertEquals("bank", d.fresh.single().source)
         assertEquals(1879.91, d.measured!!.savingsMonthlyEur, 1e-9)
@@ -114,7 +114,7 @@ class FlowLinesTest {
         // A year without a bank month: card spend only, the bank figures unknown.
         assertTrue(years[0].needsBank)
         assertFalse(y2025.needsBank)
-        assertEquals(listOf(YearMonth.of(2025, 1), YearMonth.of(2025, 2)), FlowLines.monthsOf(d.months, 2025).map { it.month })
+        assertEquals(listOf(YearMonth(2025, 1), YearMonth(2025, 2)), FlowLines.monthsOf(d.months, 2025).map { it.month })
     }
 
     @Test
@@ -134,7 +134,7 @@ class FlowLinesTest {
         )
         assertEquals(6, d.flows.size)
         val income = d.flows[0]
-        assertEquals(YearMonth.of(2025, 1), income.month)
+        assertEquals(YearMonth(2025, 1), income.month)
         assertEquals(FlowLines.Side.IN, income.side)
         assertEquals(FlowLines.FlowKind.INCOME, income.kind)
         assertEquals("Employer GmbH", income.label)

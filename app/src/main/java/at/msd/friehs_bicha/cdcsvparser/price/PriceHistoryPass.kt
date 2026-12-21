@@ -12,8 +12,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider.DailyPrices
-import java.time.LocalDate
+import at.msd.friehs_bicha.cdcsvparser.util.now
 
 /**
  * The single process-wide price-history pass. Screen visits are
@@ -115,7 +116,7 @@ object PriceHistoryPass {
             ensureAll(listOf(symbol), days, null, intradaySymbols = emptyList())
             return
         }
-        val anchor = if (passAnchorDay == Long.MIN_VALUE) null else LocalDate.ofEpochDay(passAnchorDay)
+        val anchor = if (passAnchorDay == Long.MIN_VALUE) null else LocalDate.fromEpochDays(passAnchorDay)
         // The benchmark needs no intraday refinement: the previous set stays.
         ensureAll(
             (passSymbols + symbol).distinct(),
@@ -152,7 +153,7 @@ object PriceHistoryPass {
         val live = job?.isActive == true
         val covers = passSymbols.toHashSet().containsAll(symbols) &&
             passDays >= days &&
-            (anchorDay == null || passAnchorDay == anchorDay.toEpochDay())
+            (anchorDay == null || passAnchorDay == anchorDay.toEpochDays())
         val intradayCurrent = anchorDay == null ||
             System.currentTimeMillis() - passCompletedAtMs < INTRADAY_MAX_AGE_MS
         if (covers && (live || (passCompletedDay >= PriceHistoryProvider.todayUtcDay() && intradayCurrent))) {
@@ -183,7 +184,7 @@ object PriceHistoryPass {
         passSymbols = symbols
         passIntradaySymbols = intradaySymbols
         passDays = days
-        passAnchorDay = anchorDay?.toEpochDay() ?: Long.MIN_VALUE
+        passAnchorDay = anchorDay?.toEpochDays() ?: Long.MIN_VALUE
         publishFaceSeries(face, days)
         publishFiatFx(fiatFx)
         publishSecurities(securities)

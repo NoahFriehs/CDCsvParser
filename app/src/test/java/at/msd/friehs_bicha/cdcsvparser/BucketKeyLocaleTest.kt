@@ -3,11 +3,11 @@ package at.msd.friehs_bicha.cdcsvparser
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TimeFrame
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.bucketKey
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.bucketStartDate
-import java.time.LocalDate
 import java.util.Locale
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import kotlinx.datetime.LocalDate
 
 /**
  * Chart bucket keys are parsed back ([bucketStartDate]) and matched against
@@ -15,7 +15,7 @@ import org.junit.Test
  */
 class BucketKeyLocaleTest {
     private val savedLocale = Locale.getDefault()
-    private val day = LocalDate.of(2024, 3, 14)
+    private val day = LocalDate(2024, 3, 14)
 
     @After
     fun tearDown() = Locale.setDefault(savedLocale)

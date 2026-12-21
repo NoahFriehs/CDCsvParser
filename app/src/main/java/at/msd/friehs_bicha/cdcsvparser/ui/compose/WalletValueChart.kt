@@ -20,7 +20,7 @@ import com.github.mikephil.charting.data.LineDataSet
 import com.github.mikephil.charting.highlight.Highlight
 import com.github.mikephil.charting.interfaces.datasets.ILineDataSet
 import com.github.mikephil.charting.listener.OnChartValueSelectedListener
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 /** The overlays of the wallet chart: the running Invested and the trade days. */
 internal data class WalletChartExtras(
@@ -108,7 +108,7 @@ private fun LineChart.applyValues(
         points.getOrNull(value.toInt())?.first?.let(DateFormats::shortDay) ?: ""
     }
     val entries = points.mapIndexed { i, (day, eur) ->
-        Entry(i.toFloat(), DisplayCurrency.fromEurOn(eur, day.toEpochDay()).toFloat())
+        Entry(i.toFloat(), DisplayCurrency.fromEurOn(eur, day.toEpochDays()).toFloat())
     }
     val sets = ArrayList<ILineDataSet>()
     sets.add(LineDataSet(entries, "").apply {
@@ -121,7 +121,7 @@ private fun LineChart.applyValues(
     })
     extras.invested?.takeIf { it.size == points.size }?.let { invested ->
         val investedEntries = investedStepIndexes(invested).map { i ->
-            Entry(i.toFloat(), DisplayCurrency.fromEurOn(invested[i], points[i].first.toEpochDay()).toFloat())
+            Entry(i.toFloat(), DisplayCurrency.fromEurOn(invested[i], points[i].first.toEpochDays()).toFloat())
         }
         sets.add(LineDataSet(investedEntries, "").apply {
             mode = LineDataSet.Mode.STEPPED

@@ -26,10 +26,9 @@ import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
-import java.time.LocalDate
-import java.time.format.DateTimeParseException
 import java.util.UUID
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 
 /** The dialog state: [initial] = null is an add, a parsed row is an edit. */
 data class LiabilityDialogState(val initial: LiabilityLine?)
@@ -328,17 +327,17 @@ private fun errorOf(
     }
     val startDay = try {
         LocalDate.parse(start)
-    } catch (e: DateTimeParseException) {
+    } catch (e: IllegalArgumentException) {
         return InvalidField.Date
     }
     if (end.isNotBlank()) {
         val endDay = try {
             LocalDate.parse(end)
-        } catch (e: DateTimeParseException) {
+        } catch (e: IllegalArgumentException) {
             return InvalidField.Date
         }
         // The core refuses an end before the start; say which field, not "not accepted".
-        if (endDay.isBefore(startDay)) return InvalidField.DateOrder
+        if (endDay < startDay) return InvalidField.DateOrder
     }
     if (payment.isNotBlank()) {
         val d = decimalOf(payment) ?: return InvalidField.Number

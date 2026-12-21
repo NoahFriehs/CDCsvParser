@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.datetime.toJavaYearMonth
 import java.io.File
 import java.io.IOException
 import java.time.YearMonth
@@ -71,7 +72,7 @@ object MonthWidgetStore {
         val month = YearMonth.now()
         val categories = CoreService.query("SPEND;$month").mapNotNull { SpendingLines.parseCategory(it) }
         val budgets = CoreService.query("BUDGETS;$month").mapNotNull { SpendingLines.parseBudget(it) }
-        val flows = FlowLines.parse(CoreService.query("FLOWS")).months.firstOrNull { it.month == month }
+        val flows = FlowLines.parse(CoreService.query("FLOWS")).months.firstOrNull { it.month.toJavaYearMonth() == month }
         val display = DisplayCurrency.state.value
         val snapshot = MonthSnapshot.of(
             month, categories, budgets, flows, System.currentTimeMillis(), display.code, display.perEur,

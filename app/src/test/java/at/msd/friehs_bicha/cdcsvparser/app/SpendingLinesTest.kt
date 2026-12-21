@@ -4,17 +4,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
-import java.time.YearMonth
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.YearMonth
 
 class SpendingLinesTest {
 
     @Test
     fun opensOnTheNewestMonthWithDataAndKeepsTheCurrentOne() {
-        val now = YearMonth.of(2026, 12)
-        val (months, open) = SpendingLines.months(listOf(YearMonth.of(2026, 2), YearMonth.of(2026, 3)), now)
-        assertEquals(listOf(now, YearMonth.of(2026, 3), YearMonth.of(2026, 2)), months)
-        assertEquals(YearMonth.of(2026, 3), months[open])
+        val now = YearMonth(2026, 12)
+        val (months, open) = SpendingLines.months(listOf(YearMonth(2026, 2), YearMonth(2026, 3)), now)
+        assertEquals(listOf(now, YearMonth(2026, 3), YearMonth(2026, 2)), months)
+        assertEquals(YearMonth(2026, 3), months[open])
         assertEquals(listOf(now) to 0, SpendingLines.months(emptyList(), now))
     }
 
@@ -27,7 +27,7 @@ class SpendingLinesTest {
         )
         val rec = SpendingLines.parseRecurring("REC;Gym Club;HEALTH;9.9;WEEKLY;2026-05-22;2026-05-29;4")!!
         assertEquals(SpendingLines.Cadence.WEEKLY, rec.cadence)
-        assertEquals(LocalDate.of(2026, 5, 29), rec.next)
+        assertEquals(LocalDate(2026, 5, 29), rec.next)
         assertEquals(9.9 * 52 / 12, rec.monthlyEur, 1e-9)
         val orders = SpendingLines.parseRecurring("REC;yfood.eu;OTHER;64.2;DAYS;2026-03-06;2026-04-17;11;42;1")!!
         assertEquals(SpendingLines.Cadence.DAYS, orders.cadence)
@@ -105,7 +105,7 @@ class SpendingLinesTest {
         val history = SpendingLines.parseHistory(
             listOf("HIS;2026-01;12.99", "HIS;2026-02;0", "HIS;2026-13;5", "HIS;2026-03;x", "LIM;50"),
         )
-        assertEquals(listOf(YearMonth.of(2026, 1) to 12.99, YearMonth.of(2026, 2) to 0.0), history.months)
+        assertEquals(listOf(YearMonth(2026, 1) to 12.99, YearMonth(2026, 2) to 0.0), history.months)
         assertEquals(50.0, history.limitEur!!, 0.0)
         assertNull(SpendingLines.parseHistory(listOf("HIS;2026-01;1", "LIM;0")).limitEur)
         assertTrue(SpendingLines.parseHistory(emptyList()).months.isEmpty())
@@ -113,7 +113,7 @@ class SpendingLinesTest {
 
     @Test
     fun glanceSumsTheMonthAndComparesWithTheOneBefore() {
-        val month = YearMonth.of(2026, 12)
+        val month = YearMonth(2026, 12)
         val now = listOf(
             SpendingLines.CategorySpend("GROCERIES", 120.0, 5),
             SpendingLines.CategorySpend("DINING", 80.0, 2),

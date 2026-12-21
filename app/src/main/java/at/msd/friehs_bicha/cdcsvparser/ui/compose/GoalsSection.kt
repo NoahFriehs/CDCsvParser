@@ -35,8 +35,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.GoalMetric
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.format.DateTimeParseException
+import kotlinx.datetime.LocalDate
 import java.util.UUID
 
 /** The dialog state: [initial] = null is an add, a parsed row is an edit. */
@@ -301,7 +300,7 @@ private fun validDate(value: String): Boolean {
     return try {
         LocalDate.parse(value)
         true
-    } catch (e: DateTimeParseException) {
+    } catch (e: IllegalArgumentException) {
         false
     }
 }

@@ -7,12 +7,12 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.intradayNetWorthSeries
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.netWorthSeries
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 /** The chart's net-worth line: portfolio + EUR cash + bank + the recorded sheet value per bucket. */
 class NetWorthSeriesTest {
 
-    private val d = { m: Int, day: Int -> LocalDate.of(2026, m, day) }
+    private val d = { m: Int, day: Int -> LocalDate(2026, m, day) }
 
     @Test
     fun sumsEveryPartPerBucketAndDashesTheDaysBeforeTheSheetRecords() {

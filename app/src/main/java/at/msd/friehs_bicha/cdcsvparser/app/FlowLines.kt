@@ -1,7 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
-import java.time.LocalDate
-import java.time.YearMonth
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.YearMonth
 
 /**
  * The core's cash flows (`coreQuery("FLOWS")`): per month income, spend,

@@ -1,6 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.app.networth
 
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 /**
  * The returns block's benchmark comparison: [benchmark] = the same money's

@@ -13,6 +13,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.DeltaBasis
 import at.msd.friehs_bicha.cdcsvparser.app.SummaryDelta
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportSource
 import com.android.tools.screenshot.PreviewTest
+import kotlinx.datetime.YearMonth
 
 /** Every screenshot in both themes, at the local AVD's phone width. */
 // Locale and font scale pinned: the references must not follow the recording host.
@@ -175,7 +176,7 @@ fun IncomeContentPreview() = Themed {
             ),
         ),
         names = mapOf("IE00B3XXRP09" to "Vanguard FTSE All-World UCITS ETF"),
-        current = java.time.YearMonth.of(2026, 4),
+        current = YearMonth(2026, 4),
         onOpenRows = { _, _ -> },
     )
 }

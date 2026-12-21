@@ -37,13 +37,18 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.toEpochSecond
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.walletIntradayValueSeries
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.walletValueSeries
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.windowedSpentFlow
-import java.time.LocalDate
+import at.msd.friehs_bicha.cdcsvparser.util.minusDays
+import at.msd.friehs_bicha.cdcsvparser.util.minusMonths
+import at.msd.friehs_bicha.cdcsvparser.util.minusYears
+import at.msd.friehs_bicha.cdcsvparser.util.plusDays
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.isoDayNumber
 
 /** Pure-logic tests for the overview chart panel data. */
 class ChartDataTest {
@@ -246,8 +251,8 @@ class ChartDataTest {
     // ------------------------------------------------------------ Historical ----
     // Historical (point-in-time) pricing of the stock chart series.
 
-    private fun day(y: Int, m: Int, d: Int) = LocalDate.of(y, m, d)
-    private fun ed(y: Int, m: Int, d: Int) = LocalDate.of(y, m, d).toEpochDay()
+    private fun day(y: Int, m: Int, d: Int) = LocalDate(y, m, d)
+    private fun ed(y: Int, m: Int, d: Int) = LocalDate(y, m, d).toEpochDays()
 
     @Test
     fun `wallet series parsing splits per currency and skips malformed lines`() {
@@ -519,7 +524,7 @@ class ChartDataTest {
         for (offset in 0..6) {
             val anyDay = LocalDate.parse("2025-03-03").plusDays(offset.toLong()) // Mon 2025-03-03 .. Sun
             val key = bucketKey(anyDay, TimeFrame.WEEK)
-            assertEquals(anyDay.minusDays((anyDay.dayOfWeek.value - 1).toLong()), bucketStartDate(key, TimeFrame.WEEK))
+            assertEquals(anyDay.minusDays((anyDay.dayOfWeek.isoDayNumber - 1).toLong()), bucketStartDate(key, TimeFrame.WEEK))
         }
         // 2020-W53: the only 53-week year of the 2015-2070 range. Its last
         // week is Mon 2020-12-28 .. Sun 2021-01-03; the key uses the ISO
@@ -545,7 +550,7 @@ class ChartDataTest {
             for (frame in TimeFrame.entries) {
                 val key = bucketKey(date, frame)
                 val start = bucketStartDate(key, frame) ?: continue
-                assertTrue("$date $frame: start after date", !start.isAfter(date))
+                assertTrue("$date $frame: start after date", start <= date)
                 // The bucket's start must re-key to the same bucket.
                 assertEquals("$date $frame", key, bucketKey(start, frame))
             }
@@ -840,7 +845,7 @@ class ChartDataTest {
     fun intradayWindowWiderThanTheFrameKeepsTheFrameSpan() {
         val now = 1_700_000_401L
         val frame = TimeFrame.HOURS_6.intradayFrame!! // 30 d
-        val today = LocalDate.ofEpochDay(now / 86_400L)
+        val today = LocalDate.fromEpochDays(now / 86_400L)
         // Every preset is wider than any frame span: the intersection is
         // a no-op (the presets keep the default window untouched).
         assertEquals(
@@ -867,7 +872,7 @@ class ChartDataTest {
     fun intradayWindowWidensToTheCachedDepth() {
         val now = 1_700_000_401L
         val frame = TimeFrame.MINUTES_15.intradayFrame!! // 7 d
-        val today = LocalDate.ofEpochDay(now / 86_400L)
+        val today = LocalDate.fromEpochDays(now / 86_400L)
         val depth = now - 30L * 86_400L + 123L // off-grid: floored to the slot
         val floored = depth - depth % 900L
         // A range reaching past the cache stops at the cached depth...
@@ -878,7 +883,7 @@ class ChartDataTest {
         // ...a range inside the cache starts at its own start...
         val rangeStart = today.minusDays(20)
         assertEquals(
-            rangeStart.toEpochDay() * 86_400L..now,
+            rangeStart.toEpochDays() * 86_400L..now,
             intradayWindow(now, frame, rangeStart, today, depth),
         )
         // ...and "All" (no range start) keeps the default span.
@@ -892,7 +897,7 @@ class ChartDataTest {
     fun intradayWindowNeverWidensPastAShallowCache() {
         val now = 1_700_000_401L
         val frame = TimeFrame.MINUTES_15.intradayFrame!!
-        val today = LocalDate.ofEpochDay(now / 86_400L)
+        val today = LocalDate.fromEpochDays(now / 86_400L)
         // The cache starts inside the default span: the span is the floor.
         assertEquals(
             intradayGridStart(now, frame)..now,
@@ -904,10 +909,10 @@ class ChartDataTest {
     fun intradayWindowNarrowsTheStartToTheRangeStart() {
         val now = 1_700_000_401L
         val frame = TimeFrame.HOURS_6.intradayFrame!!
-        val today = LocalDate.ofEpochDay(now / 86_400L)
+        val today = LocalDate.fromEpochDays(now / 86_400L)
         val rangeStart = today.minusDays(20) // inside the 30 d span
         assertEquals(
-            rangeStart.toEpochDay() * 86_400L..now,
+            rangeStart.toEpochDays() * 86_400L..now,
             intradayWindow(now, frame, rangeStart, today),
         )
     }
@@ -916,12 +921,12 @@ class ChartDataTest {
     fun intradayWindowNarrowsTheEndToThePastRangeEnd() {
         val now = 1_700_000_401L
         val frame = TimeFrame.HOURS_6.intradayFrame!!
-        val today = LocalDate.ofEpochDay(now / 86_400L)
+        val today = LocalDate.fromEpochDays(now / 86_400L)
         val rangeEnd = today.minusDays(3)
         // The whole range-end day is shown: the bound is the NEXT day's
         // start (day starts lie on the slot grid).
         assertEquals(
-            intradayGridStart(now, frame)..rangeEnd.toEpochDay() * 86_400L + 86_400L,
+            intradayGridStart(now, frame)..rangeEnd.toEpochDays() * 86_400L + 86_400L,
             intradayWindow(now, frame, null, rangeEnd),
         )
     }
@@ -930,10 +935,10 @@ class ChartDataTest {
     fun intradayWindowEndTodayEndsAtNow() {
         val now = 1_700_000_401L
         val frame = TimeFrame.HOURS_6.intradayFrame!!
-        val today = LocalDate.ofEpochDay(now / 86_400L)
+        val today = LocalDate.fromEpochDays(now / 86_400L)
         val rangeStart = today.minusDays(5)
         val win = intradayWindow(now, frame, rangeStart, today)
-        assertEquals(rangeStart.toEpochDay() * 86_400L, win!!.first)
+        assertEquals(rangeStart.toEpochDays() * 86_400L, win!!.first)
         assertEquals(now, win.last) // today's partial day ends at now
     }
 
@@ -941,7 +946,7 @@ class ChartDataTest {
     fun intradayWindowEmptyWhenNoSlotSurvives() {
         val frame = TimeFrame.HOURS_6.intradayFrame!!
         val now = 86_400L // 1970-01-02 00:00 - right on the range day's start
-        val range = LocalDate.of(1970, 1, 2)
+        val range = LocalDate(1970, 1, 2)
         // start == end == now: no slot fits.
         assertNull(intradayWindow(now, frame, range, range))
         // A start after the end never yields a window (defensive; the

@@ -52,11 +52,15 @@ import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
-import java.time.LocalDate
-import java.time.YearMonth
+import at.msd.friehs_bicha.cdcsvparser.util.minusDays
+import at.msd.friehs_bicha.cdcsvparser.util.minusMonths
+import at.msd.friehs_bicha.cdcsvparser.util.now
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.YearMonth
+import kotlinx.datetime.onDay
 
 /** How many months back the wrap-up reaches. */
 private const val WRAP_UP_MONTHS = 24L
@@ -94,10 +98,10 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
     }
     val portfolio by produceState<ReturnsMetrics?>(null, month, history) {
         value = coreOrBusy {
-            val from = month.atDay(1).minusDays(1)
+            val from = month.onDay(1).minusDays(1)
             // The month's prices come from the shared pass: ask it to reach back that far.
             joinPassFrom(from, history)
-            portfolioWindowMetrics(from, month.atEndOfMonth(), history, requireFull = true)
+            portfolioWindowMetrics(from, month.lastDay, history, requireFull = true)
         } ?: value
     }
     var hideSmall by remember { mutableStateOf(UiPrefs.wrapUpHideSmall) }
@@ -112,8 +116,8 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
             val coins = priceHistoryCodes(wallets.keys + wrap?.moved?.keys.orEmpty()).toSet()
             val closes = history.mapValues { it.value.points }
             val movers = WrapUpLines.movers(month, coins, closes, LocalDate.now())
-            val endDay = minOf(month.atEndOfMonth(), LocalDate.now()).toEpochDay()
-            val balances = wallets.mapValues { (_, days) -> days.map { it.date.toEpochDay() to it.balance } }
+            val endDay = minOf(month.lastDay, LocalDate.now()).toEpochDays()
+            val balances = wallets.mapValues { (_, days) -> days.map { it.date.toEpochDays() to it.balance } }
             Triple(movers, WrapUpLines.sharesOn(endDay, balances, closes), WrapUpLines.unpricedOn(endDay, balances, closes))
         }
     }

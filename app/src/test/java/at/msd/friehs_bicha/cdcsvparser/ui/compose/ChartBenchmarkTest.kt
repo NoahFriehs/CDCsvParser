@@ -3,11 +3,11 @@ package at.msd.friehs_bicha.cdcsvparser.ui.compose
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 class ChartBenchmarkTest {
 
-    private fun day(s: String) = LocalDate.parse(s).toEpochDay()
+    private fun day(s: String) = LocalDate.parse(s).toEpochDays()
 
     @Test
     fun startsAtThePortfolioValueAndFollowsThePrice() {

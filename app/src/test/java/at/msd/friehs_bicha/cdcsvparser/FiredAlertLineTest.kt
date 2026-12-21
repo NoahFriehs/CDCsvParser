@@ -7,7 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 /**
  * The JVM parse of the core's FIRED lines (the only part of the alert
@@ -70,7 +70,7 @@ class FiredAlertLineTest {
     fun parseRaiseLine() {
         val fired = FiredLine.parse("FIRED;RAISE;CR1;MD;;1;Streaming;;AG;9.99;12.99;2026-12-08")
         assertEquals(
-            FiredLine.Raise("CR1", "MD;1", "Streaming;AG", 9.99, 12.99, LocalDate.of(2026, 12, 8)),
+            FiredLine.Raise("CR1", "MD;1", "Streaming;AG", 9.99, 12.99, LocalDate(2026, 12, 8)),
             fired,
         )
         assertEquals("CR1/MD;1", fired!!.id)

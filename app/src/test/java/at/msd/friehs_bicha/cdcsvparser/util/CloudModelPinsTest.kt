@@ -8,11 +8,12 @@ import at.msd.friehs_bicha.cdcsvparser.wallet.WalletData
 import com.google.firebase.Timestamp
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.time.LocalDateTime
-import java.time.ZoneId
-import java.time.Instant
 import java.util.Locale
-import java.util.TimeZone
+import kotlin.time.Instant
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
 
 /**
  * The cloud document shape (keys AND value types) and what the restore
@@ -21,10 +22,10 @@ import java.util.TimeZone
  */
 class CloudModelPinsTest {
 
-    private val swapDate = LocalDateTime.of(2024, 3, 9, 14, 5, 7)
-    private val cardDate = LocalDateTime.of(2024, 4, 30, 23, 59, 1)
+    private val swapDate = LocalDateTime(2024, 3, 9, 14, 5, 7)
+    private val cardDate = LocalDateTime(2024, 4, 30, 23, 59, 1)
 
-    private fun stamp(t: LocalDateTime) = Timestamp(t.atZone(ZoneId.systemDefault()).toEpochSecond(), 0)
+    private fun stamp(t: LocalDateTime) = Timestamp(t.toInstant(TimeZone.currentSystemDefault()).epochSeconds, 0)
 
     private fun swap(): Transaction = Transaction(
         transactionId = 41, description = "BTC -> ETH", walletId = 7, date = swapDate,
@@ -197,26 +198,26 @@ class CloudModelPinsTest {
     @Test
     fun aRowWithoutADateRestoresAsTheEpoch() {
         val data = TransactionData.fromTransaction(transactionFromCloud(hashMapOf<String, Any>("transactionId" to 1)))
-        assertEquals(LocalDateTime.ofInstant(Instant.EPOCH, ZoneId.systemDefault()), data.date)
+        assertEquals(Instant.fromEpochMilliseconds(0).toLocalDateTime(TimeZone.currentSystemDefault()), data.date)
     }
 
     @Test
     fun cloudDatesAreTheDeviceZonesWallClockTime() {
-        val previous = TimeZone.getDefault()
+        val previous = java.util.TimeZone.getDefault()
         val previousLocale = Locale.getDefault()
-        TimeZone.setDefault(TimeZone.getTimeZone("Europe/Vienna"))
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Vienna"))
         Locale.setDefault(Locale.GERMANY)
         try {
             // Summer time: 03:43:11 in Vienna is 01:43:11 UTC.
-            val summer = LocalDateTime.of(2026, 9, 29, 3, 43, 11)
-            val utc = summer.minusHours(2).atZone(ZoneId.of("UTC")).toEpochSecond()
+            val summer = LocalDateTime(2026, 9, 29, 3, 43, 11)
+            val utc = summer.toInstant(TimeZone.UTC).epochSeconds - 2 * 3600
             val entry = deposit().copyTo(summer).toFirestoreMap()
             assertEquals(Timestamp(utc, 0), entry["date"])
             assertEquals(summer, transactionFromCloud(entry).date)
-            val winter = LocalDateTime.of(2026, 1, 5, 12, 0)
+            val winter = LocalDateTime(2026, 1, 5, 12, 0)
             assertEquals(winter, transactionFromCloud(deposit().copyTo(winter).toFirestoreMap()).date)
         } finally {
-            TimeZone.setDefault(previous)
+            java.util.TimeZone.setDefault(previous)
             Locale.setDefault(previousLocale)
         }
     }

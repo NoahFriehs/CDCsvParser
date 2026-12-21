@@ -4,8 +4,8 @@ import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
-import java.time.LocalDate
-import java.time.YearMonth
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.YearMonth
 
 class WrapUpLinesTest {
 
@@ -41,13 +41,13 @@ class WrapUpLinesTest {
 
     @Test
     fun moversCompareTheMonthsLastCloseWithTheOneBefore() {
-        val day = { y: Int, m: Int, d: Int -> LocalDate.of(y, m, d).toEpochDay() }
+        val day = { y: Int, m: Int, d: Int -> LocalDate(y, m, d).toEpochDays() }
         val history = mapOf(
             "BTC" to listOf(day(2026, 2, 28) to 100.0, day(2026, 3, 15) to 90.0, day(2026, 3, 31) to 110.0),
             "ETH" to listOf(day(2026, 2, 27) to 10.0, day(2026, 3, 30) to 7.0),
             "ADA" to listOf(day(2026, 3, 2) to 1.0),   // nothing before the month
         )
-        val movers = WrapUpLines.movers(YearMonth.of(2026, 3), listOf("BTC", "ETH", "ADA"), history, LocalDate.of(2026, 6, 1))
+        val movers = WrapUpLines.movers(YearMonth(2026, 3), listOf("BTC", "ETH", "ADA"), history, LocalDate(2026, 6, 1))
         assertEquals(listOf("ETH", "BTC"), movers.map { it.currency })
         assertEquals(-0.3, movers[0].change, 1e-9)
         assertEquals(0.1, movers[1].change, 1e-9)

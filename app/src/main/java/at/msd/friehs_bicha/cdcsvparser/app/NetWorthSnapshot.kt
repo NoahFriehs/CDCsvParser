@@ -1,6 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 /**
  * The net-worth snapshot, as one line of the core's contract. The single

@@ -56,10 +56,11 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
+import at.msd.friehs_bicha.cdcsvparser.util.now
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.YearMonth
-import java.time.temporal.ChronoUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.YearMonth
+import kotlinx.datetime.daysUntil
 
 /** How many rows a list card shows before "show all". */
 private const val LIST_PREVIEW = 8
@@ -523,7 +524,7 @@ private fun FreshnessCard(data: FlowLines.Data, today: LocalDate) {
     TaxCard(stringResource(R.string.flows_fresh)) {
         TaxNote(stringResource(R.string.flows_fresh_hint))
         data.fresh.sortedBy { it.lastDay }.forEach { f ->
-            val age = ChronoUnit.DAYS.between(f.lastDay, today).coerceAtLeast(0).toInt()
+            val age = f.lastDay.daysUntil(today).coerceAtLeast(0).toInt()
             TaxRow(
                 sourceLabel(f.source) + "\n" + DateFormats.day(f.lastDay),
                 pluralStringResource(R.plurals.flows_fresh_age, age, age),

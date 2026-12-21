@@ -1,11 +1,11 @@
 package at.msd.friehs_bicha.cdcsvparser
 
 import at.msd.friehs_bicha.cdcsvparser.app.IncomeLines
-import java.time.LocalDate
-import java.time.YearMonth
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.YearMonth
 
 /** The core's income lines parsed for the Income screen. */
 class IncomeLinesTest {
@@ -28,16 +28,16 @@ class IncomeLinesTest {
     @Test
     fun parsesEveryKind() {
         val d = IncomeLines.parse(lines)
-        assertEquals(listOf(YearMonth.of(2025, 2), YearMonth.of(2025, 3)), d.months.map { it.month })
+        assertEquals(listOf(YearMonth(2025, 2), YearMonth(2025, 3)), d.months.map { it.month })
         assertEquals(2.9, d.months[1].netEur, 1e-9)
         assertEquals(2, d.sources.size)
         assertEquals("IE00B4L5Y983", d.sources[0].source)
         assertEquals(IncomeLines.Cadence.IRREGULAR, d.sources[0].cadence)
-        assertEquals(LocalDate.of(2025, 3, 10), d.sources[0].lastDay)
+        assertEquals(LocalDate(2025, 3, 10), d.sources[0].lastDay)
         assertEquals(6.0, d.gross12mEur, 0.0)
         assertEquals(4.4, d.net12mEur, 0.0)
         assertEquals(4.0, d.projectedEur, 0.0)
-        assertEquals(LocalDate.of(2026, 2, 1), d.expected[0].day)
+        assertEquals(LocalDate(2026, 2, 1), d.expected[0].day)
         assertEquals(listOf(9, 10), d.rows["M:2025-03"])
         assertEquals(listOf(1, 2), d.rows["S:CASH"])
         assertEquals(3, d.unpriced)
@@ -52,16 +52,16 @@ class IncomeLinesTest {
     @Test
     fun chartFillsMonthsWithoutAPaymentWithZero() {
         val d = IncomeLines.parse(lines)
-        val months = IncomeLines.chartMonths(d.months, YearMonth.of(2025, 6))
-        assertEquals((2..6).map { YearMonth.of(2025, it) }, months.map { it.first })
+        val months = IncomeLines.chartMonths(d.months, YearMonth(2025, 6))
+        assertEquals((2..6).map { YearMonth(2025, it) }, months.map { it.first })
         assertEquals(listOf(2.0, 4.0, 0.0, 0.0, 0.0), months.map { it.second })
     }
 
     @Test
     fun chartKeepsTheLast24Months() {
         val d = IncomeLines.parse(lines)
-        val months = IncomeLines.chartMonths(d.months, YearMonth.of(2028, 1))
+        val months = IncomeLines.chartMonths(d.months, YearMonth(2028, 1))
         assertEquals(24, months.size)
-        assertEquals(YearMonth.of(2026, 2), months.first().first)
+        assertEquals(YearMonth(2026, 2), months.first().first)
     }
 }

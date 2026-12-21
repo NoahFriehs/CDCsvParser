@@ -4,15 +4,18 @@ import at.msd.friehs_bicha.cdcsvparser.App
 
 import android.util.Log
 import at.msd.friehs_bicha.cdcsvparser.util.LogPrefs
+import at.msd.friehs_bicha.cdcsvparser.util.now
 import java.io.BufferedWriter
 import java.io.File
 import java.io.FileWriter
 import java.io.PrintWriter
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.format
+import kotlinx.datetime.format.char
 
 /**
  * This class is used to log to a file.
@@ -37,8 +40,11 @@ class FileLog {
         private var logIsEnabled = true
         private var isInitialized = false
         private var LOG_FILENAME = "CDCsvParser.log"
-        private val TIMESTAMP_FORMAT = "yyyy-MM-dd HH:mm:ss.SSS"
-        private val dateTimeFormatter = DateTimeFormatter.ofPattern(TIMESTAMP_FORMAT)
+        private val dateTimeFormatter = LocalDateTime.Format {
+            date(LocalDate.Formats.ISO)
+            char(' ')
+            hour(); char(':'); minute(); char(':'); second(); char('.'); secondFraction(3)
+        }
 
         // A level is written if it is at least this "minimum" level.
         // (Legacy naming: stored as "maxLogLevel" in the preferences.)

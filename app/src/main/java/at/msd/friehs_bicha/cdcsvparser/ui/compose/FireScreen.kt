@@ -39,7 +39,9 @@ import at.msd.friehs_bicha.cdcsvparser.app.networth.UnpricedResidue
 import at.msd.friehs_bicha.cdcsvparser.ui.display.monthTitle
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
-import java.time.YearMonth
+import at.msd.friehs_bicha.cdcsvparser.util.now
+import kotlinx.datetime.YearMonth
+import kotlinx.datetime.number
 
 /** The FIRE month as the user reads it ("January 2037"). */
 private fun monthText(month: YearMonth): String = monthTitle(month)

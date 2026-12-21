@@ -6,10 +6,11 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.time.Instant
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Pins the price fallback order: fresh (TTL) -> stale of today -> the
@@ -91,7 +92,7 @@ class PriceFallbackTest {
 
     @Test
     fun `an expired entry degrades to the stale price, not the static baseline`() {
-        assetValue.cache.addPrice("ZZR", 7.25, Instant.now().minusSeconds(90 * 60))
+        assetValue.cache.addPrice("ZZR", 7.25, Clock.System.now() - (90 * 60).seconds)
         assertEquals(7.25, assetValue.getPrice("ZZR"), 0.0)
     }
 
@@ -107,7 +108,7 @@ class PriceFallbackTest {
 
     @Test
     fun `a stored no-value entry (zero price, any age) beats the static baseline`() {
-        assetValue.cache.addPrice("ZZR", 0.0, Instant.now().minusSeconds(90 * 60))
+        assetValue.cache.addPrice("ZZR", 0.0, Clock.System.now() - (90 * 60).seconds)
         assertEquals(0.0, assetValue.getPrice("ZZR"), 0.0)
     }
 
@@ -129,7 +130,7 @@ class PriceFallbackTest {
 
     @Test
     fun `a cached entry (fresh, stale, or zero) beats the static table in phase 1`() {
-        assetValue.cache.addPrice("XLT", 33.0, Instant.now().minusSeconds(6 * 60))
+        assetValue.cache.addPrice("XLT", 33.0, Clock.System.now() - (6 * 60).seconds)
         assetValue.cache.addPrice("ZZR", 0.0)
         val prices = assetValue.getPricesFromCache(listOf("XLT", "ZZR"))
         assertEquals(33.0, prices["XLT"]!!, 0.0) // stale beats the table
@@ -140,14 +141,14 @@ class PriceFallbackTest {
 
     @Test
     fun `the note is absent while online`() {
-        assetValue.cache.addPrice("ZZR", 1.0, Instant.now().minusSeconds(90 * 60))
+        assetValue.cache.addPrice("ZZR", 1.0, Clock.System.now() - (90 * 60).seconds)
         assertNull(assetValue.offlinePriceNote(listOf("ZZR", "XLT")))
     }
 
     @Test
     fun `the note names the oldest cached price in use (any age) when offline`() {
         assetValue.isConnected = false
-        assetValue.cache.addPrice("ZZR", 1.0, Instant.now().minusSeconds(90 * 60))
+        assetValue.cache.addPrice("ZZR", 1.0, Clock.System.now() - (90 * 60).seconds)
         assetValue.cache.addPrice("EURX", 2.0) // fresh
         val note = assetValue.offlinePriceNote(listOf("ZZR", "EURX", "XLT"))!!
         assertTrue(note.usesStaticBaseline)          // XLT fell back to the table
@@ -222,9 +223,9 @@ class PriceFallbackTest {
         assetValue.recentCloseLookup = { symbol -> if (symbol == "XLT") 30.0 else null }
         assertEquals(30.0, assetValue.getPricesFromCache(listOf("XLT"))["XLT"]!!, 0.0)
         // A cache entry from last week loses to it, one from this hour wins.
-        assetValue.cache.addPrice("XLT", 50.0, Instant.now().minusSeconds(7 * 86_400))
+        assetValue.cache.addPrice("XLT", 50.0, Clock.System.now() - (7 * 86_400).seconds)
         assertEquals(30.0, assetValue.getPricesFromCache(listOf("XLT"))["XLT"]!!, 0.0)
-        assetValue.cache.addPrice("XLT", 31.0, Instant.now().minusSeconds(600))
+        assetValue.cache.addPrice("XLT", 31.0, Clock.System.now() - 600.seconds)
         assertEquals(31.0, assetValue.getPricesFromCache(listOf("XLT"))["XLT"]!!, 0.0)
         // Without a recent close the static table still answers.
         assertEquals(1.5, assetValue.getPricesFromCache(listOf("ZZR"))["ZZR"]!!, 0.0)

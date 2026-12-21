@@ -2,13 +2,13 @@ package at.msd.friehs_bicha.cdcsvparser
 
 import at.msd.friehs_bicha.cdcsvparser.app.DeltaBasis
 import at.msd.friehs_bicha.cdcsvparser.app.SummaryDelta
-import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlinx.datetime.LocalDate
 
 /**
  * The pure point-in-time delta builder of the Main summary hero: the
@@ -30,8 +30,8 @@ class SummaryDeltaTest {
     private val today = LocalDate.parse("2026-11-22")
     private val btcHistory = mapOf(
         "BTC" to listOf(
-            LocalDate.parse("2026-11-20").toEpochDay() to 900.0,
-            LocalDate.parse("2026-11-21").toEpochDay() to 1000.0,
+            LocalDate.parse("2026-11-20").toEpochDays() to 900.0,
+            LocalDate.parse("2026-11-21").toEpochDays() to 1000.0,
         ),
     )
 
@@ -61,7 +61,7 @@ class SummaryDeltaTest {
             "BTC;2026-10-15;0.2;0.0",
         )
         val history30 = mapOf(
-            "BTC" to listOf(LocalDate.parse("2026-10-23").toEpochDay() to 500.0),
+            "BTC" to listOf(LocalDate.parse("2026-10-23").toEpochDays() to 500.0),
         )
         val d = SummaryDelta.deltaChipSnapshot(
             walletSeries = wallet30,
@@ -84,7 +84,7 @@ class SummaryDeltaTest {
         // predates the series -> "–", not a number.
         val walletYoung = listOf("BTC;2026-11-12;0.5;0.0")
         val historyYoung = mapOf(
-            "BTC" to listOf(LocalDate.parse("2026-11-12").toEpochDay() to 900.0),
+            "BTC" to listOf(LocalDate.parse("2026-11-12").toEpochDays() to 900.0),
         )
         val d = SummaryDelta.deltaChipSnapshot(
             walletSeries = walletYoung,
@@ -105,7 +105,7 @@ class SummaryDeltaTest {
         val d = SummaryDelta.deltaChipSnapshot(
             walletSeries = listOf("BTC;2026-11-22;0.5;0.0"),
             history = mapOf(
-                "BTC" to listOf(LocalDate.parse("2026-11-22").toEpochDay() to 1100.0),
+                "BTC" to listOf(LocalDate.parse("2026-11-22").toEpochDays() to 1100.0),
             ),
             livePrices = mapOf("BTC" to 1100.0),
             today = today,
@@ -207,7 +207,7 @@ class SummaryDeltaTest {
     fun basisDayUsesTheLastRecordAtOrBeforeIt() {
         val d = SummaryDelta.deltaChipSnapshot(
             walletSeries = listOf("EUR;2026-10-15;50.0;0.0", "BTC;2026-10-15;0.2;0.0"),
-            history = mapOf("BTC" to listOf(LocalDate.parse("2026-10-23").toEpochDay() to 500.0)),
+            history = mapOf("BTC" to listOf(LocalDate.parse("2026-10-23").toEpochDays() to 500.0)),
             livePrices = mapOf("BTC" to 1100.0),
             today = today,
             basis = DeltaBasis.THIRTY_DAYS,
@@ -274,7 +274,7 @@ class SummaryDeltaTest {
         // out of the headline) and the chip shows the BTC move.
         val d = SummaryDelta.deltaChipSnapshot(
             walletSeries = listOf("BTC;2026-11-20;0.5;0.0", "DUST;2026-11-20;1000000.0;0.0"),
-            history = mapOf("BTC" to listOf(LocalDate.of(2026, 11, 20).toEpochDay() to 1000.0)),
+            history = mapOf("BTC" to listOf(LocalDate(2026, 11, 20).toEpochDays() to 1000.0)),
             livePrices = mapOf("BTC" to 1100.0),
             today = today,
             basis = DeltaBasis.DAY,
@@ -291,7 +291,7 @@ class SummaryDeltaTest {
         // number -> "–".
         val d = SummaryDelta.deltaChipSnapshot(
             walletSeries = listOf("BTC;2026-11-20;0.5;0.0", "NEW;2026-11-20;10.0;0.0"),
-            history = mapOf("BTC" to listOf(LocalDate.of(2026, 11, 20).toEpochDay() to 1000.0)),
+            history = mapOf("BTC" to listOf(LocalDate(2026, 11, 20).toEpochDays() to 1000.0)),
             livePrices = mapOf("BTC" to 1100.0, "NEW" to 50.0),
             today = today,
             basis = DeltaBasis.DAY,
@@ -330,8 +330,8 @@ class SummaryDeltaTest {
             ),
             history = mapOf(
                 "BTC" to listOf(
-                    LocalDate.parse("2026-11-20").toEpochDay() to 900.0,
-                    LocalDate.parse("2026-11-21").toEpochDay() to 1000.0,
+                    LocalDate.parse("2026-11-20").toEpochDays() to 900.0,
+                    LocalDate.parse("2026-11-21").toEpochDays() to 1000.0,
                 ),
             ),
             livePrices = mapOf("BTC" to 1100.0),
@@ -409,8 +409,8 @@ class SummaryDeltaTest {
         val walletQuiet = listOf("BTC;2026-11-20;0.5;0.0")
         val historyQuiet = mapOf(
             "BTC" to listOf(
-                LocalDate.parse("2026-11-20").toEpochDay() to 800.0,
-                LocalDate.parse("2026-11-21").toEpochDay() to 1000.0,
+                LocalDate.parse("2026-11-20").toEpochDays() to 800.0,
+                LocalDate.parse("2026-11-21").toEpochDays() to 1000.0,
             ),
         )
         val d = SummaryDelta.deltaChipSnapshot(
@@ -434,8 +434,8 @@ class SummaryDeltaTest {
         val walletQuiet = listOf("BTC;2026-11-20;0.5;0.0")
         val historyQuiet = mapOf(
             "BTC" to listOf(
-                LocalDate.parse("2026-11-20").toEpochDay() to 800.0,
-                LocalDate.parse("2026-11-21").toEpochDay() to 1000.0,
+                LocalDate.parse("2026-11-20").toEpochDays() to 800.0,
+                LocalDate.parse("2026-11-21").toEpochDays() to 1000.0,
             ),
         )
         val d = SummaryDelta.deltaChipSnapshot(

@@ -6,8 +6,8 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.walletPartOf
 import at.msd.friehs_bicha.cdcsvparser.ui.display.walletRow
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnSeriesBuilder
+import at.msd.friehs_bicha.cdcsvparser.util.plusDays
 import java.io.File
-import java.time.LocalDate
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -15,6 +15,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import kotlinx.datetime.LocalDate
 
 /** A non-EUR fiat wallet (USD cash the core kept unconverted) is cash, valued at its FX rate. */
 class FiatCashTest {
@@ -25,7 +26,7 @@ class FiatCashTest {
     @Before
     fun setUp() {
         FiatCash.rateLookup = { if (it == "USD") 0.9 else null }
-        FiatCash.dailyLookup = { if (it == "USD") listOf(LocalDate.of(2026, 1, 1).toEpochDay() to 0.8) else null }
+        FiatCash.dailyLookup = { if (it == "USD") listOf(LocalDate(2026, 1, 1).toEpochDays() to 0.8) else null }
     }
 
     @After
@@ -103,7 +104,7 @@ class FiatCashTest {
         assertEquals(listOf("USD", "GBP"), split.fiatFx)
         assertEquals(listOf("IE00B4L5Y983"), split.securities)
         assertEquals(listOf("BTC"), split.coins)
-        assertEquals(listOf(LocalDate.of(2026, 1, 1).toEpochDay() to 0.8), FiatCash.dailyEur("USD"))
+        assertEquals(listOf(LocalDate(2026, 1, 1).toEpochDays() to 0.8), FiatCash.dailyEur("USD"))
         assertNull("EUR is face value", FiatCash.dailyEur("EUR"))
         assertNull("no table cached", FiatCash.dailyEur("GBP"))
         assertNull("not fiat", FiatCash.dailyEur("USDC"))
@@ -111,12 +112,12 @@ class FiatCashTest {
 
     @Test
     fun aUsdWalletIsValuedAtEachDaysRateInTheReturnSeries() {
-        val d0 = LocalDate.of(2026, 1, 1)
+        val d0 = LocalDate(2026, 1, 1)
         val d1 = d0.plusDays(1)
         val d2 = d0.plusDays(2)
         val priced = ReturnSeriesBuilder.build(
             walletSeries = listOf("USD;$d0;100.0;0.0", "USD;$d2;200.0;0.0"),
-            history = mapOf("USD" to listOf(d0.toEpochDay() to 0.8, d1.toEpochDay() to 0.85)),
+            history = mapOf("USD" to listOf(d0.toEpochDays() to 0.8, d1.toEpochDays() to 0.85)),
             livePrices = HeldPrices.fromCache(listOf("USD")),
             today = d2,
         )

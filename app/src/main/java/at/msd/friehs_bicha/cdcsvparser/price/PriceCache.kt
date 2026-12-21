@@ -11,9 +11,11 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 import java.io.Serializable
-import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 /**
  * Object to store prices for 5 mins
@@ -60,7 +62,7 @@ class PriceCache : Serializable {
      * @param price the price to be added
      */
     fun addPrice(symbol: String, price: Double) {
-        addPrice(symbol, price, Instant.now())
+        addPrice(symbol, price, Clock.System.now())
     }
 
     /** Test seam: adds an entry with an explicit creation time (aging). */
@@ -112,7 +114,7 @@ class PriceCache : Serializable {
         cache.forEach { (symbol, c) ->
             put(symbol, buildJsonArray {
                 add(c.price)
-                add(c.creationTime.toEpochMilli())
+                add(c.creationTime.toEpochMilliseconds())
             })
         }
     }.toString()
@@ -131,9 +133,9 @@ class PriceCache : Serializable {
             val price = (entry.getOrNull(0) as? JsonPrimitive)?.doubleOrNull ?: continue
             val time = (entry.getOrNull(1) as? JsonPrimitive)?.longOrNull ?: continue
             if (!price.isFinite() || price < 0.0 || time < 0L) continue
-            val created = Instant.ofEpochMilli(time)
+            val created = Instant.fromEpochMilliseconds(time)
             val previous = cache[symbol]
-            if (previous != null && !previous.creationTime.isBefore(created)) continue
+            if (previous != null && previous.creationTime >= created) continue
             cache[symbol] = Cache(symbol, price, created)
             restored++
         }
@@ -152,7 +154,7 @@ class PriceCache : Serializable {
 class Cache(
     val id: String?,
     val price: Double,
-    val creationTime: Instant = Instant.now(),
+    val creationTime: Instant = Clock.System.now(),
 ) : Serializable {
 
     /**
@@ -161,5 +163,5 @@ class Cache(
      * @return true if it is older than five minutes
      */
     val isOlderThanFiveMinutes: Boolean
-        get() = Instant.now().isAfter(creationTime.plusSeconds(300))
+        get() = Clock.System.now() > creationTime + 300.seconds
 }

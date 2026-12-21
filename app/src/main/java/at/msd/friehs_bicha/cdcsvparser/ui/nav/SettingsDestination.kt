@@ -44,13 +44,13 @@ import at.msd.friehs_bicha.cdcsvparser.util.ExportFileNaming
 import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
 import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
+import at.msd.friehs_bicha.cdcsvparser.util.now
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.firestore
 import java.io.File
 import java.io.IOException
-import java.time.LocalDateTime
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import kotlinx.coroutines.CoroutineScope
@@ -58,6 +58,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDateTime
 
 /**
  * Settings state: every toggle/field mirrors its DataStore value (written

@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
+import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import org.junit.Assert.assertEquals
@@ -156,7 +157,7 @@ class DeepHistoryTest {
 
     @Test
     fun `a renamed coin's days before the rename come from its old ticker, crash included`() {
-        val renamed = java.time.LocalDate.of(2022, 5, 28).toEpochDay()
+        val renamed = LocalDate(2022, 5, 28).toEpochDays()
         val relisted = renamed + 2
         val halted = renamed - 15
         val today = renamed + 200
@@ -182,7 +183,7 @@ class DeepHistoryTest {
 
     @Test
     fun `a window after the rename never asks the old ticker`() {
-        val renamed = java.time.LocalDate.of(2022, 5, 28).toEpochDay()
+        val renamed = LocalDate(2022, 5, 28).toEpochDays()
         val asked = ArrayList<String>()
         val source = FakeSource("Binance") { symbol, from, to ->
             asked.add(symbol)

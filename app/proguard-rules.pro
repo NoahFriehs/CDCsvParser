@@ -40,3 +40,6 @@
 -dontwarn com.gemalto.jp2.**
 # BouncyCastle is excluded (encrypted PDFs only).
 -dontwarn org.bouncycastle.**
+# kotlinx-datetime: only a TimeZone's toString() reads the tz-data version
+# (no such class on Android); the app never prints a TimeZone.
+-dontwarn java.time.zone.ZoneRulesProvider

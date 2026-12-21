@@ -68,13 +68,14 @@ import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionsViewModel
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.WalletsViewModel
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.pricedRows
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
+import at.msd.friehs_bicha.cdcsvparser.util.now
 import com.google.firebase.auth.FirebaseAuth
-import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
 
 private const val EMAIL_ADDRESS = "cdcsvparser@gmail.com"
 
@@ -416,7 +417,7 @@ private fun walletReturns(
     val today = LocalDate.now()
     if (currency != "EUR" && history[currency] == null) {
         val first = parseWalletSeries(walletSeries)[currency]?.firstOrNull()?.date ?: return null
-        PriceHistoryPass.ensureAlso(currency, (today.toEpochDay() - first.toEpochDay() + 1).toInt())
+        PriceHistoryPass.ensureAlso(currency, (today.toEpochDays() - first.toEpochDays() + 1).toInt())
     }
     val priced = ReturnSeriesBuilder.buildWallet(
         walletSeries = walletSeries,

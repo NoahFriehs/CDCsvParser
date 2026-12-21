@@ -1,8 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
 import at.msd.friehs_bicha.cdcsvparser.util.Decimal
-import java.time.LocalDate
-import java.time.format.DateTimeParseException
+import kotlinx.datetime.LocalDate
 
 /** One bank account as the core's `BANK` query reports it (EUR). */
 data class BankAccount(
@@ -60,7 +59,7 @@ data class BankSummary(val accounts: List<BankAccount>, val cardRows: Int) {
 
         internal fun dayOf(s: String): LocalDate? = try {
             LocalDate.parse(s)
-        } catch (e: DateTimeParseException) {
+        } catch (e: IllegalArgumentException) {
             null
         }
     }

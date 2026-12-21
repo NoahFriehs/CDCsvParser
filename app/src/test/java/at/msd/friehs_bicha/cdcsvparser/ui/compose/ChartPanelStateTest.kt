@@ -1,11 +1,11 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlinx.datetime.LocalDate
 
 class ChartPanelStateTest {
 
@@ -56,7 +56,7 @@ class ChartPanelStateTest {
         s.pickPreset(ChartRange.ONE_YEAR)
         assertEquals(ChartRange.ONE_YEAR.startDate(s.today), s.rangeStart)
         assertNull(s.rangeEnd)
-        val custom = LocalDate.of(2025, 1, 1) to LocalDate.of(2025, 6, 30)
+        val custom = LocalDate(2025, 1, 1) to LocalDate(2025, 6, 30)
         s.open(ChartSheet.RANGE)
         s.applyCustomRange(custom)
         assertEquals(custom.first, s.rangeStart)
@@ -72,7 +72,7 @@ class ChartPanelStateTest {
         val s = state(TimeFrame.DAY)
         s.pickPreset(ChartRange.ONE_WEEK)
         assertEquals(TimeFrame.MINUTES_15, s.timeFrame)
-        s.applyCustomRange(LocalDate.of(2026, 12, 1) to LocalDate.of(2026, 12, 7))
+        s.applyCustomRange(LocalDate(2026, 12, 1) to LocalDate(2026, 12, 7))
         assertEquals(TimeFrame.DAY, s.timeFrame)
         assertEquals(TimeFrame.HOURS_6, state(TimeFrame.HOURS_6).apply { pickPreset(ChartRange.ONE_WEEK) }.timeFrame)
     }

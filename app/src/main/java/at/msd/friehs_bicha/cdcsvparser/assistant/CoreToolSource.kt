@@ -10,8 +10,10 @@ import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.fxRatesFor
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
-import java.time.LocalDate
-import java.time.YearMonth
+import at.msd.friehs_bicha.cdcsvparser.util.minusMonths
+import at.msd.friehs_bicha.cdcsvparser.util.now
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.yearMonth
 
 /**
  * The tools' data from the live app: core queries on the cpp-core thread,
@@ -45,7 +47,7 @@ class CoreToolSource : AssistantTools.ToolSource {
         Core.transactionsFeed.value.orEmpty().map { t ->
             AssistantTools.TxRow(
                 id = t.transactionId,
-                date = t.date?.toLocalDate(),
+                date = t.date?.date,
                 type = t.transactionType?.name ?: "-",
                 currency = t.currencyType,
                 amount = t.amount.toDouble(),
@@ -73,7 +75,7 @@ class CoreToolSource : AssistantTools.ToolSource {
      * holdings, last month's wrap-up and the income totals.
      */
     fun context(): String {
-        val lastMonth = YearMonth.from(today).minusMonths(1)
+        val lastMonth = today.yearMonth.minusMonths(1)
         return listOf("net_worth" to "{}", "holdings" to "{}", "monthly_wrapup" to """{"month":"$lastMonth"}""", "income" to "{}")
             .joinToString("\n\n") { (name, args) ->
                 val out = AssistantTools.run(name, args, this)

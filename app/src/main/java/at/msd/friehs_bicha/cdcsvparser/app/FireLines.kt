@@ -1,7 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
 import at.msd.friehs_bicha.cdcsvparser.util.Converter
-import java.time.YearMonth
+import kotlinx.datetime.YearMonth
+import kotlinx.datetime.number
 
 /** Where a FIRE input comes from: the app's own data, the user, or nowhere. */
 enum class FireSource { AUTO, MEASURED, MANUAL, NONE }
@@ -163,7 +164,7 @@ data class FireOverview(
 
     /** [eur] in today's euros as the euros of [month] at the settings' inflation. */
     fun nominal(eur: Double, month: YearMonth, now: YearMonth): Double {
-        val months = (month.year * 12L + month.monthValue) - (now.year * 12L + now.monthValue)
+        val months = (month.year * 12L + month.month.number) - (now.year * 12L + now.month.number)
         return eur * Math.pow(1.0 + settings.inflationPct / 100.0, months / 12.0)
     }
 

@@ -8,8 +8,9 @@ import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
+import at.msd.friehs_bicha.cdcsvparser.util.now
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 /**
  * The portfolio's return metrics over [from]..[to] (null = today): the
@@ -53,7 +54,7 @@ internal suspend fun portfolioWindowMetrics(
  * null when they start later and the figure must cover the whole window.
  */
 internal fun windowStart(from: LocalDate, backed: LocalDate, requireFull: Boolean): LocalDate? = when {
-    !backed.isAfter(from) -> from
+    backed <= from -> from
     requireFull -> null
     else -> backed
 }
@@ -64,8 +65,8 @@ internal fun windowStart(from: LocalDate, backed: LocalDate, requireFull: Boolea
  */
 internal fun joinPassFrom(from: LocalDate, history: Map<String, PriceHistoryProvider.DailyPrices>) {
     val series = Core.chartSeriesFeed.value ?: return
-    val today = LocalDate.now().toEpochDay()
-    val oldest = from.toEpochDay()
+    val today = LocalDate.now().toEpochDays()
+    val oldest = from.toEpochDays()
     priceHistoryCodes(parseWalletSeries(series.wallet).keys).forEach { currency ->
         val first = history[currency]?.points?.firstOrNull()?.first
         if (first == null || first > oldest) PriceHistoryPass.ensureAlso(currency, (today - oldest + 1).toInt())

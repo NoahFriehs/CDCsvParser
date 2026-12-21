@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.fail
 import org.junit.Test
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 /**
  * The thin JVM mirror of the core's balance-sheet line serde: building
@@ -21,8 +21,8 @@ class LiabilityLineTest {
             label = "Mortgage",
             principalEur = 150000.0,
             annualRatePct = 3.575,
-            start = LocalDate.of(2019, 2, 1),
-            end = LocalDate.of(2049, 2, 1),
+            start = LocalDate(2019, 2, 1),
+            end = LocalDate(2049, 2, 1),
             monthlyPaymentEur = 899.99,
         )
         assertEquals("L;uuid-1;Mortgage;150000;3.575;2019-02-01;2049-02-01;899.99", line)
@@ -33,7 +33,7 @@ class LiabilityLineTest {
             label = "Car",
             principalEur = 20000.0,
             annualRatePct = 4.9,
-            start = LocalDate.of(2024, 5, 1),
+            start = LocalDate(2024, 5, 1),
             end = null,
             monthlyPaymentEur = null,
         )
@@ -53,8 +53,8 @@ class LiabilityLineTest {
         assertEquals("Mort;gage", maybe.label)
         assertEquals(150000.0, maybe.principalEur, 1e-9)
         assertEquals(3.575, maybe.annualRatePct, 1e-9)
-        assertEquals(LocalDate.of(2019, 2, 1), maybe.start)
-        assertEquals(LocalDate.of(2049, 2, 1), maybe.end)
+        assertEquals(LocalDate(2019, 2, 1), maybe.start)
+        assertEquals(LocalDate(2049, 2, 1), maybe.end)
         assertEquals(899.99, maybe.monthlyPaymentEur!!, 1e-9)
         assertEquals(92272.378308, maybe.balanceEur!!, 1e-6)
 
@@ -77,7 +77,7 @@ class LiabilityLineTest {
             label = "Tax; credit; loan",
             principalEur = 32100.5,
             annualRatePct = 1.25,
-            start = LocalDate.of(2025, 7, 15),
+            start = LocalDate(2025, 7, 15),
             end = null,
             monthlyPaymentEur = 250.0,
             balanceEur = 31999.1,

@@ -1,13 +1,13 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
-import java.time.LocalDate
 
 /**
  * The history pass's phase order on disk caches + a recording deep source
@@ -74,7 +74,7 @@ class PriceHistoryPassOrderTest {
         val result = provider(dir, source).ensureAll(
             symbols = listOf("BTC", "ETH"),
             days = 30,
-            anchorDay = LocalDate.ofEpochDay(today),
+            anchorDay = LocalDate.fromEpochDays(today),
             onSymbol = { symbol, _ -> events += "daily:$symbol" },
             onIntraday = { symbol, _ -> events += "intraday:$symbol" },
         )

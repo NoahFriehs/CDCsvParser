@@ -11,8 +11,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 import java.io.File
-import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -36,7 +36,7 @@ object CoreFx {
     /** The cached histories as core rate lines. */
     fun rateLines(tables: Map<String, Map<Long, Double>>): List<String> =
         tables.flatMap { (currency, daily) ->
-            daily.entries.sortedBy { it.key }.map { (day, rate) -> "$currency;${LocalDate.ofEpochDay(day)};$rate" }
+            daily.entries.sortedBy { it.key }.map { (day, rate) -> "$currency;${LocalDate.fromEpochDays(day)};$rate" }
         }
 
     /** Before a parse: the core converts with every cached history. */

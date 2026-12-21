@@ -3,9 +3,10 @@ package at.msd.friehs_bicha.cdcsvparser.app.networth
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.PriceSeries
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
-import java.time.LocalDate
+import at.msd.friehs_bicha.cdcsvparser.util.plusDays
 import kotlin.math.abs
 import kotlin.math.max
+import kotlinx.datetime.LocalDate
 
 /**
  * The pricing step of the return metric: values the core's UNPRICED
@@ -100,15 +101,15 @@ object ReturnSeriesBuilder {
          * fiat: face value, no source of its own. */
         fun priceAt(cur: String, day: LocalDate): Double? = when {
             cur == "EUR" -> 1.0
-            day == pinDay -> livePrices[cur] ?: priceSeries[cur]?.priceAt(day.toEpochDay())
-            else -> priceSeries[cur]?.priceAt(day.toEpochDay())
+            day == pinDay -> livePrices[cur] ?: priceSeries[cur]?.priceAt(day.toEpochDays())
+            else -> priceSeries[cur]?.priceAt(day.toEpochDays())
         }
 
         /** True when [cur] is valued on [day] with the first-close back-fill. */
         fun estimated(cur: String, day: LocalDate): Boolean {
             if (cur == "EUR" || (day == pinDay && livePrices[cur] != null)) return false
             val first = priceSeries[cur]?.points?.firstOrNull()?.first ?: return false
-            return day.toEpochDay() < first
+            return day.toEpochDays() < first
         }
 
         val totalCost = costEur.values.sumOf { max(0.0, it) }
@@ -129,7 +130,7 @@ object ReturnSeriesBuilder {
                 (materialByCost(cur) || totalValue > 0.0 && (finalValue[cur] ?: 0.0) >= totalValue * ESTIMATED_SHARE)
         }.toSet()
 
-        val capacity = (pinDay.toEpochDay() - firstDate.toEpochDay() + 1).toInt()
+        val capacity = (pinDay.toEpochDays() - firstDate.toEpochDays() + 1).toInt()
         val lines = ArrayList<String>(capacity)
         // Per currency: the running balance at the END of the last
         // processed day (the series carries running values, not deltas) +
@@ -213,7 +214,7 @@ object ReturnSeriesBuilder {
         val firstDate = days.first().date
         val pinDay = if (today >= firstDate) today else days.last().date
         fun priceAt(day: LocalDate): Double? =
-            if (day == pinDay) livePrice ?: prices?.priceAt(day.toEpochDay()) else prices?.priceAt(day.toEpochDay())
+            if (day == pinDay) livePrice ?: prices?.priceAt(day.toEpochDays()) else prices?.priceAt(day.toEpochDays())
 
         val lines = ArrayList<String>()
         var balance = 0.0
@@ -251,7 +252,7 @@ object ReturnSeriesBuilder {
         var i = 0
         var close: Double? = null
         return lines.map { line ->
-            val day = LocalDate.parse(line.split(';')[1]).toEpochDay()
+            val day = LocalDate.parse(line.split(';')[1]).toEpochDays()
             while (i < daily.size && daily[i].first <= day) {
                 if (daily[i].second > 0.0) close = daily[i].second
                 i++

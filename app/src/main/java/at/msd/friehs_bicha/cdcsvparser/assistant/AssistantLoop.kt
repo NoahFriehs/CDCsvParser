@@ -3,7 +3,7 @@ package at.msd.friehs_bicha.cdcsvparser.assistant
 import at.msd.friehs_bicha.cdcsvparser.app.LlmWire
 import at.msd.friehs_bicha.cdcsvparser.app.LlmWire.Message
 import at.msd.friehs_bicha.cdcsvparser.app.LlmWire.Turn
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 /**
  * One question to the assistant: the model calls tools, the tools answer

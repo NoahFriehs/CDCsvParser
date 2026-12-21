@@ -1,7 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.display
 
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.WalletDay
-import java.time.LocalDate
+import at.msd.friehs_bicha.cdcsvparser.util.plusDays
+import kotlinx.datetime.LocalDate
 
 /**
  * One wallet's value per day, from its first day to [today]: the balance
@@ -22,9 +23,9 @@ fun walletDailyValues(
     var closeIndex = 0
     var balance = 0.0
     var date = days.first().date
-    while (!date.isAfter(today)) {
-        while (dayIndex < days.size && !days[dayIndex].date.isAfter(date)) balance = days[dayIndex++].balance
-        val epoch = date.toEpochDay()
+    while (date <= today) {
+        while (dayIndex < days.size && days[dayIndex].date <= date) balance = days[dayIndex++].balance
+        val epoch = date.toEpochDays()
         while (closeIndex + 1 < closes.size && closes[closeIndex + 1].first <= epoch) closeIndex++
         val price = unitPrice ?: closes[closeIndex].second
         out.add(date to balance * price)
@@ -51,8 +52,8 @@ fun positionFacts(row: WalletRow, closes: List<Pair<Long, Double>>, today: Local
     val held = row.amountValue > 0.0
     val price = if (held && !row.unpriced && row.assetValue > 0.0) row.assetValue / row.amountValue else null
     val avgCost = if (held && !row.costUnknown && row.costEur > 0.0) row.costEur / row.amountValue else null
-    val yesterday = today.toEpochDay() - 1
-    val oldest = today.toEpochDay() - if (row.part == WalletPart.SECURITIES) SECURITY_CLOSE_DAYS else COIN_CLOSE_DAYS
+    val yesterday = today.toEpochDays() - 1
+    val oldest = today.toEpochDays() - if (row.part == WalletPart.SECURITIES) SECURITY_CLOSE_DAYS else COIN_CLOSE_DAYS
     // A stale history would label a weeks-old move "today": no figure instead.
     val previous = closes.lastOrNull { it.first <= yesterday && it.second > 0.0 }
         ?.takeIf { it.first >= oldest }?.second
@@ -70,7 +71,7 @@ fun investedLine(points: List<Pair<LocalDate, Double>>, flows: List<Pair<LocalDa
     var index = 0
     var running = 0.0
     return points.map { (day, _) ->
-        while (index < sorted.size && !sorted[index].first.isAfter(day)) running += sorted[index++].second
+        while (index < sorted.size && sorted[index].first <= day) running += sorted[index++].second
         running
     }
 }

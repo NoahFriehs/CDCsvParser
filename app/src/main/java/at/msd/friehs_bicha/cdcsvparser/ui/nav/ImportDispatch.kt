@@ -13,19 +13,26 @@ import at.msd.friehs_bicha.cdcsvparser.util.AppTypePrefs
 import at.msd.friehs_bicha.cdcsvparser.util.Benchmarker
 import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.PdfText
+import at.msd.friehs_bicha.cdcsvparser.util.now
+import at.msd.friehs_bicha.cdcsvparser.util.plusSeconds
 import com.google.firebase.auth.FirebaseAuth
 import java.io.File
 import java.io.IOException
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.format.DateTimeFormat
+import kotlinx.datetime.format.char
 
 /** History file names are the upload time in this storage format (+ ".csv"), never a display one. */
-val HISTORY_NAME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd-HH-mm-ss", Locale.ROOT)
+val HISTORY_NAME: DateTimeFormat<LocalDateTime> = LocalDateTime.Format {
+    date(LocalDate.Formats.ISO)
+    char('-')
+    hour(); char('-'); minute(); char('-'); second()
+}
 
 /** The upload time a history file name stands for; null for a name of another shape. */
 fun historyTimeOf(fileName: String): LocalDateTime? =

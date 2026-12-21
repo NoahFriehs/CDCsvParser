@@ -10,7 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 class ChartPartTest {
 
@@ -41,7 +41,7 @@ class ChartPartTest {
     @Test
     fun partSpentLinesParseAndSkipJunk() {
         assertEquals(
-            listOf(DailyPoint(LocalDate.of(2025, 2, 6), 90.0), DailyPoint(LocalDate.of(2025, 3, 2), -500.0)),
+            listOf(DailyPoint(LocalDate(2025, 2, 6), 90.0), DailyPoint(LocalDate(2025, 3, 2), -500.0)),
             parsePartSpent(listOf("2025-02-06;90.000000", "bad", "2025-13-01;1", "2025-03-02;-500.000000")),
         )
     }

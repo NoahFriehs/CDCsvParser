@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.datetime.toKotlinLocalDate
 import java.io.File
 import java.time.LocalDate
 
@@ -116,7 +117,7 @@ object WidgetStore {
         val history = cachedHistory(context, currencies)
         val live = HeldPrices.fromCache(currencies)
         val basis = if (UiPrefs.deltaBasis30d) DeltaBasis.THIRTY_DAYS else DeltaBasis.DAY
-        val today = LocalDate.now()
+        val today = LocalDate.now().toKotlinLocalDate()
         val summary = SummaryDelta.deltaChipSnapshot(wallet, history, live, today, basis, sheet) ?: return
         val spark = SummaryDelta.dailyValues(wallet, history, live, today, WidgetSnapshot.SPARK_DAYS)
         val display = DisplayCurrency.state.value

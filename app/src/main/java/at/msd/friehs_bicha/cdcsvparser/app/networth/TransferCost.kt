@@ -1,6 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.app.networth
 
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 /**
  * Cost basis of coins that moved without a cost in the ledger (deposits,
@@ -135,7 +135,7 @@ object TransferCost {
     /** The close at or before [day], else the oldest one (estimated = true); null without any. */
     private fun valueOf(closes: List<Pair<Long, Double>>, day: LocalDate): Pair<Double, Boolean>? {
         if (closes.isEmpty()) return null
-        return closeAtOrBefore(closes, day.toEpochDay())?.let { it to false } ?: (closes.first().second to true)
+        return closeAtOrBefore(closes, day.toEpochDays())?.let { it to false } ?: (closes.first().second to true)
     }
 
     private fun closeAtOrBefore(closes: List<Pair<Long, Double>>, day: Long): Double? {

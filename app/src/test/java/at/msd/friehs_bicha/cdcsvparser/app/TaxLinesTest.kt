@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 class TaxLinesTest {
 
@@ -30,7 +30,7 @@ class TaxLinesTest {
         assertEquals(2, o.disposals.size)
         assertTrue(o.disposals[0].alt)
         assertFalse(o.disposals[1].alt)
-        assertEquals(LocalDate.of(2023, 3, 1), o.disposals[1].date)
+        assertEquals(LocalDate(2023, 3, 1), o.disposals[1].date)
         assertEquals(0.5, o.uncovered["ETH"]!!, 0.0)
         assertEquals(listOf("USD 2022-01-10"), o.missingPrices)
         assertEquals(mapOf("sell" to 2), o.skipped)
@@ -61,7 +61,7 @@ class TaxLinesTest {
 
     @Test
     fun answersEachNeedWithTheLastCloseAtOrBeforeItsDay() {
-        val day = { s: String -> LocalDate.parse(s).toEpochDay() }
+        val day = { s: String -> LocalDate.parse(s).toEpochDays() }
         val fx = mapOf("USD" to listOf(day("2022-01-07") to 0.88, day("2022-01-11") to 0.9))
         val coins = mapOf("BTC" to listOf(day("2019-12-31") to 6400.0))
         val spec = TaxLines.priceSpec(
@@ -99,7 +99,7 @@ class TaxLinesTest {
         assertFalse(y2024.withheld)
         assertTrue(o.secYears[0].withheld)
         assertEquals(5.5, o.secYears[0].withheldEur, 0.0)
-        assertEquals(LocalDate.of(2024, 9, 1), o.secDisposals.single().date)
+        assertEquals(LocalDate(2024, 9, 1), o.secDisposals.single().date)
         assertEquals(100.0, o.secDisposals.single().gainEur, 0.0)
         assertEquals(listOf(2024), o.deemedYears)
         assertEquals(listOf(7, 9), o.rows["SSELL:2024"])
@@ -125,7 +125,7 @@ class TaxLinesTest {
                 "TDC;2025;IE00B4L5Y983;-",
             ),
         )
-        val share = TaxLines.DeemedEstimate(10.0, 20.0, TaxLines.EstimateMethod.SHARE, 2.0, LocalDate.of(2026, 6, 1))
+        val share = TaxLines.DeemedEstimate(10.0, 20.0, TaxLines.EstimateMethod.SHARE, 2.0, LocalDate(2026, 6, 1))
         val flat = TaxLines.DeemedEstimate(2.0, 22.0, TaxLines.EstimateMethod.FLAT, 11.0, null)
         val none = TaxLines.DeemedEstimate(3.0, null, TaxLines.EstimateMethod.NONE, null, null)
         assertEquals(

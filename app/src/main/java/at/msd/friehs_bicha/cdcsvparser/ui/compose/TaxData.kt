@@ -16,7 +16,8 @@ import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
-import java.time.LocalDate
+import at.msd.friehs_bicha.cdcsvparser.util.now
+import kotlinx.datetime.LocalDate
 
 /** The overview, its E1kv placement and the entered foreign withholding tax per year. */
 /** An entered price: in use, overruled by the history, or asked for by no row. */
@@ -90,11 +91,11 @@ internal fun computeOverview(coins: Map<String, List<Pair<Long, Double>>>): TaxD
     val fx = fxRatesFor(needs)
     // Coins whose history does not reach back far enough join the shared
     // pass; its publish re-runs this screen.
-    val today = LocalDate.now().toEpochDay()
+    val today = LocalDate.now().toEpochDays()
     needs.filter { it.startsWith("PX;") }
         .mapNotNull { n ->
             val f = n.split(';').takeIf { it.size == 3 } ?: return@mapNotNull null
-            runCatching { LocalDate.parse(f[2]).toEpochDay() }.getOrNull()?.let { f[1] to it }
+            runCatching { LocalDate.parse(f[2]).toEpochDays() }.getOrNull()?.let { f[1] to it }
         }
         .groupBy({ it.first }, { it.second })
         .forEach { (coin, days) ->

@@ -7,10 +7,10 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.investedLine
 import at.msd.friehs_bicha.cdcsvparser.ui.display.investedStepIndexes
 import at.msd.friehs_bicha.cdcsvparser.ui.display.markerIndexes
 import at.msd.friehs_bicha.cdcsvparser.ui.display.positionFacts
-import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import kotlinx.datetime.LocalDate
 
 /** The position detail's facts row, Invested line and trade markers. */
 class PositionFactsTest {
@@ -28,7 +28,7 @@ class PositionFactsTest {
 
     @Test
     fun priceAverageCostAndTodaysChange() {
-        val closes = listOf(today.toEpochDay() - 2 to 2000.0, today.toEpochDay() - 1 to 2500.0)
+        val closes = listOf(today.toEpochDays() - 2 to 2000.0, today.toEpochDays() - 1 to 2500.0)
         val facts = positionFacts(row(0.1, 300.0, 200.0), closes, today)
         assertEquals(3000.0, facts.priceEur!!, 1e-9)
         assertEquals(2000.0, facts.avgCostEur!!, 1e-9)
@@ -65,14 +65,14 @@ class PositionFactsTest {
 
     @Test
     fun todaysChangeNeedsARecentClose() {
-        val day = today.toEpochDay()
+        val day = today.toEpochDays()
         // A coin's last close a week ago: no "today" figure.
         assertNull(positionFacts(row(0.1, 300.0, 200.0), listOf(day - 7 to 2500.0), today).dayChange)
         // A security closes on weekdays: Friday's close still counts on Monday.
         val monday = LocalDate.parse("2026-12-14")
         val security = row(1.0, 110.0, 100.0).copy(part = WalletPart.SECURITIES)
-        assertEquals(0.1, positionFacts(security, listOf(monday.toEpochDay() - 3 to 100.0), monday).dayChange!!, 1e-9)
-        assertNull(positionFacts(security, listOf(monday.toEpochDay() - 10 to 100.0), monday).dayChange)
+        assertEquals(0.1, positionFacts(security, listOf(monday.toEpochDays() - 3 to 100.0), monday).dayChange!!, 1e-9)
+        assertNull(positionFacts(security, listOf(monday.toEpochDays() - 10 to 100.0), monday).dayChange)
     }
 
     @Test

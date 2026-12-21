@@ -1,13 +1,13 @@
 package at.msd.friehs_bicha.cdcsvparser.transactions
 
 import android.util.Xml
+import at.msd.friehs_bicha.cdcsvparser.app.DAY_SECOND
 import at.msd.friehs_bicha.cdcsvparser.util.Converter.doubleToStringConverter
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlSerializer
 import java.io.StringWriter
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.format.DateTimeFormat
 
 class TransactionData(
     var transactionId: Int = 0,
@@ -170,7 +170,7 @@ class TransactionData(
 
     companion object {
         /** The stored "transactionDate" text (a storage format, not a display one). */
-        internal val STORAGE_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
+        internal val STORAGE_DATE: DateTimeFormat<LocalDateTime> = DAY_SECOND
 
         fun fromTransaction(transaction: Transaction): TransactionData =
             TransactionData(

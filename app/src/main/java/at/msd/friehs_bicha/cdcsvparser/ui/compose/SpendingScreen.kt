@@ -24,10 +24,11 @@ import at.msd.friehs_bicha.cdcsvparser.app.SpendingLines
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportSource
+import at.msd.friehs_bicha.cdcsvparser.util.now
 import at.msd.friehs_bicha.cdcsvparser.widget.MonthWidgetStore
-import java.time.YearMonth
 import java.util.UUID
 import kotlinx.coroutines.launch
+import kotlinx.datetime.YearMonth
 
 /** Everything one month of the screen shows, read from the core in one go. */
 internal data class SpendingState(

@@ -1,7 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
-import java.time.LocalDateTime
-import java.time.format.DateTimeParseException
+import kotlinx.datetime.LocalDateTime
 
 /**
  * The core's category vocabulary for non-financial assets (the C++ core
@@ -97,7 +96,7 @@ data class NonFinancialAssetLine(
             if (!value.isFinite() || value < 0.0) return null
             val updated = try {
                 LocalDateTime.parse(f[5], CORE_WALL_CLOCK)
-            } catch (e: DateTimeParseException) {
+            } catch (e: IllegalArgumentException) {
                 return null
             }
             val note = if (f[6] == "-") null else f[6]

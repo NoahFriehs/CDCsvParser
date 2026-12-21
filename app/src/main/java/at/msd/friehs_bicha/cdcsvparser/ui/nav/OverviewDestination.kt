@@ -59,14 +59,16 @@ import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.WalletsViewModel
 import at.msd.friehs_bicha.cdcsvparser.util.Benchmarker
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
+import at.msd.friehs_bicha.cdcsvparser.util.minusMonths
+import at.msd.friehs_bicha.cdcsvparser.util.now
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
-import java.time.LocalDate
-import java.time.YearMonth
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.YearMonth
 
 /** A one-shot UI note of the overview. */
 class OverviewNote(@StringRes val text: Int, val arg: Any? = null, val long: Boolean = false)
@@ -275,8 +277,8 @@ class OverviewViewModel : ViewModel() {
         val walletData = parseWalletSeries(walletSeries)
         val currencies = walletData.keys.toList()
         if (currencies.isEmpty()) return
-        val startDay = walletData.values.flatten().minOf { it.date.toEpochDay() }
-        val rangeDays = ((LocalDate.now().toEpochDay() - startDay).coerceAtLeast(0) + 1).toInt()
+        val startDay = walletData.values.flatten().minOf { it.date.toEpochDays() }
+        val rangeDays = ((LocalDate.now().toEpochDays() - startDay).coerceAtLeast(0) + 1).toInt()
         val heldSymbols = walletData
             .filter { entry -> entry.value.last().balance != 0.0 || entry.value.last().bonus != 0.0 }
             .keys

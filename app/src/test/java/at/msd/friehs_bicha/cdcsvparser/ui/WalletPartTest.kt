@@ -14,7 +14,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 class WalletPartTest {
 
@@ -93,7 +93,7 @@ class WalletPartTest {
     fun theDailyValueFollowsTheHeldQuantityAndEachDaysClose() {
         val d = { s: String -> LocalDate.parse(s) }
         val days = listOf(WalletDay(d("2025-01-02"), 1.0, 0.0), WalletDay(d("2025-01-04"), 3.0, 0.0))
-        val closes = listOf(d("2025-01-01").toEpochDay() to 10.0, d("2025-01-03").toEpochDay() to 20.0)
+        val closes = listOf(d("2025-01-01").toEpochDays() to 10.0, d("2025-01-03").toEpochDays() to 20.0)
         assertEquals(
             listOf(d("2025-01-02") to 10.0, d("2025-01-03") to 20.0, d("2025-01-04") to 60.0, d("2025-01-05") to 60.0),
             walletDailyValues(days, closes, d("2025-01-05")),

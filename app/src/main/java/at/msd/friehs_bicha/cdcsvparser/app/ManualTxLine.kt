@@ -1,10 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import java.time.format.DateTimeParseException
-import java.time.format.ResolverStyle
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.format.DateTimeFormat
 
 /**
  * ONE manually entered transaction of the user-owned balance sheet, as one
@@ -54,8 +52,7 @@ data class ManualTxLine(
         private const val MAX_TEXT_LENGTH = 512
         private const val MAX_SYMBOL_LENGTH = 16
         /** The dialog's input form ("2026-11-30 14:05"). */
-        val INPUT_FORMATTER: DateTimeFormatter =
-            DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm").withResolverStyle(ResolverStyle.STRICT)
+        val INPUT_FORMATTER: DateTimeFormat<LocalDateTime> = DAY_MINUTE
 
         private val ISIN = Regex("^[A-Z]{2}[A-Z0-9]{9}[0-9]$")
 
@@ -124,7 +121,7 @@ data class ManualTxLine(
         ): String? {
             val at = try {
                 LocalDateTime.parse(time.trim(), INPUT_FORMATTER)
-            } catch (e: DateTimeParseException) {
+            } catch (e: IllegalArgumentException) {
                 return null
             }
             val sym = if (type.isSpend) symbol.trim() else symbol.trim().uppercase()
@@ -165,7 +162,7 @@ data class ManualTxLine(
             if (id.isEmpty() || id.length > MAX_ID_LENGTH || id.any { !it.isLetterOrDigit() && it != '-' }) return null
             val time = try {
                 LocalDateTime.parse(f[2], CORE_WALL_CLOCK)
-            } catch (e: DateTimeParseException) {
+            } catch (e: IllegalArgumentException) {
                 return null
             }
             val type = Type.fromToken(f[3]) ?: return null

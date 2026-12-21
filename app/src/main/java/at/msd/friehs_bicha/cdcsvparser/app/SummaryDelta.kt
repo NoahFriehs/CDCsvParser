@@ -3,8 +3,10 @@ package at.msd.friehs_bicha.cdcsvparser.app
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.PriceSeries
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.WalletDay
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
-import java.time.LocalDate
+import at.msd.friehs_bicha.cdcsvparser.util.minusDays
+import at.msd.friehs_bicha.cdcsvparser.util.plusDays
 import kotlin.math.abs
+import kotlinx.datetime.LocalDate
 
 /**
  * The delta basis of the Main summary chip: the previous point the
@@ -260,7 +262,7 @@ data class SummaryDelta(
         ): Double? {
             if (cur == "EUR") return 1.0
             if (isPinDay) livePrices[cur]?.let { return it }
-            return series[cur]?.priceAt(day.toEpochDay())
+            return series[cur]?.priceAt(day.toEpochDays())
         }
 
 

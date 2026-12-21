@@ -31,9 +31,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.FireSettings
+import at.msd.friehs_bicha.cdcsvparser.util.now
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.YearMonth
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.YearMonth
 
 @Composable
 internal fun FireDialog(initial: FireSettings, onDismiss: () -> Unit, onSave: suspend (FireSettings?) -> Boolean) {
@@ -187,7 +188,7 @@ internal fun fireStopFrom(text: String): Pair<YearMonth?, Int?>? {
         ?: stopLocalMonth.matchEntire(t)?.let { it.groupValues[2].toInt() to it.groupValues[1].toInt() }
         ?: return null
     if (year !in 1900..2200 || monthValue !in 1..12) return null
-    return YearMonth.of(year, monthValue) to null
+    return YearMonth(year, monthValue) to null
 }
 
 @Composable

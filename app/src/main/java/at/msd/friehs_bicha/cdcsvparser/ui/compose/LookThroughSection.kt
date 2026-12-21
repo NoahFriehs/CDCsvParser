@@ -46,7 +46,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 /** Everything the tab shows for one dimension. */
 internal data class LookThroughState(
@@ -218,7 +218,7 @@ private fun FundRow(p: LookThroughLines.Position, s: LookThroughState, onEditSpl
     val source = when (p.source) {
         LookThroughLines.Source.MANUAL -> stringResource(R.string.lookthrough_source_manual)
         LookThroughLines.Source.FETCHED -> {
-            val day = DateFormats.day(LocalDate.ofEpochDay(fund?.fetchedDay ?: 0))
+            val day = DateFormats.day(LocalDate.fromEpochDays(fund?.fetchedDay ?: 0))
             val from = stringResource(R.string.lookthrough_source_issuer, issuerName(fund?.issuer), day)
             val stale = if ((fund?.failures ?: 0) > 0) from + " · " + stringResource(R.string.lookthrough_source_stale) else from
             s.data.scaled[p.isin]?.let { sum ->

@@ -1,12 +1,12 @@
 package at.msd.friehs_bicha.cdcsvparser.transactions
 
-import java.time.LocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import kotlinx.datetime.LocalDateTime
 
 class TransactionDataDateTest {
 
-    private fun at(year: Int, month: Int, day: Int, h: Int, m: Int, s: Int) = LocalDateTime.of(year, month, day, h, m, s)
+    private fun at(year: Int, month: Int, day: Int, h: Int, m: Int, s: Int) = LocalDateTime(year, month, day, h, m, s)
 
     private fun tx(year: Int, month: Int, day: Int, h: Int, m: Int, s: Int) =
         Transaction(
@@ -20,7 +20,7 @@ class TransactionDataDateTest {
         // 2024-03-14 was a Thursday: the day of the week (4) must not
         // replace the day of the month.
         val data = TransactionData.fromTransaction(tx(2024, 3, 14, 9, 30, 15))
-        assertEquals(LocalDateTime.of(2024, 3, 14, 9, 30, 15), data.date)
+        assertEquals(LocalDateTime(2024, 3, 14, 9, 30, 15), data.date)
     }
 
     @Test
@@ -28,7 +28,7 @@ class TransactionDataDateTest {
         // Day of the week 0 (Sunday) used to become "day 0" = the last day
         // of the previous month.
         val data = TransactionData.fromTransaction(tx(2024, 3, 17, 0, 0, 0))
-        assertEquals(LocalDateTime.of(2024, 3, 17, 0, 0), data.date)
+        assertEquals(LocalDateTime(2024, 3, 17, 0, 0), data.date)
     }
 
     @Test

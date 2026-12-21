@@ -7,6 +7,7 @@ import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
 import java.io.File
 
 /**
@@ -225,7 +226,7 @@ class PriceHistoryProvider(
         /** Today - the intraday frames' end day (refinement runs for every
          *  non-zero symbol, no activity gate); null = no intraday
          *  refinement this pass. */
-        anchorDay: java.time.LocalDate?,
+        anchorDay: LocalDate?,
         intradaySymbols: List<String>? = null,
         onProgress: ((Int, Int) -> Unit)? = null,
         onSymbol: ((String, DailyPrices) -> Unit)? = null,

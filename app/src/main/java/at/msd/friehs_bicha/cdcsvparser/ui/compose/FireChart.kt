@@ -11,12 +11,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import at.msd.friehs_bicha.cdcsvparser.app.FireOverview
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
+import at.msd.friehs_bicha.cdcsvparser.util.plusMonths
+import at.msd.friehs_bicha.cdcsvparser.util.plusYears
 import com.github.mikephil.charting.charts.LineChart
 import com.github.mikephil.charting.components.LimitLine
 import com.github.mikephil.charting.data.Entry
 import com.github.mikephil.charting.data.LineData
 import com.github.mikephil.charting.data.LineDataSet
-import java.time.YearMonth
+import kotlinx.datetime.YearMonth
+import kotlinx.datetime.number
 
 /** The chart's lines on one month axis (x = months since [FireChartSeries.start]), in EUR. */
 internal data class FireChartSeries(
@@ -46,7 +49,7 @@ internal data class FireChartSeries(
  */
 internal fun fireChartSeries(fire: FireOverview, now: YearMonth, nominal: Boolean = false): FireChartSeries {
     val start = fire.history.firstOrNull()?.first?.takeIf { it < now } ?: now
-    fun x(month: YearMonth): Float = (month.year * 12L + month.monthValue - (start.year * 12L + start.monthValue)).toFloat()
+    fun x(month: YearMonth): Float = (month.year * 12L + month.month.number - (start.year * 12L + start.month.number)).toFloat()
     val origin = x(now) to fire.investableEur
     val years = fire.phase.ifEmpty { fire.projection }
     fun shown(eur: Double, month: YearMonth) = if (nominal) fire.nominal(eur, month, now) else eur

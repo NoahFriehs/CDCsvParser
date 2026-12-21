@@ -10,7 +10,6 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.DisplayLocale
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionsViewModel
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.WalletsViewModel
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
-import java.time.LocalDateTime
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -22,6 +21,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.LocalDateTime
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -115,7 +115,7 @@ class DisplayLocaleRowsTest {
         DisplayLocale.refresh()
         val core = FakeCore()
         val deposit = Transaction(
-            transactionId = 1, description = "Deposit", walletId = 7, date = LocalDateTime.of(1970, 1, 1, 0, 0), currencyType = "EUR",
+            transactionId = 1, description = "Deposit", walletId = 7, date = LocalDateTime(1970, 1, 1, 0, 0), currencyType = "EUR",
             amount = 1011.59, nativeAmount = 1011.59, transactionType = null,
         )
         core.transactionsFeed.post(arrayListOf(deposit))

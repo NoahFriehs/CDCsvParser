@@ -6,7 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.fail
 import org.junit.Test
-import java.time.LocalDateTime
+import kotlinx.datetime.LocalDateTime
 
 /**
  * The thin JVM mirror of the core's asset line serde: building the line,
@@ -22,7 +22,7 @@ class NonFinancialAssetLineTest {
             label = "House",
             category = AssetCategory.RealEstate,
             valueEur = 350000.0,
-            updated = LocalDateTime.of(2026, 11, 1, 9, 30, 0),
+            updated = LocalDateTime(2026, 11, 1, 9, 30, 0),
             note = null,
         )
         assertEquals("A;uuid-1;House;REAL_ESTATE;350000;2026-11-01T09:30:00;-", line)
@@ -33,7 +33,7 @@ class NonFinancialAssetLineTest {
             label = "Gold",
             category = AssetCategory.Commodity,
             valueEur = 12000.5,
-            updated = LocalDateTime.of(2026, 11, 15, 18, 5, 9),
+            updated = LocalDateTime(2026, 11, 15, 18, 5, 9),
             note = "bars ; coins",
         )
         assertEquals("A;uuid-2;Gold;COMMODITY;12000.5;2026-11-15T18:05:09;bars ;; coins", withNote)
@@ -52,7 +52,7 @@ class NonFinancialAssetLineTest {
         assertEquals("Art ;carrying case", maybe.label)
         assertEquals(AssetCategory.Art, maybe.category)
         assertEquals(12000.0, maybe.valueEur, 1e-9)
-        assertEquals(LocalDateTime.of(2026, 11, 1, 9, 30, 0), maybe.updated)
+        assertEquals(LocalDateTime(2026, 11, 1, 9, 30, 0), maybe.updated)
         assertEquals("The ;frame; is original", maybe.note)
 
         // A note-less line: the dash round-trips to null.
@@ -67,7 +67,7 @@ class NonFinancialAssetLineTest {
 
     @Test
     fun roundTripKeepsEveryField() {
-        val updated = LocalDateTime.of(2026, 11, 17, 18, 0, 0)
+        val updated = LocalDateTime(2026, 11, 17, 18, 0, 0)
         val line = NonFinancialAssetLine.buildLine(
             id = "uuid-9",
             label = "Tax; paid; cellar",

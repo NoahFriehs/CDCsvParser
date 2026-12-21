@@ -2,7 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.app
 
 import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
 import at.msd.friehs_bicha.cdcsvparser.util.Converter
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 /**
  * A price the user entered for a tax figure the price history cannot answer

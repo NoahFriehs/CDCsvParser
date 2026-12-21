@@ -6,11 +6,12 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.time.Instant
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Tests the two-phase price pass on [AssetValue]: the synchronous
@@ -65,7 +66,7 @@ class AssetValuePricePassTest {
 
     @Test
     fun `the worker refresh caches like the in-app pass, a 0 answer included`() {
-        assetValue.cache.addPrice("JUNK", 5.0, Instant.now().minusSeconds(3_600))
+        assetValue.cache.addPrice("JUNK", 5.0, Clock.System.now() - 3_600.seconds)
         provider.result = mapOf("BTC" to 100_000.0, "JUNK" to 0.0)
         assertTrue(assetValue.refreshSync(listOf("BTC", "JUNK")))
         val prices = assetValue.getPricesFromCache(listOf("BTC", "JUNK"))
@@ -86,7 +87,7 @@ class AssetValuePricePassTest {
 
     @Test
     fun `stale entries are still served as known prices`() {
-        assetValue.cache.addPrice("BTC", 50_000.0, Instant.now().minusSeconds(301))
+        assetValue.cache.addPrice("BTC", 50_000.0, Clock.System.now() - 301.seconds)
         val prices = assetValue.getPricesFromCache(listOf("BTC"))
         assertEquals(50_000.0, prices["BTC"]!!, 0.0)
     }
@@ -151,7 +152,7 @@ class AssetValuePricePassTest {
 
     @Test
     fun `a failure while already offline skips the callback (no re-post loop)`() {
-        assetValue.cache.addPrice("BTC", 100_000.0, Instant.now().minusSeconds(301))
+        assetValue.cache.addPrice("BTC", 100_000.0, Clock.System.now() - 301.seconds)
         assetValue.isConnected = false
         assetValue.isRunning = false
         provider.result = emptyMap()
@@ -183,7 +184,7 @@ class AssetValuePricePassTest {
 
     @Test
     fun `a stale-only cache still counts as missing (refresh path)`() {
-        assetValue.cache.addPrice("BTC", 100_000.0, Instant.now().minusSeconds(301))
+        assetValue.cache.addPrice("BTC", 100_000.0, Clock.System.now() - 301.seconds)
         provider.result = mapOf("BTC" to 101_000.0)
         val done = CountDownLatch(1)
         assetValue.fetchPricesBulkAsync(listOf("BTC")) { done.countDown() }
@@ -194,7 +195,7 @@ class AssetValuePricePassTest {
 
     @Test
     fun `a partial answer keeps the fallback of the symbols it left out`() {
-        assetValue.cache.addPrice("BTC", 100_000.0, Instant.now().minusSeconds(301))
+        assetValue.cache.addPrice("BTC", 100_000.0, Clock.System.now() - 301.seconds)
         provider.result = mapOf("ETH" to 3_000.0)
         val done = CountDownLatch(1)
         assetValue.fetchPricesBulkAsync(listOf("BTC", "ETH")) { done.countDown() }
@@ -208,7 +209,7 @@ class AssetValuePricePassTest {
     fun `a namesake ticker keeps its static price instead of the provider's 0_0`() {
         assetValue.staticLookup = { if (it == "GODL") 0.000211 else 0.0 }
         // A 0.0 cached before (an older version stored it) reads as the static price.
-        assetValue.cache.addPrice("GODL", 0.0, Instant.now().minusSeconds(3600))
+        assetValue.cache.addPrice("GODL", 0.0, Clock.System.now() - 3600.seconds)
         assertEquals(0.000211, assetValue.getPricesFromCache(listOf("GODL"))["GODL"]!!, 0.0)
         assertEquals(0.000211, assetValue.cachedPrice("GODL")!!, 0.0)
         // The provider's explicit 0.0 answer is stored as the static price.

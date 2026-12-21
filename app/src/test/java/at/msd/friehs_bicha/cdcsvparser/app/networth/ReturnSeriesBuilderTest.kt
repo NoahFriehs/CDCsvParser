@@ -1,9 +1,10 @@
 package at.msd.friehs_bicha.cdcsvparser.app.networth
 
-import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import at.msd.friehs_bicha.cdcsvparser.util.plusDays
+import kotlinx.datetime.LocalDate
 
 /**
  * The returns builder is the metric's ONLY app-side logic - its output
@@ -13,9 +14,9 @@ import org.junit.Test
  */
 class ReturnSeriesBuilderTest {
 
-    private val d0 = LocalDate.of(2023, 1, 1)
-    private val d1 = LocalDate.of(2023, 1, 2)
-    private val d2 = LocalDate.of(2023, 1, 3)
+    private val d0 = LocalDate(2023, 1, 1)
+    private val d1 = LocalDate(2023, 1, 2)
+    private val d2 = LocalDate(2023, 1, 3)
 
     @Test
     fun pinsPricedLinesAgainstCachedHistory() {
@@ -23,7 +24,7 @@ class ReturnSeriesBuilderTest {
         // (first-close back-fill), EUR valued at face, quiet days carried
         // forward.
         val history = mapOf(
-            "BTC" to listOf(d0.toEpochDay() to 100.0, d2.toEpochDay() to 130.0),
+            "BTC" to listOf(d0.toEpochDays() to 100.0, d2.toEpochDays() to 130.0),
         )
         val priced = ReturnSeriesBuilder.build(
             walletSeries = listOf(
@@ -52,7 +53,7 @@ class ReturnSeriesBuilderTest {
         // The last day pins the LIVE pass price (card parity: the last V
         // is the tracked figure), and a symbol with no history and no
         // live price contributes nothing - to the value AND to the flow.
-        val history = mapOf("ETH" to listOf(d0.toEpochDay() to 20.0))
+        val history = mapOf("ETH" to listOf(d0.toEpochDays() to 20.0))
         val priced = ReturnSeriesBuilder.build(
             walletSeries = listOf(
                 "ETH;$d0;3.0;0.0",
@@ -75,7 +76,7 @@ class ReturnSeriesBuilderTest {
     fun negativeEurBufferCountsAsZero() {
         // EUR spent but never deposited in this export: the buffer counts
         // as 0 (the tracked figure's rule), so no day goes negative.
-        val history = mapOf("BTC" to listOf(d0.toEpochDay() to 100.0, d1.toEpochDay() to 80.0))
+        val history = mapOf("BTC" to listOf(d0.toEpochDays() to 100.0, d1.toEpochDays() to 80.0))
         val priced = ReturnSeriesBuilder.build(
             walletSeries = listOf(
                 "BTC;$d0;1.0;0.0",
@@ -124,7 +125,7 @@ class ReturnSeriesBuilderTest {
         // conversion (day 2: the buffer buys 0.001 BTC at 50000 = 50
         // EUR) cancel: no external cash moved that day, so its CF is the
         // zero of the net - the point of summing the ledger.
-        val history = mapOf("BTC" to listOf(d0.toEpochDay() to 50000.0))
+        val history = mapOf("BTC" to listOf(d0.toEpochDays() to 50000.0))
         val priced = ReturnSeriesBuilder.build(
             walletSeries = listOf(
                 "EUR;$d0;500.0;0.0",    // day 1: external deposit
@@ -161,10 +162,10 @@ class ReturnSeriesBuilderTest {
         // BTC held from day 0, its history only from day 2: days 0-1 ride
         // the first-close back-fill (all of the value) - the backed window
         // starts on day 2.
-        val start = LocalDate.of(2026, 1, 1)
+        val start = LocalDate(2026, 1, 1)
         val priced = ReturnSeriesBuilder.build(
             walletSeries = listOf("BTC;2026-01-01;1.000000;0.000000"),
-            history = mapOf("BTC" to listOf(start.plusDays(2).toEpochDay() to 100.0)),
+            history = mapOf("BTC" to listOf(start.plusDays(2).toEpochDays() to 100.0)),
             livePrices = emptyMap(),
             today = start.plusDays(3),
         )
@@ -177,12 +178,12 @@ class ReturnSeriesBuilderTest {
     fun estimatedDustBelowOnePercentDoesNotMoveTheWindow() {
         // A tiny DUST position without history until day 3 is < 1 % of the
         // value: the window stays at the first day.
-        val start = LocalDate.of(2026, 1, 1)
+        val start = LocalDate(2026, 1, 1)
         val priced = ReturnSeriesBuilder.build(
             walletSeries = listOf("BTC;2026-01-01;1.000000;0.000000", "DUST;2026-01-01;1.000000;0.000000"),
             history = mapOf(
-                "BTC" to listOf(start.toEpochDay() to 1000.0),
-                "DUST" to listOf(start.plusDays(3).toEpochDay() to 0.5),
+                "BTC" to listOf(start.toEpochDays() to 1000.0),
+                "DUST" to listOf(start.plusDays(3).toEpochDays() to 0.5),
             ),
             livePrices = emptyMap(),
             today = start.plusDays(4),
@@ -192,10 +193,10 @@ class ReturnSeriesBuilderTest {
 
     @Test
     fun nothingBackedYieldsNoBackedLines() {
-        val start = LocalDate.of(2026, 1, 1)
+        val start = LocalDate(2026, 1, 1)
         val priced = ReturnSeriesBuilder.build(
             walletSeries = listOf("XYZ;2026-01-01;1.000000;0.000000"),
-            history = mapOf("XYZ" to listOf(start.plusDays(9).toEpochDay() to 1.0)),
+            history = mapOf("XYZ" to listOf(start.plusDays(9).toEpochDays() to 1.0)),
             livePrices = emptyMap(),
             today = start.plusDays(2),
         )
@@ -207,13 +208,13 @@ class ReturnSeriesBuilderTest {
     fun rewardsRaiseTheValueWithoutAFlow() {
         // The running balance includes the rewards: a staking reward is
         // return, not money put in - only the bought coin is a flow.
-        val start = LocalDate.of(2026, 1, 1)
+        val start = LocalDate(2026, 1, 1)
         val priced = ReturnSeriesBuilder.build(
             walletSeries = listOf(
                 "BTC;2026-01-01;1.000000;0.000000",     // bought 1 BTC
                 "BTC;2026-01-02;1.100000;0.100000",     // +0.1 reward
             ),
-            history = mapOf("BTC" to listOf(start.toEpochDay() to 100.0)),
+            history = mapOf("BTC" to listOf(start.toEpochDays() to 100.0)),
             livePrices = emptyMap(),
             today = start.plusDays(1),
         )
@@ -228,13 +229,13 @@ class ReturnSeriesBuilderTest {
 
     @Test
     fun walletSeriesCountsBuysAsFlowsAndRewardsAsReturn() {
-        val start = LocalDate.of(2026, 1, 1)
+        val start = LocalDate(2026, 1, 1)
         val wallet = listOf(
             "BTC;2026-01-01;1.000000;0.000000",     // bought 1 BTC
             "BTC;2026-01-03;1.100000;0.100000",     // +0.1 reward: no flow
             "ETH;2026-01-02;5.000000;0.000000",     // another wallet: ignored
         )
-        val history = mapOf("BTC" to listOf(start.toEpochDay() to 100.0, start.plusDays(2).toEpochDay() to 120.0))
+        val history = mapOf("BTC" to listOf(start.toEpochDays() to 100.0, start.plusDays(2).toEpochDays() to 120.0))
         val priced = ReturnSeriesBuilder.buildWallet(wallet, "BTC", history, livePrice = 130.0, today = start.plusDays(3))
         assertEquals(start, priced.firstDay)
         assertEquals(
@@ -251,7 +252,7 @@ class ReturnSeriesBuilderTest {
     @Test
     fun walletSeriesSkipsTheFiatBufferAndUnpricedWallets() {
         val wallet = listOf("EUR;2026-01-01;50.000000;0.000000", "XYZ;2026-01-01;1.000000;0.000000")
-        val today = LocalDate.of(2026, 1, 2)
+        val today = LocalDate(2026, 1, 2)
         assertEquals(emptyList<String>(), ReturnSeriesBuilder.buildWallet(wallet, "EUR", emptyMap(), 1.0, today).lines)
         assertEquals(emptyList<String>(), ReturnSeriesBuilder.buildWallet(wallet, "XYZ", emptyMap(), null, today).lines)
     }
@@ -262,7 +263,7 @@ class ReturnSeriesBuilderTest {
         // priced day is no window - the "since" label would name May next
         // to a 0-day span.
         val wallet = listOf("EV;2026-05-13;10.000000;10.000000")
-        val today = LocalDate.of(2026, 12, 16)
+        val today = LocalDate(2026, 12, 16)
         val priced = ReturnSeriesBuilder.buildWallet(wallet, "EV", emptyMap(), livePrice = 0.08, today = today)
         assertEquals(emptyList<String>(), priced.lines)
         assertEquals(null, priced.firstDay)
@@ -270,7 +271,7 @@ class ReturnSeriesBuilderTest {
 
     @Test
     fun benchmarkClosesCarryForwardAndNeverBackFill() {
-        val day = { d: Int -> LocalDate.of(2026, 1, d).toEpochDay() }
+        val day = { d: Int -> LocalDate(2026, 1, d).toEpochDays() }
         val lines = listOf("R;2026-01-01;100;100", "R;2026-01-02;100;0", "R;2026-01-03;110;0", "R;2026-01-04;120;0")
         val daily = listOf(day(2) to 10.0, day(4) to 12.5)
         assertEquals(
@@ -290,7 +291,7 @@ class ReturnSeriesBuilderTest {
         // A buy the export never funded: the buffer goes negative (counted
         // as 0), so the coins' value is the day's external inflow. The
         // TWR period of that day is then flat, not a +100 % jump.
-        val history = mapOf("BTC" to listOf(d0.toEpochDay() to 100.0))
+        val history = mapOf("BTC" to listOf(d0.toEpochDays() to 100.0))
         val priced = ReturnSeriesBuilder.build(
             walletSeries = listOf(
                 "BTC;$d0;1.0;0.0",
@@ -315,7 +316,7 @@ class ReturnSeriesBuilderTest {
     fun materialUnpricedHoldingLeavesTheWindowUnbacked() {
         // BTC has no price at all and 50 % of the cost: the value is
         // fiat-only while it is held, so no day is backed until it is gone.
-        val history = mapOf("ETH" to listOf(d0.toEpochDay() to 20.0))
+        val history = mapOf("ETH" to listOf(d0.toEpochDays() to 20.0))
         val series = listOf(
             "ETH;$d0;5.0;0.0",
             "BTC;$d0;1.0;0.0",
@@ -343,7 +344,7 @@ class ReturnSeriesBuilderTest {
     fun aHoldingWithOnlyALivePriceBacksOnlyTheLastDay() {
         // BTC's history is still loading: the past days would value it at 0
         // and today at its live price - its whole value as a month's profit.
-        val history = mapOf("ETH" to listOf(d0.toEpochDay() to 20.0))
+        val history = mapOf("ETH" to listOf(d0.toEpochDays() to 20.0))
         val series = listOf("ETH;$d0;5.0;0.0", "BTC;$d0;1.0;0.0")
         val withCost = ReturnSeriesBuilder.build(
             walletSeries = series,
@@ -364,7 +365,7 @@ class ReturnSeriesBuilderTest {
         // Once its history is there, every day is backed.
         val loaded = ReturnSeriesBuilder.build(
             walletSeries = series,
-            history = history + ("BTC" to listOf(d0.toEpochDay() to 25000.0)),
+            history = history + ("BTC" to listOf(d0.toEpochDays() to 25000.0)),
             livePrices = mapOf("BTC" to 30000.0, "ETH" to 20.0),
             today = d2,
         )
@@ -373,7 +374,7 @@ class ReturnSeriesBuilderTest {
 
     @Test
     fun unpricedDustDoesNotBlockTheWindow() {
-        val history = mapOf("ETH" to listOf(d0.toEpochDay() to 20.0))
+        val history = mapOf("ETH" to listOf(d0.toEpochDays() to 20.0))
         val priced = ReturnSeriesBuilder.build(
             walletSeries = listOf("ETH;$d0;5.0;0.0", "DUST;$d0;1000.0;0.0"),
             history = history,

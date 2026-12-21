@@ -4,7 +4,7 @@ import androidx.annotation.ArrayRes
 import androidx.annotation.StringRes
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
-import java.time.YearMonth
+import kotlinx.datetime.YearMonth
 
 /**
  * One in-app guide per export the importer reads: where the provider keeps
@@ -26,57 +26,57 @@ enum class ExportSource(
     CdcApp(
         R.string.import_type_cdc, R.string.guide_kind_csv, R.array.guide_cdc_app_steps,
         R.string.guide_cdc_app_reads, R.string.guide_cdc_app_tips, R.string.guide_cdc_help_url,
-        YearMonth.of(2026, 12),
+        YearMonth(2026, 12),
     ),
     CdcCard(
         R.string.import_type_cdc_card, R.string.guide_kind_csv, R.array.guide_cdc_card_steps,
         R.string.guide_cdc_card_reads, R.string.guide_cdc_card_tips, R.string.guide_cdc_help_url,
-        YearMonth.of(2026, 12),
+        YearMonth(2026, 12),
     ),
     TrCsv(
         R.string.guide_tr_csv_title, R.string.guide_kind_csv, R.array.guide_tr_csv_steps,
         R.string.guide_tr_csv_reads, R.string.guide_tr_csv_tips, null,
-        YearMonth.of(2026, 12),
+        YearMonth(2026, 12),
     ),
     TrPdf(
         R.string.guide_tr_pdf_title, R.string.guide_kind_pdf, R.array.guide_tr_pdf_steps,
         R.string.guide_tr_pdf_reads, R.string.guide_tr_pdf_tips, null,
-        YearMonth.of(2026, 12),
+        YearMonth(2026, 12),
     ),
     Kraken(
         R.string.import_type_kraken, R.string.guide_kind_csv, R.array.guide_kraken_steps,
         R.string.guide_kraken_reads, R.string.guide_kraken_tips, R.string.guide_kraken_help_url,
-        YearMonth.of(2026, 12),
+        YearMonth(2026, 12),
     ),
     BlockPit(
         R.string.import_type_blockpit, R.string.guide_kind_csv, R.array.guide_blockpit_steps,
         R.string.guide_blockpit_reads, R.string.guide_blockpit_tips, R.string.guide_blockpit_help_url,
-        YearMonth.of(2026, 12),
+        YearMonth(2026, 12),
     ),
     Curve(
         R.string.import_type_curve, R.string.guide_kind_csv, R.array.guide_curve_steps,
         R.string.guide_curve_reads, R.string.guide_curve_tips, null,
-        YearMonth.of(2026, 12), verified = false,
+        YearMonth(2026, 12), verified = false,
     ),
     OwnExport(
         R.string.provider_own_export, R.string.guide_kind_csv, R.array.guide_own_export_steps,
         R.string.guide_own_export_reads, R.string.guide_own_export_tips, null,
-        YearMonth.of(2026, 12),
+        YearMonth(2026, 12),
     ),
     Flatex(
         R.string.guide_flatex_title, R.string.guide_kind_csv, R.array.guide_flatex_steps,
         R.string.guide_flatex_reads, R.string.guide_flatex_tips, null,
-        YearMonth.of(2026, 12), verified = false,
+        YearMonth(2026, 12), verified = false,
     ),
     FlatexPdf(
         R.string.guide_flatex_pdf_title, R.string.guide_kind_pdf, R.array.guide_flatex_pdf_steps,
         R.string.guide_flatex_pdf_reads, R.string.guide_flatex_pdf_tips, null,
-        YearMonth.of(2026, 12), verified = false,
+        YearMonth(2026, 12), verified = false,
     ),
     OtherCsv(
         R.string.guide_other_title, R.string.guide_kind_csv, R.array.guide_other_steps,
         R.string.guide_other_reads, R.string.guide_other_tips, null,
-        YearMonth.of(2026, 12),
+        YearMonth(2026, 12),
     ),
 }
 

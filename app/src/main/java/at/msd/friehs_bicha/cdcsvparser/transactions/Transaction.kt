@@ -1,6 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.transactions
 
-import java.time.LocalDateTime
+import kotlinx.datetime.LocalDateTime
 
 /**
  * One transaction row as the core posts it, or as an older cloud

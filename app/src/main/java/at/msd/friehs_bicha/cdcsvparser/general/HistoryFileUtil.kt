@@ -2,7 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.general
 
 import java.io.File
 import java.security.MessageDigest
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 /**
  * Pure kernels for the upload history list : content-identity
@@ -72,8 +72,8 @@ object HistoryFileUtil {
             val m = DAY.find(line) ?: continue
             val g = m.groupValues
             val day = runCatching {
-                if (g[1].isNotEmpty()) LocalDate.of(g[1].toInt(), g[2].toInt(), g[3].toInt())
-                else LocalDate.of(g[6].toInt(), g[5].toInt(), g[4].toInt())
+                if (g[1].isNotEmpty()) LocalDate(g[1].toInt(), g[2].toInt(), g[3].toInt())
+                else LocalDate(g[6].toInt(), g[5].toInt(), g[4].toInt())
             }.getOrNull() ?: continue
             if (first == null || day < first) first = day
             if (last == null || day > last) last = day

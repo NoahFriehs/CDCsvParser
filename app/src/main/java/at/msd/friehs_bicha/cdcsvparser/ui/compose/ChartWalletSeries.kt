@@ -4,9 +4,16 @@ import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnSeriesBuilder
 import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
-import java.time.LocalDate
-import java.time.YearMonth
+import at.msd.friehs_bicha.cdcsvparser.util.minusDays
+import at.msd.friehs_bicha.cdcsvparser.util.plusDays
+import at.msd.friehs_bicha.cdcsvparser.util.plusWeeks
 import kotlin.math.abs
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.YearMonth
+import kotlinx.datetime.isoDayNumber
+import kotlinx.datetime.number
+import kotlinx.datetime.onDay
+import kotlinx.datetime.yearMonth
 
 /** One line of the core's per-wallet daily series: running token
  *  `balance` / `bonus` of one currency after one active day. */
@@ -145,16 +152,16 @@ fun historicalStockSeries(
     val bucketEndOf: (LocalDate) -> LocalDate = when (frame) {
         TimeFrame.WEEK -> { d ->
             // Sunday of the ISO week (the week is owned by its Thursday).
-            d.plusDays(((7 - d.dayOfWeek.value) % 7).toLong())
+            d.plusDays(((7 - d.dayOfWeek.isoDayNumber) % 7).toLong())
         }
 
-        TimeFrame.MONTH -> { d -> YearMonth.from(d).atEndOfMonth() }
+        TimeFrame.MONTH -> { d -> d.yearMonth.lastDay }
 
         TimeFrame.QUARTER -> { d ->
-            YearMonth.of(d.year, ((d.monthValue - 1) / 3) * 3 + 3).atEndOfMonth()
+            YearMonth(d.year, ((d.month.number - 1) / 3) * 3 + 3).lastDay
         }
 
-        TimeFrame.YEAR -> { d -> LocalDate.of(d.year, 12, 31) }
+        TimeFrame.YEAR -> { d -> LocalDate(d.year, 12, 31) }
 
         // A day bucket ends on the day itself.
         TimeFrame.DAY -> { d -> d }
@@ -207,14 +214,14 @@ fun historicalStockSeries(
             val holds = last.balance != 0.0 || last.bonus != 0.0
             if (holds) held = true
             val start = realStart[cur]
-            val beforeRealStart = holds && start != null && at.toEpochDay() < start
+            val beforeRealStart = holds && start != null && at.toEpochDays() < start
             val price = if (at == pinDay) {
                 // The still-open bucket is valued with the live card prices
                 // (card parity), falling back to the history for symbols
                 // without a cached live price.
-                currentPrices[cur] ?: prices[cur]?.priceAt(at.toEpochDay())
+                currentPrices[cur] ?: prices[cur]?.priceAt(at.toEpochDays())
             } else {
-                prices[cur]?.priceAt(at.toEpochDay())
+                prices[cur]?.priceAt(at.toEpochDays())
             } ?: continue   // no history available for this symbol (yet)
             value += last.balance * price
             bonus += last.bonus * price
@@ -295,23 +302,23 @@ fun bucketStartDate(key: String, timeFrame: TimeFrame): LocalDate? = when (timeF
         // number in 1..7, hence week number (day-1)/7+1 == 1. The weekly
         // Thursdays of one ISO year therefore form a 7-day chain starting
         // at week 1's Thursday.
-        val jan4 = LocalDate.of(year, 1, 4)
-        val week1Thursday = jan4.plusDays((4 - jan4.dayOfWeek.value).toLong())
+        val jan4 = LocalDate(year, 1, 4)
+        val week1Thursday = jan4.plusDays((4 - jan4.dayOfWeek.isoDayNumber).toLong())
         week1Thursday
-            .minusDays(week1Thursday.dayOfWeek.value - 1L) // Monday of week 1
+            .minusDays(week1Thursday.dayOfWeek.isoDayNumber - 1L) // Monday of week 1
             .plusWeeks((week - 1).toLong())
     }
 
-    TimeFrame.MONTH -> runCatching { YearMonth.parse(key).atDay(1) }.getOrNull()
+    TimeFrame.MONTH -> runCatching { YearMonth.parse(key).onDay(1) }.getOrNull()
 
     TimeFrame.QUARTER -> {
         val m = """(\d{4})-Q(\d)""".toRegex().find(key) ?: return null
         val year = m.groupValues[1].toInt()
         val month = (m.groupValues[2].toInt() - 1) * 3 + 1
-        runCatching { LocalDate.of(year, month, 1) }.getOrNull()
+        runCatching { LocalDate(year, month, 1) }.getOrNull()
     }
 
-    TimeFrame.YEAR -> runCatching { LocalDate.of(key.toInt(), 1, 1) }.getOrNull()
+    TimeFrame.YEAR -> runCatching { LocalDate(key.toInt(), 1, 1) }.getOrNull()
 }
 
 /**

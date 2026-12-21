@@ -4,12 +4,12 @@ import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionType
 import at.msd.friehs_bicha.cdcsvparser.util.toFirestoreMap
 import at.msd.friehs_bicha.cdcsvparser.util.walletFromCloud
-import java.time.LocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlinx.datetime.LocalDateTime
 
 /**
  * The wallet's cloud entry: every field written, a missing field read
@@ -22,7 +22,7 @@ class WalletCtorNullSafetyTest {
             transactionId = 1,
             description = desc,
             walletId = 0,
-            date = LocalDateTime.of(2022, 7, 20, 18, 19, 24),
+            date = LocalDateTime(2022, 7, 20, 18, 19, 24),
             currencyType = currency,
             amount = amount,
             nativeAmount = amount,

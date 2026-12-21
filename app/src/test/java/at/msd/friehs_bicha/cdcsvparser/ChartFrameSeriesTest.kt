@@ -7,15 +7,16 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.HistoricalSeries
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TimeFrame
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.aggregateFrameSeries
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.walletFrameLine
-import java.time.LocalDate
+import at.msd.friehs_bicha.cdcsvparser.util.plusDays
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlinx.datetime.LocalDate
 
 class ChartFrameSeriesTest {
 
-    private val d1 = LocalDate.of(2026, 1, 1)
+    private val d1 = LocalDate(2026, 1, 1)
     private val d2 = d1.plusDays(1)
     private val d3 = d1.plusDays(2)
     private val spent = listOf(DailyPoint(d1, 10.0), DailyPoint(d2, 20.0), DailyPoint(d3, 30.0))

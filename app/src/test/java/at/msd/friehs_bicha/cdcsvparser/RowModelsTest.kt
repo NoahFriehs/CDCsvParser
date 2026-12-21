@@ -26,13 +26,13 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionRows
 import at.msd.friehs_bicha.cdcsvparser.ui.display.walletRow
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
-import java.time.LocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import kotlinx.datetime.LocalDateTime
 
 class RowModelsTest {
 
@@ -58,7 +58,7 @@ class RowModelsTest {
             transactionId = 1,
             description = desc,
             walletId = 0,
-            date = LocalDateTime.of(2022, 7, 20, 18, 19, 24),
+            date = LocalDateTime(2022, 7, 20, 18, 19, 24),
             currencyType = currency,
             amount = amount,
             nativeAmount = native,
@@ -131,7 +131,7 @@ class RowModelsTest {
         val row = transactionRow(tx("Deposit", 0.1, "ETH", native = 0.0))
         assertTrue(row.needsPrice)
         assertFalse(row.isCash)
-        val day = row.day!!.toEpochDay()
+        val day = row.day!!.toEpochDays()
         val history = mapOf("ETH" to listOf(day - 1 to 1000.0, day to 2000.0))
         val priced = priceRows(listOf(row), history, historyLoading = false, todayPrices = emptyMap()).single()
         assertEquals("200.00 €", priced.nativeAmount)
@@ -141,7 +141,7 @@ class RowModelsTest {
     @Test
     fun aDepositBeforeTheHistoryIsEstimated() {
         val row = transactionRow(tx("Deposit", 0.1, "ETH", native = 0.0))
-        val day = row.day!!.toEpochDay()
+        val day = row.day!!.toEpochDays()
         val history = mapOf("ETH" to listOf(day + 10 to 3000.0))
         val priced = priceRows(listOf(row), history, historyLoading = false, todayPrices = emptyMap()).single()
         assertEquals("≈ 300.00 €", priced.nativeAmount)
@@ -169,7 +169,7 @@ class RowModelsTest {
         assertFalse(bought.needsPrice)
         assertTrue(cash.isCash)
         assertFalse(cash.needsPrice)
-        val history = mapOf("ETH" to listOf(bought.day!!.toEpochDay() to 9999.0))
+        val history = mapOf("ETH" to listOf(bought.day!!.toEpochDays() to 9999.0))
         assertEquals(listOf(bought, cash), priceRows(listOf(bought, cash), history, false, emptyMap()))
     }
 
@@ -444,8 +444,8 @@ class RowModelsTest {
         // Midnight on the dot is the core's "no time held" marker (bank
         // statements, TR statements and a flatex note without an execution
         // time carry only a day).
-        assertEquals("02.01.2023", formatTransactionDate(LocalDateTime.of(2023, 1, 2, 0, 0), "de-DE"))
-        val timed = formatTransactionDate(LocalDateTime.of(2023, 1, 2, 0, 1), "de-DE")
+        assertEquals("02.01.2023", formatTransactionDate(LocalDateTime(2023, 1, 2, 0, 0), "de-DE"))
+        val timed = formatTransactionDate(LocalDateTime(2023, 1, 2, 0, 1), "de-DE")
         assertTrue(timed, timed.startsWith("02.01.2023") && timed.endsWith("00:01"))
     }
 }

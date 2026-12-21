@@ -4,6 +4,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
 import at.msd.friehs_bicha.cdcsvparser.app.SpendingLines
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
+import kotlinx.datetime.toJavaYearMonth
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.text.DecimalFormat
@@ -103,7 +104,7 @@ data class MonthSnapshot(
                 .map { Tight(it.category, it.limitEur - it.spentEur) }
                 .sortedBy { it.leftEur }
                 .take(TIGHT),
-            savedEur = flows?.takeIf { it.bank && it.month == month }?.saveEur,
+            savedEur = flows?.takeIf { it.bank && it.month.toJavaYearMonth() == month }?.saveEur,
             writtenAtMs = nowMs,
             currency = currency,
             perEur = perEur,

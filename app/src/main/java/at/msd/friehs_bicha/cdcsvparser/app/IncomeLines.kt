@@ -1,7 +1,9 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
-import java.time.LocalDate
-import java.time.YearMonth
+import at.msd.friehs_bicha.cdcsvparser.util.minusMonths
+import at.msd.friehs_bicha.cdcsvparser.util.plusMonths
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.YearMonth
 
 /**
  * The core's income view (`coreQuery("INCOME;<prices>")`): payments per

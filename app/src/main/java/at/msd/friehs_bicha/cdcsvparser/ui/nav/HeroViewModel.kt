@@ -20,6 +20,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.SheetSource
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
+import at.msd.friehs_bicha.cdcsvparser.util.now
 import at.msd.friehs_bicha.cdcsvparser.widget.WidgetSnapshot
 import at.msd.friehs_bicha.cdcsvparser.widget.MonthWidgetStore
 import at.msd.friehs_bicha.cdcsvparser.widget.WidgetStore
@@ -30,7 +31,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 /**
  * The overview's hero state: the net-worth headline + the point-in-time
@@ -105,7 +106,7 @@ class HeroViewModel(
         val currencies = walletDays.keys.toList()
         if (currencies.isEmpty()) return
         val startDay = walletDays.values.flatten().minOf { it.date }
-        val rangeDays = ((LocalDate.now().toEpochDay() - startDay.toEpochDay()).coerceAtLeast(0) + 1).toInt()
+        val rangeDays = ((LocalDate.now().toEpochDays() - startDay.toEpochDays()).coerceAtLeast(0) + 1).toInt()
         PriceHistoryPass.ensureAll(currencies, rangeDays, null)
     }
 

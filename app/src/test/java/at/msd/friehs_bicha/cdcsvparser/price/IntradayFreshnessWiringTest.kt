@@ -1,11 +1,12 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
 import java.io.File
-import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import at.msd.friehs_bicha.cdcsvparser.util.now
+import kotlinx.datetime.LocalDate
 
 /**
  * The 30-minute freshness rule at its call site: a cached refinement whose
@@ -23,7 +24,7 @@ class IntradayFreshnessWiringTest {
         SeriesCacheFile.write(
             File(dir, "history_prices_intraday.json"),
             "a",
-            mapOf(symbol to SeriesCacheFile.Entry(today.toEpochDay(), listOf(lastPointSec - 3600 to 99.0, lastPointSec to 100.0))),
+            mapOf(symbol to SeriesCacheFile.Entry(today.toEpochDays(), listOf(lastPointSec - 3600 to 99.0, lastPointSec to 100.0))),
         )
         return IntradayHistory(CryptoPricesCryptoCompare(), cacheDir = { dir }) { s, _ ->
             fetches += s

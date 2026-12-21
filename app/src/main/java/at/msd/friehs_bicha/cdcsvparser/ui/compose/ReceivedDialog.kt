@@ -31,8 +31,9 @@ import at.msd.friehs_bicha.cdcsvparser.app.TaxLines
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
-import java.time.LocalDate
+import at.msd.friehs_bicha.cdcsvparser.util.now
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 
 internal enum class Sender { OWN, GIFT, PAYMENT }
 
@@ -182,7 +183,7 @@ private fun ReceivedDialog(
                         val basis = cost.takeIf { it.isNotBlank() }?.let(TaxLines::parseAmount)
                         val acq = day.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it.trim()) }.getOrNull() }
                         val bothEmpty = cost.isBlank() && day.isBlank()
-                        if (!bothEmpty && (basis == null || acq == null || acq.isAfter(LocalDate.now()))) {
+                        if (!bothEmpty && (basis == null || acq == null || acq > LocalDate.now())) {
                             errors.fieldsInvalid()
                         } else {
                             write { CoreService.sheetUpsert(ReceivedMark(coin, minute, amount, gift = true, basis, acq).line()) }

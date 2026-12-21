@@ -49,10 +49,13 @@ import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceStore
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
+import at.msd.friehs_bicha.cdcsvparser.util.minusMonths
+import at.msd.friehs_bicha.cdcsvparser.util.now
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
-import java.time.YearMonth
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.YearMonth
+import kotlinx.datetime.number
 
 /**
  * More → Assistant: questions about the user's own money, answered by the
@@ -210,7 +213,7 @@ internal fun AssistantContent(
 @Composable
 private fun StarterQuestions(enabled: Boolean, onAsk: (String) -> Unit) {
     val (lastMonth, lastYear) = remember {
-        Fmt.monthName(YearMonth.now().minusMonths(1).monthValue) to
+        Fmt.monthName(YearMonth.now().minusMonths(1).month.number) to
             LocalDate.now().year - 1
     }
     val questions = listOf(

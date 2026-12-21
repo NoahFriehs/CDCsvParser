@@ -46,13 +46,14 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.walletCosts
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.cashOnExchange
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
+import at.msd.friehs_bicha.cdcsvparser.util.now
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
-import java.time.LocalDate
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
 
 /**
  * Net-worth screen state. The figures come from the core's snapshot
@@ -223,7 +224,7 @@ class NetWorthViewModel(
         val currencies = walletDays.keys.toList()
         if (currencies.isEmpty()) return
         val startDay = walletDays.values.flatten().minOf { it.date }
-        val rangeDays = ((LocalDate.now().toEpochDay() - startDay.toEpochDay()).coerceAtLeast(0) + 1).toInt()
+        val rangeDays = ((LocalDate.now().toEpochDays() - startDay.toEpochDays()).coerceAtLeast(0) + 1).toInt()
         PriceHistoryPass.ensureAll(currencies, rangeDays, null)
     }
 
@@ -317,7 +318,7 @@ suspend fun buildReturns(
     val benchmarkDaily = if (benchmark.isEmpty() || firstDay == null) {
         null
     } else {
-        val days = (LocalDate.now().toEpochDay() - firstDay.toEpochDay() + 1).toInt().coerceAtLeast(1)
+        val days = (LocalDate.now().toEpochDays() - firstDay.toEpochDays() + 1).toInt().coerceAtLeast(1)
         benchmarkPrices(benchmark, history, days)
     }
     val backed = priced.backedLines

@@ -51,8 +51,10 @@ import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
+import at.msd.friehs_bicha.cdcsvparser.util.minusYears
+import at.msd.friehs_bicha.cdcsvparser.util.now
 import kotlinx.coroutines.launch
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 import java.util.UUID
 
 /**
@@ -131,7 +133,7 @@ private fun WatchRow(
     onClick: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val days = (LocalDate.now().toEpochDay() - item.added.toEpochDay() + 8).toInt().coerceAtLeast(8)
+    val days = (LocalDate.now().toEpochDays() - item.added.toEpochDays() + 8).toInt().coerceAtLeast(8)
     val closes by produceState<List<Pair<Long, Double>>?>(null, item.symbol, history) {
         value = benchmarkPrices(item.symbol, history, days)
     }
@@ -225,7 +227,7 @@ private fun BacktestDialog(
     val closes by produceState<List<Pair<Long, Double>>?>(null, symbol, day, history) {
         value = null
         if (symbol != null) {
-            val days = (LocalDate.now().toEpochDay() - day.toEpochDay() + 8).toInt().coerceAtLeast(8)
+            val days = (LocalDate.now().toEpochDays() - day.toEpochDays() + 8).toInt().coerceAtLeast(8)
             value = benchmarkPrices(symbol, history, days)
         }
     }

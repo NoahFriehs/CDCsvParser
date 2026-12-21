@@ -1,11 +1,11 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.app.DAY_MINUTE
 import at.msd.friehs_bicha.cdcsvparser.util.DAY_SECONDS
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 // ------------------------------------------------------------------------
 // The intraday (sub-daily) series.
@@ -60,7 +60,7 @@ fun withTransferFlow(rows: List<String>, flows: List<DailyPoint>): List<String> 
     for (p in parseSubDailySpent(rows)) sums.merge(toEpochSecond(p.key), p.value, Double::plus)
     for (f in flows) {
         if (f.value == 0.0 || !f.value.isFinite()) continue
-        sums.merge(f.date.toEpochDay() * DAY_SECONDS, f.value, Double::plus)
+        sums.merge(f.date.toEpochDays() * DAY_SECONDS, f.value, Double::plus)
     }
     return sums.map { (ts, v) -> windowKeyOf(ts) + ";" + v }
 }
@@ -70,19 +70,16 @@ fun withTransferFlow(rows: List<String>, flows: List<DailyPoint>): List<String> 
 fun toEpochSecond(key: String): Long {
     val m = """(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})""".toRegex().find(key) ?: return -1L
     val date = runCatching {
-        LocalDate.of(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt())
+        LocalDate(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt())
     }.getOrNull() ?: return -1L
     if (m.groupValues[4].toInt() > 23 || m.groupValues[5].toInt() > 59) return -1L
-    return date.toEpochDay() * DAY_SECONDS + m.groupValues[4].toLong() * 3600L + m.groupValues[5].toLong() * 60L
+    return date.toEpochDays() * DAY_SECONDS + m.groupValues[4].toLong() * 3600L + m.groupValues[5].toLong() * 60L
 }
 
 /** UTC "YYYY-MM-DD HH:MM" (Locale.ROOT: the core's keys are locale-free),
  *  the exact inverse of [toEpochSecond]. */
-internal val windowKeyFormatter =
-    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ROOT)
-
 internal fun windowKeyOf(tsSec: Long): String =
-    Instant.ofEpochSecond(tsSec).atOffset(ZoneOffset.UTC).format(windowKeyFormatter)
+    DAY_MINUTE.format(Instant.fromEpochSeconds(tsSec).toLocalDateTime(TimeZone.UTC))
 
 /**
  * One symbol's intraday pricing on a frame's window grid:

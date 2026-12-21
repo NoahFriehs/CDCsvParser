@@ -5,11 +5,11 @@ import at.msd.friehs_bicha.cdcsvparser.App
 
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.DAY_SECONDS
+import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
-import java.time.LocalDate
 
 /**
  * Intraday EUR price REFINEMENT for the intraday chart frames.
@@ -101,7 +101,7 @@ class IntradayHistory(
         // stops days short is stale junk from a bad response mode.
         val minFreshTsSec = minFreshTs(anchorDay)
         val cached = memo[symbol]
-        if (cached != null && cached.anchorDay == anchorDay.toEpochDay() &&
+        if (cached != null && cached.anchorDay == anchorDay.toEpochDays() &&
             cached.points.isNotEmpty() &&
             cached.points.last().first >= minFreshTsSec &&
             isFresh(cached.points.last().first, lastFetchMs[symbol], System.currentTimeMillis())
@@ -127,7 +127,7 @@ class IntradayHistory(
             // The refetch only covers the newest window per resolution: older
             // cached points are KEPT, so the on-device intraday history grows
             // by about one window per day (no extra network, no pruning).
-            val entry = IntradayData(anchorDay.toEpochDay(), mergePoints(cached?.points.orEmpty(), refined.first))
+            val entry = IntradayData(anchorDay.toEpochDays(), mergePoints(cached?.points.orEmpty(), refined.first))
             memo[symbol] = entry
             saveCacheSoon()
             FileLog.i(TAG, "Intraday for $symbol: ${entry.points.size} points (${refined.first.size} fetched via ${refined.second}).")
@@ -179,7 +179,7 @@ class IntradayHistory(
                 )
             }
         }
-        val anchorEpochDay = anchorDay.toEpochDay()
+        val anchorEpochDay = anchorDay.toEpochDays()
         val hourly = prices.getHistoryRawHours(symbol, anchorEpochDay - HOURLY_WINDOW_DAYS, anchorEpochDay + 1)
         if (hourly != null && hourly.isNotEmpty() && hourly.last().first >= minFreshTsSec) {
             return hourly to "CoinGecko hourly"
@@ -195,7 +195,7 @@ class IntradayHistory(
      * written from it).
      */
     private fun minFreshTs(anchorDay: LocalDate): Long =
-        (anchorDay.toEpochDay() - 2L) * DAY_SECONDS
+        (anchorDay.toEpochDays() - 2L) * DAY_SECONDS
 
     /**
      * One keyless Kraken `0/public/OHLC` call at [intervalMs] (the API's

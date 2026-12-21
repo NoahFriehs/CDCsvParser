@@ -43,7 +43,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.DAY_SECONDS
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 /**
  * The series row: the "All" chip + the four series; in All mode the four
@@ -242,8 +242,8 @@ internal fun ChartNotes(
             // day-safe).
             stringResource(
                 R.string.chart_intraday_note_window,
-                shortDate(LocalDate.ofEpochDay(window.first / DAY_SECONDS)),
-                shortDate(LocalDate.ofEpochDay((window.last - 1) / DAY_SECONDS)),
+                shortDate(LocalDate.fromEpochDays(window.first / DAY_SECONDS)),
+                shortDate(LocalDate.fromEpochDays((window.last - 1) / DAY_SECONDS)),
                 shortDate(lastTxDate),
             )
         } else {

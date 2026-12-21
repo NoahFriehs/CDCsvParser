@@ -15,7 +15,7 @@ import com.github.mikephil.charting.components.LimitLine
 import com.github.mikephil.charting.data.BarData
 import com.github.mikephil.charting.data.BarDataSet
 import com.github.mikephil.charting.data.BarEntry
-import java.time.YearMonth
+import kotlinx.datetime.YearMonth
 
 /**
  * Monthly spend as bars, the months over [limitEur] in [overColor], the
@@ -78,7 +78,7 @@ private fun BarChart.applyHistory(
         months.getOrNull(value.toInt())?.first?.let { DateFormats.axisMonth(it) } ?: ""
     }
     // The display currency: each month at its last day's rate, the budget at today's.
-    val shown = months.map { (m, eur) -> m to DisplayCurrency.fromEurOn(eur, m.atEndOfMonth().toEpochDay()) }
+    val shown = months.map { (m, eur) -> m to DisplayCurrency.fromEurOn(eur, m.lastDay.toEpochDays()) }
     val limit = limitEur?.let { DisplayCurrency.fromEur(it) }
     axisLeft.removeAllLimitLines()
     // Keep the budget line inside the drawn range even in cheap months.

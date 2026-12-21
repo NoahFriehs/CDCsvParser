@@ -1,6 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 /**
  * ONE FIRED line of the core's alert pass - the ONLY part of the alert

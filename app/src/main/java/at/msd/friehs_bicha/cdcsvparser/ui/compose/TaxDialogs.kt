@@ -27,8 +27,8 @@ import at.msd.friehs_bicha.cdcsvparser.app.TaxPriceLine
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
-import java.time.LocalDate
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 
 /** One fund's deemed distribution for a year: save, or remove an entered one. */
 @Composable

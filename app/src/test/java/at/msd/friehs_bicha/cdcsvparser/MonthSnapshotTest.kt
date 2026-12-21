@@ -13,6 +13,7 @@ import java.time.LocalDateTime
 import java.time.YearMonth
 import java.time.ZoneOffset
 import java.util.Locale
+import kotlinx.datetime.toKotlinYearMonth
 
 class MonthSnapshotTest {
 
@@ -23,7 +24,7 @@ class MonthSnapshotTest {
     private fun bud(c: String, limit: Double, spent: Double) =
         SpendingLines.BudgetStatus("b-$c", c, limit, spent, spent / limit * 100, 0.0)
     private fun fm(month: YearMonth, save: Double, bank: Boolean) =
-        FlowLines.Month(month, 3000.0, 0.0, 0.0, 0.0, 0.0, 0.0, save, bank)
+        FlowLines.Month(month.toKotlinYearMonth(), 3000.0, 0.0, 0.0, 0.0, 0.0, 0.0, save, bank)
 
     @Test
     fun `the month's spend, the budgets' room and the saving`() {

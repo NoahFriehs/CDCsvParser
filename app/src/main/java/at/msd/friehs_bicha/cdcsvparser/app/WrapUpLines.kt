@@ -1,7 +1,9 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
-import java.time.YearMonth
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.YearMonth
+import kotlinx.datetime.onDay
 
 /**
  * The core's monthly wrap-up (`coreQuery("WRAPUP;YYYY-MM")`), parsed thin:
@@ -73,10 +75,10 @@ object WrapUpLines {
         month: YearMonth,
         currencies: Collection<String>,
         history: Map<String, List<Pair<Long, Double>>>,
-        today: java.time.LocalDate,
+        today: LocalDate,
     ): List<Mover> {
-        val startDay = month.atDay(1).toEpochDay() - 1
-        val endDay = minOf(month.atEndOfMonth(), today).toEpochDay()
+        val startDay = month.onDay(1).toEpochDays() - 1
+        val endDay = minOf(month.lastDay, today).toEpochDays()
         return currencies.mapNotNull { cur ->
             val closes = history[cur] ?: return@mapNotNull null
             val start = closes.lastOrNull { it.first <= startDay && it.second > 0.0 } ?: return@mapNotNull null

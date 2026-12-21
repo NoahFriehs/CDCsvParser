@@ -1,7 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
-import java.time.LocalDate
-import java.time.format.DateTimeParseException
+import kotlinx.datetime.LocalDate
 
 /**
  * ONE watchlist entry of the balance sheet (`W;<id>;<symbol>;<added>`): a
@@ -26,7 +25,7 @@ data class WatchItemLine(val id: String, val symbol: String, val added: LocalDat
             if (f.size != 4 || f[0] != KIND || f[1].isEmpty() || !isValidSymbol(f[2])) return null
             val added = try {
                 LocalDate.parse(f[3])
-            } catch (e: DateTimeParseException) {
+            } catch (e: IllegalArgumentException) {
                 return null
             }
             return WatchItemLine(f[1], f[2], added)
@@ -57,15 +56,15 @@ object Backtest {
     /** null = no positive close at or before [day] (the data starts later), or no amount. */
     fun run(amountEur: Double, day: LocalDate, closes: List<Pair<Long, Double>>): Result? {
         if (!(amountEur > 0.0) || !amountEur.isFinite()) return null
-        val buy = closeAtOrBefore(day.toEpochDay(), closes) ?: return null
+        val buy = closeAtOrBefore(day.toEpochDays(), closes) ?: return null
         val last = closes.lastOrNull { it.second > 0.0 } ?: return null
         val units = amountEur / buy.second
         val value = units * last.second
         return Result(
-            buyDay = LocalDate.ofEpochDay(buy.first),
+            buyDay = LocalDate.fromEpochDays(buy.first),
             buyPrice = buy.second,
             units = units,
-            lastDay = LocalDate.ofEpochDay(last.first),
+            lastDay = LocalDate.fromEpochDays(last.first),
             lastPrice = last.second,
             valueEur = value,
             profitEur = value - amountEur,
@@ -79,15 +78,15 @@ object Backtest {
      */
     fun changeSince(day: LocalDate, closes: List<Pair<Long, Double>>): Double? {
         val priced = closes.filter { it.second > 0.0 }
-        val start = closeAtOrBefore(day.toEpochDay(), priced) ?: priced.firstOrNull() ?: return null
+        val start = closeAtOrBefore(day.toEpochDays(), priced) ?: priced.firstOrNull() ?: return null
         return priced.last().second / start.second - 1.0
     }
 
     /** The day [changeSince] measures from: [day], or the first close when the data starts after it. */
     fun changeFrom(day: LocalDate, closes: List<Pair<Long, Double>>): LocalDate? {
         val priced = closes.filter { it.second > 0.0 }
-        val start = closeAtOrBefore(day.toEpochDay(), priced) ?: priced.firstOrNull() ?: return null
-        return if (start.first > day.toEpochDay()) LocalDate.ofEpochDay(start.first) else day
+        val start = closeAtOrBefore(day.toEpochDays(), priced) ?: priced.firstOrNull() ?: return null
+        return if (start.first > day.toEpochDays()) LocalDate.fromEpochDays(start.first) else day
     }
 
     private fun closeAtOrBefore(day: Long, closes: List<Pair<Long, Double>>): Pair<Long, Double>? =

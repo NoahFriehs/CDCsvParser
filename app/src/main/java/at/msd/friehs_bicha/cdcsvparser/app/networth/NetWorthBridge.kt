@@ -2,8 +2,13 @@ package at.msd.friehs_bicha.cdcsvparser.app.networth
 
 import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
 import at.msd.friehs_bicha.cdcsvparser.app.NetWorthSnapshot
-import java.time.LocalDate
-import java.time.YearMonth
+import at.msd.friehs_bicha.cdcsvparser.util.minusDays
+import at.msd.friehs_bicha.cdcsvparser.util.minusMonths
+import at.msd.friehs_bicha.cdcsvparser.util.startOfYear
+import at.msd.friehs_bicha.cdcsvparser.util.withDayOfMonth
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.YearMonth
+import kotlinx.datetime.yearMonth
 
 /**
  * What changed a period's net worth, as a bridge from the start to the end:
@@ -55,9 +60,9 @@ object NetWorthBridge {
     /** The first and last day of [period] on [today] (an open period ends today). */
     fun range(period: Period, today: LocalDate): Pair<LocalDate, LocalDate> = when (period.kind) {
         Kind.THIS_MONTH -> today.withDayOfMonth(1) to today
-        Kind.THIS_YEAR -> today.withDayOfYear(1) to today
+        Kind.THIS_YEAR -> today.startOfYear() to today
         Kind.LAST_12_MONTHS -> today.withDayOfMonth(1).minusMonths(11) to today
-        Kind.YEAR -> LocalDate.of(period.year, 1, 1) to minOf(LocalDate.of(period.year, 12, 31), today)
+        Kind.YEAR -> LocalDate(period.year, 1, 1) to minOf(LocalDate(period.year, 12, 31), today)
     }
 
     /**
@@ -89,8 +94,8 @@ object NetWorthBridge {
         val sheetEnd = if (sheetEmpty) 0.0 else NetWorthSnapshot.sheetValueAt(sheetLines, to)
         val sheet = if (sheetStart != null && sheetEnd != null) sheetEnd - sheetStart else null
 
-        val first = YearMonth.from(from)
-        val last = YearMonth.from(to)
+        val first = from.yearMonth
+        val last = to.yearMonth
         val inPeriod = months.filter { it.bank && it.month >= first && it.month <= last }
         val income = inPeriod.takeIf { it.isNotEmpty() }?.sumOf { it.incomeEur }
         val spending = inPeriod.takeIf { it.isNotEmpty() }?.sumOf { -(it.spendEur + it.feesEur + it.cashEur) }

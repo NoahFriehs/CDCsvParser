@@ -6,18 +6,19 @@ import at.msd.friehs_bicha.cdcsvparser.app.LlmWire.ToolResult
 import at.msd.friehs_bicha.cdcsvparser.app.LlmWire.Turn
 import at.msd.friehs_bicha.cdcsvparser.assistant.AssistantLoop
 import at.msd.friehs_bicha.cdcsvparser.assistant.AssistantTools
-import java.time.LocalDate
+import at.msd.friehs_bicha.cdcsvparser.util.plusDays
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlinx.datetime.LocalDate
 
 /** The assistant's tools over a fake source, and its loop against a scripted model. */
 class AssistantTest {
 
     private class FakeSource : AssistantTools.ToolSource {
         val queries = mutableListOf<String>()
-        override val today: LocalDate = LocalDate.of(2026, 6, 10)
+        override val today: LocalDate = LocalDate(2026, 6, 10)
         override fun query(q: String): List<String> {
             queries += q
             return when {
@@ -47,7 +48,7 @@ class AssistantTest {
             AssistantTools.WalletRow("ETH", null, 0.0, 0.0, 50.0),
         )
         override fun transactions() = (1..80).map {
-            AssistantTools.TxRow(it, LocalDate.of(2026, 1, 1).plusDays(it.toLong()), "crypto_purchase", if (it % 2 == 0) "BTC" else "ETH", 0.001, 50.0, "Buy $it")
+            AssistantTools.TxRow(it, LocalDate(2026, 1, 1).plusDays(it.toLong()), "crypto_purchase", if (it % 2 == 0) "BTC" else "ETH", 0.001, 50.0, "Buy $it")
         }
         override fun priceSpec() = "FX;USD;2025-01-01;0.9"
         override fun fundLines() = "FC;IE00B4L5Y983;COUNTRY;US;70"

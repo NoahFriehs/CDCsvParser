@@ -7,9 +7,9 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
-import java.time.LocalDateTime
 import java.util.Locale
-import java.util.TimeZone
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
 
 /**
  * Stored time stamps (history file names, the transaction XML) are written
@@ -18,17 +18,17 @@ import java.util.TimeZone
  */
 class StorageDateFormatTest {
     private val savedLocale = Locale.getDefault()
-    private val savedZone = TimeZone.getDefault()
+    private val savedZone = java.util.TimeZone.getDefault()
     private val nativeDigits = Locale.forLanguageTag("th-TH-u-nu-thai")
-    private val at = LocalDateTime.of(2026, 1, 1, 0, 0)
+    private val at = LocalDateTime(2026, 1, 1, 0, 0)
 
     @Before
-    fun setUp() = TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+    fun setUp() = java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("UTC"))
 
     @After
     fun tearDown() {
         Locale.setDefault(savedLocale)
-        TimeZone.setDefault(savedZone)
+        java.util.TimeZone.setDefault(savedZone)
     }
 
     @Test

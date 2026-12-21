@@ -8,11 +8,12 @@ import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.priceRows
-import java.time.LocalDate
+import at.msd.friehs_bicha.cdcsvparser.util.now
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import kotlinx.datetime.LocalDate
 
 /**
  * Per currency: the live model's zero-cost movements priced at their day's
@@ -62,11 +63,11 @@ fun pricedRows(rows: Flow<List<TransactionRow>>): Flow<List<TransactionRow>> =
  * re-emits the rows; a range it cannot fetch is not asked for again.
  */
 private fun joinPass(rows: List<TransactionRow>, history: Map<String, PriceHistoryProvider.DailyPrices>) {
-    val today = LocalDate.now().toEpochDay()
+    val today = LocalDate.now().toEpochDays()
     rows.filter { it.needsPrice && it.day != null }
         .groupBy { it.currency }
         .forEach { (symbol, own) ->
-            val oldest = own.mapNotNull { it.day }.minOf { it.toEpochDay() }
+            val oldest = own.mapNotNull { it.day }.minOf { it.toEpochDays() }
             val first = history[symbol]?.points?.firstOrNull()?.first
             if (first == null || first > oldest) PriceHistoryPass.ensureAlso(symbol, (today - oldest + 1).toInt())
         }

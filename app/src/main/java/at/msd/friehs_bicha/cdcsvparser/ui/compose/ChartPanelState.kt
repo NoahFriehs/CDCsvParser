@@ -20,9 +20,10 @@ import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
-import java.time.LocalDate
+import at.msd.friehs_bicha.cdcsvparser.util.now
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
 
 /** The panel's one open overlay: the options sheet or one of its dialogs. */
 internal enum class ChartSheet { OPTIONS, RANGE, BENCHMARK, VALUES }
@@ -455,7 +456,7 @@ internal fun rememberChartModel(
     val selectedSeries = state.selectedSeries
     val benchmark = BenchmarkChoice.symbol
     val benchmarkAllowed = activeScope == null && !isAll && selectedSeries == ChartSeries.VALUE && intradayFrame == null
-    val benchmarkDays = (today.toEpochDay() - firstActivity.toEpochDay() + 1).toInt().coerceAtLeast(1)
+    val benchmarkDays = (today.toEpochDays() - firstActivity.toEpochDays() + 1).toInt().coerceAtLeast(1)
     // Keyed on the benchmark's own series, not the whole map: every pass
     // publish replaces the map, and a stock ticker (never in the pass)
     // would be re-resolved on each one.

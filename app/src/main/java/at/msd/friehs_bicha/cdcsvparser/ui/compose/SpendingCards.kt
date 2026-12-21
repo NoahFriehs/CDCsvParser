@@ -30,7 +30,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
 import at.msd.friehs_bicha.cdcsvparser.ui.display.monthTitle
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
-import java.time.YearMonth
+import kotlinx.datetime.YearMonth
 
 @Composable
 internal fun MonthSelector(

@@ -1,7 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 import at.msd.friehs_bicha.cdcsvparser.app.NetWorthSnapshot
-import java.time.LocalDate
+import at.msd.friehs_bicha.cdcsvparser.util.plusDays
+import kotlinx.datetime.LocalDate
 
 /**
  * The net-worth line in the chart's buckets ([points]) and how many

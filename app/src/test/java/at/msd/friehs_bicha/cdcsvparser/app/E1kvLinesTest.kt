@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 /** The E1kv lines as the app reads and exports them. */
 class E1kvLinesTest {
@@ -64,10 +64,10 @@ class E1kvLinesTest {
         val csv = E1kvLines.rowsCsv(
             year,
             listOf(
-                TaxLines.Disposal(LocalDate.of(2024, 3, 1), "BTC", 0.1, 5000.0, 4000.0, 1000.0, false),
-                TaxLines.Disposal(LocalDate.of(2023, 3, 1), "BTC", 0.1, 5000.0, 4000.0, 1000.0, false),
+                TaxLines.Disposal(LocalDate(2024, 3, 1), "BTC", 0.1, 5000.0, 4000.0, 1000.0, false),
+                TaxLines.Disposal(LocalDate(2023, 3, 1), "BTC", 0.1, 5000.0, 4000.0, 1000.0, false),
             ),
-            listOf(TaxLines.SecDisposal(LocalDate.of(2024, 4, 1), "IE00B4L5Y983", 4.0, 349.0, 320.4, 28.6)),
+            listOf(TaxLines.SecDisposal(LocalDate(2024, 4, 1), "IE00B4L5Y983", 4.0, 349.0, 320.4, 28.6)),
         )
         val lines = csv.trim().lines()
         assertEquals(1 + 4 + 1 + 1, lines.size)
@@ -83,7 +83,7 @@ class E1kvLinesTest {
         assertEquals(listOf(994, E1kvLines.E1_SPECULATION), year.kz.map { it.code })
         val csv = E1kvLines.rowsCsv(
             year,
-            listOf(TaxLines.Disposal(LocalDate.of(2021, 1, 15), "BTC", 1.0, 30000.0, 8000.0, 22000.0, alt = false, spec = true)),
+            listOf(TaxLines.Disposal(LocalDate(2021, 1, 15), "BTC", 1.0, 30000.0, 8000.0, 22000.0, alt = false, spec = true)),
             emptyList(),
         )
         assertTrue("crypto_sale;801;2021-01-15;BTC;1;30000;8000;22000;" in csv.trim().lines())

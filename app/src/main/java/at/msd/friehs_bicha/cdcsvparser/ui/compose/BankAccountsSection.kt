@@ -33,10 +33,11 @@ import at.msd.friehs_bicha.cdcsvparser.app.BankBalanceLine
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
-import java.time.LocalDate
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
+import at.msd.friehs_bicha.cdcsvparser.util.now
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 
 /**
  * The bank accounts under the Net worth breakdown: each account's balance

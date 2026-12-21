@@ -3,11 +3,12 @@ package at.msd.friehs_bicha.cdcsvparser
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportGuides
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportSource
-import java.time.YearMonth
+import at.msd.friehs_bicha.cdcsvparser.util.now
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlinx.datetime.YearMonth
 
 /** Every import type a provider export produces has a guide, and every guide belongs to a type. */
 class ExportGuidesTest {
@@ -38,7 +39,7 @@ class ExportGuidesTest {
         assertEquals(sources.size, sources.map { it.reads }.toSet().size)
         assertEquals(sources.size, sources.map { it.title }.toSet().size)
         val now = YearMonth.now()
-        sources.forEach { assertFalse("${it.name} checked in the future", it.checked.isAfter(now)) }
+        sources.forEach { assertFalse("${it.name} checked in the future", it.checked > now) }
     }
 
     @Test

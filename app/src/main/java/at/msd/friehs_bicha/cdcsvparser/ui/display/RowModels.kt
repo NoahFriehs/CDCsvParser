@@ -13,11 +13,12 @@ import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.LocalTime
-import java.time.YearMonth
 import kotlin.math.abs
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.number
+import kotlinx.datetime.yearMonth
 
 /** Row icon family, resolved by the adapter to a drawable + tint. */
 enum class TransactionIcon { CREDIT, DEBIT, PURCHASE, OTHER }
@@ -112,7 +113,7 @@ fun transactionIcon(typeName: String?): TransactionIcon {
  * such as bank statements): such a row shows its day only.
  */
 fun formatTransactionDate(date: LocalDateTime, localeTag: String? = null): String =
-    if (date.toLocalTime() == LocalTime.MIDNIGHT) DateFormats.day(date.toLocalDate(), localeTag)
+    if (date.time == LocalTime(0, 0)) DateFormats.day(date.date, localeTag)
     else DateFormats.dayTime(date, localeTag)
 
 /** [transactionRow] over a whole list (the device locale is read once). */
@@ -143,7 +144,7 @@ private fun transactionRow(transaction: Transaction, localeTag: String): Transac
     return TransactionRow(
         id = transaction.transactionId,
         date = transaction.date?.let { formatTransactionDate(it, localeTag) } ?: "",
-        monthKey = transaction.date?.let { DateFormats.month(YearMonth.from(it), localeTag) } ?: "",
+        monthKey = transaction.date?.let { DateFormats.month(it.date.yearMonth, localeTag) } ?: "",
         description = transaction.description,
         currency = transaction.currencyType,
         nativeAmount = if (known) StringHelper.formatAmountToString(native) else UNKNOWN_VALUE,
@@ -156,7 +157,7 @@ private fun transactionRow(transaction: Transaction, localeTag: String): Transac
         ),
         tokenSigned = tokenAmount,
         isCash = isCash,
-        day = transaction.date?.toLocalDate(),
+        day = transaction.date?.date,
         needsPrice = !known && !isCash && tokenAmount != 0.0,
         source = rowSourceOf(transaction.transHash, transaction.isCard, transaction.source),
     )

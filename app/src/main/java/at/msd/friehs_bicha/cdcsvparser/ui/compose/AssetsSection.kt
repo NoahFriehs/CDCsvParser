@@ -36,9 +36,10 @@ import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.app.NonFinancialAssetLine
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
-import java.time.LocalDateTime
+import at.msd.friehs_bicha.cdcsvparser.util.now
 import java.util.UUID
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDateTime
 
 /** The dialog state: [initial] = null is an add, a parsed row is an edit. */
 data class AssetDialogState(val initial: NonFinancialAssetLine?)

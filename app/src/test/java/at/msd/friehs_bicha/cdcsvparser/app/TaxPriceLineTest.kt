@@ -1,14 +1,14 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
-import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import kotlinx.datetime.LocalDate
 
 /** The entered tax price: its sheet line, and how it answers the tax pass's needs. */
 class TaxPriceLineTest {
 
-    private val day = LocalDate.of(2021, 5, 1)
+    private val day = LocalDate(2021, 5, 1)
 
     @Test
     fun theLineRoundTripsAndItsIdIsSheetSafe() {
@@ -46,7 +46,7 @@ class TaxPriceLineTest {
 
     @Test
     fun anEnteredPriceFillsOnlyWhatTheHistoryCannotAnswer() {
-        val d = { s: String -> LocalDate.parse(s).toEpochDay() }
+        val d = { s: String -> LocalDate.parse(s).toEpochDays() }
         val coins = mapOf("BTC" to listOf(d("2021-04-30") to 46000.0))
         val manual = TaxPriceLine.manual(
             listOf(
