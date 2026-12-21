@@ -80,7 +80,7 @@ internal fun CoreService.parseCombinedSelection(fileNames: List<String>, setting
     keepStoredSheet()
     CoreFx.handCachedRates()
     val firstArray = coreInput(firstType, fileNames[0], contents[0])
-    if (!initWithData(firstArray, firstArray.size, firstMode, logFilePath, PARSE_BUDGET_MS)) {
+    if (!initWithData(firstArray, firstMode, logFilePath, PARSE_BUDGET_MS)) {
         FileLog.w(TAG, "Combined selection: initialization with the first file failed; aborting.")
         errorCounter.post(errorCounter.value?.plus(1) ?: 1)
         return
@@ -114,7 +114,7 @@ internal fun CoreService.parseCombinedSelection(fileNames: List<String>, setting
             continue
         }
         val array = coreInput(type, fileNames[i], data)
-        if (appendWithData(array, array.size, coreMode, logFilePath, PARSE_BUDGET_MS)) {
+        if (appendWithData(array, coreMode, logFilePath, PARSE_BUDGET_MS)) {
             if (type == AppType.Custom) MappedImport.committed(fileNames[i])
             totalFailedLines += getFailedLines().coerceAtLeast(0)
             parsedFileNames += fileNames[i]

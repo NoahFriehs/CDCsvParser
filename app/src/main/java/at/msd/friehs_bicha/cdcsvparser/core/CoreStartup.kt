@@ -155,7 +155,7 @@ internal fun CoreService.rebuildCppStateFrom(csvFile: File) {
         }
         CoreFx.handCachedRates()
         val dataArray = coreInput(appType, csvFile.name, data)
-        if (initWithData(dataArray, dataArray.size, coreMode, logFilePath, PARSE_BUDGET_MS)) {
+        if (initWithData(dataArray, coreMode, logFilePath, PARSE_BUDGET_MS)) {
             // Consume the cut state of THIS re-parse: the fast-start leg
             // re-derives everything from the CSV, so the note must
             // describe this parse, not the pre-restart import.

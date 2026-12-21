@@ -122,7 +122,7 @@ internal fun CoreService.handleImport(lines: ArrayList<String>?, fileName: Strin
             keepStoredSheet()
             CoreFx.handCachedRates()
             val dataArray = coreInput(appType, fileName, data)
-            if (initWithData(dataArray, dataArray.size, coreMode, logFilePath, PARSE_BUDGET_MS)) {
+            if (initWithData(dataArray, coreMode, logFilePath, PARSE_BUDGET_MS)) {
                 FileLog.d(TAG, "Initialization with data successful.")
                 isRunning = true
                 if (appType == AppType.Custom) MappedImport.committed(fileName)

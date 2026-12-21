@@ -25,8 +25,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * The app-scoped host of the C++ core: one instance per process, created
- * on first use and never torn down (the class name is the JNI contract —
- * every native symbol is mangled from it). Each entry point queues its
+ * on first use and never torn down. Each entry point queues its
  * work on the single cpp-core thread; nothing depends on an Android
  * component being alive.
  */
@@ -129,7 +128,7 @@ class CoreService private constructor() {
      * thread.
      */
     internal fun heldCurrencies(): List<String> =
-        getCurrencies()?.toList() ?: emptyList()
+        codec.currencies() ?: emptyList()
 
     /**
      * Pushes prices into the core in [currencies] order (the setPrice
@@ -140,66 +139,54 @@ class CoreService private constructor() {
         setPrice(Array<Double>(currencies.size) { index -> prices[currencies[index]] ?: 0.0 })
     }
 
-    external fun init(logFilePath: String, savePath: String): Boolean
+    fun init(logFilePath: String, savePath: String): Boolean = codec.init(logFilePath, savePath)
+
     /** The core parse mode [lines] (header + first data row) ask for; -1 = undecided. */
-    external fun detectMode(lines: Array<String>): Int
-    external fun getFailedLines(): Int
-    external fun wasLastParseBudgetCut(): Boolean
-    external fun getLastParseUnprocessedRows(): Int
+    fun detectMode(lines: Array<String>): Int = codec.detectMode(lines.asList())
+    fun getFailedLines(): Int = codec.failedLines()
+    fun wasLastParseBudgetCut(): Boolean = codec.wasLastParseBudgetCut()
+    fun getLastParseUnprocessedRows(): Int = codec.lastParseUnprocessedRows()
 
-    external fun initWithData(
-        data: Array<String>,
-        dataSize: Int,
-        mode: Int,
-        logFilePath: String,
-        parseBudgetMs: Long
-    ): Boolean
+    fun initWithData(data: Array<String>, mode: Int, logFilePath: String, parseBudgetMs: Long): Boolean =
+        codec.initWithData(data.asList(), mode, logFilePath, parseBudgetMs)
 
-    external fun appendWithData(
-        data: Array<String>,
-        dataSize: Int,
-        mode: Int,
-        logFilePath: String,
-        parseBudgetMs: Long
-    ): Boolean
+    fun appendWithData(data: Array<String>, mode: Int, logFilePath: String, parseBudgetMs: Long): Boolean =
+        codec.appendWithData(data.asList(), mode, logFilePath, parseBudgetMs)
 
-    external fun getDuplicateSkips(): Long
+    fun getDuplicateSkips(): Long = codec.duplicateSkips()
 
-    external fun save(savePath: String): Boolean
-    external fun load(savePath: String)
+    fun save(savePath: String): Boolean = codec.save(savePath)
+    fun load(savePath: String) = codec.load(savePath)
 
-    external fun getModes(): Int
+    fun getModes(): Int = codec.modes()
 
-    external fun setWalletData(walletData: Array<String>)
-    external fun setTransactionData(transactionData: Array<String>)
-    external fun setCardWalletData(cardWalletData: Array<String>)
-    external fun setCardTransactionData(cardTransactionData: Array<String>)
-    external fun clearAll()
+    fun setWalletData(walletData: Array<String>) = codec.setWalletData(walletData.asList())
+    fun setTransactionData(transactionData: Array<String>) = codec.setTransactionData(transactionData.asList())
+    fun setCardWalletData(cardWalletData: Array<String>) = codec.setCardWalletData(cardWalletData.asList())
+    fun setCardTransactionData(cardTransactionData: Array<String>) =
+        codec.setCardTransactionData(cardTransactionData.asList())
+    fun clearAll() = codec.clearAll()
 
-    external fun calculateWalletBalances()
+    fun calculateWalletBalances() = codec.calculateBalances()
 
-    external fun getCurrencies(): Array<String>?
+    fun getCurrencies(): Array<String>? = codec.currencies()?.toTypedArray()
 
-    external fun setPrice(prices: Array<Double>)
+    fun setPrice(prices: Array<Double>) = codec.setPrice(prices.asList())
 
-    external fun getTotalMoneySpent(): Double
-    external fun getValueOfAssets(): Double
-    external fun getTotalBonus(): Double
+    fun getTotalMoneySpent(): Double = codec.totalMoneySpent()
+    fun getValueOfAssets(): Double = codec.totalValueOfAssets()
+    fun getTotalBonus(): Double = codec.totalBonus()
+    fun getTotalMoneySpentCard(): Double = codec.totalMoneySpentCard()
 
-    /**
-     * getTotalValueOfAssetsCard
-     */
-    external fun getTotalMoneySpentCard(): Double
+    fun getTransactionsAsString(): Array<String>? = codec.transactions()?.toTypedArray()
+    fun getWalletsAsString(): Array<String>? = codec.wallets()?.toTypedArray()
 
-    external fun getTransactionsAsString(): Array<String>?
-    external fun getWalletsAsString(): Array<String>?
+    fun getCardTransactionsAsStrings(): Array<String>? = codec.cardTransactions()?.toTypedArray()
+    fun getCardWalletsAsStrings(): Array<String>? = codec.cardWallets()?.toTypedArray()
 
-    external fun getCardTransactionsAsStrings(): Array<String>?
-    external fun getCardWalletsAsStrings(): Array<String>?
-
-    external fun getValueOfAssetsByWID(walletID: Int): Double
-    external fun getTotalBonusByWID(walletID: Int): Double
-    external fun getMoneySpentByWID(walletId: Int): Double
+    fun getValueOfAssetsByWID(walletID: Int): Double = codec.walletValue(walletID)
+    fun getTotalBonusByWID(walletID: Int): Double = codec.walletBonus(walletID)
+    fun getMoneySpentByWID(walletId: Int): Double = codec.walletSpent(walletId)
 
 
     companion object {
@@ -212,12 +199,15 @@ class CoreService private constructor() {
         // second) and far below the 5-minute UI watchdog.
         internal const val PARSE_BUDGET_MS = 120_000L
 
-        external fun getDailySeries(): Array<String>?
+        /** Every core call: the codec over the native library's one verb entry. */
+        private val codec = CoreCodec(JniCoreNative) { FileLog.e(TAG, it) }
 
-        external fun getDailyWalletSeries(): Array<String>?
+        fun getDailySeries(): Array<String>? = codec.dailySeries()?.toTypedArray()
+
+        fun getDailyWalletSeries(): Array<String>? = codec.dailyWalletSeries()?.toTypedArray()
 
         /** Coin movements booked without a cost: "CURRENCY;YYYY-MM-DD;qty" per wallet and day. */
-        external fun getUncostedLegs(): Array<String>?
+        fun getUncostedLegs(): Array<String>? = codec.uncostedLegs()?.toTypedArray()
 
         /**
          * Money spent bucketed into fixed [windowSeconds] slots from the
@@ -233,13 +223,8 @@ class CoreService private constructor() {
         suspend fun subDailySpentSeries(windowSeconds: Int, fromEpoch: Long): List<String> =
             withContext(coreDispatcher) {
                 if (!isRunning) return@withContext emptyList()
-                getSubDailySpentSeries(windowSeconds, fromEpoch)?.toList() ?: emptyList()
+                codec.subDailySpentSeries(windowSeconds, fromEpoch) ?: emptyList()
             }
-
-        private external fun getSubDailySpentSeries(
-            windowSeconds: Int,
-            fromEpoch: Long,
-        ): Array<String>?
 
         /**
          * Per-wallet UNPRICED token series in fixed [windowSeconds] slots:
@@ -262,13 +247,8 @@ class CoreService private constructor() {
         suspend fun subDailyWalletSeries(windowSeconds: Int, fromEpoch: Long): List<String> =
             withContext(coreDispatcher) {
                 if (!isRunning) return@withContext emptyList()
-                getSubDailyWalletSeries(windowSeconds, fromEpoch)?.toList() ?: emptyList()
+                codec.subDailyWalletSeries(windowSeconds, fromEpoch) ?: emptyList()
             }
-
-        private external fun getSubDailyWalletSeries(
-            windowSeconds: Int,
-            fromEpoch: Long,
-        ): Array<String>?
 
         /**
          * The static baseline EUR price for [symbol] (the C++ canon -
@@ -281,9 +261,7 @@ class CoreService private constructor() {
          * lifetime).
          */
         fun staticBaselinePrice(symbol: String): Double =
-            if (isCoreInitialized) getStaticPrice(symbol) else 0.0
-
-        private external fun getStaticPrice(symbol: String): Double
+            if (isCoreInitialized) codec.staticPrice(symbol) else 0.0
 
         /**
          * The user-owned balance sheet (liabilities): user-maintained
@@ -319,7 +297,7 @@ class CoreService private constructor() {
         fun sheetLines(kind: String): List<String> = onCoreThread {
             if (!isCoreInitialized) return@onCoreThread emptyList()
             instance.ensureLiveCore()
-            sheetList(kind)?.toList() ?: emptyList()
+            sheetList(kind) ?: emptyList()
         }
 
         /**
@@ -353,10 +331,10 @@ class CoreService private constructor() {
         fun query(q: String): List<String> = onCoreThread {
             if (!isCoreInitialized) return@onCoreThread emptyList()
             instance.ensureLiveCore()
-            coreQuery(q)?.toList() ?: emptyList()
+            coreQuery(q) ?: emptyList()
         }
 
-        private external fun coreQuery(query: String): Array<String>?
+        private fun coreQuery(query: String): List<String>? = codec.query(query)
 
         /**
          * The core log's level for this process (2 = VERBOSE .. 6 = ERROR,
@@ -390,7 +368,7 @@ class CoreService private constructor() {
         fun manualLines(): List<String> = onCoreThread {
             if (!isCoreInitialized) return@onCoreThread emptyList()
             instance.ensureLiveCore()
-            sheetList(ManualTxLine.KIND)?.toList() ?: emptyList()
+            sheetList(ManualTxLine.KIND) ?: emptyList()
         }
 
         /**
@@ -405,12 +383,12 @@ class CoreService private constructor() {
          */
         fun netWorthSnapshot(): List<String> = onCoreThread {
             if (!isCoreInitialized) return@onCoreThread emptyList()
-            sheetSnapshot()?.toList() ?: emptyList()
+            sheetSnapshot() ?: emptyList()
         }
 
         /** The per-wallet daily series of the live core (empty without one); joins the cpp-core thread. */
         fun walletSeries(): List<String> = onCoreThread {
-            if (isRunning) getDailyWalletSeries()?.toList() ?: emptyList() else emptyList()
+            if (isRunning) codec.dailyWalletSeries() ?: emptyList() else emptyList()
         }
 
         /** The securities still held (a position sold to 0 needs no quote); joins the cpp-core thread. */
@@ -525,7 +503,7 @@ class CoreService private constructor() {
             if (!isRunning) return@onCoreThread emptyList()
             if (instance.heldCurrencies().isEmpty()) return@onCoreThread emptyList()
             QuoteStores.pushAll(instance)
-            alertCheck()?.toList() ?: emptyList()
+            alertCheck() ?: emptyList()
         }
 
         /**
@@ -585,31 +563,31 @@ class CoreService private constructor() {
         }
 
 
-        private external fun sheetSet(line: String): Boolean
+        private fun sheetSet(line: String): Boolean = codec.sheetSet(line)
 
-        private external fun sheetDelete(kindId: String): Boolean
+        private fun sheetDelete(kindId: String): Boolean = codec.sheetDelete(kindId)
 
-        private external fun sheetClear()
+        private fun sheetClear() = codec.sheetClear()
 
-        private external fun sheetList(kind: String): Array<String>?
+        private fun sheetList(kind: String): List<String>? = codec.sheetList(kind)
 
-        private external fun sheetSnapshot(): Array<String>?
+        private fun sheetSnapshot(): List<String>? = codec.sheetSnapshot()
 
+        private fun exportCsv(): String? = codec.exportCsv()
 
-        private external fun exportCsv(): String?
+        private fun alertCheck(): List<String>? = codec.alertCheck()
 
-        private external fun alertCheck(): Array<String>?
+        private fun computeReturns(series: String): String? = codec.computeReturns(series)
 
-        private external fun computeReturns(series: String): String?
+        private fun previewMapped(lines: List<String>, profile: String): List<String>? =
+            codec.previewMapped(lines, profile)
 
-        private external fun previewMapped(lines: Array<String>, profile: String): Array<String>?
-
-        private external fun mappedBuiltins(): Array<String>?
+        private fun mappedBuiltins(): List<String>? = codec.mappedBuiltins()
 
         /** [lines] read through [profile] as the core would import them; null = the core rejected the profile. */
         fun mappingPreview(lines: List<String>, profile: MappingProfile): MappingPreview? = onCoreThread {
             if (!isCoreInitialized) return@onCoreThread null
-            MappingPreview.parse(previewMapped(lines.toTypedArray(), profile.toLine())?.toList().orEmpty())
+            MappingPreview.parse(previewMapped(lines, profile.toLine()).orEmpty())
         }
 
         /** The core's built-in mapping profiles. */
