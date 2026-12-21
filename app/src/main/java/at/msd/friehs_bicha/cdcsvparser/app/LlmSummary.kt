@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
+import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -12,7 +13,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
-import java.util.Locale
 
 /**
  * The wrap-up's optional text summary: the prompt (aggregates only - no
@@ -277,6 +277,6 @@ object LlmSummary {
 
     private val LOCAL_SUFFIXES = listOf(".local", ".lan", ".home.arpa", ".internal")
 
-    private fun eur(v: Double) = String.format(Locale.ROOT, "%.2f EUR", v)
-    private fun pct(v: Double) = String.format(Locale.ROOT, "%+.2f %%", v * 100.0)
+    private fun eur(v: Double) = Fmt.fixed(v, 2) + " EUR"
+    private fun pct(v: Double) = Fmt.signedFixed(v * 100.0, 2) + " %"
 }

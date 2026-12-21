@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.util
 
-import java.util.Locale
 
 /**
  * A number the user typed. A comma is always a decimal mark (a German
@@ -37,5 +36,5 @@ object TypedNumber {
         return if (dotGroups) plain.replace('.', ',') else plain
     }
 
-    private fun isGermanLocale(): Boolean = Locale.getDefault().language == "de"
+    private fun isGermanLocale(): Boolean = Fmt.isGerman()
 }

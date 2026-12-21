@@ -1,6 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
-import java.util.Locale
+import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 
 /**
  * The core's look-through (`coreQuery("LOOKTHROUGH;<dimension>;<FC lines>")`)
@@ -66,7 +66,7 @@ object LookThroughLines {
 
     fun splitLine(isin: String, dimension: Dimension, weights: List<Pair<String, Double>>): String =
         "FS;${splitId(isin, dimension)};$isin;${dimension.name};" +
-            weights.joinToString("|") { (k, v) -> k + "=" + String.format(Locale.ROOT, "%.2f", v) }
+            weights.joinToString("|") { (k, v) -> k + "=" + Fmt.fixed(v, 2) }
 
     /** The manual splits on the sheet: (isin, dimension) -> weights in input order. */
     fun splits(lines: List<String>): Map<Pair<String, Dimension>, List<Pair<String, Double>>> =
@@ -97,8 +97,8 @@ object LookThroughLines {
             if (!(value > 0.0)) return null
             val raw = m.groupValues[1].trim().replace('|', '/').replace('=', '-')
             val key = when (dimension) {
-                Dimension.COUNTRY -> raw.uppercase(Locale.ROOT).takeIf { it.length == 2 && it.all(Char::isLetter) } ?: return null
-                Dimension.REGION -> raw.uppercase(Locale.ROOT).replace(' ', '_').takeIf { it in REGIONS || it == "OTHER" } ?: return null
+                Dimension.COUNTRY -> raw.uppercase().takeIf { it.length == 2 && it.all(Char::isLetter) } ?: return null
+                Dimension.REGION -> raw.uppercase().replace(' ', '_').takeIf { it in REGIONS || it == "OTHER" } ?: return null
                 else -> raw
             }
             if (key in out) return null
@@ -110,5 +110,5 @@ object LookThroughLines {
 
     /** The editor's text of existing weights. */
     fun splitText(weights: List<Pair<String, Double>>): String =
-        weights.joinToString(", ") { (k, v) -> "$k " + String.format(Locale.ROOT, "%.2f", v).trimEnd('0').trimEnd('.') }
+        weights.joinToString(", ") { (k, v) -> "$k " + Fmt.fixed(v, 2).trimEnd('0').trimEnd('.') }
 }

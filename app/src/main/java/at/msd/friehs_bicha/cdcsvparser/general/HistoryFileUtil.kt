@@ -20,7 +20,7 @@ object HistoryFileUtil {
 
     /** Lowercase hex digest; used only for content-identity comparisons. */
     fun sha256(bytes: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 
     /**
      * First file of [existing] that is content-identical to [incomingBytes]:

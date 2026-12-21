@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
+import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -10,7 +11,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import java.util.Locale
 
 /**
  * The issuers' published fund holdings, parsed and summarized for the
@@ -148,7 +148,7 @@ object FundSources {
                 isin = o["isin"].str(),
                 name = o["issuerName"].str() ?: return@mapNotNull null,
                 weightPct = o["marketValuePercentage"].num() ?: return@mapNotNull null,
-                country = o["bloombergIsoCountry"].str()?.uppercase(Locale.ROOT)?.takeIf { it.length == 2 },
+                country = o["bloombergIsoCountry"].str()?.uppercase()?.takeIf { it.length == 2 },
                 sector = sector(o["gicsSectorDescription"].str()),
             )
         }
@@ -196,8 +196,8 @@ object FundSources {
         val n = name?.trim().orEmpty()
         if (n.isEmpty()) return null
         if (n.length == 2 && n.all { it.isUpperCase() }) return n
-        ALIASES[n.lowercase(Locale.ROOT)]?.let { return it }
-        return COUNTRIES[n.lowercase(Locale.ROOT)]
+        ALIASES[n.lowercase()]?.let { return it }
+        return COUNTRIES[n.lowercase()]
     }
 
     /** A GICS sector name for a GICS or an ICB name; null = none / unknown. */
@@ -230,9 +230,7 @@ object FundSources {
     )
 
     private val COUNTRIES: Map<String, String> by lazy {
-        Locale.getISOCountries().associateBy {
-            Locale.Builder().setRegion(it).build().getDisplayCountry(Locale.ENGLISH).lowercase(Locale.ROOT)
-        }
+        Fmt.isoCountries().associateBy { Fmt.countryName(it, Fmt.ENGLISH).orEmpty().lowercase() }
     }
 
     /** A key the core's ';' / '|' lines can carry. */
@@ -240,7 +238,7 @@ object FundSources {
 
     private fun clean(s: String): String = s.replace(';', ',').replace('|', '/').trim()
 
-    private fun fmt(v: Double): String = String.format(Locale.ROOT, "%.6f", v)
+    private fun fmt(v: Double): String = Fmt.fixed(v, 6)
 
     private fun JsonElement?.obj(): JsonObject? = this as? JsonObject
     private fun JsonElement?.arr(): JsonArray? = this as? JsonArray

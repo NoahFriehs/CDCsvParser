@@ -2,8 +2,8 @@ package at.msd.friehs_bicha.cdcsvparser.app.networth
 
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.PriceSeries
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
+import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import java.time.LocalDate
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -262,5 +262,5 @@ object ReturnSeriesBuilder {
 
     /** Six decimals - the house's std::to_string convention; the core's
      * strict double parser reads it back verbatim. */
-    private fun format(v: Double): String = String.format(Locale.US, "%.6f", v)
+    private fun format(v: Double): String = Fmt.fixed(v, 6)
 }

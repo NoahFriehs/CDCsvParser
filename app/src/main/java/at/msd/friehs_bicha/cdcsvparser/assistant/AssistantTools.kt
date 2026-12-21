@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.assistant
 
 import at.msd.friehs_bicha.cdcsvparser.app.LlmWire
+import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -11,7 +12,6 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import java.time.LocalDate
 import java.time.YearMonth
-import java.util.Locale
 
 /**
  * The assistant's read-only tools: the catalogue the model sees and what
@@ -116,9 +116,9 @@ object AssistantTools {
                 "tax_year" -> year(args).let { "tax ($it)" to taxYear(it, source) }
                 "e1kv" -> year(args).let { "E1kv ($it)" to e1kv(it, source) }
                 "income" -> "income" to income(source)
-                "look_through" -> args.str("dimension").orEmpty().uppercase(Locale.ROOT).let { d ->
+                "look_through" -> args.str("dimension").orEmpty().uppercase().let { d ->
                     require(d in setOf("REGION", "COUNTRY", "SECTOR", "HOLDING")) { "dimension must be REGION, COUNTRY, SECTOR or HOLDING" }
-                    "look-through (${d.lowercase(Locale.ROOT)})" to lookThrough(d, source)
+                    "look-through (${d.lowercase()})" to lookThrough(d, source)
                 }
                 else -> return Output(name, "unknown tool $name", isError = true)
             }
@@ -149,14 +149,14 @@ object AssistantTools {
     }
 
     private fun transactions(args: JsonObject, source: ToolSource): String {
-        val asset = args.str("asset")?.uppercase(Locale.ROOT)
-        val text = args.str("contains")?.lowercase(Locale.ROOT)
+        val asset = args.str("asset")?.uppercase()
+        val text = args.str("contains")?.lowercase()
         val from = args.str("from")?.let(::day)
         val to = args.str("to")?.let(::day)
         val limit = ((args["limit"] as? JsonPrimitive)?.intOrNull ?: MAX_TRANSACTIONS).coerceIn(1, MAX_TRANSACTIONS)
         val matches = source.transactions().filter { t ->
             (asset == null || t.currency.equals(asset, ignoreCase = true)) &&
-                (text == null || t.description.lowercase(Locale.ROOT).contains(text)) &&
+                (text == null || t.description.lowercase().contains(text)) &&
                 (from == null || (t.date != null && t.date >= from)) &&
                 (to == null || (t.date != null && t.date <= to))
         }.sortedByDescending { it.date }
@@ -175,7 +175,7 @@ object AssistantTools {
     }
 
     private fun spendingHistory(category: String?, source: ToolSource): String {
-        val arg = category?.trim()?.uppercase(Locale.ROOT)?.ifEmpty { null } ?: "ALL"
+        val arg = category?.trim()?.uppercase()?.ifEmpty { null } ?: "ALL"
         return lines("HIS;month;eur (LIM;budget)", source.query("HISTORY;$arg"))
     }
 
@@ -261,11 +261,11 @@ object AssistantTools {
     private fun day(s: String): LocalDate =
         runCatching { LocalDate.parse(s.trim()) }.getOrElse { throw IllegalArgumentException("dates must be YYYY-MM-DD") }
 
-    private fun num(v: Double): String = String.format(Locale.ROOT, "%.8f", v).trimEnd('0').trimEnd('.')
+    private fun num(v: Double): String = Fmt.fixed(v, 8).trimEnd('0').trimEnd('.')
 
     /** A EUR figure: cents, no trailing zeros ("134.33", "1150"). */
     private fun eur(v: Double): String =
-        if (Math.abs(v) < 0.005) "0" else String.format(Locale.ROOT, "%.2f", v).trimEnd('0').trimEnd('.')
+        if (Math.abs(v) < 0.005) "0" else Fmt.fixed(v, 2).trimEnd('0').trimEnd('.')
 
     private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
 

@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
 import at.msd.friehs_bicha.cdcsvparser.util.Decimal
+import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import java.time.LocalDate
 
 /**
@@ -139,7 +140,7 @@ data class LiabilityLine(
          */
         fun formatDecimal(value: Double): String {
             val v = if (value.isFinite() && value >= 0.0) value else 0.0
-            val s = String.format(java.util.Locale.US, "%.10g", v)
+            val s = Fmt.significant(v, 10)
             // Plain digits also for tiny amounts (the core line reads either, people read these).
             if (s.contains('e') || s.contains('E')) return Decimal.trimmed(s)
             return s.trimEnd('0').trimEnd('.')

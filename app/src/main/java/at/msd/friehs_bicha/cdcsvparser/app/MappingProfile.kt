@@ -133,7 +133,7 @@ data class MappingProfile(
 
         fun encode(s: String): String = buildString {
             for (c in s) {
-                if (c in ENCODED) append('%').append(String.format(java.util.Locale.ROOT, "%02X", c.code))
+                if (c in ENCODED) append('%').append(c.code.toString(16).uppercase().padStart(2, '0'))
                 else append(c)
             }
         }

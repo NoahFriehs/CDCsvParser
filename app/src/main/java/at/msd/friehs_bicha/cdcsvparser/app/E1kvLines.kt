@@ -1,7 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
 import at.msd.friehs_bicha.cdcsvparser.util.Decimal
-import java.util.Locale
+import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 
 /**
  * The core's E1kv placement (`coreQuery("E1KV;<prices>")`): per year the
@@ -51,11 +51,11 @@ object E1kvLines {
     }
 
     /** The amount as FinanzOnline takes it: two decimals, a decimal comma, no grouping. */
-    fun formAmount(v: Double): String = String.format(Locale.ROOT, "%.2f", v).replace('.', ',')
+    fun formAmount(v: Double): String = Fmt.fixed(v, 2).replace('.', ',')
 
     /** The foreign withholding tax entry of [year]: one per year, its id fixed by the year. */
     fun foreignTaxLine(year: Int, eur: Double): String =
-        "QW;y$year;$year;" + String.format(Locale.ROOT, "%.2f", eur)
+        "QW;y$year;$year;" + Fmt.fixed(eur, 2)
 
     fun foreignTaxKey(year: Int): String = "QWy$year"
 
