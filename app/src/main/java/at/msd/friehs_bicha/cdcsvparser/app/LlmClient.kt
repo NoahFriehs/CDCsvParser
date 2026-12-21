@@ -27,6 +27,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.io.IOException
+import kotlin.concurrent.Volatile
 
 /**
  * Sends a [LlmSummary] request. Blocking - call it off the main thread.

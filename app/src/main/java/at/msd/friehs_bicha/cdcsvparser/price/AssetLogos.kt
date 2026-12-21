@@ -20,6 +20,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 
 /**
  * Coin logos for the list avatars: the URL from CoinGecko's market rows of
@@ -37,6 +39,7 @@ object AssetLogos {
 
     private val memory = LruCache<String, ImageBitmap>(64)
     private val misses = HashSet<String>()
+    private val missesLock = SynchronizedObject()
     private val lock = Mutex()
     private val versionState = MutableStateFlow(0)
 
@@ -67,11 +70,11 @@ object AssetLogos {
     fun cached(context: Context, symbol: String): ImageBitmap? {
         if (CryptoPricesCryptoCompare.noLivePrice(symbol)) return null
         memory.get(symbol)?.let { return it }
-        synchronized(misses) { if (symbol in misses) return null }
+        synchronized(missesLock) { if (symbol in misses) return null }
         val file = fileOf(context, symbol)
         val bitmap = if (file.isFile) runCatching { BitmapFactory.decodeFile(file.path) }.getOrNull() else null
         if (bitmap == null) {
-            synchronized(misses) { misses.add(symbol) }
+            synchronized(missesLock) { misses.add(symbol) }
             return null
         }
         return bitmap.asImageBitmap().also { memory.put(symbol, it) }
@@ -106,7 +109,7 @@ object AssetLogos {
                 }.onSuccess {
                     index[symbol] = System.currentTimeMillis()
                     memory.remove(symbol)
-                    synchronized(misses) { misses.remove(symbol) }
+                    synchronized(missesLock) { misses.remove(symbol) }
                     landed++
                 }
             }
@@ -122,7 +125,7 @@ object AssetLogos {
     fun wipe(context: Context) {
         dir(context).deleteRecursively()
         memory.evictAll()
-        synchronized(misses) { misses.clear() }
+        synchronized(missesLock) { misses.clear() }
         versionState.value++
     }
 

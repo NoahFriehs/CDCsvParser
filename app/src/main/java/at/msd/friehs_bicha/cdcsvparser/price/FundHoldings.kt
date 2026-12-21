@@ -27,6 +27,8 @@ import at.msd.friehs_bicha.cdcsvparser.util.exists
 import at.msd.friehs_bicha.cdcsvparser.util.readText
 import at.msd.friehs_bicha.cdcsvparser.util.writeAtomic
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 
 /**
  * The fund compositions of the held ETFs, fetched from their issuers and
@@ -49,8 +51,8 @@ object FundHoldings {
     private val client = httpClient(OkHttp.create(), HttpTimeouts(15_000, 60_000, null), followRedirects = true)
     private val json = Json { ignoreUnknownKeys = true }
     private val serializer = MapSerializer(String.serializer(), Fund.serializer())
-    private val lock = Any()
-    private val refreshLock = Any()
+    private val lock = SynchronizedObject()
+    private val refreshLock = SynchronizedObject()
 
     private fun file() = Path(AppDirs.filesDir, CACHE_FILE_NAME)
 

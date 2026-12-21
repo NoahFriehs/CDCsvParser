@@ -1,8 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
-import java.util.concurrent.atomic.AtomicLong
 import kotlinx.datetime.LocalDate
+import kotlinx.atomicfu.atomic
 
 /**
  * A deep daily-EUR price source (history beyond CoinGecko's public 365-day
@@ -226,13 +226,13 @@ internal fun olderPart(winner: List<Pair<Long, Double>>, other: List<Pair<Long, 
  * [spacingMs] after the previous one. Blocking - the callers run on IO.
  */
 class CallSpacer(private val spacingMs: Long) {
-    private val nextCallMs = AtomicLong(0L)
+    private val nextCallMs = atomic(0L)
 
     fun space() {
         val now = System.currentTimeMillis()
-        val target = nextCallMs.get()
+        val target = nextCallMs.value
         if (now < target) Thread.sleep(target - now)
-        nextCallMs.set(maxOf(now, target) + spacingMs)
+        nextCallMs.value = maxOf(now, target) + spacingMs
     }
 }
 

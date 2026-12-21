@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.util
 
-import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -8,7 +7,6 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -16,19 +14,21 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
+import kotlinx.atomicfu.atomic
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.concurrent.Volatile
 
 /**
  * The storage behind [PreferenceHelper]: the DataStore, its in-memory cache
- * (synchronous reads, async writes) and the one-shot legacy migration.
+ * (synchronous reads, async writes) and the one-shot legacy migration. The
+ * platform hands in the store and the legacy values ([AndroidPreferences]).
  */
 internal object PreferenceStore {
     private const val LOAD_TIMEOUT_MS = 500L
-    private const val DATASTORE_FILE = "settings.preferences_pb"
-
-    private val Context.dataStore by preferencesDataStore(name = DATASTORE_FILE)
+    const val DATASTORE_FILE = "settings.preferences_pb"
 
     private var dataStore: DataStore<Preferences>? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -44,22 +44,20 @@ internal object PreferenceStore {
     // stop waiting after LOAD_TIMEOUT_MS): newer than the store's copy.
     private val writtenBeforeLoad = HashSet<String>()
     private val loadWaiters = ArrayList<() -> Unit>()
-    private val cacheLock = Any()
-    private val loadDone = AtomicBoolean(false)
+    private val cacheLock = SynchronizedObject()
+    private val initLock = SynchronizedObject()
+    private val loadDone = atomic(false)
     @Volatile
-    private var loaded = CountDownLatch(1)
+    private var loaded = CompletableDeferred<Unit>()
     private var initialized = false
 
     /**
-     * Loads the DataStore into the in-memory cache and migrates the legacy
-     * SharedPreferences once. Safe to call more than once.
+     * Loads [ds] into the in-memory cache and migrates the [legacy] values
+     * once. Safe to call more than once.
      */
-    @Synchronized
-    fun init(context: Context) {
+    fun init(ds: DataStore<Preferences>, legacy: LegacyPrefs): Unit = synchronized(initLock) {
         if (initialized) return
         initialized = true
-        val appContext = context.applicationContext
-        val ds = appContext.dataStore
         dataStore = ds
         scope.launch {
             val prefs = try {
@@ -75,7 +73,7 @@ internal object PreferenceStore {
             // store (legacy int ordinal vs. name string); the string is the
             // newer format and wins.
             prefs[stringPreferencesKey(PreferenceHelper.TYPE_KEY)]?.let { migrated[PreferenceHelper.TYPE_KEY] = it }
-            migrateLegacyPrefs(appContext, migrated)
+            migrateLegacyPrefs(legacy, migrated)
             applyLoaded(migrated)
         }
     }
@@ -91,10 +89,10 @@ internal object PreferenceStore {
                 if (present) cache[key] = value else cache.remove(key)
             }
             writtenBeforeLoad.clear()
-            loadDone.set(true)
+            loadDone.value = true
             loadWaiters.toList().also { loadWaiters.clear() }
         }
-        loaded.countDown()
+        loaded.complete(Unit)
         waiters.forEach { it() }
     }
 
@@ -106,8 +104,8 @@ internal object PreferenceStore {
      */
     fun whenLoaded(block: () -> Unit) {
         val runNow = synchronized(cacheLock) {
-            if (!loadDone.get()) loadWaiters += block
-            loadDone.get()
+            if (!loadDone.value) loadWaiters += block
+            loadDone.value
         }
         if (runNow) block()
     }
@@ -119,22 +117,22 @@ internal object PreferenceStore {
             writtenBeforeLoad.clear()
             loadWaiters.clear()
         }
-        loadDone.set(false)
-        loaded = CountDownLatch(1)
+        loadDone.value = false
+        loaded = CompletableDeferred()
     }
 
     /**
-     * Copies legacy SharedPreferences values for keys the DataStore does
+     * Copies the legacy values for keys the DataStore does
      * not hold yet. Int values that were stored as strings (and vice
      * versa) are normalized to Int where the key is known to be numeric.
      */
-    private fun migrateLegacyPrefs(context: Context, target: HashMap<String, Any?>) {
-        val legacy = try {
-            context.getSharedPreferences(PreferenceHelper.PREFS_NAME, Context.MODE_PRIVATE)
+    private fun migrateLegacyPrefs(legacy: LegacyPrefs, target: HashMap<String, Any?>) {
+        val values = try {
+            legacy.values()
         } catch (_: Exception) {
             return
         }
-        for ((key, value) in legacy.all) {
+        for ((key, value) in values) {
             if (target.containsKey(key)) continue
             when (value) {
                 is Boolean -> target[key] = value
@@ -166,8 +164,8 @@ internal object PreferenceStore {
     }
 
     fun awaitLoaded() {
-        if (!loadDone.get()) {
-            loaded.await(LOAD_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        if (!loadDone.value) {
+            runBlocking { withTimeoutOrNull(LOAD_TIMEOUT_MS) { loaded.await() } }
         }
     }
 
@@ -183,7 +181,7 @@ internal object PreferenceStore {
     fun put(key: String, value: Any?) {
         synchronized(cacheLock) {
             cache[key] = value
-            if (!loadDone.get()) writtenBeforeLoad += key
+            if (!loadDone.value) writtenBeforeLoad += key
         }
     }
 
@@ -232,7 +230,7 @@ internal object PreferenceStore {
     fun remove(key: String) {
         synchronized(cacheLock) {
             cache.remove(key)
-            if (!loadDone.get()) writtenBeforeLoad += key
+            if (!loadDone.value) writtenBeforeLoad += key
         }
         val ds = dataStore ?: return
         writes.launch {
@@ -253,17 +251,14 @@ internal object PreferenceStore {
         dataStore?.data?.first()?.get(booleanPreferencesKey(key))
     }
 
-    /** Clears the store, the cache and the legacy SharedPreferences (see [PreferenceHelper.clearAllStored]). */
-    fun clearAll(context: Context) {
+    /** Clears the store ([ds] until [init] ran), the cache and the [legacy] values (see [PreferenceHelper.clearAllStored]). */
+    fun clearAll(ds: DataStore<Preferences>, legacy: LegacyPrefs) {
         synchronized(cacheLock) { cache.clear() }
-        val ds = dataStore ?: context.dataStore
+        val store = dataStore ?: ds
         writes.launch {
             try {
-                ds.edit { it.clear() }
-                // The interface clear() is gone in API 37 - the only
-                // reset left is the editor's.
-                context.getSharedPreferences(PreferenceHelper.PREFS_NAME, Context.MODE_PRIVATE)
-                    .edit().clear().apply()
+                store.edit { it.clear() }
+                legacy.clear()
             } catch (e: Exception) {
                 FileLog.e(TAG, "clearAll failed: $e")
             }
@@ -271,4 +266,10 @@ internal object PreferenceStore {
     }
 
     private const val TAG = "PreferenceStore"
+}
+
+/** The settings of the app's pre-DataStore storage: read once for the migration, cleared with the store. */
+internal interface LegacyPrefs {
+    fun values(): Map<String, Any?>
+    fun clear()
 }

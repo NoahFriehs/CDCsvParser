@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import kotlin.concurrent.Volatile
 
 /**
  * CoinGecko rate-limit state.

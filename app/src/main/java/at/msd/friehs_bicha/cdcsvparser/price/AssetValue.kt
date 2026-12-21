@@ -8,25 +8,30 @@ import at.msd.friehs_bicha.cdcsvparser.core.WipeEpoch
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
 import kotlinx.io.files.Path
-import java.io.Serializable
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import at.msd.friehs_bicha.cdcsvparser.util.exists
 import at.msd.friehs_bicha.cdcsvparser.util.readText
 import at.msd.friehs_bicha.cdcsvparser.util.writeAtomic
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
+import at.msd.friehs_bicha.cdcsvparser.util.ConcurrentMap
+import at.msd.friehs_bicha.cdcsvparser.util.ConcurrentSet
+import at.msd.friehs_bicha.cdcsvparser.util.serialDispatcher
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
+import kotlin.concurrent.Volatile
 
 /**
  * Asset value class
  *
- * Price lookups that touch the network run on a shared daemon executor.
+ * Price lookups that touch the network run on one shared price-check thread.
  * The volatile flags keep success/failure state consistent across threads.
  */
-class AssetValue private constructor() : Serializable {
+class AssetValue private constructor() {
     internal val cache = PriceCache()
 
     /**
@@ -46,10 +51,11 @@ class AssetValue private constructor() : Serializable {
 
     /**
      * Writes the cache to [cacheFile]; a failure only costs the next cold
-     * start. Synchronized: the bulk fetch and the worker refresh both write.
+     * start. Locked: the bulk fetch and the worker refresh both write.
      */
-    @Synchronized
-    private fun persistCache() {
+    private val persistLock = SynchronizedObject()
+
+    private fun persistCache(): Unit = synchronized(persistLock) {
         val file = cacheFile ?: return
         runCatching { file.writeAtomic(cache.toJson()) }.onFailure { FileLog.w("AssetValue", "Writing the price cache file failed: $it") }
     }
@@ -65,7 +71,7 @@ class AssetValue private constructor() : Serializable {
      * known to have none, so the cards stop waiting for them - they stay
      * out of the cache (no manufactured 0.0) and in the no-price note.
      */
-    val answeredWithoutPrice: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    val answeredWithoutPrice = ConcurrentSet<String>()
 
     @Volatile
     var isConnected = true
@@ -79,7 +85,7 @@ class AssetValue private constructor() : Serializable {
      * the table is read-only for the process lifetime, so a per-symbol
      * memo is exact. 0.0 = unknown symbol.
      */
-    private val staticPriceMemo = ConcurrentHashMap<String, Double>()
+    private val staticPriceMemo = ConcurrentMap<String, Double>()
 
     /**
      * The static baseline lookup behind [staticPrice] (test seam: the
@@ -184,13 +190,16 @@ class AssetValue private constructor() : Serializable {
 
         @Volatile
         private var instance: AssetValue? = null
+        private val instanceLock = SynchronizedObject()
 
         /**
-         * Shared single daemon thread for price checks (network calls).
+         * One shared thread for price checks (network calls). A failed check
+         * is logged; the flags it leaves say what happened.
          */
-        private val executor: ExecutorService = Executors.newSingleThreadExecutor {
-            Thread(it, "price-check").apply { isDaemon = true }
-        }
+        private val priceChecks = CoroutineScope(
+            SupervisorJob() + serialDispatcher("price-check") +
+                CoroutineExceptionHandler { _, e -> FileLog.e("AssetValue", "Price check failed: $e") },
+        )
 
         /**
          * Returns the running instance of AssetValue
@@ -207,7 +216,7 @@ class AssetValue private constructor() : Serializable {
         fun getInstance(): AssetValue {
             // Double-checked locking; the instance is final after construction.
             return instance
-                ?: synchronized(AssetValue::class.java) {
+                ?: synchronized(instanceLock) {
                     instance
                         ?: AssetValue().also { instance = it }
                 }
@@ -375,7 +384,7 @@ class AssetValue private constructor() : Serializable {
 
     /**
      * Fetches the prices of the symbols that have no FRESH cache entry
-     * with one bulk provider call on the background executor, then
+     * with one bulk provider call on the price-check thread, then
      * invokes [onCompleted] so the caller can re-post re-priced data.
      *
      * Stale entries are shown to the user by design during the TTL gap,
@@ -400,14 +409,14 @@ class AssetValue private constructor() : Serializable {
         // probe that brings it back (a flag set by a failed background pass
         // would otherwise stick while the cards show cached prices).
         if (fetchInFlight) {
-            // Set before the executor call, so overlapping fires from the
+            // Set before the fetch is queued, so overlapping fires from the
             // parse pass and the stale-price refresh cannot double-fetch.
             return
         }
         fetchInFlight = true
         // Read before the fetch is queued: a wipe while it waits counts too.
         val epoch = WipeEpoch.current()
-        executor.execute {
+        priceChecks.launch {
             val flagsBefore = isConnected to isRunning
             var cached = false
             try {
@@ -481,11 +490,11 @@ class AssetValue private constructor() : Serializable {
 
     /**
      * Checks network connectivity by fetching a probe price on the
-     * background executor.
+     * price-check thread.
      */
     fun check() {
         val epoch = WipeEpoch.current()
-        executor.execute {
+        priceChecks.launch {
             when (val priceApi = priceProvider.getPricesBulk(listOf("BTC"))["BTC"]) {
                 null -> {
                     FileLog.e("AssetValue", "API error")
@@ -506,10 +515,5 @@ class AssetValue private constructor() : Serializable {
                 }
             }
         }
-    }
-
-    internal fun shutdown() {
-        executor.shutdown()
-        executor.awaitTermination(1, TimeUnit.SECONDS)
     }
 }

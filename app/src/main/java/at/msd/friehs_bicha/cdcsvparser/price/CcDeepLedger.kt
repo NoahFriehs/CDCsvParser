@@ -12,6 +12,8 @@ import at.msd.friehs_bicha.cdcsvparser.util.exists
 import at.msd.friehs_bicha.cdcsvparser.util.readText
 import at.msd.friehs_bicha.cdcsvparser.util.writeAtomic
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 
 /**
  * What the keyed CryptoCompare deep source has spent and already learned,
@@ -47,38 +49,33 @@ class CcDeepLedger(
         val served: Map<String, Served> = emptyMap(),
     )
 
+    private val lock = SynchronizedObject()
     private var state = State()
     private var loadedEpoch: Long? = null
 
-    @Synchronized
-    fun callsThisMonth(): Int = current().let { if (it.month == month()) it.calls else 0 }
+    fun callsThisMonth(): Int = synchronized(lock) { current().let { if (it.month == month()) it.calls else 0 } }
 
-    @Synchronized
-    fun countCall() {
+    fun countCall() = synchronized(lock) {
         val s = current()
         val month = month()
         update(s.copy(month = month, calls = if (s.month == month) s.calls + 1 else 1))
     }
 
-    @Synchronized
-    fun isUnknown(symbol: String): Boolean = current().unknown[symbol]?.let(::fresh) == true
+    fun isUnknown(symbol: String): Boolean = synchronized(lock) { current().unknown[symbol]?.let(::fresh) == true }
 
-    @Synchronized
-    fun markUnknown(symbol: String) {
+    fun markUnknown(symbol: String) = synchronized(lock) {
         val s = current()
         update(s.copy(unknown = s.unknown + (symbol to todayUtcDay())))
     }
 
     /** True when CC already answered every day of [fromDay]..[toDay] for [symbol]. */
-    @Synchronized
-    fun covers(symbol: String, fromDay: Long, toDay: Long): Boolean {
+    fun covers(symbol: String, fromDay: Long, toDay: Long): Boolean = synchronized(lock) {
         val served = current().served[symbol] ?: return false
         return fresh(served.day) && (served.capped || fromDay >= served.from) && toDay <= served.to
     }
 
     /** CC answered [fromDay]..[toDay] ([Long.MIN_VALUE] = back to the listing day). */
-    @Synchronized
-    fun markServed(symbol: String, fromDay: Long, toDay: Long) {
+    fun markServed(symbol: String, fromDay: Long, toDay: Long) = synchronized(lock) {
         val s = current()
         update(s.copy(served = s.served + (symbol to Served(fromDay, toDay, todayUtcDay()))))
     }
@@ -87,8 +84,7 @@ class CcDeepLedger(
      * CC's pages for [symbol] ran out at [fromDay] with older days left: a
      * call buys at most that reach, so any older window is covered too.
      */
-    @Synchronized
-    fun markCapped(symbol: String, fromDay: Long, toDay: Long) {
+    fun markCapped(symbol: String, fromDay: Long, toDay: Long) = synchronized(lock) {
         val s = current()
         update(s.copy(served = s.served + (symbol to Served(fromDay, toDay, todayUtcDay(), capped = true))))
     }

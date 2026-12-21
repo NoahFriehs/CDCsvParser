@@ -13,12 +13,14 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.json.JSONObject
 import kotlinx.io.files.Path
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicInteger
 import at.msd.friehs_bicha.cdcsvparser.util.exists
 import at.msd.friehs_bicha.cdcsvparser.util.readText
 import at.msd.friehs_bicha.cdcsvparser.util.writeAtomic
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
+import kotlinx.atomicfu.AtomicInt
+import kotlinx.atomicfu.atomic
+import at.msd.friehs_bicha.cdcsvparser.util.ConcurrentMap
+import kotlin.concurrent.Volatile
 
 /**
  * Crypto prices with a two-layer strategy:
@@ -55,8 +57,8 @@ class CryptoPricesCryptoCompare(
     @Volatile
     private var ccRateLimitedUntilMs = 0L
     private val cgThrottle = CoinGeckoThrottle()
-    private val symbolToId = ConcurrentHashMap<String, String>()
-    private val unknownSymbols = ConcurrentHashMap<String, Long>() // symbol -> first-seen ts
+    private val symbolToId = ConcurrentMap<String, String>()
+    private val unknownSymbols = ConcurrentMap<String, Long>() // symbol -> first-seen ts
 
     /** App-private `symbol_id_cache.json`; null when no context is available yet. */
     private val idCacheFile: Path? by lazy {
@@ -112,7 +114,7 @@ class CryptoPricesCryptoCompare(
         if (remaining.isEmpty()) return prices
         // Pass 2: everything left goes to one bulk CoinGecko call per batch;
         // the search budget covers the whole call, not just one batch.
-        val searchBudget = AtomicInteger(BULK_SEARCH_LIMIT)
+        val searchBudget = atomic(BULK_SEARCH_LIMIT)
         for (chunk in remaining.chunked(BULK_BATCH_SIZE)) {
             fetchCoinGeckoBulk(chunk, searchBudget)?.forEach { (symbol, price) -> prices[symbol] = price }
         }
@@ -188,7 +190,7 @@ class CryptoPricesCryptoCompare(
      * search). [searchBudget] limits how many searches this resolution chain
      * may spend (bulk calls pass one, single lookups pass null = unlimited).
      */
-    private fun resolveCoinGeckoId(symbol: String, searchBudget: AtomicInteger? = null): String? {
+    private fun resolveCoinGeckoId(symbol: String, searchBudget: AtomicInt? = null): String? {
         val upper = symbol.uppercase()
         if (noLivePrice(upper)) {
             FileLog.d(TAG_CG, "No live price for $symbol (ambiguous ticker: NO_LIVE_PRICE_SYMBOLS or a rejected namesake).")
@@ -414,7 +416,7 @@ class CryptoPricesCryptoCompare(
      *         id could be resolved and that came back in the response
      *         (0.0 = known id without a price); null if the call failed.
      */
-    private fun fetchCoinGeckoBulk(symbols: List<String>, searchBudget: AtomicInteger): Map<String, Double>? {
+    private fun fetchCoinGeckoBulk(symbols: List<String>, searchBudget: AtomicInt): Map<String, Double>? {
         if (cgThrottle.skipMs() > 0) {
             FileLog.d(TAG_CG, "CoinGecko cooldown/blackout active; skipping the bulk call.")
             return null
@@ -563,7 +565,7 @@ class CryptoPricesCryptoCompare(
         internal var now: () -> Long = System::currentTimeMillis
 
         /** Uppercase symbols whose searched CoinGecko id priced as a namesake, with when. */
-        private val rejectedSymbols = ConcurrentHashMap<String, Long>()
+        private val rejectedSymbols = ConcurrentMap<String, Long>()
 
         /** The id-cache value of a rejection made at [at]. */
         internal fun rejectionMark(at: Long): String = "$REJECTED_MARK:$at"

@@ -5,9 +5,6 @@ import android.util.Log
 import at.msd.friehs_bicha.cdcsvparser.util.LogPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import kotlinx.io.files.Path
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit
-import kotlin.concurrent.thread
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.format
@@ -20,6 +17,17 @@ import kotlinx.io.files.SystemFileSystem
 import kotlinx.io.writeString
 import at.msd.friehs_bicha.cdcsvparser.util.writeText
 import kotlinx.io.Sink
+import at.msd.friehs_bicha.cdcsvparser.util.serialDispatcher
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.onTimeout
+import kotlinx.coroutines.selects.select
+import kotlin.time.Duration.Companion.seconds
+import kotlin.concurrent.Volatile
 
 /**
  * This class is used to log to a file.
@@ -29,7 +37,7 @@ import kotlinx.io.Sink
  * For warnings use FileLog.w
  * For info use FileLog.i
  *
- * All lines are queued and written by a single daemon writer thread.
+ * All lines are queued and written by one writer coroutine on its own thread.
  *
  * The level values are the canonical ones for the whole app: the C++ core
  * mirrors them exactly (`FileLog::LOG_VERBOSE..LOG_ERROR` in the core's
@@ -40,6 +48,7 @@ class FileLog {
 
     private data class LogEntry(val level: Int, val tag: String?, val message: String)
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     companion object {
         private var logIsEnabled = true
         private var isInitialized = false
@@ -54,8 +63,9 @@ class FileLog {
         // (Legacy naming: stored as "maxLogLevel" in the preferences.)
         private var minLogLevel = Log.DEBUG
 
-        private val logQueue = LinkedBlockingQueue<LogEntry>()
-        private var writerThread: Thread? = null
+        private val logQueue = Channel<LogEntry>(Channel.UNLIMITED)
+        private var writer: Job? = null
+        private val writerScope = CoroutineScope(serialDispatcher("filelog-writer"))
 
         // Bumped whenever LOG_FILENAME changes so the writer reopens the file.
         @Volatile
@@ -99,8 +109,8 @@ class FileLog {
         }
 
         private fun startWriterThread() {
-            if (writerThread?.isAlive == true) return
-            writerThread = thread(name = "filelog-writer", isDaemon = true) {
+            if (writer?.isActive == true) return
+            writer = writerScope.launch {
                 var buffer: Sink? = null
                 var openEpoch = Int.MIN_VALUE
                 var sinceFlush = 0
@@ -117,7 +127,12 @@ class FileLog {
                         sinceFlush = 0
                     }
                     try {
-                        val entry = logQueue.poll(1, TimeUnit.SECONDS)
+                        // A select, not withTimeout around receive: a timeout racing
+                        // the receive could drop the line it just took.
+                        val entry = select {
+                            logQueue.onReceive { it }
+                            onTimeout(1.seconds) { null }
+                        }
                         if (entry == null) {
                             if (sinceFlush > 0) {
                                 buffer.flush()
@@ -132,8 +147,7 @@ class FileLog {
                             buffer.flush()
                             sinceFlush = 0
                         }
-                    } catch (e: InterruptedException) {
-                        Thread.currentThread().interrupt()
+                    } catch (e: CancellationException) {
                         break
                     } catch (e: Exception) {
                         try {
@@ -218,7 +232,7 @@ class FileLog {
             if (Log.VERBOSE < minLogLevel) return
             Log.v(tag, message)
             if (!isInitialized) return
-            logQueue.offer(LogEntry(Log.VERBOSE, tag, message))
+            logQueue.trySend(LogEntry(Log.VERBOSE, tag, message))
         }
 
         /**
@@ -231,7 +245,7 @@ class FileLog {
             if (Log.DEBUG < minLogLevel) return
             Log.d(tag, message)
             if (!isInitialized) return
-            logQueue.offer(LogEntry(Log.DEBUG, tag, message))
+            logQueue.trySend(LogEntry(Log.DEBUG, tag, message))
         }
 
         /**
@@ -244,7 +258,7 @@ class FileLog {
             if (Log.INFO < minLogLevel) return
             Log.i(tag, message)
             if (!isInitialized) return
-            logQueue.offer(LogEntry(Log.INFO, tag, "Info: $message"))
+            logQueue.trySend(LogEntry(Log.INFO, tag, "Info: $message"))
         }
 
         /**
@@ -257,7 +271,7 @@ class FileLog {
             if (Log.ERROR < minLogLevel) return
             Log.e(tag, message)
             if (!isInitialized) return
-            logQueue.offer(LogEntry(Log.ERROR, tag, "Error: $message"))
+            logQueue.trySend(LogEntry(Log.ERROR, tag, "Error: $message"))
         }
 
         /**
@@ -270,7 +284,7 @@ class FileLog {
             if (Log.WARN < minLogLevel) return
             Log.w(tag, message)
             if (!isInitialized) return
-            logQueue.offer(LogEntry(Log.WARN, tag, "Warning: $message"))
+            logQueue.trySend(LogEntry(Log.WARN, tag, "Warning: $message"))
         }
 
         private fun logLevelToString(logLevel: Int) = when (logLevel) {

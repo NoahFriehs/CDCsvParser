@@ -8,7 +8,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.assetMaps
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.cardTransactionsFeed
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.cardWalletsFeed
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.chartSeriesFeed
-import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.coreExecutor
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.submitToCore
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.errorCounter
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.getDailySeries
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.getDailyWalletSeries
@@ -44,6 +44,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.atomicfu.atomic
+import at.msd.friehs_bicha.cdcsvparser.util.ConcurrentMap
+import kotlinx.coroutines.Dispatchers
+import kotlin.concurrent.Volatile
 
 
 private const val TAG = "CoreService"
@@ -334,14 +338,14 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     if (hasCryptoTx && !offlinePlaceholder) {
         // Securities are priced by the stock quotes below, never by the coin providers.
         priceProvider.fetchPricesBulkAsync(currencies.filterNot(Securities::isIsin)) {
-            coreExecutor.submit { provideDataToActivityFromCppCore() }
+            submitToCore { provideDataToActivityFromCppCore() }
         }
         fetchMissingSecurityQuotes(currencies.filter { Securities.isIsin(it) && it in open })
     }
 }
 
-private val securityQuotesInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
-private val securityQuoteTriedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+private val securityQuotesInFlight = atomic(false)
+private val securityQuoteTriedAt = ConcurrentMap<String, Long>()
 private const val SECURITY_QUOTE_RETRY_MS = 15 * 60_000L
 
 /**
@@ -359,17 +363,21 @@ private fun CoreService.fetchMissingSecurityQuotes(isins: List<String>) {
         .filter { now - (securityQuoteTriedAt[it] ?: 0L) >= SECURITY_QUOTE_RETRY_MS }
     if (missing.isEmpty() || !securityQuotesInFlight.compareAndSet(false, true)) return
     missing.forEach { securityQuoteTriedAt[it] = now }
-    Thread {
+    securityQuoteJobs.launch {
         runCatching { StockPriceStore.refreshSync(missing) }
             .onFailure { FileLog.e(TAG, "Security quotes failed: $it") }
-        securityQuotesInFlight.set(false)
+        securityQuotesInFlight.value = false
         if (missing.any(StockPriceStore.currentPrices()::containsKey)) {
-            coreExecutor.submit {
+            submitToCore {
                 provideDataToActivityFromCppCore()
                 StockPriceStore.publish()
             }
         }
-    }.apply { name = "security-quotes" }.start()
+    }
+}
+
+private val securityQuoteJobs = coreScope(Dispatchers.IO) { e ->
+    FileLog.e(TAG, "Security quotes failed: ${e.javaClass.name}: ${e.message}")
 }
 
 internal fun CoreService.getCardAssetMap(walletId: Int): WalletAssets {

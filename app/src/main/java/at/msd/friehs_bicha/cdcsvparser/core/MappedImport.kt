@@ -3,7 +3,7 @@ package at.msd.friehs_bicha.cdcsvparser.core
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.app.MappingProfile
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
-import java.util.concurrent.ConcurrentHashMap
+import at.msd.friehs_bicha.cdcsvparser.util.ConcurrentMap
 
 /**
  * The profile a mapped file reads through: the one the mapping screen just
@@ -16,7 +16,7 @@ object MappedImport {
     /** Lines read to match a profile (a bank's title block sits above the header). */
     const val HEAD_LINES = 25
 
-    private val pending = ConcurrentHashMap<String, MappingProfile>()
+    private val pending = ConcurrentMap<String, MappingProfile>()
 
     /** The mapping screen's profile for [fileName], used by its next import. */
     fun stage(fileName: String, profile: MappingProfile) {

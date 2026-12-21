@@ -75,7 +75,7 @@ object PreferenceHelper {
     const val RAISE_ALERTS = "raise_alerts"
 
     /** Loads the store into the cache and migrates the legacy prefs once. Safe to call more than once. */
-    fun init(context: Context) = PreferenceStore.init(context)
+    fun init(context: Context) = AndroidPreferences.init(context)
 
     /** Runs [block] once the stored settings are loaded (at once when they are). */
     fun whenLoaded(block: () -> Unit) = PreferenceStore.whenLoaded(block)
@@ -101,7 +101,7 @@ object PreferenceHelper {
      * facade's IO lane, like every other write here.
      */
     fun clearAllStored(context: Context) {
-        PreferenceStore.clearAll(context)
+        AndroidPreferences.clearAll(context)
         SecretStore.clear()
     }
 }

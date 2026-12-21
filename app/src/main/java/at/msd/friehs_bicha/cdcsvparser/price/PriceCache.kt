@@ -10,21 +10,20 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
-import java.io.Serializable
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicLong
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlinx.atomicfu.atomic
+import at.msd.friehs_bicha.cdcsvparser.util.ConcurrentMap
 
 /**
  * Object to store prices for 5 mins
  *
- * Backed by a ConcurrentHashMap: the cache is written from the background
+ * Backed by a [ConcurrentMap]: the cache is written from the background
  * price-check thread and read from the core/UI threads.
  */
-class PriceCache : Serializable {
-    private val cache: ConcurrentHashMap<String, Cache> = ConcurrentHashMap()
+class PriceCache {
+    private val cache = ConcurrentMap<String, Cache>()
 
     /**
      * Bumped whenever a cached price VALUE changes (or the cache is
@@ -33,9 +32,9 @@ class PriceCache : Serializable {
      * are outdated" apart from "the cache was merely refreshed with the
      * same values".
      */
-    private val generation = AtomicLong()
+    private val generation = atomic(0L)
 
-    fun generation(): Long = generation.get()
+    fun generation(): Long = generation.value
 
     /**
      * The price of [symbol] while its entry is inside the TTL; null = none
@@ -155,7 +154,7 @@ class Cache(
     val id: String?,
     val price: Double,
     val creationTime: Instant = Clock.System.now(),
-) : Serializable {
+) {
 
     /**
      * Checks if the object is older than five minutes

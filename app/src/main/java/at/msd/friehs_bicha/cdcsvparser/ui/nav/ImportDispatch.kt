@@ -20,7 +20,6 @@ import at.msd.friehs_bicha.cdcsvparser.util.toKotlinxPath
 import com.google.firebase.auth.FirebaseAuth
 import java.io.File
 import java.io.IOException
-import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,6 +27,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.format.DateTimeFormat
 import kotlinx.datetime.format.char
+import kotlinx.atomicfu.atomic
 
 /** History file names are the upload time in this storage format (+ ".csv"), never a display one. */
 val HISTORY_NAME: DateTimeFormat<LocalDateTime> = LocalDateTime.Format {
@@ -45,11 +45,11 @@ data class ImportRun(val seq: Long, val dedupNote: Boolean = false)
 
 /** Hands each run to exactly one consumer; a run older than a claimed one is stale. */
 class RunClaims {
-    private val claimedSeq = AtomicLong()
+    private val claimedSeq = atomic(0L)
 
     fun claim(run: ImportRun): Boolean {
         while (true) {
-            val previous = claimedSeq.get()
+            val previous = claimedSeq.value
             if (run.seq <= previous) return false
             if (claimedSeq.compareAndSet(previous, run.seq)) return true
         }
@@ -67,7 +67,7 @@ object ImportDispatch {
     private const val TAG = "ImportDispatch"
 
     private val core: CoreSource = Core
-    private val nextSeq = AtomicLong()
+    private val nextSeq = atomic(0L)
     private val claims = RunClaims()
 
     private val _runs = MutableStateFlow<ImportRun?>(null)

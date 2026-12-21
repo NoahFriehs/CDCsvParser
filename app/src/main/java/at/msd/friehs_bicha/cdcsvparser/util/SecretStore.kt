@@ -6,6 +6,8 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.io.files.Path
 import javax.crypto.SecretKey
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 
 /**
  * The app's secrets (the price API keys, the LLM key, the cloud
@@ -20,7 +22,7 @@ object SecretStore {
     private const val TAG = "SecretStore"
 
     private val serializer = MapSerializer(String.serializer(), String.serializer())
-    private val lock = Any()
+    private val lock = SynchronizedObject()
     private var cache: MutableMap<String, String>? = null
 
     /** Where the secrets live and the key that seals them (test seams: the JVM has no Keystore). */

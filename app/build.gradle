@@ -195,6 +195,9 @@ dependencies {
     implementation("io.ktor:ktor-client-okhttp:3.6.3")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.9.0")
+    // Atomics and locks with a Kotlin/Native side; used as a plain library
+    // (no compiler plugin) - on the JVM the locks are plain monitors.
+    implementation("org.jetbrains.kotlinx:atomicfu:0.33.0")
 
     testImplementation 'junit:junit:4.13.2'
     testImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0"

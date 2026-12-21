@@ -22,6 +22,9 @@ import at.msd.friehs_bicha.cdcsvparser.util.readText
 import at.msd.friehs_bicha.cdcsvparser.util.writeAtomic
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 import kotlinx.io.IOException
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
+import kotlin.concurrent.Volatile
 
 /** One parsed Yahoo chart reply: the quote currency, the live price and the daily closes. */
 data class YahooChart(
@@ -211,9 +214,9 @@ object StockPriceStore {
     )
 
     private val json = Json { ignoreUnknownKeys = true }
-    private val lock = Any()
+    private val lock = SynchronizedObject()
     /** Serializes whole passes (the worker and a resume can overlap): no lost merge. */
-    private val passLock = Any()
+    private val passLock = SynchronizedObject()
     private var model: FileModel? = null
     /** Bumped by [clear]: a pass that started before it must not write its old model back. */
     private var generation = 0

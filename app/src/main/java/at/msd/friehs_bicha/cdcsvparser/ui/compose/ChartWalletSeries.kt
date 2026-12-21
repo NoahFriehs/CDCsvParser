@@ -14,6 +14,7 @@ import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.number
 import kotlinx.datetime.onDay
 import kotlinx.datetime.yearMonth
+import kotlin.concurrent.Volatile
 
 /** One line of the core's per-wallet daily series: running token
  *  `balance` / `bonus` of one currency after one active day. */

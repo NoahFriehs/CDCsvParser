@@ -1,6 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
-import java.util.concurrent.atomic.AtomicLong
+import kotlinx.atomicfu.atomic
 
 /**
  * Counts the "delete all data" runs of this process. A background job
@@ -9,9 +9,9 @@ import java.util.concurrent.atomic.AtomicLong
  * otherwise write the deleted caches back.
  */
 object WipeEpoch {
-    private val count = AtomicLong()
+    private val count = atomic(0L)
 
-    fun current(): Long = count.get()
+    fun current(): Long = count.value
 
     /** Marks a wipe (called when the wipe starts, before any store is deleted). */
     fun bump() {

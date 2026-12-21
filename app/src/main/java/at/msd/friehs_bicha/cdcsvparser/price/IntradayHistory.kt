@@ -10,6 +10,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.io.files.Path
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
+import at.msd.friehs_bicha.cdcsvparser.util.ConcurrentMap
 
 /**
  * Intraday EUR price REFINEMENT for the intraday chart frames.
@@ -311,7 +312,7 @@ class IntradayHistory(
         const val REFETCH_THROTTLE_MS = 15 * 60_000L
 
         /** Process-wide: the last refetch attempt per symbol. */
-        private val lastFetchMs = java.util.concurrent.ConcurrentHashMap<String, Long>()
+        private val lastFetchMs = ConcurrentMap<String, Long>()
 
         /**
          * Pure (JVM-tested): a cached refinement serves the intraday frames

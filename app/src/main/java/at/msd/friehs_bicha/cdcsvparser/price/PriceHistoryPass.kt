@@ -15,6 +15,9 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider.DailyPrices
 import at.msd.friehs_bicha.cdcsvparser.util.now
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
+import kotlin.concurrent.Volatile
 
 /**
  * The single process-wide price-history pass. Screen visits are
@@ -79,6 +82,7 @@ object PriceHistoryPass {
      * made the app stutter while prices loaded.
      */
     private const val PUBLISH_INTERVAL_MS = 400L
+    private val lock = SynchronizedObject()
     private val pendingHistory = HashMap<String, DailyPrices>()
     private val pendingIntraday = HashMap<String, IntradayHistory.IntradayData>()
     /** The provider reports progress per symbol: it rides the same batches. */
@@ -263,7 +267,7 @@ object PriceHistoryPass {
         for (d in today - range + 1L..today) points.add(d to 1.0)
         val entry = DailyPrices(today, points)
         // Published at once: a fiat-only request completes synchronously.
-        synchronized(this) { history.value = history.value + fiat.associateWith { entry } }
+        synchronized(lock) { history.value = history.value + fiat.associateWith { entry } }
     }
 
     /** Where a pass symbol's daily closes come from. */
@@ -319,27 +323,23 @@ object PriceHistoryPass {
      * Atomic map update: a superseded pass may still finish its in-flight
      * symbol while the replacement's cache burst is already publishing.
      */
-    @Synchronized
-    private fun addSymbol(symbol: String, entry: DailyPrices) {
+    private fun addSymbol(symbol: String, entry: DailyPrices) = synchronized(lock) {
         pendingHistory[symbol] = entry
         scheduleFlush()
     }
 
-    @Synchronized
-    private fun addProgress(value: Pair<Int, Int>) {
+    private fun addProgress(value: Pair<Int, Int>) = synchronized(lock) {
         pendingProgress = value
         scheduleFlush()
     }
 
     /** A pass start / end: written at once, and no older batched count may follow it. */
-    @Synchronized
-    private fun setProgressNow(value: Pair<Int, Int>) {
+    private fun setProgressNow(value: Pair<Int, Int>) = synchronized(lock) {
         pendingProgress = null
         progress.value = value
     }
 
-    @Synchronized
-    private fun addIntraday(symbol: String, entry: IntradayHistory.IntradayData) {
+    private fun addIntraday(symbol: String, entry: IntradayHistory.IntradayData) = synchronized(lock) {
         pendingIntraday[symbol] = entry
         scheduleFlush()
     }
@@ -355,8 +355,7 @@ object PriceHistoryPass {
     }
 
     /** Publishes the batched symbols (one state write per map). */
-    @Synchronized
-    private fun flush() {
+    private fun flush() = synchronized(lock) {
         flushScheduled = false
         if (pendingHistory.isNotEmpty()) {
             history.value = history.value + pendingHistory
@@ -371,8 +370,7 @@ object PriceHistoryPass {
     }
 
     /** A different export: neither the published nor the batched maps describe it. */
-    @Synchronized
-    private fun resetPublished() {
+    private fun resetPublished() = synchronized(lock) {
         pendingHistory.clear()
         pendingIntraday.clear()
         history.value = emptyMap()

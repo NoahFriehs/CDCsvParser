@@ -15,14 +15,18 @@ import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.io.files.Path
-import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import at.msd.friehs_bicha.cdcsvparser.util.exists
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
+import kotlinx.atomicfu.atomic
+import at.msd.friehs_bicha.cdcsvparser.util.awaitBlocking
+import at.msd.friehs_bicha.cdcsvparser.util.serialDispatcher
+import kotlin.time.Duration.Companion.seconds
+import kotlin.concurrent.Volatile
+import kotlinx.coroutines.runBlocking
 
 /**
  * The app-scoped host of the C++ core: one instance per process, created
@@ -412,7 +416,7 @@ class CoreService private constructor() {
             }
         }
 
-        private val stockPassRunning = java.util.concurrent.atomic.AtomicBoolean(false)
+        private val stockPassRunning = atomic(false)
         private val stockScope = coreScope(Dispatchers.IO) { e ->
             FileLog.e(TAG, "Stock price pass failed: ${e.javaClass.name}: ${e.message}")
         }
@@ -424,7 +428,7 @@ class CoreService private constructor() {
                 try {
                     refreshStockPricesSync()
                 } finally {
-                    stockPassRunning.set(false)
+                    stockPassRunning.value = false
                 }
             }
         }
@@ -608,17 +612,28 @@ class CoreService private constructor() {
          * must stay on one thread; heavy Kotlin-core work (parsing, DB
          * saves) uses it as well.
          *
-         * APP-LIFETIME INVARIANT: created once per process and NEVER shut
-         * down. The C++ state lives for the process lifetime on this
-         * thread; a mid-process shutdown would silently wedge every later
-         * import (tasks queue on a dead executor, never dispatched, no
-         * error, no log). The thread is a daemon, so it costs nothing at
+         * APP-LIFETIME INVARIANT: created once per process and NEVER
+         * closed. The C++ state lives for the process lifetime on this
+         * thread; a mid-process close would silently wedge every later
+         * import (jobs queue on a dead dispatcher, never run, no error,
+         * no log). The thread is a daemon, so it costs nothing at
          * process exit.
          */
-        internal val coreExecutor = Executors.newSingleThreadExecutor {
-            Thread(it, CORE_THREAD_NAME).apply { isDaemon = true }
+        internal val coreDispatcher: CoroutineDispatcher = serialDispatcher(CORE_THREAD_NAME)
+
+        // Compared by identity, not by name: coroutine debug mode renames a
+        // thread while it runs a coroutine ("cpp-core @coroutine#7").
+        private val coreThread: Thread = runBlocking(coreDispatcher) { Thread.currentThread() }
+
+        /** Fire-and-forget core work (a re-post); a failure is logged, never thrown. */
+        private val coreJobs = coreScope(coreDispatcher) { e ->
+            FileLog.e(TAG, "Core task failed: ${e.javaClass.name}: ${e.message}")
         }
-        internal val coreDispatcher: CoroutineDispatcher = coreExecutor.asCoroutineDispatcher()
+
+        /** Queues [block] on the core thread without waiting for it. */
+        internal fun submitToCore(block: () -> Unit) {
+            coreJobs.launch { block() }
+        }
 
         // Lines skipped by the C++ core in the last import (mirrors the
         // Kotlin core's amountTxFailed)
@@ -646,18 +661,16 @@ class CoreService private constructor() {
          *   started yet is dropped. Screen callers go through [coreOrBusy].
          */
         fun <T> onCoreThread(block: () -> T): T {
-            if (Thread.currentThread().name == CORE_THREAD_NAME) return block()
-            val future = coreExecutor.submit(block)
-            val error = try {
-                return future.get(30, java.util.concurrent.TimeUnit.SECONDS)
-            } catch (e: java.util.concurrent.ExecutionException) {
-                e.cause ?: e
-            } catch (e: java.util.concurrent.TimeoutException) {
-                future.cancel(false)
-                CoreBusyException(e)
-            }
-            throw error
+            if (Thread.currentThread() === coreThread) return block()
+            return awaitBlocking(
+                coreJobs,
+                CORE_BUSY_TIMEOUT,
+                onTimeout = { CoreBusyException(IllegalStateException("no answer in $CORE_BUSY_TIMEOUT")) },
+                block = block,
+            )
         }
+
+        private val CORE_BUSY_TIMEOUT = 30.seconds
 
         @Volatile var isCoreInitialized = false
 
@@ -688,7 +701,7 @@ class CoreService private constructor() {
             launchStockPricePass()
             if (!repost) return
             FileLog.d(TAG, "Shown prices outdated; re-running the price pass.")
-            coreExecutor.submit { instance.provideDataToActivityFromCppCore() }
+            submitToCore { instance.provideDataToActivityFromCppCore() }
         }
         @Volatile var isInitialized = false
 

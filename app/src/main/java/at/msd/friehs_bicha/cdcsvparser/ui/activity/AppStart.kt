@@ -4,6 +4,7 @@ import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ImportDispatch
 import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
+import kotlin.concurrent.Volatile
 
 /**
  * Starts the core once per process. The launcher's [StartingActivity] does it

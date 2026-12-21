@@ -1,10 +1,10 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
+import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.map
-import java.util.concurrent.atomic.AtomicLong
 
 /**
  * One output of the core (a parse result, the chart series, the wallet
@@ -19,7 +19,7 @@ class CoreFeed<T : Any> {
 
     private class Post<T>(val seq: Long, val value: T)
 
-    private val nextSeq = AtomicLong()
+    private val nextSeq = atomic(0L)
     private val shared = MutableSharedFlow<Post<T>>(
         replay = 1,
         onBufferOverflow = BufferOverflow.DROP_OLDEST,

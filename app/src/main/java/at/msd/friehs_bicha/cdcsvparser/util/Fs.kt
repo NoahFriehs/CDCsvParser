@@ -10,6 +10,7 @@ import kotlinx.io.readByteArray
 import kotlinx.io.readLine
 import kotlinx.io.readString
 import kotlinx.io.writeString
+import kotlin.concurrent.Volatile
 
 /** The app's private directories; set once at process start. */
 object AppDirs {

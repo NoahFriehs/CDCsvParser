@@ -12,9 +12,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.io.files.Path
-import java.util.concurrent.atomic.AtomicBoolean
 import at.msd.friehs_bicha.cdcsvparser.util.exists
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
+import kotlinx.atomicfu.atomic
 
 /**
  * Rows in another currency than EUR (Crypto.com, Kraken, BlockPit, mapped
@@ -32,7 +32,7 @@ object CoreFx {
     val unconverted: StateFlow<Map<String, Int>> = _unconverted
 
     internal val fetchScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    internal val fetching = AtomicBoolean(false)
+    internal val fetching = atomic(false)
 
     /** The cached histories as core rate lines. */
     fun rateLines(tables: Map<String, Map<Long, Double>>): List<String> =
@@ -82,7 +82,7 @@ internal fun CoreService.followUpNativeFx() {
                 scope.launch { reparseModelForFx() }
             }
         } finally {
-            CoreFx.fetching.set(false)
+            CoreFx.fetching.value = false
         }
     }
 }

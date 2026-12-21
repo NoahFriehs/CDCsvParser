@@ -1,5 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
+import kotlin.concurrent.Volatile
+
 /**
  * The auth circuit of a keyed API: once the service rejects a key, calls
  * with that key are skipped; a different key (the user entered a new one,
