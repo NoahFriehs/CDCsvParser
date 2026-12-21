@@ -107,10 +107,11 @@ internal fun NetWorthBridgeCard(bridges: List<NetWorthBridge.Bridge>) {
         }
         // Only with bank data is the money put in a move: without it, it arrived from outside (Other).
         if (b.putInEur != 0.0 && b.incomeEur != null) TaxNote(stringResource(R.string.networth_bridge_put_in, money(b.putInEur)))
+        val bankFrom = b.bankFrom
         when {
             b.incomeEur == null -> TaxNote(stringResource(R.string.networth_bridge_no_bank))
-            b.bankFrom != null -> TaxNote(
-                stringResource(R.string.networth_bridge_bank_from, DateFormats.month(b.bankFrom)),
+            bankFrom != null -> TaxNote(
+                stringResource(R.string.networth_bridge_bank_from, DateFormats.month(bankFrom)),
             )
         }
         if (b.sheetEur == null) TaxNote(stringResource(R.string.networth_bridge_no_sheet))

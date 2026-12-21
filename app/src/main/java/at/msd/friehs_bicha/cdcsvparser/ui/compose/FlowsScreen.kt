@@ -425,9 +425,9 @@ private fun LinkDialog(link: FlowLines.Link, onDone: () -> Unit, onDismiss: () -
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(link.text + " · " + DateFormats.day(link.day) + " · " + money(link.eur))
                 Text(stringResource(kindLabel(link.kind)) + " · " + stringResource(howLabel(link.how)))
-                if (link.otherDay != null) {
+                link.otherDay?.let { otherDay ->
                     val source = link.otherSource?.let { sourceLabel(it) } ?: ""
-                    Text("→ $source · ${DateFormats.day(link.otherDay)} · ${money(link.otherEur)}")
+                    Text("→ $source · ${DateFormats.day(otherDay)} · ${money(link.otherEur)}")
                 }
                 if (rejected) Text(stringResource(R.string.flows_rejected), color = MaterialTheme.colorScheme.error)
             }

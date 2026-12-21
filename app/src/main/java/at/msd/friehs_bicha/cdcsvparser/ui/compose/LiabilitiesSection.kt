@@ -181,13 +181,7 @@ private fun LiabilityDialog(
     var start by remember(initial) { mutableStateOf(initial?.start?.toString() ?: "") }
     var end by remember(initial) { mutableStateOf(initial?.end?.toString() ?: "") }
     var payment by remember(initial) {
-        mutableStateOf(
-            if (initial?.monthlyPaymentEur != null) {
-                TypedNumber.editText(initial.monthlyPaymentEur)
-            } else {
-                ""
-            },
-        )
+        mutableStateOf(initial?.monthlyPaymentEur?.let { TypedNumber.editText(it) } ?: "")
     }
     var error by remember { mutableStateOf<InvalidField?>(null) }
 

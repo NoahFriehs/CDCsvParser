@@ -17,7 +17,8 @@ kotlin {
         minSdk = 26
         // Compose resources need Android resource processing.
         androidResources { enable = true }
-        withHostTest {}
+        // Framework calls (Log, ...) in host tests answer defaults.
+        withHostTest { isReturnDefaultValues = true }
     }
 
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
@@ -36,6 +37,15 @@ kotlin {
             implementation("org.jetbrains.compose.components:components-resources:$composeVersion")
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
             implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+            implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.9.0")
+            implementation("org.jetbrains.kotlinx:atomicfu:0.33.0")
+            implementation("org.kotlincrypto.hash:sha2:0.8.0")
+            implementation("io.ktor:ktor-client-core:3.6.3")
+            implementation("androidx.datastore:datastore-preferences-core:1.3.0")
+            implementation("androidx.lifecycle:lifecycle-viewmodel:2.11.1")
+        }
+        androidMain.dependencies {
+            implementation("io.ktor:ktor-client-okhttp:3.6.3")
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
@@ -43,6 +53,7 @@ kotlin {
         getByName("androidHostTest").dependencies {
             implementation("junit:junit:4.13.2")
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
+            implementation("io.ktor:ktor-client-mock:3.6.3")
         }
     }
 }

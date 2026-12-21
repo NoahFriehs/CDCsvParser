@@ -41,7 +41,7 @@ class JniNamesTest {
      */
     @Test
     fun staticPriceIsTheOnlyNativeOffTheCoreThread() {
-        val kotlin = File("src/main/java/at/msd/friehs_bicha/cdcsvparser/core/CoreService.kt").readText()
+        val kotlin = File("../shared/src/commonMain/kotlin/at/msd/friehs_bicha/cdcsvparser/core/CoreService.kt").readText()
         val helper = kotlin.substringAfter("fun staticBaselinePrice(").substringBefore("/**")
         assertTrue("staticBaselinePrice must call the codec directly", "codec.staticPrice(symbol)" in helper)
         assertTrue("staticBaselinePrice must not hop the core thread", "onCoreThread" !in helper)

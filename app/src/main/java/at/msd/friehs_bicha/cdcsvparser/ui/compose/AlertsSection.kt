@@ -227,8 +227,9 @@ private fun AlertEntryRow(
         val detail = buildString {
             append(directionText)
             append(" \u00B7 ")
-            if (row.fired && row.firedIso != null) {
-                append(stringResource(R.string.alerts_fired, row.firedIso))
+            val firedIso = row.firedIso
+            if (row.fired && firedIso != null) {
+                append(stringResource(R.string.alerts_fired, firedIso))
             } else {
                 append(armedText)
             }

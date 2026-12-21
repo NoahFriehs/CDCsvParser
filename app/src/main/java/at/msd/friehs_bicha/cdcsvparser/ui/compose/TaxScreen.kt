@@ -411,11 +411,13 @@ fun TaxScreen(
                     TaxNote(stringResource(if (withheldYear) R.string.tax_deemed_hint_withheld else R.string.tax_deemed_hint))
                     funds.forEach { f ->
                         val estimate = f.estimate
+                        val estimateEur = estimate?.eur
+                        val perShare = estimate?.perShare
                         TaxRow(
                             fundNames[f.isin]?.let { "${Securities.shortName(it, 28)} (${f.isin})" } ?: f.isin,
                             when {
                                 f.covered -> stringResource(R.string.tax_deemed_covered_value)
-                                estimate?.eur != null -> "~ " + eur(estimate.eur)
+                                estimateEur != null -> "~ " + eur(estimateEur)
                                 else -> f.eur?.let(::eur) ?: stringResource(R.string.tax_deemed_enter)
                             },
                             warn = f.eur == null && estimate?.eur == null && !f.covered,
@@ -424,11 +426,11 @@ fun TaxScreen(
                         )
                         when {
                             f.covered -> TaxNote(stringResource(R.string.tax_deemed_covered))
-                            estimate?.method == TaxLines.EstimateMethod.SHARE && estimate.perShare != null ->
+                            estimate?.method == TaxLines.EstimateMethod.SHARE && perShare != null ->
                                 TaxNote(
                                     stringResource(
                                         R.string.tax_deemed_estimate_share,
-                                        StringHelper.formatAmountToString(estimate.perShare, 3, "EUR", false),
+                                        StringHelper.formatAmountToString(perShare, 3, "EUR", false),
                                         estimate.sourceDay?.let(::dayText) ?: "-",
                                     ),
                                 )

@@ -53,11 +53,14 @@ private fun money(eur: Double): String = StringHelper.formatAmountToString(eur, 
 
 /** The status line under the progress: reached, the FIRE month, out of reach or no number. */
 @Composable
-private fun fireStatus(fire: FireOverview): String = when {
-    fire.fireNumberEur == null -> stringResource(R.string.fire_card_setup)
-    fire.months == 0 -> stringResource(R.string.fire_reached)
-    fire.fireMonth != null -> stringResource(R.string.fire_in, monthText(fire.fireMonth))
-    else -> stringResource(R.string.fire_out_of_reach)
+private fun fireStatus(fire: FireOverview): String {
+    val fireMonth = fire.fireMonth
+    return when {
+        fire.fireNumberEur == null -> stringResource(R.string.fire_card_setup)
+        fire.months == 0 -> stringResource(R.string.fire_reached)
+        fireMonth != null -> stringResource(R.string.fire_in, monthText(fireMonth))
+        else -> stringResource(R.string.fire_out_of_reach)
+    }
 }
 
 /** The Net worth tab's FIRE card: progress to the FIRE number; a tap opens the FIRE screen. */
@@ -247,26 +250,22 @@ private fun InputsCard(fire: FireOverview, shown: FireOverview.Shown, onEdit: ()
         ValueRow(stringResource(R.string.fire_volatility), percentOf(s.volatilityPct))
         ValueRow(
             stringResource(R.string.fire_age),
-            if (fire.coast != null) "${fire.coast.age} / ${fire.coast.retireAge}" else notSet,
+            fire.coast?.let { "${it.age} / ${it.retireAge}" } ?: notSet,
         )
         ValueRow(
             stringResource(R.string.fire_stop),
-            when {
-                s.stopMonth != null -> monthText(s.stopMonth)
-                s.stopAge != null -> stringResource(R.string.fire_stop_age, s.stopAge)
-                else -> stringResource(R.string.fire_stop_fire_date)
-            },
+            s.stopMonth?.let { monthText(it) }
+                ?: s.stopAge?.let { stringResource(R.string.fire_stop_age, it) }
+                ?: stringResource(R.string.fire_stop_fire_date),
         )
         ValueRow(
             stringResource(R.string.fire_pension),
             shown.pension?.let { money(it.eur) } ?: notSet,
             shown.pension?.let {
                 // In future euros the month note replaces the "today's euros" part.
-                eurosOf(it) ?: if (s.pensionAge != null) {
-                    stringResource(R.string.fire_pension_from_age, s.pensionAge)
-                } else {
-                    stringResource(R.string.fire_pension_from_stop)
-                }
+                eurosOf(it)
+                    ?: s.pensionAge?.let { age -> stringResource(R.string.fire_pension_from_age, age) }
+                    ?: stringResource(R.string.fire_pension_from_stop)
             },
         )
         ValueRow(
@@ -336,11 +335,9 @@ private fun AfterFireCard(w: FireOverview.Withdrawal, shown: FireOverview.Shown)
         w.pensionFrom?.let { ValueRow(stringResource(R.string.fire_after_pension), monthText(it)) }
         ValueRow(
             stringResource(R.string.fire_after_lasts),
-            if (w.lastsMonths == null || w.depletion == null) {
-                stringResource(R.string.fire_after_lasts_forever, monthText(w.end))
-            } else {
-                stringResource(R.string.fire_after_lasts_until, monthText(w.depletion))
-            },
+            w.depletion?.takeIf { w.lastsMonths != null }
+                ?.let { stringResource(R.string.fire_after_lasts_until, monthText(it)) }
+                ?: stringResource(R.string.fire_after_lasts_forever, monthText(w.end)),
             note = w.lastsMonths?.let { stringResource(R.string.fire_time_left, it / 12, it % 12) },
             emphasized = true,
         )

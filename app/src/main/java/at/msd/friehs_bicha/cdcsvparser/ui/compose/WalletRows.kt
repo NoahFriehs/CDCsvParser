@@ -162,16 +162,18 @@ internal fun PartSummaryCard(summary: PartSummary, onOpenSpending: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (summary.costEur != null && summary.pnlEur != null) {
+            val costEur = summary.costEur
+            val pnlEur = summary.pnlEur
+            if (costEur != null && pnlEur != null) {
                 Text(
                     stringResource(
                         R.string.wallets_cost_and_pnl,
-                        (if (summary.costEstimated) APPROX_PREFIX else "") + formatAmountToString(summary.costEur),
-                        (if (summary.costEstimated) APPROX_PREFIX else "") + formatAmountToString(summary.pnlEur, 2, "€", true) +
+                        (if (summary.costEstimated) APPROX_PREFIX else "") + formatAmountToString(costEur),
+                        (if (summary.costEstimated) APPROX_PREFIX else "") + formatAmountToString(pnlEur, 2, "€", true) +
                             (summary.pnlPercent?.let { " · " + formatAmountToString(it, 2, "%", true) } ?: ""),
                     ),
                     style = MaterialTheme.typography.bodyMedium.tabular(),
-                    color = trendColor(context, summary.pnlEur),
+                    color = trendColor(context, pnlEur),
                 )
             }
             when (summary.part) {
