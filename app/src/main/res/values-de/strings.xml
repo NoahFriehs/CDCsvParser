@@ -315,6 +315,15 @@
     <string name="networth_bridge_other_hint">Sonstiges: was Bankdaten und Portfolio nicht erklären, z. B. Geld von oder zu Konten, die nicht importiert sind.</string>
     <string name="networth_sankey_title">Zusammensetzung</string>
     <string name="networth_sankey_unrated">Nicht im Diagramm (noch kein Kurs): %1$s</string>
+    <plurals name="networth_unpriced_residue">
+        <item quantity="one">%1$d Position ohne Kurs ist nicht mitgezählt (%2$s, Kosten %3$s).</item>
+        <item quantity="other">%1$d Positionen ohne Kurs sind nicht mitgezählt (%2$s, Kosten %3$s).</item>
+    </plurals>
+    <plurals name="networth_unpriced_residue_free">
+        <item quantity="one">%1$d Position ohne Kurs ist nicht mitgezählt (%2$s).</item>
+        <item quantity="other">%1$d Positionen ohne Kurs sind nicht mitgezählt (%2$s).</item>
+    </plurals>
+    <string name="networth_unrated_cash_residue">Bargeld ohne Wechselkurs ist nicht mitgezählt: %1$s</string>
     <string name="networth_sankey_hint">Tippen Sie auf einen Teil, um seinen Wert zu sehen.</string>
     <string name="networth_sankey_selected">%1$s: %2$s · %3$s des Vermögens</string>
     <string name="networth_sankey_selected_debt">%1$s: %2$s · %3$s von Schulden + Nettovermögen</string>

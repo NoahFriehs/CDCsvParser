@@ -26,6 +26,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.networth.NetWorthBridge
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnSeriesBuilder
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
 import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyInputs
+import at.msd.friehs_bicha.cdcsvparser.app.networth.UnpricedResidue
 import at.msd.friehs_bicha.cdcsvparser.core.ChartSeries
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreFeed
@@ -89,6 +90,10 @@ class NetWorthViewModel(
     /** The composition Sankey's figures; null before the first read. */
     var sankeyInputs by mutableStateOf<SankeyInputs?>(null)
 
+    /** What the tracked total leaves out (no price / no rate); empty = nothing. */
+    var residue by mutableStateOf(UnpricedResidue.EMPTY)
+        private set
+
     /** The bank accounts (their balances sit inside the tracked assets). */
     var bank by mutableStateOf(BankSummary.EMPTY)
         private set
@@ -147,7 +152,7 @@ class NetWorthViewModel(
             sheet.sheetLines(GoalLine.KIND).mapNotNull { GoalLine.parse(it) }
         }
         val bankNow = withContext(io) { BankSummary.parse(sheet.bank()) ?: BankSummary.EMPTY }
-        val inputs = withContext(io) {
+        val (inputs, left) = withContext(io) {
             val wallets = wallets()
             val held = wallets
                 .filter { !it.isCard && !it.isOutsideWallet && !FiatCash.isFiat(it.currencyType) }
@@ -157,11 +162,12 @@ class NetWorthViewModel(
             val (securities, crypto) = held.entries.partition { Securities.isIsin(it.key) }
             fun valueOf(cur: String, ws: List<Wallet>) = (prices[cur] ?: 0.0) * ws.sumOf { it.amount.toDouble() }
             val cash = cashOnExchange(wallets)
+            val unratedCash = cash.unrated.map { (code, amount) -> StringHelper.formatAmountToString(amount, 2, code) }
             SankeyInputs(
                 cryptoValues = crypto.associate { (cur, ws) -> cur to valueOf(cur, ws) },
                 // A bank balance is cash too (the core counts it in the tracked assets).
                 cashEur = cash.eur + bankNow.balance,
-                unratedCash = cash.unrated.map { (code, amount) -> StringHelper.formatAmountToString(amount, 2, code) },
+                unratedCash = unratedCash,
                 // Securities held as wallets, by fund name.
                 stocks = securities.map { (isin, ws) ->
                     val name = Securities.nameFrom(ws.flatMap { w -> w.transactions.map { it.description } })
@@ -173,11 +179,12 @@ class NetWorthViewModel(
                 liabilities = sheet.sheetLines(LiabilityLine.KIND)
                     .mapNotNull { LiabilityLine.parse(it) }
                     .map { it.label to (it.balanceEur ?: 0.0) },
-            )
+            ) to UnpricedResidue.of(wallets, prices, unratedCash)
         }
         snapshot = lines.firstOrNull()?.let { NetWorthSnapshot.parse(it) }
         goalRows = GoalProgressRow.from(goals, lines.mapNotNull { GoalProgress.parse(it) })
         sankeyInputs = inputs
+        residue = left
         bank = bankNow
         refreshFire()
     }
@@ -435,6 +442,7 @@ fun NetWorthDestination(
         onFireClick = onFireClick,
         bank = viewModel.bank,
         bridges = viewModel.bridges,
+        residue = viewModel.residue,
     )
 }
 
@@ -445,5 +453,5 @@ fun FireDestination(viewModel: NetWorthViewModel) {
         viewModel.refreshFire()
         onPauseOrDispose { }
     }
-    FireScreen(fire = viewModel.fire, onSave = viewModel::saveFire)
+    FireScreen(fire = viewModel.fire, onSave = viewModel::saveFire, residue = viewModel.residue)
 }

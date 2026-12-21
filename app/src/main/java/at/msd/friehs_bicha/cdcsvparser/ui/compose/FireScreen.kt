@@ -35,6 +35,7 @@ import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.FireOverview
 import at.msd.friehs_bicha.cdcsvparser.app.FireSettings
 import at.msd.friehs_bicha.cdcsvparser.app.FireSource
+import at.msd.friehs_bicha.cdcsvparser.app.networth.UnpricedResidue
 import at.msd.friehs_bicha.cdcsvparser.ui.display.monthTitle
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import java.text.NumberFormat
@@ -99,7 +100,11 @@ private fun FireProgressBar(progress: Double) {
 
 /** The FIRE screen: where you stand, the inputs, Coast FIRE, the projection and its odds. */
 @Composable
-fun FireScreen(fire: FireOverview?, onSave: suspend (FireSettings?) -> Boolean) {
+fun FireScreen(
+    fire: FireOverview?,
+    onSave: suspend (FireSettings?) -> Boolean,
+    residue: UnpricedResidue.Residue = UnpricedResidue.EMPTY,
+) {
     var editing by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier
@@ -123,6 +128,7 @@ fun FireScreen(fire: FireOverview?, onSave: suspend (FireSettings?) -> Boolean) 
             FilterChip(selected = nominal, onClick = { nominal = true }, label = { Text(stringResource(R.string.fire_show_nominal)) })
         }
         HeaderCard(fire, shown)
+        UnpricedResidueNote(residue)
         InputsCard(fire, shown, onEdit = { editing = true })
         CoastCard(fire)
         fire.withdrawal?.let { AfterFireCard(it, shown) }

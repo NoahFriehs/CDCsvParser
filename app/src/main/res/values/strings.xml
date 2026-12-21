@@ -321,6 +321,15 @@
     <string name="networth_bridge_other_hint">Other: what the bank data and the portfolio do not explain, e.g. money from or to accounts that are not imported.</string>
     <string name="networth_sankey_title">Composition</string>
     <string name="networth_sankey_unrated">Not in the diagram (no rate yet): %1$s</string>
+    <plurals name="networth_unpriced_residue">
+        <item quantity="one">%1$d position without a price is not counted (%2$s, cost %3$s).</item>
+        <item quantity="other">%1$d positions without a price are not counted (%2$s, cost %3$s).</item>
+    </plurals>
+    <plurals name="networth_unpriced_residue_free">
+        <item quantity="one">%1$d position without a price is not counted (%2$s).</item>
+        <item quantity="other">%1$d positions without a price are not counted (%2$s).</item>
+    </plurals>
+    <string name="networth_unrated_cash_residue">Cash without an exchange rate is not counted: %1$s</string>
     <string name="networth_sankey_hint">Tap a part to see its value.</string>
     <string name="networth_sankey_selected">%1$s: %2$s · %3$s of the assets</string>
     <string name="networth_sankey_selected_debt">%1$s: %2$s · %3$s of liabilities + net worth</string>

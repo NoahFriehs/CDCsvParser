@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -46,6 +47,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.NetWorthSnapshot
 import at.msd.friehs_bicha.cdcsvparser.app.networth.NetWorthBridge
 import at.msd.friehs_bicha.cdcsvparser.app.networth.NetWorthSankey
 import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyInputs
+import at.msd.friehs_bicha.cdcsvparser.app.networth.UnpricedResidue
 import at.msd.friehs_bicha.cdcsvparser.ui.display.goalMetricLabelRes
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 
@@ -78,6 +80,8 @@ fun NetWorthScreen(
     bank: BankSummary = BankSummary.EMPTY,
     /** The "What changed" bridges per period; null or empty = no card. */
     bridges: List<NetWorthBridge.Bridge>? = null,
+    /** What the tracked total leaves out (no price / no rate). */
+    residue: UnpricedResidue.Residue = UnpricedResidue.EMPTY,
 ) {
     val trackedLabel = stringResource(R.string.networth_row_tracked)
     val assetsLabel = stringResource(R.string.networth_row_assets)
@@ -170,6 +174,10 @@ fun NetWorthScreen(
                         onClick = null,
                     )
                 }
+            }
+            if (!residue.isEmpty) {
+                Spacer(Modifier.height(4.dp))
+                UnpricedResidueNote(residue)
             }
             // The composition: where the net worth comes from.
             val sankeyLabels = NetWorthSankey.Labels(
@@ -427,4 +435,40 @@ private fun AssetsVsDebtBars(assetsEur: Double, debtEur: Double, assetsLabel: St
             )
         }
     }
+}
+
+/**
+ * The line under a total that leaves positions out: the count, symbols and
+ * cost (when they cost anything) of the held positions without a price, and the cash without a rate.
+ * Nothing when the total is complete.
+ */
+@Composable
+fun UnpricedResidueNote(residue: UnpricedResidue.Residue) {
+    if (residue.isEmpty) return
+    val lines = buildList {
+        val count = residue.symbols.size
+        val symbols = residue.symbols.joinToString(", ")
+        // Airdrops and fee credits cost nothing: no "cost 0,00 €" that reads like a made-up figure.
+        if (count > 0 && residue.costEur >= 0.005) {
+            add(
+                pluralStringResource(
+                    R.plurals.networth_unpriced_residue,
+                    count,
+                    count,
+                    symbols,
+                    StringHelper.formatAmountToString(residue.costEur),
+                ),
+            )
+        } else if (count > 0) {
+            add(pluralStringResource(R.plurals.networth_unpriced_residue_free, count, count, symbols))
+        }
+        if (residue.unratedCash.isNotEmpty()) {
+            add(stringResource(R.string.networth_unrated_cash_residue, residue.unratedCash.joinToString(", ")))
+        }
+    }
+    Text(
+        text = lines.joinToString("\n"),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
