@@ -224,12 +224,13 @@ internal fun FlowsContent(
         TaxCard(stringResource(Res.string.flows_per_period)) {
             FlowBarsChart(
                 periods = periods,
-                spendColor = toArgbInt(MaterialTheme.colorScheme.tertiary),
-                otherColor = toArgbInt(MaterialTheme.colorScheme.outline),
-                investColor = toArgbInt(MaterialTheme.colorScheme.primary),
-                saveColor = toArgbInt(MaterialTheme.colorScheme.secondary),
-                labelColor = toArgbInt(MaterialTheme.colorScheme.onSurfaceVariant),
-                gridColor = toArgbInt(MaterialTheme.colorScheme.outlineVariant),
+                selected = selected,
+                spendColor = MaterialTheme.colorScheme.tertiary,
+                otherColor = MaterialTheme.colorScheme.outline,
+                investColor = MaterialTheme.colorScheme.primary,
+                saveColor = MaterialTheme.colorScheme.secondary,
+                labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                gridColor = MaterialTheme.colorScheme.outlineVariant,
                 a11yDescription = pluralStringResource(Res.plurals.flows_chart_a11y, periods.size, periods.size),
                 onSelect = { selected = it },
             )

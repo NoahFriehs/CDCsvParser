@@ -5,95 +5,97 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
-import com.github.mikephil.charting.charts.BarChart
-import com.github.mikephil.charting.data.BarData
-import com.github.mikephil.charting.data.BarDataSet
-import com.github.mikephil.charting.data.BarEntry
-import com.github.mikephil.charting.data.Entry
-import com.github.mikephil.charting.highlight.Highlight
-import com.github.mikephil.charting.listener.OnChartValueSelectedListener
+import com.patrykandpatrick.vico.compose.cartesian.CartesianChart
+import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
+import com.patrykandpatrick.vico.compose.cartesian.data.CartesianChartModel
+import com.patrykandpatrick.vico.compose.cartesian.data.CartesianLayerRangeProvider
+import com.patrykandpatrick.vico.compose.cartesian.data.ColumnCartesianLayerModel
+import com.patrykandpatrick.vico.compose.cartesian.layer.ColumnCartesianLayer
+import com.patrykandpatrick.vico.compose.cartesian.layer.rememberColumnCartesianLayer
+import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
+import com.patrykandpatrick.vico.compose.common.Fill
+import com.patrykandpatrick.vico.compose.common.component.rememberLineComponent
+import com.patrykandpatrick.vico.compose.common.data.ExtraStore
 
 /**
  * The flows per period as stacked bars: spending, fees + cash, investing and
  * the saved rest stack up to the income (a negative rest hangs below 0). A
  * period without bank data shows only what it knows (spending, investing).
- * A tap selects a period ([onSelect]). Same factory/update tag guard as
- * [SpendingHistoryChart].
+ * A tap selects a period ([onSelect]); [selected] is shaded.
  */
 @Composable
 internal fun FlowBarsChart(
     periods: List<FlowPeriod>,
-    spendColor: Int,
-    otherColor: Int,
-    investColor: Int,
-    saveColor: Int,
-    labelColor: Int,
-    gridColor: Int,
+    selected: Int?,
+    spendColor: Color,
+    otherColor: Color,
+    investColor: Color,
+    saveColor: Color,
+    labelColor: Color,
+    gridColor: Color,
     a11yDescription: String,
     onSelect: (Int) -> Unit,
 ) {
+    if (periods.isEmpty()) return
     val display by DisplayCurrency.state.collectAsState()
     val select by rememberUpdatedState(onSelect)
-    val signature = System.identityHashCode(periods).toString() + "|" + display.chartKey + "|" + spendColor + "|" +
-        otherColor + "|" + investColor + "|" + saveColor + "|" + labelColor + "|" + gridColor
-    AndroidView(
-        factory = { context ->
-            BarChart(context).apply {
-                setOnChartValueSelectedListener(object : OnChartValueSelectedListener {
-                    override fun onValueSelected(e: Entry?, h: Highlight?) {
-                        e?.let { select(it.x.toInt()) }
-                    }
-
-                    override fun onNothingSelected() {}
-                })
-                applyFlows(periods, intArrayOf(spendColor, otherColor, investColor, saveColor), labelColor, gridColor)
-                contentDescription = a11yDescription
-                setTag(signature)
-            }
+    // One series per stack part, in drawing order from the axis outwards.
+    val series = remember(periods, display.chartKey) {
+        fun shown(eur: Double) = DisplayCurrency.fromEur(eur)
+        listOf(
+            periods.map { shown(it.spendEur) },
+            periods.map { shown(it.feesEur + it.cashEur) },
+            periods.map { shown(it.investEur) },
+            periods.map { if (it.bank) shown(it.saveEur) else 0.0 },
+        )
+    }
+    val top = periods.indices.maxOf { i -> series.sumOf { maxOf(it[i], 0.0) } }
+    val bottom = periods.indices.minOf { i -> series.sumOf { minOf(it[i], 0.0) } }
+    val minY = minOf(0.0, bottom * 1.1)
+    val maxY = (top * 1.1).coerceAtLeast(1.0)
+    val columns = listOf(spendColor, otherColor, investColor, saveColor).map {
+        rememberLineComponent(fill = Fill(it), thickness = BAR_WIDTH)
+    }
+    val layer = rememberColumnCartesianLayer(
+        columnProvider = ColumnCartesianLayer.ColumnProvider.series(columns),
+        groupSpacing = BAR_GAP,
+        stackKeyProvider = ColumnCartesianLayer.StackKeyProvider.Stacked,
+        stackSpacing = 0.dp,
+        rangeProvider = CartesianLayerRangeProvider.fixed(minY = minY, maxY = maxY),
+    )
+    val probe = remember { XProbe() }
+    val band = remember(labelColor) { SelectionBand(labelColor.copy(alpha = 0.16f)) }
+    val persistent: (CartesianChart.PersistentMarkerScope.(ExtraStore) -> Unit)? =
+        remember(selected, band) { selected?.let { index -> { band at index } } }
+    val chart = rememberCartesianChart(
+        layer,
+        startAxis = rememberMoneyStartAxis(labelColor, gridColor, step = niceStep(maxY - minY, 5)),
+        bottomAxis = rememberIndexBottomAxis(labelColor, periods.size, xLabels = 6, key = periods) { i ->
+            periods.getOrNull(i)?.label ?: ""
         },
-        update = { chart ->
-            chart.followPrivacy()
-            if (chart.getTag() != signature) {
-                chart.applyFlows(periods, intArrayOf(spendColor, otherColor, investColor, saveColor), labelColor, gridColor)
-                chart.contentDescription = a11yDescription
-                chart.setTag(signature)
-            }
-        },
+        decorations = remember(probe) { listOf(probe) },
+        persistentMarkers = persistent,
+    )
+    val model = remember(series) {
+        CartesianChartModel(ColumnCartesianLayerModel.build { series.forEach { series(it) } })
+    }
+    CartesianChartHost(
+        chart = chart,
+        model = model,
+        scrollState = rememberFixedScroll(),
+        zoomState = rememberFitZoom(),
         modifier = Modifier
             .fillMaxWidth()
-            .height(200.dp),
+            .height(200.dp)
+            .chartTaps { at -> probe.indexAt(at.x)?.takeIf { it in periods.indices }?.let(select) }
+            .clearAndSetSemantics { contentDescription = a11yDescription },
     )
-}
-
-private fun BarChart.applyFlows(periods: List<FlowPeriod>, colors: IntArray, labelColor: Int, gridColor: Int) {
-    legend.isEnabled = false
-    setScaleEnabled(false)
-    setPinchZoom(false)
-    isHighlightPerDragEnabled = false
-    xAxis.granularity = 1f
-    applyMoneyAxes(labelColor, gridColor, xLabels = 6, yLabels = 5) { value ->
-        periods.getOrNull(value.toInt())?.label ?: ""
-    }
-    fun shown(eur: Double) = DisplayCurrency.fromEur(eur).toFloat()
-    val entries = periods.mapIndexed { i, p ->
-        val save = if (p.bank) shown(p.saveEur) else 0f
-        BarEntry(i.toFloat(), floatArrayOf(shown(p.spendEur), shown(p.feesEur + p.cashEur), shown(p.investEur), save))
-    }
-    val set = BarDataSet(entries, "").apply {
-        setDrawValues(false)
-        this.colors = colors.toList()
-        highLightAlpha = 60
-    }
-    val top = entries.maxOfOrNull { e -> e.yVals.filter { it > 0 }.sum() } ?: 0f
-    val bottom = entries.minOfOrNull { e -> e.yVals.filter { it < 0 }.sum() } ?: 0f
-    axisLeft.axisMaximum = (top * 1.1f).coerceAtLeast(1f)
-    axisLeft.axisMinimum = minOf(0f, bottom * 1.1f)
-    data = BarData(set).apply { barWidth = 0.7f }
-    extraBottomOffset = 4f
-    invalidate()
 }
