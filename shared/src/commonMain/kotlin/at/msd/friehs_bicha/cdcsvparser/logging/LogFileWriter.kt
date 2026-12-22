@@ -1,0 +1,164 @@
+package at.msd.friehs_bicha.cdcsvparser.logging
+
+import at.msd.friehs_bicha.cdcsvparser.util.exists
+import at.msd.friehs_bicha.cdcsvparser.util.mkdirs
+import at.msd.friehs_bicha.cdcsvparser.util.now
+import at.msd.friehs_bicha.cdcsvparser.util.writeText
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.selects.onTimeout
+import kotlinx.coroutines.selects.select
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.format
+import kotlinx.datetime.format.char
+import kotlinx.io.Sink
+import kotlinx.io.buffered
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
+import kotlinx.io.writeString
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+
+internal data class LogEntry(
+    val level: Int,
+    val tag: String?,
+    val message: String,
+    /** When it was logged: the line may wait for the file. */
+    val at: LocalDateTime = LocalDateTime.now(),
+)
+
+/**
+ * Appends the queued [entries] to the log file until it is cancelled.
+ * [file] is read again whenever [epoch] changes (renamed or trimmed file).
+ * A file that cannot be opened is tried again every [retryDelay]; its lines
+ * wait in the queue.
+ */
+internal class LogFileWriter(
+    private val entries: ReceiveChannel<LogEntry>,
+    private val console: ConsoleLog,
+    private val epoch: () -> Int,
+    private val retryDelay: Duration = 5.seconds,
+    private val file: () -> Path,
+) {
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    suspend fun run() {
+        var buffer: Sink? = null
+        var openEpoch = Int.MIN_VALUE
+        var sinceFlush = 0
+        var openFailed = false
+        while (true) {
+            val epoch = epoch()
+            if (epoch != openEpoch || buffer == null) {
+                try {
+                    buffer?.close()
+                } catch (_: Exception) {
+                    // ignore
+                }
+                buffer = null
+                try {
+                    val target = file()
+                    target.parent?.mkdirs()
+                    buffer = SystemFileSystem.sink(target, append = true).buffered()
+                } catch (e: Exception) {
+                    // Once per outage: the retries would flood the console.
+                    if (!openFailed) report("Could not open log file: ${e.message}")
+                    openFailed = true
+                    delay(retryDelay)
+                    continue
+                }
+                openFailed = false
+                openEpoch = epoch
+                sinceFlush = 0
+            }
+            try {
+                // A select, not withTimeout around receive: a timeout racing
+                // the receive could drop the line it just took.
+                val entry = select {
+                    entries.onReceive { it }
+                    onTimeout(1.seconds) { null }
+                }
+                if (entry == null) {
+                    if (sinceFlush > 0) {
+                        buffer.flush()
+                        sinceFlush = 0
+                    }
+                    continue
+                }
+                val timestamp = entry.at.format(dateTimeFormatter)
+                buffer.writeString("$timestamp ${levelName(entry.level)} ${entry.tag}: ${entry.message}\n")
+                sinceFlush++
+                if (sinceFlush >= 20) {
+                    buffer.flush()
+                    sinceFlush = 0
+                }
+            } catch (e: CancellationException) {
+                break
+            } catch (e: Exception) {
+                try {
+                    buffer.close()
+                } catch (_: Exception) {
+                    // ignore
+                }
+                buffer = null
+                report("Failed to write log: ${e.message}")
+            }
+        }
+        try {
+            buffer.flush()
+            buffer.close()
+        } catch (_: Exception) {
+            // ignore
+        }
+    }
+
+    private fun report(message: String) {
+        try {
+            console.println(LogLevel.ERROR, "FileLog", message)
+        } catch (_: Exception) {
+            // ignore, logging must never crash the app
+        }
+    }
+
+    companion object {
+        private val dateTimeFormatter = LocalDateTime.Format {
+            date(LocalDate.Formats.ISO)
+            char(' ')
+            hour(); char(':'); minute(); char(':'); second(); char('.'); secondFraction(3)
+        }
+
+        private fun levelName(logLevel: Int) = when (logLevel) {
+            LogLevel.VERBOSE -> "VERBOSE"
+            LogLevel.DEBUG -> "DEBUG"
+            LogLevel.INFO -> "INFO"
+            LogLevel.WARN -> "WARN"
+            LogLevel.ERROR -> "ERROR"
+            else -> "UNKNOWN"
+        }
+
+        /**
+         * Creates the log [file] when it is missing, else trims it. A failure
+         * only reaches the console: the writer keeps trying to open the file.
+         *
+         * @return true when the file was replaced: a live writer must reopen
+         * it, or it keeps appending to the replaced file
+         */
+        fun prepare(file: Path, console: ConsoleLog): Boolean {
+            return try {
+                if (file.exists()) {
+                    LogTrim.trimIfNeeded(file)
+                } else {
+                    file.parent?.mkdirs()
+                    file.writeText("")
+                    false
+                }
+            } catch (e: Exception) {
+                console.println(LogLevel.WARN, "FileLog", "Could not prepare log file: ${e.message}")
+                false
+            }
+        }
+    }
+}
