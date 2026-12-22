@@ -419,13 +419,13 @@ private fun ProjectionCard(fire: FireOverview, nominal: Boolean) {
         val series = remember(fire, nominal) { fireChartSeries(fire, YearMonth.now(), nominal) }
         FireChart(
             series = series,
-            lineColor = toArgbInt(MaterialTheme.colorScheme.primary),
-            bandColor = toArgbInt(MaterialTheme.colorScheme.primaryContainer),
-            afterLineColor = toArgbInt(MaterialTheme.colorScheme.secondary),
-            afterBandColor = toArgbInt(MaterialTheme.colorScheme.secondaryContainer),
-            backgroundColor = toArgbInt(MaterialTheme.colorScheme.surfaceContainerHighest),
-            targetColor = toArgbInt(MaterialTheme.colorScheme.tertiary),
-            labelColor = toArgbInt(MaterialTheme.colorScheme.onSurfaceVariant),
+            lineColor = MaterialTheme.colorScheme.primary,
+            bandColor = MaterialTheme.colorScheme.primaryContainer,
+            afterLineColor = MaterialTheme.colorScheme.secondary,
+            afterBandColor = MaterialTheme.colorScheme.secondaryContainer,
+            backgroundColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            targetColor = MaterialTheme.colorScheme.tertiary,
+            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
             a11yDescription = stringResource(Res.string.fire_chart_a11y),
         )
         Text(

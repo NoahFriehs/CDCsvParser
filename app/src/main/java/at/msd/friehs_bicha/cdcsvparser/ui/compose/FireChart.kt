@@ -5,19 +5,33 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import at.msd.friehs_bicha.cdcsvparser.app.FireOverview
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.plusMonths
 import at.msd.friehs_bicha.cdcsvparser.util.plusYears
-import com.github.mikephil.charting.charts.LineChart
-import com.github.mikephil.charting.components.LimitLine
-import com.github.mikephil.charting.data.Entry
-import com.github.mikephil.charting.data.LineData
-import com.github.mikephil.charting.data.LineDataSet
+import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
+import com.patrykandpatrick.vico.compose.cartesian.axis.HorizontalAxis
+import com.patrykandpatrick.vico.compose.cartesian.axis.rememberAxisLabelComponent
+import com.patrykandpatrick.vico.compose.cartesian.data.CartesianChartModel
+import com.patrykandpatrick.vico.compose.cartesian.data.CartesianValueFormatter
+import com.patrykandpatrick.vico.compose.cartesian.data.LineCartesianLayerModel
+import com.patrykandpatrick.vico.compose.cartesian.decoration.HorizontalLine
+import com.patrykandpatrick.vico.compose.cartesian.layer.LineCartesianLayer
+import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLine
+import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLineCartesianLayer
+import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
+import com.patrykandpatrick.vico.compose.common.DashedShape
+import com.patrykandpatrick.vico.compose.common.Fill
+import com.patrykandpatrick.vico.compose.common.component.rememberLineComponent
+import kotlin.math.ceil
 import kotlinx.datetime.YearMonth
 import kotlinx.datetime.number
 
@@ -90,120 +104,126 @@ internal fun fireChartSeries(fire: FireOverview, now: YearMonth, nominal: Boolea
     )
 }
 
+/** About this many year labels along the x axis. */
+private const val YEAR_LABELS = 5
+
 @Composable
 internal fun FireChart(
     series: FireChartSeries,
-    lineColor: Int,
-    bandColor: Int,
-    afterLineColor: Int,
-    afterBandColor: Int,
-    backgroundColor: Int,
-    targetColor: Int,
-    labelColor: Int,
+    lineColor: Color,
+    bandColor: Color,
+    afterLineColor: Color,
+    afterBandColor: Color,
+    backgroundColor: Color,
+    targetColor: Color,
+    labelColor: Color,
     a11yDescription: String,
 ) {
     val display by DisplayCurrency.state.collectAsState()
-    val colors = FireChartColors(lineColor, bandColor, afterLineColor, afterBandColor, backgroundColor, targetColor, labelColor)
-    val signature = series.hashCode().toString() + "|" + display.code + display.perEur + "|" + colors.hashCode()
-    AndroidView(
-        factory = { context ->
-            LineChart(context).apply {
-                applyFire(series, colors)
-                contentDescription = a11yDescription
-                setTag(signature)
-            }
-        },
-        update = { chart ->
-            chart.followPrivacy()
-            if (chart.getTag() != signature) {
-                chart.applyFire(series, colors)
-                chart.contentDescription = a11yDescription
-                chart.setTag(signature)
-            }
-        },
-        modifier = Modifier.fillMaxWidth().height(220.dp),
-    )
-}
-
-private data class FireChartColors(
-    val line: Int,
-    val band: Int,
-    val afterLine: Int,
-    val afterBand: Int,
-    val background: Int,
-    val target: Int,
-    val label: Int,
-)
-
-private fun LineChart.applyFire(series: FireChartSeries, colors: FireChartColors) {
-    val labelColor = colors.label
-    val backgroundColor = colors.background
-    legend.isEnabled = false
-    setScaleEnabled(false)
-    setPinchZoom(false)
-    isHighlightPerTapEnabled = false
-    isHighlightPerDragEnabled = false
-    // The card's colour, so the band's lower cover blends in.
-    setBackgroundColor(backgroundColor)
-    xAxis.granularity = 12f
-    // No horizontal grid: the band's lower cover would cut it.
-    applyMoneyAxes(labelColor, gridColor = null, xLabels = null, yLabels = 5) { value ->
-        series.start.plusMonths(value.toLong()).year.toString()
-    }
-
-    fun shown(points: List<Pair<Float, Double>>) = points.map { (x, eur) -> Entry(x, DisplayCurrency.fromEur(eur).toFloat()) }
+    val shown = remember(series, display.chartKey) { series.inDisplayCurrency() }
     val target = series.target?.let { DisplayCurrency.fromEur(it) }
     // The upper band of the decades after the stop runs to many times the
     // rest: it is clipped at the top rather than flattening the way there.
-    val all = (series.history + series.expected + series.p10 + series.p90 + series.afterExpected + series.afterP10 + series.targetRising)
-        .map { DisplayCurrency.fromEur(it.second) }
+    val all = (shown.history + shown.expected + shown.p10 + shown.p90 + shown.afterExpected + shown.afterP10 + shown.targetRising)
+        .map { it.second }
     val bottom = minOf(0.0, all.minOrNull() ?: 0.0)
-    axisLeft.axisMinimum = bottom.toFloat()
-    axisLeft.axisMaximum = (maxOf(all.maxOrNull() ?: 0.0, target ?: 0.0) * 1.08).toFloat().coerceAtLeast(1f)
-    axisLeft.removeAllLimitLines()
-    if (target != null) {
-        axisLeft.addLimitLine(LimitLine(target.toFloat()).apply {
-            this.lineColor = colors.target
-            lineWidth = 1.5f
-            enableDashedLine(10f, 6f, 0f)
-        })
-    }
+    val top = (maxOf(all.maxOrNull() ?: 0.0, target ?: 0.0) * 1.08).coerceAtLeast(1.0)
+    val range = YRange(bottom, top)
 
     // The 10-90 % band: the p90 area in the band colour, then the p10 area in
-    // the background colour over it (the library fills down to the axis only).
-    fun area(points: List<Pair<Float, Double>>, color: Int) = LineDataSet(shown(points), "").apply {
-        setDrawValues(false)
-        setDrawCircles(false)
-        this.color = color
-        lineWidth = 0f
-        setDrawFilled(true)
-        fillColor = color
-        fillAlpha = 255
-        setFillFormatter { _, _ -> bottom.toFloat() }
+    // the card's colour over it (an area fills down to the axis only). No
+    // horizontal grid for that reason: the lower cover would cut it.
+    @Composable
+    fun area(color: Color) = LineCartesianLayer.rememberLine(
+        fill = remember { LineCartesianLayer.LineFill.single(Fill.Transparent) },
+        stroke = LineCartesianLayer.LineStroke.Continuous(thickness = 0.dp),
+        areaFill = remember(color, bottom) { LineCartesianLayer.AreaFill.single(Fill(color), splitY = { bottom }) },
+    )
+
+    @Composable
+    fun line(color: Color, width: Dp, dashed: Boolean = false) = LineCartesianLayer.rememberLine(
+        fill = remember(color) { LineCartesianLayer.LineFill.single(Fill(color)) },
+        stroke = if (dashed) {
+            LineCartesianLayer.LineStroke.Dashed(thickness = width, dashLength = 10.dp, gapLength = 6.dp)
+        } else {
+            LineCartesianLayer.LineStroke.Continuous(thickness = width)
+        },
+    )
+    val faded = 140 / 255f
+    // Series order = drawing order; empty parts are left out of both lists.
+    val parts = buildList {
+        add(shown.p90 to area(bandColor))
+        add(shown.p10 to area(backgroundColor))
+        add(shown.afterP90 to area(afterBandColor))
+        add(shown.afterP10 to area(backgroundColor))
+        add(shown.afterP50 to line(afterLineColor.copy(alpha = faded), 1.dp))
+        add(shown.afterExpected to line(afterLineColor, 2.dp))
+        add(shown.p50 to line(lineColor.copy(alpha = faded), 1.dp))
+        add(shown.history to line(lineColor, 2.dp))
+        add(shown.expected to line(lineColor, 2.dp))
+        add(shown.targetRising to line(targetColor, 1.5.dp, dashed = true))
+    }.filter { it.first.isNotEmpty() }
+
+    val targetLine = rememberLineComponent(
+        fill = Fill(targetColor),
+        thickness = 1.5.dp,
+        shape = DashedShape(dashLength = 10.dp, gapLength = 6.dp),
+    )
+    val decorations = remember(target, targetLine) {
+        if (target == null) emptyList() else listOf(HorizontalLine(y = { target }, line = targetLine))
     }
-    fun line(points: List<Pair<Float, Double>>, width: Float, color: Int, alpha: Int = 255) = LineDataSet(shown(points), "").apply {
-        setDrawValues(false)
-        setDrawCircles(false)
-        this.lineWidth = width
-        setColor(color, alpha)
+    val maxX = parts.maxOfOrNull { (points, _) -> points.maxOf { it.first } } ?: 0f
+    val yearStep = ceil(maxX / 12.0 / YEAR_LABELS).toInt().coerceAtLeast(1) * 12
+    val chart = rememberCartesianChart(
+        rememberLineCartesianLayer(
+            lineProvider = LineCartesianLayer.LineProvider.series(parts.map { it.second }),
+            rangeProvider = range.provider,
+        ),
+        startAxis = rememberMoneyStartAxis(labelColor, gridColor = null, step = range.step(5)),
+        bottomAxis = HorizontalAxis.rememberBottom(
+            line = null,
+            label = rememberAxisLabelComponent(style = TextStyle(color = labelColor, fontSize = AXIS_TEXT)),
+            valueFormatter = remember(series.start) {
+                CartesianValueFormatter { _, value, _ -> series.start.plusMonths(value.toLong()).year.toString() }
+            },
+            tick = null,
+            guideline = null,
+            itemPlacer = remember(yearStep) { HorizontalAxis.ItemPlacer.aligned(spacing = { yearStep }) },
+        ),
+        decorations = decorations,
+    )
+    val model = remember(parts.map { it.first }) {
+        CartesianChartModel(
+            LineCartesianLayerModel.build {
+                parts.forEach { (points, _) -> series(x = points.map { it.first }, y = points.map { it.second }) }
+            },
+        )
     }
-    val sets = buildList {
-        add(area(series.p90, colors.band))
-        add(area(series.p10, backgroundColor))
-        if (series.afterExpected.isNotEmpty()) {
-            add(area(series.afterP90, colors.afterBand))
-            add(area(series.afterP10, backgroundColor))
-            add(line(series.afterP50, 1f, colors.afterLine, 140))
-            add(line(series.afterExpected, 2f, colors.afterLine))
-        }
-        add(line(series.p50, 1f, colors.line, 140))
-        if (series.history.isNotEmpty()) add(line(series.history, 2f, colors.line))
-        add(line(series.expected, 2f, colors.line))
-        if (series.targetRising.isNotEmpty()) {
-            add(line(series.targetRising, 1.5f, colors.target).apply { enableDashedLine(10f, 6f, 0f) })
-        }
-    }
-    data = LineData(sets)
-    extraBottomOffset = 4f
-    invalidate()
+    CartesianChartHost(
+        chart = chart,
+        model = model,
+        scrollState = rememberFixedScroll(),
+        zoomState = rememberFitZoom(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(220.dp)
+            .clearAndSetSemantics { contentDescription = a11yDescription },
+    )
+}
+
+/** Every line of [this] in the display currency (today's rate). */
+private fun FireChartSeries.inDisplayCurrency(): FireChartSeries {
+    fun List<Pair<Float, Double>>.shown() = map { (x, eur) -> x to DisplayCurrency.fromEur(eur) }
+    return copy(
+        history = history.shown(),
+        expected = expected.shown(),
+        p10 = p10.shown(),
+        p50 = p50.shown(),
+        p90 = p90.shown(),
+        targetRising = targetRising.shown(),
+        afterExpected = afterExpected.shown(),
+        afterP10 = afterP10.shown(),
+        afterP50 = afterP50.shown(),
+        afterP90 = afterP90.shown(),
+    )
 }
