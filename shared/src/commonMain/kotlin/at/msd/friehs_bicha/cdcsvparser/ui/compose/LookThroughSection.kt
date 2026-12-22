@@ -89,7 +89,7 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** Everything the tab shows for one dimension. */
-internal data class LookThroughState(
+data class LookThroughState(
     val data: LookThroughLines.Data,
     val funds: Map<String, FundSources.Fund>,
     val splits: Map<Pair<String, Dimension>, List<Pair<String, Double>>>,
@@ -163,7 +163,7 @@ fun LookThroughSection() {
 
 /** The tab's content (stateless: the screenshot test renders it). */
 @Composable
-internal fun LookThroughContent(
+fun LookThroughContent(
     state: LookThroughState?,
     dimension: Dimension,
     refreshing: Boolean,

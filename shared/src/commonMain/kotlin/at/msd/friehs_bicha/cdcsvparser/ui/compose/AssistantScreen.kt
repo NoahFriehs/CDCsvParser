@@ -146,7 +146,7 @@ fun AssistantScreen(vm: AssistantViewModel = viewModel { AssistantViewModel() },
 
 /** The chat (stateless: the screenshot test renders it). */
 @Composable
-internal fun AssistantContent(
+fun AssistantContent(
     entries: List<AssistantViewModel.Entry>,
     busy: Boolean,
     host: String,

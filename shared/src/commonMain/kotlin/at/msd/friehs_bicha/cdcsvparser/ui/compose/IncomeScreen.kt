@@ -103,7 +103,7 @@ fun IncomeScreen(
 
 /** The income view of [data] (stateless: the screenshot test renders it). */
 @Composable
-internal fun IncomeContent(
+fun IncomeContent(
     data: IncomeLines.Data,
     names: Map<String, String>,
     current: YearMonth,

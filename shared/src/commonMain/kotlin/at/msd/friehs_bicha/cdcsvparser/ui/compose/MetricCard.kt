@@ -66,7 +66,7 @@ internal fun displayValue(raw: String?): String? {
 }
 
 @Composable
-internal fun MetricCard(
+fun MetricCard(
     modifier: Modifier = Modifier,
     iconRes: DrawableResource,
     tint: Color,
