@@ -36,10 +36,9 @@ import at.msd.friehs_bicha.cdcsvparser.util.SecretStore
 
 /**
  * Application entry point: boots the crash hook, then the app
- * instances (logging + the core library probe: this class is
- * their single owner),
- * the platform seams, the preference (DataStore) cache and the periodic
- * price-refresh [PriceRefreshWorker] before any activity runs.
+ * instances (the platform seams, the preference (DataStore) cache,
+ * logging + the core library probe: this class is their single
+ * owner) and the periodic price-refresh [PriceRefreshWorker] before any activity runs.
  */
 class App : Application() {
 
@@ -51,7 +50,6 @@ class App : Application() {
         // First, so an early-startup failure still leaves a line behind.
         installCrashHook()
         initAppInstances()
-        AndroidPreferences.init(this)
         PriceRefreshWorker.enqueue(this)
         // The one-shot post-update cloud migration (re-encrypts a legacy
         // plaintext document under the key model in force): it is a
@@ -64,8 +62,8 @@ class App : Application() {
     }
 
     /**
-     * The app-wide instances (logging first, then the core-library
-     * probe). Runs in `onCreate`, i.e. before the first activity, which
+     * The app-wide instances (the settings load, logging, then the
+     * core-library probe). Runs in `onCreate`, i.e. before the first activity, which
      * every consumer assumes.
      */
     private fun initAppInstances() {
@@ -82,6 +80,8 @@ class App : Application() {
         connectedSourcesPage = { ConnectedSourcesSection() }
         isDebugBuild = BuildConfig.DEBUG
         if (BuildConfig.DEBUG) runPriceCheckNow = { PriceRefreshWorker.runOnceNow(this) }
+        // Before the log: it reads its stored level and name, and a read waits for the load.
+        AndroidPreferences.init(this)
         FileLog.init()
         CoreService.isInitialized // init core service companion to check for .so
     }
