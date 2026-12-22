@@ -87,6 +87,9 @@ data class WalletRow(
  */
 fun walletRow(wallet: Wallet, transfer: TransferCost.Cost? = null): WalletRow {
     val assetValue = walletValueInEur(wallet)
+    // Summed over currencies the raw amount means nothing: such an account shows its EUR value.
+    val mixed = hasForeignBankRows(wallet)
+    val amount = if (mixed) assetValue else wallet.amount
     val part = walletPartOf(wallet.currencyType, wallet.isCard)
     val holding = part == WalletPart.CRYPTO || part == WalletPart.SECURITIES
     val moved = transfer?.takeIf { holding && !wallet.isOutsideWallet }
@@ -121,12 +124,12 @@ fun walletRow(wallet: Wallet, transfer: TransferCost.Cost? = null): WalletRow {
         currencyType = wallet.currencyType,
         isFiatBuffer = !wallet.isCard && FiatCash.isFiat(wallet.currencyType),
         incompleteHistory = isIncompleteHistory(wallet),
-        amountText = StringHelper.formatAmountToString(wallet.amount.toDouble(), 5, wallet.currencyType),
+        amountText = StringHelper.formatAmountToString(amount, 5, if (mixed) "EUR" else wallet.currencyType),
         assetValueText = (if (priceEstimated) APPROX_PREFIX else "") + StringHelper.formatAmountToString(assetValue),
         percentText = shownPercent?.let { StringHelper.formatAmountToString(it, 2, "%", true) },
         trend = trend,
         transactionCount = wallet.transactions.count(),
-        amountValue = wallet.amount.toDouble(),
+        amountValue = amount,
         assetValue = assetValue,
         percentProfit = shownPercent,
         isOutside = wallet.isOutsideWallet,

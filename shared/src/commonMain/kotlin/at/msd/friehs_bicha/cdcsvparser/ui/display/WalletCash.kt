@@ -74,11 +74,20 @@ fun cashOnExchange(wallets: List<Wallet>): Cash {
     return Cash(eur, unrated)
 }
 
-/** EUR value of a wallet; card wallets are already denominated in fiat. */
+/**
+ * EUR value of a wallet. A card wallet is EUR already, except a bank account
+ * with rows in another currency: those count at their converted value (a row
+ * without a rate is left out, like in the core's account balance).
+ */
 fun walletValueInEur(wallet: Wallet): Double {
-    if (wallet.isCard) return wallet.amount.toDouble()
+    if (wallet.isCard) {
+        return if (hasForeignBankRows(wallet)) wallet.transactions.sumOf { it.bankEur ?: 0.0 } else wallet.amount
+    }
     return unitPriceEur(wallet.currencyType) * wallet.amount.toDouble()
 }
+
+/** A bank account whose raw amount adds up more than one currency, or not EUR. */
+fun hasForeignBankRows(wallet: Wallet): Boolean = wallet.isCard && wallet.transactions.any { it.isForeignBankRow }
 
 /** EUR per unit: a security from the stock quotes, a coin from the crypto cache; 0 = none yet. */
 fun unitPriceEur(currency: String): Double = try {

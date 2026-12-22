@@ -131,7 +131,9 @@ private fun transactionRow(transaction: Transaction, localeTag: String): Transac
     // (a deposit, a withdrawal) has no known value: "–", not 0 €.
     val ownValue = transaction.currencyType == "EUR" && tokenAmount != 0.0
     val isCash = transaction.currencyType == "EUR" || transaction.isCard
-    val known = ownValue || transaction.nativeAmount != 0.0
+    // A bank row in another currency carries that currency's amount until its day has a rate.
+    val unrated = transaction.isForeignBankRow && transaction.bankEur == null
+    val known = !unrated && (ownValue || transaction.nativeAmount != 0.0)
     // Below a cent the row shows a neutral 0 (no "-0 €", no colour).
     val native = (if (ownValue) tokenAmount else transaction.nativeAmount.toDouble()).let { eur ->
         when {

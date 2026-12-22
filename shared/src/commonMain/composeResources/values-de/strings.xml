@@ -1472,7 +1472,7 @@
     <string name="flows_own_label">Name (optional)</string>
     <string name="flows_own_invalid">Keine gültige IBAN</string>
     <plurals name="flows_foreign">
-        <item quantity="one">%1$d Bankbuchung in einer anderen Währung wird nicht berücksichtigt.</item>
-        <item quantity="other">%1$d Bankbuchungen in einer anderen Währung werden nicht berücksichtigt.</item>
+        <item quantity="one">%1$d Bankbuchung in einer anderen Währung wird nicht berücksichtigt: kein EUR-Wechselkurs für ihren Tag.</item>
+        <item quantity="other">%1$d Bankbuchungen in einer anderen Währung werden nicht berücksichtigt: kein EUR-Wechselkurs für ihre Tage.</item>
     </plurals>
 </resources>

@@ -29,12 +29,23 @@ class Transaction(
     val isCard: Boolean = false,
     /** The card row's merchant / category text; "" for other rows. */
     val transactionTypeString: String = "",
+    /**
+     * A bank row's EUR value: its amount, or for a row in another currency
+     * the value the core converted at its day's rate; null = no rate yet,
+     * and null for every row that is no bank row.
+     */
+    val bankEur: Double? = null,
 ) {
+
+    /** A bank row in another currency (its [amount] is no EUR). */
+    val isForeignBankRow: Boolean get() = source == BANK_SOURCE && currencyType != "EUR"
 
     /** The type as shown: a card row's merchant text, else the type constant. */
     fun getTxTypeString(): String = if (isCard) transactionTypeString else transactionType.toString()
 
     companion object {
+
+        private const val BANK_SOURCE = "bank"
 
         /** A row from the core's XML; card rows are typed by their text only. */
         fun fromData(data: TransactionData, isCard: Boolean = false): Transaction = Transaction(
@@ -53,9 +64,16 @@ class Transaction(
             toAmount = data.toAmount,
             isOutsideTransaction = data.isOutsideTransaction,
             // A card row's own tag matters only for a bank account's rows (they ride the card ledger).
-            source = if (isCard && data.source != "bank") "" else data.source,
+            source = if (isCard && data.source != BANK_SOURCE) "" else data.source,
             isCard = isCard,
             transactionTypeString = if (isCard) data.transactionTypeString else "",
+            bankEur = when {
+                !isCard || data.source != BANK_SOURCE -> null
+                data.currencyType == "EUR" -> data.amount
+                // The core's mark of a converted row: "EUR (USD -20)".
+                data.notes.startsWith("EUR (") -> data.nativeAmount
+                else -> null
+            },
         )
     }
 }

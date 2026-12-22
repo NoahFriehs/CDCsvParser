@@ -1482,7 +1482,7 @@
     <string name="flows_own_label">Name (optional)</string>
     <string name="flows_own_invalid">Not a valid IBAN</string>
     <plurals name="flows_foreign">
-        <item quantity="one">%1$d bank booking in another currency is left out.</item>
-        <item quantity="other">%1$d bank bookings in another currency are left out.</item>
+        <item quantity="one">%1$d bank booking in another currency is left out: no EUR exchange rate for its day.</item>
+        <item quantity="other">%1$d bank bookings in another currency are left out: no EUR exchange rate for their days.</item>
     </plurals>
 </resources>

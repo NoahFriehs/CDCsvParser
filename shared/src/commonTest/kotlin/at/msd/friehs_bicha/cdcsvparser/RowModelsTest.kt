@@ -12,6 +12,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_savings_plan
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_security_buy
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_security_sell
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
+import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionData
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionType
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ProfitTrend
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
@@ -195,6 +196,35 @@ class RowModelsTest {
         val type = TransactionType.crypto_purchase
         assertEquals(Res.string.tx_kind_crypto_purchase, transactionLabel(type, "EUR", -50.0, ""))
         assertEquals(Res.string.tx_kind_crypto_sale, transactionLabel(type, "EUR", 50.0, ""))
+    }
+
+    private fun bankRow(id: Int, currency: String, amount: Double, native: Double, notes: String): Transaction {
+        val data = TransactionData()
+        data.transactionId = id
+        data.currencyType = currency
+        data.amount = amount
+        data.nativeAmount = native
+        data.notes = notes
+        data.source = "bank"
+        return Transaction.fromData(data, isCard = true)
+    }
+
+    @Test
+    fun aBankAccountCountsItsForeignRowsInEur() {
+        val rows = listOf(
+            bankRow(1, "EUR", 100.0, 100.0, "EUR"),
+            bankRow(2, "USD", -20.0, -18.0, "EUR (USD -20)"),
+            bankRow(3, "USD", -7.0, -7.0, "USD"),
+        )
+        val account = Wallet(0, "EUR", 73.0, isCard = true, typeString = "Girokonto")
+        account.transactions.addAll(rows)
+        val row = walletRow(account)
+        assertEquals(82.0, row.assetValue, 1e-9)
+        assertEquals(82.0, row.amountValue, 1e-9)
+        // The converted row shows EUR; one without a rate no made-up EUR value.
+        assertEquals(-18.0, transactionRow(rows[1]).nativeSigned, 1e-9)
+        assertEquals("\u2013", transactionRow(rows[2]).nativeAmount)
+        assertFalse(transactionRow(rows[2]).needsPrice)
     }
 
     @Test
