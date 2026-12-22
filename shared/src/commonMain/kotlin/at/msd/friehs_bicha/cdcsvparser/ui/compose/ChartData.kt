@@ -13,6 +13,9 @@ import at.msd.friehs_bicha.cdcsvparser.util.plusDays
 import at.msd.friehs_bicha.cdcsvparser.util.plusWeeks
 import at.msd.friehs_bicha.cdcsvparser.util.startOfYear
 import kotlin.math.abs
+import kotlin.math.floor
+import kotlin.math.log10
+import kotlin.math.pow
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
 import kotlinx.datetime.isoDayNumber
@@ -185,6 +188,18 @@ enum class ChartRange {
  */
 fun timeFrameFromStored(name: String?): TimeFrame =
     TimeFrame.entries.firstOrNull { it.name == name } ?: TimeFrame.DAY
+
+/**
+ * A round y-axis step (1, 2, 2.5 or 5 x 10^n) that splits [span] into at
+ * most [lines] intervals; 1 for an empty span.
+ */
+fun niceStep(span: Double, lines: Int): Double {
+    if (!(span > 0.0) || lines <= 0 || span.isInfinite()) return 1.0
+    val raw = span / lines
+    val magnitude = 10.0.pow(floor(log10(raw)))
+    val digit = listOf(1.0, 2.0, 2.5, 5.0, 10.0).first { it * magnitude >= raw * (1 - 1e-9) }
+    return digit * magnitude
+}
 
 /**
  * A short EUR axis label: whole euros below 1 000, then one decimal with a

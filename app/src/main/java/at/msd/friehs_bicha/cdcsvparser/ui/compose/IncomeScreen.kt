@@ -170,11 +170,11 @@ internal fun IncomeContent(
             SpendingHistoryChart(
                 months = months,
                 limitEur = null,
-                barColor = toArgbInt(MaterialTheme.colorScheme.secondary),
-                overColor = toArgbInt(MaterialTheme.colorScheme.secondary),
-                limitColor = toArgbInt(MaterialTheme.colorScheme.tertiary),
-                labelColor = toArgbInt(MaterialTheme.colorScheme.onSurfaceVariant),
-                gridColor = toArgbInt(MaterialTheme.colorScheme.outlineVariant),
+                barColor = MaterialTheme.colorScheme.secondary,
+                overColor = MaterialTheme.colorScheme.secondary,
+                limitColor = MaterialTheme.colorScheme.tertiary,
+                labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                gridColor = MaterialTheme.colorScheme.outlineVariant,
                 a11yDescription = pluralStringResource(Res.plurals.income_chart_a11y, months.size, months.size),
             )
             // The newest months with a payment: gross, tax, net, tap = the rows.

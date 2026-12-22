@@ -198,11 +198,11 @@ internal fun HistoryCard(history: SpendingLines.SpendHistory, category: String?,
         SpendingHistoryChart(
             months = history.months,
             limitEur = history.limitEur,
-            barColor = toArgbInt(MaterialTheme.colorScheme.primary),
-            overColor = toArgbInt(MaterialTheme.colorScheme.error),
-            limitColor = toArgbInt(MaterialTheme.colorScheme.tertiary),
-            labelColor = toArgbInt(MaterialTheme.colorScheme.onSurfaceVariant),
-            gridColor = toArgbInt(MaterialTheme.colorScheme.outlineVariant),
+            barColor = MaterialTheme.colorScheme.primary,
+            overColor = MaterialTheme.colorScheme.error,
+            limitColor = MaterialTheme.colorScheme.tertiary,
+            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            gridColor = MaterialTheme.colorScheme.outlineVariant,
             a11yDescription = pluralStringResource(Res.plurals.spending_history_a11y, history.months.size, history.months.size) +
                 ", " + averageText,
         )
