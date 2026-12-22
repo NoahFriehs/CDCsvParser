@@ -1,5 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.util
 
+import kotlin.math.abs
+
 /**
  * Plain decimal text for core lines and edit fields, without a big-number
  * type: a double's shortest text ([Double.toString], the digits the JDK's
@@ -18,18 +20,33 @@ object Decimal {
     /** [v] rounded half-up to at most [maxDecimals] decimals, trailing zeros dropped. */
     fun rounded(v: Double, maxDecimals: Int): String = parse(v.toString()).scaledTo(maxDecimals).stripped().toPlain()
 
+    /**
+     * The magnitude of [v] with exactly [decimals] decimals (no sign), rounded half-up
+     * or, on [halfEven], a tie to the even digit.
+     */
+    internal fun magnitude(v: Double, decimals: Int, halfEven: Boolean): String =
+        parse(abs(v).toString()).scaledTo(decimals, halfEven).toPlain()
+
+    /** The significant digits of [v] (no trailing zeros, "0" for zero) and the power of ten of the first one. */
+    internal fun scientific(v: Double): Pair<String, Int> {
+        val d = parse(abs(v).toString()).stripped()
+        return d.digits to d.digits.length - 1 - d.scale
+    }
+
     /** A decimal [text] (an exponent allowed: "1.5e-7") in plain digits, trailing zeros dropped. */
     fun trimmed(text: String): String = parse(text).stripped().toPlain()
 
     /** Sign, unscaled digits without leading zeros ("0" for zero) and the decimal scale. */
     private class Dec(val negative: Boolean, val digits: String, val scale: Int) {
 
-        fun scaledTo(newScale: Int): Dec {
+        fun scaledTo(newScale: Int, halfEven: Boolean = false): Dec {
             if (newScale >= scale) return of(negative, digits + "0".repeat(newScale - scale), newScale)
             val drop = scale - newScale
             val padded = digits.padStart(drop + 1, '0')
             val kept = padded.dropLast(drop)
-            val roundUp = padded[padded.length - drop] >= '5'
+            val dropped = padded.takeLast(drop)
+            val tie = halfEven && dropped[0] == '5' && dropped.drop(1).all { it == '0' }
+            val roundUp = if (tie) (kept.last() - '0') % 2 == 1 else dropped[0] >= '5'
             return of(negative, if (roundUp) increment(kept) else kept, newScale)
         }
 
