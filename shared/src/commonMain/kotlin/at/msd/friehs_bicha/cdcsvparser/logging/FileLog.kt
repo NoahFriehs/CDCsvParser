@@ -9,6 +9,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
+import kotlinx.io.IOException
 import kotlinx.io.files.Path
 import kotlin.concurrent.Volatile
 
@@ -123,9 +124,18 @@ class FileLog {
             if (LogFileWriter.prepare(getLogFiles(), console)) logFileEpoch++
         }
 
-        fun clearLog() {
-            val logFile = Path(AppDirs.filesDir, LOG_FILENAME)
-            logFile.writeText("")
+        /** Empties the app log; false = it could not be written. */
+        fun clearLog(): Boolean {
+            return emptyFile(getLogFiles())
+        }
+
+        /** Empties the log file [path]; false = it could not be written (a full disk, a missing directory). */
+        fun emptyFile(path: Path): Boolean = try {
+            path.writeText("")
+            true
+        } catch (e: IOException) {
+            w("FileLog", "Clearing ${path.name} failed: ${e.message}")
+            false
         }
 
         fun getLogFiles(): Path {

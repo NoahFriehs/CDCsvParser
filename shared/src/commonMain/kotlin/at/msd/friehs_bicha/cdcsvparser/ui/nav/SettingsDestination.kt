@@ -43,6 +43,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.export_not_ready
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.export_written
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_clear
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_clear_question
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_clear_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_cleared
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_copied
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_copy_failed
@@ -73,7 +74,6 @@ import at.msd.friehs_bicha.cdcsvparser.util.delete
 import at.msd.friehs_bicha.cdcsvparser.util.exists
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import at.msd.friehs_bicha.cdcsvparser.util.readLines
-import at.msd.friehs_bicha.cdcsvparser.util.writeText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -259,17 +259,20 @@ class SettingsViewModel : ViewModel() {
      */
     fun logText(): String? = logLines.takeIf { it.isNotEmpty() }?.joinToString("\n")?.takeLast(MAX_CLIP_CHARS)
 
-    suspend fun clearLog() {
+    /** Empties the shown log file and answers with the note to show. */
+    suspend fun clearLog(): StringResource {
         val fileIndex = logFileIndex
-        withContext(Dispatchers.IO) {
+        val cleared = withContext(Dispatchers.IO) {
             if (fileIndex == 0) {
                 FileLog.clearLog()
             } else {
                 val file = logFile(1)
-                if (file.exists()) file.writeText("")
+                !file.exists() || FileLog.emptyFile(file)
             }
         }
+        if (!cleared) return Res.string.log_clear_failed
         logLines = emptyList()
+        return Res.string.log_cleared
     }
 
     /** What a delete-account run did: the snackbar text and whether to sign out. */
@@ -402,8 +405,7 @@ fun SettingsDestination(
             onConfirm = {
                 when (which) {
                     SettingsConfirm.CLEAR_LOG -> scope.launch {
-                        viewModel.clearLog()
-                        snack(Res.string.log_cleared)
+                        snack(viewModel.clearLog())
                     }
                     SettingsConfirm.LOGOUT -> logout()
                     SettingsConfirm.DELETE_ACCOUNT -> scope.launch {

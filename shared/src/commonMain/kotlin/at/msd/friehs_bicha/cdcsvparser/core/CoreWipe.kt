@@ -7,7 +7,6 @@ import at.msd.friehs_bicha.cdcsvparser.util.delete
 import at.msd.friehs_bicha.cdcsvparser.util.exists
 import at.msd.friehs_bicha.cdcsvparser.util.isFile
 import at.msd.friehs_bicha.cdcsvparser.util.listFiles
-import at.msd.friehs_bicha.cdcsvparser.util.writeText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.io.files.Path
@@ -97,11 +96,9 @@ suspend fun CoreService.Companion.deleteAllData(): DataWipe.Result {
             // open path, so a truncated file keeps working.
             DataWipe.Step.LOGS ->
                 withContext(Dispatchers.IO) {
-                    runCatching { FileLog.clearLog() }
-                    runCatching {
-                        val coreLog = Path(logFilePath)
-                        if (coreLog.exists()) coreLog.writeText("")
-                    }
+                    FileLog.clearLog()
+                    val coreLog = Path(logFilePath)
+                    if (coreLog.exists()) FileLog.emptyFile(coreLog)
                 }
         }
     }
