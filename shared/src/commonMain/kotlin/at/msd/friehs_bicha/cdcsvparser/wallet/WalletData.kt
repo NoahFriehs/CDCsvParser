@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.wallet
 
+import at.msd.friehs_bicha.cdcsvparser.transactions.RowXml
 import at.msd.friehs_bicha.cdcsvparser.util.Converter.doubleToStringConverter
 
 data class WalletData(
@@ -28,7 +29,15 @@ data class WalletData(
     }
 }
 
+/** The wallet XML the app and the core exchange (row texts: [RowXml]). */
 class WalletXmlSerializer {
+
+    /**
+     * For a cloud restore. The texts go out as they are, not escaped: the
+     * core decodes what it reads and leaves a bare '&' alone, so a name an
+     * older build uploaded in its escaped form ("McDonald&apos;s") is
+     * repaired on the way.
+     */
     fun serializeToXml(wallet: WalletData): String {
         return buildString {
             append("<WalletData>")
@@ -46,9 +55,7 @@ class WalletXmlSerializer {
 
     fun deserializeFromXml(xml: String): WalletData {
         val wallet = WalletData()
-        val regex = Regex("<(\\w+)>(.*?)</\\1>")
-        regex.findAll(xml).forEach { matchResult ->
-            val (tag, value) = matchResult.destructured
+        RowXml.read(xml) { tag, value ->
             when (tag) {
                 "walletId" -> wallet.walletId = value.toInt()
                 "currencyType" -> wallet.currencyType = value
