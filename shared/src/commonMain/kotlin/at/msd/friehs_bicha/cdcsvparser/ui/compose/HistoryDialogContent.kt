@@ -117,7 +117,7 @@ fun HistoryDialogContent(
     onSelectCombined: (List<Path>) -> Unit,
     onSelect: (Path) -> Unit,
     /** Called after a deletion (file already removed from disk). */
-    onDeleted: (Path) -> Unit,
+    onDeleted: (List<Path>) -> Unit,
     /**
      * Confirmed purge of [purgeCandidates]: the host (`HistoryDialog`) runs the
      * deletion and returns the files ACTUALLY removed, so this list
@@ -157,7 +157,7 @@ fun HistoryDialogContent(
     fun deleteNow(targets: List<Path>) {
         val deleted = targets.filter { it.delete() }
         removeFromList(deleted)
-        deleted.forEach(onDeleted)
+        if (deleted.isNotEmpty()) onDeleted(deleted)
         if (files.isEmpty()) onEmpty()
     }
 
@@ -172,7 +172,7 @@ fun HistoryDialogContent(
             if (result == SnackbarResult.ActionPerformed) {
                 files = before.filter { it.exists() }
             } else if (file.delete()) {
-                onDeleted(file)
+                onDeleted(listOf(file))
                 if (files.isEmpty()) onEmpty()
             }
         }

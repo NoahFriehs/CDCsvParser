@@ -495,8 +495,7 @@ fun OverviewDestination(
                     scope.launch { snackbarHostState.showSnackbar(missing, duration = SnackbarDuration.Long) }
                 }
             },
-            onDeleted = { viewModel.refreshCombinedBadge() },
-            onPurged = { viewModel.refreshCombinedBadge() },
+            onDeleted = { names -> scope.launch { ImportDispatch.filesDeleted(names) } },
         )
     }
 }

@@ -64,8 +64,8 @@ fun HistoryDialog(
     onDismiss: () -> Unit,
     onSelect: (fileName: String) -> Unit,
     onSelectCombined: (fileNames: List<String>) -> Unit,
-    onDeleted: () -> Unit,
-    onPurged: (count: Int) -> Unit,
+    /** The names of the files deleted, by a swipe, a selection or the purge. */
+    onDeleted: (fileNames: List<String>) -> Unit,
 ) {
     val setup = rememberHistorySetup(prechecked)
     BasicAlertDialog(onDismissRequest = onDismiss) {
@@ -89,8 +89,8 @@ fun HistoryDialog(
                     providers = rememberProviders(setup.files),
                     onSelectCombined = { files -> onSelectCombined(files.map { it.name }) },
                     onSelect = { file -> onSelect(file.name) },
-                    onDeleted = { onDeleted() },
-                    onPurge = { candidates -> purge(candidates, onPurged) },
+                    onDeleted = { files -> onDeleted(files.map { it.name }) },
+                    onPurge = { candidates -> purge(candidates, onDeleted) },
                     // The list is empty now: nothing left to offer.
                     onEmpty = onDismiss,
                 )
@@ -171,7 +171,7 @@ fun HistoryScreen(imports: ImportActions) {
                 onCheckedCount = { checked = it },
                 onSelectCombined = { files -> imports.importCombined(files.map { it.name }) },
                 onSelect = { file -> imports.importHistoryFile(file.name) },
-                onDeleted = { imports.onHistoryDeleted() },
+                onDeleted = { files -> imports.onHistoryDeleted(files.map { it.name }) },
                 onPurge = { candidates -> purge(candidates, imports.onHistoryPurged) },
                 onEmpty = { empty = true },
             )
@@ -191,14 +191,14 @@ private fun rememberProviders(files: List<Path>): Map<String, String> {
 }
 
 /** Deletes [candidates]; returns the files actually removed (rows already gone are no-ops). */
-private fun purge(candidates: List<Path>, onPurged: (Int) -> Unit): List<Path> {
+private fun purge(candidates: List<Path>, onPurged: (List<String>) -> Unit): List<Path> {
     val deleted = mutableListOf<Path>()
     candidates.forEach { file ->
         if (!file.exists()) return@forEach
         if (file.delete()) deleted.add(file)
         else FileLog.w("HistoryDialog", "Purge: could not delete ${file.name}")
     }
-    if (deleted.isNotEmpty()) onPurged(deleted.size)
+    if (deleted.isNotEmpty()) onPurged(deleted.map { it.name })
     return deleted
 }
 

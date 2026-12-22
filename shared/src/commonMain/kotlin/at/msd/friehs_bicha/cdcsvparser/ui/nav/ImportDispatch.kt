@@ -5,6 +5,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.core.cloudSignedIn
+import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.general.HistoryFileUtil
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
@@ -92,6 +93,15 @@ object ImportDispatch {
 
     /** The fast start reloads the saved model without a dispatch: the overview waits for it like an import. */
     fun restoreStarted() = publish(dedupNote = false)
+
+    /**
+     * The user deleted history files: their rows leave the model with them,
+     * whichever way the app starts next.
+     */
+    suspend fun filesDeleted(names: Collection<String>) {
+        refreshHistory()
+        coreOrBusy { rebuildWithout(ImportPrefs.modelFiles, names) }
+    }
 
     /**
      * Rebuilds the model from its remaining files after [removed] were

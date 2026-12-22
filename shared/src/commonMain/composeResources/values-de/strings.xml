@@ -25,13 +25,13 @@
     <string name="position_today">Heute</string>
     <string name="position_chart_legend">Linie: Wert · gestrichelt: investiert · Punkte: Transaktionen</string>
     <string name="all_transactions_regarding">Alle Transaktionen zu %1$s</string>
-    <string name="history_delete_message">Die Datei wird von diesem Gerät gelöscht und kann nicht wiederhergestellt werden.</string>
+    <string name="history_delete_message">Die Datei wird von diesem Gerät gelöscht und kann nicht wiederhergestellt werden. Ist sie in Verwendung, fallen auch ihre Transaktionen aus Ihren Zahlen.</string>
     <string name="history_deleted">Datei gelöscht</string>
     <string name="history_purge_all_old">Alle älter als 30 Tage löschen</string>
     <string name="history_purge_confirm_title">Ältere importierte Dateien löschen?</string>
     <plurals name="history_purge_confirm_message">
-        <item quantity="one">Dies löscht %1$d importierte Datei älter als 30 Tage. Sie wird von diesem Gerät entfernt und kann nicht wiederhergestellt werden.</item>
-        <item quantity="other">Dies löscht %1$d importierte Dateien älter als 30 Tage. Sie werden von diesem Gerät entfernt und können nicht wiederhergestellt werden.</item>
+        <item quantity="one">Dies löscht %1$d importierte Datei älter als 30 Tage. Sie wird von diesem Gerät entfernt und kann nicht wiederhergestellt werden. Ist sie in Verwendung, fallen auch ihre Transaktionen aus Ihren Zahlen.</item>
+        <item quantity="other">Dies löscht %1$d importierte Dateien älter als 30 Tage. Sie werden von diesem Gerät entfernt und können nicht wiederhergestellt werden. Die Transaktionen der Dateien in Verwendung fallen aus Ihren Zahlen.</item>
     </plurals>
     <plurals name="import_unrecognized_count">
         <item quantity="one">%1$d Datei wurde nicht erkannt - einzeln importieren, um ihre Spalten zuzuordnen.</item>

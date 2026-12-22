@@ -60,8 +60,8 @@ class ImportActions(
     /** Re-imports one history file; false = the file is gone. */
     val importHistoryFile: (String) -> Unit,
     val importCombined: (List<String>) -> Unit,
-    val onHistoryDeleted: () -> Unit,
-    val onHistoryPurged: (Int) -> Unit,
+    val onHistoryDeleted: (List<String>) -> Unit,
+    val onHistoryPurged: (List<String>) -> Unit,
 )
 
 /**
@@ -156,13 +156,13 @@ fun ImportHost(
             importCombined = { names ->
                 if (ImportDispatch.importCombined(names)) onDispatched() else snack(fileMissing)
             },
-            onHistoryDeleted = {
-                ImportDispatch.refreshHistory()
+            onHistoryDeleted = { names ->
                 snack(historyDeleted)
+                scope.launch { ImportDispatch.filesDeleted(names) }
             },
-            onHistoryPurged = { count ->
-                ImportDispatch.refreshHistory()
-                scope.launch { snack(getPluralString(Res.plurals.history_purged_count, count, count)) }
+            onHistoryPurged = { names ->
+                scope.launch { snack(getPluralString(Res.plurals.history_purged_count, names.size, names.size)) }
+                scope.launch { ImportDispatch.filesDeleted(names) }
             },
         ),
     )
