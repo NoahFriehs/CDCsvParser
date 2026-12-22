@@ -23,7 +23,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
@@ -62,7 +61,7 @@ import at.msd.friehs_bicha.cdcsvparser.sync.SyncStore
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ImportDispatch
 import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
-import java.util.UUID
+import at.msd.friehs_bicha.cdcsvparser.util.randomId
 import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -80,7 +79,6 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun ConnectedSourcesSection() {
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current.applicationContext
     var revision by remember { mutableIntStateOf(0) }
     var sources by remember { mutableStateOf<List<SyncStore.Source>>(emptyList()) }
     var syncing by remember { mutableStateOf<String?>(null) }
@@ -111,7 +109,7 @@ fun ConnectedSourcesSection() {
                     scope.launch {
                         coreOrBusy {
                             // The rebuild first: a busy core leaves the source whole to remove again.
-                            ImportDispatch.rebuildWithout(context, ImportPrefs.modelFiles, s.files)
+                            ImportDispatch.rebuildWithout(ImportPrefs.modelFiles, s.files)
                             SyncStore.remove(s.id)
                         }
                         revision++
@@ -158,7 +156,7 @@ fun ConnectedSourcesSection() {
             onSave = { kind, label, address ->
                 adding = null
                 scope.launch {
-                    val id = UUID.randomUUID().toString().take(8)
+                    val id = randomId().take(8)
                     val stored = if (kind == SyncStore.Kind.BTC) ChainApi.btcKey(address) else address.trim()
                     withContext(Dispatchers.IO) { SyncStore.add(SyncStore.Source(id, kind, label, stored)) }
                     revision++

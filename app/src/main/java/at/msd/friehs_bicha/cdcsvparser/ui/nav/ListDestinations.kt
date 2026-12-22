@@ -1,7 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
-import android.content.Context
-import android.content.Intent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -14,7 +12,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import at.msd.friehs_bicha.cdcsvparser.core.cloudSignedIn
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberMailSender
 import org.jetbrains.compose.resources.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -69,7 +68,6 @@ import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.WalletsViewModel
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.pricedRows
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.now
-import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -81,18 +79,8 @@ private const val EMAIL_ADDRESS = "cdcsvparser@gmail.com"
 
 @Composable
 fun AboutDestination() {
-    val context = LocalContext.current
-    AboutScreen(onMailClick = { sendMail(context) })
-}
-
-private fun sendMail(context: Context) {
-    val emailIntent = Intent(Intent.ACTION_SEND).apply {
-        type = "message/rfc822"
-        putExtra(Intent.EXTRA_EMAIL, arrayOf(EMAIL_ADDRESS))
-    }
-    // No resolveActivity() gate: without a <queries> entry it returns null on
-    // API 30+ even when a mail app exists; the chooser itself always resolves.
-    context.startActivity(Intent.createChooser(emailIntent, null))
+    val sendMail = rememberMailSender()
+    AboutScreen(onMailClick = { sendMail(EMAIL_ADDRESS) })
 }
 
 /** True once the core posted a model in this process. */
@@ -146,7 +134,7 @@ fun MoreDestination(
 ) {
     var isSignedIn by remember { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
-        isSignedIn = FirebaseAuth.getInstance().currentUser != null
+        isSignedIn = cloudSignedIn()
         onPauseOrDispose { }
     }
     MoreScreen(
@@ -171,7 +159,7 @@ fun TransactionsDestination(onTransactionClick: (Int) -> Unit) {
         NoDataHint()
         return
     }
-    val viewModel: TransactionsViewModel = viewModel()
+    val viewModel: TransactionsViewModel = viewModel { TransactionsViewModel() }
     val rows by viewModel.visibleRows.collectAsStateWithLifecycle()
     val allRows by viewModel.rows.collectAsStateWithLifecycle()
     val filter by viewModel.filter.collectAsStateWithLifecycle()
@@ -194,7 +182,7 @@ fun DrillRowsDestination(ids: Set<Int>, onTransactionClick: (Int) -> Unit) {
         NoDataHint()
         return
     }
-    val viewModel: TransactionsViewModel = viewModel()
+    val viewModel: TransactionsViewModel = viewModel { TransactionsViewModel() }
     val rows by viewModel.rows.collectAsStateWithLifecycle()
     val shown by produceState(emptyList<TransactionRow>(), rows, ids) {
         value = withContext(Dispatchers.Default) { rows.filter { it.id in ids } }
@@ -274,7 +262,7 @@ fun WalletViewDestination(onWalletClick: (Int) -> Unit, onOpenSpending: () -> Un
         return
     }
     LaunchedEffect(Unit) { Core.refreshPricesIfStale() }
-    val viewModel: WalletsViewModel = viewModel()
+    val viewModel: WalletsViewModel = viewModel { WalletsViewModel() }
     val rows by viewModel.rows.collectAsStateWithLifecycle()
     val allRows by viewModel.allRows.collectAsStateWithLifecycle()
     val summaries by viewModel.summaries.collectAsStateWithLifecycle()
@@ -311,8 +299,8 @@ fun WalletViewDestination(onWalletClick: (Int) -> Unit, onOpenSpending: () -> Un
 
 @Composable
 fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> Unit, onTitle: (String?) -> Unit = {}) {
-    val walletsViewModel: WalletsViewModel = viewModel()
-    val transactionsViewModel: TransactionsViewModel = viewModel()
+    val walletsViewModel: WalletsViewModel = viewModel { WalletsViewModel() }
+    val transactionsViewModel: TransactionsViewModel = viewModel { TransactionsViewModel() }
     val wallets by walletsViewModel.rows.collectAsStateWithLifecycle()
     // The navigation argument picks the wallet once; later wallet re-posts
     // (price passes) keep whatever the user selected since.

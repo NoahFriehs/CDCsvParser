@@ -1,12 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import android.Manifest
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
-import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,16 +20,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
-import at.msd.friehs_bicha.cdcsvparser.BuildConfig
 import at.msd.friehs_bicha.cdcsvparser.app.AlertDirection
 import at.msd.friehs_bicha.cdcsvparser.app.PriceAlertLine
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
@@ -53,8 +43,9 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_permission_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_permission_open_settings
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_run_now_debug
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_section
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberNotificationAccess
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.runPriceCheckNow
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
-import at.msd.friehs_bicha.cdcsvparser.work.PriceRefreshWorker
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -69,13 +60,12 @@ data class AlertDialogState(val initial: PriceAlertLine?)
  * the serde line, the latched crossing automaton, the evaluation on the
  * worker's price pass and the persistence in its own save. The app owns
  * the delivery: this UI (the CRUD via the sheet lines, the
- * [android.Manifest.permission.POST_NOTIFICATIONS] permission, the
+ * notification permission, the
  * notification rendering in the alerting package).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlertsSection() {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     // Hoisted before any coroutine lambda (stringResource is
@@ -91,9 +81,6 @@ fun AlertsSection() {
     val section = rememberSheetSection(PriceAlertLine.KIND, PriceAlertLine::parse, { it.id }, load = false)
     var heldSymbols by remember { mutableStateOf<List<String>>(emptyList()) }
     var dialog by remember { mutableStateOf<AlertDialogState?>(null) }
-    var notificationsEnabled by remember {
-        mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled())
-    }
 
     val rows = section.rows
 
@@ -112,34 +99,19 @@ fun AlertsSection() {
     // a missed notification while blocked). Below 33 the permission does
     // not exist (always treated as granted).
     var pendingAdd by remember { mutableStateOf(false) }
-    val permissionLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-            notificationsEnabled =
-                NotificationManagerCompat.from(context).areNotificationsEnabled()
-            if (pendingAdd) {
-                pendingAdd = false
-                dialog = AlertDialogState(null)
-            }
-        }
-
-    fun requestAdd() {
-        val needsPermission = Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS,
-            ) != PackageManager.PERMISSION_GRANTED
-        if (needsPermission) {
-            pendingAdd = true
-            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else {
+    var answers by remember { mutableIntStateOf(0) }
+    val notifications = rememberNotificationAccess {
+        answers++
+        if (pendingAdd) {
+            pendingAdd = false
             dialog = AlertDialogState(null)
         }
     }
+    val notificationsEnabled = remember(notifications, answers) { notifications.enabled() }
 
-    fun openNotificationSettings() {
-        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-        context.startActivity(intent)
+    fun requestAdd() {
+        pendingAdd = notifications.ask()
+        if (!pendingAdd) dialog = AlertDialogState(null)
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -163,7 +135,7 @@ fun AlertsSection() {
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onErrorContainer,
                     )
-                    TextButton(onClick = { openNotificationSettings() }, modifier = Modifier.a11yTarget()) {
+                    TextButton(onClick = { notifications.openSettings() }, modifier = Modifier.a11yTarget()) {
                         Text(openSettings)
                     }
                 }
@@ -184,12 +156,12 @@ fun AlertsSection() {
                 Spacer(Modifier.height(8.dp))
             }
         }
-        if (BuildConfig.DEBUG) {
+        runPriceCheckNow?.let { runNow ->
             // The one-shot price pass (debug builds only): runs the
             // worker's full path - the price refresh and the core's
             // alert check - without waiting for the interval.
             OutlinedButton(
-                onClick = { PriceRefreshWorker.runOnceNow(context) },
+                onClick = runNow,
                 modifier = Modifier.fillMaxWidth().a11yTarget(),
             ) {
                 Text(stringResource(Res.string.alerts_run_now_debug))

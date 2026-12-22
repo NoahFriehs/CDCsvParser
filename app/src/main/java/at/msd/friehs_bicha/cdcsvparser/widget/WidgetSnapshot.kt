@@ -2,6 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.widget
 
 import at.msd.friehs_bicha.cdcsvparser.app.DeltaBasis
 import at.msd.friehs_bicha.cdcsvparser.app.SummaryDelta
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.HomeWidgets
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import kotlinx.serialization.Serializable
@@ -78,7 +79,7 @@ data class WidgetSnapshot(
 
     companion object {
         const val FILE_NAME = "widget.json"
-        const val SPARK_DAYS = 30
+        const val SPARK_DAYS = HomeWidgets.SPARK_DAYS
         const val STALE_MS = 24 * 60 * 60 * 1000L
 
         private val json = Json { ignoreUnknownKeys = true }

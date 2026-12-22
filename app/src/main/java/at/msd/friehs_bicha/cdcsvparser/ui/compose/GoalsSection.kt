@@ -47,7 +47,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.goals_section
 import at.msd.friehs_bicha.cdcsvparser.ui.display.goalMetricLabelRes
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
-import java.util.UUID
+import at.msd.friehs_bicha.cdcsvparser.util.randomId
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
@@ -279,7 +279,7 @@ private fun GoalDialog(
                         error = true
                     } else {
                         val line = GoalLine.buildLine(
-                            id = initial?.id ?: UUID.randomUUID().toString(),
+                            id = initial?.id ?: randomId(),
                             label = label.trim(),
                             targetEur = decimalOf(target) ?: 0.0,
                             targetDate = if (date.isBlank()) null else LocalDate.parse(date),

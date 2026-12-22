@@ -29,22 +29,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.app_name
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cdcsvparser
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.email
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_brand
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.login
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.password
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.password_forgotten
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.signup
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.use_app_without_login
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -72,7 +72,7 @@ fun LoginScreen(
         // Brand glyph + wordmark (standalone vector mirror of the
         // adaptive launcher icon; Compose can't load adaptive icons).
         Image(
-            painter = painterResource(R.drawable.ic_brand),
+            painter = painterResource(Res.drawable.ic_brand),
             contentDescription = stringResource(Res.string.app_name),
             modifier = Modifier
                 .padding(top = 64.dp)

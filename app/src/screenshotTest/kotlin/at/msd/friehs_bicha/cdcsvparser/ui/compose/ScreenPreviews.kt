@@ -7,7 +7,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.tooling.preview.Preview
-import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_savings_24
 import at.msd.friehs_bicha.cdcsvparser.app.DeltaBasis
 import at.msd.friehs_bicha.cdcsvparser.app.SummaryDelta
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
@@ -109,7 +109,7 @@ fun HeroCardLossWithoutComparisonPreview() = Themed {
 @Composable
 fun MetricCardPreview() = Themed {
     MetricCard(
-        iconRes = R.drawable.ic_savings_24,
+        iconRes = Res.drawable.ic_savings_24,
         tint = MaterialTheme.colorScheme.primary,
         label = stringResource(Res.string.money_spent_label),
         value = "1.234,56 €",

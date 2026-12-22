@@ -1,8 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,10 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.E1kvLines
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_copied
@@ -71,8 +65,11 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_option_2022
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_wht_enter
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_wht_row
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_copy_24
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberClipboard
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -96,7 +93,7 @@ fun E1kvSection(
     option2022: Boolean? = null,
     onOption2022: (Boolean) -> Unit = {},
 ) {
-    val context = LocalContext.current
+    val copy = rememberClipboard()
     Card(
         shape = CardCorners,
         modifier = Modifier.fillMaxWidth(),
@@ -141,12 +138,10 @@ fun E1kvSection(
                             style = MaterialTheme.typography.bodyLarge,
                         )
                         IconButton(onClick = {
-                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            clipboard.setPrimaryClip(ClipData.newPlainText("KZ ${kz.code}", E1kvLines.formAmount(kz.amountEur)))
-                            onCopied(copied)
+                            if (copy("KZ ${kz.code}", E1kvLines.formAmount(kz.amountEur))) onCopied(copied)
                         }) {
                             Icon(
-                                painterResource(R.drawable.ic_copy_24),
+                                painterResource(Res.drawable.ic_copy_24),
                                 contentDescription = stringResource(Res.string.e1kv_copy, kz.code),
                             )
                         }

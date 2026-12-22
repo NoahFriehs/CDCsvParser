@@ -15,13 +15,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.prices_loading
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.stocks_no_price
@@ -52,7 +49,6 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
-    val context = LocalContext.current
     // The outside wallet (coins moved out of the app) shares the
     // currency name with the app wallet: mark it, or two rows read alike.
     val name = row.title ?: row.name
@@ -121,7 +117,7 @@ internal fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
                 if (pnl != null) {
                     Text(
                         text = pnl,
-                        color = trendColor(context, row.pnlEur),
+                        color = trendColor(row.pnlEur),
                         style = MaterialTheme.typography.bodySmall.tabular(),
                     )
                 }
@@ -134,7 +130,7 @@ internal fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
             Text(
                 text = stringResource(Res.string.wallet_incomplete_history),
                 style = MaterialTheme.typography.bodySmall,
-                color = Color(ContextCompat.getColor(context, R.color.trend_negative)),
+                color = trendDownColor(),
                 modifier = Modifier.padding(start = 64.dp, end = 12.dp, top = 2.dp),
             )
         }
@@ -146,10 +142,10 @@ internal fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
 }
 
 @Composable
-internal fun trendColor(context: android.content.Context, value: Double?): Color = when {
+internal fun trendColor(value: Double?): Color = when {
     value == null || value == 0.0 -> MaterialTheme.colorScheme.onSurfaceVariant
-    value > 0.0 -> Color(ContextCompat.getColor(context, R.color.trend_positive))
-    else -> Color(ContextCompat.getColor(context, R.color.trend_negative))
+    value > 0.0 -> trendUpColor()
+    else -> trendDownColor()
 }
 
 internal fun partLabel(part: WalletPart): StringResource = when (part) {
@@ -162,7 +158,6 @@ internal fun partLabel(part: WalletPart): StringResource = when (part) {
 /** The part's totals: value, and cost + profit where they mean something. */
 @Composable
 internal fun PartSummaryCard(summary: PartSummary, onOpenSpending: () -> Unit) {
-    val context = LocalContext.current
     Card(shape = CardCorners, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(partLabel(summary.part)), style = MaterialTheme.typography.labelLarge)
@@ -193,7 +188,7 @@ internal fun PartSummaryCard(summary: PartSummary, onOpenSpending: () -> Unit) {
                             (summary.pnlPercent?.let { " · " + formatAmountToString(it, 2, "%", true) } ?: ""),
                     ),
                     style = MaterialTheme.typography.bodyMedium.tabular(),
-                    color = trendColor(context, pnlEur),
+                    color = trendColor(pnlEur),
                 )
             }
             when (summary.part) {

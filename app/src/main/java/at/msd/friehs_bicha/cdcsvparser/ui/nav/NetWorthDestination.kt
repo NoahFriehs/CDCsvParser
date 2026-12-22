@@ -48,6 +48,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.cashOnExchange
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -393,7 +394,7 @@ class PerformanceViewModel(
  */
 class RebuildThrottle(
     val intervalMs: Long = 5_000,
-    private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
+    private val clock: () -> Long = monotonicMs(),
 ) {
     private var lastBuiltMs: Long? = null
 
@@ -415,7 +416,7 @@ fun NetWorthDestination(
     onTrackedAssetsClick: () -> Unit,
     onFireClick: () -> Unit,
 ) {
-    val viewModel: NetWorthViewModel = viewModel()
+    val viewModel: NetWorthViewModel = viewModel { NetWorthViewModel() }
     CollectWhileStarted(Core.chartSeriesFeed, viewModel.seriesCursor, viewModel::onChartSeries)
     LifecycleResumeEffect(viewModel) {
         viewModel.onResume()
@@ -455,4 +456,10 @@ fun FireDestination(viewModel: NetWorthViewModel) {
         onPauseOrDispose { }
     }
     FireScreen(fire = viewModel.fire, onSave = viewModel::saveFire, residue = viewModel.residue)
+}
+
+/** A clock that only moves forward (ms since the call). */
+private fun monotonicMs(): () -> Long {
+    val start = TimeSource.Monotonic.markNow()
+    return { start.elapsedNow().inWholeMilliseconds }
 }

@@ -63,7 +63,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_type_transfer_out
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.util.now
-import java.util.UUID
+import at.msd.friehs_bicha.cdcsvparser.util.randomId
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.format
@@ -360,7 +360,7 @@ private fun ManualDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    val id = initial?.id ?: UUID.randomUUID().toString()
+                    val id = initial?.id ?: randomId()
                     val line = if (stock) {
                         ManualTxLine.buildStock(id, sell, time, symbol, amount, price, note)
                     } else {

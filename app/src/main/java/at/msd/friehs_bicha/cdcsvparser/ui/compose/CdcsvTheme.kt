@@ -136,3 +136,11 @@ fun CdcsvTheme(
 @Composable
 fun chartPlColor(): Color =
     if (isSystemInDarkTheme()) Color(0xFF4ADE80) else Color(0xFF16A34A)
+
+/** A gain; the dark variant is brightened like [chartPlColor]'s. */
+@Composable
+fun trendUpColor(): Color = if (isSystemInDarkTheme()) Color(0xFF7DD48A) else Color(0xFF1B7F3B)
+
+/** A loss. */
+@Composable
+fun trendDownColor(): Color = if (isSystemInDarkTheme()) Color(0xFFF2B8B5) else Color(0xFFBA1A1A)

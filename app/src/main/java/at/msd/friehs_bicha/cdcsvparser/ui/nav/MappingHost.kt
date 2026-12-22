@@ -7,7 +7,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.app.LlmClient
 import at.msd.friehs_bicha.cdcsvparser.app.LlmSummary
@@ -22,45 +21,18 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_default_name
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.MappingActions
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.MappingDialog
+import at.msd.friehs_bicha.cdcsvparser.util.TEXT_CHARSETS
+import at.msd.friehs_bicha.cdcsvparser.util.UTF8
+import at.msd.friehs_bicha.cdcsvparser.util.decodeText
+import at.msd.friehs_bicha.cdcsvparser.util.detectCharset
+import at.msd.friehs_bicha.cdcsvparser.util.nowMs
+import at.msd.friehs_bicha.cdcsvparser.util.readBytes
 import at.msd.friehs_bicha.cdcsvparser.util.writeAtomic
-import java.io.File
-import java.nio.ByteBuffer
-import java.nio.charset.CharacterCodingException
-import java.nio.charset.Charset
-import java.nio.charset.CodingErrorAction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.io.files.Path
 import org.jetbrains.compose.resources.stringResource
-
-private const val UTF8 = "UTF-8"
-private const val CP1252 = "windows-1252"
-private const val UTF16LE = "UTF-16LE"
-private const val UTF16BE = "UTF-16BE"
-private val CHARSETS = listOf(UTF8, CP1252, UTF16LE, UTF16BE)
-
-/**
- * UTF-16 by its byte order mark (Austrian bank apps export it; without the
- * check it "decodes" as Windows-1252 with a NUL between the letters), UTF-8
- * when the bytes are valid UTF-8, else the Windows code page German bank
- * exports use. The UTF-16 decoders keep the mark as U+FEFF, which every
- * reader strips like a UTF-8 one.
- */
-internal fun detectCharset(bytes: ByteArray): String = when {
-    bytes.size >= 2 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte() -> UTF16LE
-    bytes.size >= 2 && bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte() -> UTF16BE
-    else -> utf8OrCp1252(bytes)
-}
-
-private fun utf8OrCp1252(bytes: ByteArray): String = try {
-    Charsets.UTF_8.newDecoder()
-        .onMalformedInput(CodingErrorAction.REPORT)
-        .onUnmappableCharacter(CodingErrorAction.REPORT)
-        .decode(ByteBuffer.wrap(bytes))
-    UTF8
-} catch (e: CharacterCodingException) {
-    CP1252
-}
 
 /**
  * The mapping editor for a stored [file] the app has no parser for:
@@ -71,22 +43,21 @@ private fun utf8OrCp1252(bytes: ByteArray): String = try {
  */
 @Composable
 fun MappingHost(
-    file: File,
+    file: Path,
     dedupNote: Boolean,
     onDispatched: () -> Unit,
     onSupportedExport: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val bytes by produceState<ByteArray?>(null, file) {
         value = withContext(Dispatchers.IO) { runCatching { file.readBytes() }.getOrNull() ?: ByteArray(0) }
     }
     val raw = bytes ?: return
     var charset by remember(raw) { mutableStateOf(detectCharset(raw)) }
-    val lines = remember(raw, charset) { String(raw, Charset.forName(charset)).removePrefix("\uFEFF").lines().dropLastWhile { it.isBlank() } }
+    val lines = remember(raw, charset) { decodeText(raw, charset).removePrefix("\uFEFF").lines().dropLastWhile { it.isBlank() } }
     val defaultName = stringResource(Res.string.mapping_default_name)
-    val initial = remember(raw) { MappingGuess.guess(lines, "u${System.currentTimeMillis()}", defaultName) }
+    val initial = remember(raw) { MappingGuess.guess(lines, "u${nowMs()}", defaultName) }
     val endpoint = remember { LlmClient.configured() }
     val templates by produceState(emptyList<MappingProfile>()) {
         value = coreOrBusy { CoreService.builtinProfiles() + CoreService.userProfiles() }.orEmpty()
@@ -112,7 +83,7 @@ fun MappingHost(
     MappingDialog(
         lines = lines,
         initial = initial,
-        charsets = CHARSETS,
+        charsets = TEXT_CHARSETS,
         charset = charset,
         onCharset = { charset = it },
         actions = actions,
@@ -125,7 +96,7 @@ fun MappingHost(
                     }
                 }
                 MappedImport.stage(file.name, profile)
-                ImportDispatch.importStored(context, file, dedupNote, AppType.Custom)
+                ImportDispatch.importStored(file, dedupNote, AppType.Custom)
                 onDispatched()
             }
         },

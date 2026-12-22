@@ -14,9 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
@@ -30,12 +28,14 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_options
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_salary_jump
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_series_summary
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_vs
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_tune_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.no_internet_connection
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.range_active
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.series_all
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -214,7 +214,7 @@ internal fun ChartPanel(
                 }
             }
             IconButton(onClick = { state.open(ChartSheet.OPTIONS) }) {
-                Icon(painterResource(R.drawable.ic_tune_24), contentDescription = stringResource(Res.string.chart_options))
+                Icon(painterResource(Res.drawable.ic_tune_24), contentDescription = stringResource(Res.string.chart_options))
             }
         }
         ChartNotes(

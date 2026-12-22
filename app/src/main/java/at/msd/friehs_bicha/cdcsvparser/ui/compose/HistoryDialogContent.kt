@@ -37,7 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.general.HistoryFileUtil
@@ -62,11 +61,16 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.ok
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.historyTimeOf
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
+import at.msd.friehs_bicha.cdcsvparser.util.delete
+import at.msd.friehs_bicha.cdcsvparser.util.exists
+import at.msd.friehs_bicha.cdcsvparser.util.length
+import at.msd.friehs_bicha.cdcsvparser.util.useLines
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
+import kotlinx.io.files.Path
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -83,11 +87,11 @@ import org.jetbrains.compose.resources.stringResource
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryDialogContent(
-    initialFiles: List<java.io.File>,
+    initialFiles: List<Path>,
     /** Applies to the list (a full screen gives it the remaining height). */
     modifier: Modifier = Modifier,
     /** The "older than 30 days" set, computed by the dialog at creation. */
-    purgeCandidates: List<java.io.File>,
+    purgeCandidates: List<Path>,
     /**
      * File names pre-selected for the combined view (the badge re-open
      * passes the persisted selection filtered to files that exist); a
@@ -109,21 +113,21 @@ fun HistoryDialogContent(
     /** The number of selected rows, after every change. */
     onCheckedCount: (Int) -> Unit = {},
     /** Confirmed combined selection (in list order); the shell dismisses. */
-    onSelectCombined: (List<java.io.File>) -> Unit,
-    onSelect: (java.io.File) -> Unit,
+    onSelectCombined: (List<Path>) -> Unit,
+    onSelect: (Path) -> Unit,
     /** Called after a deletion (file already removed from disk). */
-    onDeleted: (java.io.File) -> Unit,
+    onDeleted: (Path) -> Unit,
     /**
      * Confirmed purge of [purgeCandidates]: the host (`HistoryDialog`) runs the
      * deletion and returns the files ACTUALLY removed, so this list
      * updates from the truth (per-row failures drop out silently).
      */
-    onPurge: (List<java.io.File>) -> List<java.io.File>,
+    onPurge: (List<Path>) -> List<Path>,
     /** Called when the last file was deleted, so the shell can dismiss. */
     onEmpty: () -> Unit,
 ) {
     var files by remember { mutableStateOf(initialFiles) }
-    var toConfirmDelete by remember { mutableStateOf<List<java.io.File>>(emptyList()) }
+    var toConfirmDelete by remember { mutableStateOf<List<Path>>(emptyList()) }
     var purgeToConfirm by remember { mutableStateOf(false) }
     var selectedNames by remember { mutableStateOf(initialSelected) }
     var selecting by remember { mutableStateOf(initialSelected.isNotEmpty()) }
@@ -131,7 +135,6 @@ fun HistoryDialogContent(
 
     val scope = rememberCoroutineScope()
     val snackbar = LocalSnackbarHost.current
-    val context = LocalContext.current
     val deletedText = stringResource(Res.string.history_deleted)
     val undoText = stringResource(Res.string.entry_undo)
     // The days each file covers, read off the main thread.
@@ -143,14 +146,14 @@ fun HistoryDialogContent(
         }
     }
 
-    fun removeFromList(gone: Collection<java.io.File>) {
+    fun removeFromList(gone: Collection<Path>) {
         val names = gone.mapTo(HashSet()) { it.name }
         files = files.filterNot { it.name in names }
         selectedNames = selectedNames - names
         if (selectedNames.isEmpty()) selecting = false
     }
 
-    fun deleteNow(targets: List<java.io.File>) {
+    fun deleteNow(targets: List<Path>) {
         val deleted = targets.filter { it.delete() }
         removeFromList(deleted)
         deleted.forEach(onDeleted)
@@ -160,7 +163,7 @@ fun HistoryDialogContent(
     // A swipe with an undo: the row leaves at once, the file only when the
     // snackbar times out. Not the screen's scope: leaving the screen would
     // cancel it and the swiped file would be neither deleted nor restored.
-    fun deleteWithUndo(file: java.io.File) {
+    fun deleteWithUndo(file: Path) {
         val before = files
         removeFromList(listOf(file))
         MainScope().launch {

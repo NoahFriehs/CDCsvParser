@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,9 +16,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
 
 /**
  * The one empty-state pattern: an icon on a tonal disc, a title, a line of
@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.dp
  */
 @Composable
 fun EmptyState(
-    @DrawableRes icon: Int,
+    icon: DrawableResource,
     title: String,
     text: String,
     modifier: Modifier = Modifier,

@@ -25,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.core.ParseData
@@ -36,6 +35,10 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_value_label
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.baseline_symbols_note
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.combined_view_badge
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fx_unconverted_note
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_rewards_24
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_savings_24
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_spending_24
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_trending_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.incomplete_history_note
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.invested_label
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.money_spent_label
@@ -268,7 +271,7 @@ fun ParseScreen(
                 // the view, so it gets the hero style.
                 MetricCard(
                     modifier = Modifier.fillMaxWidth(),
-                    iconRes = R.drawable.ic_spending_24,
+                    iconRes = Res.drawable.ic_spending_24,
                     tint = MaterialTheme.colorScheme.secondary,
                     label = stringResource(Res.string.money_spent_label),
                     value = displayValue(spend.text),
@@ -284,7 +287,7 @@ fun ParseScreen(
                     // portfolio total sits level with its neighbours.
                     MetricCard(
                         modifier = Modifier.weight(1f),
-                        iconRes = R.drawable.ic_savings_24,
+                        iconRes = Res.drawable.ic_savings_24,
                         tint = MaterialTheme.colorScheme.primary,
                         label = stringResource(Res.string.assets_value_label),
                         value = displayValue(data?.assets),
@@ -296,7 +299,7 @@ fun ParseScreen(
                     // wallet-scope number, exactly as before).
                     MetricCard(
                         modifier = Modifier.weight(1f),
-                        iconRes = R.drawable.ic_spending_24,
+                        iconRes = Res.drawable.ic_spending_24,
                         tint = MaterialTheme.colorScheme.secondary,
                         // The wallet scope is what went into the portfolio; card payments are spending.
                         label = stringResource(
@@ -319,7 +322,7 @@ fun ParseScreen(
                 ) {
                     MetricCard(
                         modifier = Modifier.weight(1f),
-                        iconRes = R.drawable.ic_trending_24,
+                        iconRes = Res.drawable.ic_trending_24,
                         tint = MaterialTheme.colorScheme.tertiary,
                         label = stringResource(Res.string.profit_loss),
                         value = displayValue(data?.profitLoss),
@@ -328,7 +331,7 @@ fun ParseScreen(
                     if (showRewards) {
                         MetricCard(
                             modifier = Modifier.weight(1f),
-                            iconRes = R.drawable.ic_rewards_24,
+                            iconRes = Res.drawable.ic_rewards_24,
                             tint = MaterialTheme.colorScheme.tertiary,
                             label = stringResource(Res.string.rewards_earned),
                             value = displayValue(data?.rewards),

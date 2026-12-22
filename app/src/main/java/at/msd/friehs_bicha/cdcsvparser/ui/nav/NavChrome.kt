@@ -1,7 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
-import androidx.annotation.DrawableRes
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.about_us
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_title
@@ -9,6 +7,10 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.cdcsvparser
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_activity_24
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_holdings_24
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_more_24
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_overview_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.login
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_title
@@ -26,14 +28,15 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.title_transaction
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_title
 import kotlin.reflect.KClass
+import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 
 /** The four bottom-bar destinations: [graph] is the tab's nested graph, [root] its first screen. */
-enum class TopTab(val label: StringResource, @DrawableRes val icon: Int, val graph: Any, val root: Any) {
-    OVERVIEW(Res.string.tab_overview, R.drawable.ic_overview_24, OverviewTab, OverviewRoute),
-    HOLDINGS(Res.string.tab_holdings, R.drawable.ic_holdings_24, HoldingsTab, HoldingsRoute),
-    ACTIVITY(Res.string.tab_activity, R.drawable.ic_activity_24, ActivityTab, TransactionsRoute),
-    MORE(Res.string.tab_more, R.drawable.ic_more_24, MoreTab, MoreRoute),
+enum class TopTab(val label: StringResource, val icon: DrawableResource, val graph: Any, val root: Any) {
+    OVERVIEW(Res.string.tab_overview, Res.drawable.ic_overview_24, OverviewTab, OverviewRoute),
+    HOLDINGS(Res.string.tab_holdings, Res.drawable.ic_holdings_24, HoldingsTab, HoldingsRoute),
+    ACTIVITY(Res.string.tab_activity, Res.drawable.ic_activity_24, ActivityTab, TransactionsRoute),
+    MORE(Res.string.tab_more, Res.drawable.ic_more_24, MoreTab, MoreRoute),
 }
 
 /** Per-destination chrome: the app-bar title and whether the bottom bar shows. */

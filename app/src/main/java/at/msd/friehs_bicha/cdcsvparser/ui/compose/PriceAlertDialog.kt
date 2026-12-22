@@ -44,7 +44,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_save
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_save_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
-import java.util.UUID
+import at.msd.friehs_bicha.cdcsvparser.util.randomId
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -217,7 +217,7 @@ internal fun PriceAlertDialog(
                         error = true
                     } else {
                         val line = PriceAlertLine.buildLine(
-                            id = initial?.id ?: UUID.randomUUID().toString(),
+                            id = initial?.id ?: randomId(),
                             symbol = symbol,
                             direction = direction,
                             thresholdEur = decimalOf(threshold) ?: 0.0,

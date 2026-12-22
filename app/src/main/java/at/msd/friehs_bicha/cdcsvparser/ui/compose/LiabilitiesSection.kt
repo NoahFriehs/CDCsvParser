@@ -43,7 +43,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.liability_dialog_title
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
-import java.util.UUID
+import at.msd.friehs_bicha.cdcsvparser.util.randomId
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
@@ -295,7 +295,7 @@ private fun LiabilityDialog(
                         error = fieldError
                     } else {
                         val line = LiabilityLine.buildLine(
-                            id = initial?.id ?: UUID.randomUUID().toString(),
+                            id = initial?.id ?: randomId(),
                             label = label.trim(),
                             principalEur = decimalOf(principal) ?: 0.0,
                             annualRatePct = decimalOf(rate) ?: 0.0,

@@ -47,6 +47,9 @@ kotlin {
         }
         androidMain.dependencies {
             implementation("io.ktor:ktor-client-okhttp:3.6.3")
+            // The system pickers and the permission request of the screens.
+            implementation("androidx.activity:activity-compose:1.13.1")
+            implementation("androidx.core:core-ktx:1.19.1")
         }
         commonTest.dependencies {
             implementation(kotlin("test"))

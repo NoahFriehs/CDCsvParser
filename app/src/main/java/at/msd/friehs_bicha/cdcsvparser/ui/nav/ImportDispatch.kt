@@ -1,25 +1,35 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
-import android.content.Context
-import android.net.Uri
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
+import at.msd.friehs_bicha.cdcsvparser.core.cloudSignedIn
 import at.msd.friehs_bicha.cdcsvparser.general.HistoryFileUtil
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.PickedFile
+import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 import at.msd.friehs_bicha.cdcsvparser.util.AppTypePrefs
 import at.msd.friehs_bicha.cdcsvparser.util.Benchmarker
 import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.PdfText
+import at.msd.friehs_bicha.cdcsvparser.util.decodeText
+import at.msd.friehs_bicha.cdcsvparser.util.delete
+import at.msd.friehs_bicha.cdcsvparser.util.detectCharset
+import at.msd.friehs_bicha.cdcsvparser.util.exists
+import at.msd.friehs_bicha.cdcsvparser.util.isFile
+import at.msd.friehs_bicha.cdcsvparser.util.lastModified
+import at.msd.friehs_bicha.cdcsvparser.util.length
+import at.msd.friehs_bicha.cdcsvparser.util.listFiles
 import at.msd.friehs_bicha.cdcsvparser.util.now
+import at.msd.friehs_bicha.cdcsvparser.util.nowMs
 import at.msd.friehs_bicha.cdcsvparser.util.plusSeconds
-import at.msd.friehs_bicha.cdcsvparser.util.toFile
-import at.msd.friehs_bicha.cdcsvparser.util.toKotlinxPath
-import com.google.firebase.auth.FirebaseAuth
-import java.io.File
-import java.io.IOException
+import at.msd.friehs_bicha.cdcsvparser.util.setLastModified
+import at.msd.friehs_bicha.cdcsvparser.util.textLines
+import at.msd.friehs_bicha.cdcsvparser.util.writeBytes
+import kotlinx.io.IOException
+import kotlinx.io.files.Path
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -57,7 +67,7 @@ class RunClaims {
 }
 
 /**
- * The one import path (SAF pick, history file, combined selection, cloud
+ * The one import path (a picked file, history file, combined selection, cloud
  * load, the fast-start restore). Every dispatch publishes a new
  * [ImportRun]; the overview outlives single imports, so it keys its
  * parsing state and one-shot notes on the run, claimed once per process.
@@ -88,9 +98,9 @@ object ImportDispatch {
      * deleted (a deleted file's rows stay in the saved model otherwise).
      * [model] = the model's files before the deletion. Blocking: call on IO.
      */
-    fun rebuildWithout(context: Context, model: List<String>, removed: Collection<String>) {
+    fun rebuildWithout(model: List<String>, removed: Collection<String>) {
         if (model.none { it in removed }) return
-        val existing = historyFiles(context).mapTo(HashSet()) { it.name }
+        val existing = historyFiles().mapTo(HashSet()) { it.name }
         val remaining = model.filter { it !in removed && it in existing }
         FileLog.i(TAG, "Model rebuild without ${removed.size} removed file(s): ${remaining.size} left")
         when (remaining.size) {
@@ -98,21 +108,21 @@ object ImportDispatch {
                 CoreService.clearImported()
                 saveToCloudIfSignedIn()
             }
-            1 -> importHistoryFile(context, remaining.single())
-            else -> importCombined(context, remaining)
+            1 -> importHistoryFile(remaining.single())
+            else -> importCombined(remaining)
         }
     }
 
     /** Imports a history file; false = it is gone. */
-    fun importHistoryFile(context: Context, fileName: String, cloudSync: Boolean = true): Boolean {
-        val file = historyFiles(context).find { it.name == fileName } ?: return false
-        dispatchImport(context, file, dedupNote = false, cloudSync = cloudSync)
+    fun importHistoryFile(fileName: String, cloudSync: Boolean = true): Boolean {
+        val file = historyFiles().find { it.name == fileName } ?: return false
+        dispatchImport(file, dedupNote = false, cloudSync = cloudSync)
         return true
     }
 
     /** Imports a combined selection; false = fewer than 2 of the files still exist. */
-    fun importCombined(context: Context, fileNames: List<String>, cloudSync: Boolean = true): Boolean {
-        val existing = historyFiles(context).mapTo(HashSet()) { it.name }
+    fun importCombined(fileNames: List<String>, cloudSync: Boolean = true): Boolean {
+        val existing = historyFiles().mapTo(HashSet()) { it.name }
         val selection = fileNames.filter { it in existing }
         if (selection.size < 2) return false
         val mode = AppTypePrefs.selectedType.ordinal
@@ -125,46 +135,38 @@ object ImportDispatch {
     }
 
     /**
-     * Copies a SAF pick into private storage (then [importStored] imports
+     * Copies a pick into private storage (then [importStored] imports
      * it). A content-identical re-upload refreshes the existing entry
      * instead of duplicating it (the second value: the run's dedup note).
      */
-    fun storePicked(context: Context, uri: Uri): Pair<File, Boolean> {
-        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: throw IOException("InputStream is null for Uri: $uri")
+    fun storePicked(picked: PickedFile): Pair<Path, Boolean> {
+        val bytes = picked.readBytes()
         // A PDF (a bank statement) is kept as its text: the history, the
         // fast-start re-parse and the type detection all read text lines.
         val lines = if (PdfText.isPdf(bytes)) PdfText.lines(bytes)
         // A UTF-16 export (by its byte order mark) or a file that is not
         // valid UTF-8 (a Windows-1252 export, German banks) is decoded as
         // such, or its text became NULs or U+FFFD here.
-        else bytes.inputStream().bufferedReader(
-            java.nio.charset.Charset.forName(detectCharset(bytes)),
-        ).readLines()
-        val incomingBytes = (lines.joinToString("\n") + "\n").toByteArray()
-        val duplicate = HistoryFileUtil.findIdentical(historyFiles(context).map { it.toKotlinxPath() }, incomingBytes)?.toFile()
+        else textLines(decodeText(bytes, detectCharset(bytes)))
+        val incomingBytes = (lines.joinToString("\n") + "\n").encodeToByteArray()
+        val duplicate = HistoryFileUtil.findIdentical(historyFiles(), incomingBytes)
         val importFile = if (duplicate != null) {
-            duplicate.setLastModified(System.currentTimeMillis())
+            duplicate.setLastModified(nowMs())
             FileLog.i(TAG, "Dedup: re-upload content-identical to ${duplicate.name}; refreshing the entry.")
             duplicate
         } else {
-            val filename = freeHistoryName(context)
+            val file = freeHistoryFile()
             try {
-                context.openFileOutput(filename, Context.MODE_PRIVATE).use { fos ->
-                    for (element in lines) {
-                        fos.write(element.toByteArray())
-                        fos.write("\n".toByteArray())
-                    }
-                }
+                file.writeBytes(if (lines.isEmpty()) ByteArray(0) else incomingBytes)
             } catch (e: IOException) {
                 // A partial file must not be imported or listed: the picker reports the error.
                 FileLog.e(TAG, "Error while writing to file: $e")
-                File(context.filesDir, filename).delete()
+                file.delete()
                 throw e
             }
-            File(context.filesDir, filename)
+            file
         }
-        refreshHistory(context)
+        refreshHistory()
         return importFile to (duplicate != null)
     }
 
@@ -172,10 +174,13 @@ object ImportDispatch {
      * The upload time as a history file name; several files picked at once
      * land in the same second, so a taken name moves on to the next second.
      */
-    private fun freeHistoryName(context: Context): String {
+    private fun freeHistoryFile(): Path {
         var time = LocalDateTime.now()
-        while (File(context.filesDir, HISTORY_NAME.format(time) + ".csv").exists()) time = time.plusSeconds(1)
-        return HISTORY_NAME.format(time) + ".csv"
+        while (true) {
+            val file = Path(AppDirs.filesDir, HISTORY_NAME.format(time) + ".csv")
+            if (!file.exists()) return file
+            time = time.plusSeconds(1)
+        }
     }
 
     /**
@@ -183,19 +188,19 @@ object ImportDispatch {
      * undecided file left in the history could never be opened from there.
      * A dedup hit is an older entry and stays.
      */
-    fun discardPick(context: Context, file: File, dedupNote: Boolean) {
+    fun discardPick(file: Path, dedupNote: Boolean) {
         if (dedupNote) return
         if (!file.delete()) FileLog.w(TAG, "Discarding the cancelled pick ${file.name} failed")
-        refreshHistory(context)
+        refreshHistory()
     }
 
     /** True when the picked file's type must be asked (content and earlier picks undecided). Blocking: off the main thread. */
-    fun typeUndecided(file: File): Boolean = CoreService.fileTypeUndecided(file.name)
+    fun typeUndecided(file: Path): Boolean = CoreService.fileTypeUndecided(file.name)
 
     /** Imports a stored pick, with [type] when the user had to choose it. */
-    fun importStored(context: Context, file: File, dedupNote: Boolean, type: AppType? = null) {
+    fun importStored(file: Path, dedupNote: Boolean, type: AppType? = null) {
         if (type != null) ImportPrefs.setFileType(file.name, type)
-        dispatchImport(context, file, dedupNote = dedupNote, cloudSync = true)
+        dispatchImport(file, dedupNote = dedupNote, cloudSync = true)
     }
 
     fun loadFromCloud() {
@@ -203,11 +208,11 @@ object ImportDispatch {
         core.loadFromCloud()
     }
 
-    fun refreshHistory(context: Context) {
-        _newestHistoryFile.value = newestHistoryDisplayName(context)
+    fun refreshHistory() {
+        _newestHistoryFile.value = newestHistoryDisplayName()
     }
 
-    private fun dispatchImport(context: Context, file: File, dedupNote: Boolean, cloudSync: Boolean) {
+    private fun dispatchImport(file: Path, dedupNote: Boolean, cloudSync: Boolean) {
         val mode = AppTypePrefs.selectedType.ordinal
         FileLog.d(TAG, "Import dispatched: ${file.name} (${file.length()} bytes, mode $mode)")
         publish(dedupNote)
@@ -222,14 +227,14 @@ object ImportDispatch {
 
     /** A signed-in user's cloud copy follows every import (queued after the parse on the cpp-core thread). */
     private fun saveToCloudIfSignedIn() {
-        if (FirebaseAuth.getInstance().currentUser != null) core.saveToCloud()
+        if (cloudSignedIn()) core.saveToCloud()
     }
 
-    fun historyFiles(context: Context): List<File> =
-        (context.filesDir.listFiles() ?: emptyArray()).filter { it.isFile && it.name.endsWith(".csv") }
+    fun historyFiles(): List<Path> =
+        AppDirs.filesDir.listFiles().orEmpty().filter { it.isFile && it.name.endsWith(".csv") }
 
-    private fun newestHistoryDisplayName(context: Context): String? {
-        val newest = historyFiles(context).maxByOrNull { it.lastModified() }?.name ?: return null
+    private fun newestHistoryDisplayName(): String? {
+        val newest = historyFiles().maxByOrNull { it.lastModified() }?.name ?: return null
         return historyTimeOf(newest)?.let { DateFormats.dayTime(it) } ?: newest.removeSuffix(".csv")
     }
 }

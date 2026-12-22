@@ -31,16 +31,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.DeltaBasis
 import at.msd.friehs_bicha.cdcsvparser.app.SummaryDelta
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.guides_overview_link
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_text
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_file_open_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.load_latest_from_database
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_row_tracked
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_title
@@ -58,6 +57,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.welcome_message
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -116,7 +116,7 @@ fun OverviewEmptyScreen(
                 modifier = Modifier.fillMaxWidth().a11yTarget(),
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_file_open_24),
+                    painter = painterResource(Res.drawable.ic_file_open_24),
                     contentDescription = null,
                     modifier = Modifier
                         .size(20.dp)

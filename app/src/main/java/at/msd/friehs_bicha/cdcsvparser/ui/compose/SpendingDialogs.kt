@@ -48,7 +48,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_merge_with
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_pick_category
 import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
-import java.util.UUID
+import at.msd.friehs_bicha.cdcsvparser.util.randomId
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -98,7 +98,7 @@ internal fun BudgetDialog(
             TextButton(
                 onClick = {
                     val c = category
-                    val line = c?.let { SpendingLines.budgetLine(current?.id ?: UUID.randomUUID().toString(), it, limit) }
+                    val line = c?.let { SpendingLines.budgetLine(current?.id ?: randomId(), it, limit) }
                     if (line == null) invalid = true else onSave(line)
                 },
                 modifier = Modifier.a11yTarget(),

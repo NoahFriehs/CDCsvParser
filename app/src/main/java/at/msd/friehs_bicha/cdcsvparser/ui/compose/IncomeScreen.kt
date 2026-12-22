@@ -19,7 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
 import at.msd.friehs_bicha.cdcsvparser.app.IncomeLines
 import at.msd.friehs_bicha.cdcsvparser.app.TaxLines
@@ -33,6 +32,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.empty_how_to_get
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.empty_import_broker
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_salaries
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_salary_detail
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_payments_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_by_position
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_cadence_annual
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_cadence_irregular
@@ -116,7 +116,7 @@ internal fun IncomeContent(
         var guide by remember { mutableStateOf(false) }
         if (guide) ExportGuideSheet(start = ExportSource.TrCsv, onDismiss = { guide = false })
         EmptyState(
-            icon = R.drawable.ic_payments_24,
+            icon = Res.drawable.ic_payments_24,
             title = stringResource(Res.string.income_empty_title),
             text = stringResource(Res.string.income_empty),
             action = stringResource(Res.string.empty_import_broker),

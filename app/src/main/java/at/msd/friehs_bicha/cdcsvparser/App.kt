@@ -3,9 +3,19 @@ package at.msd.friehs_bicha.cdcsvparser
 import android.app.Application
 import android.content.Context
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.FirebaseCloudAccount
+import at.msd.friehs_bicha.cdcsvparser.core.cloudAccount
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.ConnectedSourcesSection
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.connectedSourcesPage
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.homeWidgets
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.isDebugBuild
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.runPriceCheckNow
+import at.msd.friehs_bicha.cdcsvparser.util.AndroidPdfText
 import at.msd.friehs_bicha.cdcsvparser.util.CloudMigration
 import at.msd.friehs_bicha.cdcsvparser.price.DisplayRates
+import at.msd.friehs_bicha.cdcsvparser.util.PdfText
+import at.msd.friehs_bicha.cdcsvparser.widget.AndroidHomeWidgets
 import at.msd.friehs_bicha.cdcsvparser.work.PriceRefreshWorker
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -66,6 +76,12 @@ class App : Application() {
         PriceApiKey.builtInCryptoCompare = BuildConfig.CC_API_KEY
         cloudSync = FirebaseCloudSync
         wipeHooks = AndroidWipeHooks(this)
+        cloudAccount = FirebaseCloudAccount
+        PdfText.extractor = AndroidPdfText
+        homeWidgets = AndroidHomeWidgets(this)
+        connectedSourcesPage = { ConnectedSourcesSection() }
+        isDebugBuild = BuildConfig.DEBUG
+        if (BuildConfig.DEBUG) runPriceCheckNow = { PriceRefreshWorker.runOnceNow(this) }
         FileLog.init()
         CoreService.isInitialized // init core service companion to check for .so
     }

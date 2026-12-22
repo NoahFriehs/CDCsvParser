@@ -1,10 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -41,10 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
 import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
@@ -122,11 +114,13 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_teach_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_unmatched
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_unmatched_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_years
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_payments_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ok
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_other
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_loading
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberNotificationAccess
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.now
@@ -199,7 +193,7 @@ internal fun FlowsContent(
     sankey?.let { (period, partial) -> FlowSankeySheet(data, period, partial, onDismiss = { sankey = null }) }
     if (data.isEmpty) {
         EmptyState(
-            icon = R.drawable.ic_payments_24,
+            icon = Res.drawable.ic_payments_24,
             title = stringResource(Res.string.flows_empty_title),
             text = stringResource(Res.string.flows_empty),
             action = stringResource(Res.string.flows_import_bank),
@@ -534,11 +528,10 @@ private fun LinkDialog(link: FlowLines.Link, onDone: () -> Unit, onDismiss: () -
 private fun SubscriptionsCard(data: FlowLines.Data) {
     if (data.subscriptions.isEmpty()) return
     var all by remember { mutableStateOf(false) }
-    val context = LocalContext.current
     var alerts by remember { mutableStateOf(UiPrefs.raiseAlerts) }
     // Asked where the alert is switched on (API 33+); denied = the switch
     // stays on, delivery waits for the permission like the other alerts.
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    val notifications = rememberNotificationAccess()
     TaxCard(stringResource(Res.string.flows_subscriptions)) {
         SwitchRow(
             label = stringResource(Res.string.flows_raise_alerts),
@@ -548,12 +541,7 @@ private fun SubscriptionsCard(data: FlowLines.Data) {
             onCheckedChange = { on ->
                 alerts = on
                 UiPrefs.raiseAlerts = on
-                if (on && Build.VERSION.SDK_INT >= 33 &&
-                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-                    PackageManager.PERMISSION_GRANTED
-                ) {
-                    permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }
+                if (on) notifications.ask()
             },
         )
         (if (all) data.subscriptions else data.subscriptions.take(LIST_PREVIEW)).forEach { s ->

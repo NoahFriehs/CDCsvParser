@@ -19,14 +19,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.a11y_transaction_row
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.transaction_type_credit
@@ -115,7 +112,6 @@ private fun MonthHeaderRow(month: String) {
 
 @Composable
 private fun TransactionRowView(row: TransactionRow, onClick: () -> Unit) {
-    val context = LocalContext.current
     // One a11y node per row: the type icon, texts and amounts merge into a
     // single clean description (description + date + the leading figure,
     // a coin row's EUR value after it).
@@ -175,9 +171,9 @@ private fun TransactionRowView(row: TransactionRow, onClick: () -> Unit) {
                     style = MaterialTheme.typography.titleMedium.tabular(),
                     color = when {
                         mainSigned > 0 ->
-                            Color(ContextCompat.getColor(context, R.color.trend_positive))
+                            trendUpColor()
                         mainSigned < 0 ->
-                            Color(ContextCompat.getColor(context, R.color.trend_negative))
+                            trendDownColor()
                         else -> MaterialTheme.colorScheme.onSurface
                     },
                 )

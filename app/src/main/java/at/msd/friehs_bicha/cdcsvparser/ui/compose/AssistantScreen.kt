@@ -35,11 +35,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.LlmClient
 import at.msd.friehs_bicha.cdcsvparser.app.LlmSummary
 import at.msd.friehs_bicha.cdcsvparser.assistant.AssistantLoop
@@ -72,6 +70,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_stopping
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_thinking
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_used
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_auto_awesome_24
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceStore
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
@@ -91,8 +90,7 @@ import org.jetbrains.compose.resources.stringResource
  * tools). The chat lives as long as the screen.
  */
 @Composable
-fun AssistantScreen(vm: AssistantViewModel = viewModel(), onOpenAiSettings: () -> Unit = {}) {
-    val context = LocalContext.current
+fun AssistantScreen(vm: AssistantViewModel = viewModel { AssistantViewModel() }, onOpenAiSettings: () -> Unit = {}) {
     var endpoint by remember { mutableStateOf<LlmSummary.Endpoint?>(null) }
     // The host consented to; "" = never (loaded), null = still loading.
     var consentHost by remember { mutableStateOf<String?>(null) }
@@ -115,7 +113,7 @@ fun AssistantScreen(vm: AssistantViewModel = viewModel(), onOpenAiSettings: () -
         if (consentHost == null) return@Column
         if (e == null) {
             EmptyState(
-                icon = R.drawable.ic_auto_awesome_24,
+                icon = Res.drawable.ic_auto_awesome_24,
                 title = stringResource(Res.string.assistant_empty_title),
                 text = stringResource(Res.string.assistant_no_endpoint),
                 action = stringResource(Res.string.assistant_open_ai_settings),
@@ -128,7 +126,6 @@ fun AssistantScreen(vm: AssistantViewModel = viewModel(), onOpenAiSettings: () -
         if (consentHost != host) {
             ConsentCard(host) {
                 consentHost = host
-                val app = context.applicationContext
                 PreferenceStore.saveInBackground { UiPrefs.setAssistantConsentHost(host) }
             }
             return@Column

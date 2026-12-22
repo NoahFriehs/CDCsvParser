@@ -1,8 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
-import android.content.Context
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -16,14 +16,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.SpendingLines
 import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
 import at.msd.friehs_bicha.cdcsvparser.core.Core
@@ -57,6 +54,8 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.SpendingSummaryCard
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TopHoldingsCard
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.topHoldings
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.trendDownColor
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.trendUpColor
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.withTransferCost
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.WalletsViewModel
@@ -263,15 +262,15 @@ class OverviewViewModel : ViewModel() {
      * Combined import from the badge; badge re-imports skip the cloud copy.
      * False = fewer than 2 of the files still exist.
      */
-    fun importCombinedFromBadge(context: Context, fileNames: List<String>): Boolean {
-        if (ImportDispatch.importCombined(context, fileNames, cloudSync = false)) return true
+    fun importCombinedFromBadge(fileNames: List<String>): Boolean {
+        if (ImportDispatch.importCombined(fileNames, cloudSync = false)) return true
         refreshCombinedBadge()
         return false
     }
 
     /** A plain single re-import from the badge's dialog (row tap). */
-    fun importSingleFromBadge(context: Context, fileName: String): Boolean =
-        ImportDispatch.importHistoryFile(context, fileName, cloudSync = false)
+    fun importSingleFromBadge(fileName: String): Boolean =
+        ImportDispatch.importHistoryFile(fileName, cloudSync = false)
 
     /**
      * Attaches to the single process-wide price-history pass (zero new work
@@ -347,9 +346,8 @@ fun OverviewDestination(
     onWalletClick: (Int) -> Unit = {},
     onSpending: () -> Unit = {},
 ) {
-    val context = LocalContext.current
-    val viewModel: OverviewViewModel = viewModel()
-    val hero: HeroViewModel = viewModel()
+    val viewModel: OverviewViewModel = viewModel { OverviewViewModel() }
+    val hero: HeroViewModel = viewModel { HeroViewModel() }
     val scope = rememberCoroutineScope()
     var badgeDialogOpen by rememberSaveable { mutableStateOf(false) }
     CollectWhileStarted(Core.parsedDataFeed, viewModel.dataCursor, viewModel::onData)
@@ -358,7 +356,7 @@ fun OverviewDestination(
     CollectWhileStarted(Core.errorCounter, viewModel.errorCursor, viewModel::onErrorCount)
     CollectWhileStarted(Core.chartSeriesFeed, hero.seriesCursor, hero::onChartSeries)
     LifecycleResumeEffect(hero) {
-        hero.onResume(context)
+        hero.onResume()
         onPauseOrDispose { }
     }
     LaunchedEffect(viewModel) {
@@ -385,13 +383,13 @@ fun OverviewDestination(
     }
     LaunchedEffect(viewModel.walletSeries, history, historyLoading) { viewModel.priceTransfers(history, historyLoading) }
     // The Performance card: the returns over the live series with the value chart's benchmark.
-    val performance: PerformanceViewModel = viewModel()
+    val performance: PerformanceViewModel = viewModel { PerformanceViewModel() }
     CollectWhileStarted(Core.chartSeriesFeed, performance.seriesCursor, performance::onChartSeries)
     val benchmark = BenchmarkChoice.symbol
     LaunchedEffect(performance.chartSeries, history, benchmark, historyLoading) {
         performance.rebuild(history, benchmark, historyLoading)
     }
-    val wallets: WalletsViewModel = viewModel()
+    val wallets: WalletsViewModel = viewModel { WalletsViewModel() }
     val walletRows by wallets.allRows.collectAsState()
     val top = remember(walletRows) { topHoldings(walletRows) }
     // Spending at a glance: the newest month with spending vs the one before.
@@ -426,9 +424,9 @@ fun OverviewDestination(
         return
     }
 
-    val positive = colorResource(R.color.trend_positive)
-    val negative = colorResource(R.color.trend_negative)
-    val neutral = colorResource(R.color.on_surface)
+    val positive = trendUpColor()
+    val negative = trendDownColor()
+    val neutral = MaterialTheme.colorScheme.onSurface
     val profitLossColor = viewModel.profitLossValue.let { v ->
         when {
             viewModel.data?.profitLoss == null -> Color.Unspecified
@@ -487,13 +485,13 @@ fun OverviewDestination(
             onDismiss = { badgeDialogOpen = false },
             onSelect = { name ->
                 badgeDialogOpen = false
-                if (!viewModel.importSingleFromBadge(context, name)) {
+                if (!viewModel.importSingleFromBadge(name)) {
                     viewModel.refreshCombinedBadge()
                 }
             },
             onSelectCombined = { names ->
                 badgeDialogOpen = false
-                if (!viewModel.importCombinedFromBadge(context, names)) {
+                if (!viewModel.importCombinedFromBadge(names)) {
                     scope.launch { snackbarHostState.showSnackbar(missing, duration = SnackbarDuration.Long) }
                 }
             },

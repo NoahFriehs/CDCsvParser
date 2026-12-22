@@ -1,8 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
@@ -30,7 +27,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.app.MappingGuess
 import at.msd.friehs_bicha.cdcsvparser.app.MappingProfile
@@ -56,6 +52,8 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_rename
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_share
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_unverified
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberClipboard
+import at.msd.friehs_bicha.cdcsvparser.util.nowMs
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -68,7 +66,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun ImportProfilesSheet(onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
+    val copy = rememberClipboard()
     var version by remember { mutableIntStateOf(0) }
     var user by remember { mutableStateOf(emptyList<MappingProfile>()) }
     var builtins by remember { mutableStateOf(emptyList<MappingProfile>()) }
@@ -120,9 +118,7 @@ fun ImportProfilesSheet(onDismiss: () -> Unit) {
                     TextButton(onClick = { editing = profile }) { Text(stringResource(Res.string.profiles_edit)) }
                     TextButton(onClick = { renaming = profile }) { Text(stringResource(Res.string.profiles_rename)) }
                     TextButton(onClick = {
-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboard.setPrimaryClip(ClipData.newPlainText("profile", profile.toLine()))
-                        message = copied
+                        if (copy("profile", profile.toLine())) message = copied
                     }) { Text(stringResource(Res.string.profiles_share)) }
                     TextButton(onClick = { deleting = profile }) {
                         Text(stringResource(Res.string.profiles_delete), color = MaterialTheme.colorScheme.error)
@@ -132,7 +128,7 @@ fun ImportProfilesSheet(onDismiss: () -> Unit) {
             builtins.forEach { profile ->
                 ProfileRow(profile, builtIn = true) {
                     TextButton(onClick = {
-                        save(profile.copy(id = "u${System.currentTimeMillis()}", name = profile.name + copySuffix))
+                        save(profile.copy(id = "u${nowMs()}", name = profile.name + copySuffix))
                     }) { Text(stringResource(Res.string.profiles_duplicate)) }
                 }
             }

@@ -23,15 +23,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.app_name
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.email
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_brand
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.password
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.signup
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.signup_heading
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -56,7 +56,7 @@ fun SignUpScreen(
         // The login screen's brand glyph, with the screen's purpose as the
         // heading (explicit colour role: no Scaffold/Surface here).
         Image(
-            painter = painterResource(R.drawable.ic_brand),
+            painter = painterResource(Res.drawable.ic_brand),
             contentDescription = stringResource(Res.string.app_name),
             modifier = Modifier
                 .padding(top = 48.dp)

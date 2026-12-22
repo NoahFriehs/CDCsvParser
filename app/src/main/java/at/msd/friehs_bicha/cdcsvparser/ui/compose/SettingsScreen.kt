@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -34,12 +33,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.BuildConfig
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.api_keys_help
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.api_keys_section
@@ -58,6 +53,13 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.delete_price_caches_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.delete_price_caches_question
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.export_data
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.export_data_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_account_24
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_auto_awesome_24
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_folder_open_24
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_notifications_24
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_sync_24
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_tune_24
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_visibility_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_data_local
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_data_local_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.llm_title
@@ -92,23 +94,26 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.summary_delta_basis_30d_
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.yes
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.setPrivacy
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.isDebugBuild
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceStore
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.SecureScreens
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
+import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 /** The settings categories, list order (Notifications is the alerts screen; "Delete all data" closes the list). */
-enum class SettingsPage(val title: StringResource, @DrawableRes val icon: Int) {
-    ACCOUNT(Res.string.settings_account, R.drawable.ic_account_24),
-    DISPLAY(Res.string.settings_display_privacy, R.drawable.ic_visibility_24),
-    DATA(Res.string.settings_page_data, R.drawable.ic_folder_open_24),
-    SOURCES(Res.string.sync_title, R.drawable.ic_sync_24),
-    AI(Res.string.llm_title, R.drawable.ic_auto_awesome_24),
-    ADVANCED(Res.string.settings_page_advanced, R.drawable.ic_tune_24),
+enum class SettingsPage(val title: StringResource, val icon: DrawableResource) {
+    ACCOUNT(Res.string.settings_account, Res.drawable.ic_account_24),
+    DISPLAY(Res.string.settings_display_privacy, Res.drawable.ic_visibility_24),
+    DATA(Res.string.settings_page_data, Res.drawable.ic_folder_open_24),
+    SOURCES(Res.string.sync_title, Res.drawable.ic_sync_24),
+    AI(Res.string.llm_title, Res.drawable.ic_auto_awesome_24),
+    ADVANCED(Res.string.settings_page_advanced, Res.drawable.ic_tune_24),
 }
 
 /**
@@ -159,6 +164,10 @@ fun SettingsScreen(
     onLogout: () -> Unit,
     onDeleteAccount: () -> Unit,
     snackbarHostState: SnackbarHostState,
+    /** False hides the account category (no cloud backup on this platform). */
+    accountAvailable: Boolean = true,
+    /** The connected-sources page; null hides its category. */
+    connectedSources: (@Composable () -> Unit)? = null,
 ) {
     var showDeleteCachesDialog by remember { mutableStateOf(false) }
     var showProfiles by remember { mutableStateOf(false) }
@@ -192,10 +201,17 @@ fun SettingsScreen(
                         SettingsPage.ADVANCED to stringResource(Res.string.settings_summary_advanced),
                     )
                     SettingsPage.entries.forEach { entry ->
-                        CategoryRow(entry.icon, stringResource(entry.title), summaries.getValue(entry)) { onOpenPage(entry) }
+                        val shown = when (entry) {
+                            SettingsPage.ACCOUNT -> accountAvailable
+                            SettingsPage.SOURCES -> connectedSources != null
+                            else -> true
+                        }
+                        if (shown) {
+                            CategoryRow(entry.icon, stringResource(entry.title), summaries.getValue(entry)) { onOpenPage(entry) }
+                        }
                         if (entry == SettingsPage.SOURCES) {
                             CategoryRow(
-                                R.drawable.ic_notifications_24,
+                                Res.drawable.ic_notifications_24,
                                 stringResource(Res.string.settings_page_notifications),
                                 stringResource(Res.string.more_alerts_hint),
                                 onOpenNotifications,
@@ -274,13 +290,12 @@ fun SettingsScreen(
                 }
 
                 SettingsPage.DISPLAY -> {
-                    val appContext = LocalContext.current.applicationContext
                     SwitchRow(
                         label = stringResource(Res.string.privacy_mode_title),
                         supporting = stringResource(Res.string.privacy_mode_hint),
                         checked = Privacy.hidden,
                         enabled = true,
-                        onCheckedChange = { setPrivacy(appContext, it) },
+                        onCheckedChange = { setPrivacy(it) },
                     )
                     SwitchRow(
                         label = stringResource(Res.string.secure_screens_title),
@@ -329,7 +344,7 @@ fun SettingsScreen(
                     )
                 }
 
-                SettingsPage.SOURCES -> ConnectedSourcesSection()
+                SettingsPage.SOURCES -> connectedSources?.invoke()
 
                 SettingsPage.AI -> LlmSettingsSection()
 
@@ -375,7 +390,7 @@ fun SettingsScreen(
                         onCopy = onCopyLog,
                         onClear = onClearLog,
                     )
-                    if (BuildConfig.DEBUG) VerboseCoreLogSwitch()
+                    if (isDebugBuild) VerboseCoreLogSwitch()
                 }
             }
         }
@@ -420,7 +435,7 @@ private fun SectionTitle(
 
 /** One category of the settings list: icon, title, the current state in one line, a chevron. */
 @Composable
-private fun CategoryRow(@DrawableRes icon: Int, title: String, summary: String, onClick: () -> Unit) {
+private fun CategoryRow(icon: DrawableResource, title: String, summary: String, onClick: () -> Unit) {
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = { Text(summary, maxLines = 1, overflow = TextOverflow.Ellipsis) },

@@ -1,7 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import android.os.SystemClock
-import android.provider.Settings
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
@@ -24,11 +22,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberReduceMotion
+import kotlin.time.TimeSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.min
@@ -157,22 +156,9 @@ fun Modifier.selectionPopModifier(selected: Boolean): Modifier {
  */
 fun Modifier.a11yTarget(): Modifier = defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
 
-/** The system-wide animator scale at 0 ("remove animations") means no motion. */
-@Composable
-fun rememberReduceMotion(): Boolean {
-    val context = LocalContext.current
-    return remember {
-        Settings.Global.getFloat(
-            context.contentResolver,
-            Settings.Global.ANIMATOR_DURATION_SCALE,
-            1f,
-        ) <= 0f
-    }
-}
-
 /** Captured once per list composition: the moment the list first appeared. */
 @Composable
-fun rememberListSettleStart(): Long = remember { SystemClock.elapsedRealtime() }
+fun rememberListSettleStart(): TimeSource.Monotonic.ValueTimeMark = remember { TimeSource.Monotonic.markNow() }
 
 /**
  * First-settle appear for a lazy-list row: fade in + rise with a per-index
@@ -182,7 +168,7 @@ fun rememberListSettleStart(): Long = remember { SystemClock.elapsedRealtime() }
 @Composable
 fun StaggeredListAppear(
     index: Int,
-    settleStartedAt: Long,
+    settleStartedAt: TimeSource.Monotonic.ValueTimeMark,
     content: @Composable () -> Unit,
 ) {
     if (rememberReduceMotion()) {
@@ -196,7 +182,7 @@ fun StaggeredListAppear(
     }
     LaunchedEffect(index, settleStartedAt) {
         val spec = tween<Float>(Motion.ITEM_DURATION_MS, easing = FastOutSlowInEasing)
-        val ageMs = SystemClock.elapsedRealtime() - settleStartedAt
+        val ageMs = settleStartedAt.elapsedNow().inWholeMilliseconds
         if (ageMs > Motion.INITIAL_SETTLE_WINDOW_MS) {
             alpha.snapTo(1f)
             rise.snapTo(0f)

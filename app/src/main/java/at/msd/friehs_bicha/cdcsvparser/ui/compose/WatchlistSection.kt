@@ -75,7 +75,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.util.minusYears
 import at.msd.friehs_bicha.cdcsvparser.util.now
-import java.util.UUID
+import at.msd.friehs_bicha.cdcsvparser.util.randomId
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
@@ -134,7 +134,7 @@ fun WatchlistSection() {
             onAdd = { symbol, onRejected ->
                 scope.launch {
                     val ok = coreOrBusy {
-                        CoreService.sheetUpsert(WatchItemLine.buildLine(UUID.randomUUID().toString(), symbol, LocalDate.now()))
+                        CoreService.sheetUpsert(WatchItemLine.buildLine(randomId(), symbol, LocalDate.now()))
                     } ?: return@launch
                     if (ok) {
                         adding = false

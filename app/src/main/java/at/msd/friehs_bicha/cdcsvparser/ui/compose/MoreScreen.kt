@@ -21,14 +21,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.about_us
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_auto_awesome_24
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_folder_open_24
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_payments_24
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_receipt_24
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_settings_24
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_swap_horiz_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.load_latest_from_database
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_title
@@ -50,6 +54,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_title
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ScrollToTopOnReselect
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.TopTab
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -92,25 +97,25 @@ fun MoreScreen(
             onWrapUpClick,
         )
         MoreEntry(
-            painterResource(R.drawable.ic_swap_horiz_24),
+            painterResource(Res.drawable.ic_swap_horiz_24),
             stringResource(Res.string.flows_title),
             stringResource(Res.string.more_flows_hint),
             onFlowsClick,
         )
         MoreEntry(
-            painterResource(R.drawable.ic_payments_24),
+            painterResource(Res.drawable.ic_payments_24),
             stringResource(Res.string.income_title),
             stringResource(Res.string.more_income_hint),
             onIncomeClick,
         )
         MoreEntry(
-            painterResource(R.drawable.ic_receipt_24),
+            painterResource(Res.drawable.ic_receipt_24),
             stringResource(Res.string.tax_title),
             stringResource(Res.string.more_tax_hint),
             onTaxClick,
         )
         MoreEntry(
-            painterResource(R.drawable.ic_auto_awesome_24),
+            painterResource(Res.drawable.ic_auto_awesome_24),
             stringResource(Res.string.assistant_title),
             stringResource(Res.string.more_assistant_hint),
             onAssistantClick,
@@ -118,7 +123,7 @@ fun MoreScreen(
         HorizontalDivider()
         GroupHeader(Res.string.more_group_data)
         MoreEntry(
-            painterResource(R.drawable.ic_folder_open_24),
+            painterResource(Res.drawable.ic_folder_open_24),
             stringResource(Res.string.history),
             stringResource(Res.string.more_history_hint),
             onHistoryClick,
@@ -139,7 +144,7 @@ fun MoreScreen(
         }
         HorizontalDivider()
         GroupHeader(Res.string.more_group_app)
-        MoreEntry(painterResource(R.drawable.ic_settings_24), stringResource(Res.string.settings), null, onSettingsClick)
+        MoreEntry(painterResource(Res.drawable.ic_settings_24), stringResource(Res.string.settings), null, onSettingsClick)
         MoreEntry(rememberVectorPainter(Icons.Filled.Info), stringResource(Res.string.about_us), null, onAboutClick)
     }
 }

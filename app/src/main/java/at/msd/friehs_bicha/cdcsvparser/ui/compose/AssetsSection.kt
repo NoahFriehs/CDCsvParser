@@ -56,7 +56,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.util.now
-import java.util.UUID
+import at.msd.friehs_bicha.cdcsvparser.util.randomId
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDateTime
 import org.jetbrains.compose.resources.StringResource
@@ -307,7 +307,7 @@ private fun AssetDialog(
                         error = fieldError
                     } else {
                         val line = NonFinancialAssetLine.buildLine(
-                            id = initial?.id ?: UUID.randomUUID().toString(),
+                            id = initial?.id ?: randomId(),
                             label = label.trim(),
                             category = category,
                             valueEur = decimalOf(value) ?: 0.0,

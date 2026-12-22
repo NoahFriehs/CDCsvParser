@@ -16,7 +16,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -115,7 +114,6 @@ fun PerformanceSection(
 /** The biggest positions with their value and P/L; a row opens its detail, "See all" the Positions tab. */
 @Composable
 fun TopHoldingsCard(rows: List<WalletRow>, onRowClick: (Int) -> Unit, onSeeAll: () -> Unit) {
-    val context = LocalContext.current
     Spacer(Modifier.height(16.dp))
     OverviewCard {
         CardTitle(stringResource(Res.string.top_holdings_title), stringResource(Res.string.see_all), onSeeAll)
@@ -153,7 +151,7 @@ fun TopHoldingsCard(rows: List<WalletRow>, onRowClick: (Int) -> Unit, onSeeAll: 
                         Text(
                             text = pnl,
                             style = MaterialTheme.typography.bodySmall.tabular(),
-                            color = trendColor(context, row.pnlEur),
+                            color = trendColor(row.pnlEur),
                         )
                     }
                 }

@@ -101,6 +101,12 @@ fun SectionEmpty(text: String) {
 /** The app's snackbar host for screens deep in the tree (swipe-delete undo); null in previews/tests. */
 val LocalSnackbarHost = staticCompositionLocalOf<SnackbarHostState?> { null }
 
+/** Shows [text] at once: a note about the last tap does not queue behind older ones. */
+internal suspend fun SnackbarHostState.showNow(text: String) {
+    currentSnackbarData?.dismiss()
+    showSnackbar(text)
+}
+
 /**
  * One editable entry: a tap edits it. With [onUndo] a swipe deletes it at
  * once and the snackbar offers the undo (a screen reader gets a Delete

@@ -25,10 +25,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
 import at.msd.friehs_bicha.cdcsvparser.core.WalletAssets
@@ -93,7 +91,6 @@ fun AssetsFilterScreen(
     /** The wallet holds rewards (the Rewards figure shows only then). */
     hasRewards: Boolean = true,
 ) {
-    val context = LocalContext.current
     var expanded by remember { mutableStateOf(false) }
     var range by remember { mutableStateOf(ChartRange.ALL) }
     val shownPoints = remember(valuePoints, range) {
@@ -183,7 +180,6 @@ private fun WalletHeader(
     wallets: List<WalletRow>,
     onWalletSelected: (Int) -> Unit,
 ) {
-    val context = LocalContext.current
     var switcherOpen by remember { mutableStateOf(false) }
     Card(shape = CardCorners, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -236,7 +232,7 @@ private fun WalletHeader(
                         stringResource(Res.string.position_today),
                         facts.dayChange?.let(StringHelper::formatTrendPercent),
                         Modifier.weight(1f),
-                        valueColor = facts.dayChange?.let { trendColor(context, it) },
+                        valueColor = facts.dayChange?.let { trendColor(it) },
                     )
                 }
             }
@@ -261,8 +257,8 @@ private fun WalletHeader(
                         Modifier.weight(1f),
                         valueColor = when {
                             pnl == null -> null
-                            pnl > 0.0 -> Color(ContextCompat.getColor(context, R.color.trend_positive))
-                            pnl < 0.0 -> Color(ContextCompat.getColor(context, R.color.trend_negative))
+                            pnl > 0.0 -> trendUpColor()
+                            pnl < 0.0 -> trendDownColor()
                             else -> null
                         },
                     )

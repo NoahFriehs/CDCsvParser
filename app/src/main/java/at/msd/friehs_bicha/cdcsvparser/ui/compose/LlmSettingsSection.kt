@@ -24,7 +24,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.app.LlmClient
 import at.msd.friehs_bicha.cdcsvparser.app.LlmProbe
@@ -60,7 +59,6 @@ import org.jetbrains.compose.resources.stringResource
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LlmSettingsSection() {
-    val context = LocalContext.current.applicationContext
     var provider by remember { mutableStateOf(ServicePrefs.llmProvider) }
     var baseUrl by remember { mutableStateOf(ServicePrefs.llmBaseUrl) }
     var model by remember { mutableStateOf(ServicePrefs.llmModel) }

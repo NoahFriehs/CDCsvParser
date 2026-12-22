@@ -21,6 +21,7 @@ import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.now
+import at.msd.friehs_bicha.cdcsvparser.util.nowMs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
@@ -282,7 +283,7 @@ internal fun rememberChartModel(
     // rollover resolves on the next such recomposition (the same day-keyed
     // semantics as the price pass's cache).
     val nowTsSec = remember(walletData, history, intraday) {
-        System.currentTimeMillis() / 1000L
+        nowMs() / 1000L
     }
     val intradayFrame = timeFrame.intradayFrame
     // An intraday frame shows candles up to now: a pass from hours ago is

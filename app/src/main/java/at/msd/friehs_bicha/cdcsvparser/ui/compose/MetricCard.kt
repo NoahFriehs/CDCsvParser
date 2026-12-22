@@ -19,7 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
@@ -33,6 +32,8 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.bank_balance_known
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.no_internet_connection
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.prices_busy
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.prices_loading
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 /** The cash beside the asset value: the EUR part, then each foreign currency still without a rate. */
@@ -67,7 +68,7 @@ internal fun displayValue(raw: String?): String? {
 @Composable
 internal fun MetricCard(
     modifier: Modifier = Modifier,
-    iconRes: Int,
+    iconRes: DrawableResource,
     tint: Color,
     label: String,
     value: String?,

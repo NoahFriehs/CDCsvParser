@@ -1,8 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
-import android.content.Context
+import at.msd.friehs_bicha.cdcsvparser.core.cloudSignedIn
 import at.msd.friehs_bicha.cdcsvparser.core.orBusy
-import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,12 +18,10 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.core.SheetSource
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.HomeWidgets
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.homeWidgets
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.now
-import at.msd.friehs_bicha.cdcsvparser.widget.WidgetSnapshot
-import at.msd.friehs_bicha.cdcsvparser.widget.MonthWidgetStore
-import at.msd.friehs_bicha.cdcsvparser.widget.WidgetStore
-import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -42,15 +39,15 @@ class HeroViewModel(
     private val core: CoreSource = Core,
     private val sheet: SheetSource = CoreSheet,
     private val io: CoroutineDispatcher = Dispatchers.IO,
-    private val signedIn: () -> Boolean = { FirebaseAuth.getInstance().currentUser != null },
+    private val signedIn: () -> Boolean = ::cloudSignedIn,
     /** True while the history pass still publishes (the hero is not final yet). */
     private val historyRunning: () -> Boolean = { PriceHistoryPass.running.value },
     /** Receives the hero's figures + the sparkline for the home-screen widget. */
     private val widgetSink: (SummaryDelta, List<Double>) -> Unit = { summary, spark ->
-        WidgetStore.writeFromHero(App.instance, summary, spark)
+        homeWidgets?.heroChanged(summary, spark)
     },
     /** Asks the "this month" widget to re-read the month after a core post. */
-    private val monthSink: () -> Unit = { MonthWidgetStore.refreshSoon(App.instance) },
+    private val monthSink: () -> Unit = { homeWidgets?.monthChanged() },
 ) : ViewModel() {
 
     var chartSeries by mutableStateOf<ChartSeries?>(null)
@@ -91,12 +88,12 @@ class HeroViewModel(
         attachSummaryHistoryPass(series)
     }
 
-    fun onResume(context: Context) {
+    fun onResume() {
         // The cards + headline are from the last price pass; re-post in the
         // background when the cache holds newer or no longer fresh prices.
         core.refreshPricesIfStale()
         isSignedIn = signedIn()
-        ImportDispatch.refreshHistory(context)
+        ImportDispatch.refreshHistory()
         // The delta-basis toggle lives on the settings destination.
         basis = if (UiPrefs.deltaBasis30d) DeltaBasis.THIRTY_DAYS else DeltaBasis.DAY
     }
@@ -161,7 +158,7 @@ class HeroViewModel(
         widgetJob = viewModelScope.launch(io) {
             delay(WIDGET_SETTLE_MS)
             if (historyRunning()) return@launch
-            val spark = SummaryDelta.dailyValues(wallet, points, livePrices, today, WidgetSnapshot.SPARK_DAYS)
+            val spark = SummaryDelta.dailyValues(wallet, points, livePrices, today, HomeWidgets.SPARK_DAYS)
             widgetSink(built, spark)
         }
     }

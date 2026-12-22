@@ -1,9 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,15 +16,14 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_copy_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.to_amount
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.transaction_hash
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_date
@@ -37,6 +32,9 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_edit_manual
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_hash_copied
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_hash_copy
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_value_eur
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberClipboard
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -61,7 +59,9 @@ fun TransactionDetailScreen(
     /** An incoming transfer: who sent it (own wallet, gift, payment); null = not one. */
     received: (@Composable () -> Unit)? = null,
 ) {
-    val context = LocalContext.current
+    val copy = rememberClipboard()
+    val snackbar = LocalSnackbarHost.current
+    val scope = rememberCoroutineScope()
     val copied = stringResource(Res.string.tx_hash_copied)
     // Overview -> drill-down: the header springs in with the spatial
     // reveal (static under reduce motion).
@@ -97,12 +97,10 @@ fun TransactionDetailScreen(
                     trailing = {
                         IconButton(
                             onClick = {
-                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                clipboard.setPrimaryClip(ClipData.newPlainText("hash", txHash))
-                                Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
+                                if (copy("hash", txHash)) scope.launch { snackbar?.showNow(copied) }
                             },
                         ) {
-                            Icon(painterResource(R.drawable.ic_copy_24), contentDescription = stringResource(Res.string.tx_hash_copy))
+                            Icon(painterResource(Res.drawable.ic_copy_24), contentDescription = stringResource(Res.string.tx_hash_copy))
                         }
                     },
                 )

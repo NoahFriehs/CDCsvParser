@@ -1,11 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -15,17 +9,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import at.msd.friehs_bicha.cdcsvparser.App
+import at.msd.friehs_bicha.cdcsvparser.core.CloudAccount
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.DataWipe
 import at.msd.friehs_bicha.cdcsvparser.core.QuoteStores
 import at.msd.friehs_bicha.cdcsvparser.core.WipeEpoch
+import at.msd.friehs_bicha.cdcsvparser.core.cloudAccount
+import at.msd.friehs_bicha.cdcsvparser.core.cloudSignedIn
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.core.deleteAllData
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
@@ -65,28 +60,27 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.yes
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ConfirmDialog
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SettingsPage
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SettingsScreen
-import at.msd.friehs_bicha.cdcsvparser.util.CloudMigration
-import at.msd.friehs_bicha.cdcsvparser.util.CoreCipher
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.SaveTarget
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.connectedSourcesPage
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberClipboard
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberFileSaver
+import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 import at.msd.friehs_bicha.cdcsvparser.util.ExportFileNaming
 import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
 import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
+import at.msd.friehs_bicha.cdcsvparser.util.delete
+import at.msd.friehs_bicha.cdcsvparser.util.exists
 import at.msd.friehs_bicha.cdcsvparser.util.now
-import at.msd.friehs_bicha.cdcsvparser.util.toFile
-import com.google.android.gms.tasks.Tasks
-import com.google.firebase.Firebase
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.firestore
-import java.io.File
-import java.io.IOException
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.TimeoutException
+import at.msd.friehs_bicha.cdcsvparser.util.readLines
+import at.msd.friehs_bicha.cdcsvparser.util.writeText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDateTime
+import kotlinx.io.files.Path
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -99,11 +93,9 @@ import org.jetbrains.compose.resources.stringResource
  */
 class SettingsViewModel : ViewModel() {
 
-    private val context: Context get() = App.instance
-
     var keepLocal by mutableStateOf(false); private set
     var deltaBasis30d by mutableStateOf(false); private set
-    var signedIn by mutableStateOf(FirebaseAuth.getInstance().currentUser != null); private set
+    var signedIn by mutableStateOf(cloudSignedIn()); private set
     var cgKey by mutableStateOf(""); private set
     var ccKey by mutableStateOf(""); private set
     var cloudKeyModelIndex by mutableIntStateOf(0); private set
@@ -135,14 +127,14 @@ class SettingsViewModel : ViewModel() {
         deltaBasis30d = UiPrefs.deltaBasis30d
         cgKey = ServicePrefs.coinGeckoApiKey
         ccKey = ServicePrefs.cryptoCompareApiKey
-        cloudKeyModelIndex = if (ServicePrefs.cloudKeyModel == CoreCipher.KEY_MODEL_PASSWORD) 1 else 0
+        cloudKeyModelIndex = if (ServicePrefs.cloudKeyModel == ServicePrefs.KEY_MODEL_PASSWORD) 1 else 0
         val stored = ServicePrefs.cloudPassword
         cloudPassword = stored
         cloudPasswordLastCommitted = stored
     }
 
     fun onStart() {
-        signedIn = FirebaseAuth.getInstance().currentUser != null
+        signedIn = cloudSignedIn()
     }
 
     fun changeKeepLocal(value: Boolean) {
@@ -159,8 +151,8 @@ class SettingsViewModel : ViewModel() {
         if (index == cloudKeyModelIndex) return
         val oldPassword = ServicePrefs.cloudPassword
         cloudKeyModelIndex = index
-        ServicePrefs.cloudKeyModel = if (index == 1) CoreCipher.KEY_MODEL_PASSWORD else CoreCipher.KEY_MODEL_KEYSTORE
-        cloudReEncryptScope.launch { CloudMigration.reEncryptUnderCurrentSettings(oldPassword) }
+        ServicePrefs.cloudKeyModel = if (index == 1) ServicePrefs.KEY_MODEL_PASSWORD else ServicePrefs.KEY_MODEL_KEYSTORE
+        cloudReEncryptScope.launch { cloudAccount?.reEncrypt(oldPassword) }
     }
 
     /** The typed password stays in the screen until Apply lands it: the stored one is the document's key. */
@@ -179,8 +171,7 @@ class SettingsViewModel : ViewModel() {
         if (committed == typed || cloudPasswordApplying) return
         cloudPasswordApplying = true
         cloudReEncryptScope.launch {
-            val outcome = CloudMigration.reEncryptUnderCurrentSettings(committed, newPassword = typed)
-            if (outcome.passwordLanded) {
+            if (cloudAccount?.reEncrypt(committed, newPassword = typed) == true) {
                 ServicePrefs.cloudPassword = typed
                 cloudPasswordLastCommitted = typed
             }
@@ -194,12 +185,12 @@ class SettingsViewModel : ViewModel() {
         WipeEpoch.bump()
         var deleted = 0
         for (name in DataWipe.PRICE_CACHE_FILE_NAMES) {
-            val file = File(context.filesDir, name)
+            val file = Path(AppDirs.filesDir, name)
             if (file.exists() && file.delete()) deleted++
         }
         QuoteStores.clearAll()
         CryptoPricesCryptoCompare.forgetRejections()
-        val hadLogos = File(context.filesDir, "logos").exists()
+        val hadLogos = Path(AppDirs.filesDir, "logos").exists()
         AssetLogos.wipe()
         deleted > 0 || hadLogos
     }
@@ -228,16 +219,12 @@ class SettingsViewModel : ViewModel() {
     fun dropPendingExport() { pendingExport = null }
 
     /** Writes the core's CSV export; the result string resource for the snackbar. */
-    suspend fun exportTo(uri: Uri): StringResource {
+    suspend fun exportTo(target: SaveTarget): StringResource {
         val csv = pendingExport.also { pendingExport = null }
             ?: coreOrBusy { CoreService.csvExport() }
             ?: return Res.string.export_not_ready
         return try {
-            withContext(Dispatchers.IO) {
-                context.contentResolver.openOutputStream(uri)
-                    ?.use { it.write(csv.toByteArray(Charsets.UTF_8)) }
-                    ?: throw IOException("no output stream")
-            }
+            withContext(Dispatchers.IO) { target.write(csv.encodeToByteArray()) }
             Res.string.export_written
         } catch (e: Exception) {
             FileLog.e("Settings-Export", "CSV export write failed: ${e.message}")
@@ -249,8 +236,8 @@ class SettingsViewModel : ViewModel() {
     fun changeLogFile(index: Int) { logFileIndex = index; refreshLog() }
     fun changeLogFilter(index: Int) { logFilterIndex = index; refreshLog() }
 
-    private fun logFile(fileIndex: Int): File =
-        if (fileIndex == 0) FileLog.getLogFiles().toFile() else File(Core.logFilePath)
+    private fun logFile(fileIndex: Int): Path =
+        if (fileIndex == 0) FileLog.getLogFiles() else Path(Core.logFilePath)
 
     private fun refreshLog() {
         if (!logVisible) return
@@ -259,29 +246,17 @@ class SettingsViewModel : ViewModel() {
         viewModelScope.launch {
             val lines = withContext(Dispatchers.IO) {
                 val file = logFile(fileIndex)
-                if (!file.exists() || !file.canRead()) emptyList() else file.readLines().takeLast(LOG_TAIL_LINES)
+                runCatching { file.readLines() }.getOrDefault(emptyList()).takeLast(LOG_TAIL_LINES)
             }
             logLines = LogFilter.filter(lines, mode)
         }
     }
 
-    /** Copies the shown log lines; false = nothing to copy. */
-    /** Copies the shown log lines; false = nothing to copy or the system refused the clip. */
-    fun copyLog(): Boolean {
-        val lines = logLines
-        if (lines.isEmpty()) return false
-        // A clip travels through one binder transaction (~1 MB): keep the
-        // newest part of a long log instead of failing silently.
-        val text = lines.joinToString("\n").takeLast(MAX_CLIP_CHARS)
-        return try {
-            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            clipboard.setPrimaryClip(ClipData.newPlainText("CDCsvParser log", text))
-            true
-        } catch (e: Exception) {
-            FileLog.w("Settings", "Copying the log failed: $e")
-            false
-        }
-    }
+    /**
+     * The shown log lines for the clipboard, null = none. A clip travels
+     * through one binder transaction (~1 MB): the newest part of a long log.
+     */
+    fun logText(): String? = logLines.takeIf { it.isNotEmpty() }?.joinToString("\n")?.takeLast(MAX_CLIP_CHARS)
 
     suspend fun clearLog() {
         val fileIndex = logFileIndex
@@ -299,52 +274,16 @@ class SettingsViewModel : ViewModel() {
     /** What a delete-account run did: the snackbar text and whether to sign out. */
     data class AccountDeletion(val message: StringResource, val signOut: Boolean)
 
-    /**
-     * Deletes the cloud document, then the account: the document delete
-     * needs the user's auth, and an account that cannot be deleted
-     * (re-authentication needed) must not keep a document nobody can
-     * reach. A retry after signing in again re-runs both (the document
-     * delete is idempotent).
-     */
-    suspend fun deleteAccount(): AccountDeletion? = withContext(Dispatchers.IO) {
-        val user = FirebaseAuth.getInstance().currentUser
-        if (user == null) {
-            FileLog.e("Settings-DeleteUser", "deleteUser: user is null")
-            return@withContext null
-        }
-        try {
-            // Offline, Firestore acknowledges a delete only once it reached the server.
-            Tasks.await(
-                Firebase.firestore.collection("user").document(user.uid).delete(),
-                ACCOUNT_DELETE_TIMEOUT_S,
-                TimeUnit.SECONDS,
-            )
-            FileLog.d("Settings-DeleteUser", "User deleted from database.")
-        } catch (e: TimeoutException) {
-            FileLog.w("Settings-DeleteUser", "Document delete not acknowledged: offline")
-            return@withContext AccountDeletion(Res.string.account_delete_offline, signOut = false)
-        } catch (e: Exception) {
-            FileLog.e("Settings-DeleteUser", "User could not be deleted from database: $e")
-            return@withContext AccountDeletion(Res.string.account_delete_failed, signOut = false)
-        }
-        try {
-            Tasks.await(user.delete(), ACCOUNT_DELETE_TIMEOUT_S, TimeUnit.SECONDS)
-            FileLog.d("Settings-DeleteUser", "User account deleted.")
-            AccountDeletion(Res.string.user_deleted, signOut = true)
-        } catch (e: Exception) {
-            FileLog.d("Settings-DeleteUser", e.toString())
-            if (e.toString().contains("requires recent authentication")) {
-                FileLog.d("Settings-DeleteUser", "User needs to reauthenticate.")
-                AccountDeletion(Res.string.user_needs_to_autheticate, signOut = true)
-            } else {
-                AccountDeletion(Res.string.account_delete_failed, signOut = false)
-            }
-        }
+    suspend fun deleteAccount(): AccountDeletion? = when (cloudAccount?.delete()) {
+        null, CloudAccount.Deletion.NOT_SIGNED_IN -> null
+        CloudAccount.Deletion.OFFLINE -> AccountDeletion(Res.string.account_delete_offline, signOut = false)
+        CloudAccount.Deletion.FAILED -> AccountDeletion(Res.string.account_delete_failed, signOut = false)
+        CloudAccount.Deletion.NEEDS_SIGN_IN -> AccountDeletion(Res.string.user_needs_to_autheticate, signOut = true)
+        CloudAccount.Deletion.DELETED -> AccountDeletion(Res.string.user_deleted, signOut = true)
     }
 
     private companion object {
         const val LOG_TAIL_LINES = 2000
-        const val ACCOUNT_DELETE_TIMEOUT_S = 20L
     }
 }
 
@@ -360,8 +299,8 @@ fun SettingsDestination(
     onOpenPage: (SettingsPage) -> Unit = {},
     onOpenNotifications: () -> Unit = {},
 ) {
-    val context = LocalContext.current
-    val viewModel: SettingsViewModel = viewModel()
+    val copy = rememberClipboard()
+    val viewModel: SettingsViewModel = viewModel { SettingsViewModel() }
     val scope = rememberCoroutineScope()
     var confirm by rememberSaveable { mutableStateOf<SettingsConfirm?>(null) }
     fun snack(text: StringResource, long: Boolean = false) {
@@ -369,15 +308,15 @@ fun SettingsDestination(
             snackbarHostState.showSnackbar(getString(text), duration = if (long) SnackbarDuration.Long else SnackbarDuration.Short)
         }
     }
-    val exportDocument = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri: Uri? ->
-        if (uri != null) scope.launch { snack(viewModel.exportTo(uri)) } else viewModel.dropPendingExport()
+    val exportDocument = rememberFileSaver("text/csv") { target ->
+        if (target != null) scope.launch { snack(viewModel.exportTo(target)) } else viewModel.dropPendingExport()
     }
     LifecycleStartEffect(viewModel) {
         viewModel.onStart()
         onStopOrDispose { }
     }
     fun logout() {
-        FirebaseAuth.getInstance().signOut()
+        cloudAccount?.signOut()
         onSignedOut()
     }
 
@@ -426,12 +365,15 @@ fun SettingsDestination(
         logFilterSelected = viewModel.logFilterIndex,
         onLogFilterSelected = viewModel::changeLogFilter,
         logLines = viewModel.logLines,
-        onCopyLog = { snack(if (viewModel.copyLog()) Res.string.log_copied else Res.string.log_copy_failed) },
+        onCopyLog = {
+            val copied = viewModel.logText()?.let { copy("CDCsvParser log", it) } == true
+            snack(if (copied) Res.string.log_copied else Res.string.log_copy_failed)
+        },
         onClearLog = { confirm = SettingsConfirm.CLEAR_LOG },
         onExportData = {
             scope.launch {
                 if (viewModel.exportReady()) {
-                    exportDocument.launch(ExportFileNaming.suggestedName(LocalDateTime.now()))
+                    exportDocument(ExportFileNaming.suggestedName(LocalDateTime.now()))
                 } else {
                     snack(Res.string.export_not_ready)
                 }
@@ -441,6 +383,8 @@ fun SettingsDestination(
         onLogout = { confirm = SettingsConfirm.LOGOUT },
         onDeleteAccount = { confirm = SettingsConfirm.DELETE_ACCOUNT },
         snackbarHostState = snackbarHostState,
+        accountAvailable = cloudAccount != null,
+        connectedSources = connectedSourcesPage,
     )
 
     confirm?.let { which ->

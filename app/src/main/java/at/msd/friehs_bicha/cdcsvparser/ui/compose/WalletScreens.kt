@@ -41,7 +41,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
@@ -93,7 +92,6 @@ fun WalletViewScreen(
     val showSearch = searchOpen || search.isNotEmpty() ||
         allRows.count { it.part == part && !it.isOutside } >= SEARCH_FIELD_MIN_ROWS
     var sortKeyExpanded by remember { mutableStateOf(false) }
-    val context = LocalContext.current
     var allocationOpen by remember { mutableStateOf(UiPrefs.allocationExpanded) }
     val holdings = part == WalletPart.CRYPTO || part == WalletPart.SECURITIES
 

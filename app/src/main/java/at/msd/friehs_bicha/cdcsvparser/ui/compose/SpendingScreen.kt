@@ -16,9 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.SpendingLines
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
@@ -26,12 +24,13 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_save_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.empty_how_to_get
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.empty_import_card
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_spending_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_empty_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_no_card_data
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportSource
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.homeWidgets
 import at.msd.friehs_bicha.cdcsvparser.util.now
-import at.msd.friehs_bicha.cdcsvparser.widget.MonthWidgetStore
-import java.util.UUID
+import at.msd.friehs_bicha.cdcsvparser.util.randomId
 import kotlinx.coroutines.launch
 import kotlinx.datetime.YearMonth
 import org.jetbrains.compose.resources.stringResource
@@ -109,7 +108,6 @@ fun SpendingScreen(onImport: () -> Unit = {}) {
 
     val snackbar = LocalSnackbarHost.current
     val saveFailed = stringResource(Res.string.assets_save_failed)
-    val appContext = LocalContext.current.applicationContext
     fun edit(line: String?, deleteId: String?) {
         scope.launch {
             val ok = coreOrBusy {
@@ -124,7 +122,7 @@ fun SpendingScreen(onImport: () -> Unit = {}) {
             dialog = null
             reloadKey++
             // A budget or a category change moves the month widget's figures.
-            MonthWidgetStore.refreshSoon(appContext)
+            homeWidgets?.monthChanged()
         }
     }
 
@@ -140,7 +138,7 @@ fun SpendingScreen(onImport: () -> Unit = {}) {
             var guide by remember { mutableStateOf(false) }
             if (guide) ExportGuideSheet(start = ExportSource.Curve, onDismiss = { guide = false })
             EmptyState(
-                icon = R.drawable.ic_spending_24,
+                icon = Res.drawable.ic_spending_24,
                 title = stringResource(Res.string.spending_empty_title),
                 text = stringResource(Res.string.spending_no_card_data),
                 action = stringResource(Res.string.empty_import_card),
@@ -178,7 +176,7 @@ fun SpendingScreen(onImport: () -> Unit = {}) {
             merges = state.merges.filter { it.group == d.merchant.merchant },
             onDismiss = { dialog = null },
             onPick = { category ->
-                edit(SpendingLines.overrideLine(UUID.randomUUID().toString(), d.merchant.merchant, category), null)
+                edit(SpendingLines.overrideLine(randomId(), d.merchant.merchant, category), null)
             },
             onMerge = { dialog = SpendingDialog.Merge(d.merchant) },
             onUndoMerge = { merge -> edit(null, SpendingLines.KIND_MERGE + merge.id) },
@@ -188,7 +186,7 @@ fun SpendingScreen(onImport: () -> Unit = {}) {
             all = state.allMerchants,
             onDismiss = { dialog = null },
             onPick = { other ->
-                edit(SpendingLines.mergeLine(UUID.randomUUID().toString(), d.merchant.merchant, other), null)
+                edit(SpendingLines.mergeLine(randomId(), d.merchant.merchant, other), null)
             },
         )
         null -> Unit

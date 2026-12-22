@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
-import android.provider.Settings
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
@@ -39,8 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -54,11 +51,12 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.core.CoreBusy
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.core_busy
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_sankey_action
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_account_tree_24
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_file_open_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.navigate_up
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.please_wait
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.upload_file
@@ -73,6 +71,9 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.SettingsPage
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SpendingScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TaxScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.WrapUpScreen
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.SecureWhileShown
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberReduceMotion
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -124,10 +125,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
     // Motion: fade each destination in, direction-neutral (the text-based
     // UiAutomator tests never observe a moving frame); none when the user
     // disabled animations.
-    val context = LocalContext.current
-    val reduceMotion = remember {
-        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) <= 0f
-    }
+    val reduceMotion = rememberReduceMotion()
     val enter: EnterTransition = if (reduceMotion) EnterTransition.None else
         fadeIn(tween(Motion.DESTINATION_FADE_MS, easing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)))
 
@@ -205,13 +203,13 @@ fun AppNavHost(showLoginFirst: Boolean) {
                 if (NavChrome.showsPrivacyToggle(routeClass)) PrivacyToggle()
                 if (routeClass == OverviewRoute::class) {
                     IconButton(onClick = imports.pickFile) {
-                        Icon(painterResource(R.drawable.ic_file_open_24), contentDescription = stringResource(Res.string.upload_file))
+                        Icon(painterResource(Res.drawable.ic_file_open_24), contentDescription = stringResource(Res.string.upload_file))
                     }
                 }
                 if (routeClass == FlowsRoute::class) {
                     IconButton(onClick = { flowSankeyRequest = true }) {
                         Icon(
-                            painterResource(R.drawable.ic_account_tree_24),
+                            painterResource(Res.drawable.ic_account_tree_24),
                             contentDescription = stringResource(Res.string.flows_sankey_action),
                         )
                     }
@@ -289,7 +287,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                                 runCatching { navController.getBackStackEntry<NetWorthRoute>() }.getOrDefault(entry)
                             }
                             SecureWhileShown()
-                            FireDestination(viewModel(owner))
+                            FireDestination(viewModel(owner) { NetWorthViewModel() })
                         }
                     }
                     navigation<HoldingsTab>(startDestination = HoldingsRoute) {

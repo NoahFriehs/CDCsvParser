@@ -26,10 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.general.HistoryFileUtil
@@ -40,14 +37,18 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.history
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_empty
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_import_file
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_supported
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_file_open_24
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ExportGuideSheet
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.HistoryDialogContent
 import at.msd.friehs_bicha.cdcsvparser.ui.display.providerLabel
 import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
-import at.msd.friehs_bicha.cdcsvparser.util.toFile
-import at.msd.friehs_bicha.cdcsvparser.util.toKotlinxPath
-import java.io.File
+import at.msd.friehs_bicha.cdcsvparser.util.delete
+import at.msd.friehs_bicha.cdcsvparser.util.exists
+import at.msd.friehs_bicha.cdcsvparser.util.lastModified
+import at.msd.friehs_bicha.cdcsvparser.util.nowMs
+import kotlinx.io.files.Path
 import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -116,7 +117,7 @@ fun HistoryScreen(imports: ImportActions) {
             if (checked == 0) {
                 ExtendedFloatingActionButton(
                     onClick = imports.pickFile,
-                    icon = { Icon(painterResource(R.drawable.ic_file_open_24), contentDescription = null) },
+                    icon = { Icon(painterResource(Res.drawable.ic_file_open_24), contentDescription = null) },
                     text = { Text(stringResource(Res.string.history_import_file)) },
                 )
             }
@@ -180,7 +181,7 @@ fun HistoryScreen(imports: ImportActions) {
 
 /** File name -> provider label, read off the main thread (the core reads each header). */
 @Composable
-private fun rememberProviders(files: List<File>): Map<String, String> {
+private fun rememberProviders(files: List<Path>): Map<String, String> {
     val labels by produceState(emptyMap<String, String>(), files) {
         value = coreOrBusy {
             files.mapNotNull { file -> providerLabel(CoreService.fileType(file.name))?.let { file.name to it } }
@@ -190,8 +191,8 @@ private fun rememberProviders(files: List<File>): Map<String, String> {
 }
 
 /** Deletes [candidates]; returns the files actually removed (rows already gone are no-ops). */
-private fun purge(candidates: List<File>, onPurged: (Int) -> Unit): List<File> {
-    val deleted = mutableListOf<File>()
+private fun purge(candidates: List<Path>, onPurged: (Int) -> Unit): List<Path> {
+    val deleted = mutableListOf<Path>()
     candidates.forEach { file ->
         if (!file.exists()) return@forEach
         if (file.delete()) deleted.add(file)
@@ -207,10 +208,8 @@ private fun purge(candidates: List<File>, onPurged: (Int) -> Unit): List<File> {
  */
 @Composable
 private fun rememberHistorySetup(prechecked: Boolean): HistorySetup {
-    val context = LocalContext.current
     return remember {
-        val fileList = (context.filesDir.listFiles() ?: emptyArray())
-            .filter { it.name.endsWith(".csv") && it.isFile }
+        val fileList = ImportDispatch.historyFiles()
             .sortedByDescending { it.lastModified() }
         val existingNames = fileList.mapTo(HashSet()) { it.name }
         // Names no longer on disk fall out: the list never proposes a
@@ -224,8 +223,7 @@ private fun rememberHistorySetup(prechecked: Boolean): HistorySetup {
             .filterTo(mutableSetOf()) { it in existingNames }
         HistorySetup(
             files = fileList,
-            purgeCandidates = HistoryFileUtil.purgeCandidates(fileList.map { it.toKotlinxPath() }, System.currentTimeMillis())
-                .map { it.toFile() },
+            purgeCandidates = HistoryFileUtil.purgeCandidates(fileList, nowMs()),
             initialSelected = initialSelected,
             partialNames = partialNames,
             inUseNames = ImportPrefs.modelFiles.filterTo(mutableSetOf()) { it in existingNames },
@@ -234,8 +232,8 @@ private fun rememberHistorySetup(prechecked: Boolean): HistorySetup {
 }
 
 private class HistorySetup(
-    val files: List<File>,
-    val purgeCandidates: List<File>,
+    val files: List<Path>,
+    val purgeCandidates: List<Path>,
     val initialSelected: Set<String>,
     val partialNames: Set<String>,
     val inUseNames: Set<String>,

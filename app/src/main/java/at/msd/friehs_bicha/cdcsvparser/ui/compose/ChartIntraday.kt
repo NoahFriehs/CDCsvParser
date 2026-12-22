@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.util.sortedByKey
 import at.msd.friehs_bicha.cdcsvparser.app.DAY_MINUTE
 import at.msd.friehs_bicha.cdcsvparser.util.DAY_SECONDS
 import kotlin.time.Instant
@@ -56,13 +57,16 @@ fun parseSubDailySpent(rows: List<String>): List<ChartPoint> {
  */
 fun withTransferFlow(rows: List<String>, flows: List<DailyPoint>): List<String> {
     if (flows.isEmpty()) return rows
-    val sums = sortedMapOf<Long, Double>()
-    for (p in parseSubDailySpent(rows)) sums.merge(toEpochSecond(p.key), p.value, Double::plus)
+    val sums = HashMap<Long, Double>()
+    fun put(at: Long, value: Double) {
+        sums[at] = (sums[at] ?: 0.0) + value
+    }
+    for (p in parseSubDailySpent(rows)) put(toEpochSecond(p.key), p.value)
     for (f in flows) {
         if (f.value == 0.0 || !f.value.isFinite()) continue
-        sums.merge(f.date.toEpochDays() * DAY_SECONDS, f.value, Double::plus)
+        put(f.date.toEpochDays() * DAY_SECONDS, f.value)
     }
-    return sums.map { (ts, v) -> windowKeyOf(ts) + ";" + v }
+    return sums.sortedByKey().map { (ts, v) -> windowKeyOf(ts) + ";" + v }
 }
 
 /** The UTC epoch second of a sub-daily window start key ("YYYY-MM-DD

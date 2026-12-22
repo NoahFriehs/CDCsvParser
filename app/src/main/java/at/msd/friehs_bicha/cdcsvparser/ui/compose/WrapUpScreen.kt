@@ -30,10 +30,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.LlmClient
 import at.msd.friehs_bicha.cdcsvparser.app.LlmSummary
 import at.msd.friehs_bicha.cdcsvparser.app.WrapUpLines
@@ -43,6 +41,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_file_open_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ok
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_newer_month
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_older_month
@@ -107,13 +106,12 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
     var back by remember { mutableIntStateOf(0) }
     val month = now.minusMonths(back.toLong())
     val history = PriceHistoryPass.history.value
-    val resources = LocalResources.current
 
     val model = rememberModelPost()
     if (model.isNullOrEmpty()) {
         // No model at all: an empty state, not a month of zeros.
         EmptyState(
-            icon = R.drawable.ic_file_open_24,
+            icon = Res.drawable.ic_file_open_24,
             title = stringResource(Res.string.wrapup_empty_title),
             text = stringResource(Res.string.wrapup_empty),
             action = stringResource(Res.string.upload_file),
