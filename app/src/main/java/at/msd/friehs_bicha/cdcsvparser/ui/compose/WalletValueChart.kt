@@ -2,24 +2,30 @@ package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.investedStepIndexes
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
-import com.github.mikephil.charting.charts.LineChart
-import com.github.mikephil.charting.data.Entry
-import com.github.mikephil.charting.data.LineData
-import com.github.mikephil.charting.data.LineDataSet
-import com.github.mikephil.charting.highlight.Highlight
-import com.github.mikephil.charting.interfaces.datasets.ILineDataSet
-import com.github.mikephil.charting.listener.OnChartValueSelectedListener
+import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
+import com.patrykandpatrick.vico.compose.cartesian.data.CartesianChartModel
+import com.patrykandpatrick.vico.compose.cartesian.data.LineCartesianLayerModel
+import com.patrykandpatrick.vico.compose.cartesian.layer.LineCartesianLayer
+import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLine
+import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLineCartesianLayer
+import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
+import com.patrykandpatrick.vico.compose.common.Fill
+import com.patrykandpatrick.vico.compose.common.component.rememberShapeComponent
 import kotlinx.datetime.LocalDate
 
 /** The overlays of the wallet chart: the running Invested and the trade days. */
@@ -28,126 +34,113 @@ internal data class WalletChartExtras(
     val invested: List<Double>? = null,
     /** Point indexes with a trade (dots on the value line). */
     val markers: List<Int> = emptyList(),
-    val investedColor: Int = 0,
-    val markerColor: Int = 0,
+    val investedColor: Color = Color.Unspecified,
+    val markerColor: Color = Color.Unspecified,
 )
+
+/** How far from a trade dot a tap still hits it. */
+private val DOT_HIT = 24.dp
 
 /**
  * One wallet's value per day as a line (each day at that day's price,
  * shown in the display currency at that day's rate), with the running
- * Invested dashed and a dot on every trade day. Rebuilt only when the data
- * or the theme changed (the tag guard of the other charts).
+ * Invested dashed and a dot on every trade day.
  */
 @Composable
 internal fun WalletValueChart(
     points: List<Pair<LocalDate, Double>>,
-    lineColor: Int,
-    labelColor: Int,
-    gridColor: Int,
+    lineColor: Color,
+    labelColor: Color,
+    gridColor: Color,
     a11yDescription: String,
     extras: WalletChartExtras = WalletChartExtras(),
     /** A tap on a trade dot, with its day; null = the dots are not tappable. */
     onMarkerTap: ((LocalDate) -> Unit)? = null,
 ) {
+    if (points.isEmpty()) return
     val display by DisplayCurrency.state.collectAsState()
     val markerTap by rememberUpdatedState(onMarkerTap)
-    // Reads the current points and callback at tap time, not the ones of
-    // the last data rebuild (the tag guard skips most updates).
     val currentPoints by rememberUpdatedState(points)
-    val listener = remember {
-        object : OnChartValueSelectedListener {
-            override fun onValueSelected(e: Entry?, h: Highlight?) {
-                val day = e?.let { currentPoints.getOrNull(it.x.toInt())?.first }
-                if (day != null) markerTap?.invoke(day)
-            }
-
-            override fun onNothingSelected() = Unit
+    val currentMarkers by rememberUpdatedState(extras.markers)
+    val values = remember(points, display.chartKey) {
+        points.map { (day, eur) -> DisplayCurrency.fromEurOn(eur, day.toEpochDays()) }
+    }
+    val investedSteps = remember(points, extras.invested, display.chartKey) {
+        extras.invested?.takeIf { it.size == points.size }?.let { invested ->
+            investedStepIndexes(invested).map { i -> i to DisplayCurrency.fromEurOn(invested[i], points[i].first.toEpochDays()) }
         }
     }
-    val signature = System.identityHashCode(points).toString() + "|" + display.chartKey +
-        "|" + lineColor + "|" + labelColor + "|" + gridColor + "|" + extras.hashCode()
-    AndroidView(
-        factory = { context ->
-            LineChart(context).apply {
-                setOnChartValueSelectedListener(listener)
-                applyValues(points, lineColor, labelColor, gridColor, extras, onMarkerTap != null)
-                contentDescription = a11yDescription
-                setTag(signature)
-            }
+    val dots = extras.markers.filter { it in values.indices }
+    val range = YRange.padded(values + investedSteps.orEmpty().map { it.second })
+
+    val lines = buildList {
+        add(LineCartesianLayer.rememberLine(fill = remember(lineColor) { LineCartesianLayer.LineFill.single(Fill(lineColor)) }))
+        if (investedSteps != null) {
+            add(
+                LineCartesianLayer.rememberLine(
+                    fill = remember(extras.investedColor) { LineCartesianLayer.LineFill.single(Fill(extras.investedColor)) },
+                    stroke = LineCartesianLayer.LineStroke.Dashed(thickness = 1.5.dp, dashLength = 10.dp, gapLength = 8.dp),
+                    interpolator = SteppedLine,
+                ),
+            )
+        }
+        if (dots.isNotEmpty()) {
+            val dot = rememberShapeComponent(fill = Fill(extras.markerColor), shape = CircleShape)
+            add(
+                LineCartesianLayer.rememberLine(
+                    fill = remember { LineCartesianLayer.LineFill.single(Fill.Transparent) },
+                    stroke = LineCartesianLayer.LineStroke.Continuous(thickness = 0.dp),
+                    pointProvider = remember(dot) {
+                        LineCartesianLayer.PointProvider.single(LineCartesianLayer.Point(dot, 7.dp))
+                    },
+                ),
+            )
+        }
+    }
+    // Only the trade dots answer a tap, within DOT_HIT of one.
+    val probe = remember { XProbe() }
+    val hitPx = with(LocalDensity.current) { DOT_HIT.toPx() }
+    val tappable = onMarkerTap != null && dots.isNotEmpty()
+    val chart = rememberCartesianChart(
+        rememberLineCartesianLayer(
+            lineProvider = LineCartesianLayer.LineProvider.series(lines),
+            rangeProvider = range.provider,
+        ),
+        startAxis = rememberMoneyStartAxis(labelColor, gridColor, step = range.step(4)),
+        bottomAxis = rememberIndexBottomAxis(labelColor, points.size, xLabels = 4, key = points) { i ->
+            points.getOrNull(i)?.first?.let(DateFormats::shortDay) ?: ""
         },
-        update = { chart ->
-            chart.followPrivacy()
-            if (chart.getTag() != signature) {
-                chart.applyValues(points, lineColor, labelColor, gridColor, extras, onMarkerTap != null)
-                chart.contentDescription = a11yDescription
-                chart.setTag(signature)
-            }
-        },
+        decorations = remember(probe) { listOf(probe) },
+    )
+    val model = remember(values, investedSteps, dots) {
+        CartesianChartModel(
+            LineCartesianLayerModel.build {
+                series(values)
+                investedSteps?.let { steps -> series(x = steps.map { it.first }, y = steps.map { it.second }) }
+                if (dots.isNotEmpty()) series(x = dots, y = dots.map { values[it] })
+            },
+        )
+    }
+    CartesianChartHost(
+        chart = chart,
+        model = model,
+        scrollState = rememberFixedScroll(),
+        zoomState = rememberFitZoom(),
         modifier = Modifier
             .fillMaxWidth()
-            .height(160.dp),
+            .height(160.dp)
+            .then(
+                if (tappable) {
+                    Modifier.chartTaps { at ->
+                        val px = at.x
+                        val hit = currentMarkers.minByOrNull { probe.distance(it, px) }
+                            ?.takeIf { probe.distance(it, px) <= hitPx }
+                        hit?.let { currentPoints.getOrNull(it)?.first }?.let { markerTap?.invoke(it) }
+                    }
+                } else {
+                    Modifier
+                },
+            )
+            .clearAndSetSemantics { contentDescription = a11yDescription },
     )
-}
-
-private fun LineChart.applyValues(
-    points: List<Pair<LocalDate, Double>>,
-    lineColor: Int,
-    labelColor: Int,
-    gridColor: Int,
-    extras: WalletChartExtras,
-    markersTappable: Boolean,
-) {
-    legend.isEnabled = false
-    setScaleEnabled(false)
-    setPinchZoom(false)
-    // Only the trade dots answer a tap, and only one under the finger.
-    isHighlightPerTapEnabled = markersTappable
-    isHighlightPerDragEnabled = false
-    maxHighlightDistance = 24f
-    applyMoneyAxes(labelColor, gridColor, xLabels = 4, yLabels = 4) { value ->
-        points.getOrNull(value.toInt())?.first?.let(DateFormats::shortDay) ?: ""
-    }
-    val entries = points.mapIndexed { i, (day, eur) ->
-        Entry(i.toFloat(), DisplayCurrency.fromEurOn(eur, day.toEpochDays()).toFloat())
-    }
-    val sets = ArrayList<ILineDataSet>()
-    sets.add(LineDataSet(entries, "").apply {
-        color = lineColor
-        lineWidth = 2f
-        setDrawCircles(false)
-        setDrawValues(false)
-        setDrawFilled(false)
-        isHighlightEnabled = false
-    })
-    extras.invested?.takeIf { it.size == points.size }?.let { invested ->
-        val investedEntries = investedStepIndexes(invested).map { i ->
-            Entry(i.toFloat(), DisplayCurrency.fromEurOn(invested[i], points[i].first.toEpochDays()).toFloat())
-        }
-        sets.add(LineDataSet(investedEntries, "").apply {
-            mode = LineDataSet.Mode.STEPPED
-            color = extras.investedColor
-            lineWidth = 1.5f
-            enableDashedLine(10f, 8f, 0f)
-            setDrawCircles(false)
-            setDrawValues(false)
-            isHighlightEnabled = false
-        })
-    }
-    // The trade days: dots on the value line, no line between them.
-    val markerEntries = extras.markers.mapNotNull { entries.getOrNull(it) }
-    if (markerEntries.isNotEmpty()) {
-        sets.add(LineDataSet(markerEntries, "").apply {
-            color = android.graphics.Color.TRANSPARENT
-            lineWidth = 0f
-            setDrawCircles(true)
-            setCircleColor(extras.markerColor)
-            circleRadius = 3.5f
-            setDrawCircleHole(false)
-            setDrawValues(false)
-            isHighlightEnabled = markersTappable
-            setDrawHighlightIndicators(false)
-        })
-    }
-    data = LineData(sets)
-    invalidate()
 }

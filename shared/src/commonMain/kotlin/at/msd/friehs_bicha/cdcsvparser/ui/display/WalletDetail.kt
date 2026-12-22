@@ -78,9 +78,7 @@ fun investedLine(points: List<Pair<LocalDate, Double>>, flows: List<Pair<LocalDa
 
 /**
  * The points that draw a running Invested as steps: the first, the last and
- * every one where it changes. MPAndroidChart restarts the dash on each
- * segment, so one segment per day draws solid, or nothing once the segments
- * shrink below a pixel.
+ * every one where it changes (a step line needs no point in between).
  */
 fun investedStepIndexes(invested: List<Double>): List<Int> =
     invested.indices.filter { it == 0 || it == invested.lastIndex || invested[it] != invested[it - 1] }

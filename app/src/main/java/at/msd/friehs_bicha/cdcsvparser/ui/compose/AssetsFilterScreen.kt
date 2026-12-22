@@ -106,8 +106,8 @@ fun AssetsFilterScreen(
             investedFlows.takeIf { it.isNotEmpty() }?.let { investedLine(shownPoints, it) }
         },
         markers = remember(shownPoints, tradeDays) { markerIndexes(shownPoints, tradeDays) },
-        investedColor = toArgbInt(MaterialTheme.colorScheme.secondary),
-        markerColor = toArgbInt(MaterialTheme.colorScheme.tertiary),
+        investedColor = MaterialTheme.colorScheme.secondary,
+        markerColor = MaterialTheme.colorScheme.tertiary,
     )
 
     Column(
@@ -139,9 +139,9 @@ fun AssetsFilterScreen(
                     item {
                         WalletValueChart(
                             points = shownPoints,
-                            lineColor = toArgbInt(MaterialTheme.colorScheme.primary),
-                            labelColor = toArgbInt(MaterialTheme.colorScheme.onSurfaceVariant),
-                            gridColor = toArgbInt(MaterialTheme.colorScheme.outlineVariant),
+                            lineColor = MaterialTheme.colorScheme.primary,
+                            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            gridColor = MaterialTheme.colorScheme.outlineVariant,
                             a11yDescription = stringResource(Res.string.wallet_value_chart_a11y),
                             extras = extras,
                             // A trade dot opens that day's trade (the list keeps every row).
