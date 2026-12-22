@@ -45,7 +45,6 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.range_apply
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.range_custom
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
-import com.github.mikephil.charting.data.Entry
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -234,15 +233,6 @@ internal fun utcDateMillis(date: LocalDate): Long =
 
 internal fun utcDateOf(millis: Long): LocalDate =
     Instant.fromEpochMilliseconds(millis).toLocalDateTime(TimeZone.UTC).date
-
-/** Entries with GLOBAL x positions (index-in-[points] + [offset]) so the
- *  dashed/solid split keeps the x-axis and the label formatter aligned. */
-internal fun entriesOf(points: List<ChartPoint>, offset: Int): ArrayList<Entry> =
-    ArrayList<Entry>(points.size).apply {
-        points.forEachIndexed { index, point ->
-            add(Entry((index + offset).toFloat(), point.value.toFloat()))
-        }
-    }
 
 /**
  * One choice chip of the chart panel's rows (series, range, wallet scope,

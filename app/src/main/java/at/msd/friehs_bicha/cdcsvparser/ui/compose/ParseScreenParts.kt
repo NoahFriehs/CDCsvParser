@@ -8,7 +8,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.buildAnnotatedString
@@ -21,15 +20,6 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.offline_cached_prices_mi
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.offline_static_baseline_prices
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.priceAttribution
 import org.jetbrains.compose.resources.stringResource
-
-/** Compose Color -> ARGB int for the legacy (non-Compose) chart API. */
-internal fun toArgbInt(c: Color): Int {
-    fun channel(v: Float) = (v * 255f + 0.5f).toInt() and 0xFF
-    return (-1 shl 24) or
-        (channel(c.red) shl 16) or
-        (channel(c.green) shl 8) or
-        channel(c.blue)
-}
 
 /**
  * Builds the API-attribution text from the string resource, turning every

@@ -55,9 +55,8 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * Parse/overview screen (Compose). Metric cards + the chart panel
  * (selectable series + time frame, data from the core's daily ledger
- * series) drawn with MPAndroidChart via AndroidView (decision #4 - a custom
- * Compose chart only if everything works). All state collection stays in
- * the overview destination, which pushes plain values down.
+ * series) drawn with Vico. All state collection stays in the overview
+ * destination, which pushes plain values down.
  */
 @Composable
 fun ParseScreen(

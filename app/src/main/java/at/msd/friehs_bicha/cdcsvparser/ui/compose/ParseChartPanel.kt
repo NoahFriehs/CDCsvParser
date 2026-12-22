@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
@@ -164,21 +165,19 @@ internal fun ChartPanel(
     }
     val chartSummary = summaryParts.joinToString("; ")
 
-    // Theme the chart explicitly - MPAndroidChart's renderers
-    // hard-code light-mode colors (black axis labels), unreadable on the
-    // dark surface.
-    val lineColor = toArgbInt(MaterialTheme.colorScheme.primary)
-    val benchmarkColor = toArgbInt(MaterialTheme.colorScheme.tertiary)
-    val labelColor = toArgbInt(MaterialTheme.colorScheme.onSurfaceVariant)
-    val gridColor = toArgbInt(MaterialTheme.colorScheme.outlineVariant)
+    // The chart's colours come from the scheme, so they follow dark mode.
+    val lineColor = MaterialTheme.colorScheme.primary
+    val benchmarkColor = MaterialTheme.colorScheme.tertiary
+    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val gridColor = MaterialTheme.colorScheme.outlineVariant
     // One clearly distinct color per series for the overlay
     // (brand primary/secondary/tertiary + a green for P/L).
-    val seriesColors: Map<ChartSeries, Int> = linkedMapOf(
-        ChartSeries.VALUE to toArgbInt(MaterialTheme.colorScheme.primary),
-        ChartSeries.SPENT to toArgbInt(MaterialTheme.colorScheme.secondary),
-        ChartSeries.PL to toArgbInt(chartPlColor()),
-        ChartSeries.BONUS to toArgbInt(MaterialTheme.colorScheme.tertiary),
-        ChartSeries.NET_WORTH to toArgbInt(MaterialTheme.colorScheme.inversePrimary),
+    val seriesColors: Map<ChartSeries, Color> = linkedMapOf(
+        ChartSeries.VALUE to MaterialTheme.colorScheme.primary,
+        ChartSeries.SPENT to MaterialTheme.colorScheme.secondary,
+        ChartSeries.PL to chartPlColor(),
+        ChartSeries.BONUS to MaterialTheme.colorScheme.tertiary,
+        ChartSeries.NET_WORTH to MaterialTheme.colorScheme.inversePrimary,
     )
 
 
@@ -264,7 +263,7 @@ internal fun ChartPanel(
                     benchmark = model.benchmarkLine,
                     benchmarkColor = benchmarkColor,
                     markers = jumpMarkers.map { (i, pct) -> i to stringResource(Res.string.chart_salary_jump, (if (pct >= 0) "+" else "") + pct) },
-                    markerColor = toArgbInt(MaterialTheme.colorScheme.tertiary),
+                    markerColor = MaterialTheme.colorScheme.tertiary,
                 )
                 if (benchmarkAllowed && benchmark.isNotEmpty()) {
                     BenchmarkResult(selected = benchmark, line = model.benchmarkLine, loading = model.benchmarkLoading)
