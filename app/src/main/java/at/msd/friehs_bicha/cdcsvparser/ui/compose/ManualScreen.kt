@@ -27,20 +27,47 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
-import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.app.ManualTxLine
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_add
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_save
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_save_failed
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_dialog_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_empty
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_field_amount
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_field_eur
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_field_isin
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_field_merchant
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_field_note
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_field_price
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_field_shares
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_field_symbol
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_field_time
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_help
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_invalid
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_stock_invalid
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_type_buy
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_type_reward
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_type_sell
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_type_spend
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_type_stock
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_type_stock_buy
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_type_stock_sell
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_type_transfer_in
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_type_transfer_out
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
+import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.util.now
+import java.util.UUID
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.format
-import java.util.UUID
+import org.jetbrains.compose.resources.stringResource
 
 /** The dialog state: [initial] = null is an add, a parsed row is an edit. */
 data class ManualDialogState(val initial: ManualTxLine?)
@@ -76,12 +103,12 @@ fun ManualScreen() {
         // The top bar carries the title.
         SectionHeader(
             title = null,
-            help = stringResource(R.string.manual_help),
-            addLabel = stringResource(R.string.assets_add),
+            help = stringResource(Res.string.manual_help),
+            addLabel = stringResource(Res.string.assets_add),
             onAdd = { dialog = ManualDialogState(null) },
         )
         if (rows.isEmpty()) {
-            SectionEmpty(stringResource(R.string.manual_empty))
+            SectionEmpty(stringResource(Res.string.manual_empty))
         }
         rows.forEach { row ->
             // The entry's own line: an undo writes it back unchanged.
@@ -153,19 +180,19 @@ fun ManualAddDialog(onDone: () -> Unit) {
 @Composable
 private fun typeLabel(type: ManualTxLine.Type): String = stringResource(
     when (type) {
-        ManualTxLine.Type.BUY -> R.string.manual_type_buy
-        ManualTxLine.Type.SELL -> R.string.manual_type_sell
-        ManualTxLine.Type.REWARD -> R.string.manual_type_reward
-        ManualTxLine.Type.TRANSFER_IN -> R.string.manual_type_transfer_in
-        ManualTxLine.Type.TRANSFER_OUT -> R.string.manual_type_transfer_out
-        ManualTxLine.Type.SPEND -> R.string.manual_type_spend
+        ManualTxLine.Type.BUY -> Res.string.manual_type_buy
+        ManualTxLine.Type.SELL -> Res.string.manual_type_sell
+        ManualTxLine.Type.REWARD -> Res.string.manual_type_reward
+        ManualTxLine.Type.TRANSFER_IN -> Res.string.manual_type_transfer_in
+        ManualTxLine.Type.TRANSFER_OUT -> Res.string.manual_type_transfer_out
+        ManualTxLine.Type.SPEND -> Res.string.manual_type_spend
     },
 )
 
 @Composable
 private fun rowLabel(row: ManualTxLine): String = when {
-    row.isStock && row.type == ManualTxLine.Type.SELL -> stringResource(R.string.manual_type_stock_sell)
-    row.isStock -> stringResource(R.string.manual_type_stock_buy)
+    row.isStock && row.type == ManualTxLine.Type.SELL -> stringResource(Res.string.manual_type_stock_sell)
+    row.isStock -> stringResource(Res.string.manual_type_stock_buy)
     else -> typeLabel(row.type)
 }
 
@@ -237,7 +264,7 @@ private fun ManualDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.manual_dialog_title)) },
+        title = { Text(stringResource(Res.string.manual_dialog_title)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -258,7 +285,7 @@ private fun ManualDialog(
                             stock = true
                             clearFlag()
                         },
-                        label = { Text(stringResource(R.string.manual_type_stock)) },
+                        label = { Text(stringResource(Res.string.manual_type_stock)) },
                     )
                 }
                 if (stock) {
@@ -266,63 +293,63 @@ private fun ManualDialog(
                         FilterChip(
                             selected = !sell,
                             onClick = { sell = false; clearFlag() },
-                            label = { Text(stringResource(R.string.manual_type_buy)) },
+                            label = { Text(stringResource(Res.string.manual_type_buy)) },
                         )
                         FilterChip(
                             selected = sell,
                             onClick = { sell = true; clearFlag() },
-                            label = { Text(stringResource(R.string.manual_type_sell)) },
+                            label = { Text(stringResource(Res.string.manual_type_sell)) },
                         )
                     }
-                    ManualField(stringResource(R.string.manual_field_time), time, { time = it; clearFlag() })
-                    ManualField(stringResource(R.string.manual_field_isin), symbol, { symbol = it; clearFlag() })
+                    ManualField(stringResource(Res.string.manual_field_time), time, { time = it; clearFlag() })
+                    ManualField(stringResource(Res.string.manual_field_isin), symbol, { symbol = it; clearFlag() })
                     ManualField(
-                        stringResource(R.string.manual_field_shares),
+                        stringResource(Res.string.manual_field_shares),
                         amount,
                         { amount = it; clearFlag() },
                         KeyboardType.Decimal,
                     )
                     ManualField(
-                        stringResource(R.string.manual_field_price),
+                        stringResource(Res.string.manual_field_price),
                         price,
                         { price = it; clearFlag() },
                         KeyboardType.Decimal,
                     )
-                    ManualField(stringResource(R.string.manual_field_note), note, { note = it; clearFlag() })
+                    ManualField(stringResource(Res.string.manual_field_note), note, { note = it; clearFlag() })
                     if (invalid || coreRejected) {
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            text = stringResource(if (invalid) R.string.manual_stock_invalid else R.string.assets_save_failed),
+                            text = stringResource(if (invalid) Res.string.manual_stock_invalid else Res.string.assets_save_failed),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                         )
                     }
                 } else {
-                    ManualField(stringResource(R.string.manual_field_time), time, { time = it; clearFlag() })
+                    ManualField(stringResource(Res.string.manual_field_time), time, { time = it; clearFlag() })
                     ManualField(
-                        stringResource(if (type.isSpend) R.string.manual_field_merchant else R.string.manual_field_symbol),
+                        stringResource(if (type.isSpend) Res.string.manual_field_merchant else Res.string.manual_field_symbol),
                         symbol,
                         { symbol = it; clearFlag() },
                     )
                     if (!type.isSpend) {
                         ManualField(
-                            stringResource(R.string.manual_field_amount),
+                            stringResource(Res.string.manual_field_amount),
                             amount,
                             { amount = it; clearFlag() },
                             KeyboardType.Decimal,
                         )
                     }
                     ManualField(
-                        stringResource(R.string.manual_field_eur),
+                        stringResource(Res.string.manual_field_eur),
                         eur,
                         { eur = it; clearFlag() },
                         KeyboardType.Decimal,
                     )
-                    ManualField(stringResource(R.string.manual_field_note), note, { note = it; clearFlag() })
+                    ManualField(stringResource(Res.string.manual_field_note), note, { note = it; clearFlag() })
                     if (invalid || coreRejected) {
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            text = stringResource(if (invalid) R.string.manual_invalid else R.string.assets_save_failed),
+                            text = stringResource(if (invalid) Res.string.manual_invalid else Res.string.assets_save_failed),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                         )
@@ -351,12 +378,12 @@ private fun ManualDialog(
                 },
                 modifier = Modifier.a11yTarget(),
             ) {
-                Text(stringResource(R.string.assets_save))
+                Text(stringResource(Res.string.assets_save))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, modifier = Modifier.a11yTarget()) {
-                Text(stringResource(R.string.cancel))
+                Text(stringResource(Res.string.cancel))
             }
         },
     )

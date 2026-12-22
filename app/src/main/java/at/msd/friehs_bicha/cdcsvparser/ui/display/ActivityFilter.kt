@@ -1,5 +1,9 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.display
 
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.type_other
+import org.jetbrains.compose.resources.StringResource
+
 /**
  * Where a row came from, read off its hash prefix (the core tags every
  * non-exchange source); card rows are their own source. CDC and BlockPit
@@ -41,10 +45,10 @@ fun rowSourceOf(hash: String?, isCard: Boolean, source: String = ""): RowSource 
 }
 
 /** The kind key of a row without a known kind (the "Other" entry of the type sheet). */
-const val OTHER_KIND = 0
+val OTHER_KIND: StringResource get() = Res.string.type_other
 
 /** The row's key in the type sheet: its kind label, else [OTHER_KIND]. */
-val TransactionRow.kindKey: Int get() = kindLabel ?: OTHER_KIND
+val TransactionRow.kindKey: StringResource get() = kindLabel ?: OTHER_KIND
 
 /**
  * The Activity filter: each set is "any of" (empty = no restriction), the
@@ -54,7 +58,7 @@ val TransactionRow.kindKey: Int get() = kindLabel ?: OTHER_KIND
 data class ActivityFilter(
     val query: String = "",
     val assets: Set<String> = emptySet(),
-    val kinds: Set<Int> = emptySet(),
+    val kinds: Set<StringResource> = emptySet(),
     val sources: Set<RowSource> = emptySet(),
     val manualOnly: Boolean = false,
 ) {
@@ -83,7 +87,7 @@ data class ActivityFilter(
     )
 
     /** What the sheets offer: only values that occur in [rows], in first-seen order. */
-    data class Options(val assets: List<String>, val kinds: List<Int>, val sources: List<RowSource>)
+    data class Options(val assets: List<String>, val kinds: List<StringResource>, val sources: List<RowSource>)
 
     companion object {
         fun options(rows: List<TransactionRow>): Options = Options(

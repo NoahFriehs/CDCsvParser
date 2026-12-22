@@ -13,10 +13,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.holdings_tab_look_through
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.holdings_tab_wallets
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.holdings_tab_watchlist
+import org.jetbrains.compose.resources.stringResource
 
 /** The Holdings tab's inner tabs, in display order: Positions, Allocation, Watchlist. */
 enum class HoldingsSection { WALLETS, LOOK_THROUGH, WATCHLIST }
@@ -31,9 +34,9 @@ enum class HoldingsSection { WALLETS, LOOK_THROUGH, WATCHLIST }
 @Composable
 fun HoldingsScreen(selected: HoldingsSection, onSelected: (HoldingsSection) -> Unit, wallets: @Composable () -> Unit) {
     val labels = mapOf(
-        HoldingsSection.WALLETS to stringResource(R.string.holdings_tab_wallets),
-        HoldingsSection.LOOK_THROUGH to stringResource(R.string.holdings_tab_look_through),
-        HoldingsSection.WATCHLIST to stringResource(R.string.holdings_tab_watchlist),
+        HoldingsSection.WALLETS to stringResource(Res.string.holdings_tab_wallets),
+        HoldingsSection.LOOK_THROUGH to stringResource(Res.string.holdings_tab_look_through),
+        HoldingsSection.WATCHLIST to stringResource(Res.string.holdings_tab_watchlist),
     )
     Column(modifier = Modifier.fillMaxSize()) {
         PrimaryTabRow(selectedTabIndex = selected.ordinal) {

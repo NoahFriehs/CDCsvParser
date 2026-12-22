@@ -11,11 +11,15 @@ import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.AlertDirection
 import at.msd.friehs_bicha.cdcsvparser.app.FiredLine
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.alert_direction_above
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.alert_direction_below
 import at.msd.friehs_bicha.cdcsvparser.ui.activity.StartingActivity
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
+import at.msd.friehs_bicha.cdcsvparser.util.blockingText
 
 /**
  * The delivery channel of the core's alert pass: ONE notification
@@ -94,11 +98,11 @@ object Notifier : AlertNotifier {
             val id: Int
             when (fired) {
                 is FiredLine.Price -> {
-                    val directionText = appContext.getString(
+                    val directionText = blockingText(
                         if (fired.direction == AlertDirection.Above)
-                            R.string.alert_direction_above
+                            Res.string.alert_direction_above
                         else
-                            R.string.alert_direction_below,
+                            Res.string.alert_direction_below,
                     )
                     title = appContext.getString(R.string.alert_price_title, fired.symbol)
                     body = appContext.getString(
@@ -121,7 +125,7 @@ object Notifier : AlertNotifier {
                     id = notificationId("G", fired.id)
                 }
                 is FiredLine.Budget -> {
-                    val category = appContext.getString(categoryLabelRes(fired.category))
+                    val category = blockingText(categoryLabelRes(fired.category))
                     title = appContext.getString(
                         if (fired.level >= 100) R.string.alert_budget_over_title else R.string.alert_budget_near_title,
                         category,

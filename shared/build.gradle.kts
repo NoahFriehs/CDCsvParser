@@ -34,7 +34,8 @@ kotlin {
             implementation("org.jetbrains.compose.foundation:foundation:$composeVersion")
             implementation("org.jetbrains.compose.material3:material3:$composeVersion")
             implementation("org.jetbrains.compose.ui:ui:$composeVersion")
-            implementation("org.jetbrains.compose.components:components-resources:$composeVersion")
+            // Res is public API: :app reads the texts through it.
+            api("org.jetbrains.compose.components:components-resources:$composeVersion")
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
             implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
             implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.9.0")
@@ -56,4 +57,11 @@ kotlin {
             implementation("io.ktor:ktor-client-mock:3.6.3")
         }
     }
+}
+
+compose.resources {
+    // :app reads the texts too; its own R stays for the manifest, widgets and notifications.
+    publicResClass = true
+    packageOfResClass = "at.msd.friehs_bicha.cdcsvparser.shared.resources"
+    generateResClass = always
 }

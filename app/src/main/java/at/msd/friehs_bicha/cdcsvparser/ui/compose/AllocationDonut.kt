@@ -14,13 +14,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.a11y_donut_label
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.a11y_donut_more
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.a11y_donut_slice
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.a11y_donut_total
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.no_allocation_data
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.donutSlices
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
@@ -31,6 +35,8 @@ import com.github.mikephil.charting.data.PieEntry
 import com.github.mikephil.charting.formatter.PercentFormatter
 import com.github.mikephil.charting.formatter.ValueFormatter
 import kotlin.math.roundToInt
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Wallet view screen (Compose): allocation donut (MPAndroidChart via
@@ -58,7 +64,7 @@ fun AllocationDonut(rows: List<WalletRow>, modifier: Modifier = Modifier) {
     val sliceable = donutSlices(rows)
     if (sliceable.isEmpty()) {
         Text(
-            text = stringResource(R.string.no_allocation_data),
+            text = stringResource(Res.string.no_allocation_data),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = modifier
                 .fillMaxWidth()
@@ -76,15 +82,15 @@ fun AllocationDonut(rows: List<WalletRow>, modifier: Modifier = Modifier) {
     val sliceTexts = ArrayList<String>(donutStatsLocal.top.size)
     for (slice in donutStatsLocal.top) {
         sliceTexts.add(
-            stringResource(R.string.a11y_donut_slice, slice.name, "${(slice.share * 100).roundToInt()}%"),
+            stringResource(Res.string.a11y_donut_slice, slice.name, "${(slice.share * 100).roundToInt()}%"),
         )
     }
-    val donutA11y = stringResource(R.string.a11y_donut_label) + ": " +
+    val donutA11y = stringResource(Res.string.a11y_donut_label) + ": " +
         sliceTexts.joinToString(", ") +
         (if (donutStatsLocal.moreCount > 0) {
-            " " + pluralStringResource(R.plurals.a11y_donut_more, donutStatsLocal.moreCount, donutStatsLocal.moreCount)
+            " " + pluralStringResource(Res.plurals.a11y_donut_more, donutStatsLocal.moreCount, donutStatsLocal.moreCount)
         } else "") +
-        stringResource(R.string.a11y_donut_total, formatAmountToString(total))
+        stringResource(Res.string.a11y_donut_total, formatAmountToString(total))
     // Entries (and the legend that follows their order) go by allocation:
     // biggest slice first.
     val entries = sliceable

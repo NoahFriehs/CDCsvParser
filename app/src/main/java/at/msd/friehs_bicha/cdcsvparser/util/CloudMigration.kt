@@ -2,17 +2,20 @@ package at.msd.friehs_bicha.cdcsvparser.util
 
 import android.widget.Toast
 import at.msd.friehs_bicha.cdcsvparser.App
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_reencrypt_failed
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_reencrypt_success
 import com.google.android.gms.tasks.Tasks
+import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.firestore
-import com.google.firebase.Firebase
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.TimeoutException
+import org.jetbrains.compose.resources.getString
 
 /**
  * Cloud-document maintenance runs (both are best-effort and NEVER
@@ -139,8 +142,8 @@ object CloudMigration {
                     appSettings,
                     payload,
                     null,
-                    context.getString(R.string.cloud_reencrypt_success),
-                    context.getString(R.string.cloud_reencrypt_failed),
+                    getString(Res.string.cloud_reencrypt_success),
+                    getString(Res.string.cloud_reencrypt_failed),
                     context,
                     onWritten = {
                         StartupPrefs.markCloudMigrationCompleted()
@@ -253,8 +256,8 @@ object CloudMigration {
             appSettings,
             payload,
             newPassword,
-            context.getString(R.string.cloud_reencrypt_success),
-            context.getString(R.string.cloud_reencrypt_failed),
+            getString(Res.string.cloud_reencrypt_success),
+            getString(Res.string.cloud_reencrypt_failed),
             context,
             onWritten = {
                 FileLog.i(TAG, "Re-encrypt: document re-written under the key model in force")
@@ -298,7 +301,7 @@ object CloudMigration {
             // password while in password mode) - a state the user can
             // fix and that the next run retries.
             FileLog.e(TAG, "Re-encrypt: no local key for the key model in force (${e.message})")
-            Toasts.show(context, context.getString(R.string.cloud_reencrypt_failed), Toast.LENGTH_LONG)
+            Toasts.show(context, Res.string.cloud_reencrypt_failed, Toast.LENGTH_LONG)
             onFailure()
             return Outcome.FAILED
         }
@@ -343,7 +346,7 @@ object CloudMigration {
     /** The one toast for the switch run's readable failure states. */
     private fun toastReEncryptFailure(detail: String) {
         FileLog.e(TAG, "Re-encrypt: document left unchanged ($detail)")
-        Toasts.show(App.instance, App.instance.getString(R.string.cloud_reencrypt_failed), Toast.LENGTH_LONG)
+        Toasts.show(App.instance, Res.string.cloud_reencrypt_failed, Toast.LENGTH_LONG)
     }
 
     /**

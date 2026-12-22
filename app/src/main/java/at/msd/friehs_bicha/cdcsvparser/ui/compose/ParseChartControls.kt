@@ -33,10 +33,49 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_cumulative_spent_cd
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_history_estimated_note
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_history_loading
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_interval
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_intraday_note
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_intraday_note_window
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_net_worth_without_sheet_note
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_range_change
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_range_gain
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_show_values
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_wallet_total
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.profit_loss
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.range_active
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.range_all
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.range_custom
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.range_five_years
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.range_one_month
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.range_one_week
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.range_one_year
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.range_six_months
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.range_three_months
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.range_two_years
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.range_ytd
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.series_all
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.series_bonus
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.series_net_worth
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.series_portfolio_value
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.series_spent
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spend_scope_bank
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spend_scope_both
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spend_scope_card
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spend_scope_wallet
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.timeframe_15m
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.timeframe_6h
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.timeframe_day
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.timeframe_month
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.timeframe_quarter
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.timeframe_week
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.timeframe_year
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_part_crypto
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_part_securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.util.DAY_SECONDS
@@ -44,6 +83,9 @@ import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
 import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The series row: the "All" chip + the four series; in All mode the four
@@ -77,7 +119,7 @@ internal fun ChartSeriesRow(
             selected = if (enabled) isAll else false,
             enabled = enabled,
             onClick = onAllClick,
-            label = stringResource(R.string.series_all),
+            label = stringResource(Res.string.series_all),
         )
         ChartSeries.chipOrder.forEach { series ->
             PanelChip(
@@ -98,7 +140,7 @@ internal fun ChartSeriesRow(
             // The glyph is language-neutral; the localised name is the
             // accessibility label.
             label = "Σ",
-            a11yLabel = stringResource(R.string.chart_cumulative_spent_cd),
+            a11yLabel = stringResource(Res.string.chart_cumulative_spent_cd),
         )
     }
 }
@@ -137,8 +179,8 @@ internal fun ChartCustomRangeChip(customRange: Pair<LocalDate, LocalDate>?, onCl
         selected = customRange != null,
         onClick = onClick,
         label = customRange?.let {
-            stringResource(R.string.range_active, shortDate(it.first), shortDate(it.second))
-        } ?: stringResource(R.string.range_custom),
+            stringResource(Res.string.range_active, shortDate(it.first), shortDate(it.second))
+        } ?: stringResource(Res.string.range_custom),
     )
 }
 
@@ -162,7 +204,7 @@ internal fun ChartIntervalRow(
             AssistChip(
                 onClick = { menuOpen = true },
                 label = {
-                    Text(stringResource(R.string.chart_interval, stringResource(timeFrame.labelRes)))
+                    Text(stringResource(Res.string.chart_interval, stringResource(timeFrame.labelRes)))
                 },
                 trailingIcon = {
                     Icon(
@@ -199,7 +241,7 @@ internal fun ChartIntervalRow(
                 onClick = onShowValues,
                 modifier = Modifier.a11yTarget(),
             ) {
-                Text(stringResource(R.string.chart_show_values))
+                Text(stringResource(Res.string.chart_show_values))
             }
         }
     }
@@ -226,7 +268,7 @@ internal fun ChartNotes(
     if (historyLoading != null) {
         Spacer(Modifier.height(6.dp))
         Text(
-            text = stringResource(R.string.chart_history_loading, historyLoading.first, historyLoading.second),
+            text = stringResource(Res.string.chart_history_loading, historyLoading.first, historyLoading.second),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -241,14 +283,14 @@ internal fun ChartNotes(
             // (the end bound is exclusive - a day boundary or now, both
             // day-safe).
             stringResource(
-                R.string.chart_intraday_note_window,
+                Res.string.chart_intraday_note_window,
                 shortDate(LocalDate.fromEpochDays(window.first / DAY_SECONDS)),
                 shortDate(LocalDate.fromEpochDays((window.last - 1) / DAY_SECONDS)),
                 shortDate(lastTxDate),
             )
         } else {
             pluralStringResource(
-                R.plurals.chart_intraday_note,
+                Res.plurals.chart_intraday_note,
                 intradayFrame.windowDays,
                 intradayFrame.windowDays,
                 shortDate(lastTxDate),
@@ -305,7 +347,7 @@ internal fun ChartRangeChangeCaption(series: ChartSeries, change: ChartRangeChan
     val since = bucketLabel(change.fromKey, timeFrame)
     Text(
         text = stringResource(
-            if (series == ChartSeries.VALUE) R.string.chart_range_gain else R.string.chart_range_change,
+            if (series == ChartSeries.VALUE) Res.string.chart_range_gain else Res.string.chart_range_change,
             figure,
             since,
         ),
@@ -321,7 +363,7 @@ internal fun ChartEstimatedNote(series: ChartSeries? = null) {
     Text(
         // The net-worth line's dashed part is no estimate: the balance sheet was not recorded yet.
         text = stringResource(
-            if (series == ChartSeries.NET_WORTH) R.string.chart_net_worth_without_sheet_note else R.string.chart_history_estimated_note,
+            if (series == ChartSeries.NET_WORTH) Res.string.chart_net_worth_without_sheet_note else Res.string.chart_history_estimated_note,
         ),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -353,12 +395,12 @@ internal fun ChartScopeRow(
     ) {
         val partChips = if (partChoice) {
             listOf(
-                ChartPart.ALL to R.string.chart_wallet_total,
-                ChartPart.CRYPTO to R.string.wallets_part_crypto,
-                ChartPart.SECURITIES to R.string.wallets_part_securities,
+                ChartPart.ALL to Res.string.chart_wallet_total,
+                ChartPart.CRYPTO to Res.string.wallets_part_crypto,
+                ChartPart.SECURITIES to Res.string.wallets_part_securities,
             )
         } else {
-            listOf(ChartPart.ALL to R.string.chart_wallet_total)
+            listOf(ChartPart.ALL to Res.string.chart_wallet_total)
         }
         partChips.forEach { (chipPart, label) ->
             PanelChip(
@@ -380,47 +422,47 @@ internal fun ChartScopeRow(
 }
 
 /** String resource for a series button (P/L reuses the card label). */
-internal val ChartSeries.labelRes: Int
+internal val ChartSeries.labelRes: StringResource
     get() = when (this) {
-        ChartSeries.SPENT -> R.string.series_spent
-        ChartSeries.VALUE -> R.string.series_portfolio_value
-        ChartSeries.PL -> R.string.profit_loss
-        ChartSeries.BONUS -> R.string.series_bonus
-        ChartSeries.NET_WORTH -> R.string.series_net_worth
+        ChartSeries.SPENT -> Res.string.series_spent
+        ChartSeries.VALUE -> Res.string.series_portfolio_value
+        ChartSeries.PL -> Res.string.profit_loss
+        ChartSeries.BONUS -> Res.string.series_bonus
+        ChartSeries.NET_WORTH -> Res.string.series_net_worth
     }
 
 /** String resource for a money-spent scope chip (mixed model). */
-internal val SpendScope.labelRes: Int
+internal val SpendScope.labelRes: StringResource
     get() = when (this) {
-        SpendScope.WALLET -> R.string.spend_scope_wallet
-        SpendScope.CARD -> R.string.spend_scope_card
-        SpendScope.BANK -> R.string.spend_scope_bank
-        SpendScope.BLENDED -> R.string.spend_scope_both
+        SpendScope.WALLET -> Res.string.spend_scope_wallet
+        SpendScope.CARD -> Res.string.spend_scope_card
+        SpendScope.BANK -> Res.string.spend_scope_bank
+        SpendScope.BLENDED -> Res.string.spend_scope_both
     }
 
 /** String resource for an interval (the menu item and the chip label). */
-internal val TimeFrame.labelRes: Int
+internal val TimeFrame.labelRes: StringResource
     get() = when (this) {
-        TimeFrame.WEEK -> R.string.timeframe_week
-        TimeFrame.MONTH -> R.string.timeframe_month
-        TimeFrame.QUARTER -> R.string.timeframe_quarter
-        TimeFrame.YEAR -> R.string.timeframe_year
-        TimeFrame.DAY -> R.string.timeframe_day
-        TimeFrame.HOURS_6 -> R.string.timeframe_6h
-        TimeFrame.MINUTES_15 -> R.string.timeframe_15m
+        TimeFrame.WEEK -> Res.string.timeframe_week
+        TimeFrame.MONTH -> Res.string.timeframe_month
+        TimeFrame.QUARTER -> Res.string.timeframe_quarter
+        TimeFrame.YEAR -> Res.string.timeframe_year
+        TimeFrame.DAY -> Res.string.timeframe_day
+        TimeFrame.HOURS_6 -> Res.string.timeframe_6h
+        TimeFrame.MINUTES_15 -> Res.string.timeframe_15m
     }
 
-internal val ChartRange.labelRes: Int
+internal val ChartRange.labelRes: StringResource
     get() = when (this) {
-        ChartRange.ALL -> R.string.range_all
-        ChartRange.ONE_WEEK -> R.string.range_one_week
-        ChartRange.ONE_MONTH -> R.string.range_one_month
-        ChartRange.YEAR_TO_DATE -> R.string.range_ytd
-        ChartRange.THREE_MONTHS -> R.string.range_three_months
-        ChartRange.SIX_MONTHS -> R.string.range_six_months
-        ChartRange.ONE_YEAR -> R.string.range_one_year
-        ChartRange.TWO_YEARS -> R.string.range_two_years
-        ChartRange.FIVE_YEARS -> R.string.range_five_years
+        ChartRange.ALL -> Res.string.range_all
+        ChartRange.ONE_WEEK -> Res.string.range_one_week
+        ChartRange.ONE_MONTH -> Res.string.range_one_month
+        ChartRange.YEAR_TO_DATE -> Res.string.range_ytd
+        ChartRange.THREE_MONTHS -> Res.string.range_three_months
+        ChartRange.SIX_MONTHS -> Res.string.range_six_months
+        ChartRange.ONE_YEAR -> Res.string.range_one_year
+        ChartRange.TWO_YEARS -> Res.string.range_two_years
+        ChartRange.FIVE_YEARS -> Res.string.range_five_years
     }
 
 /** Device-locale short date (range button + active-range label). */

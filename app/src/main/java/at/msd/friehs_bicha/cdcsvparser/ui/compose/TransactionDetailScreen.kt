@@ -24,11 +24,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.to_amount
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.transaction_hash
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_date
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_description
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_edit_manual
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_hash_copied
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_hash_copy
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_value_eur
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * One transaction: a header (avatar, kind, the signed amount) and the facts
@@ -53,7 +62,7 @@ fun TransactionDetailScreen(
     received: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    val copied = stringResource(R.string.tx_hash_copied)
+    val copied = stringResource(Res.string.tx_hash_copied)
     // Overview -> drill-down: the header springs in with the spatial
     // reveal (static under reduce motion).
     SpatialReveal {
@@ -77,13 +86,13 @@ fun TransactionDetailScreen(
                 }
             }
             Spacer(Modifier.height(8.dp))
-            DetailLine(stringResource(R.string.tx_value_eur), valueEur)
-            DetailLine(stringResource(R.string.tx_date), date.ifEmpty { null })
-            DetailLine(stringResource(R.string.tx_description), description.ifEmpty { null })
-            DetailLine(stringResource(R.string.to_amount), toAmount)
+            DetailLine(stringResource(Res.string.tx_value_eur), valueEur)
+            DetailLine(stringResource(Res.string.tx_date), date.ifEmpty { null })
+            DetailLine(stringResource(Res.string.tx_description), description.ifEmpty { null })
+            DetailLine(stringResource(Res.string.to_amount), toAmount)
             if (!txHash.isNullOrBlank()) {
                 DetailLine(
-                    label = stringResource(R.string.transaction_hash),
+                    label = stringResource(Res.string.transaction_hash),
                     value = txHash,
                     trailing = {
                         IconButton(
@@ -93,7 +102,7 @@ fun TransactionDetailScreen(
                                 Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
                             },
                         ) {
-                            Icon(painterResource(R.drawable.ic_copy_24), contentDescription = stringResource(R.string.tx_hash_copy))
+                            Icon(painterResource(R.drawable.ic_copy_24), contentDescription = stringResource(Res.string.tx_hash_copy))
                         }
                     },
                 )
@@ -104,7 +113,7 @@ fun TransactionDetailScreen(
                     onClick = onEditManual,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp).a11yTarget(),
                 ) {
-                    Text(stringResource(R.string.tx_edit_manual))
+                    Text(stringResource(Res.string.tx_edit_manual))
                 }
             }
         }

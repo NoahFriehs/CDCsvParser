@@ -25,7 +25,6 @@ import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
-import androidx.glance.layout.ContentScale
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
@@ -36,6 +35,7 @@ import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.color.ColorProvider
 import androidx.glance.layout.Column
+import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
@@ -46,13 +46,17 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_row_tracked
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.summary_delta_basis_30d
 import at.msd.friehs_bicha.cdcsvparser.ui.activity.StartingActivity
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.DarkColors
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.LightColors
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
+import at.msd.friehs_bicha.cdcsvparser.util.blockingText
+import java.text.DateFormat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.text.DateFormat
 
 /**
  * The home-screen net-worth widget: the Overview hero's headline and
@@ -121,7 +125,7 @@ private fun WidgetContent(snapshot: WidgetSnapshot?, privacy: Boolean) {
         val tall = size.height >= 90.dp
         if (tall) {
             Text(
-                text = context.getString(if (snapshot.isNetWorth) R.string.networth_title else R.string.networth_row_tracked),
+                text = if (snapshot.isNetWorth) context.getString(R.string.networth_title) else blockingText(Res.string.networth_row_tracked),
                 style = TextStyle(color = onCard, fontSize = 12.sp),
                 maxLines = 1,
             )
@@ -135,9 +139,11 @@ private fun WidgetContent(snapshot: WidgetSnapshot?, privacy: Boolean) {
             ),
             maxLines = 1,
         )
-        val basisLabel = context.getString(
-            if (snapshot.basis30d) R.string.summary_delta_basis_30d else R.string.summary_delta_basis_day,
-        )
+        val basisLabel = if (snapshot.basis30d) {
+            blockingText(Res.string.summary_delta_basis_30d)
+        } else {
+            context.getString(R.string.summary_delta_basis_day)
+        }
         val delta = snapshot.deltaEur
         Text(
             text = snapshot.deltaText(basisLabel, privacy, locale),

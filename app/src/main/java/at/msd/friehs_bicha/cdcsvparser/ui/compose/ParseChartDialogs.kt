@@ -16,10 +16,10 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SelectableDates
@@ -32,19 +32,26 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.github.mikephil.charting.data.Entry
-import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_range_end
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_range_start
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_values_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ok
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.range_apply
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.range_custom
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
+import com.github.mikephil.charting.data.Entry
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The chart's non-graphical data path: every point the panel currently
@@ -59,7 +66,7 @@ internal fun ChartValuesDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.chart_values_title)) },
+        title = { Text(stringResource(Res.string.chart_values_title)) },
         text = {
             LazyColumn(
                 modifier = Modifier
@@ -97,7 +104,7 @@ internal fun ChartValuesDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss, modifier = Modifier.a11yTarget()) {
-                Text(stringResource(android.R.string.ok))
+                Text(stringResource(Res.string.ok))
             }
         },
     )
@@ -124,7 +131,7 @@ internal fun ChartRangeDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.range_custom)) },
+        title = { Text(stringResource(Res.string.range_custom)) },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -134,7 +141,7 @@ internal fun ChartRangeDialog(
                     onClick = { pickingStart = true },
                     modifier = Modifier.fillMaxWidth().a11yTarget(),
                 ) {
-                    Text(stringResource(R.string.chart_range_start))
+                    Text(stringResource(Res.string.chart_range_start))
                     Spacer(Modifier.width(8.dp))
                     Text(shortDate(start))
                 }
@@ -142,7 +149,7 @@ internal fun ChartRangeDialog(
                     onClick = { pickingEnd = true },
                     modifier = Modifier.fillMaxWidth().a11yTarget(),
                 ) {
-                    Text(stringResource(R.string.chart_range_end))
+                    Text(stringResource(Res.string.chart_range_end))
                     Spacer(Modifier.width(8.dp))
                     Text(shortDate(end))
                 }
@@ -153,12 +160,12 @@ internal fun ChartRangeDialog(
                 onClick = { onApply(start to end.coerceAtLeast(start)) },
                 modifier = Modifier.a11yTarget(),
             ) {
-                Text(stringResource(R.string.range_apply))
+                Text(stringResource(Res.string.range_apply))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, modifier = Modifier.a11yTarget()) {
-                Text(stringResource(R.string.cancel))
+                Text(stringResource(Res.string.cancel))
             }
         },
     )
@@ -183,11 +190,11 @@ internal fun ChartRangeDialog(
                         pickingStart = false
                     },
                     modifier = Modifier.a11yTarget(),
-                ) { Text(stringResource(R.string.ok)) }
+                ) { Text(stringResource(Res.string.ok)) }
             },
             dismissButton = {
                 TextButton(onClick = { pickingStart = false }, modifier = Modifier.a11yTarget()) {
-                    Text(stringResource(R.string.cancel))
+                    Text(stringResource(Res.string.cancel))
                 }
             },
         ) { DatePicker(state = state) }
@@ -210,11 +217,11 @@ internal fun ChartRangeDialog(
                         pickingEnd = false
                     },
                     modifier = Modifier.a11yTarget(),
-                ) { Text(stringResource(R.string.ok)) }
+                ) { Text(stringResource(Res.string.ok)) }
             },
             dismissButton = {
                 TextButton(onClick = { pickingEnd = false }, modifier = Modifier.a11yTarget()) {
-                    Text(stringResource(R.string.cancel))
+                    Text(stringResource(Res.string.cancel))
                 }
             },
         ) { DatePicker(state = state) }

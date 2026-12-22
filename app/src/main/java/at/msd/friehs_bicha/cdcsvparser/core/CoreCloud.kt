@@ -1,23 +1,28 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
-import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.errorCounter
-import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.hasCryptoTx
-import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.hasCardTx
-import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.isCoreInitialized
-import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.logFilePath
-import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.savePath
-import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.isRunning
-import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.walletNames
-import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.isInitialized
-import at.msd.friehs_bicha.cdcsvparser.App
 import android.widget.Toast
-import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.app.AppSettings
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.errorCounter
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.hasCardTx
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.hasCryptoTx
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.isCoreInitialized
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.isInitialized
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.isRunning
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.logFilePath
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.savePath
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.walletNames
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_cannot_decrypt
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_cipher_too_new
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_restore_sheet_kept
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionData
+import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 import at.msd.friehs_bicha.cdcsvparser.util.AppTypePrefs
 import at.msd.friehs_bicha.cdcsvparser.util.CloudPayloadCodec
+import at.msd.friehs_bicha.cdcsvparser.util.CoreCipher
 import at.msd.friehs_bicha.cdcsvparser.util.FirebaseUtil
 import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.Toasts
@@ -25,22 +30,21 @@ import at.msd.friehs_bicha.cdcsvparser.util.mapAt
 import at.msd.friehs_bicha.cdcsvparser.util.mapListAt
 import at.msd.friehs_bicha.cdcsvparser.util.transactionFromCloud
 import at.msd.friehs_bicha.cdcsvparser.util.walletFromCloud
+import at.msd.friehs_bicha.cdcsvparser.util.writeText
 import at.msd.friehs_bicha.cdcsvparser.wallet.WalletData
 import at.msd.friehs_bicha.cdcsvparser.wallet.WalletXmlSerializer
-import at.msd.friehs_bicha.cdcsvparser.util.CoreCipher
+import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.firestore
-import com.google.firebase.Firebase
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import kotlinx.io.files.Path
 import kotlinx.io.IOException
-import at.msd.friehs_bicha.cdcsvparser.util.writeText
-import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
+import kotlinx.io.files.Path
+import org.jetbrains.compose.resources.getString
 
 
 private const val TAG = "CoreService"
@@ -169,9 +173,9 @@ internal suspend fun CoreService.loadFromMap(userMap: HashMap<String, Any>): Boo
             is CoreCipher.DocPayloadResult.Ready -> resolved.payload
             is CoreCipher.DocPayloadResult.Unreadable -> {
                 val text = if (resolved.reason == CoreCipher.UnreadableReason.CIPHER_TOO_NEW) {
-                    App.instance.getString(R.string.cloud_cipher_too_new)
+                    getString(Res.string.cloud_cipher_too_new)
                 } else {
-                    App.instance.getString(R.string.cloud_cannot_decrypt)
+                    getString(Res.string.cloud_cannot_decrypt)
                 }
                 FileLog.e(TAG, "loadFromMap: cloud document unreadable: ${resolved.reason}")
                 Toasts.show(App.instance, text, Toast.LENGTH_LONG)
@@ -278,7 +282,7 @@ private fun CoreService.restoreFromExport(export: String): Boolean {
     restoredFromExport = restored
     if (restored) FileLog.i(TAG, "Cloud restore: the full model came back from the document's export")
     if (restored && sheetKept) {
-        Toasts.show(App.instance, App.instance.getString(R.string.cloud_restore_sheet_kept), Toast.LENGTH_LONG)
+        Toasts.show(App.instance, Res.string.cloud_restore_sheet_kept, Toast.LENGTH_LONG)
     }
     return restored
 }

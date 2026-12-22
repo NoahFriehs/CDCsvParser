@@ -38,12 +38,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.general.HistoryFileUtil
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.entry_delete
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.entry_undo
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_combine
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_delete_message
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_delete_selected
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_deleted
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_imported_at
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_in_use
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_not_in_use
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_partial_imported
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_purge_all_old
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_purge_confirm_message
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_purge_confirm_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_select
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_selected
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_selection_end
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ok
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.historyTimeOf
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
@@ -52,6 +67,8 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The imported files (Compose): a row per file titled by its provider and
@@ -115,8 +132,8 @@ fun HistoryDialogContent(
     val scope = rememberCoroutineScope()
     val snackbar = LocalSnackbarHost.current
     val context = LocalContext.current
-    val deletedText = stringResource(R.string.history_deleted)
-    val undoText = stringResource(R.string.entry_undo)
+    val deletedText = stringResource(Res.string.history_deleted)
+    val undoText = stringResource(Res.string.entry_undo)
     // The days each file covers, read off the main thread.
     val ranges by produceState(emptyMap<String, Pair<LocalDate, LocalDate>>(), initialFiles) {
         value = withContext(Dispatchers.IO) {
@@ -161,9 +178,9 @@ fun HistoryDialogContent(
         val count = toConfirmDelete.size
         val targets = toConfirmDelete
         ConfirmDialog(
-            title = pluralStringResource(R.plurals.history_delete_selected, count, count),
-            text = stringResource(R.string.history_delete_message),
-            confirmLabel = stringResource(android.R.string.ok),
+            title = pluralStringResource(Res.plurals.history_delete_selected, count, count),
+            text = stringResource(Res.string.history_delete_message),
+            confirmLabel = stringResource(Res.string.ok),
             onConfirm = { deleteNow(targets) },
             onDismiss = { toConfirmDelete = emptyList() },
         )
@@ -171,11 +188,11 @@ fun HistoryDialogContent(
 
     if (purgeToConfirm) {
         ConfirmDialog(
-            title = stringResource(R.string.history_purge_confirm_title),
+            title = stringResource(Res.string.history_purge_confirm_title),
             // The count is the one stated up front (candidates computed by
             // the host at dialog creation), not a live re-count.
-            text = pluralStringResource(R.plurals.history_purge_confirm_message, purgeCandidates.size, purgeCandidates.size),
-            confirmLabel = stringResource(android.R.string.ok),
+            text = pluralStringResource(Res.plurals.history_purge_confirm_message, purgeCandidates.size, purgeCandidates.size),
+            confirmLabel = stringResource(Res.string.ok),
             onConfirm = {
                 val deleted = onPurge(purgeCandidates)
                 if (deleted.isNotEmpty()) {
@@ -208,10 +225,10 @@ fun HistoryDialogContent(
                     selecting = false
                     selectedNames = emptySet()
                 }) {
-                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.history_selection_end))
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.history_selection_end))
                 }
                 Text(
-                    text = pluralStringResource(R.plurals.history_selected, selectedNames.size, selectedNames.size),
+                    text = pluralStringResource(Res.plurals.history_selected, selectedNames.size, selectedNames.size),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier.weight(1f),
@@ -220,18 +237,18 @@ fun HistoryDialogContent(
                     onClick = { onSelectCombined(files.filter { it.name in selectedNames }) },
                     enabled = selectedNames.size >= 2,
                     modifier = Modifier.a11yTarget(),
-                ) { Text(stringResource(R.string.history_combine)) }
+                ) { Text(stringResource(Res.string.history_combine)) }
                 IconButton(
                     onClick = { toConfirmDelete = files.filter { it.name in selectedNames } },
                     enabled = selectedNames.isNotEmpty(),
                 ) {
-                    Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.entry_delete))
+                    Icon(Icons.Filled.Delete, contentDescription = stringResource(Res.string.entry_delete))
                 }
             }
         }
         if (showPurge) {
             Text(
-                text = stringResource(R.string.history_purge_all_old),
+                text = stringResource(Res.string.history_purge_all_old),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier
@@ -288,7 +305,7 @@ fun HistoryDialogContent(
                                     selecting = true
                                     selectedNames = selectedNames + file.name
                                 },
-                                onLongClickLabel = stringResource(R.string.history_select),
+                                onLongClickLabel = stringResource(Res.string.history_select),
                             )
                             .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -308,7 +325,7 @@ fun HistoryDialogContent(
                             Text(text = title, style = MaterialTheme.typography.titleMedium)
                             Text(
                                 text = listOf(
-                                    stringResource(R.string.history_imported_at, importedAt(file.name)),
+                                    stringResource(Res.string.history_imported_at, importedAt(file.name)),
                                     formatSize(file.length()),
                                     file.name,
                                 ).joinToString(" · "),
@@ -322,7 +339,7 @@ fun HistoryDialogContent(
                                 // chip (the data signal), not the row accent.
                                 Spacer(Modifier.height(2.dp))
                                 StatusLabel(
-                                    stringResource(R.string.history_partial_imported),
+                                    stringResource(Res.string.history_partial_imported),
                                     MaterialTheme.colorScheme.errorContainer,
                                     MaterialTheme.colorScheme.onErrorContainer,
                                 )
@@ -330,7 +347,7 @@ fun HistoryDialogContent(
                         }
                         val inUse = file.name in inUseNames
                         StatusLabel(
-                            text = stringResource(if (inUse) R.string.history_in_use else R.string.history_not_in_use),
+                            text = stringResource(if (inUse) Res.string.history_in_use else Res.string.history_not_in_use),
                             background = if (inUse) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                             content = if (inUse) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(end = 16.dp),

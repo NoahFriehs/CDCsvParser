@@ -1,11 +1,10 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 import androidx.annotation.DrawableRes
-import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,11 +36,61 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.BuildConfig
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.api_keys_help
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.api_keys_section
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cc_key_label
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cg_key_label
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_backup_help
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_backup_section
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_password_apply
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_password_label
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.delete_account
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.delete_all_data
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.delete_all_data_help
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.delete_all_data_question
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.delete_price_caches
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.delete_price_caches_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.delete_price_caches_question
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.export_data
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.export_data_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_data_local
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_data_local_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.llm_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.logout
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.more_alerts_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.no
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.privacy_mode_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.privacy_mode_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.secure_screens_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.secure_screens_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings_account
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings_display_privacy
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings_page_advanced
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings_page_data
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings_page_notifications
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings_sign_in
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings_sign_in_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings_signed_in
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings_summary_advanced
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings_summary_ai
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings_summary_keep_off
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings_summary_keep_on
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings_summary_privacy_off
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings_summary_privacy_on
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings_summary_signed_in
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings_summary_signed_out
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings_summary_sources
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.summary_delta_basis_30d_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.summary_delta_basis_30d_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.yes
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.setPrivacy
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
@@ -49,15 +98,17 @@ import at.msd.friehs_bicha.cdcsvparser.util.PreferenceStore
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.SecureScreens
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** The settings categories, list order (Notifications is the alerts screen; "Delete all data" closes the list). */
-enum class SettingsPage(@StringRes val title: Int, @DrawableRes val icon: Int) {
-    ACCOUNT(R.string.settings_account, R.drawable.ic_account_24),
-    DISPLAY(R.string.settings_display_privacy, R.drawable.ic_visibility_24),
-    DATA(R.string.settings_page_data, R.drawable.ic_folder_open_24),
-    SOURCES(R.string.sync_title, R.drawable.ic_sync_24),
-    AI(R.string.llm_title, R.drawable.ic_auto_awesome_24),
-    ADVANCED(R.string.settings_page_advanced, R.drawable.ic_tune_24),
+enum class SettingsPage(val title: StringResource, @DrawableRes val icon: Int) {
+    ACCOUNT(Res.string.settings_account, R.drawable.ic_account_24),
+    DISPLAY(Res.string.settings_display_privacy, R.drawable.ic_visibility_24),
+    DATA(Res.string.settings_page_data, R.drawable.ic_folder_open_24),
+    SOURCES(Res.string.sync_title, R.drawable.ic_sync_24),
+    AI(Res.string.llm_title, R.drawable.ic_auto_awesome_24),
+    ADVANCED(Res.string.settings_page_advanced, R.drawable.ic_tune_24),
 }
 
 /**
@@ -128,33 +179,33 @@ fun SettingsScreen(
                     val display by DisplayCurrency.state.collectAsState()
                     val summaries = mapOf(
                         SettingsPage.ACCOUNT to stringResource(
-                            if (isSignedIn) R.string.settings_summary_signed_in else R.string.settings_summary_signed_out,
+                            if (isSignedIn) Res.string.settings_summary_signed_in else Res.string.settings_summary_signed_out,
                         ),
                         SettingsPage.DISPLAY to stringResource(
-                            if (Privacy.hidden) R.string.settings_summary_privacy_on else R.string.settings_summary_privacy_off,
+                            if (Privacy.hidden) Res.string.settings_summary_privacy_on else Res.string.settings_summary_privacy_off,
                         ) + " · " + display.code,
                         SettingsPage.DATA to stringResource(
-                            if (keepLocal) R.string.settings_summary_keep_on else R.string.settings_summary_keep_off,
+                            if (keepLocal) Res.string.settings_summary_keep_on else Res.string.settings_summary_keep_off,
                         ),
-                        SettingsPage.SOURCES to stringResource(R.string.settings_summary_sources),
-                        SettingsPage.AI to stringResource(R.string.settings_summary_ai),
-                        SettingsPage.ADVANCED to stringResource(R.string.settings_summary_advanced),
+                        SettingsPage.SOURCES to stringResource(Res.string.settings_summary_sources),
+                        SettingsPage.AI to stringResource(Res.string.settings_summary_ai),
+                        SettingsPage.ADVANCED to stringResource(Res.string.settings_summary_advanced),
                     )
                     SettingsPage.entries.forEach { entry ->
                         CategoryRow(entry.icon, stringResource(entry.title), summaries.getValue(entry)) { onOpenPage(entry) }
                         if (entry == SettingsPage.SOURCES) {
                             CategoryRow(
                                 R.drawable.ic_notifications_24,
-                                stringResource(R.string.settings_page_notifications),
-                                stringResource(R.string.more_alerts_hint),
+                                stringResource(Res.string.settings_page_notifications),
+                                stringResource(Res.string.more_alerts_hint),
                                 onOpenNotifications,
                             )
                         }
                     }
                     // Irreversible, behind a confirm dialog.
                     SettingsAction(
-                        title = stringResource(R.string.delete_all_data),
-                        supporting = stringResource(R.string.delete_all_data_help),
+                        title = stringResource(Res.string.delete_all_data),
+                        supporting = stringResource(Res.string.delete_all_data_help),
                         onClick = { showDeleteAllDataDialog = true },
                         danger = true,
                     )
@@ -163,21 +214,21 @@ fun SettingsScreen(
                 SettingsPage.ACCOUNT -> {
                     if (isSignedIn) {
                         Text(
-                            text = stringResource(R.string.settings_signed_in),
+                            text = stringResource(Res.string.settings_signed_in),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Spacer(Modifier.height(8.dp))
                         OutlinedButton(
                             onClick = onLogout,
                             modifier = Modifier.fillMaxWidth().a11yTarget(),
-                        ) { Text(stringResource(R.string.logout)) }
+                        ) { Text(stringResource(Res.string.logout)) }
 
                         // The cloud backup encryption (signed in only): the key
                         // model; the password field exists only while the
                         // password model is selected.
-                        SectionTitle(R.string.cloud_backup_section)
+                        SectionTitle(Res.string.cloud_backup_section)
                         Text(
-                            text = stringResource(R.string.cloud_backup_help),
+                            text = stringResource(Res.string.cloud_backup_help),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -195,28 +246,28 @@ fun SettingsScreen(
                         if (cloudKeyModelSelected == 1) {
                             Spacer(Modifier.height(8.dp))
                             ApiKeyField(
-                                label = stringResource(R.string.cloud_password_label),
+                                label = stringResource(Res.string.cloud_password_label),
                                 value = cloudPassword,
                                 onValueChange = onCloudPasswordChange,
                                 onClear = { onCloudPasswordChange("") },
                             )
                             if (cloudPasswordApplyEnabled) {
                                 TextButton(onClick = onCloudPasswordApply) {
-                                    Text(stringResource(R.string.cloud_password_apply))
+                                    Text(stringResource(Res.string.cloud_password_apply))
                                 }
                             }
                         }
                         Spacer(Modifier.height(16.dp))
                         SettingsAction(
-                            title = stringResource(R.string.delete_account),
+                            title = stringResource(Res.string.delete_account),
                             supporting = null,
                             onClick = onDeleteAccount,
                             danger = true,
                         )
                     } else {
                         SettingsAction(
-                            title = stringResource(R.string.settings_sign_in),
-                            supporting = stringResource(R.string.settings_sign_in_hint),
+                            title = stringResource(Res.string.settings_sign_in),
+                            supporting = stringResource(Res.string.settings_sign_in_hint),
                             onClick = onLogin,
                         )
                     }
@@ -225,15 +276,15 @@ fun SettingsScreen(
                 SettingsPage.DISPLAY -> {
                     val appContext = LocalContext.current.applicationContext
                     SwitchRow(
-                        label = stringResource(R.string.privacy_mode_title),
-                        supporting = stringResource(R.string.privacy_mode_hint),
+                        label = stringResource(Res.string.privacy_mode_title),
+                        supporting = stringResource(Res.string.privacy_mode_hint),
                         checked = Privacy.hidden,
                         enabled = true,
                         onCheckedChange = { setPrivacy(appContext, it) },
                     )
                     SwitchRow(
-                        label = stringResource(R.string.secure_screens_title),
-                        supporting = stringResource(R.string.secure_screens_hint),
+                        label = stringResource(Res.string.secure_screens_title),
+                        supporting = stringResource(Res.string.secure_screens_hint),
                         checked = SecureScreens.enabled,
                         enabled = true,
                         onCheckedChange = { on ->
@@ -242,8 +293,8 @@ fun SettingsScreen(
                         },
                     )
                     SwitchRow(
-                        label = stringResource(R.string.summary_delta_basis_30d_title),
-                        supporting = stringResource(R.string.summary_delta_basis_30d_hint),
+                        label = stringResource(Res.string.summary_delta_basis_30d_title),
+                        supporting = stringResource(Res.string.summary_delta_basis_30d_hint),
                         checked = deltaBasis30d,
                         enabled = true,
                         onCheckedChange = onDeltaBasis30dChange,
@@ -254,26 +305,26 @@ fun SettingsScreen(
 
                 SettingsPage.DATA -> {
                     SwitchRow(
-                        label = stringResource(R.string.keep_data_local),
-                        supporting = stringResource(R.string.keep_data_local_hint),
+                        label = stringResource(Res.string.keep_data_local),
+                        supporting = stringResource(Res.string.keep_data_local_hint),
                         checked = keepLocal,
                         enabled = true,
                         onCheckedChange = onKeepLocalChange,
                     )
                     Spacer(Modifier.height(8.dp))
                     SettingsAction(
-                        title = stringResource(R.string.export_data),
-                        supporting = stringResource(R.string.export_data_hint),
+                        title = stringResource(Res.string.export_data),
+                        supporting = stringResource(Res.string.export_data_hint),
                         onClick = onExportData,
                     )
                     SettingsAction(
-                        title = stringResource(R.string.profiles_title),
-                        supporting = stringResource(R.string.profiles_hint),
+                        title = stringResource(Res.string.profiles_title),
+                        supporting = stringResource(Res.string.profiles_hint),
                         onClick = { showProfiles = true },
                     )
                     SettingsAction(
-                        title = stringResource(R.string.delete_price_caches),
-                        supporting = stringResource(R.string.delete_price_caches_hint),
+                        title = stringResource(Res.string.delete_price_caches),
+                        supporting = stringResource(Res.string.delete_price_caches_hint),
                         onClick = { showDeleteCachesDialog = true },
                     )
                 }
@@ -285,25 +336,25 @@ fun SettingsScreen(
                 SettingsPage.ADVANCED -> {
                     // Runtime price API keys.
                     Text(
-                        text = stringResource(R.string.api_keys_section),
+                        text = stringResource(Res.string.api_keys_section),
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = stringResource(R.string.api_keys_help),
+                        text = stringResource(Res.string.api_keys_help),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(8.dp))
                     ApiKeyField(
-                        label = stringResource(R.string.cg_key_label),
+                        label = stringResource(Res.string.cg_key_label),
                         value = coingeckoKey,
                         onValueChange = onCoinGeckoKeyChange,
                         onClear = { onCoinGeckoKeyChange("") },
                     )
                     Spacer(Modifier.height(8.dp))
                     ApiKeyField(
-                        label = stringResource(R.string.cc_key_label),
+                        label = stringResource(Res.string.cc_key_label),
                         value = cryptocompareKey,
                         onValueChange = onCryptoCompareKeyChange,
                         onClear = { onCryptoCompareKeyChange("") },
@@ -332,10 +383,10 @@ fun SettingsScreen(
 
     if (showDeleteCachesDialog) {
         ConfirmDialog(
-            title = stringResource(R.string.delete_price_caches),
-            text = stringResource(R.string.delete_price_caches_question),
-            confirmLabel = stringResource(R.string.yes),
-            dismissLabel = stringResource(R.string.no),
+            title = stringResource(Res.string.delete_price_caches),
+            text = stringResource(Res.string.delete_price_caches_question),
+            confirmLabel = stringResource(Res.string.yes),
+            dismissLabel = stringResource(Res.string.no),
             onConfirm = onDeletePriceCaches,
             onDismiss = { showDeleteCachesDialog = false },
         )
@@ -343,10 +394,10 @@ fun SettingsScreen(
 
     if (showDeleteAllDataDialog) {
         ConfirmDialog(
-            title = stringResource(R.string.delete_all_data),
-            text = stringResource(R.string.delete_all_data_question),
-            confirmLabel = stringResource(R.string.yes),
-            dismissLabel = stringResource(R.string.no),
+            title = stringResource(Res.string.delete_all_data),
+            text = stringResource(Res.string.delete_all_data_question),
+            confirmLabel = stringResource(Res.string.yes),
+            dismissLabel = stringResource(Res.string.no),
             onConfirm = onDeleteAllData,
             onDismiss = { showDeleteAllDataDialog = false },
         )
@@ -355,7 +406,7 @@ fun SettingsScreen(
 
 @Composable
 private fun SectionTitle(
-    @StringRes text: Int,
+    text: StringResource,
     color: Color = MaterialTheme.colorScheme.primary,
     top: Int = 24,
 ) {

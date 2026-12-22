@@ -33,14 +33,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.clear_key
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.hide_key
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_clear
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_copy
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_empty
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_help
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_hide
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_section
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_show
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_verbose_core
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_verbose_core_help
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.show_key
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The log viewer. File + severity are chosen with compact
@@ -73,12 +85,12 @@ internal fun LogSection(
 
     Column {
         Text(
-            text = stringResource(R.string.log_section),
+            text = stringResource(Res.string.log_section),
             style = MaterialTheme.typography.titleMedium,
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            text = stringResource(R.string.log_help),
+            text = stringResource(Res.string.log_help),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -110,21 +122,21 @@ internal fun LogSection(
                 onClick = { onVisibleChange(!visible) },
                 modifier = Modifier.weight(1f).a11yTarget(),
             ) {
-                Text(stringResource(if (visible) R.string.log_hide else R.string.log_show))
+                Text(stringResource(if (visible) Res.string.log_hide else Res.string.log_show))
             }
             Spacer(Modifier.width(8.dp))
             OutlinedButton(
                 onClick = onCopy,
                 enabled = visible && lines.isNotEmpty(),
                 modifier = Modifier.a11yTarget(),
-            ) { Text(stringResource(R.string.log_copy)) }
+            ) { Text(stringResource(Res.string.log_copy)) }
             Spacer(Modifier.width(8.dp))
             OutlinedButton(
                 onClick = onClear,
                 enabled = visible,
                 modifier = Modifier.a11yTarget(),
             ) {
-                Text(stringResource(R.string.log_clear))
+                Text(stringResource(Res.string.log_clear))
             }
         }
         if (visible) {
@@ -137,7 +149,7 @@ internal fun LogSection(
             ) {
                 Text(
                     text = if (lines.isEmpty()) {
-                        stringResource(R.string.log_empty)
+                        stringResource(Res.string.log_empty)
                     } else {
                         lines.joinToString("\n")
                     },
@@ -200,14 +212,14 @@ internal fun ApiKeyField(
                 onClick = { visible = !visible },
                 modifier = Modifier.a11yTarget(),
             ) {
-                Text(stringResource(if (visible) R.string.hide_key else R.string.show_key))
+                Text(stringResource(if (visible) Res.string.hide_key else Res.string.show_key))
             }
         },
         modifier = Modifier.fillMaxWidth(),
     )
     if (value.isNotEmpty()) {
         TextButton(onClick = onClear, modifier = Modifier.a11yTarget()) {
-            Text(stringResource(R.string.clear_key))
+            Text(stringResource(Res.string.clear_key))
         }
     }
 }
@@ -223,8 +235,8 @@ internal fun VerboseCoreLogSwitch() {
     var level by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(Unit) { level = coreOrBusy { CoreService.coreLogLevel() } }
     SwitchRow(
-        label = stringResource(R.string.log_verbose_core),
-        supporting = stringResource(R.string.log_verbose_core_help),
+        label = stringResource(Res.string.log_verbose_core),
+        supporting = stringResource(Res.string.log_verbose_core_help),
         checked = level == LOG_LEVEL_VERBOSE,
         enabled = level != null,
         onCheckedChange = { on ->

@@ -27,14 +27,29 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.SpendingLines
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_delete
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_save
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_budget_help
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_budget_invalid
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_budget_limit
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_budget_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_merge_help
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_merge_includes
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_merge_none
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_merge_search
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_merge_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_merge_undo
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_merge_with
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_pick_category
 import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import java.util.UUID
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun BudgetDialog(
@@ -49,7 +64,7 @@ internal fun BudgetDialog(
     var invalid by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.spending_budget_title)) },
+        title = { Text(stringResource(Res.string.spending_budget_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (initialCategory == null) {
@@ -60,19 +75,19 @@ internal fun BudgetDialog(
                 TextField(
                     value = limit,
                     onValueChange = { limit = it; invalid = false },
-                    label = { Text(stringResource(R.string.spending_budget_limit)) },
+                    label = { Text(stringResource(Res.string.spending_budget_limit)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
-                    stringResource(R.string.spending_budget_help),
+                    stringResource(Res.string.spending_budget_help),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (invalid) {
                     Text(
-                        stringResource(R.string.spending_budget_invalid),
+                        stringResource(Res.string.spending_budget_invalid),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -87,17 +102,17 @@ internal fun BudgetDialog(
                     if (line == null) invalid = true else onSave(line)
                 },
                 modifier = Modifier.a11yTarget(),
-            ) { Text(stringResource(R.string.assets_save)) }
+            ) { Text(stringResource(Res.string.assets_save)) }
         },
         dismissButton = {
             Row {
                 if (onRemove != null) {
                     TextButton(onClick = onRemove, modifier = Modifier.a11yTarget()) {
-                        Text(stringResource(R.string.assets_delete))
+                        Text(stringResource(Res.string.assets_delete))
                     }
                 }
                 TextButton(onClick = onDismiss, modifier = Modifier.a11yTarget()) {
-                    Text(stringResource(R.string.cancel))
+                    Text(stringResource(Res.string.cancel))
                 }
             }
         },
@@ -121,7 +136,7 @@ internal fun CategoryPickerDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(stringResource(R.string.spending_pick_category), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(Res.string.spending_pick_category), style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(4.dp))
                 SpendingLines.CATEGORIES.forEach { c ->
                     Text(
@@ -138,24 +153,24 @@ internal fun CategoryPickerDialog(
                 merges.forEach { merge ->
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            stringResource(R.string.spending_merge_includes, merge.from),
+                            stringResource(Res.string.spending_merge_includes, merge.from),
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.weight(1f),
                         )
                         TextButton(onClick = { onUndoMerge(merge) }, modifier = Modifier.a11yTarget()) {
-                            Text(stringResource(R.string.spending_merge_undo))
+                            Text(stringResource(Res.string.spending_merge_undo))
                         }
                     }
                 }
                 TextButton(onClick = onMerge, modifier = Modifier.a11yTarget()) {
-                    Text(stringResource(R.string.spending_merge_with))
+                    Text(stringResource(Res.string.spending_merge_with))
                 }
             }
         },
         confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDismiss, modifier = Modifier.a11yTarget()) {
-                Text(stringResource(R.string.cancel))
+                Text(stringResource(Res.string.cancel))
             }
         },
     )
@@ -172,24 +187,24 @@ internal fun MergePickerDialog(
     val candidates = remember(merchant, all, search) { SpendingLines.mergeCandidates(merchant, all, search) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.spending_merge_title, merchant)) },
+        title = { Text(stringResource(Res.string.spending_merge_title, merchant)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    stringResource(R.string.spending_merge_help),
+                    stringResource(Res.string.spending_merge_help),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 TextField(
                     value = search,
                     onValueChange = { search = it },
-                    label = { Text(stringResource(R.string.spending_merge_search)) },
+                    label = { Text(stringResource(Res.string.spending_merge_search)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (candidates.isEmpty()) {
                     Text(
-                        stringResource(R.string.spending_merge_none),
+                        stringResource(Res.string.spending_merge_none),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -211,7 +226,7 @@ internal fun MergePickerDialog(
         confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDismiss, modifier = Modifier.a11yTarget()) {
-                Text(stringResource(R.string.cancel))
+                Text(stringResource(Res.string.cancel))
             }
         },
     )

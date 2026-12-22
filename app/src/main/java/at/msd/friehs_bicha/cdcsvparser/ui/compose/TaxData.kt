@@ -6,18 +6,23 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.res.stringResource
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.E1kvLines
 import at.msd.friehs_bicha.cdcsvparser.app.TaxLines
 import at.msd.friehs_bicha.cdcsvparser.app.TaxPriceLine
 import at.msd.friehs_bicha.cdcsvparser.app.fxRatesFor
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_e1_heading
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_pdf_created
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_pdf_sales
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_pdf_title
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.stringResource
 
 /** The overview, its E1kv placement and the entered foreign withholding tax per year. */
 /** An entered price: in use, overruled by the history, or asked for by no row. */
@@ -39,14 +44,14 @@ internal class TaxData(
 @Composable
 internal fun e1kvReport(year: Int, data: E1kvLines.Year?, o: TaxLines.Overview): List<E1kvLines.ReportLine> {
     val lines = mutableListOf<E1kvLines.ReportLine>()
-    lines += E1kvLines.ReportLine.Heading(stringResource(R.string.e1kv_pdf_title, year))
-    E1kvLines.wrap(stringResource(R.string.e1kv_hint), 95).forEach { lines += E1kvLines.ReportLine.Text(it) }
-    lines += E1kvLines.ReportLine.Text(stringResource(R.string.e1kv_pdf_created, LocalDate.now().toString()))
+    lines += E1kvLines.ReportLine.Heading(stringResource(Res.string.e1kv_pdf_title, year))
+    E1kvLines.wrap(stringResource(Res.string.e1kv_hint), 95).forEach { lines += E1kvLines.ReportLine.Text(it) }
+    lines += E1kvLines.ReportLine.Text(stringResource(Res.string.e1kv_pdf_created, LocalDate.now().toString()))
     val (e1Rows, kvRows) = data?.kz.orEmpty().partition { it.code == E1kvLines.E1_SPECULATION }
     kvRows.forEach { kz ->
         lines += E1kvLines.ReportLine.Row("KZ ${kz.code}  " + stringResource(kzLabel(kz.code)), E1kvLines.formAmount(kz.amountEur))
     }
-    if (e1Rows.isNotEmpty()) lines += E1kvLines.ReportLine.Heading(stringResource(R.string.e1kv_e1_heading))
+    if (e1Rows.isNotEmpty()) lines += E1kvLines.ReportLine.Heading(stringResource(Res.string.e1kv_e1_heading))
     e1Rows.forEach { kz ->
         lines += E1kvLines.ReportLine.Row("KZ ${kz.code}  " + stringResource(kzLabel(kz.code)), E1kvLines.formAmount(kz.amountEur))
     }
@@ -56,7 +61,7 @@ internal fun e1kvReport(year: Int, data: E1kvLines.Year?, o: TaxLines.Overview):
     val crypto = o.disposals.filter { it.date.year == year }
     val securities = o.secDisposals.filter { it.date.year == year }
     if (crypto.isNotEmpty() || securities.isNotEmpty()) {
-        lines += E1kvLines.ReportLine.Heading(stringResource(R.string.e1kv_pdf_sales, year))
+        lines += E1kvLines.ReportLine.Heading(stringResource(Res.string.e1kv_pdf_sales, year))
         crypto.forEach { d ->
             lines += E1kvLines.ReportLine.Row(
                 "${d.date}  ${d.coin} ${StringHelper.formatAmountToString(d.qty, 8, "", false, respectPrivacy = false).trim()}" +

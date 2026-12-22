@@ -30,13 +30,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.stringArrayResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_back
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_checked
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_help_link
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_reads
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_steps
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_tips
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_unverified
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guides_title
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportGuides
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportSource
 import at.msd.friehs_bicha.cdcsvparser.ui.display.monthTitle
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringArrayResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The export guides as one bottom sheet: the source list, or the guide of
@@ -58,7 +67,7 @@ fun ExportGuideSheet(start: ExportSource? = null, onDismiss: () -> Unit) {
         ) {
             val source = open
             if (source == null) {
-                Text(stringResource(R.string.guides_title), style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(Res.string.guides_title), style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.height(8.dp))
                 ExportGuideList(onOpen = { open = it })
             } else {
@@ -108,7 +117,7 @@ fun ExportGuide(source: ExportSource, onBack: (() -> Unit)?) {
                 IconButton(onClick = onBack) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.guide_back),
+                        contentDescription = stringResource(Res.string.guide_back),
                     )
                 }
                 Spacer(Modifier.width(4.dp))
@@ -122,23 +131,23 @@ fun ExportGuide(source: ExportSource, onBack: (() -> Unit)?) {
                 )
             }
         }
-        GuideHeading(R.string.guide_steps)
+        GuideHeading(Res.string.guide_steps)
         stringArrayResource(source.steps).forEachIndexed { index, step ->
             Row(Modifier.padding(vertical = 3.dp)) {
                 Text("${index + 1}.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(24.dp))
                 Text(step, style = MaterialTheme.typography.bodyMedium)
             }
         }
-        GuideHeading(R.string.guide_reads)
+        GuideHeading(Res.string.guide_reads)
         Text(stringResource(source.reads), style = MaterialTheme.typography.bodyMedium)
-        GuideHeading(R.string.guide_tips)
+        GuideHeading(Res.string.guide_tips)
         Text(stringResource(source.tips), style = MaterialTheme.typography.bodyMedium)
         source.helpUrl?.let { urlRes ->
             val url = stringResource(urlRes)
             val uriHandler = LocalUriHandler.current
             Spacer(Modifier.height(8.dp))
             TextButton(onClick = { uriHandler.openUri(url) }, modifier = Modifier.a11yTarget()) {
-                Text(stringResource(R.string.guide_help_link))
+                Text(stringResource(Res.string.guide_help_link))
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -147,9 +156,9 @@ fun ExportGuide(source: ExportSource, onBack: (() -> Unit)?) {
             val month = remember(source) {
                 monthTitle(source.checked)
             }
-            stringResource(R.string.guide_checked, month)
+            stringResource(Res.string.guide_checked, month)
         } else {
-            stringResource(R.string.guide_unverified)
+            stringResource(Res.string.guide_unverified)
         }
         Text(
             footer,
@@ -160,7 +169,7 @@ fun ExportGuide(source: ExportSource, onBack: (() -> Unit)?) {
 }
 
 @Composable
-private fun GuideHeading(text: Int) {
+private fun GuideHeading(text: StringResource) {
     Spacer(Modifier.height(16.dp))
     Text(stringResource(text), style = MaterialTheme.typography.titleSmall)
     Spacer(Modifier.height(4.dp))

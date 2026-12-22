@@ -23,9 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import at.msd.friehs_bicha.cdcsvparser.R
@@ -34,8 +31,26 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.core.ParseData
 import at.msd.friehs_bicha.cdcsvparser.price.IntradayHistory
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_value_label
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.baseline_symbols_note
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.combined_view_badge
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fx_unconverted_note
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.incomplete_history_note
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.invested_label
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.money_spent_label
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.parse_incomplete_aggregation
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.parse_incomplete_rows
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.parsing_text
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.profit_loss
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.rewards_earned
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.transfer_cost_estimated
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.transfer_cost_unpriced
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.unpriced_symbols_note
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ScrollToTopOnReselect
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.TopTab
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Parse/overview screen (Compose). Metric cards + the chart panel
@@ -108,7 +123,6 @@ fun ParseScreen(
     /** The core surface the chart frames read. */
     core: CoreSource = Core,
 ) {
-    val context = LocalContext.current
     // Single header bar: the tab shell's top app bar carries the title and
     // the actions; a header row here would double it and leave a dead band
     // between the bar and the cards.
@@ -139,7 +153,7 @@ fun ParseScreen(
                         color = MaterialTheme.colorScheme.primary,
                     )
                     Text(
-                        text = stringResource(R.string.parsing_text),
+                        text = stringResource(Res.string.parsing_text),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(top = 8.dp),
@@ -191,7 +205,7 @@ fun ParseScreen(
                     val combinedCount = combinedFileCount ?: 0
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = stringResource(R.string.combined_view_badge, combinedCount),
+                        text = stringResource(Res.string.combined_view_badge, combinedCount),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
@@ -257,8 +271,8 @@ fun ParseScreen(
                     modifier = Modifier.fillMaxWidth(),
                     iconRes = R.drawable.ic_spending_24,
                     tint = MaterialTheme.colorScheme.secondary,
-                    label = stringResource(R.string.money_spent_label),
-                    value = displayValue(context, spend.text),
+                    label = stringResource(Res.string.money_spent_label),
+                    value = displayValue(spend.text),
                     valueStyle = HeroValueStyle,
                     subline = bankSubline(data, spend.scope),
                 )
@@ -273,8 +287,8 @@ fun ParseScreen(
                         modifier = Modifier.weight(1f),
                         iconRes = R.drawable.ic_savings_24,
                         tint = MaterialTheme.colorScheme.primary,
-                        label = stringResource(R.string.assets_value_label),
-                        value = displayValue(context, data?.assets),
+                        label = stringResource(Res.string.assets_value_label),
+                        value = displayValue(data?.assets),
                         subline = cashSubline(data),
                     )
                     // The scope chips (above) pick which ledger this
@@ -288,12 +302,12 @@ fun ParseScreen(
                         // The wallet scope is what went into the portfolio; card payments are spending.
                         label = stringResource(
                             if (spend.scope == SpendScope.CARD || spend.scope == SpendScope.BANK) {
-                                R.string.money_spent_label
+                                Res.string.money_spent_label
                             } else {
-                                R.string.invested_label
+                                Res.string.invested_label
                             },
                         ),
-                        value = displayValue(context, spend.text),
+                        value = displayValue(spend.text),
                         subline = bankSubline(data, spend.scope),
                     )
                 }
@@ -308,8 +322,8 @@ fun ParseScreen(
                         modifier = Modifier.weight(1f),
                         iconRes = R.drawable.ic_trending_24,
                         tint = MaterialTheme.colorScheme.tertiary,
-                        label = stringResource(R.string.profit_loss),
-                        value = displayValue(context, data?.profitLoss),
+                        label = stringResource(Res.string.profit_loss),
+                        value = displayValue(data?.profitLoss),
                         valueColor = if (data?.profitLoss != null) profitLossColor else null,
                     )
                     if (showRewards) {
@@ -317,8 +331,8 @@ fun ParseScreen(
                             modifier = Modifier.weight(1f),
                             iconRes = R.drawable.ic_rewards_24,
                             tint = MaterialTheme.colorScheme.tertiary,
-                            label = stringResource(R.string.rewards_earned),
-                            value = displayValue(context, data?.rewards),
+                            label = stringResource(Res.string.rewards_earned),
+                            value = displayValue(data?.rewards),
                         )
                     }
                 }
@@ -338,7 +352,7 @@ fun ParseScreen(
             data?.unpricedSymbols?.takeIf { it.isNotEmpty() }?.let { symbols ->
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = stringResource(R.string.unpriced_symbols_note, symbols.joinToString(", ")),
+                    text = stringResource(Res.string.unpriced_symbols_note, symbols.joinToString(", ")),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -347,7 +361,7 @@ fun ParseScreen(
             data?.baselineSymbols?.takeIf { it.isNotEmpty() }?.let { symbols ->
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = stringResource(R.string.baseline_symbols_note, symbols.joinToString(", ")),
+                    text = stringResource(Res.string.baseline_symbols_note, symbols.joinToString(", ")),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -356,7 +370,7 @@ fun ParseScreen(
             data?.transferEstimated?.takeIf { it > 0 }?.let { count ->
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = pluralStringResource(R.plurals.transfer_cost_estimated, count, count),
+                    text = pluralStringResource(Res.plurals.transfer_cost_estimated, count, count),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -365,7 +379,7 @@ fun ParseScreen(
             data?.transferUnpriced?.takeIf { it > 0 }?.let { count ->
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = pluralStringResource(R.plurals.transfer_cost_unpriced, count, count),
+                    text = pluralStringResource(Res.plurals.transfer_cost_unpriced, count, count),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -375,7 +389,7 @@ fun ParseScreen(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = pluralStringResource(
-                        R.plurals.fx_unconverted_note,
+                        Res.plurals.fx_unconverted_note,
                         fxUnconverted.values.sum(),
                         fxUnconverted.values.sum(),
                         fxUnconverted.keys.sorted().joinToString(", "),
@@ -396,12 +410,12 @@ fun ParseScreen(
                 val noteText =
                     if (note.unprocessedRows > 0) {
                         stringResource(
-                            R.string.parse_incomplete_rows,
+                            Res.string.parse_incomplete_rows,
                             note.budgetSeconds,
                             note.unprocessedRows,
                         )
                     } else {
-                        stringResource(R.string.parse_incomplete_aggregation, note.budgetSeconds)
+                        stringResource(Res.string.parse_incomplete_aggregation, note.budgetSeconds)
                     }
                 Text(
                     text = noteText,
@@ -420,7 +434,7 @@ fun ParseScreen(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = stringResource(
-                        R.string.incomplete_history_note,
+                        Res.string.incomplete_history_note,
                         notes.joinToString(", ") { "${it.name} (${it.balanceText})" },
                     ),
                     style = MaterialTheme.typography.bodySmall,
@@ -431,7 +445,7 @@ fun ParseScreen(
             if (attributionVisible) {
                 Spacer(Modifier.height(32.dp))
                 Text(
-                    text = attributionAnnotatedString(context),
+                    text = attributionAnnotatedString(),
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.fillMaxWidth(),
                 )

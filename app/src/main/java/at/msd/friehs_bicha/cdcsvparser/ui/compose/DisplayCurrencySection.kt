@@ -18,16 +18,21 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLocale
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.price.DisplayRates
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.display_currency_help
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.display_currency_loading
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.display_currency_no_rate
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.display_currency_rate
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.display_currency_title
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The display currency setting: EUR / USD / CHF / GBP chips and the rate in
@@ -41,10 +46,10 @@ fun DisplayCurrencySection() {
     var loading by remember { mutableStateOf(false) }
 
     Column {
-        Text(stringResource(R.string.display_currency_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(Res.string.display_currency_title), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(4.dp))
         Text(
-            stringResource(R.string.display_currency_help),
+            stringResource(Res.string.display_currency_help),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -69,9 +74,9 @@ fun DisplayCurrencySection() {
         val caption = when {
             selected == "EUR" -> null
             state.code == selected ->
-                stringResource(R.string.display_currency_rate, Fmt.fixed(state.perEur, 4, LocalLocale.current.toLanguageTag()), DisplayCurrency.symbolOf(selected))
-            loading -> stringResource(R.string.display_currency_loading, selected)
-            else -> stringResource(R.string.display_currency_no_rate, selected)
+                stringResource(Res.string.display_currency_rate, Fmt.fixed(state.perEur, 4, LocalLocale.current.toLanguageTag()), DisplayCurrency.symbolOf(selected))
+            loading -> stringResource(Res.string.display_currency_loading, selected)
+            else -> stringResource(Res.string.display_currency_no_rate, selected)
         }
         caption?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

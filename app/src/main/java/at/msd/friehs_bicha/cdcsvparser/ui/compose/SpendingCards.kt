@@ -21,16 +21,43 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.SpendingLines
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_total
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_add_budget
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_budget_bank_only
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_budget_progress
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_budget_split
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_categories
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_category_set_by_you
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_empty_month
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_history
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_history_a11y
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_history_all
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_history_average
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_history_budget
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_history_empty
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_merchants
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_merchants_help
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_newer_month
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_older_month
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_payments
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_per_days
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_per_month
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_per_week
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_per_year
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_recurring
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_recurring_empty
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_recurring_next
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_recurring_total
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
 import at.msd.friehs_bicha.cdcsvparser.ui.display.monthTitle
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import kotlinx.datetime.YearMonth
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun MonthSelector(
@@ -45,7 +72,7 @@ internal fun MonthSelector(
     }
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onOlder, enabled = canGoOlder) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.spending_older_month))
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(Res.string.spending_older_month))
         }
         Text(
             text = label,
@@ -53,7 +80,7 @@ internal fun MonthSelector(
             modifier = Modifier.weight(1f),
         )
         IconButton(onClick = onNewer, enabled = canGoNewer) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.spending_newer_month))
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(Res.string.spending_newer_month))
         }
     }
 }
@@ -64,10 +91,10 @@ internal fun CategoriesCard(state: SpendingState, onCategoryClick: (String) -> U
     val spent = state.categories.associateBy { it.category }
     // Categories with spending or a budget, in the core's vocabulary order.
     val shown = SpendingLines.CATEGORIES.filter { it in spent || it in budgets }
-    TitledCard(stringResource(R.string.spending_categories), spacing = 8.dp) {
+    TitledCard(stringResource(Res.string.spending_categories), spacing = 8.dp) {
         if (shown.isEmpty()) {
             Text(
-                stringResource(R.string.spending_empty_month),
+                stringResource(Res.string.spending_empty_month),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -78,13 +105,13 @@ internal fun CategoriesCard(state: SpendingState, onCategoryClick: (String) -> U
         val total = state.categories.sumOf { it.eur }
         if (shown.isNotEmpty()) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(stringResource(R.string.assets_total), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(Res.string.assets_total), style = MaterialTheme.typography.titleSmall)
                 Text(StringHelper.formatAmountToString(total), style = MaterialTheme.typography.titleSmall)
             }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             OutlinedButton(onClick = onAddBudget, modifier = Modifier.a11yTarget()) {
-                Text(stringResource(R.string.spending_add_budget))
+                Text(stringResource(Res.string.spending_add_budget))
             }
         }
     }
@@ -111,7 +138,7 @@ private fun CategoryRow(category: String, eur: Double, budget: SpendingLines.Bud
             )
             Text(
                 text = stringResource(
-                    R.string.spending_budget_progress,
+                    Res.string.spending_budget_progress,
                     StringHelper.formatAmountToString(budget.spentEur),
                     StringHelper.formatAmountToString(budget.limitEur),
                     budget.percent.toInt(),
@@ -122,10 +149,10 @@ private fun CategoryRow(category: String, eur: Double, budget: SpendingLines.Bud
             budget.splitParts()?.let { (card, bank) ->
                 Text(
                     text = if (card == null) {
-                        stringResource(R.string.spending_budget_bank_only, StringHelper.formatAmountToString(bank))
+                        stringResource(Res.string.spending_budget_bank_only, StringHelper.formatAmountToString(bank))
                     } else {
                         stringResource(
-                            R.string.spending_budget_split,
+                            Res.string.spending_budget_split,
                             StringHelper.formatAmountToString(card),
                             StringHelper.formatAmountToString(bank),
                         )
@@ -140,12 +167,12 @@ private fun CategoryRow(category: String, eur: Double, budget: SpendingLines.Bud
 
 @Composable
 internal fun HistoryCard(history: SpendingLines.SpendHistory, category: String?, onSelect: (String?) -> Unit) {
-    TitledCard(stringResource(R.string.spending_history), spacing = 8.dp) {
+    TitledCard(stringResource(Res.string.spending_history), spacing = 8.dp) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
                 selected = category == null,
                 onClick = { onSelect(null) },
-                label = { Text(stringResource(R.string.spending_history_all)) },
+                label = { Text(stringResource(Res.string.spending_history_all)) },
             )
             SpendingLines.CATEGORIES.forEach { c ->
                 FilterChip(
@@ -157,16 +184,16 @@ internal fun HistoryCard(history: SpendingLines.SpendHistory, category: String?,
         }
         if (history.months.isEmpty()) {
             Text(
-                stringResource(R.string.spending_history_empty),
+                stringResource(Res.string.spending_history_empty),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             return@TitledCard
         }
         val average = history.months.sumOf { it.second } / history.months.size
-        val averageText = stringResource(R.string.spending_history_average, StringHelper.formatAmountToString(average))
+        val averageText = stringResource(Res.string.spending_history_average, StringHelper.formatAmountToString(average))
         val limitLabel = history.limitEur?.let {
-            stringResource(R.string.spending_history_budget, StringHelper.formatAmountToString(it))
+            stringResource(Res.string.spending_history_budget, StringHelper.formatAmountToString(it))
         } ?: ""
         SpendingHistoryChart(
             months = history.months,
@@ -176,7 +203,7 @@ internal fun HistoryCard(history: SpendingLines.SpendHistory, category: String?,
             limitColor = toArgbInt(MaterialTheme.colorScheme.tertiary),
             labelColor = toArgbInt(MaterialTheme.colorScheme.onSurfaceVariant),
             gridColor = toArgbInt(MaterialTheme.colorScheme.outlineVariant),
-            a11yDescription = pluralStringResource(R.plurals.spending_history_a11y, history.months.size, history.months.size) +
+            a11yDescription = pluralStringResource(Res.plurals.spending_history_a11y, history.months.size, history.months.size) +
                 ", " + averageText,
         )
         Text(
@@ -190,9 +217,9 @@ internal fun HistoryCard(history: SpendingLines.SpendHistory, category: String?,
 @Composable
 internal fun MerchantsCard(merchants: List<SpendingLines.MerchantSpend>, onMerchantClick: (SpendingLines.MerchantSpend) -> Unit) {
     if (merchants.isEmpty()) return
-    TitledCard(stringResource(R.string.spending_merchants), spacing = 8.dp) {
+    TitledCard(stringResource(Res.string.spending_merchants), spacing = 8.dp) {
         Text(
-            stringResource(R.string.spending_merchants_help),
+            stringResource(Res.string.spending_merchants_help),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -208,7 +235,7 @@ internal fun MerchantsCard(merchants: List<SpendingLines.MerchantSpend>, onMerch
                     Text(m.merchant, style = MaterialTheme.typography.bodyLarge)
                     val category = stringResource(categoryLabelRes(m.category))
                     Text(
-                        text = if (m.overridden) stringResource(R.string.spending_category_set_by_you, category) else category,
+                        text = if (m.overridden) stringResource(Res.string.spending_category_set_by_you, category) else category,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -221,10 +248,10 @@ internal fun MerchantsCard(merchants: List<SpendingLines.MerchantSpend>, onMerch
 
 @Composable
 internal fun RecurringCard(recurring: List<SpendingLines.Recurring>) {
-    TitledCard(stringResource(R.string.spending_recurring), spacing = 8.dp) {
+    TitledCard(stringResource(Res.string.spending_recurring), spacing = 8.dp) {
         if (recurring.isEmpty()) {
             Text(
-                stringResource(R.string.spending_recurring_empty),
+                stringResource(Res.string.spending_recurring_empty),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -232,7 +259,7 @@ internal fun RecurringCard(recurring: List<SpendingLines.Recurring>) {
         }
         Text(
             stringResource(
-                R.string.spending_recurring_total,
+                Res.string.spending_recurring_total,
                 StringHelper.formatAmountToString(recurring.sumOf { it.monthlyEur }),
             ),
             style = MaterialTheme.typography.bodyMedium,
@@ -242,17 +269,17 @@ internal fun RecurringCard(recurring: List<SpendingLines.Recurring>) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(r.merchant, style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        text = stringResource(R.string.spending_recurring_next, DateFormats.day(r.next)) + " · " +
-                            pluralStringResource(R.plurals.spending_payments, r.payments, r.payments),
+                        text = stringResource(Res.string.spending_recurring_next, DateFormats.day(r.next)) + " · " +
+                            pluralStringResource(Res.plurals.spending_payments, r.payments, r.payments),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 val per = when (r.cadence) {
-                    SpendingLines.Cadence.WEEKLY -> stringResource(R.string.spending_per_week)
-                    SpendingLines.Cadence.MONTHLY -> stringResource(R.string.spending_per_month)
-                    SpendingLines.Cadence.YEARLY -> stringResource(R.string.spending_per_year)
-                    SpendingLines.Cadence.DAYS -> pluralStringResource(R.plurals.spending_per_days, r.intervalDays, r.intervalDays)
+                    SpendingLines.Cadence.WEEKLY -> stringResource(Res.string.spending_per_week)
+                    SpendingLines.Cadence.MONTHLY -> stringResource(Res.string.spending_per_month)
+                    SpendingLines.Cadence.YEARLY -> stringResource(Res.string.spending_per_year)
+                    SpendingLines.Cadence.DAYS -> pluralStringResource(Res.plurals.spending_per_days, r.intervalDays, r.intervalDays)
                 }
                 Text(
                     text = (if (r.variable) "~" else "") + StringHelper.formatAmountToString(r.typicalEur) + " " + per,

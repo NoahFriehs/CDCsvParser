@@ -42,10 +42,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.allocation_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.filter_coin_list
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sort_amount
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sort_amount_asset
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sort_asc
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sort_desc
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sort_percent
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sort_transactions
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_baseline_price
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_estimated_price
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_show_outside
 import at.msd.friehs_bicha.cdcsvparser.ui.display.PartSummary
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow
@@ -53,6 +63,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.nav.ScrollToTopOnReselect
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.TopTab
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
+import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 /** From this many positions in a part the search field stands open. */
@@ -87,14 +98,14 @@ fun WalletViewScreen(
     val holdings = part == WalletPart.CRYPTO || part == WalletPart.SECURITIES
 
     val sortValues = listOf(
-        stringResource(R.string.sort_amount),
-        stringResource(R.string.sort_amount_asset),
-        stringResource(R.string.sort_percent),
-        stringResource(R.string.sort_transactions),
+        stringResource(Res.string.sort_amount),
+        stringResource(Res.string.sort_amount_asset),
+        stringResource(Res.string.sort_percent),
+        stringResource(Res.string.sort_transactions),
     )
     val directions = listOf(
-        stringResource(R.string.sort_desc),
-        stringResource(R.string.sort_asc),
+        stringResource(Res.string.sort_desc),
+        stringResource(Res.string.sort_asc),
     )
 
     val listState = rememberLazyListState()
@@ -144,7 +155,7 @@ fun WalletViewScreen(
                             TextField(
                                 value = search,
                                 onValueChange = { search = it; onSearchChanged(it) },
-                                placeholder = { Text(stringResource(R.string.filter_coin_list)) },
+                                placeholder = { Text(stringResource(Res.string.filter_coin_list)) },
                                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                                 singleLine = true,
                                 shape = RoundedCornerShape(28.dp),
@@ -156,7 +167,7 @@ fun WalletViewScreen(
                             )
                         } else {
                             IconButton(onClick = { searchOpen = true }) {
-                                Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.filter_coin_list))
+                                Icon(Icons.Filled.Search, contentDescription = stringResource(Res.string.filter_coin_list))
                             }
                             Spacer(Modifier.weight(1f))
                         }
@@ -205,7 +216,7 @@ fun WalletViewScreen(
                                 if (hasOutside) {
                                     HorizontalDivider()
                                     DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.wallets_show_outside)) },
+                                        text = { Text(stringResource(Res.string.wallets_show_outside)) },
                                         leadingIcon = { Checkbox(checked = outsideShown, onCheckedChange = null) },
                                         onClick = {
                                             onOutsideShown(!outsideShown)
@@ -235,7 +246,7 @@ fun WalletViewScreen(
                             contentDescription = null,
                         )
                         Text(
-                            text = stringResource(R.string.allocation_title),
+                            text = stringResource(Res.string.allocation_title),
                             style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.padding(start = 4.dp),
                         )
@@ -256,7 +267,7 @@ fun WalletViewScreen(
 @Composable
 internal fun EstimatedPriceLabel() {
     Text(
-        text = stringResource(R.string.wallet_estimated_price),
+        text = stringResource(Res.string.wallet_estimated_price),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -266,7 +277,7 @@ internal fun EstimatedPriceLabel() {
 @Composable
 internal fun BaselinePriceLabel() {
     Text(
-        text = stringResource(R.string.wallet_baseline_price),
+        text = stringResource(Res.string.wallet_baseline_price),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

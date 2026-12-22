@@ -1,8 +1,16 @@
 package at.msd.friehs_bicha.cdcsvparser
 
 import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.transaction_type_credit
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.transaction_type_debit
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_crypto_deposit
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_crypto_purchase
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_crypto_sale
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_savings_plan
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_security_buy
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_security_sell
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionType
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ProfitTrend
@@ -26,13 +34,13 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionRows
 import at.msd.friehs_bicha.cdcsvparser.ui.display.walletRow
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
+import kotlinx.datetime.LocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import kotlinx.datetime.LocalDateTime
 
 class RowModelsTest {
 
@@ -106,12 +114,12 @@ class RowModelsTest {
     @Test
     fun securityAndSaleRowsGetTheirOwnLabel() {
         val type = TransactionType.crypto_purchase
-        assertEquals(R.string.tx_kind_savings_plan, transactionLabel(type, "IE00B4L5Y983", 0.5, "Savings plan execution IE00B4L5Y983 X, quantity: 0.5"))
-        assertEquals(R.string.tx_kind_savings_plan, transactionLabel(type, "IE00B4L5Y983", 0.5, "Sparplanausführung IE00B4L5Y983 X, Menge: 0.5"))
-        assertEquals(R.string.tx_kind_security_buy, transactionLabel(type, "IE00B4L5Y983", 1.0, "Buy trade IE00B4L5Y983 X, quantity: 1"))
-        assertEquals(R.string.tx_kind_security_sell, transactionLabel(type, "IE00B4L5Y983", -1.0, "Sell trade"))
-        assertEquals(R.string.tx_kind_crypto_sale, transactionLabel(type, "BTC", -0.1, ""))
-        assertEquals(R.string.tx_kind_crypto_purchase, transactionLabel(type, "BTC", 0.1, ""))
+        assertEquals(Res.string.tx_kind_savings_plan, transactionLabel(type, "IE00B4L5Y983", 0.5, "Savings plan execution IE00B4L5Y983 X, quantity: 0.5"))
+        assertEquals(Res.string.tx_kind_savings_plan, transactionLabel(type, "IE00B4L5Y983", 0.5, "Sparplanausführung IE00B4L5Y983 X, Menge: 0.5"))
+        assertEquals(Res.string.tx_kind_security_buy, transactionLabel(type, "IE00B4L5Y983", 1.0, "Buy trade IE00B4L5Y983 X, quantity: 1"))
+        assertEquals(Res.string.tx_kind_security_sell, transactionLabel(type, "IE00B4L5Y983", -1.0, "Sell trade"))
+        assertEquals(Res.string.tx_kind_crypto_sale, transactionLabel(type, "BTC", -0.1, ""))
+        assertEquals(Res.string.tx_kind_crypto_purchase, transactionLabel(type, "BTC", 0.1, ""))
     }
 
     @Test
@@ -176,17 +184,17 @@ class RowModelsTest {
     @Test
     fun aRowWithoutAKindReadsByItsDirectionButACardRowByItsMerchant() {
         val str = TransactionType.STRING
-        assertEquals(R.string.transaction_type_debit, rowKindLabel(str, "EUR", -50.0, "Persist Wallet", isCard = false))
-        assertEquals(R.string.transaction_type_credit, rowKindLabel(str, "ETH", 0.1, "", isCard = false))
+        assertEquals(Res.string.transaction_type_debit, rowKindLabel(str, "EUR", -50.0, "Persist Wallet", isCard = false))
+        assertEquals(Res.string.transaction_type_credit, rowKindLabel(str, "ETH", 0.1, "", isCard = false))
         assertNull(rowKindLabel(str, "EUR", -12.0, "Bakery", isCard = true))
-        assertEquals(R.string.tx_kind_crypto_deposit, rowKindLabel(TransactionType.crypto_deposit, "ETH", 0.1, "", isCard = false))
+        assertEquals(Res.string.tx_kind_crypto_deposit, rowKindLabel(TransactionType.crypto_deposit, "ETH", 0.1, "", isCard = false))
     }
 
     @Test
     fun theCashSideOfATradeReadsAsTheTrade() {
         val type = TransactionType.crypto_purchase
-        assertEquals(R.string.tx_kind_crypto_purchase, transactionLabel(type, "EUR", -50.0, ""))
-        assertEquals(R.string.tx_kind_crypto_sale, transactionLabel(type, "EUR", 50.0, ""))
+        assertEquals(Res.string.tx_kind_crypto_purchase, transactionLabel(type, "EUR", -50.0, ""))
+        assertEquals(Res.string.tx_kind_crypto_sale, transactionLabel(type, "EUR", 50.0, ""))
     }
 
     @Test

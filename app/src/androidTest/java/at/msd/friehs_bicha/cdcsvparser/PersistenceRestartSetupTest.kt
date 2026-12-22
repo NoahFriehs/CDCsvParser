@@ -1,10 +1,11 @@
 package at.msd.friehs_bicha.cdcsvparser
 
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_data_local
+import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * The SETUP legs of the persistence-across-restart sequence. Each test
@@ -54,7 +55,7 @@ internal class PersistenceRestartSetupTest : PersistenceRestartSupport(wipesAtSt
         )
 
         openSettings()
-        toggleSwitch(str(R.string.keep_data_local))
+        toggleSwitch(str(Res.string.keep_data_local))
         // The host kills the process right after this leg: an uncommitted
         // toggle would make the restart land on the main screen and the
         // assertion fail for the wrong reason.
@@ -70,7 +71,7 @@ internal class PersistenceRestartSetupTest : PersistenceRestartSupport(wipesAtSt
     fun flipFastStartToggles() {
         ensureOnOverview()
         openSettings()
-        toggleSwitch(str(R.string.keep_data_local))
+        toggleSwitch(str(Res.string.keep_data_local))
         awaitFastStartCommitted()
     }
 

@@ -14,7 +14,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
@@ -22,9 +21,21 @@ import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.price.IntradayHistory
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.benchmark_msci_world
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_interval_auto
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_no_data
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_options
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_salary_jump
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_series_summary
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_vs
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.no_internet_connection
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.range_active
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.series_all
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The chart panel (point-in-time historical pricing): series picker +
@@ -141,7 +152,7 @@ internal fun ChartPanel(
     for (stats in seriesStats) {
         summaryParts.add(
             stringResource(
-                R.string.chart_series_summary,
+                Res.string.chart_series_summary,
                 stats.label,
                 bucketLabel(stats.firstKey, timeFrame),
                 bucketLabel(stats.lastKey, timeFrame),
@@ -173,19 +184,19 @@ internal fun ChartPanel(
 
     // What the chart shows, in one line under the title: the series, the
     // interval and the comparison - the controls themselves sit in the sheet.
-    val seriesLabel = if (isAll) stringResource(R.string.series_all) else stringResource(selectedSeries.labelRes)
+    val seriesLabel = if (isAll) stringResource(Res.string.series_all) else stringResource(selectedSeries.labelRes)
     val summary = listOfNotNull(
         activeScope?.let { Securities.label(it, walletNames) },
         if (inWalletMode) null else seriesLabel,
         if (autoFrame != null) {
-            stringResource(R.string.chart_interval_auto, stringResource(autoFrame.labelRes))
+            stringResource(Res.string.chart_interval_auto, stringResource(autoFrame.labelRes))
         } else {
             stringResource(timeFrame.labelRes)
         },
         benchmark.takeIf { benchmarkAllowed && it.isNotEmpty() }?.let {
-            stringResource(R.string.chart_vs, if (it == ChartBenchmark.MSCI_WORLD) stringResource(R.string.benchmark_msci_world) else it)
+            stringResource(Res.string.chart_vs, if (it == ChartBenchmark.MSCI_WORLD) stringResource(Res.string.benchmark_msci_world) else it)
         },
-        state.customRange?.let { stringResource(R.string.range_active, shortDate(it.first), shortDate(it.second)) },
+        state.customRange?.let { stringResource(Res.string.range_active, shortDate(it.first), shortDate(it.second)) },
     ).joinToString(" · ")
 
     Column {
@@ -204,7 +215,7 @@ internal fun ChartPanel(
                 }
             }
             IconButton(onClick = { state.open(ChartSheet.OPTIONS) }) {
-                Icon(painterResource(R.drawable.ic_tune_24), contentDescription = stringResource(R.string.chart_options))
+                Icon(painterResource(R.drawable.ic_tune_24), contentDescription = stringResource(Res.string.chart_options))
             }
         }
         ChartNotes(
@@ -219,10 +230,10 @@ internal fun ChartPanel(
             // Offline, and no price history to value the stock series from:
             // nothing to show (a cached history is still drawable offline).
             noInternet && visibleStock && history.isEmpty() ->
-                ChartEmptyState(stringResource(R.string.no_internet_connection))
+                ChartEmptyState(stringResource(Res.string.no_internet_connection))
 
             (if (useOverlay) overlay?.first.isNullOrEmpty() else points.isEmpty()) ->
-                ChartEmptyState(stringResource(R.string.chart_no_data))
+                ChartEmptyState(stringResource(Res.string.chart_no_data))
 
             useOverlay -> {
                 val (overlayGrid, overlayAligned) =
@@ -252,7 +263,7 @@ internal fun ChartPanel(
                     onPointSelected = { state.selectedPoint = it },
                     benchmark = model.benchmarkLine,
                     benchmarkColor = benchmarkColor,
-                    markers = jumpMarkers.map { (i, pct) -> i to stringResource(R.string.chart_salary_jump, (if (pct >= 0) "+" else "") + pct) },
+                    markers = jumpMarkers.map { (i, pct) -> i to stringResource(Res.string.chart_salary_jump, (if (pct >= 0) "+" else "") + pct) },
                     markerColor = toArgbInt(MaterialTheme.colorScheme.tertiary),
                 )
                 if (benchmarkAllowed && benchmark.isNotEmpty()) {

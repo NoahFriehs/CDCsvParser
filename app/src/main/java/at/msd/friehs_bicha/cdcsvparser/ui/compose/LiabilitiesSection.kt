@@ -19,16 +19,34 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
-import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.liabilities_add
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.liabilities_empty
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.liabilities_end_before_start
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.liabilities_field_end
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.liabilities_field_label
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.liabilities_field_payment
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.liabilities_field_principal
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.liabilities_field_rate
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.liabilities_field_start
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.liabilities_help
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.liabilities_invalid
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.liabilities_per_month
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.liabilities_save
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.liabilities_save_failed
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.liabilities_section
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.liabilities_total
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.liability_dialog_title
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
+import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import java.util.UUID
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.stringResource
 
 /** The dialog state: [initial] = null is an add, a parsed row is an edit. */
 data class LiabilityDialogState(val initial: LiabilityLine?)
@@ -45,12 +63,12 @@ fun LiabilitiesSection(onChanged: () -> Unit = {}) {
 
     // Hoisted before any coroutine lambda (stringResource is
     // composable-only).
-    val title = stringResource(R.string.liabilities_section)
-    val help = stringResource(R.string.liabilities_help)
-    val addLabel = stringResource(R.string.liabilities_add)
-    val emptyText = stringResource(R.string.liabilities_empty)
-    val perMonth = stringResource(R.string.liabilities_per_month)
-    val totalLabel = stringResource(R.string.liabilities_total)
+    val title = stringResource(Res.string.liabilities_section)
+    val help = stringResource(Res.string.liabilities_help)
+    val addLabel = stringResource(Res.string.liabilities_add)
+    val emptyText = stringResource(Res.string.liabilities_empty)
+    val perMonth = stringResource(Res.string.liabilities_per_month)
+    val totalLabel = stringResource(Res.string.liabilities_total)
 
     val section = rememberSheetSection(LiabilityLine.KIND, LiabilityLine::parse, { it.id }, onChanged)
     var dialog by remember { mutableStateOf<LiabilityDialogState?>(null) }
@@ -160,15 +178,15 @@ private fun LiabilityDialog(
     onDismiss: () -> Unit,
     onSave: (String) -> Unit,
 ) {
-    val labelPlaceholder = stringResource(R.string.liabilities_field_label)
-    val principalPlaceholder = stringResource(R.string.liabilities_field_principal)
-    val ratePlaceholder = stringResource(R.string.liabilities_field_rate)
-    val startPlaceholder = stringResource(R.string.liabilities_field_start)
-    val endPlaceholder = stringResource(R.string.liabilities_field_end)
-    val paymentPlaceholder = stringResource(R.string.liabilities_field_payment)
-    val saveLabel = stringResource(R.string.liabilities_save)
-    val cancelLabel = stringResource(R.string.cancel)
-    val invalidHint = stringResource(R.string.liabilities_invalid)
+    val labelPlaceholder = stringResource(Res.string.liabilities_field_label)
+    val principalPlaceholder = stringResource(Res.string.liabilities_field_principal)
+    val ratePlaceholder = stringResource(Res.string.liabilities_field_rate)
+    val startPlaceholder = stringResource(Res.string.liabilities_field_start)
+    val endPlaceholder = stringResource(Res.string.liabilities_field_end)
+    val paymentPlaceholder = stringResource(Res.string.liabilities_field_payment)
+    val saveLabel = stringResource(Res.string.liabilities_save)
+    val cancelLabel = stringResource(Res.string.cancel)
+    val invalidHint = stringResource(Res.string.liabilities_invalid)
 
     val initial = state.initial
     var label by remember(initial) { mutableStateOf(initial?.label ?: "") }
@@ -192,7 +210,7 @@ private fun LiabilityDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.liability_dialog_title)) },
+        title = { Text(stringResource(Res.string.liability_dialog_title)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 LabeledField(
@@ -252,14 +270,14 @@ private fun LiabilityDialog(
                 if (error != null) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = if (error == InvalidField.DateOrder) stringResource(R.string.liabilities_end_before_start) else invalidHint,
+                        text = if (error == InvalidField.DateOrder) stringResource(Res.string.liabilities_end_before_start) else invalidHint,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
                 } else if (coreRejected) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = stringResource(R.string.liabilities_save_failed),
+                        text = stringResource(Res.string.liabilities_save_failed),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )

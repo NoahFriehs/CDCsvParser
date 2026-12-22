@@ -17,10 +17,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_neu_first
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_neu_first_hint
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun TaxCard(title: String, content: @Composable () -> Unit) {
@@ -98,13 +100,13 @@ internal fun NeuFirstChoice(on: Boolean, onChange: (Boolean) -> Unit) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    stringResource(R.string.tax_neu_first),
+                    stringResource(Res.string.tax_neu_first),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f).padding(end = 8.dp),
                 )
                 Switch(checked = on, onCheckedChange = onChange)
             }
-            TaxNote(stringResource(R.string.tax_neu_first_hint))
+            TaxNote(stringResource(Res.string.tax_neu_first_hint))
         }
     }
 }

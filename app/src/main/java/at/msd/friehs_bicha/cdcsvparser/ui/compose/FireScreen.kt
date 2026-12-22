@@ -27,21 +27,89 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.FireOverview
 import at.msd.friehs_bicha.cdcsvparser.app.FireSettings
 import at.msd.friehs_bicha.cdcsvparser.app.FireSource
 import at.msd.friehs_bicha.cdcsvparser.app.networth.UnpricedResidue
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_after_lasts
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_after_lasts_forever
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_after_lasts_until
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_after_pension
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_after_success
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_after_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_after_withdraw
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_after_withdraw_note
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_age
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_card_progress
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_card_setup
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_card_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_chance_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_chance_within
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_chart_a11y
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_chart_caption
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_chart_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_coast_date
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_coast_date_never
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_coast_date_note
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_coast_date_now
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_coast_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_coast_monthly
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_coast_monthly_note
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_coast_reached
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_coast_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_coast_to_go
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_edit
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_end_age
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_end_default
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_expenses
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_expenses_auto
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_expenses_measured
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_expenses_short
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_footnote
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_in
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_in_euros_of
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_inflation
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_inputs_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_investable
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_manual
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_no_number
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_nominal_note
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_not_set
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_number
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_out_of_reach
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_pension
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_pension_from_age
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_pension_from_stop
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_percent_reached
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_reached
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_return
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_savings
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_savings_auto
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_savings_flat
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_savings_growth
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_savings_indexed
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_savings_measured
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_savings_none
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_show_nominal
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_show_today
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_stop
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_stop_age
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_stop_fire_date
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_swr
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_time_left
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_volatility
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_empty
 import at.msd.friehs_bicha.cdcsvparser.ui.display.monthTitle
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import kotlinx.datetime.YearMonth
 import kotlinx.datetime.number
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** The FIRE month as the user reads it ("January 2037"). */
 private fun monthText(month: YearMonth): String = monthTitle(month)
@@ -56,10 +124,10 @@ private fun money(eur: Double): String = StringHelper.formatAmountToString(eur, 
 private fun fireStatus(fire: FireOverview): String {
     val fireMonth = fire.fireMonth
     return when {
-        fire.fireNumberEur == null -> stringResource(R.string.fire_card_setup)
-        fire.months == 0 -> stringResource(R.string.fire_reached)
-        fireMonth != null -> stringResource(R.string.fire_in, monthText(fireMonth))
-        else -> stringResource(R.string.fire_out_of_reach)
+        fire.fireNumberEur == null -> stringResource(Res.string.fire_card_setup)
+        fire.months == 0 -> stringResource(Res.string.fire_reached)
+        fireMonth != null -> stringResource(Res.string.fire_in, monthText(fireMonth))
+        else -> stringResource(Res.string.fire_out_of_reach)
     }
 }
 
@@ -72,14 +140,14 @@ fun FireSummaryCard(fire: FireOverview, onClick: () -> Unit) {
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(stringResource(R.string.fire_card_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(Res.string.fire_card_title), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
             val number = fire.fireNumberEur
             if (number != null) {
                 FireProgressBar(fire.progress ?: 0.0)
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    stringResource(R.string.fire_card_progress, money(fire.investableEur), money(number)),
+                    stringResource(Res.string.fire_card_progress, money(fire.investableEur), money(number)),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -119,7 +187,7 @@ fun FireScreen(
     ) {
         if (fire == null) {
             Text(
-                stringResource(R.string.networth_empty),
+                stringResource(Res.string.networth_empty),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -128,8 +196,8 @@ fun FireScreen(
         var nominal by remember { mutableStateOf(false) }
         val shown = remember(fire, nominal) { fire.shown(YearMonth.now(), nominal) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = !nominal, onClick = { nominal = false }, label = { Text(stringResource(R.string.fire_show_today)) })
-            FilterChip(selected = nominal, onClick = { nominal = true }, label = { Text(stringResource(R.string.fire_show_nominal)) })
+            FilterChip(selected = !nominal, onClick = { nominal = false }, label = { Text(stringResource(Res.string.fire_show_today)) })
+            FilterChip(selected = nominal, onClick = { nominal = true }, label = { Text(stringResource(Res.string.fire_show_nominal)) })
         }
         HeaderCard(fire, shown)
         UnpricedResidueNote(residue)
@@ -138,7 +206,7 @@ fun FireScreen(
         fire.withdrawal?.let { AfterFireCard(it, shown) }
         if (fire.projection.isNotEmpty()) ProjectionCard(fire, nominal)
         Text(
-            stringResource(R.string.fire_footnote),
+            stringResource(Res.string.fire_footnote),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -169,34 +237,34 @@ private fun ValueRow(label: String, value: String, note: String? = null, emphasi
 /** The month note of a figure in future euros; null = today's euros. */
 @Composable
 private fun eurosOf(figure: FireOverview.Dated?): String? =
-    figure?.month?.let { stringResource(R.string.fire_in_euros_of, monthText(it)) }
+    figure?.month?.let { stringResource(Res.string.fire_in_euros_of, monthText(it)) }
 
 @Composable
 private fun HeaderCard(fire: FireOverview, shown: FireOverview.Shown) {
     TitledCard(null) {
-        ValueRow(stringResource(R.string.fire_investable), money(fire.investableEur))
+        ValueRow(stringResource(Res.string.fire_investable), money(fire.investableEur))
         val number = shown.fireNumber
         if (number == null) {
             Text(
-                stringResource(R.string.fire_no_number),
+                stringResource(Res.string.fire_no_number),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             return@TitledCard
         }
-        ValueRow(stringResource(R.string.fire_number), money(number.eur), note = eurosOf(number))
+        ValueRow(stringResource(Res.string.fire_number), money(number.eur), note = eurosOf(number))
         Spacer(Modifier.height(4.dp))
         FireProgressBar(fire.progress ?: 0.0)
         Row {
             Text(
-                stringResource(R.string.fire_percent_reached, percentText(fire.progress ?: 0.0)),
+                stringResource(Res.string.fire_percent_reached, percentText(fire.progress ?: 0.0)),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f),
             )
             val months = fire.months
             if (months != null && months > 0) {
                 Text(
-                    stringResource(R.string.fire_time_left, months / 12, months % 12),
+                    stringResource(Res.string.fire_time_left, months / 12, months % 12),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -213,67 +281,67 @@ private fun HeaderCard(fire: FireOverview, shown: FireOverview.Shown) {
 @Composable
 private fun InputsCard(fire: FireOverview, shown: FireOverview.Shown, onEdit: () -> Unit) {
     val s = fire.settings
-    val notSet = stringResource(R.string.fire_not_set)
-    TitledCard(stringResource(R.string.fire_inputs_title)) {
+    val notSet = stringResource(Res.string.fire_not_set)
+    TitledCard(stringResource(Res.string.fire_inputs_title)) {
         ValueRow(
-            stringResource(R.string.fire_expenses),
+            stringResource(Res.string.fire_expenses),
             shown.expensesYear?.let { money(it.eur) } ?: notSet,
             listOfNotNull(when (fire.expensesSource) {
-                FireSource.AUTO -> pluralStringResource(R.plurals.fire_expenses_auto, fire.expenseMonths, fire.expenseMonths)
-                FireSource.MEASURED -> stringResource(R.string.fire_expenses_measured)
-                FireSource.MANUAL -> stringResource(R.string.fire_manual)
+                FireSource.AUTO -> pluralStringResource(Res.plurals.fire_expenses_auto, fire.expenseMonths, fire.expenseMonths)
+                FireSource.MEASURED -> stringResource(Res.string.fire_expenses_measured)
+                FireSource.MANUAL -> stringResource(Res.string.fire_manual)
                 // Spending exists but spans too few months for a year.
                 FireSource.NONE -> if (fire.expenseMonths > 0) {
-                    pluralStringResource(R.plurals.fire_expenses_short, fire.expenseMonths, fire.expenseMonths)
+                    pluralStringResource(Res.plurals.fire_expenses_short, fire.expenseMonths, fire.expenseMonths)
                 } else {
                     null
                 }
             }, eurosOf(shown.expensesYear)).joinToString(" · ").ifEmpty { null },
         )
         ValueRow(
-            stringResource(R.string.fire_savings),
+            stringResource(Res.string.fire_savings),
             money(fire.savingsMonthEur ?: 0.0),
             when (fire.savingsSource) {
-                FireSource.AUTO -> stringResource(R.string.fire_savings_auto)
-                FireSource.MEASURED -> stringResource(R.string.fire_savings_measured)
-                FireSource.MANUAL -> stringResource(R.string.fire_manual)
-                FireSource.NONE -> stringResource(R.string.fire_savings_none)
+                FireSource.AUTO -> stringResource(Res.string.fire_savings_auto)
+                FireSource.MEASURED -> stringResource(Res.string.fire_savings_measured)
+                FireSource.MANUAL -> stringResource(Res.string.fire_manual)
+                FireSource.NONE -> stringResource(Res.string.fire_savings_none)
             },
         )
         ValueRow(
-            stringResource(R.string.fire_savings_growth),
-            stringResource(if (s.savingsIndexed) R.string.fire_savings_indexed else R.string.fire_savings_flat),
+            stringResource(Res.string.fire_savings_growth),
+            stringResource(if (s.savingsIndexed) Res.string.fire_savings_indexed else Res.string.fire_savings_flat),
         )
-        ValueRow(stringResource(R.string.fire_swr), percentOf(s.swrPct))
-        ValueRow(stringResource(R.string.fire_return), percentOf(s.returnPct))
-        ValueRow(stringResource(R.string.fire_inflation), percentOf(s.inflationPct))
-        ValueRow(stringResource(R.string.fire_volatility), percentOf(s.volatilityPct))
+        ValueRow(stringResource(Res.string.fire_swr), percentOf(s.swrPct))
+        ValueRow(stringResource(Res.string.fire_return), percentOf(s.returnPct))
+        ValueRow(stringResource(Res.string.fire_inflation), percentOf(s.inflationPct))
+        ValueRow(stringResource(Res.string.fire_volatility), percentOf(s.volatilityPct))
         ValueRow(
-            stringResource(R.string.fire_age),
+            stringResource(Res.string.fire_age),
             fire.coast?.let { "${it.age} / ${it.retireAge}" } ?: notSet,
         )
         ValueRow(
-            stringResource(R.string.fire_stop),
+            stringResource(Res.string.fire_stop),
             s.stopMonth?.let { monthText(it) }
-                ?: s.stopAge?.let { stringResource(R.string.fire_stop_age, it) }
-                ?: stringResource(R.string.fire_stop_fire_date),
+                ?: s.stopAge?.let { stringResource(Res.string.fire_stop_age, it) }
+                ?: stringResource(Res.string.fire_stop_fire_date),
         )
         ValueRow(
-            stringResource(R.string.fire_pension),
+            stringResource(Res.string.fire_pension),
             shown.pension?.let { money(it.eur) } ?: notSet,
             shown.pension?.let {
                 // In future euros the month note replaces the "today's euros" part.
                 eurosOf(it)
-                    ?: s.pensionAge?.let { age -> stringResource(R.string.fire_pension_from_age, age) }
-                    ?: stringResource(R.string.fire_pension_from_stop)
+                    ?: s.pensionAge?.let { age -> stringResource(Res.string.fire_pension_from_age, age) }
+                    ?: stringResource(Res.string.fire_pension_from_stop)
             },
         )
         ValueRow(
-            stringResource(R.string.fire_end_age),
-            s.endAge?.toString() ?: if (s.birthYear != null) "100" else stringResource(R.string.fire_end_default),
+            stringResource(Res.string.fire_end_age),
+            s.endAge?.toString() ?: if (s.birthYear != null) "100" else stringResource(Res.string.fire_end_default),
         )
         Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-            TextButton(onClick = onEdit, modifier = Modifier.a11yTarget()) { Text(stringResource(R.string.fire_edit)) }
+            TextButton(onClick = onEdit, modifier = Modifier.a11yTarget()) { Text(stringResource(Res.string.fire_edit)) }
         }
     }
 }
@@ -284,13 +352,13 @@ private fun percentOf(pct: Double): String =
 @Composable
 private fun CoastCard(fire: FireOverview) {
     if (fire.fireNumberEur == null) return
-    TitledCard(stringResource(R.string.fire_coast_title)) {
+    TitledCard(stringResource(Res.string.fire_coast_title)) {
         val coast = fire.coast
         val text = when {
-            coast == null -> stringResource(R.string.fire_coast_hint)
-            coast.reached -> stringResource(R.string.fire_coast_reached, money(fire.investableEur), coast.retireAge)
+            coast == null -> stringResource(Res.string.fire_coast_hint)
+            coast.reached -> stringResource(Res.string.fire_coast_reached, money(fire.investableEur), coast.retireAge)
             else -> stringResource(
-                R.string.fire_coast_to_go,
+                Res.string.fire_coast_to_go,
                 money(coast.numberEur),
                 coast.retireAge,
                 money(coast.numberEur - fire.investableEur),
@@ -300,22 +368,22 @@ private fun CoastCard(fire: FireOverview) {
         val coastDate = fire.coastDate
         if (coast != null && coastDate != null) {
             ValueRow(
-                stringResource(R.string.fire_coast_date),
+                stringResource(Res.string.fire_coast_date),
                 when (coastDate) {
-                    FireOverview.CoastDate.Now -> stringResource(R.string.fire_coast_date_now)
+                    FireOverview.CoastDate.Now -> stringResource(Res.string.fire_coast_date_now)
                     is FireOverview.CoastDate.At -> monthText(coastDate.month)
-                    FireOverview.CoastDate.Never -> stringResource(R.string.fire_coast_date_never, coast.retireAge)
+                    FireOverview.CoastDate.Never -> stringResource(Res.string.fire_coast_date_never, coast.retireAge)
                 },
-                note = stringResource(R.string.fire_coast_date_note, coast.retireAge),
+                note = stringResource(Res.string.fire_coast_date_note, coast.retireAge),
             )
         }
         val needed = coast?.monthlyNeededEur
         if (coast != null && needed != null && !coast.reached) {
             // The age stays in the note line: next to the amount it read as part of it.
             ValueRow(
-                stringResource(R.string.fire_coast_monthly),
+                stringResource(Res.string.fire_coast_monthly),
                 money(needed),
-                note = stringResource(R.string.fire_coast_monthly_note, coast.retireAge),
+                note = stringResource(Res.string.fire_coast_monthly_note, coast.retireAge),
                 emphasized = true,
             )
         }
@@ -325,29 +393,29 @@ private fun CoastCard(fire: FireOverview) {
 /** The phase after the saving stops: when, how much is drawn, how long it lasts and how often. */
 @Composable
 private fun AfterFireCard(w: FireOverview.Withdrawal, shown: FireOverview.Shown) {
-    TitledCard(stringResource(R.string.fire_after_title)) {
-        ValueRow(stringResource(R.string.fire_stop), monthText(w.start))
+    TitledCard(stringResource(Res.string.fire_after_title)) {
+        ValueRow(stringResource(Res.string.fire_stop), monthText(w.start))
         ValueRow(
-            stringResource(R.string.fire_after_withdraw),
+            stringResource(Res.string.fire_after_withdraw),
             money(shown.withdrawYear?.eur ?: w.withdrawYearEur),
-            note = listOfNotNull(stringResource(R.string.fire_after_withdraw_note), eurosOf(shown.withdrawYear)).joinToString(" · "),
+            note = listOfNotNull(stringResource(Res.string.fire_after_withdraw_note), eurosOf(shown.withdrawYear)).joinToString(" · "),
         )
-        w.pensionFrom?.let { ValueRow(stringResource(R.string.fire_after_pension), monthText(it)) }
+        w.pensionFrom?.let { ValueRow(stringResource(Res.string.fire_after_pension), monthText(it)) }
         ValueRow(
-            stringResource(R.string.fire_after_lasts),
+            stringResource(Res.string.fire_after_lasts),
             w.depletion?.takeIf { w.lastsMonths != null }
-                ?.let { stringResource(R.string.fire_after_lasts_until, monthText(it)) }
-                ?: stringResource(R.string.fire_after_lasts_forever, monthText(w.end)),
-            note = w.lastsMonths?.let { stringResource(R.string.fire_time_left, it / 12, it % 12) },
+                ?.let { stringResource(Res.string.fire_after_lasts_until, monthText(it)) }
+                ?: stringResource(Res.string.fire_after_lasts_forever, monthText(w.end)),
+            note = w.lastsMonths?.let { stringResource(Res.string.fire_time_left, it / 12, it % 12) },
             emphasized = true,
         )
-        ValueRow(stringResource(R.string.fire_after_success, monthText(w.end)), percentText(w.successShare))
+        ValueRow(stringResource(Res.string.fire_after_success, monthText(w.end)), percentText(w.successShare))
     }
 }
 
 @Composable
 private fun ProjectionCard(fire: FireOverview, nominal: Boolean) {
-    TitledCard(stringResource(R.string.fire_chart_title)) {
+    TitledCard(stringResource(Res.string.fire_chart_title)) {
         val series = remember(fire, nominal) { fireChartSeries(fire, YearMonth.now(), nominal) }
         FireChart(
             series = series,
@@ -358,26 +426,26 @@ private fun ProjectionCard(fire: FireOverview, nominal: Boolean) {
             backgroundColor = toArgbInt(MaterialTheme.colorScheme.surfaceContainerHighest),
             targetColor = toArgbInt(MaterialTheme.colorScheme.tertiary),
             labelColor = toArgbInt(MaterialTheme.colorScheme.onSurfaceVariant),
-            a11yDescription = stringResource(R.string.fire_chart_a11y),
+            a11yDescription = stringResource(Res.string.fire_chart_a11y),
         )
         Text(
-            stringResource(R.string.fire_chart_caption),
+            stringResource(Res.string.fire_chart_caption),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (nominal) {
             Text(
-                stringResource(R.string.fire_nominal_note, percentOf(fire.settings.inflationPct)),
+                stringResource(Res.string.fire_nominal_note, percentOf(fire.settings.inflationPct)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         if (fire.fireNumberEur != null) {
             Spacer(Modifier.height(8.dp))
-            Text(stringResource(R.string.fire_chance_title), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(Res.string.fire_chance_title), style = MaterialTheme.typography.titleSmall)
             listOf(5, 10, 20, 30).forEach { years ->
                 fire.probabilityWithin(years)?.let { p ->
-                    ValueRow(pluralStringResource(R.plurals.fire_chance_within, years, years), percentText(p))
+                    ValueRow(pluralStringResource(Res.plurals.fire_chance_within, years, years), percentText(p))
                 }
             }
         }

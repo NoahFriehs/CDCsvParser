@@ -8,8 +8,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.app.LlmClient
 import at.msd.friehs_bicha.cdcsvparser.app.LlmSummary
@@ -17,11 +15,14 @@ import at.msd.friehs_bicha.cdcsvparser.app.MappingGuess
 import at.msd.friehs_bicha.cdcsvparser.app.MappingProfile
 import at.msd.friehs_bicha.cdcsvparser.app.MappingSuggest
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
-import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.core.MappedImport
+import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_default_name
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.MappingActions
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.MappingDialog
+import at.msd.friehs_bicha.cdcsvparser.util.writeAtomic
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
@@ -30,7 +31,7 @@ import java.nio.charset.CodingErrorAction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import at.msd.friehs_bicha.cdcsvparser.util.writeAtomic
+import org.jetbrains.compose.resources.stringResource
 
 private const val UTF8 = "UTF-8"
 private const val CP1252 = "windows-1252"
@@ -84,7 +85,7 @@ fun MappingHost(
     val raw = bytes ?: return
     var charset by remember(raw) { mutableStateOf(detectCharset(raw)) }
     val lines = remember(raw, charset) { String(raw, Charset.forName(charset)).removePrefix("\uFEFF").lines().dropLastWhile { it.isBlank() } }
-    val defaultName = stringResource(R.string.mapping_default_name)
+    val defaultName = stringResource(Res.string.mapping_default_name)
     val initial = remember(raw) { MappingGuess.guess(lines, "u${System.currentTimeMillis()}", defaultName) }
     val endpoint = remember { LlmClient.configured() }
     val templates by produceState(emptyList<MappingProfile>()) {

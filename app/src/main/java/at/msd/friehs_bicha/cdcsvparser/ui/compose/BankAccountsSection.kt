@@ -24,20 +24,30 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.BankAccount
 import at.msd.friehs_bicha.cdcsvparser.app.BankBalanceLine
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.bank_basis_flow
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.bank_basis_known
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.bank_basis_orphan
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.bank_dialog_amount
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.bank_dialog_day
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.bank_dialog_help
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.bank_dialog_invalid
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.bank_dialog_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ok
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
-import at.msd.friehs_bicha.cdcsvparser.core.CoreService
-import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The bank accounts under the Net worth breakdown: each account's balance
@@ -69,7 +79,7 @@ fun BankAccountsSection(accounts: List<BankAccount>, onChanged: () -> Unit) {
                     AccountHeadline(account.name, account.balance)
                     Detail(
                         stringResource(
-                            R.string.bank_basis_flow,
+                            Res.string.bank_basis_flow,
                             account.firstDay?.let { DateFormats.day(it) } ?: "–",
                         ),
                     )
@@ -83,7 +93,7 @@ fun BankAccountsSection(accounts: List<BankAccount>, onChanged: () -> Unit) {
                     AccountHeadline(account.name, account.balance)
                     Detail(
                         stringResource(
-                            R.string.bank_basis_known,
+                            Res.string.bank_basis_known,
                             DateFormats.day(anchor.day),
                             StringHelper.formatAmountToString(anchor.eur),
                         ),
@@ -99,7 +109,7 @@ fun BankAccountsSection(accounts: List<BankAccount>, onChanged: () -> Unit) {
                 onUndo = section.lineOf(orphan)?.let(section::undoOf),
             ) {
                 AccountHeadline(orphan.account, null)
-                Detail(stringResource(R.string.bank_basis_orphan))
+                Detail(stringResource(Res.string.bank_basis_orphan))
             }
         }
     }
@@ -150,12 +160,12 @@ private fun BankBalanceDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.bank_dialog_title)) },
+        title = { Text(stringResource(Res.string.bank_dialog_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.bank_dialog_help), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(Res.string.bank_dialog_help), style = MaterialTheme.typography.bodySmall)
                 TextButton(onClick = { picking = true }) {
-                    Text(stringResource(R.string.bank_dialog_day, DateFormats.day(day)))
+                    Text(stringResource(Res.string.bank_dialog_day, DateFormats.day(day)))
                 }
                 TextField(
                     value = amount,
@@ -163,7 +173,7 @@ private fun BankBalanceDialog(
                         amount = it
                         invalid = false
                     },
-                    label = { Text(stringResource(R.string.bank_dialog_amount)) },
+                    label = { Text(stringResource(Res.string.bank_dialog_amount)) },
                     singleLine = true,
                     isError = invalid || coreRejected,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
@@ -171,7 +181,7 @@ private fun BankBalanceDialog(
                 )
                 if (invalid || coreRejected) {
                     Text(
-                        stringResource(R.string.bank_dialog_invalid),
+                        stringResource(Res.string.bank_dialog_invalid),
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -182,9 +192,9 @@ private fun BankBalanceDialog(
             TextButton(onClick = {
                 val eur = TypedNumber.parse(amount)?.takeIf { it.isFinite() }
                 if (eur == null) invalid = true else onSave(day, eur)
-            }) { Text(stringResource(R.string.ok)) }
+            }) { Text(stringResource(Res.string.ok)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 
     if (picking) {
@@ -200,9 +210,9 @@ private fun BankBalanceDialog(
                 TextButton(onClick = {
                     state.selectedDateMillis?.let { day = utcDateOf(it) }
                     picking = false
-                }) { Text(stringResource(R.string.ok)) }
+                }) { Text(stringResource(Res.string.ok)) }
             },
-            dismissButton = { TextButton(onClick = { picking = false }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { picking = false }) { Text(stringResource(Res.string.cancel)) } },
         ) { DatePicker(state = state) }
     }
 }

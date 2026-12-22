@@ -1,5 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser
 
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_crypto_deposit
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_crypto_purchase
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ActivityFilter
 import at.msd.friehs_bicha.cdcsvparser.ui.display.OTHER_KIND
 import at.msd.friehs_bicha.cdcsvparser.ui.display.RowSource
@@ -8,6 +11,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionIcon
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.rowSourceOf
 import java.io.File
+import org.jetbrains.compose.resources.StringResource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -16,7 +20,7 @@ import org.junit.Test
 /** The Activity filter kernel: any-of per chip, and across chips, sources by hash prefix. */
 class ActivityFilterTest {
 
-    private fun row(id: Int, currency: String, kind: Int?, source: RowSource, description: String = "") = TransactionRow(
+    private fun row(id: Int, currency: String, kind: StringResource?, source: RowSource, description: String = "") = TransactionRow(
         id = id,
         date = "",
         monthKey = "",
@@ -31,10 +35,10 @@ class ActivityFilterTest {
     )
 
     private val rows = listOf(
-        row(1, "ETH", R.string.tx_kind_crypto_deposit, RowSource.EXCHANGE, "Persist Wallet"),
-        row(2, "BTC", R.string.tx_kind_crypto_purchase, RowSource.EXCHANGE),
+        row(1, "ETH", Res.string.tx_kind_crypto_deposit, RowSource.EXCHANGE, "Persist Wallet"),
+        row(2, "BTC", Res.string.tx_kind_crypto_purchase, RowSource.EXCHANGE),
         row(3, "EUR", null, RowSource.CARD, "Bakery"),
-        row(4, "BTC", R.string.tx_kind_crypto_purchase, RowSource.MANUAL),
+        row(4, "BTC", Res.string.tx_kind_crypto_purchase, RowSource.MANUAL),
     )
 
     private fun ids(filter: ActivityFilter) = rows.filter(filter::matches).map { it.id }
@@ -48,7 +52,7 @@ class ActivityFilterTest {
     @Test
     fun setsAreAnyOfAndChipsCombine() {
         assertEquals(listOf(1, 2, 4), ids(ActivityFilter(assets = setOf("ETH", "BTC"))))
-        assertEquals(listOf(2, 4), ids(ActivityFilter(assets = setOf("BTC"), kinds = setOf(R.string.tx_kind_crypto_purchase))))
+        assertEquals(listOf(2, 4), ids(ActivityFilter(assets = setOf("BTC"), kinds = setOf(Res.string.tx_kind_crypto_purchase))))
         assertEquals(listOf(3), ids(ActivityFilter(kinds = setOf(OTHER_KIND))))
         assertEquals(listOf(4), ids(ActivityFilter(assets = setOf("BTC"), manualOnly = true)))
         assertEquals(listOf(3), ids(ActivityFilter(sources = setOf(RowSource.CARD))))
@@ -61,7 +65,7 @@ class ActivityFilterTest {
         val options = ActivityFilter.options(rows)
         assertEquals(listOf("ETH", "BTC", "EUR"), options.assets)
         // "Other" goes last.
-        assertEquals(listOf(R.string.tx_kind_crypto_deposit, R.string.tx_kind_crypto_purchase, OTHER_KIND), options.kinds)
+        assertEquals(listOf(Res.string.tx_kind_crypto_deposit, Res.string.tx_kind_crypto_purchase, OTHER_KIND), options.kinds)
         assertEquals(listOf(RowSource.EXCHANGE, RowSource.CARD, RowSource.MANUAL), options.sources)
     }
 

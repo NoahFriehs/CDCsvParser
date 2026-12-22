@@ -18,17 +18,44 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
 import at.msd.friehs_bicha.cdcsvparser.app.IncomeLines
 import at.msd.friehs_bicha.cdcsvparser.app.TaxLines
 import at.msd.friehs_bicha.cdcsvparser.app.TaxPriceLine
+import at.msd.friehs_bicha.cdcsvparser.app.fxRatesFor
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.empty_how_to_get
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.empty_import_broker
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_salaries
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_salary_detail
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_by_position
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_cadence_annual
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_cadence_irregular
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_cadence_monthly
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_cadence_quarterly
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_cadence_semiannual
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_chart_a11y
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_empty
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_empty_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_expected
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_last_12m
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_net_after_tax
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_next_12m
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_next_short
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_none_expected
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_note_noprice
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_note_noqty
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_per_month
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_projection_note
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_salary_note
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_source_cash
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_source_other
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_loading
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportSource
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
@@ -36,7 +63,9 @@ import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import kotlinx.datetime.YearMonth
-import at.msd.friehs_bicha.cdcsvparser.app.fxRatesFor
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * What the portfolio pays: the core groups every dividend, fund distribution
@@ -65,7 +94,7 @@ fun IncomeScreen(
     ) {
         val d = data
         if (d == null) {
-            Text(stringResource(R.string.tax_loading), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(Res.string.tax_loading), style = MaterialTheme.typography.bodyMedium)
             return@Column
         }
         IncomeContent(d, names, YearMonth.now(), onOpenRows, onImport, loaded?.second.orEmpty())
@@ -88,17 +117,17 @@ internal fun IncomeContent(
         if (guide) ExportGuideSheet(start = ExportSource.TrCsv, onDismiss = { guide = false })
         EmptyState(
             icon = R.drawable.ic_payments_24,
-            title = stringResource(R.string.income_empty_title),
-            text = stringResource(R.string.income_empty),
-            action = stringResource(R.string.empty_import_broker),
+            title = stringResource(Res.string.income_empty_title),
+            text = stringResource(Res.string.income_empty),
+            action = stringResource(Res.string.empty_import_broker),
             onAction = onImport,
-            link = stringResource(R.string.empty_how_to_get),
+            link = stringResource(Res.string.empty_how_to_get),
             onLink = { guide = true },
         )
         return
     }
-    val cash = stringResource(R.string.income_source_cash)
-    val other = stringResource(R.string.income_source_other)
+    val cash = stringResource(Res.string.income_source_cash)
+    val other = stringResource(Res.string.income_source_other)
     fun nameOf(source: String): String = when (source) {
         IncomeLines.CASH -> cash
         IncomeLines.OTHER -> other
@@ -117,19 +146,19 @@ internal fun IncomeContent(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text(stringResource(R.string.income_last_12m), style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(Res.string.income_last_12m), style = MaterialTheme.typography.labelLarge)
                 Text(amount(data.gross12mEur), style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    stringResource(R.string.income_net_after_tax, amount(data.net12mEur)),
+                    stringResource(Res.string.income_net_after_tax, amount(data.net12mEur)),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text(
-                    stringResource(R.string.income_next_12m, amount(data.projectedEur)),
+                    stringResource(Res.string.income_next_12m, amount(data.projectedEur)),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(top = 8.dp),
                 )
                 Text(
-                    stringResource(R.string.income_projection_note),
+                    stringResource(Res.string.income_projection_note),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
@@ -137,7 +166,7 @@ internal fun IncomeContent(
         }
 
         val months = remember(data, current) { IncomeLines.chartMonths(data.months, current) }
-        TaxCard(stringResource(R.string.income_per_month)) {
+        TaxCard(stringResource(Res.string.income_per_month)) {
             SpendingHistoryChart(
                 months = months,
                 limitEur = null,
@@ -146,7 +175,7 @@ internal fun IncomeContent(
                 limitColor = toArgbInt(MaterialTheme.colorScheme.tertiary),
                 labelColor = toArgbInt(MaterialTheme.colorScheme.onSurfaceVariant),
                 gridColor = toArgbInt(MaterialTheme.colorScheme.outlineVariant),
-                a11yDescription = pluralStringResource(R.plurals.income_chart_a11y, months.size, months.size),
+                a11yDescription = pluralStringResource(Res.plurals.income_chart_a11y, months.size, months.size),
             )
             // The newest months with a payment: gross, tax, net, tap = the rows.
             data.months.takeLast(6).reversed().forEach { m ->
@@ -159,14 +188,14 @@ internal fun IncomeContent(
             }
         }
 
-        TaxCard(stringResource(R.string.income_by_position)) {
+        TaxCard(stringResource(Res.string.income_by_position)) {
             data.sources.forEach { s ->
                 val name = nameOf(s.source)
                 val detail = stringResource(cadenceLabel(s.cadence)) + " · " +
                     if (s.projectedEur > 0.0) {
-                        stringResource(R.string.income_next_short, amount(s.projectedEur))
+                        stringResource(Res.string.income_next_short, amount(s.projectedEur))
                     } else {
-                        stringResource(R.string.income_none_expected)
+                        stringResource(Res.string.income_none_expected)
                     }
                 TaxRow(
                     label = "$name\n$detail",
@@ -178,15 +207,15 @@ internal fun IncomeContent(
         }
 
         if (data.expected.isNotEmpty()) {
-            TaxCard(stringResource(R.string.income_expected)) {
+            TaxCard(stringResource(Res.string.income_expected)) {
                 data.expected.forEach { e ->
                     TaxRow(label = DateFormats.day(e.day) + "  " + nameOf(e.source), value = amount(e.grossEur))
                 }
             }
         }
 
-        if (data.unpriced > 0) TaxNote(pluralStringResource(R.plurals.income_note_noprice, data.unpriced, data.unpriced))
-        data.noQty.forEach { TaxNote(stringResource(R.string.income_note_noqty, nameOf(it))) }
+        if (data.unpriced > 0) TaxNote(pluralStringResource(Res.plurals.income_note_noprice, data.unpriced, data.unpriced))
+        data.noQty.forEach { TaxNote(stringResource(Res.string.income_note_noqty, nameOf(it))) }
 
         SalaryCard(salaries)
     }
@@ -196,22 +225,22 @@ internal fun IncomeContent(
 @Composable
 private fun SalaryCard(salaries: List<FlowLines.Salary>) {
     if (salaries.isEmpty()) return
-    TaxCard(stringResource(R.string.flows_salaries)) {
+    TaxCard(stringResource(Res.string.flows_salaries)) {
         salaries.forEach { s ->
             val amount = StringHelper.formatAmountToString(s.typicalEur)
-            val detail = pluralStringResource(R.plurals.flows_salary_detail, s.payments, amount, s.payments)
+            val detail = pluralStringResource(Res.plurals.flows_salary_detail, s.payments, amount, s.payments)
             TaxRow("${s.partner}\n$detail", StringHelper.formatAmountToString(s.last12mEur))
         }
-        TaxNote(stringResource(R.string.income_salary_note))
+        TaxNote(stringResource(Res.string.income_salary_note))
     }
 }
 
-private fun cadenceLabel(c: IncomeLines.Cadence): Int = when (c) {
-    IncomeLines.Cadence.MONTHLY -> R.string.income_cadence_monthly
-    IncomeLines.Cadence.QUARTERLY -> R.string.income_cadence_quarterly
-    IncomeLines.Cadence.SEMIANNUAL -> R.string.income_cadence_semiannual
-    IncomeLines.Cadence.ANNUAL -> R.string.income_cadence_annual
-    IncomeLines.Cadence.IRREGULAR -> R.string.income_cadence_irregular
+private fun cadenceLabel(c: IncomeLines.Cadence): StringResource = when (c) {
+    IncomeLines.Cadence.MONTHLY -> Res.string.income_cadence_monthly
+    IncomeLines.Cadence.QUARTERLY -> Res.string.income_cadence_quarterly
+    IncomeLines.Cadence.SEMIANNUAL -> Res.string.income_cadence_semiannual
+    IncomeLines.Cadence.ANNUAL -> Res.string.income_cadence_annual
+    IncomeLines.Cadence.IRREGULAR -> Res.string.income_cadence_irregular
 }
 
 /** Asks the core which FX rates its rows need, answers them, runs the income query. */

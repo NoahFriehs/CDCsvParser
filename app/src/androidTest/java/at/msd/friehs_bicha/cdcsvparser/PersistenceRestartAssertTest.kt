@@ -1,8 +1,12 @@
 package at.msd.friehs_bicha.cdcsvparser
 
 import androidx.test.uiautomator.By
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_options
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.invested_label
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_data_local
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tab_activity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -38,11 +42,11 @@ internal class PersistenceRestartAssertTest : PersistenceRestartSupport(wipesAtS
         // re-post landed (the loaded state first, then the background
         // rebuild's re-post with the daily series).
         waitFor(
-            By.desc(str(R.string.chart_options)),
+            By.desc(str(Res.string.chart_options)),
             "rehydrated overview not posted after restart",
             180_000,
         )
-        waitForScrolling(By.text(str(R.string.invested_label)), "invested card not posted after restart", 180_000)
+        waitForScrolling(By.text(str(Res.string.invested_label)), "invested card not posted after restart", 180_000)
         // Settle the two-post sequence: counting structure from a
         // mid-recomposition snapshot is a race.
         sleep(5_000)
@@ -73,8 +77,8 @@ internal class PersistenceRestartAssertTest : PersistenceRestartSupport(wipesAtS
         // The restored rows: exactly the two fixture rows, by text
         // (wallet name = CSV content, never a price value).
         // The invested wait may have scrolled the chart panel off the top.
-        waitForScrolling(By.desc(str(R.string.chart_options)), "chart panel not posted", 180_000)
-        tap(waitText(str(R.string.tab_activity)))
+        waitForScrolling(By.desc(str(Res.string.chart_options)), "chart panel not posted", 180_000)
+        tap(waitText(str(Res.string.tab_activity)))
         waitFor(By.textStartsWith(WALLET_NAME), "no restored '$WALLET_NAME' row")
         // The second row can reach the accessibility tree a moment after
         // the first: poll (with fresh queries) before counting.
@@ -90,7 +94,7 @@ internal class PersistenceRestartAssertTest : PersistenceRestartSupport(wipesAtS
         // The history entry: back on the overview, then the imported file
         // is still listed (More -> History shows the fixture row).
         device.pressBack()
-        waitFor(By.desc(str(R.string.chart_options)), "chart panel not posted", 60_000)
+        waitFor(By.desc(str(Res.string.chart_options)), "chart panel not posted", 60_000)
         openHistoryDialog()
         waitFor(By.textContains(FIXTURE_NAME), "fixture history row not found")
         device.pressBack()
@@ -108,7 +112,7 @@ internal class PersistenceRestartAssertTest : PersistenceRestartSupport(wipesAtS
         openSettings()
         assertTrue(
             "'keep data local' switch lost across the restart - screen had: ${visibleTexts()}",
-            switchIsChecked(str(R.string.keep_data_local)),
+            switchIsChecked(str(Res.string.keep_data_local)),
         )
     }
 

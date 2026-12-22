@@ -26,17 +26,31 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
-import at.msd.friehs_bicha.cdcsvparser.ui.display.goalMetricLabelRes
 import at.msd.friehs_bicha.cdcsvparser.app.GoalLine
 import at.msd.friehs_bicha.cdcsvparser.app.GoalMetric
-import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.goal_dialog_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.goals_add
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.goals_by_date
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.goals_empty
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.goals_field_date
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.goals_field_label
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.goals_field_metric
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.goals_field_target
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.goals_help
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.goals_invalid
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.goals_save
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.goals_save_failed
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.goals_section
+import at.msd.friehs_bicha.cdcsvparser.ui.display.goalMetricLabelRes
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
+import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
+import java.util.UUID
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
-import java.util.UUID
+import org.jetbrains.compose.resources.stringResource
 
 /** The dialog state: [initial] = null is an add, a parsed row is an edit. */
 data class GoalDialogState(val initial: GoalLine?)
@@ -54,10 +68,10 @@ fun GoalsSection(onChanged: () -> Unit = {}) {
 
     // Hoisted before any coroutine lambda (stringResource is
     // composable-only).
-    val title = stringResource(R.string.goals_section)
-    val help = stringResource(R.string.goals_help)
-    val addLabel = stringResource(R.string.goals_add)
-    val emptyText = stringResource(R.string.goals_empty)
+    val title = stringResource(Res.string.goals_section)
+    val help = stringResource(Res.string.goals_help)
+    val addLabel = stringResource(Res.string.goals_add)
+    val emptyText = stringResource(Res.string.goals_empty)
 
     val section = rememberSheetSection(GoalLine.KIND, GoalLine::parse, { it.id }, onChanged)
     var dialog by remember { mutableStateOf<GoalDialogState?>(null) }
@@ -102,7 +116,7 @@ private fun GoalEntryRow(
     onDelete: () -> Unit,
     onUndo: (suspend () -> Boolean?)?,
 ) {
-    val byDate = row.targetDate?.let { stringResource(R.string.goals_by_date, it) }
+    val byDate = row.targetDate?.let { stringResource(Res.string.goals_by_date, it) }
     EditableEntry(onEdit = onEdit, onDelete = onDelete, onUndo = onUndo) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -148,13 +162,13 @@ private fun GoalDialog(
     onDismiss: () -> Unit,
     onSave: (String) -> Unit,
 ) {
-    val labelPlaceholder = stringResource(R.string.goals_field_label)
-    val targetPlaceholder = stringResource(R.string.goals_field_target)
-    val datePlaceholder = stringResource(R.string.goals_field_date)
-    val metricPlaceholder = stringResource(R.string.goals_field_metric)
-    val saveLabel = stringResource(R.string.goals_save)
-    val cancelLabel = stringResource(R.string.cancel)
-    val invalidHint = stringResource(R.string.goals_invalid)
+    val labelPlaceholder = stringResource(Res.string.goals_field_label)
+    val targetPlaceholder = stringResource(Res.string.goals_field_target)
+    val datePlaceholder = stringResource(Res.string.goals_field_date)
+    val metricPlaceholder = stringResource(Res.string.goals_field_metric)
+    val saveLabel = stringResource(Res.string.goals_save)
+    val cancelLabel = stringResource(Res.string.cancel)
+    val invalidHint = stringResource(Res.string.goals_invalid)
 
     val initial = state.initial
     var label by remember(initial) { mutableStateOf(initial?.label ?: "") }
@@ -175,7 +189,7 @@ private fun GoalDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.goal_dialog_title)) },
+        title = { Text(stringResource(Res.string.goal_dialog_title)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 LabeledField(
@@ -249,7 +263,7 @@ private fun GoalDialog(
                 } else if (coreRejected) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = stringResource(R.string.goals_save_failed),
+                        text = stringResource(Res.string.goals_save_failed),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )

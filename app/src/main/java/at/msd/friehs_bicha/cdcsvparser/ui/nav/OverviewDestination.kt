@@ -1,7 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
 import android.content.Context
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SnackbarDuration
@@ -18,7 +17,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -32,14 +30,21 @@ import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreFeed
 import at.msd.friehs_bicha.cdcsvparser.core.CoreFx
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
-import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.core.ParseData
+import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.AssetLogos
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.duplicates_skipped
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_while_parsing
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_file_missing
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_updated_existing
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.parsing_timeout
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.unparsable_lines_skipped
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.AllocationCard
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.BenchmarkChoice
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.HeroCard
@@ -68,9 +73,12 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 /** A one-shot UI note of the overview. */
-class OverviewNote(@StringRes val text: Int, val arg: Any? = null, val long: Boolean = false)
+class OverviewNote(val text: StringResource, val arg: Any? = null, val long: Boolean = false)
 
 /** How long a model post must stand before the card-spending glance queries the core. */
 private const val GLANCE_SETTLE_MS = 250L
@@ -186,7 +194,7 @@ class OverviewViewModel : ViewModel() {
         isParsing = false
         notesArmed = false
         // The feeds keep the last posted model: every tab keeps showing it.
-        events.trySend(OverviewNote(R.string.error_while_parsing, long = true))
+        events.trySend(OverviewNote(Res.string.error_while_parsing, long = true))
     }
 
     private fun armWatchdog() {
@@ -197,7 +205,7 @@ class OverviewViewModel : ViewModel() {
             if (!isParsing) return@launch
             FileLog.w(TAG, "Parsing did not finish within $PARSE_TIMEOUT_MS ms; staying on the screen with the data we have.")
             isParsing = false
-            events.send(OverviewNote(R.string.parsing_timeout, long = true))
+            events.send(OverviewNote(Res.string.parsing_timeout, long = true))
         }
     }
 
@@ -216,7 +224,7 @@ class OverviewViewModel : ViewModel() {
         if (!notesArmed) return
         val failed = core.lastFailedLines
         if (firstPostOfRun && failed > 0) {
-            events.trySend(OverviewNote(R.string.unparsable_lines_skipped, failed, long = true))
+            events.trySend(OverviewNote(Res.string.unparsable_lines_skipped, failed, long = true))
         }
         firstPostOfRun = false
         val duplicateSkips = core.lastDuplicateSkips
@@ -231,12 +239,12 @@ class OverviewViewModel : ViewModel() {
                 notesArmed = false
                 if (pendingDedupNote) {
                     pendingDedupNote = false
-                    events.send(OverviewNote(R.string.history_updated_existing))
+                    events.send(OverviewNote(Res.string.history_updated_existing))
                 }
                 if (pendingDuplicateSkips > 0L) {
                     val count = pendingDuplicateSkips
                     pendingDuplicateSkips = 0L
-                    events.send(OverviewNote(R.string.duplicates_skipped, count, long = true))
+                    events.send(OverviewNote(Res.string.duplicates_skipped, count, long = true))
                 }
             }
         } else {
@@ -340,7 +348,6 @@ fun OverviewDestination(
     onSpending: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val resources = LocalResources.current
     val viewModel: OverviewViewModel = viewModel()
     val hero: HeroViewModel = viewModel()
     val scope = rememberCoroutineScope()
@@ -356,7 +363,7 @@ fun OverviewDestination(
     }
     LaunchedEffect(viewModel) {
         viewModel.eventFlow.collect { note ->
-            val text = if (note.arg != null) resources.getString(note.text, note.arg) else resources.getString(note.text)
+            val text = if (note.arg != null) getString(note.text, note.arg) else getString(note.text)
             launch {
                 snackbarHostState.showSnackbar(
                     text,
@@ -474,7 +481,7 @@ fun OverviewDestination(
         core = Core,
     )
     if (badgeDialogOpen) {
-        val missing = resources.getString(R.string.history_file_missing)
+        val missing = stringResource(Res.string.history_file_missing)
         HistoryDialog(
             prechecked = true,
             onDismiss = { badgeDialogOpen = false },

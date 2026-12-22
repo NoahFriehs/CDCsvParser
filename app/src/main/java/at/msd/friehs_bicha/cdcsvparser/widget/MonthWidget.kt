@@ -44,11 +44,12 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.DarkColors
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.LightColors
 import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import at.msd.friehs_bicha.cdcsvparser.util.blockingText
 import java.text.DateFormat
 import java.time.ZoneId
 import kotlin.math.abs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * The home-screen "this month" widget: the month's spending, the budgets'
@@ -156,7 +157,7 @@ private fun MonthContent(snapshot: MonthSnapshot?, privacy: Boolean) {
         snapshot.tight.take(tightRows).forEach { t ->
             Row(modifier = GlanceModifier.fillMaxWidth()) {
                 Text(
-                    text = context.getString(categoryLabelRes(t.category)),
+                    text = blockingText(categoryLabelRes(t.category)),
                     style = TextStyle(color = onCard, fontSize = 12.sp),
                     maxLines = 1,
                     modifier = GlanceModifier.defaultWeight(),

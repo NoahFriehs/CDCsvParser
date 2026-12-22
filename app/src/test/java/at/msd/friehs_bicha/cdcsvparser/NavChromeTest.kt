@@ -1,5 +1,10 @@
 package at.msd.friehs_bicha.cdcsvparser
 
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cdcsvparser
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings_page_notifications
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.title_transaction
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SettingsPage
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.AlertsRoute
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.LoginRoute
@@ -30,10 +35,10 @@ class NavChromeTest {
     @Test
     fun noDestinationFallsBackToTheAppName() {
         NavChrome.titles.forEach { (route, title) ->
-            assertNotEquals(route.simpleName, R.string.cdcsvparser, title)
+            assertNotEquals(route.simpleName, Res.string.cdcsvparser, title)
         }
-        assertEquals(R.string.settings, NavChrome.titleFor(SettingsRoute::class))
-        assertEquals(R.string.title_transaction, NavChrome.titleFor(TransactionDetailRoute::class))
+        assertEquals(Res.string.settings, NavChrome.titleFor(SettingsRoute::class))
+        assertEquals(Res.string.title_transaction, NavChrome.titleFor(TransactionDetailRoute::class))
     }
 
     @Test
@@ -41,14 +46,14 @@ class NavChromeTest {
         SettingsPage.entries.forEach { assertEquals(it, settingsPageOf(it.name)) }
         assertNull(settingsPageOf("NOPE"))
         // The alerts screen is the Notifications category.
-        assertEquals(R.string.settings_page_notifications, NavChrome.titleFor(AlertsRoute::class))
-        assertEquals(R.string.settings, NavChrome.titleFor(SettingsPageRoute::class))
+        assertEquals(Res.string.settings_page_notifications, NavChrome.titleFor(AlertsRoute::class))
+        assertEquals(Res.string.settings, NavChrome.titleFor(SettingsPageRoute::class))
     }
 
     @Test
     fun unknownRouteFallsBackToTheAppName() {
-        assertEquals(R.string.cdcsvparser, NavChrome.titleFor(null))
-        assertEquals(R.string.cdcsvparser, NavChrome.titleFor(String::class))
+        assertEquals(Res.string.cdcsvparser, NavChrome.titleFor(null))
+        assertEquals(Res.string.cdcsvparser, NavChrome.titleFor(String::class))
     }
 
     @Test

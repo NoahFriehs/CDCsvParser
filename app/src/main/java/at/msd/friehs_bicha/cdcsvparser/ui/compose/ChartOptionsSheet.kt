@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -13,9 +12,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.benchmark_label
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_options
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_options_interval
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_options_series
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_options_wallets
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.range_custom
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** The chart's controls: series, custom range, interval, benchmark and wallet scope. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -37,8 +43,8 @@ internal fun ChartOptionsSheet(
                 .verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
         ) {
-            Text(stringResource(R.string.chart_options), style = MaterialTheme.typography.titleMedium)
-            SheetLabel(R.string.chart_options_series)
+            Text(stringResource(Res.string.chart_options), style = MaterialTheme.typography.titleMedium)
+            SheetLabel(Res.string.chart_options_series)
             ChartSeriesRow(
                 isAll = state.isAll,
                 allVisible = state.allVisible,
@@ -49,9 +55,9 @@ internal fun ChartOptionsSheet(
                 onSeriesClick = state::clickSeries,
                 onCumulativeClick = state::toggleCumulative,
             )
-            SheetLabel(R.string.range_custom)
+            SheetLabel(Res.string.range_custom)
             ChartCustomRangeChip(state.customRange) { state.open(ChartSheet.RANGE) }
-            SheetLabel(R.string.chart_options_interval)
+            SheetLabel(Res.string.chart_options_interval)
             ChartIntervalRow(
                 timeFrame = state.savedFrame,
                 showValuesButton = hasChartData,
@@ -59,7 +65,7 @@ internal fun ChartOptionsSheet(
                 onShowValues = { state.open(ChartSheet.VALUES) },
             )
             if (model.benchmarkAllowed) {
-                SheetLabel(R.string.benchmark_label)
+                SheetLabel(Res.string.benchmark_label)
                 BenchmarkRow(
                     showLabel = false,
                     selected = BenchmarkChoice.symbol,
@@ -69,7 +75,7 @@ internal fun ChartOptionsSheet(
             }
             // Hidden when the ledger has no wallets at all (nothing to pick).
             if (model.walletData.isNotEmpty()) {
-                SheetLabel(R.string.chart_options_wallets)
+                SheetLabel(Res.string.chart_options_wallets)
                 ChartScopeRow(
                     partChoice = model.partChoice,
                     activePart = model.activePart,
@@ -91,7 +97,7 @@ internal fun ChartOptionsSheet(
 }
 
 @Composable
-private fun SheetLabel(@StringRes text: Int) {
+private fun SheetLabel(text: StringResource) {
     Text(
         text = stringResource(text),
         style = MaterialTheme.typography.labelLarge,

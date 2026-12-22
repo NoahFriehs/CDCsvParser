@@ -1,16 +1,16 @@
 package at.msd.friehs_bicha.cdcsvparser.util
 
-import at.msd.friehs_bicha.cdcsvparser.App
-
 import android.content.Context
 import android.widget.Toast
-import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_loading_data
 import com.google.android.gms.tasks.Task
+import com.google.firebase.Firebase
 import com.google.firebase.firestore.Blob
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.firestore
-import com.google.firebase.Firebase
 import javax.crypto.SecretKey
 
 /**
@@ -51,11 +51,7 @@ class FirebaseUtil(private val context: Context) {
                     }
                 }
                 .addOnFailureListener { exception ->
-                    Toast.makeText(
-                        App.instance,
-                        App.instance.getString(R.string.error_loading_data),
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    Toasts.show(App.instance, Res.string.error_loading_data)
                     FileLog.e("FirebaseUtil", "Error getting documents: $exception")
                     callbackMethod(Result.failure(exception))
                 }

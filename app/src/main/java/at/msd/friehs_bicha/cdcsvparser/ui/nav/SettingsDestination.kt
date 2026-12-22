@@ -16,25 +16,52 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import at.msd.friehs_bicha.cdcsvparser.App
-import at.msd.friehs_bicha.cdcsvparser.R
-import at.msd.friehs_bicha.cdcsvparser.core.WipeEpoch
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.DataWipe
 import at.msd.friehs_bicha.cdcsvparser.core.QuoteStores
+import at.msd.friehs_bicha.cdcsvparser.core.WipeEpoch
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.core.deleteAllData
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.logging.LogFilter
 import at.msd.friehs_bicha.cdcsvparser.price.AssetLogos
 import at.msd.friehs_bicha.cdcsvparser.price.CryptoPricesCryptoCompare
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.account_delete_failed
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.account_delete_offline
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.all_data_deleted
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.caches_already_empty
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.caches_deleted
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_key_model_device
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_key_model_password
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.core_busy
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.deleteQuestion
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.delete_account
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.export_failed
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.export_not_ready
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.export_written
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_clear
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_clear_question
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_cleared
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_copied
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_copy_failed
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_file_app
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_file_core
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_filter_all
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_filter_error
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_filter_warning
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.logout
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.logoutQuestion
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.no
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.user_deleted
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.user_needs_to_autheticate
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.yes
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ConfirmDialog
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SettingsPage
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SettingsScreen
@@ -45,6 +72,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
 import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.now
+import at.msd.friehs_bicha.cdcsvparser.util.toFile
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
@@ -59,7 +87,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDateTime
-import at.msd.friehs_bicha.cdcsvparser.util.toFile
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Settings state: every toggle/field mirrors its DataStore value (written
@@ -198,20 +228,20 @@ class SettingsViewModel : ViewModel() {
     fun dropPendingExport() { pendingExport = null }
 
     /** Writes the core's CSV export; the result string resource for the snackbar. */
-    suspend fun exportTo(uri: Uri): Int {
+    suspend fun exportTo(uri: Uri): StringResource {
         val csv = pendingExport.also { pendingExport = null }
             ?: coreOrBusy { CoreService.csvExport() }
-            ?: return R.string.export_not_ready
+            ?: return Res.string.export_not_ready
         return try {
             withContext(Dispatchers.IO) {
                 context.contentResolver.openOutputStream(uri)
                     ?.use { it.write(csv.toByteArray(Charsets.UTF_8)) }
                     ?: throw IOException("no output stream")
             }
-            R.string.export_written
+            Res.string.export_written
         } catch (e: Exception) {
             FileLog.e("Settings-Export", "CSV export write failed: ${e.message}")
-            R.string.export_failed
+            Res.string.export_failed
         }
     }
 
@@ -267,7 +297,7 @@ class SettingsViewModel : ViewModel() {
     }
 
     /** What a delete-account run did: the snackbar text and whether to sign out. */
-    data class AccountDeletion(val message: Int, val signOut: Boolean)
+    data class AccountDeletion(val message: StringResource, val signOut: Boolean)
 
     /**
      * Deletes the cloud document, then the account: the document delete
@@ -292,22 +322,22 @@ class SettingsViewModel : ViewModel() {
             FileLog.d("Settings-DeleteUser", "User deleted from database.")
         } catch (e: TimeoutException) {
             FileLog.w("Settings-DeleteUser", "Document delete not acknowledged: offline")
-            return@withContext AccountDeletion(R.string.account_delete_offline, signOut = false)
+            return@withContext AccountDeletion(Res.string.account_delete_offline, signOut = false)
         } catch (e: Exception) {
             FileLog.e("Settings-DeleteUser", "User could not be deleted from database: $e")
-            return@withContext AccountDeletion(R.string.account_delete_failed, signOut = false)
+            return@withContext AccountDeletion(Res.string.account_delete_failed, signOut = false)
         }
         try {
             Tasks.await(user.delete(), ACCOUNT_DELETE_TIMEOUT_S, TimeUnit.SECONDS)
             FileLog.d("Settings-DeleteUser", "User account deleted.")
-            AccountDeletion(R.string.user_deleted, signOut = true)
+            AccountDeletion(Res.string.user_deleted, signOut = true)
         } catch (e: Exception) {
             FileLog.d("Settings-DeleteUser", e.toString())
             if (e.toString().contains("requires recent authentication")) {
                 FileLog.d("Settings-DeleteUser", "User needs to reauthenticate.")
-                AccountDeletion(R.string.user_needs_to_autheticate, signOut = true)
+                AccountDeletion(Res.string.user_needs_to_autheticate, signOut = true)
             } else {
-                AccountDeletion(R.string.account_delete_failed, signOut = false)
+                AccountDeletion(Res.string.account_delete_failed, signOut = false)
             }
         }
     }
@@ -331,14 +361,12 @@ fun SettingsDestination(
     onOpenNotifications: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val resources = LocalResources.current
     val viewModel: SettingsViewModel = viewModel()
     val scope = rememberCoroutineScope()
     var confirm by rememberSaveable { mutableStateOf<SettingsConfirm?>(null) }
-    fun snack(resId: Int, long: Boolean = false) {
-        val text = resources.getString(resId)
+    fun snack(text: StringResource, long: Boolean = false) {
         scope.launch {
-            snackbarHostState.showSnackbar(text, duration = if (long) SnackbarDuration.Long else SnackbarDuration.Short)
+            snackbarHostState.showSnackbar(getString(text), duration = if (long) SnackbarDuration.Long else SnackbarDuration.Short)
         }
     }
     val exportDocument = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri: Uri? ->
@@ -367,8 +395,8 @@ fun SettingsDestination(
         cryptocompareKey = viewModel.ccKey,
         onCryptoCompareKeyChange = viewModel::changeCcKey,
         cloudKeyModelOptions = listOf(
-            stringResource(R.string.cloud_key_model_device),
-            stringResource(R.string.cloud_key_model_password),
+            stringResource(Res.string.cloud_key_model_device),
+            stringResource(Res.string.cloud_key_model_password),
         ),
         cloudKeyModelSelected = viewModel.cloudKeyModelIndex,
         onCloudKeyModelSelected = viewModel::changeCloudKeyModel,
@@ -377,35 +405,35 @@ fun SettingsDestination(
         cloudPasswordApplyEnabled = viewModel.cloudPasswordApplyEnabled,
         onCloudPasswordApply = viewModel::applyCloudPassword,
         onDeletePriceCaches = {
-            scope.launch { snack(if (viewModel.deletePriceCaches()) R.string.caches_deleted else R.string.caches_already_empty) }
+            scope.launch { snack(if (viewModel.deletePriceCaches()) Res.string.caches_deleted else Res.string.caches_already_empty) }
         },
         onDeleteAllData = {
             scope.launch {
                 // Busy = nothing was deleted: say so, the confirm promised a wipe.
-                snack(if (viewModel.deleteAllData()) R.string.all_data_deleted else R.string.core_busy, long = true)
+                snack(if (viewModel.deleteAllData()) Res.string.all_data_deleted else Res.string.core_busy, long = true)
             }
         },
         logVisible = viewModel.logVisible,
         onLogVisibleChange = viewModel::changeLogVisible,
-        logFileLabels = listOf(stringResource(R.string.log_file_app), stringResource(R.string.log_file_core)),
+        logFileLabels = listOf(stringResource(Res.string.log_file_app), stringResource(Res.string.log_file_core)),
         logFileSelected = viewModel.logFileIndex,
         onLogFileSelected = viewModel::changeLogFile,
         logFilterLabels = listOf(
-            stringResource(R.string.log_filter_all),
-            stringResource(R.string.log_filter_warning),
-            stringResource(R.string.log_filter_error),
+            stringResource(Res.string.log_filter_all),
+            stringResource(Res.string.log_filter_warning),
+            stringResource(Res.string.log_filter_error),
         ),
         logFilterSelected = viewModel.logFilterIndex,
         onLogFilterSelected = viewModel::changeLogFilter,
         logLines = viewModel.logLines,
-        onCopyLog = { snack(if (viewModel.copyLog()) R.string.log_copied else R.string.log_copy_failed) },
+        onCopyLog = { snack(if (viewModel.copyLog()) Res.string.log_copied else Res.string.log_copy_failed) },
         onClearLog = { confirm = SettingsConfirm.CLEAR_LOG },
         onExportData = {
             scope.launch {
                 if (viewModel.exportReady()) {
                     exportDocument.launch(ExportFileNaming.suggestedName(LocalDateTime.now()))
                 } else {
-                    snack(R.string.export_not_ready)
+                    snack(Res.string.export_not_ready)
                 }
             }
         },
@@ -417,20 +445,20 @@ fun SettingsDestination(
 
     confirm?.let { which ->
         val (title, message) = when (which) {
-            SettingsConfirm.CLEAR_LOG -> R.string.log_clear to R.string.log_clear_question
-            SettingsConfirm.LOGOUT -> R.string.logout to R.string.logoutQuestion
-            SettingsConfirm.DELETE_ACCOUNT -> R.string.delete_account to R.string.deleteQuestion
+            SettingsConfirm.CLEAR_LOG -> Res.string.log_clear to Res.string.log_clear_question
+            SettingsConfirm.LOGOUT -> Res.string.logout to Res.string.logoutQuestion
+            SettingsConfirm.DELETE_ACCOUNT -> Res.string.delete_account to Res.string.deleteQuestion
         }
         ConfirmDialog(
             title = stringResource(title),
             text = stringResource(message),
-            confirmLabel = stringResource(R.string.yes),
-            dismissLabel = stringResource(R.string.no),
+            confirmLabel = stringResource(Res.string.yes),
+            dismissLabel = stringResource(Res.string.no),
             onConfirm = {
                 when (which) {
                     SettingsConfirm.CLEAR_LOG -> scope.launch {
                         viewModel.clearLog()
-                        snack(R.string.log_cleared)
+                        snack(Res.string.log_cleared)
                     }
                     SettingsConfirm.LOGOUT -> logout()
                     SettingsConfirm.DELETE_ACCOUNT -> scope.launch {

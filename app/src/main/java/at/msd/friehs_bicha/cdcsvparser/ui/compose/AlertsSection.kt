@@ -33,19 +33,31 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import at.msd.friehs_bicha.cdcsvparser.BuildConfig
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.AlertDirection
 import at.msd.friehs_bicha.cdcsvparser.app.PriceAlertLine
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.alert_direction_above
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.alert_direction_below
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_add
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_armed
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_empty
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_fired
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_help
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_permission_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_permission_open_settings
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_run_now_debug
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_section
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.work.PriceRefreshWorker
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** The dialog state: [initial] = null is an add, a parsed row is an edit. */
 data class AlertDialogState(val initial: PriceAlertLine?)
@@ -68,13 +80,13 @@ fun AlertsSection() {
 
     // Hoisted before any coroutine lambda (stringResource is
     // composable-only).
-    val title = stringResource(R.string.alerts_section)
-    val help = stringResource(R.string.alerts_help)
-    val addLabel = stringResource(R.string.alerts_add)
-    val emptyText = stringResource(R.string.alerts_empty)
-    val permissionHint = stringResource(R.string.alerts_permission_hint)
-    val openSettings = stringResource(R.string.alerts_permission_open_settings)
-    val armedText = stringResource(R.string.alerts_armed)
+    val title = stringResource(Res.string.alerts_section)
+    val help = stringResource(Res.string.alerts_help)
+    val addLabel = stringResource(Res.string.alerts_add)
+    val emptyText = stringResource(Res.string.alerts_empty)
+    val permissionHint = stringResource(Res.string.alerts_permission_hint)
+    val openSettings = stringResource(Res.string.alerts_permission_open_settings)
+    val armedText = stringResource(Res.string.alerts_armed)
 
     val section = rememberSheetSection(PriceAlertLine.KIND, PriceAlertLine::parse, { it.id }, load = false)
     var heldSymbols by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -180,7 +192,7 @@ fun AlertsSection() {
                 onClick = { PriceRefreshWorker.runOnceNow(context) },
                 modifier = Modifier.fillMaxWidth().a11yTarget(),
             ) {
-                Text(stringResource(R.string.alerts_run_now_debug))
+                Text(stringResource(Res.string.alerts_run_now_debug))
             }
         }
     }
@@ -229,7 +241,7 @@ private fun AlertEntryRow(
             append(" \u00B7 ")
             val firedIso = row.firedIso
             if (row.fired && firedIso != null) {
-                append(stringResource(R.string.alerts_fired, firedIso))
+                append(stringResource(Res.string.alerts_fired, firedIso))
             } else {
                 append(armedText)
             }
@@ -246,10 +258,10 @@ private fun AlertEntryRow(
  * The (en+de) string resource of a direction token - the display channel
  * of the core's vocabulary.
  */
-private fun alertDirectionLabelRes(direction: AlertDirection): Int =
+private fun alertDirectionLabelRes(direction: AlertDirection): StringResource =
     when (direction) {
-        AlertDirection.Above -> R.string.alert_direction_above
-        AlertDirection.Below -> R.string.alert_direction_below
+        AlertDirection.Above -> Res.string.alert_direction_above
+        AlertDirection.Below -> Res.string.alert_direction_below
     }
 
 /** More -> Alerts: the section on its own scrolling page. */

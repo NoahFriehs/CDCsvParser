@@ -1,8 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,7 +20,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
@@ -29,11 +28,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.networth.NetWorthSankey
 import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyKind
 import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyModel
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_sankey_desc
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_sankey_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_sankey_selected
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_sankey_selected_debt
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The net-worth composition Sankey ([NetWorthSankey]): holdings → asset
@@ -50,18 +54,18 @@ fun NetWorthSankeyChart(model: SankeyModel, modifier: Modifier = Modifier) {
         model = model,
         columns = 4,
         description = stringResource(
-            R.string.networth_sankey_desc,
+            Res.string.networth_sankey_desc,
             model.nodes.filter { it.column == 1 || it.column == 3 }
                 .joinToString(", ") { "${it.label} ${StringHelper.formatAmountToString(it.value)}" },
         ),
-        hint = stringResource(R.string.networth_sankey_hint),
+        hint = stringResource(Res.string.networth_sankey_hint),
         modifier = modifier,
     ) { label, value, endId ->
         val debt = nodeById[endId]?.let { it.column == 3 || it.kind == SankeyKind.SHORTFALL } == true
         val base = if (debt) rightTotal else model.assetsTotal
         val share = if (base > 0.0) value / base * 100.0 else 0.0
         stringResource(
-            if (debt) R.string.networth_sankey_selected_debt else R.string.networth_sankey_selected,
+            if (debt) Res.string.networth_sankey_selected_debt else Res.string.networth_sankey_selected,
             label,
             StringHelper.formatAmountToString(value),
             StringHelper.formatAmountToString(share, 1, "%"),

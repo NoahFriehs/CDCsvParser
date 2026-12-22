@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,11 +22,35 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.about_us
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.history
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.load_latest_from_database
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.more_assistant_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.more_flows_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.more_group_app
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.more_group_data
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.more_group_insights
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.more_history_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.more_income_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.more_manual_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.more_spending_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.more_tax_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.more_wrapup_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_title
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ScrollToTopOnReselect
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.TopTab
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The More tab in three groups: Insights (reports over the data), Data
@@ -55,74 +78,74 @@ fun MoreScreen(
             .fillMaxSize()
             .verticalScroll(scrollState),
     ) {
-        GroupHeader(R.string.more_group_insights)
+        GroupHeader(Res.string.more_group_insights)
         MoreEntry(
             rememberVectorPainter(Icons.Filled.ShoppingCart),
-            stringResource(R.string.spending_title),
-            stringResource(R.string.more_spending_hint),
+            stringResource(Res.string.spending_title),
+            stringResource(Res.string.more_spending_hint),
             onSpendingClick,
         )
         MoreEntry(
             rememberVectorPainter(Icons.Filled.DateRange),
-            stringResource(R.string.wrapup_title),
-            stringResource(R.string.more_wrapup_hint),
+            stringResource(Res.string.wrapup_title),
+            stringResource(Res.string.more_wrapup_hint),
             onWrapUpClick,
         )
         MoreEntry(
             painterResource(R.drawable.ic_swap_horiz_24),
-            stringResource(R.string.flows_title),
-            stringResource(R.string.more_flows_hint),
+            stringResource(Res.string.flows_title),
+            stringResource(Res.string.more_flows_hint),
             onFlowsClick,
         )
         MoreEntry(
             painterResource(R.drawable.ic_payments_24),
-            stringResource(R.string.income_title),
-            stringResource(R.string.more_income_hint),
+            stringResource(Res.string.income_title),
+            stringResource(Res.string.more_income_hint),
             onIncomeClick,
         )
         MoreEntry(
             painterResource(R.drawable.ic_receipt_24),
-            stringResource(R.string.tax_title),
-            stringResource(R.string.more_tax_hint),
+            stringResource(Res.string.tax_title),
+            stringResource(Res.string.more_tax_hint),
             onTaxClick,
         )
         MoreEntry(
             painterResource(R.drawable.ic_auto_awesome_24),
-            stringResource(R.string.assistant_title),
-            stringResource(R.string.more_assistant_hint),
+            stringResource(Res.string.assistant_title),
+            stringResource(Res.string.more_assistant_hint),
             onAssistantClick,
         )
         HorizontalDivider()
-        GroupHeader(R.string.more_group_data)
+        GroupHeader(Res.string.more_group_data)
         MoreEntry(
             painterResource(R.drawable.ic_folder_open_24),
-            stringResource(R.string.history),
-            stringResource(R.string.more_history_hint),
+            stringResource(Res.string.history),
+            stringResource(Res.string.more_history_hint),
             onHistoryClick,
         )
         MoreEntry(
             rememberVectorPainter(Icons.Filled.Edit),
-            stringResource(R.string.manual_title),
-            stringResource(R.string.more_manual_hint),
+            stringResource(Res.string.manual_title),
+            stringResource(Res.string.more_manual_hint),
             onManualClick,
         )
         if (isSignedIn) {
             MoreEntry(
                 rememberVectorPainter(Icons.Filled.Refresh),
-                stringResource(R.string.load_latest_from_database),
+                stringResource(Res.string.load_latest_from_database),
                 null,
                 onLoadFromDbClick,
             )
         }
         HorizontalDivider()
-        GroupHeader(R.string.more_group_app)
-        MoreEntry(painterResource(R.drawable.ic_settings_24), stringResource(R.string.settings), null, onSettingsClick)
-        MoreEntry(rememberVectorPainter(Icons.Filled.Info), stringResource(R.string.about_us), null, onAboutClick)
+        GroupHeader(Res.string.more_group_app)
+        MoreEntry(painterResource(R.drawable.ic_settings_24), stringResource(Res.string.settings), null, onSettingsClick)
+        MoreEntry(rememberVectorPainter(Icons.Filled.Info), stringResource(Res.string.about_us), null, onAboutClick)
     }
 }
 
 @Composable
-private fun GroupHeader(@StringRes text: Int) {
+private fun GroupHeader(text: StringResource) {
     Text(
         text = stringResource(text),
         style = MaterialTheme.typography.titleSmall,

@@ -20,16 +20,28 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_save
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.benchmark_caption
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.benchmark_custom
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.benchmark_custom_field
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.benchmark_custom_invalid
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.benchmark_custom_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.benchmark_label
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.benchmark_loading
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.benchmark_msci_world
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.benchmark_no_prices
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.benchmark_off
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.stringResource
 
 /** The benchmark picker in the chart options (off / BTC / ETH / MSCI World / a custom symbol). */
 @Composable
@@ -43,7 +55,7 @@ internal fun BenchmarkRow(
     if (showLabel) {
         Spacer(Modifier.height(8.dp))
         Text(
-            text = stringResource(R.string.benchmark_label),
+            text = stringResource(Res.string.benchmark_label),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -52,19 +64,19 @@ internal fun BenchmarkRow(
         modifier = Modifier.selectableGroup().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        PanelChip(selected = selected.isEmpty(), onClick = { onPick("") }, label = stringResource(R.string.benchmark_off))
+        PanelChip(selected = selected.isEmpty(), onClick = { onPick("") }, label = stringResource(Res.string.benchmark_off))
         ChartBenchmark.PRESETS.forEach { symbol ->
             PanelChip(
                 selected = selected == symbol,
                 onClick = { onPick(symbol) },
-                label = if (symbol == ChartBenchmark.MSCI_WORLD) stringResource(R.string.benchmark_msci_world) else symbol,
+                label = if (symbol == ChartBenchmark.MSCI_WORLD) stringResource(Res.string.benchmark_msci_world) else symbol,
             )
         }
         val custom = selected.takeIf { it.isNotEmpty() && it !in ChartBenchmark.PRESETS }
         PanelChip(
             selected = custom != null,
             onClick = onCustom,
-            label = custom ?: stringResource(R.string.benchmark_custom),
+            label = custom ?: stringResource(Res.string.benchmark_custom),
         )
     }
 }
@@ -74,13 +86,13 @@ internal fun BenchmarkRow(
 internal fun BenchmarkResult(selected: String, line: List<Double?>?, loading: Boolean) {
     if (selected.isEmpty()) return
     val change = line?.let { ChartBenchmark.change(it) }
-    val name = if (selected == ChartBenchmark.MSCI_WORLD) stringResource(R.string.benchmark_msci_world) else selected
+    val name = if (selected == ChartBenchmark.MSCI_WORLD) stringResource(Res.string.benchmark_msci_world) else selected
     Text(
         text = when {
-            loading -> stringResource(R.string.benchmark_loading, name)
-            change == null -> stringResource(R.string.benchmark_no_prices, name)
+            loading -> stringResource(Res.string.benchmark_loading, name)
+            change == null -> stringResource(Res.string.benchmark_no_prices, name)
             else -> stringResource(
-                R.string.benchmark_caption,
+                Res.string.benchmark_caption,
                 name,
                 formatAmountToString(change * 100.0, 1, "%", true),
             )
@@ -96,20 +108,20 @@ internal fun BenchmarkDialog(initial: String, onDismiss: () -> Unit, onApply: (S
     var invalid by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.benchmark_custom_title)) },
+        title = { Text(stringResource(Res.string.benchmark_custom_title)) },
         text = {
             Column {
                 TextField(
                     value = text,
                     onValueChange = { text = it; invalid = false },
-                    label = { Text(stringResource(R.string.benchmark_custom_field)) },
+                    label = { Text(stringResource(Res.string.benchmark_custom_field)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (invalid) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        stringResource(R.string.benchmark_custom_invalid),
+                        stringResource(Res.string.benchmark_custom_invalid),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -120,10 +132,10 @@ internal fun BenchmarkDialog(initial: String, onDismiss: () -> Unit, onApply: (S
             TextButton(onClick = {
                 val symbol = ChartBenchmark.normalize(text)
                 if (symbol == null) invalid = true else onApply(symbol)
-            }) { Text(stringResource(R.string.assets_save)) }
+            }) { Text(stringResource(Res.string.assets_save)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
         },
     )
 }

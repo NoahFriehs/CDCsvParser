@@ -27,14 +27,25 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.AlertDirection
-import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.app.PriceAlertLine
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.alert_direction_above
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.alert_direction_below
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_dialog_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_field_direction
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_field_symbol
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_field_threshold
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_invalid
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_no_symbols
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_save
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_save_failed
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
+import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import java.util.UUID
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The add/edit dialog. Field validation is a thin app-side pre-check of
@@ -54,13 +65,13 @@ internal fun PriceAlertDialog(
     onDismiss: () -> Unit,
     onSave: (String) -> Unit,
 ) {
-    val symbolPlaceholder = stringResource(R.string.alerts_field_symbol)
-    val directionPlaceholder = stringResource(R.string.alerts_field_direction)
-    val thresholdPlaceholder = stringResource(R.string.alerts_field_threshold)
-    val saveLabel = stringResource(R.string.alerts_save)
-    val cancelLabel = stringResource(R.string.cancel)
-    val invalidHint = stringResource(R.string.alerts_invalid)
-    val noSymbolsHint = stringResource(R.string.alerts_no_symbols)
+    val symbolPlaceholder = stringResource(Res.string.alerts_field_symbol)
+    val directionPlaceholder = stringResource(Res.string.alerts_field_direction)
+    val thresholdPlaceholder = stringResource(Res.string.alerts_field_threshold)
+    val saveLabel = stringResource(Res.string.alerts_save)
+    val cancelLabel = stringResource(Res.string.cancel)
+    val invalidHint = stringResource(Res.string.alerts_invalid)
+    val noSymbolsHint = stringResource(Res.string.alerts_no_symbols)
 
     val initial = state.initial
     // The held symbols; an edited alert on a symbol the core no longer
@@ -90,7 +101,7 @@ internal fun PriceAlertDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.alerts_dialog_title)) },
+        title = { Text(stringResource(Res.string.alerts_dialog_title)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 if (symbolOptions.isEmpty()) {
@@ -134,8 +145,8 @@ internal fun PriceAlertDialog(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                val aboveText = stringResource(R.string.alert_direction_above)
-                val belowText = stringResource(R.string.alert_direction_below)
+                val aboveText = stringResource(Res.string.alert_direction_above)
+                val belowText = stringResource(Res.string.alert_direction_below)
                 Text(
                     text = directionPlaceholder,
                     style = MaterialTheme.typography.labelMedium,
@@ -188,7 +199,7 @@ internal fun PriceAlertDialog(
                 } else if (coreRejected) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = stringResource(R.string.alerts_save_failed),
+                        text = stringResource(Res.string.alerts_save_failed),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )

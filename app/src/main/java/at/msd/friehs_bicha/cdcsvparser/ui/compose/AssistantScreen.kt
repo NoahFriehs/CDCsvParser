@@ -36,7 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -45,6 +44,34 @@ import at.msd.friehs_bicha.cdcsvparser.app.LlmClient
 import at.msd.friehs_bicha.cdcsvparser.app.LlmSummary
 import at.msd.friehs_bicha.cdcsvparser.assistant.AssistantLoop
 import at.msd.friehs_bicha.cdcsvparser.assistant.AssistantViewModel
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_clear
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_close
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_consent
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_consent_agree
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_empty_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_failed
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_forgot_earlier
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_hidden
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_intro
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_limit
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_limited
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_no_endpoint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_open_ai_settings
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_q_dividends
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_q_net_worth
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_q_spending
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_q_tax
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_refused
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_send
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_sent_to
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_stop
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_stopped
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_stopping
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_thinking
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_used
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceStore
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
@@ -56,6 +83,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
 import kotlinx.datetime.number
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * More → Assistant: questions about the user's own money, answered by the
@@ -88,9 +116,9 @@ fun AssistantScreen(vm: AssistantViewModel = viewModel(), onOpenAiSettings: () -
         if (e == null) {
             EmptyState(
                 icon = R.drawable.ic_auto_awesome_24,
-                title = stringResource(R.string.assistant_empty_title),
-                text = stringResource(R.string.assistant_no_endpoint),
-                action = stringResource(R.string.assistant_open_ai_settings),
+                title = stringResource(Res.string.assistant_empty_title),
+                text = stringResource(Res.string.assistant_no_endpoint),
+                action = stringResource(Res.string.assistant_open_ai_settings),
                 onAction = onOpenAiSettings,
             )
             return@Column
@@ -139,14 +167,14 @@ internal fun AssistantContent(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                stringResource(R.string.assistant_sent_to, host),
+                stringResource(Res.string.assistant_sent_to, host),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
             if (entries.isNotEmpty()) {
                 TextButton(onClick = onClear, enabled = !busy, modifier = Modifier.a11yTarget()) {
-                    Text(stringResource(R.string.assistant_clear))
+                    Text(stringResource(Res.string.assistant_clear))
                 }
             }
         }
@@ -157,7 +185,7 @@ internal fun AssistantContent(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (entries.isEmpty()) {
-                Text(stringResource(R.string.assistant_intro), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(Res.string.assistant_intro), style = MaterialTheme.typography.bodyMedium)
                 StarterQuestions(enabled = !busy, onAsk = onAsk)
             }
             entries.forEach { entry -> EntryView(entry, if (entry.pending) live else null) { shown = it } }
@@ -166,7 +194,7 @@ internal fun AssistantContent(
             OutlinedTextField(
                 value = input,
                 onValueChange = { input = it },
-                placeholder = { Text(stringResource(R.string.assistant_hint)) },
+                placeholder = { Text(stringResource(Res.string.assistant_hint)) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = {
                     if (!busy && input.isNotBlank()) {
@@ -179,7 +207,7 @@ internal fun AssistantContent(
             if (busy) {
                 val stopping = live?.stopping == true
                 OutlinedButton(onClick = onStop, enabled = !stopping, modifier = Modifier.a11yTarget()) {
-                    Text(stringResource(if (stopping) R.string.assistant_stopping else R.string.assistant_stop))
+                    Text(stringResource(if (stopping) Res.string.assistant_stopping else Res.string.assistant_stop))
                 }
             } else {
                 Button(
@@ -189,7 +217,7 @@ internal fun AssistantContent(
                     },
                     enabled = input.isNotBlank(),
                     modifier = Modifier.a11yTarget(),
-                ) { Text(stringResource(R.string.assistant_send)) }
+                ) { Text(stringResource(Res.string.assistant_send)) }
             }
         }
     }
@@ -205,7 +233,7 @@ internal fun AssistantContent(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                 )
             },
-            confirmButton = { TextButton(onClick = { shown = null }) { Text(stringResource(R.string.assistant_close)) } },
+            confirmButton = { TextButton(onClick = { shown = null }) { Text(stringResource(Res.string.assistant_close)) } },
         )
     }
 }
@@ -217,10 +245,10 @@ private fun StarterQuestions(enabled: Boolean, onAsk: (String) -> Unit) {
             LocalDate.now().year - 1
     }
     val questions = listOf(
-        stringResource(R.string.assistant_q_net_worth),
-        stringResource(R.string.assistant_q_spending, lastMonth),
-        stringResource(R.string.assistant_q_dividends),
-        stringResource(R.string.assistant_q_tax, lastYear),
+        stringResource(Res.string.assistant_q_net_worth),
+        stringResource(Res.string.assistant_q_spending, lastMonth),
+        stringResource(Res.string.assistant_q_dividends),
+        stringResource(Res.string.assistant_q_tax, lastYear),
     )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         questions.forEach { q ->
@@ -250,25 +278,25 @@ private fun EntryView(
                 when (val o = entry.outcome) {
                     null -> RunningAnswer(live, hidden = !revealed)
                     is AssistantLoop.Outcome.Answer -> {
-                        if (o.limited) Note(stringResource(R.string.assistant_limited))
+                        if (o.limited) Note(stringResource(Res.string.assistant_limited))
                         if (revealed) {
                             Text(o.text, style = MaterialTheme.typography.bodyMedium)
                         } else {
                             Text(
-                                stringResource(R.string.assistant_hidden),
+                                stringResource(Res.string.assistant_hidden),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.clickable { revealed = true }.a11yTarget(),
                             )
                         }
-                        o.limit?.let { Note(stringResource(R.string.assistant_limit)) }
-                        if (entry.forgotEarlier) Note(stringResource(R.string.assistant_forgot_earlier))
+                        o.limit?.let { Note(stringResource(Res.string.assistant_limit)) }
+                        if (entry.forgotEarlier) Note(stringResource(Res.string.assistant_forgot_earlier))
                     }
                     is AssistantLoop.Outcome.Failed -> if (o.reason == LlmClient.STOPPED) {
-                        Note(stringResource(R.string.assistant_stopped))
+                        Note(stringResource(Res.string.assistant_stopped))
                     } else {
                         Text(
-                            if (o.refused) stringResource(R.string.assistant_refused) else stringResource(R.string.assistant_failed, o.reason),
+                            if (o.refused) stringResource(Res.string.assistant_refused) else stringResource(Res.string.assistant_failed, o.reason),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.error,
                         )
@@ -276,7 +304,7 @@ private fun EntryView(
                 }
                 val used = entry.outcome?.used ?: live?.used.orEmpty()
                 if (used.isNotEmpty()) {
-                    Text(stringResource(R.string.assistant_used), style = MaterialTheme.typography.labelSmall)
+                    Text(stringResource(Res.string.assistant_used), style = MaterialTheme.typography.labelSmall)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         used.forEach { u ->
                             AssistChip(
@@ -299,7 +327,7 @@ private fun EntryView(
 private fun RunningAnswer(live: AssistantViewModel.Live?, hidden: Boolean) {
     val answer = live?.answer.orEmpty().takeUnless { hidden }.orEmpty()
     val reasoning = live?.reasoning.orEmpty().takeUnless { hidden }.orEmpty()
-    if (answer.isEmpty()) Text(stringResource(R.string.assistant_thinking), style = MaterialTheme.typography.bodyMedium)
+    if (answer.isEmpty()) Text(stringResource(Res.string.assistant_thinking), style = MaterialTheme.typography.bodyMedium)
     if (reasoning.isNotEmpty() && answer.isEmpty()) {
         // The tail only: a reasoning model thinks for pages.
         Note(if (reasoning.length > REASONING_TAIL) "…" + reasoning.takeLast(REASONING_TAIL) else reasoning)
@@ -318,9 +346,9 @@ private fun Note(text: String) {
 private fun ConsentCard(host: String, onAgree: () -> Unit) {
     Card(shape = CardCorners, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.assistant_title), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.assistant_consent, host), style = MaterialTheme.typography.bodyMedium)
-            Button(onClick = onAgree, modifier = Modifier.a11yTarget()) { Text(stringResource(R.string.assistant_consent_agree)) }
+            Text(stringResource(Res.string.assistant_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(Res.string.assistant_consent, host), style = MaterialTheme.typography.bodyMedium)
+            Button(onClick = onAgree, modifier = Modifier.a11yTarget()) { Text(stringResource(Res.string.assistant_consent_agree)) }
         }
     }
 }

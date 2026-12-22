@@ -27,15 +27,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.general.HistoryFileUtil
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guides_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.history
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_empty
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_import_file
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_supported
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ExportGuideSheet
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.HistoryDialogContent
 import at.msd.friehs_bicha.cdcsvparser.ui.display.providerLabel
@@ -43,6 +47,8 @@ import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.toFile
 import at.msd.friehs_bicha.cdcsvparser.util.toKotlinxPath
 import java.io.File
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The upload history: pick an old upload to parse (single or combined), or
@@ -69,7 +75,7 @@ fun HistoryDialog(
         ) {
             Column(Modifier.padding(top = 24.dp)) {
                 Text(
-                    text = stringResource(R.string.history),
+                    text = stringResource(Res.string.history),
                     style = MaterialTheme.typography.headlineSmall,
                     modifier = Modifier.padding(horizontal = 24.dp),
                 )
@@ -111,7 +117,7 @@ fun HistoryScreen(imports: ImportActions) {
                 ExtendedFloatingActionButton(
                     onClick = imports.pickFile,
                     icon = { Icon(painterResource(R.drawable.ic_file_open_24), contentDescription = null) },
-                    text = { Text(stringResource(R.string.history_import_file)) },
+                    text = { Text(stringResource(Res.string.history_import_file)) },
                 )
             }
         },
@@ -128,12 +134,12 @@ fun HistoryScreen(imports: ImportActions) {
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = stringResource(R.string.guides_title),
+                        text = stringResource(Res.string.guides_title),
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.primary,
                     )
                     Text(
-                        text = stringResource(R.string.history_supported),
+                        text = stringResource(Res.string.history_supported),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -146,7 +152,7 @@ fun HistoryScreen(imports: ImportActions) {
             }
             if (empty) {
                 Text(
-                    text = stringResource(R.string.history_empty),
+                    text = stringResource(Res.string.history_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(16.dp),
@@ -175,13 +181,10 @@ fun HistoryScreen(imports: ImportActions) {
 /** File name -> provider label, read off the main thread (the core reads each header). */
 @Composable
 private fun rememberProviders(files: List<File>): Map<String, String> {
-    val resources = LocalResources.current
     val labels by produceState(emptyMap<String, String>(), files) {
         value = coreOrBusy {
-            files.mapNotNull { file ->
-                providerLabel(CoreService.fileType(file.name))?.let { file.name to resources.getString(it) }
-            }.toMap()
-        } ?: value
+            files.mapNotNull { file -> providerLabel(CoreService.fileType(file.name))?.let { file.name to it } }
+        }?.associate { (name, label) -> name to getString(label) } ?: value
     }
     return labels
 }

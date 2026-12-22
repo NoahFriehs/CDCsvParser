@@ -38,8 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.E1kvLines
@@ -50,6 +48,80 @@ import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_export_failed
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_exported
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_alt
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_check
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_combined_base
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_combined_estimate
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_combined_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_combined_interest
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_combined_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_crypto
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_crypto_year
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_covered
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_covered_value
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_enter
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_estimate_flat
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_estimate_none
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_estimate_share
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_hint_withheld
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_row
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_disclaimer
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_disclaimer_short
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_disposals
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_dividends
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_drill_label
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_empty
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_empty_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_estimate
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_free
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_gains
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_gift_basis
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_incomplete
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_interest
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_lending_income
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_loading
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_losses
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_missing
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_moves
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_moves_label
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_net
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_netsale
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_neu
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_other_income
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_other_income_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_other_income_label
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_other_income_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_price_entered
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_price_entered_unneeded
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_price_entered_unused
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_price_missing_entry
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_rewards
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_sale_label
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_sales
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_sec_estimate
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_sec_gains
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_sec_losses
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_sec_sale_label
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_sec_sales
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_securities
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_securities_year
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_skipped
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_spec
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_spec_row
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_status_owed
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_status_withheld
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_tab_e1kv
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_tab_overview
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_uncovered
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_unpaired_in
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_unpaired_label
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_withheld
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
@@ -57,6 +129,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The Austrian tax overview per year: the core computes every figure from
@@ -85,8 +159,8 @@ fun TaxScreen(
     var editingPrice by remember { mutableStateOf<Triple<String, String, LocalDate>?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val exported = stringResource(R.string.e1kv_exported)
-    val exportFailed = stringResource(R.string.e1kv_export_failed)
+    val exported = stringResource(Res.string.e1kv_exported)
+    val exportFailed = stringResource(Res.string.e1kv_export_failed)
     // The export's content, built in the composition (strings) and written once a target is picked.
     var pendingPdf by remember { mutableStateOf<List<E1kvLines.ReportLine>?>(null) }
     var pendingCsv by remember { mutableStateOf<String?>(null) }
@@ -134,7 +208,7 @@ fun TaxScreen(
                     modifier = Modifier.size(18.dp),
                 )
                 Text(
-                    stringResource(R.string.tax_disclaimer_short),
+                    stringResource(Res.string.tax_disclaimer_short),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f).padding(start = 8.dp),
@@ -147,7 +221,7 @@ fun TaxScreen(
             }
             if (disclaimerOpen) {
                 Text(
-                    stringResource(R.string.tax_disclaimer),
+                    stringResource(Res.string.tax_disclaimer),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp, start = 26.dp),
@@ -156,7 +230,7 @@ fun TaxScreen(
         }
         val o = overview
         if (o == null) {
-            Text(stringResource(R.string.tax_loading), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(Res.string.tax_loading), style = MaterialTheme.typography.bodyMedium)
             return@Column
         }
         // A tapped figure opens its rows; a figure without rows is not tappable.
@@ -167,13 +241,13 @@ fun TaxScreen(
         if (years.isEmpty()) {
             EmptyState(
                 icon = R.drawable.ic_receipt_24,
-                title = stringResource(R.string.tax_empty_title),
-                text = stringResource(R.string.tax_empty),
+                title = stringResource(Res.string.tax_empty_title),
+                text = stringResource(Res.string.tax_empty),
             )
         } else {
             val shown = selected?.takeIf { it in years } ?: years.first()
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                listOf(R.string.tax_tab_overview, R.string.tax_tab_e1kv).forEachIndexed { index, label ->
+                listOf(Res.string.tax_tab_overview, Res.string.tax_tab_e1kv).forEachIndexed { index, label ->
                     SegmentedButton(
                         selected = filing == (index == 1),
                         onClick = { filing = index == 1 },
@@ -232,33 +306,33 @@ fun TaxScreen(
             val missingInYear = o.incomplete[shown]
             if (missingInYear != null) {
                 TaxNote(
-                    pluralStringResource(R.plurals.tax_incomplete, missingInYear, missingInYear),
-                    onClick = open("NOPRICE", stringResource(R.string.tax_check)),
+                    pluralStringResource(Res.plurals.tax_incomplete, missingInYear, missingInYear),
+                    onClick = open("NOPRICE", stringResource(Res.string.tax_check)),
                 )
             }
             // Moves between the user's wallets keep their lots; a deposit with no
             // matching withdrawal is valued on arrival - both say so, with their rows.
             o.rows["MOVE:$shown"]?.size?.takeIf { it > 0 }?.let { n ->
                 TaxNote(
-                    pluralStringResource(R.plurals.tax_moves, n, n),
-                    onClick = open("MOVE:$shown", stringResource(R.string.tax_moves_label, shown)),
+                    pluralStringResource(Res.plurals.tax_moves, n, n),
+                    onClick = open("MOVE:$shown", stringResource(Res.string.tax_moves_label, shown)),
                 )
             }
             o.unpairedIn[shown]?.let { n ->
                 TaxNote(
-                    pluralStringResource(R.plurals.tax_unpaired_in, n, n),
-                    onClick = open("UNPAIREDIN:$shown", stringResource(R.string.tax_unpaired_label, shown)),
+                    pluralStringResource(Res.plurals.tax_unpaired_in, n, n),
+                    onClick = open("UNPAIREDIN:$shown", stringResource(Res.string.tax_unpaired_label, shown)),
                 )
             }
             o.otherIncome[shown]?.let { eurValue ->
-                TaxCard(stringResource(R.string.tax_other_income_title, shown)) {
+                TaxCard(stringResource(Res.string.tax_other_income_title, shown)) {
                     TaxRow(
-                        stringResource(R.string.tax_other_income),
+                        stringResource(Res.string.tax_other_income),
                         eur(eurValue),
-                        onClick = open("PAIDIN:$shown", stringResource(R.string.tax_other_income_label, shown)),
+                        onClick = open("PAIDIN:$shown", stringResource(Res.string.tax_other_income_label, shown)),
                     )
                     Text(
-                        stringResource(R.string.tax_other_income_hint),
+                        stringResource(Res.string.tax_other_income_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -266,33 +340,33 @@ fun TaxScreen(
             }
             o.years.firstOrNull { it.year == shown }?.let { year ->
                 val sells = "SELL:$shown"
-                val salesLabel = stringResource(R.string.tax_drill_label, shown, stringResource(R.string.tax_crypto))
-                TaxCard(stringResource(R.string.tax_crypto_year, shown)) {
-                    TaxRow(stringResource(R.string.tax_gains), eur(year.gainsEur), onClick = open(sells, salesLabel))
-                    TaxRow(stringResource(R.string.tax_losses), eur(0.0 - year.lossesEur), onClick = open(sells, salesLabel))
-                    TaxRow(stringResource(R.string.tax_net), estimate(year.netEur, missingInYear), warn = year.netEur < 0.0)
-                    TaxRow(stringResource(R.string.tax_estimate), estimate(year.estimateEur, missingInYear), muted = missingInYear != null)
-                    TaxRow(stringResource(R.string.tax_free), eur(year.taxFreeAltEur), onClick = open(sells, salesLabel))
+                val salesLabel = stringResource(Res.string.tax_drill_label, shown, stringResource(Res.string.tax_crypto))
+                TaxCard(stringResource(Res.string.tax_crypto_year, shown)) {
+                    TaxRow(stringResource(Res.string.tax_gains), eur(year.gainsEur), onClick = open(sells, salesLabel))
+                    TaxRow(stringResource(Res.string.tax_losses), eur(0.0 - year.lossesEur), onClick = open(sells, salesLabel))
+                    TaxRow(stringResource(Res.string.tax_net), estimate(year.netEur, missingInYear), warn = year.netEur < 0.0)
+                    TaxRow(stringResource(Res.string.tax_estimate), estimate(year.estimateEur, missingInYear), muted = missingInYear != null)
+                    TaxRow(stringResource(Res.string.tax_free), eur(year.taxFreeAltEur), onClick = open(sells, salesLabel))
                     if (year.incomeEur != 0.0) {
                         TaxRow(
-                            stringResource(R.string.tax_lending_income),
+                            stringResource(Res.string.tax_lending_income),
                             eur(year.incomeEur),
                             onClick = open(
                                 "INCOME:$shown",
-                                stringResource(R.string.tax_drill_label, shown, stringResource(R.string.tax_lending_income)),
+                                stringResource(Res.string.tax_drill_label, shown, stringResource(Res.string.tax_lending_income)),
                             ),
                         )
                     }
                     if (year.hasSpec) {
-                        TaxRow(stringResource(R.string.tax_spec_row), eur(year.specNetEur), warn = year.specNetEur < 0.0, onClick = open(sells, salesLabel))
+                        TaxRow(stringResource(Res.string.tax_spec_row), eur(year.specNetEur), warn = year.specNetEur < 0.0, onClick = open(sells, salesLabel))
                     }
-                    TaxRow(stringResource(R.string.tax_disposals), year.disposals.toString(), onClick = open(sells, salesLabel))
+                    TaxRow(stringResource(Res.string.tax_disposals), year.disposals.toString(), onClick = open(sells, salesLabel))
                     TaxRow(
-                        stringResource(R.string.tax_rewards),
+                        stringResource(Res.string.tax_rewards),
                         year.rewards.toString(),
                         onClick = open(
                             "REWARD:$shown",
-                            stringResource(R.string.tax_drill_label, shown, stringResource(R.string.tax_rewards)),
+                            stringResource(Res.string.tax_drill_label, shown, stringResource(Res.string.tax_rewards)),
                         ),
                     )
                 }
@@ -315,18 +389,18 @@ fun TaxScreen(
                     )
                 }
                 if (sales.isNotEmpty()) {
-                    TaxCard(stringResource(R.string.tax_sales)) {
+                    TaxCard(stringResource(Res.string.tax_sales)) {
                         sales.forEach { d ->
                             TaxRow(
                                 stringResource(
-                                    R.string.tax_sale_label,
+                                    Res.string.tax_sale_label,
                                     d.date.toString(),
                                     StringHelper.formatAmountToString(d.qty, 8, d.coin),
                                     stringResource(
                                         when {
-                                            d.alt -> R.string.tax_alt
-                                            d.spec -> R.string.tax_spec
-                                            else -> R.string.tax_neu
+                                            d.alt -> Res.string.tax_alt
+                                            d.spec -> Res.string.tax_spec
+                                            else -> Res.string.tax_neu
                                         },
                                     ),
                                 ),
@@ -340,47 +414,47 @@ fun TaxScreen(
             }
             o.secYears.firstOrNull { it.year == shown }?.let { year ->
                 val sells = "SSELL:$shown"
-                val salesLabel = stringResource(R.string.tax_drill_label, shown, stringResource(R.string.tax_securities))
-                TaxCard(stringResource(R.string.tax_securities_year, shown)) {
-                    TaxRow(stringResource(R.string.tax_sec_gains), eur(year.gainsEur), onClick = open(sells, salesLabel))
-                    TaxRow(stringResource(R.string.tax_sec_losses), eur(0.0 - year.lossesEur), onClick = open(sells, salesLabel))
+                val salesLabel = stringResource(Res.string.tax_drill_label, shown, stringResource(Res.string.tax_securities))
+                TaxCard(stringResource(Res.string.tax_securities_year, shown)) {
+                    TaxRow(stringResource(Res.string.tax_sec_gains), eur(year.gainsEur), onClick = open(sells, salesLabel))
+                    TaxRow(stringResource(Res.string.tax_sec_losses), eur(0.0 - year.lossesEur), onClick = open(sells, salesLabel))
                     TaxRow(
-                        stringResource(R.string.tax_dividends),
+                        stringResource(Res.string.tax_dividends),
                         eur(year.dividendsEur),
                         onClick = open(
                             "DIV:$shown",
-                            stringResource(R.string.tax_drill_label, shown, stringResource(R.string.tax_dividends)),
+                            stringResource(Res.string.tax_drill_label, shown, stringResource(Res.string.tax_dividends)),
                         ),
                     )
                     TaxRow(
-                        stringResource(R.string.tax_interest),
+                        stringResource(Res.string.tax_interest),
                         eur(year.interestEur),
                         onClick = open(
                             "INT:$shown",
-                            stringResource(R.string.tax_drill_label, shown, stringResource(R.string.tax_interest)),
+                            stringResource(Res.string.tax_drill_label, shown, stringResource(Res.string.tax_interest)),
                         ),
                     )
-                    if (year.deemedEur != 0.0) TaxRow(stringResource(R.string.tax_deemed_row), eur(year.deemedEur))
-                    TaxRow(stringResource(R.string.tax_net), estimate(year.netEur, missingInYear), warn = year.netEur < 0.0)
-                    TaxRow(stringResource(R.string.tax_sec_estimate), estimate(year.kestEur, missingInYear), muted = missingInYear != null)
+                    if (year.deemedEur != 0.0) TaxRow(stringResource(Res.string.tax_deemed_row), eur(year.deemedEur))
+                    TaxRow(stringResource(Res.string.tax_net), estimate(year.netEur, missingInYear), warn = year.netEur < 0.0)
+                    TaxRow(stringResource(Res.string.tax_sec_estimate), estimate(year.kestEur, missingInYear), muted = missingInYear != null)
                     TaxRow(
-                        stringResource(R.string.tax_withheld),
+                        stringResource(Res.string.tax_withheld),
                         eur(year.withheldEur),
                         onClick = open(
                             "TAXPAID:$shown",
-                            stringResource(R.string.tax_drill_label, shown, stringResource(R.string.tax_withheld)),
+                            stringResource(Res.string.tax_drill_label, shown, stringResource(Res.string.tax_withheld)),
                         ),
                     )
-                    TaxRow(stringResource(R.string.tax_disposals), year.disposals.toString(), onClick = open(sells, salesLabel))
-                    TaxNote(stringResource(if (year.withheld) R.string.tax_status_withheld else R.string.tax_status_owed))
+                    TaxRow(stringResource(Res.string.tax_disposals), year.disposals.toString(), onClick = open(sells, salesLabel))
+                    TaxNote(stringResource(if (year.withheld) Res.string.tax_status_withheld else Res.string.tax_status_owed))
                 }
                 val sales = o.secDisposals.filter { it.date.year == shown }
                 if (sales.isNotEmpty()) {
-                    TaxCard(stringResource(R.string.tax_sec_sales)) {
+                    TaxCard(stringResource(Res.string.tax_sec_sales)) {
                         sales.forEach { d ->
                             TaxRow(
                                 stringResource(
-                                    R.string.tax_sec_sale_label,
+                                    Res.string.tax_sec_sale_label,
                                     d.date.toString(),
                                     StringHelper.formatAmountToString(d.qty, 4, d.isin),
                                 ),
@@ -396,19 +470,19 @@ fun TaxScreen(
             // in the assessment, the cards above estimate each alone.
             val combined = o.combined[shown]
             if (combined != null && o.years.any { it.year == shown } && o.secYears.any { it.year == shown }) {
-                TaxCard(stringResource(R.string.tax_combined_title, shown)) {
-                    TaxRow(stringResource(R.string.tax_combined_base), estimate(combined.baseEur, missingInYear), warn = combined.baseEur < 0.0)
-                    if (combined.interestEur != 0.0) TaxRow(stringResource(R.string.tax_combined_interest), eur(combined.interestEur))
-                    TaxRow(stringResource(R.string.tax_combined_estimate), estimate(combined.estimateEur, missingInYear), muted = missingInYear != null)
-                    TaxRow(stringResource(R.string.tax_withheld), eur(combined.withheldEur))
-                    TaxNote(stringResource(R.string.tax_combined_hint))
+                TaxCard(stringResource(Res.string.tax_combined_title, shown)) {
+                    TaxRow(stringResource(Res.string.tax_combined_base), estimate(combined.baseEur, missingInYear), warn = combined.baseEur < 0.0)
+                    if (combined.interestEur != 0.0) TaxRow(stringResource(Res.string.tax_combined_interest), eur(combined.interestEur))
+                    TaxRow(stringResource(Res.string.tax_combined_estimate), estimate(combined.estimateEur, missingInYear), muted = missingInYear != null)
+                    TaxRow(stringResource(Res.string.tax_withheld), eur(combined.withheldEur))
+                    TaxNote(stringResource(Res.string.tax_combined_hint))
                 }
             }
             val funds = o.deemedFunds.filter { it.year == shown }
             if (funds.isNotEmpty()) {
-                TaxCard(stringResource(R.string.tax_deemed_title, shown)) {
+                TaxCard(stringResource(Res.string.tax_deemed_title, shown)) {
                     val withheldYear = funds.any { it.covered || it.estimate != null }
-                    TaxNote(stringResource(if (withheldYear) R.string.tax_deemed_hint_withheld else R.string.tax_deemed_hint))
+                    TaxNote(stringResource(if (withheldYear) Res.string.tax_deemed_hint_withheld else Res.string.tax_deemed_hint))
                     funds.forEach { f ->
                         val estimate = f.estimate
                         val estimateEur = estimate?.eur
@@ -416,28 +490,28 @@ fun TaxScreen(
                         TaxRow(
                             fundNames[f.isin]?.let { "${Securities.shortName(it, 28)} (${f.isin})" } ?: f.isin,
                             when {
-                                f.covered -> stringResource(R.string.tax_deemed_covered_value)
+                                f.covered -> stringResource(Res.string.tax_deemed_covered_value)
                                 estimateEur != null -> "~ " + eur(estimateEur)
-                                else -> f.eur?.let(::eur) ?: stringResource(R.string.tax_deemed_enter)
+                                else -> f.eur?.let(::eur) ?: stringResource(Res.string.tax_deemed_enter)
                             },
                             warn = f.eur == null && estimate?.eur == null && !f.covered,
                             muted = f.covered || estimate?.eur != null,
                             onClick = { editing = f },
                         )
                         when {
-                            f.covered -> TaxNote(stringResource(R.string.tax_deemed_covered))
+                            f.covered -> TaxNote(stringResource(Res.string.tax_deemed_covered))
                             estimate?.method == TaxLines.EstimateMethod.SHARE && perShare != null ->
                                 TaxNote(
                                     stringResource(
-                                        R.string.tax_deemed_estimate_share,
+                                        Res.string.tax_deemed_estimate_share,
                                         StringHelper.formatAmountToString(perShare, 3, "EUR", false),
                                         estimate.sourceDay?.let(::dayText) ?: "-",
                                     ),
                                 )
                             estimate?.method == TaxLines.EstimateMethod.FLAT ->
-                                TaxNote(stringResource(R.string.tax_deemed_estimate_flat))
+                                TaxNote(stringResource(Res.string.tax_deemed_estimate_flat))
                             estimate?.method == TaxLines.EstimateMethod.NONE ->
-                                TaxNote(stringResource(R.string.tax_deemed_estimate_none))
+                                TaxNote(stringResource(Res.string.tax_deemed_estimate_none))
                         }
                     }
                 }
@@ -447,34 +521,34 @@ fun TaxScreen(
         if (o.uncovered.isNotEmpty() || o.missingPrices.isNotEmpty() || o.skipped.isNotEmpty() ||
             o.deemedYears.isNotEmpty() || o.netSales.isNotEmpty() || entered.isNotEmpty() || o.giftBasis.isNotEmpty()
         ) {
-            TaxCard(stringResource(R.string.tax_check)) {
-                val checkLabel = stringResource(R.string.tax_check)
+            TaxCard(stringResource(Res.string.tax_check)) {
+                val checkLabel = stringResource(Res.string.tax_check)
                 o.giftBasis.forEach { gift ->
                     val day = runCatching { LocalDate.parse(gift.substringAfter(' ')) }.getOrNull()
-                    TaxNote(stringResource(R.string.tax_gift_basis, gift.substringBefore(' '), day?.let(::dayText) ?: gift.substringAfter(' ')))
+                    TaxNote(stringResource(Res.string.tax_gift_basis, gift.substringBefore(' '), day?.let(::dayText) ?: gift.substringAfter(' ')))
                 }
                 o.deemedYears.forEach { year ->
-                    TaxNote(stringResource(R.string.tax_deemed, year))
+                    TaxNote(stringResource(Res.string.tax_deemed, year))
                 }
                 o.netSales.forEach { (year, count) ->
-                    TaxNote(pluralStringResource(R.plurals.tax_netsale, count, year, count))
+                    TaxNote(pluralStringResource(Res.plurals.tax_netsale, count, year, count))
                 }
                 o.uncovered.forEach { (coin, qty) ->
                     TaxNote(
-                        stringResource(R.string.tax_uncovered, StringHelper.formatAmountToString(qty, 8, coin)),
+                        stringResource(Res.string.tax_uncovered, StringHelper.formatAmountToString(qty, 8, coin)),
                         onClick = open("UNCOVERED:$coin", "$checkLabel · $coin"),
                     )
                 }
                 if (o.missingPrices.isNotEmpty()) {
                     TaxNote(
-                        pluralStringResource(R.plurals.tax_missing, o.missingPrices.size, o.missingPrices.size),
+                        pluralStringResource(Res.plurals.tax_missing, o.missingPrices.size, o.missingPrices.size),
                         onClick = open("NOPRICE", checkLabel),
                     )
                     // Each missing price can be entered: the figures then use it instead of 0.
                     val needs = taxData?.needs.orEmpty()
                     o.missingPrices.mapNotNull { TaxPriceLine.needOf(it, needs) }.forEach { need ->
                         TaxNote(
-                            stringResource(R.string.tax_price_missing_entry, need.second, dayText(need.third)),
+                            stringResource(Res.string.tax_price_missing_entry, need.second, dayText(need.third)),
                             onClick = { editingPrice = need },
                         )
                     }
@@ -483,9 +557,9 @@ fun TaxScreen(
                     TaxNote(
                         stringResource(
                             when (use) {
-                                PriceUse.USED -> R.string.tax_price_entered
-                                PriceUse.HISTORY -> R.string.tax_price_entered_unused
-                                PriceUse.NOT_NEEDED -> R.string.tax_price_entered_unneeded
+                                PriceUse.USED -> Res.string.tax_price_entered
+                                PriceUse.HISTORY -> Res.string.tax_price_entered_unused
+                                PriceUse.NOT_NEEDED -> Res.string.tax_price_entered_unneeded
                             },
                             price.symbol,
                             dayText(price.day),
@@ -497,7 +571,7 @@ fun TaxScreen(
                 }
                 o.skipped.forEach { (kind, count) ->
                     TaxNote(
-                        pluralStringResource(R.plurals.tax_skipped, count, count, kind),
+                        pluralStringResource(Res.plurals.tax_skipped, count, count, kind),
                         onClick = open("SKIPPED:$kind", "$checkLabel · $kind"),
                     )
                 }

@@ -1,20 +1,23 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
 import at.msd.friehs_bicha.cdcsvparser.App
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.AppSettings
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.data_saved_successfully
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_saving_data
 import at.msd.friehs_bicha.cdcsvparser.util.AppTypePrefs
 import at.msd.friehs_bicha.cdcsvparser.util.CloudPayloadCodec
 import at.msd.friehs_bicha.cdcsvparser.util.CoreCipher
 import at.msd.friehs_bicha.cdcsvparser.util.FirebaseUtil
 import at.msd.friehs_bicha.cdcsvparser.util.Toasts
 import at.msd.friehs_bicha.cdcsvparser.util.buildCollectionsMap
+import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.firestore
-import com.google.firebase.Firebase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getString
 
 
 private const val TAG = "CoreService"
@@ -32,7 +35,7 @@ internal suspend fun CoreService.Companion.saveToFireBase() {
     val uid = FirebaseAuth.getInstance().currentUser?.uid
     if (uid == null) {
         FileLog.e(TAG, "saveToFireBase: user is null")
-        Toasts.show(App.instance, R.string.error_saving_data)
+        Toasts.show(App.instance, Res.string.error_saving_data)
         return
     }
     val appSettings = AppSettings(
@@ -60,12 +63,12 @@ internal suspend fun CoreService.Companion.saveToFireBase() {
             Firebase.firestore,
             docFields,
             App.instance,
-            App.instance.getString(R.string.data_saved_successfully),
-            App.instance.getString(R.string.error_saving_data),
+            getString(Res.string.data_saved_successfully),
+            getString(Res.string.error_saving_data),
         )
     } catch (e: Exception) {
         FileLog.e(TAG, "saveToFireBase: failed to build the encrypted document: ${e.message}")
-        Toasts.show(App.instance, R.string.error_saving_data)
+        Toasts.show(App.instance, Res.string.error_saving_data)
     }
 }
 

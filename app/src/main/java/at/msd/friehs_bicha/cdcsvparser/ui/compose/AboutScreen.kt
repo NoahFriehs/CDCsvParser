@@ -15,11 +15,24 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.about_contact
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.about_developer
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.about_former_contributors
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.about_support
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.btc_adress
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cdcsvparser_gmail
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.developer_github
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.developer_name
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.eth_adress
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.former_contributor_names
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.hope_useful_string
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.problem_contact_string
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.support_string
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * About screen (Compose): the developer, the former contributors, the
@@ -29,7 +42,7 @@ import at.msd.friehs_bicha.cdcsvparser.R
 @Composable
 fun AboutScreen(onMailClick: () -> Unit) {
     val uriHandler = LocalUriHandler.current
-    val githubUrl = stringResource(R.string.developer_github)
+    val githubUrl = stringResource(Res.string.developer_github)
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -37,8 +50,8 @@ fun AboutScreen(onMailClick: () -> Unit) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        SectionHeader(stringResource(R.string.about_developer))
-        Paragraph(stringResource(R.string.developer_name))
+        SectionHeader(stringResource(Res.string.about_developer))
+        Paragraph(stringResource(Res.string.developer_name))
         Link(
             text = githubUrl,
             onClickLabel = "github",
@@ -46,26 +59,26 @@ fun AboutScreen(onMailClick: () -> Unit) {
         )
 
         Spacer(Modifier.height(16.dp))
-        SectionHeader(stringResource(R.string.about_former_contributors))
-        Paragraph(stringResource(R.string.former_contributor_names))
+        SectionHeader(stringResource(Res.string.about_former_contributors))
+        Paragraph(stringResource(Res.string.former_contributor_names))
 
         Spacer(Modifier.height(16.dp))
-        SectionHeader(stringResource(R.string.about_support))
-        Paragraph(stringResource(R.string.support_string))
+        SectionHeader(stringResource(Res.string.about_support))
+        Paragraph(stringResource(Res.string.support_string))
         // Selectable: the addresses are meant to be copied into a wallet.
         SelectionContainer {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Address(stringResource(R.string.btc_adress))
-                Address(stringResource(R.string.eth_adress))
+                Address(stringResource(Res.string.btc_adress))
+                Address(stringResource(Res.string.eth_adress))
             }
         }
 
         Spacer(Modifier.height(16.dp))
-        SectionHeader(stringResource(R.string.about_contact))
-        Paragraph(stringResource(R.string.hope_useful_string))
-        Paragraph(stringResource(R.string.problem_contact_string))
+        SectionHeader(stringResource(Res.string.about_contact))
+        Paragraph(stringResource(Res.string.hope_useful_string))
+        Paragraph(stringResource(Res.string.problem_contact_string))
         Link(
-            text = stringResource(R.string.cdcsvparser_gmail),
+            text = stringResource(Res.string.cdcsvparser_gmail),
             onClickLabel = "mail",
             onClick = onMailClick,
         )

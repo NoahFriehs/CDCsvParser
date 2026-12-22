@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.display
 
-import androidx.annotation.StringRes
 import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
 import at.msd.friehs_bicha.cdcsvparser.price.CryptoPricesCryptoCompare
 import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
@@ -17,6 +16,7 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.number
 import kotlinx.datetime.yearMonth
+import org.jetbrains.compose.resources.StringResource
 
 /** Row icon family, resolved by the adapter to a drawable + tint. */
 enum class TransactionIcon { CREDIT, DEBIT, PURCHASE, OTHER }
@@ -33,7 +33,7 @@ data class TransactionRow(
     val assetAmount: String,
     val icon: TransactionIcon,
     /** The kind's label (Deposit, Purchase, …); null = no known kind, the description leads. */
-    @StringRes val kindLabel: Int? = null,
+    val kindLabel: StringResource? = null,
     /** The token amount (signed): the row's main figure for a coin or security. */
     val tokenSigned: Double = 0.0,
     /** A EUR row: its amount is its value, shown once. */

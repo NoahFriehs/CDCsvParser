@@ -34,12 +34,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.BankSummary
 import at.msd.friehs_bicha.cdcsvparser.app.FireOverview
 import at.msd.friehs_bicha.cdcsvparser.app.GoalProgressRow
@@ -48,8 +44,35 @@ import at.msd.friehs_bicha.cdcsvparser.app.networth.NetWorthBridge
 import at.msd.friehs_bicha.cdcsvparser.app.networth.NetWorthSankey
 import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyInputs
 import at.msd.friehs_bicha.cdcsvparser.app.networth.UnpricedResidue
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.goals_by_date
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_empty
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_goal_no_target
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_goal_reached
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_goal_to_go
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_goals_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_row_assets
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_row_bank
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_row_liabilities
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_row_net
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_row_stocks
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_row_tracked
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_sankey_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_sankey_unrated
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_unpriced_residue
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_unpriced_residue_free
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_unrated_cash_residue
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sankey_assets
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sankey_cash
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sankey_crypto
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sankey_other
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sankey_other_assets
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sankey_shortfall
 import at.msd.friehs_bicha.cdcsvparser.ui.display.goalMetricLabelRes
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
+import at.msd.friehs_bicha.cdcsvparser.util.fillArgs
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Net-worth screen (Compose surface): the core-computed headline figure,
@@ -83,13 +106,13 @@ fun NetWorthScreen(
     /** What the tracked total leaves out (no price / no rate). */
     residue: UnpricedResidue.Residue = UnpricedResidue.EMPTY,
 ) {
-    val trackedLabel = stringResource(R.string.networth_row_tracked)
-    val assetsLabel = stringResource(R.string.networth_row_assets)
-    val liabilitiesLabel = stringResource(R.string.networth_row_liabilities)
-    val netLabel = stringResource(R.string.networth_row_net)
-    val stocksLabel = stringResource(R.string.networth_row_stocks)
-    val emptyText = stringResource(R.string.networth_empty)
-    val goalsTitle = stringResource(R.string.networth_goals_title)
+    val trackedLabel = stringResource(Res.string.networth_row_tracked)
+    val assetsLabel = stringResource(Res.string.networth_row_assets)
+    val liabilitiesLabel = stringResource(Res.string.networth_row_liabilities)
+    val netLabel = stringResource(Res.string.networth_row_net)
+    val stocksLabel = stringResource(Res.string.networth_row_stocks)
+    val emptyText = stringResource(Res.string.networth_empty)
+    val goalsTitle = stringResource(Res.string.networth_goals_title)
     // The balance-sheet editors open in place under their row.
     var assetsOpen by rememberSaveable { mutableStateOf(false) }
     var liabilitiesOpen by rememberSaveable { mutableStateOf(false) }
@@ -136,7 +159,7 @@ fun NetWorthScreen(
                     if (bank.accounts.isNotEmpty()) {
                         // Part of the tracked assets above, each account editable.
                         SnapshotRow(
-                            label = stringResource(R.string.networth_row_bank),
+                            label = stringResource(Res.string.networth_row_bank),
                             amount = StringHelper.formatAmountToString(bank.balance),
                             onClick = { bankOpen = !bankOpen },
                             expanded = bankOpen,
@@ -181,13 +204,13 @@ fun NetWorthScreen(
             }
             // The composition: where the net worth comes from.
             val sankeyLabels = NetWorthSankey.Labels(
-                crypto = stringResource(R.string.sankey_crypto),
+                crypto = stringResource(Res.string.sankey_crypto),
                 stocks = stocksLabel,
-                cash = stringResource(R.string.sankey_cash),
-                otherAssets = stringResource(R.string.sankey_other_assets),
-                assets = stringResource(R.string.sankey_assets),
+                cash = stringResource(Res.string.sankey_cash),
+                otherAssets = stringResource(Res.string.sankey_other_assets),
+                assets = stringResource(Res.string.sankey_assets),
                 netWorth = netLabel,
-                shortfall = stringResource(R.string.sankey_shortfall),
+                shortfall = stringResource(Res.string.sankey_shortfall),
                 other = otherFormat(),
             )
             val sankey = sankeyInputs?.let {
@@ -206,20 +229,20 @@ fun NetWorthScreen(
                 // flow diagram needs a made-up "shortfall" node.
                 Spacer(Modifier.height(24.dp))
                 Text(
-                    text = stringResource(R.string.networth_sankey_title),
+                    text = stringResource(Res.string.networth_sankey_title),
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Spacer(Modifier.height(8.dp))
                 AssetsVsDebtBars(
                     assetsEur = snapshot.trackedAssetsEur.coerceAtLeast(0.0) + snapshot.nonFinancialEur,
                     debtEur = snapshot.liabilitiesEur,
-                    assetsLabel = stringResource(R.string.sankey_assets),
+                    assetsLabel = stringResource(Res.string.sankey_assets),
                     debtLabel = liabilitiesLabel,
                 )
             } else if (sankey != null) {
                 Spacer(Modifier.height(24.dp))
                 Text(
-                    text = stringResource(R.string.networth_sankey_title),
+                    text = stringResource(Res.string.networth_sankey_title),
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Spacer(Modifier.height(8.dp))
@@ -227,7 +250,7 @@ fun NetWorthScreen(
                 sankeyInputs.unratedCash?.takeIf { it.isNotEmpty() }?.let { unrated ->
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = stringResource(R.string.networth_sankey_unrated, unrated.joinToString(", ")),
+                        text = stringResource(Res.string.networth_sankey_unrated, unrated.joinToString(", ")),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -279,8 +302,8 @@ fun NetWorthScreen(
 /** "Other (n)": hoisted, the Sankey builder runs outside composition. */
 @Composable
 private fun otherFormat(): (Int) -> String {
-    val resources = LocalResources.current
-    return { n -> resources.getString(R.string.sankey_other, n) }
+    val template = stringResource(Res.string.sankey_other)
+    return { n -> template.fillArgs(n) }
 }
 
 /**
@@ -292,15 +315,15 @@ private fun otherFormat(): (Int) -> String {
  */
 @Composable
 private fun GoalRowEntry(row: GoalProgressRow) {
-    val reachedLabel = stringResource(R.string.networth_goal_reached)
-    val noTargetLabel = stringResource(R.string.networth_goal_no_target)
+    val reachedLabel = stringResource(Res.string.networth_goal_reached)
+    val noTargetLabel = stringResource(Res.string.networth_goal_no_target)
     val metricLabel = stringResource(goalMetricLabelRes(row.metric))
-    val byDate = stringResource(R.string.goals_by_date)
+    val byDate = stringResource(Res.string.goals_by_date)
 
     val stateText = when {
         row.reached -> reachedLabel
         row.progress != null ->
-            stringResource(R.string.networth_goal_to_go, StringHelper.formatAmountToString(row.targetEur - row.currentEur))
+            stringResource(Res.string.networth_goal_to_go, StringHelper.formatAmountToString(row.targetEur - row.currentEur))
         else -> noTargetLabel   // the core's insufficient marker (degenerate target)
     }
     // The bar is a DISPLAY clamp (0..1): the core's own value is
@@ -348,7 +371,7 @@ private fun GoalRowEntry(row: GoalProgressRow) {
             )
             row.targetDate?.let {
                 Text(
-                    text = stringResource(R.string.goals_by_date, it),
+                    text = stringResource(Res.string.goals_by_date, it),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -451,7 +474,7 @@ fun UnpricedResidueNote(residue: UnpricedResidue.Residue) {
         if (count > 0 && residue.costEur >= 0.005) {
             add(
                 pluralStringResource(
-                    R.plurals.networth_unpriced_residue,
+                    Res.plurals.networth_unpriced_residue,
                     count,
                     count,
                     symbols,
@@ -459,10 +482,10 @@ fun UnpricedResidueNote(residue: UnpricedResidue.Residue) {
                 ),
             )
         } else if (count > 0) {
-            add(pluralStringResource(R.plurals.networth_unpriced_residue_free, count, count, symbols))
+            add(pluralStringResource(Res.plurals.networth_unpriced_residue_free, count, count, symbols))
         }
         if (residue.unratedCash.isNotEmpty()) {
-            add(stringResource(R.string.networth_unrated_cash_residue, residue.unratedCash.joinToString(", ")))
+            add(stringResource(Res.string.networth_unrated_cash_residue, residue.unratedCash.joinToString(", ")))
         }
     }
     Text(

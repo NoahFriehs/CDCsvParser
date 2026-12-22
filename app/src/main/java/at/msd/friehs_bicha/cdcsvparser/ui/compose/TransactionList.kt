@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -21,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -29,9 +27,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.a11y_transaction_row
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.transaction_type_credit
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.transaction_type_debit
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.transaction_type_generic
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.transaction_type_purchase
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionIcon
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.UNKNOWN_VALUE
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Transactions screens (Compose): the all-transactions list with the
@@ -115,12 +120,12 @@ private fun TransactionRowView(row: TransactionRow, onClick: () -> Unit) {
     // single clean description (description + date + the leading figure,
     // a coin row's EUR value after it).
     // The kind leads (what happened); the export's description and the time follow.
-    val description = row.description.ifEmpty { row.fallbackDescription(context) }
+    val description = row.description.ifEmpty { row.fallbackDescription() }
     val kind = row.kindLabel?.let { stringResource(it) }
     val title = kind ?: description
     val subtitle = if (kind != null && row.description.isNotEmpty()) "${row.description} · ${row.date}" else row.date
     val rowA11y = (kind?.let { "$it, " } ?: "") + stringResource(
-        R.string.a11y_transaction_row,
+        Res.string.a11y_transaction_row,
         description,
         row.date,
         if (row.isCash) row.nativeAmount else listOfNotNull(row.assetAmount, row.nativeAmount.takeIf { it != UNKNOWN_VALUE }).joinToString(", "),
@@ -197,9 +202,10 @@ private val ROW_INSET = 28.dp
 
 // the visible fallback labels used to be hardcoded
 // English literals (a de device showed "Credit"/"Debit"/...).
-private fun TransactionRow.fallbackDescription(context: Context): String = when (icon) {
-    TransactionIcon.CREDIT -> context.getString(R.string.transaction_type_credit)
-    TransactionIcon.DEBIT -> context.getString(R.string.transaction_type_debit)
-    TransactionIcon.PURCHASE -> context.getString(R.string.transaction_type_purchase)
-    TransactionIcon.OTHER -> context.getString(R.string.transaction_type_generic)
+@Composable
+private fun TransactionRow.fallbackDescription(): String = when (icon) {
+    TransactionIcon.CREDIT -> stringResource(Res.string.transaction_type_credit)
+    TransactionIcon.DEBIT -> stringResource(Res.string.transaction_type_debit)
+    TransactionIcon.PURCHASE -> stringResource(Res.string.transaction_type_purchase)
+    TransactionIcon.OTHER -> stringResource(Res.string.transaction_type_generic)
 }

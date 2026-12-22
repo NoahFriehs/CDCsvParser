@@ -21,19 +21,33 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.ReceivedMark
 import at.msd.friehs_bicha.cdcsvparser.app.TaxLines
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.received_gift
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.received_gift_cost
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.received_gift_day
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.received_gift_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.received_open
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.received_own
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.received_payment
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.received_payment_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.received_save_failed
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.received_state_gift
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.received_state_payment
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.received_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_save
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.stringResource
 
 internal enum class Sender { OWN, GIFT, PAYMENT }
 
@@ -78,13 +92,13 @@ internal fun ReceivedSection(
     var open by remember { mutableStateOf(false) }
     if (mark != null) {
         Text(
-            text = stringResource(if (mark.gift) R.string.received_state_gift else R.string.received_state_payment),
+            text = stringResource(if (mark.gift) Res.string.received_state_gift else Res.string.received_state_payment),
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
         )
     }
     OutlinedButton(onClick = { open = true }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).a11yTarget()) {
-        Text(stringResource(R.string.received_open))
+        Text(stringResource(Res.string.received_open))
     }
     if (open) {
         ReceivedDialog(coin, minute, amount, mark, onDismiss = { open = false }, onChanged = {
@@ -129,20 +143,20 @@ private fun ReceivedDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.received_title)) },
+        title = { Text(stringResource(Res.string.received_title)) },
         text = {
             Column {
-                SenderOption(stringResource(R.string.received_own), sender == Sender.OWN) { select(Sender.OWN) }
-                SenderOption(stringResource(R.string.received_gift), sender == Sender.GIFT) { select(Sender.GIFT) }
+                SenderOption(stringResource(Res.string.received_own), sender == Sender.OWN) { select(Sender.OWN) }
+                SenderOption(stringResource(Res.string.received_gift), sender == Sender.GIFT) { select(Sender.GIFT) }
                 if (sender == Sender.GIFT) {
-                    Text(stringResource(R.string.received_gift_hint), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(Res.string.received_gift_hint), style = MaterialTheme.typography.bodySmall)
                     TextField(
                         value = cost,
                         onValueChange = {
                             cost = it
                             errors.edited()
                         },
-                        label = { Text(stringResource(R.string.received_gift_cost)) },
+                        label = { Text(stringResource(Res.string.received_gift_cost)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         isError = errors.invalid,
@@ -153,18 +167,18 @@ private fun ReceivedDialog(
                             day = it
                             errors.edited()
                         },
-                        label = { Text(stringResource(R.string.received_gift_day)) },
+                        label = { Text(stringResource(Res.string.received_gift_day)) },
                         singleLine = true,
                         isError = errors.invalid,
                     )
                 }
-                SenderOption(stringResource(R.string.received_payment), sender == Sender.PAYMENT) { select(Sender.PAYMENT) }
+                SenderOption(stringResource(Res.string.received_payment), sender == Sender.PAYMENT) { select(Sender.PAYMENT) }
                 if (sender == Sender.PAYMENT) {
-                    Text(stringResource(R.string.received_payment_hint), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(Res.string.received_payment_hint), style = MaterialTheme.typography.bodySmall)
                 }
                 if (errors.refused) {
                     Text(
-                        stringResource(R.string.received_save_failed),
+                        stringResource(Res.string.received_save_failed),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.padding(top = 8.dp),
@@ -190,9 +204,9 @@ private fun ReceivedDialog(
                         }
                     }
                 }
-            }) { Text(stringResource(R.string.tax_deemed_save)) }
+            }) { Text(stringResource(Res.string.tax_deemed_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 

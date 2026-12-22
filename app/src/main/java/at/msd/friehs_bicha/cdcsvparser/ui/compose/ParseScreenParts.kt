@@ -9,14 +9,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.core.OfflinePriceNote
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.offline_cached_prices_hours
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.offline_cached_prices_minutes
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.offline_static_baseline_prices
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.priceAttribution
+import org.jetbrains.compose.resources.stringResource
 
 /** Compose Color -> ARGB int for the legacy (non-Compose) chart API. */
 internal fun toArgbInt(c: Color): Int {
@@ -32,8 +36,9 @@ internal fun toArgbInt(c: Color): Int {
  * `<a href=...>` link into a real Compose URL annotation. The string shape
  * is under our control (values/strings.xml).
  */
-internal fun attributionAnnotatedString(context: android.content.Context): AnnotatedString {
-    val raw = context.getString(R.string.priceAttribution)
+@Composable
+internal fun attributionAnnotatedString(): AnnotatedString {
+    val raw = stringResource(Res.string.priceAttribution)
     val matches = Regex("<a href=\"([^\"]+)\">([^<]*)</a>").findAll(raw).toList()
     if (matches.isEmpty()) return AnnotatedString(raw)
     return buildAnnotatedString {
@@ -59,8 +64,8 @@ fun OfflinePriceNoteText(note: OfflinePriceNote, modifier: Modifier = Modifier) 
             // oldest entry is at least an hour old, minutes below that.
             Text(
                 text = stringResource(
-                    if (minutes >= 60) R.string.offline_cached_prices_hours
-                    else R.string.offline_cached_prices_minutes,
+                    if (minutes >= 60) Res.string.offline_cached_prices_hours
+                    else Res.string.offline_cached_prices_minutes,
                     if (minutes >= 60) minutes / 60 else minutes,
                 ),
                 style = MaterialTheme.typography.bodySmall,
@@ -70,7 +75,7 @@ fun OfflinePriceNoteText(note: OfflinePriceNote, modifier: Modifier = Modifier) 
         if (note.usesStaticBaseline) {
             if (note.oldestAgeMinutes != null) Spacer(Modifier.height(2.dp))
             Text(
-                text = stringResource(R.string.offline_static_baseline_prices),
+                text = stringResource(Res.string.offline_static_baseline_prices),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

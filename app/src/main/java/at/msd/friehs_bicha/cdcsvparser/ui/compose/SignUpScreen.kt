@@ -24,9 +24,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.app_name
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.email
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.password
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.signup
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.signup_heading
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Sign-up screen. The Firebase create-user call stays in the auth destination
@@ -51,13 +57,13 @@ fun SignUpScreen(
         // heading (explicit colour role: no Scaffold/Surface here).
         Image(
             painter = painterResource(R.drawable.ic_brand),
-            contentDescription = stringResource(R.string.app_name),
+            contentDescription = stringResource(Res.string.app_name),
             modifier = Modifier
                 .padding(top = 48.dp)
                 .size(96.dp),
         )
         Text(
-            text = stringResource(R.string.signup_heading),
+            text = stringResource(Res.string.signup_heading),
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
@@ -65,14 +71,14 @@ fun SignUpScreen(
         TextField(
             value = email,
             onValueChange = { email = it },
-            label = { Text(stringResource(R.string.email)) },
+            label = { Text(stringResource(Res.string.email)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(12.dp))
         SecureTextField(
             state = password,
-            label = { Text(stringResource(R.string.password)) },
+            label = { Text(stringResource(Res.string.password)) },
             modifier = Modifier.fillMaxWidth(),
         )
 
@@ -90,7 +96,7 @@ fun SignUpScreen(
             onClick = { onSignup(email, password.text.toString()) },
             modifier = Modifier.fillMaxWidth().a11yTarget(),
         ) {
-            Text(stringResource(R.string.signup))
+            Text(stringResource(Res.string.signup))
         }
     }
 }

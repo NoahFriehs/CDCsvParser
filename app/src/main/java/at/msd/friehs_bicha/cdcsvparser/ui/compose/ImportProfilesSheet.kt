@@ -31,15 +31,34 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.MappingGuess
 import at.msd.friehs_bicha.cdcsvparser.app.MappingProfile
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ok
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_builtin
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_columns
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_copied
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_copy_suffix
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_delete
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_delete_text
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_delete_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_duplicate
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_edit
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_empty
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_paste
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_paste_invalid
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_rename
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_share
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_unverified
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The saved mapping profiles: rename, delete (rows imported with one stay),
@@ -58,9 +77,9 @@ fun ImportProfilesSheet(onDismiss: () -> Unit) {
     var editing by remember { mutableStateOf<MappingProfile?>(null) }
     var pasting by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
-    val copied = stringResource(R.string.profiles_copied)
-    val invalid = stringResource(R.string.profiles_paste_invalid)
-    val copySuffix = stringResource(R.string.profiles_copy_suffix)
+    val copied = stringResource(Res.string.profiles_copied)
+    val invalid = stringResource(Res.string.profiles_paste_invalid)
+    val copySuffix = stringResource(Res.string.profiles_copy_suffix)
     LaunchedEffect(version) {
         coreOrBusy { CoreService.userProfiles() to CoreService.builtinProfiles() }?.let {
             user = it.first
@@ -81,16 +100,16 @@ fun ImportProfilesSheet(onDismiss: () -> Unit) {
                 .verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
         ) {
-            Text(stringResource(R.string.profiles_title), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(Res.string.profiles_title), style = MaterialTheme.typography.titleLarge)
             Text(
-                stringResource(R.string.profiles_hint),
+                stringResource(Res.string.profiles_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(8.dp))
             if (user.isEmpty()) {
                 Text(
-                    stringResource(R.string.profiles_empty),
+                    stringResource(Res.string.profiles_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 8.dp),
@@ -98,15 +117,15 @@ fun ImportProfilesSheet(onDismiss: () -> Unit) {
             }
             user.forEach { profile ->
                 ProfileRow(profile, builtIn = false) {
-                    TextButton(onClick = { editing = profile }) { Text(stringResource(R.string.profiles_edit)) }
-                    TextButton(onClick = { renaming = profile }) { Text(stringResource(R.string.profiles_rename)) }
+                    TextButton(onClick = { editing = profile }) { Text(stringResource(Res.string.profiles_edit)) }
+                    TextButton(onClick = { renaming = profile }) { Text(stringResource(Res.string.profiles_rename)) }
                     TextButton(onClick = {
                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         clipboard.setPrimaryClip(ClipData.newPlainText("profile", profile.toLine()))
                         message = copied
-                    }) { Text(stringResource(R.string.profiles_share)) }
+                    }) { Text(stringResource(Res.string.profiles_share)) }
                     TextButton(onClick = { deleting = profile }) {
-                        Text(stringResource(R.string.profiles_delete), color = MaterialTheme.colorScheme.error)
+                        Text(stringResource(Res.string.profiles_delete), color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
@@ -114,11 +133,11 @@ fun ImportProfilesSheet(onDismiss: () -> Unit) {
                 ProfileRow(profile, builtIn = true) {
                     TextButton(onClick = {
                         save(profile.copy(id = "u${System.currentTimeMillis()}", name = profile.name + copySuffix))
-                    }) { Text(stringResource(R.string.profiles_duplicate)) }
+                    }) { Text(stringResource(Res.string.profiles_duplicate)) }
                 }
             }
             Spacer(Modifier.height(8.dp))
-            TextButton(onClick = { pasting = true }) { Text(stringResource(R.string.profiles_paste)) }
+            TextButton(onClick = { pasting = true }) { Text(stringResource(Res.string.profiles_paste)) }
             message?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -145,7 +164,7 @@ fun ImportProfilesSheet(onDismiss: () -> Unit) {
     }
     renaming?.let { profile ->
         TextDialog(
-            title = stringResource(R.string.profiles_rename),
+            title = stringResource(Res.string.profiles_rename),
             initial = profile.name,
             onDismiss = { renaming = null },
             onConfirm = { name ->
@@ -156,7 +175,7 @@ fun ImportProfilesSheet(onDismiss: () -> Unit) {
     }
     pasting.takeIf { it }?.let {
         TextDialog(
-            title = stringResource(R.string.profiles_paste),
+            title = stringResource(Res.string.profiles_paste),
             initial = "",
             onDismiss = { pasting = false },
             onConfirm = { text ->
@@ -168,9 +187,9 @@ fun ImportProfilesSheet(onDismiss: () -> Unit) {
     }
     deleting?.let { profile ->
         ConfirmDialog(
-            title = stringResource(R.string.profiles_delete_title),
-            text = stringResource(R.string.profiles_delete_text),
-            confirmLabel = stringResource(R.string.profiles_delete),
+            title = stringResource(Res.string.profiles_delete_title),
+            text = stringResource(Res.string.profiles_delete_text),
+            confirmLabel = stringResource(Res.string.profiles_delete),
             destructive = true,
             onConfirm = {
                 scope.launch {
@@ -188,9 +207,9 @@ private fun ProfileRow(profile: MappingProfile, builtIn: Boolean, actions: @Comp
     Column(Modifier.padding(vertical = 6.dp)) {
         Text(profile.name, style = MaterialTheme.typography.bodyLarge)
         val details = buildList {
-            if (builtIn) add(stringResource(R.string.profiles_builtin))
-            add(pluralStringResource(R.plurals.profiles_columns, profile.columns.size, profile.columns.size))
-            if (!profile.verified) add(stringResource(R.string.profiles_unverified))
+            if (builtIn) add(stringResource(Res.string.profiles_builtin))
+            add(pluralStringResource(Res.plurals.profiles_columns, profile.columns.size, profile.columns.size))
+            if (!profile.verified) add(stringResource(Res.string.profiles_unverified))
         }
         Text(
             details.joinToString(" · "),
@@ -212,7 +231,7 @@ private fun TextDialog(title: String, initial: String, onDismiss: () -> Unit, on
         text = {
             TextField(value = text, onValueChange = { text = it }, modifier = Modifier.fillMaxWidth())
         },
-        confirmButton = { TextButton(onClick = { onConfirm(text) }) { Text(stringResource(android.R.string.ok)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { TextButton(onClick = { onConfirm(text) }) { Text(stringResource(Res.string.ok)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }

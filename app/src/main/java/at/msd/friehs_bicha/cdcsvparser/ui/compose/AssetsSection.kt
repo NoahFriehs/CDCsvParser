@@ -27,19 +27,40 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.AssetCategory
-import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.app.NonFinancialAssetLine
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.asset_category_art
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.asset_category_collectible
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.asset_category_commodity
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.asset_category_other
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.asset_category_real_estate
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.asset_category_vehicle
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.asset_dialog_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_add
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_empty
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_field_category
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_field_label
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_field_note
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_field_value
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_help
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_invalid
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_save
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_save_failed
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_section
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_total
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
+import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import java.util.UUID
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDateTime
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** The dialog state: [initial] = null is an add, a parsed row is an edit. */
 data class AssetDialogState(val initial: NonFinancialAssetLine?)
@@ -59,11 +80,11 @@ fun AssetsSection(onChanged: () -> Unit = {}) {
 
     // Hoisted before any coroutine lambda (stringResource is
     // composable-only).
-    val title = stringResource(R.string.assets_section)
-    val help = stringResource(R.string.assets_help)
-    val addLabel = stringResource(R.string.assets_add)
-    val emptyText = stringResource(R.string.assets_empty)
-    val totalLabel = stringResource(R.string.assets_total)
+    val title = stringResource(Res.string.assets_section)
+    val help = stringResource(Res.string.assets_help)
+    val addLabel = stringResource(Res.string.assets_add)
+    val emptyText = stringResource(Res.string.assets_empty)
+    val totalLabel = stringResource(Res.string.assets_total)
 
     val section = rememberSheetSection(NonFinancialAssetLine.KIND, NonFinancialAssetLine::parse, { it.id }, onChanged)
     var dialog by remember { mutableStateOf<AssetDialogState?>(null) }
@@ -168,13 +189,13 @@ private fun AssetDialog(
     onDismiss: () -> Unit,
     onSave: (String) -> Unit,
 ) {
-    val labelPlaceholder = stringResource(R.string.assets_field_label)
-    val categoryPlaceholder = stringResource(R.string.assets_field_category)
-    val valuePlaceholder = stringResource(R.string.assets_field_value)
-    val notePlaceholder = stringResource(R.string.assets_field_note)
-    val saveLabel = stringResource(R.string.assets_save)
-    val cancelLabel = stringResource(R.string.cancel)
-    val invalidHint = stringResource(R.string.assets_invalid)
+    val labelPlaceholder = stringResource(Res.string.assets_field_label)
+    val categoryPlaceholder = stringResource(Res.string.assets_field_category)
+    val valuePlaceholder = stringResource(Res.string.assets_field_value)
+    val notePlaceholder = stringResource(Res.string.assets_field_note)
+    val saveLabel = stringResource(Res.string.assets_save)
+    val cancelLabel = stringResource(Res.string.cancel)
+    val invalidHint = stringResource(Res.string.assets_invalid)
 
     val initial = state.initial
     var label by remember(initial) { mutableStateOf(initial?.label ?: "") }
@@ -193,7 +214,7 @@ private fun AssetDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.asset_dialog_title)) },
+        title = { Text(stringResource(Res.string.asset_dialog_title)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 AssetLabeledField(
@@ -267,7 +288,7 @@ private fun AssetDialog(
                 } else if (coreRejected) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = stringResource(R.string.assets_save_failed),
+                        text = stringResource(Res.string.assets_save_failed),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -331,14 +352,14 @@ private enum class AssetInvalidField { Label, Number }
  * The (en+de) string resource of a category token - the display channel
  * of the core-owned vocabulary (the serde tokens stay the tokens).
  */
-private fun categoryLabelRes(category: AssetCategory): Int =
+private fun categoryLabelRes(category: AssetCategory): StringResource =
     when (category) {
-        AssetCategory.RealEstate -> R.string.asset_category_real_estate
-        AssetCategory.Vehicle -> R.string.asset_category_vehicle
-        AssetCategory.Art -> R.string.asset_category_art
-        AssetCategory.Collectible -> R.string.asset_category_collectible
-        AssetCategory.Commodity -> R.string.asset_category_commodity
-        AssetCategory.Other -> R.string.asset_category_other
+        AssetCategory.RealEstate -> Res.string.asset_category_real_estate
+        AssetCategory.Vehicle -> Res.string.asset_category_vehicle
+        AssetCategory.Art -> Res.string.asset_category_art
+        AssetCategory.Collectible -> Res.string.asset_category_collectible
+        AssetCategory.Commodity -> Res.string.asset_category_commodity
+        AssetCategory.Other -> Res.string.asset_category_other
     }
 
 @Composable

@@ -1,11 +1,12 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
-import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.category_other
 import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
-import java.io.File
 
 /**
  * The spending categories live in the core's token table, the parser's
@@ -26,7 +27,7 @@ class SpendingCategoriesTest {
     @Test
     fun `every category has its own label`() {
         SpendingLines.CATEGORIES.filter { it != "OTHER" }.forEach {
-            assertNotEquals(it, R.string.category_other, categoryLabelRes(it))
+            assertNotEquals(it, Res.string.category_other, categoryLabelRes(it))
         }
     }
 }

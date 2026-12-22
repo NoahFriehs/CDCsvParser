@@ -1,20 +1,28 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.display
 
-import androidx.annotation.StringRes
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_blockpit
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_cdc
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_cdc_card
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_curve
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_kraken
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.provider_flatex
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.provider_mapped
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.provider_own_export
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.provider_trade_republic
+import org.jetbrains.compose.resources.StringResource
 
 /** The provider an export comes from, as the history shows it; null = not known. */
-@StringRes
-fun providerLabel(type: AppType?): Int? = when (type) {
-    AppType.CdCsvParser -> R.string.import_type_cdc
-    AppType.CroCard -> R.string.import_type_cdc_card
-    AppType.CurveCard -> R.string.import_type_curve
-    AppType.Kraken -> R.string.import_type_kraken
-    AppType.BlockPit -> R.string.import_type_blockpit
-    AppType.TradeRepublic -> R.string.provider_trade_republic
-    AppType.Flatex -> R.string.provider_flatex
-    AppType.OwnExport -> R.string.provider_own_export
-    AppType.Custom -> R.string.provider_mapped
+fun providerLabel(type: AppType?): StringResource? = when (type) {
+    AppType.CdCsvParser -> Res.string.import_type_cdc
+    AppType.CroCard -> Res.string.import_type_cdc_card
+    AppType.CurveCard -> Res.string.import_type_curve
+    AppType.Kraken -> Res.string.import_type_kraken
+    AppType.BlockPit -> Res.string.import_type_blockpit
+    AppType.TradeRepublic -> Res.string.provider_trade_republic
+    AppType.Flatex -> Res.string.provider_flatex
+    AppType.OwnExport -> Res.string.provider_own_export
+    AppType.Custom -> Res.string.provider_mapped
     AppType.Default, null -> null
 }

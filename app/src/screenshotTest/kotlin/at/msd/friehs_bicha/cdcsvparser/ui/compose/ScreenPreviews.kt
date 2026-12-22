@@ -6,14 +6,17 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.DeltaBasis
 import at.msd.friehs_bicha.cdcsvparser.app.SummaryDelta
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_signup_pw_to_short
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.money_spent_label
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportSource
 import com.android.tools.screenshot.PreviewTest
 import kotlinx.datetime.YearMonth
+import org.jetbrains.compose.resources.stringResource
 
 /** Every screenshot in both themes, at the local AVD's phone width. */
 // Locale and font scale pinned: the references must not follow the recording host.
@@ -46,7 +49,7 @@ fun LoginScreenPreview() = Themed {
 @LightDark
 @Composable
 fun SignUpScreenErrorPreview() = Themed {
-    SignUpScreen(onSignup = { _, _ -> }, errorMessage = stringResource(R.string.error_signup_pw_to_short))
+    SignUpScreen(onSignup = { _, _ -> }, errorMessage = stringResource(Res.string.error_signup_pw_to_short))
 }
 
 @PreviewTest
@@ -108,7 +111,7 @@ fun MetricCardPreview() = Themed {
     MetricCard(
         iconRes = R.drawable.ic_savings_24,
         tint = MaterialTheme.colorScheme.primary,
-        label = stringResource(R.string.money_spent_label),
+        label = stringResource(Res.string.money_spent_label),
         value = "1.234,56 €",
         subline = "+ 120 € cash",
     )

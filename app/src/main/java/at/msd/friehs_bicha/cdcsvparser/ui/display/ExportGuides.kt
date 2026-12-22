@@ -1,10 +1,59 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.display
 
-import androidx.annotation.ArrayRes
-import androidx.annotation.StringRes
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_blockpit_help_url
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_blockpit_reads
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_blockpit_steps
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_blockpit_tips
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_cdc_app_reads
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_cdc_app_steps
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_cdc_app_tips
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_cdc_card_reads
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_cdc_card_steps
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_cdc_card_tips
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_cdc_help_url
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_curve_reads
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_curve_steps
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_curve_tips
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_flatex_pdf_reads
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_flatex_pdf_steps
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_flatex_pdf_tips
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_flatex_pdf_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_flatex_reads
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_flatex_steps
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_flatex_tips
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_flatex_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_kind_csv
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_kind_pdf
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_kraken_help_url
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_kraken_reads
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_kraken_steps
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_kraken_tips
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_other_reads
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_other_steps
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_other_tips
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_other_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_own_export_reads
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_own_export_steps
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_own_export_tips
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_tr_csv_reads
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_tr_csv_steps
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_tr_csv_tips
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_tr_csv_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_tr_pdf_reads
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_tr_pdf_steps
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_tr_pdf_tips
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_tr_pdf_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_blockpit
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_cdc
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_cdc_card
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_curve
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_kraken
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.provider_own_export
 import kotlinx.datetime.YearMonth
+import org.jetbrains.compose.resources.StringArrayResource
+import org.jetbrains.compose.resources.StringResource
 
 /**
  * One in-app guide per export the importer reads: where the provider keeps
@@ -13,69 +62,69 @@ import kotlinx.datetime.YearMonth
  * official source confirmed yet (the sheet says so instead of the date).
  */
 enum class ExportSource(
-    @StringRes val title: Int,
-    @StringRes val fileKind: Int,
-    @ArrayRes val steps: Int,
-    @StringRes val reads: Int,
-    @StringRes val tips: Int,
+    val title: StringResource,
+    val fileKind: StringResource,
+    val steps: StringArrayResource,
+    val reads: StringResource,
+    val tips: StringResource,
     /** The provider's help page (localized resource), null when there is no public one. */
-    @StringRes val helpUrl: Int?,
+    val helpUrl: StringResource?,
     val checked: YearMonth,
     val verified: Boolean = true,
 ) {
     CdcApp(
-        R.string.import_type_cdc, R.string.guide_kind_csv, R.array.guide_cdc_app_steps,
-        R.string.guide_cdc_app_reads, R.string.guide_cdc_app_tips, R.string.guide_cdc_help_url,
+        Res.string.import_type_cdc, Res.string.guide_kind_csv, Res.array.guide_cdc_app_steps,
+        Res.string.guide_cdc_app_reads, Res.string.guide_cdc_app_tips, Res.string.guide_cdc_help_url,
         YearMonth(2026, 12),
     ),
     CdcCard(
-        R.string.import_type_cdc_card, R.string.guide_kind_csv, R.array.guide_cdc_card_steps,
-        R.string.guide_cdc_card_reads, R.string.guide_cdc_card_tips, R.string.guide_cdc_help_url,
+        Res.string.import_type_cdc_card, Res.string.guide_kind_csv, Res.array.guide_cdc_card_steps,
+        Res.string.guide_cdc_card_reads, Res.string.guide_cdc_card_tips, Res.string.guide_cdc_help_url,
         YearMonth(2026, 12),
     ),
     TrCsv(
-        R.string.guide_tr_csv_title, R.string.guide_kind_csv, R.array.guide_tr_csv_steps,
-        R.string.guide_tr_csv_reads, R.string.guide_tr_csv_tips, null,
+        Res.string.guide_tr_csv_title, Res.string.guide_kind_csv, Res.array.guide_tr_csv_steps,
+        Res.string.guide_tr_csv_reads, Res.string.guide_tr_csv_tips, null,
         YearMonth(2026, 12),
     ),
     TrPdf(
-        R.string.guide_tr_pdf_title, R.string.guide_kind_pdf, R.array.guide_tr_pdf_steps,
-        R.string.guide_tr_pdf_reads, R.string.guide_tr_pdf_tips, null,
+        Res.string.guide_tr_pdf_title, Res.string.guide_kind_pdf, Res.array.guide_tr_pdf_steps,
+        Res.string.guide_tr_pdf_reads, Res.string.guide_tr_pdf_tips, null,
         YearMonth(2026, 12),
     ),
     Kraken(
-        R.string.import_type_kraken, R.string.guide_kind_csv, R.array.guide_kraken_steps,
-        R.string.guide_kraken_reads, R.string.guide_kraken_tips, R.string.guide_kraken_help_url,
+        Res.string.import_type_kraken, Res.string.guide_kind_csv, Res.array.guide_kraken_steps,
+        Res.string.guide_kraken_reads, Res.string.guide_kraken_tips, Res.string.guide_kraken_help_url,
         YearMonth(2026, 12),
     ),
     BlockPit(
-        R.string.import_type_blockpit, R.string.guide_kind_csv, R.array.guide_blockpit_steps,
-        R.string.guide_blockpit_reads, R.string.guide_blockpit_tips, R.string.guide_blockpit_help_url,
+        Res.string.import_type_blockpit, Res.string.guide_kind_csv, Res.array.guide_blockpit_steps,
+        Res.string.guide_blockpit_reads, Res.string.guide_blockpit_tips, Res.string.guide_blockpit_help_url,
         YearMonth(2026, 12),
     ),
     Curve(
-        R.string.import_type_curve, R.string.guide_kind_csv, R.array.guide_curve_steps,
-        R.string.guide_curve_reads, R.string.guide_curve_tips, null,
+        Res.string.import_type_curve, Res.string.guide_kind_csv, Res.array.guide_curve_steps,
+        Res.string.guide_curve_reads, Res.string.guide_curve_tips, null,
         YearMonth(2026, 12), verified = false,
     ),
     OwnExport(
-        R.string.provider_own_export, R.string.guide_kind_csv, R.array.guide_own_export_steps,
-        R.string.guide_own_export_reads, R.string.guide_own_export_tips, null,
+        Res.string.provider_own_export, Res.string.guide_kind_csv, Res.array.guide_own_export_steps,
+        Res.string.guide_own_export_reads, Res.string.guide_own_export_tips, null,
         YearMonth(2026, 12),
     ),
     Flatex(
-        R.string.guide_flatex_title, R.string.guide_kind_csv, R.array.guide_flatex_steps,
-        R.string.guide_flatex_reads, R.string.guide_flatex_tips, null,
+        Res.string.guide_flatex_title, Res.string.guide_kind_csv, Res.array.guide_flatex_steps,
+        Res.string.guide_flatex_reads, Res.string.guide_flatex_tips, null,
         YearMonth(2026, 12), verified = false,
     ),
     FlatexPdf(
-        R.string.guide_flatex_pdf_title, R.string.guide_kind_pdf, R.array.guide_flatex_pdf_steps,
-        R.string.guide_flatex_pdf_reads, R.string.guide_flatex_pdf_tips, null,
+        Res.string.guide_flatex_pdf_title, Res.string.guide_kind_pdf, Res.array.guide_flatex_pdf_steps,
+        Res.string.guide_flatex_pdf_reads, Res.string.guide_flatex_pdf_tips, null,
         YearMonth(2026, 12), verified = false,
     ),
     OtherCsv(
-        R.string.guide_other_title, R.string.guide_kind_csv, R.array.guide_other_steps,
-        R.string.guide_other_reads, R.string.guide_other_tips, null,
+        Res.string.guide_other_title, Res.string.guide_kind_csv, Res.array.guide_other_steps,
+        Res.string.guide_other_reads, Res.string.guide_other_tips, null,
         YearMonth(2026, 12),
     ),
 }

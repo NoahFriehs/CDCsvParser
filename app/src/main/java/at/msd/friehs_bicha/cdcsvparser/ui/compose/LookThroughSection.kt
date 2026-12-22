@@ -27,10 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.LookThroughLines
 import at.msd.friehs_bicha.cdcsvparser.app.LookThroughLines.Dimension
 import at.msd.friehs_bicha.cdcsvparser.core.Core
@@ -38,6 +35,45 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.price.FundHoldings
 import at.msd.friehs_bicha.cdcsvparser.price.FundSources
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_save_failed
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_cash
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_crypto
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_dim_country
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_dim_holding
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_dim_region
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_dim_sector
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_empty
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_funds
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_more
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_note
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_other
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_refreshing
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_region_asia_pacific
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_region_europe
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_region_japan
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_region_latin_america
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_region_middle_east_africa
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_region_north_america
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_scaled
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_set_split
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_source_broken
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_source_issuer
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_source_manual
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_source_none
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_source_stale
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_source_swap
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_split_hint_country
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_split_hint_region
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_split_hint_sector
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_split_invalid
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_split_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_unknown
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_unpriced
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_remove
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_save
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_loading
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
@@ -47,6 +83,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** Everything the tab shows for one dimension. */
 internal data class LookThroughState(
@@ -91,7 +130,7 @@ fun LookThroughSection() {
         onEditSplit = { editing = it },
     )
     val snackbar = LocalSnackbarHost.current
-    val saveFailed = stringResource(R.string.assets_save_failed)
+    val saveFailed = stringResource(Res.string.assets_save_failed)
     editing?.let { isin ->
         val s = state ?: return@let
         SplitDialog(
@@ -142,22 +181,22 @@ internal fun LookThroughContent(
             }
         }
         if (refreshing) {
-            Text(stringResource(R.string.lookthrough_refreshing), style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(Res.string.lookthrough_refreshing), style = MaterialTheme.typography.bodySmall)
         }
         val s = state
         if (s == null) {
-            Text(stringResource(R.string.tax_loading), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(Res.string.tax_loading), style = MaterialTheme.typography.bodyMedium)
             return@Column
         }
         if (s.data.unpriced.isNotEmpty()) {
             Text(
-                stringResource(R.string.lookthrough_unpriced, s.data.unpriced.joinToString(", ")),
+                stringResource(Res.string.lookthrough_unpriced, s.data.unpriced.joinToString(", ")),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
             )
         }
         if (s.data.totalEur <= 0.0) {
-            SectionEmpty(stringResource(R.string.lookthrough_empty))
+            SectionEmpty(stringResource(Res.string.lookthrough_empty))
             return@Column
         }
         val shown = s.data.slices.take(MAX_SLICES)
@@ -168,7 +207,7 @@ internal fun LookThroughContent(
             val rest = s.data.slices.size - shown.size
             if (rest > 0) {
                 Text(
-                    pluralStringResource(R.plurals.lookthrough_more, rest, rest),
+                    pluralStringResource(Res.plurals.lookthrough_more, rest, rest),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -176,12 +215,12 @@ internal fun LookThroughContent(
         }
         val funds = s.data.positions.filter { it.source != LookThroughLines.Source.DIRECT }
         if (funds.isNotEmpty()) {
-            TaxCard(stringResource(R.string.lookthrough_funds)) {
+            TaxCard(stringResource(Res.string.lookthrough_funds)) {
                 funds.forEach { p -> FundRow(p, s, onEditSplit) }
             }
         }
         Text(
-            stringResource(R.string.lookthrough_note),
+            stringResource(Res.string.lookthrough_note),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -216,19 +255,19 @@ private fun SliceRow(label: String, slice: LookThroughLines.Slice) {
 private fun FundRow(p: LookThroughLines.Position, s: LookThroughState, onEditSplit: (String) -> Unit) {
     val fund = s.funds[p.isin]
     val source = when (p.source) {
-        LookThroughLines.Source.MANUAL -> stringResource(R.string.lookthrough_source_manual)
+        LookThroughLines.Source.MANUAL -> stringResource(Res.string.lookthrough_source_manual)
         LookThroughLines.Source.FETCHED -> {
             val day = DateFormats.day(LocalDate.fromEpochDays(fund?.fetchedDay ?: 0))
-            val from = stringResource(R.string.lookthrough_source_issuer, issuerName(fund?.issuer), day)
-            val stale = if ((fund?.failures ?: 0) > 0) from + " · " + stringResource(R.string.lookthrough_source_stale) else from
+            val from = stringResource(Res.string.lookthrough_source_issuer, issuerName(fund?.issuer), day)
+            val stale = if ((fund?.failures ?: 0) > 0) from + " · " + stringResource(Res.string.lookthrough_source_stale) else from
             s.data.scaled[p.isin]?.let { sum ->
-                stale + " · " + stringResource(R.string.lookthrough_scaled, Fmt.fixed(sum, 1, null) + " %")
+                stale + " · " + stringResource(Res.string.lookthrough_scaled, Fmt.fixed(sum, 1, null) + " %")
             } ?: stale
         }
         else -> when {
-            fund?.swap == true -> stringResource(R.string.lookthrough_source_swap)
-            (fund?.failures ?: 0) >= FundHoldings.BROKEN_AFTER -> stringResource(R.string.lookthrough_source_broken)
-            else -> stringResource(R.string.lookthrough_source_none)
+            fund?.swap == true -> stringResource(Res.string.lookthrough_source_swap)
+            (fund?.failures ?: 0) >= FundHoldings.BROKEN_AFTER -> stringResource(Res.string.lookthrough_source_broken)
+            else -> stringResource(Res.string.lookthrough_source_none)
         }
     }
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -248,7 +287,7 @@ private fun FundRow(p: LookThroughLines.Position, s: LookThroughState, onEditSpl
             )
         }
         TextButton(onClick = { onEditSplit(p.isin) }, modifier = Modifier.a11yTarget()) {
-            Text(stringResource(R.string.lookthrough_set_split))
+            Text(stringResource(Res.string.lookthrough_set_split))
         }
     }
 }
@@ -266,7 +305,7 @@ private fun SplitDialog(
     var invalid by remember(dim) { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.lookthrough_split_title, Securities.shortName(fundName, 32))) },
+        title = { Text(stringResource(Res.string.lookthrough_split_title, Securities.shortName(fundName, 32))) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -283,7 +322,7 @@ private fun SplitDialog(
                     },
                     isError = invalid,
                     supportingText = if (invalid) {
-                        { Text(stringResource(R.string.lookthrough_split_invalid)) }
+                        { Text(stringResource(Res.string.lookthrough_split_invalid)) }
                     } else {
                         null
                     },
@@ -295,30 +334,30 @@ private fun SplitDialog(
             TextButton(onClick = {
                 val weights = LookThroughLines.parseSplit(text, dim)
                 if (weights == null) invalid = true else onSave(dim, weights)
-            }) { Text(stringResource(R.string.tax_deemed_save)) }
+            }) { Text(stringResource(Res.string.tax_deemed_save)) }
         },
         dismissButton = {
             Row {
                 if (existing(dim) != null) {
-                    TextButton(onClick = { onRemove(dim) }) { Text(stringResource(R.string.tax_deemed_remove)) }
+                    TextButton(onClick = { onRemove(dim) }) { Text(stringResource(Res.string.tax_deemed_remove)) }
                 }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
             }
         },
     )
 }
 
-private fun dimensionLabel(d: Dimension): Int = when (d) {
-    Dimension.REGION -> R.string.lookthrough_dim_region
-    Dimension.COUNTRY -> R.string.lookthrough_dim_country
-    Dimension.SECTOR -> R.string.lookthrough_dim_sector
-    Dimension.HOLDING -> R.string.lookthrough_dim_holding
+private fun dimensionLabel(d: Dimension): StringResource = when (d) {
+    Dimension.REGION -> Res.string.lookthrough_dim_region
+    Dimension.COUNTRY -> Res.string.lookthrough_dim_country
+    Dimension.SECTOR -> Res.string.lookthrough_dim_sector
+    Dimension.HOLDING -> Res.string.lookthrough_dim_holding
 }
 
-private fun splitHint(d: Dimension): Int = when (d) {
-    Dimension.REGION -> R.string.lookthrough_split_hint_region
-    Dimension.SECTOR -> R.string.lookthrough_split_hint_sector
-    else -> R.string.lookthrough_split_hint_country
+private fun splitHint(d: Dimension): StringResource = when (d) {
+    Dimension.REGION -> Res.string.lookthrough_split_hint_region
+    Dimension.SECTOR -> Res.string.lookthrough_split_hint_sector
+    else -> Res.string.lookthrough_split_hint_country
 }
 
 private fun issuerName(issuer: FundSources.Issuer?): String = when (issuer) {
@@ -331,16 +370,16 @@ private fun issuerName(issuer: FundSources.Issuer?): String = when (issuer) {
 /** A slice key as shown: the core's tokens and regions translated, countries and holdings named. */
 @Composable
 private fun sliceLabel(key: String, dimension: Dimension, s: LookThroughState): String = when (key) {
-    "CASH" -> stringResource(R.string.lookthrough_cash)
-    "CRYPTO" -> stringResource(R.string.lookthrough_crypto)
-    "UNKNOWN" -> stringResource(R.string.lookthrough_unknown)
-    "OTHER" -> stringResource(R.string.lookthrough_other)
-    "NORTH_AMERICA" -> stringResource(R.string.lookthrough_region_north_america)
-    "EUROPE" -> stringResource(R.string.lookthrough_region_europe)
-    "JAPAN" -> stringResource(R.string.lookthrough_region_japan)
-    "ASIA_PACIFIC" -> stringResource(R.string.lookthrough_region_asia_pacific)
-    "LATIN_AMERICA" -> stringResource(R.string.lookthrough_region_latin_america)
-    "MIDDLE_EAST_AFRICA" -> stringResource(R.string.lookthrough_region_middle_east_africa)
+    "CASH" -> stringResource(Res.string.lookthrough_cash)
+    "CRYPTO" -> stringResource(Res.string.lookthrough_crypto)
+    "UNKNOWN" -> stringResource(Res.string.lookthrough_unknown)
+    "OTHER" -> stringResource(Res.string.lookthrough_other)
+    "NORTH_AMERICA" -> stringResource(Res.string.lookthrough_region_north_america)
+    "EUROPE" -> stringResource(Res.string.lookthrough_region_europe)
+    "JAPAN" -> stringResource(Res.string.lookthrough_region_japan)
+    "ASIA_PACIFIC" -> stringResource(Res.string.lookthrough_region_asia_pacific)
+    "LATIN_AMERICA" -> stringResource(Res.string.lookthrough_region_latin_america)
+    "MIDDLE_EAST_AFRICA" -> stringResource(Res.string.lookthrough_region_middle_east_africa)
     else -> when (dimension) {
         Dimension.COUNTRY -> if (key.length == 2) {
             Fmt.countryName(key) ?: key

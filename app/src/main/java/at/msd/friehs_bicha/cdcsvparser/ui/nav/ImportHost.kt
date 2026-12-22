@@ -3,43 +3,58 @@ package at.msd.friehs_bicha.cdcsvparser.ui.nav
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.Modifier
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.Text
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.AlertDialog
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.ui.Alignment
-import androidx.compose.foundation.clickable
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
-import at.msd.friehs_bicha.cdcsvparser.core.CoreBusy
+import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
-import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.core.CoreBusy
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_while_parsing
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guides_picker_link
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_deleted
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_file_missing
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_purged_count
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_blockpit
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_cdc
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_cdc_card
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_curve
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_help
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_kraken
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_unrecognized_count
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ExportGuideSheet
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportGuides
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportSource
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
+import org.jetbrains.compose.resources.getPluralString
+import org.jetbrains.compose.resources.stringResource
 
 /** The import entry points the shell hands to its destinations. */
 class ImportActions(
@@ -74,9 +89,9 @@ fun ImportHost(
     var typeQuestion by remember { mutableStateOf<Pair<File, Boolean>?>(null) }
     /** The same, shown the mapping editor first (an unknown file is most likely a new format). */
     var mapping by remember { mutableStateOf<Pair<File, Boolean>?>(null) }
-    val fileMissing = stringResource(R.string.history_file_missing)
-    val parseError = stringResource(R.string.error_while_parsing)
-    val historyDeleted = stringResource(R.string.history_deleted)
+    val fileMissing = stringResource(Res.string.history_file_missing)
+    val parseError = stringResource(Res.string.error_while_parsing)
+    val historyDeleted = stringResource(Res.string.history_deleted)
     fun snack(message: String, long: Boolean = false) {
         scope.launch {
             snackbarHostState.showSnackbar(message, duration = if (long) SnackbarDuration.Long else SnackbarDuration.Short)
@@ -125,7 +140,7 @@ fun ImportHost(
             val unknown = picked.filter { it.third }
             unknown.forEach { (file, dedup) -> ImportDispatch.discardPick(context, file, dedup) }
             if (unknown.isNotEmpty()) {
-                snack(resources.getQuantityString(R.plurals.import_unrecognized_count, unknown.size, unknown.size), long = true)
+                snack(getPluralString(Res.plurals.import_unrecognized_count, unknown.size, unknown.size), long = true)
             }
             val known = picked.filterNot { it.third }
             known.forEach { (file, dedup) -> ImportDispatch.importStored(context, file, dedup) }
@@ -152,7 +167,7 @@ fun ImportHost(
             },
             onHistoryPurged = { count ->
                 ImportDispatch.refreshHistory(context)
-                snack(resources.getQuantityString(R.plurals.history_purged_count, count, count))
+                scope.launch { snack(getPluralString(Res.plurals.history_purged_count, count, count)) }
             },
         ),
     )
@@ -193,11 +208,11 @@ fun ImportHost(
 
 /** The import types a user can pick for a file the content does not decide. */
 private val PICKABLE_TYPES = listOf(
-    AppType.CdCsvParser to R.string.import_type_cdc,
-    AppType.CroCard to R.string.import_type_cdc_card,
-    AppType.CurveCard to R.string.import_type_curve,
-    AppType.Kraken to R.string.import_type_kraken,
-    AppType.BlockPit to R.string.import_type_blockpit,
+    AppType.CdCsvParser to Res.string.import_type_cdc,
+    AppType.CroCard to Res.string.import_type_cdc_card,
+    AppType.CurveCard to Res.string.import_type_curve,
+    AppType.Kraken to Res.string.import_type_kraken,
+    AppType.BlockPit to Res.string.import_type_blockpit,
 )
 
 @Composable
@@ -206,11 +221,11 @@ private fun ImportTypeDialog(onDismiss: () -> Unit, onPick: (AppType) -> Unit) {
     guide?.let { ExportGuideSheet(start = it, onDismiss = { guide = null }) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.import_type_title)) },
+        title = { Text(stringResource(Res.string.import_type_title)) },
         text = {
             Column {
                 Text(
-                    stringResource(R.string.import_type_help),
+                    stringResource(Res.string.import_type_help),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(bottom = 8.dp),
                 )
@@ -230,7 +245,7 @@ private fun ImportTypeDialog(onDismiss: () -> Unit, onPick: (AppType) -> Unit) {
                             IconButton(onClick = { guide = source }) {
                                 Icon(
                                     imageVector = Icons.Outlined.Info,
-                                    contentDescription = stringResource(R.string.guides_picker_link, name),
+                                    contentDescription = stringResource(Res.string.guides_picker_link, name),
                                 )
                             }
                         }
@@ -240,7 +255,7 @@ private fun ImportTypeDialog(onDismiss: () -> Unit, onPick: (AppType) -> Unit) {
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
         },
     )
 }

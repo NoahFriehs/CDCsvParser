@@ -15,9 +15,84 @@ import androidx.test.uiautomator.Until
 import at.msd.friehs_bicha.cdcsvparser.alerting.Notifier
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.about_developer
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.about_us
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_section
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.backtest_amount
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.backtest_open
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.backtest_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_cumulative_spent_cd
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_interval
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_options
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_options_series
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_wallet_total
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.display_currency_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_card_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_investable
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.history
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.holdings_tab_look_through
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.holdings_tab_wallets
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.holdings_tab_watchlist
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.invested_label
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_data_local
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.llm_anthropic
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.llm_local
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.llm_off
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.llm_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.login
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_import
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_preview_summary
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_row_tracked
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.parsing_text
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.priceAttribution
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.profit_loss
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.range_all
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.range_one_month
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.range_one_week
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.range_one_year
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.range_three_months
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.range_ytd
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.series_all
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.series_bonus
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.series_portfolio_value
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.series_spent
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings_account
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings_display_privacy
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings_page_data
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings_page_notifications
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.signup
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tab_activity
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tab_holdings
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tab_more
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tab_overview
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_disclaimer
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_disclaimer_short
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_empty
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_gains
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.timeframe_month
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.timeframe_quarter
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.timeframe_week
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.timeframe_year
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.upload_file
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.use_app_without_login
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.watchlist_help
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_empty
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_spending
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_title
 import at.msd.friehs_bicha.cdcsvparser.ui.activity.StartingActivity
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.attributionAnnotatedString
 import at.msd.friehs_bicha.cdcsvparser.util.AppTypePrefs
+import java.io.File
+import java.util.regex.Pattern
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -26,8 +101,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
-import java.io.File
-import java.util.regex.Pattern
 
 private const val HISTORY_PASS_COMPLETE_MARKER = "History pass complete"
 
@@ -57,7 +130,7 @@ class ComposeUiTest {
     private val device: UiDevice
         get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
 
-    private fun str(id: Int) = target.getString(id)
+    private fun str(res: StringResource) = runBlocking { getString(res) }
 
     /**
      * Writes the test CSV and the app type *before* the app starts, because
@@ -171,12 +244,12 @@ class ComposeUiTest {
         // The chip node only is the 'Alle' text view - the row itself spans
         // the full screen width, so swipe across the whole screen on the
         // row's band (a chip-width "swipe" would not clear the touch slop).
-        val chip = a11yBoundsOf(str(R.string.series_all)) ?: return
+        val chip = a11yBoundsOf(str(Res.string.series_all)) ?: return
         val screen = screenBounds() ?: return
         val cy = (chip[1] + chip[3]) / 2
         // The final chip is the Σ toggle - always present, and its a11y
         // label is the localised content-description, not the glyph.
-        val lastVisible = By.desc(str(R.string.chart_cumulative_spent_cd))
+        val lastVisible = By.desc(str(Res.string.chart_cumulative_spent_cd))
         repeat(3) {
             if (device.findObject(lastVisible) != null) return
             device.swipe(screen[2] - 100, cy, 100, cy, 60)
@@ -186,9 +259,9 @@ class ComposeUiTest {
 
     /** Opens the chart options sheet (series, interval, benchmark, wallets); no-op when open. */
     private fun openChartOptions() {
-        if (device.findObject(By.text(str(R.string.chart_options_series))) != null) return
-        tap(waitForScrolling(By.desc(str(R.string.chart_options)), "chart options button not visible"))
-        waitText(str(R.string.chart_options_series))
+        if (device.findObject(By.text(str(Res.string.chart_options_series))) != null) return
+        tap(waitForScrolling(By.desc(str(Res.string.chart_options)), "chart options button not visible"))
+        waitText(str(Res.string.chart_options_series))
         sleep(300)
     }
 
@@ -196,9 +269,9 @@ class ComposeUiTest {
     private fun closeChartOptions() {
         // A back press can land on an open menu or a sheet still animating in: retry.
         repeat(3) {
-            if (device.findObject(By.text(str(R.string.chart_options_series))) == null) return
+            if (device.findObject(By.text(str(Res.string.chart_options_series))) == null) return
             device.pressBack()
-            device.wait(Until.gone(By.text(str(R.string.chart_options_series))), 3_000)
+            device.wait(Until.gone(By.text(str(Res.string.chart_options_series))), 3_000)
         }
     }
 
@@ -321,18 +394,18 @@ class ComposeUiTest {
 
     /** Lands on the Overview tab from either the login screen or a warm start. */
     private fun ensureOnOverview() {
-        waitAny(str(R.string.use_app_without_login), str(R.string.tab_more))
-        val loginSkip = device.findObject(By.text(str(R.string.use_app_without_login)))
+        waitAny(str(Res.string.use_app_without_login), str(Res.string.tab_more))
+        val loginSkip = device.findObject(By.text(str(Res.string.use_app_without_login)))
         if (loginSkip != null) {
             tap(loginSkip)
         }
-        waitText(str(R.string.tab_more))
+        waitText(str(Res.string.tab_more))
     }
 
     /** More -> History: the upload history dialog, reachable whatever the overview shows. */
     private fun openHistoryDialog() {
-        tap(waitText(str(R.string.tab_more)))
-        tap(waitText(str(R.string.history)))
+        tap(waitText(str(Res.string.tab_more)))
+        tap(waitText(str(Res.string.history)))
     }
 
     /**
@@ -355,20 +428,20 @@ class ComposeUiTest {
         // in well under a second and the indicator is never observed.
         // (The spend-chart section only appears once the map was posted.)
         waitFor(
-            By.desc(str(R.string.chart_options)),
+            By.desc(str(Res.string.chart_options)),
             "parse overview not posted",
             180_000,
         )
         // The overview stays up across imports: an earlier model satisfies
         // the wait above, so also wait for this run to settle.
-        waitTextGone(str(R.string.parsing_text), 180_000)
+        waitTextGone(str(Res.string.parsing_text), 180_000)
     }
 
     @Test
     fun overviewOffersTheUploadAction() {
         ensureOnOverview()
         // The app-bar action: there whether the overview is empty or loaded.
-        waitFor(By.desc(str(R.string.upload_file)), "upload action not visible")
+        waitFor(By.desc(str(Res.string.upload_file)), "upload action not visible")
     }
 
     @Test
@@ -378,23 +451,23 @@ class ComposeUiTest {
         // Posted overview structure (independent of live prices). The
         // metric cards sit under the chart panel - below the fold on a
         // short screen (the CI AVD), so scroll for them.
-        waitForScrolling(By.text(str(R.string.invested_label)), "invested card not posted")
+        waitForScrolling(By.text(str(Res.string.invested_label)), "invested card not posted")
         // Crypto was detected in the file -> the provider attribution
         // shows — at the very bottom of the column, so scroll for it. The
         // source list comes from the resource, so a renamed provider cannot
         // leave the test waiting for an old name.
-        val sources = attributionAnnotatedString(target).text.substringAfterLast('\n').trim()
+        val sources = str(Res.string.priceAttribution).replace(Regex("<[^>]+>"), "").substringAfterLast('\n').trim()
         waitForScrolling(
             By.textContains(sources),
             "price attribution not posted",
         )
-        waitForScrolling(By.desc(str(R.string.chart_options)), "chart panel header not posted")
+        waitForScrolling(By.desc(str(Res.string.chart_options)), "chart panel header not posted")
         // The range row sits under the chart; the series chips are in the options sheet.
-        waitForScrolling(By.text(str(R.string.range_all)), "range row not posted")
+        waitForScrolling(By.text(str(Res.string.range_all)), "range row not posted")
         openChartOptions()
         // On a narrow screen the Spent chip sits beyond the row's viewport.
-        if (device.findObject(By.text(str(R.string.series_spent))) == null) swipeSeriesRowToLeft()
-        waitText(str(R.string.series_spent))
+        if (device.findObject(By.text(str(Res.string.series_spent))) == null) swipeSeriesRowToLeft()
+        waitText(str(Res.string.series_spent))
         closeChartOptions()
     }
 
@@ -402,7 +475,7 @@ class ComposeUiTest {
     fun parsedTransactionListShowsExactlyTheTwoTestRows() {
         ensureOnOverview()
         parseTestUpload()
-        tap(waitText(str(R.string.tab_activity)))
+        tap(waitText(str(Res.string.tab_activity)))
         // Exactly the two rows of the test file (purchase + deposit) - a
         // pure CSV assertion, no price involved. The wallet name is CSV
         // content, hence a literal, not an app string resource.
@@ -443,22 +516,22 @@ class ComposeUiTest {
     @Test
     fun settingsScreenShowsControls() {
         ensureOnOverview()
-        tap(waitText(str(R.string.tab_more)))
-        tap(waitForScrolling(By.text(str(R.string.settings)), "Settings row not on More"))
+        tap(waitText(str(Res.string.tab_more)))
+        tap(waitForScrolling(By.text(str(Res.string.settings)), "Settings row not on More"))
         // The category list; each category opens its own page.
-        listOf(R.string.settings_account, R.string.settings_page_data, R.string.settings_page_notifications)
+        listOf(Res.string.settings_account, Res.string.settings_page_data, Res.string.settings_page_notifications)
             .forEach { waitText(str(it)) }
-        tap(waitText(str(R.string.settings_page_data)))
-        waitText(str(R.string.keep_data_local))
+        tap(waitText(str(Res.string.settings_page_data)))
+        waitText(str(Res.string.keep_data_local))
     }
 
     @Test
     fun bottomBarShowsTheFourTabsAndEachTabItsTitle() {
         ensureOnOverview()
-        listOf(R.string.tab_overview, R.string.tab_holdings, R.string.tab_activity, R.string.tab_more)
+        listOf(Res.string.tab_overview, Res.string.tab_holdings, Res.string.tab_activity, Res.string.tab_more)
             .forEach { waitText(str(it)) }
         // A tab root shows its label twice: the bottom-bar item and the app-bar title.
-        listOf(R.string.tab_activity, R.string.tab_holdings, R.string.tab_more).forEach { tab ->
+        listOf(Res.string.tab_activity, Res.string.tab_holdings, Res.string.tab_more).forEach { tab ->
             tap(waitText(str(tab)))
             val deadline = System.currentTimeMillis() + 10_000
             while (device.findObjects(By.text(str(tab))).size < 2 && System.currentTimeMillis() < deadline) {
@@ -472,46 +545,46 @@ class ComposeUiTest {
     fun backFromAnotherTabReturnsToTheOpenOverview() {
         ensureOnOverview()
         parseTestUpload()
-        tap(waitText(str(R.string.tab_activity)))
+        tap(waitText(str(Res.string.tab_activity)))
         waitFor(transactionRow("UI Test Wallet"), "no 'UI Test Wallet' row")
         // Activity -> Holdings replaces the Activity stack; back still lands on the overview.
-        tap(waitText(str(R.string.tab_holdings)))
+        tap(waitText(str(Res.string.tab_holdings)))
         sleep(500)
         device.pressBack()
-        waitFor(By.desc(str(R.string.chart_options)), "chart panel not posted")
+        waitFor(By.desc(str(Res.string.chart_options)), "chart panel not posted")
     }
 
     @Test
     fun holdingsTabCarriesThreeFixedTabs() {
         ensureOnOverview()
-        tap(waitText(str(R.string.tab_holdings)))
-        listOf(R.string.holdings_tab_wallets, R.string.holdings_tab_look_through, R.string.holdings_tab_watchlist)
+        tap(waitText(str(Res.string.tab_holdings)))
+        listOf(Res.string.holdings_tab_wallets, Res.string.holdings_tab_look_through, Res.string.holdings_tab_watchlist)
             .forEach { waitText(str(it)) }
     }
 
     @Test
     fun watchlistTabOpensTheBacktest() {
         ensureOnOverview()
-        tap(waitText(str(R.string.tab_holdings)))
-        tap(waitForTab(str(R.string.holdings_tab_watchlist), str(R.string.holdings_tab_wallets)))
-        if (device.wait(Until.findObject(By.text(str(R.string.watchlist_help))), 5_000) == null) {
-            tap(waitText(str(R.string.holdings_tab_watchlist)))
+        tap(waitText(str(Res.string.tab_holdings)))
+        tap(waitForTab(str(Res.string.holdings_tab_watchlist), str(Res.string.holdings_tab_wallets)))
+        if (device.wait(Until.findObject(By.text(str(Res.string.watchlist_help))), 5_000) == null) {
+            tap(waitText(str(Res.string.holdings_tab_watchlist)))
         }
-        waitText(str(R.string.watchlist_help))
-        tap(waitText(str(R.string.backtest_open)))
-        waitText(str(R.string.backtest_title))
-        waitText(str(R.string.backtest_amount))
+        waitText(str(Res.string.watchlist_help))
+        tap(waitText(str(Res.string.backtest_open)))
+        waitText(str(Res.string.backtest_title))
+        waitText(str(Res.string.backtest_amount))
         device.pressBack()
-        waitText(str(R.string.watchlist_help))
+        waitText(str(Res.string.watchlist_help))
     }
 
     @Test
     fun moreTabReachesTheMonthlyWrapUp() {
         ensureOnOverview()
-        tap(waitText(str(R.string.tab_more)))
-        tap(waitText(str(R.string.wrapup_title)))
+        tap(waitText(str(Res.string.tab_more)))
+        tap(waitText(str(Res.string.wrapup_title)))
         // Either the month's cards or the no-data hint - both are the screen.
-        waitAny(str(R.string.wrapup_spending), str(R.string.wrapup_empty))
+        waitAny(str(Res.string.wrapup_spending), str(Res.string.wrapup_empty))
     }
 
     @Test
@@ -519,38 +592,38 @@ class ComposeUiTest {
         ensureOnOverview()
         parseTestUpload()
         // The hero card is titled Net worth once the sheet has entries, Tracked assets before.
-        waitAny(str(R.string.networth_title), str(R.string.networth_row_tracked))
+        waitAny(str(Res.string.networth_title), str(Res.string.networth_row_tracked))
         tap(
-            device.findObject(By.text(str(R.string.networth_title)))
-                ?: waitText(str(R.string.networth_row_tracked)),
+            device.findObject(By.text(str(Res.string.networth_title)))
+                ?: waitText(str(Res.string.networth_row_tracked)),
         )
-        tap(waitForScrolling(By.text(str(R.string.fire_card_title)), "FIRE card not on Net worth"))
-        waitText(str(R.string.fire_investable))
+        tap(waitForScrolling(By.text(str(Res.string.fire_card_title)), "FIRE card not on Net worth"))
+        waitText(str(Res.string.fire_investable))
         // The app-bar title of the FIRE route.
-        waitText(str(R.string.fire_title))
+        waitText(str(Res.string.fire_title))
     }
 
     @Test
     fun moreTabReachesTheTaxOverview() {
         ensureOnOverview()
-        tap(waitText(str(R.string.tab_more)))
-        tap(waitText(str(R.string.tax_title)))
+        tap(waitText(str(Res.string.tab_more)))
+        tap(waitText(str(Res.string.tax_title)))
         // The disclaimer is one line that expands on a tap: collapsed first.
-        val shortLine = waitText(str(R.string.tax_disclaimer_short))
-        assertNull("the tax disclaimer opened expanded", device.findObject(By.text(str(R.string.tax_disclaimer))))
+        val shortLine = waitText(str(Res.string.tax_disclaimer_short))
+        assertNull("the tax disclaimer opened expanded", device.findObject(By.text(str(Res.string.tax_disclaimer))))
         tap(shortLine)
-        waitText(str(R.string.tax_disclaimer))
+        waitText(str(Res.string.tax_disclaimer))
         // The year table or the no-sales hint, once the core answered.
-        waitAny(str(R.string.tax_gains), str(R.string.tax_empty))
+        waitAny(str(Res.string.tax_gains), str(Res.string.tax_empty))
     }
 
     @Test
     fun settingsOfferTheWrapUpSummaryModel() {
         ensureOnOverview()
-        tap(waitText(str(R.string.tab_more)))
-        tap(waitForScrolling(By.text(str(R.string.settings)), "Settings row not on More"))
-        tap(waitForScrolling(By.text(str(R.string.llm_title)), "expected the AI category"))
-        listOf(R.string.llm_off, R.string.llm_local, R.string.llm_anthropic).forEach {
+        tap(waitText(str(Res.string.tab_more)))
+        tap(waitForScrolling(By.text(str(Res.string.settings)), "Settings row not on More"))
+        tap(waitForScrolling(By.text(str(Res.string.llm_title)), "expected the AI category"))
+        listOf(Res.string.llm_off, Res.string.llm_local, Res.string.llm_anthropic).forEach {
             waitForScrolling(By.text(str(it)), "expected the summary option '${str(it)}'")
         }
     }
@@ -558,30 +631,30 @@ class ComposeUiTest {
     @Test
     fun settingsOfferTheDisplayCurrency() {
         ensureOnOverview()
-        tap(waitText(str(R.string.tab_more)))
-        tap(waitForScrolling(By.text(str(R.string.settings)), "Settings row not on More"))
-        tap(waitText(str(R.string.settings_display_privacy)))
-        waitText(str(R.string.display_currency_title))
+        tap(waitText(str(Res.string.tab_more)))
+        tap(waitForScrolling(By.text(str(Res.string.settings)), "Settings row not on More"))
+        tap(waitText(str(Res.string.settings_display_privacy)))
+        waitText(str(Res.string.display_currency_title))
         listOf("EUR", "USD", "CHF", "GBP").forEach { waitText(it) }
     }
 
     @Test
     fun settingsReachTheAlerts() {
         ensureOnOverview()
-        tap(waitText(str(R.string.tab_more)))
-        tap(waitForScrolling(By.text(str(R.string.settings)), "Settings row not on More"))
-        tap(waitText(str(R.string.settings_page_notifications)))
-        waitText(str(R.string.alerts_section))
+        tap(waitText(str(Res.string.tab_more)))
+        tap(waitForScrolling(By.text(str(Res.string.settings)), "Settings row not on More"))
+        tap(waitText(str(Res.string.settings_page_notifications)))
+        waitText(str(Res.string.alerts_section))
     }
 
     @Test
     fun moreTabReachesAboutAndBack() {
         ensureOnOverview()
-        tap(waitText(str(R.string.tab_more)))
-        tap(waitForScrolling(By.text(str(R.string.about_us)), "About row not on More"))
-        waitText(str(R.string.about_developer))
+        tap(waitText(str(Res.string.tab_more)))
+        tap(waitForScrolling(By.text(str(Res.string.about_us)), "About row not on More"))
+        waitText(str(Res.string.about_developer))
         device.pressBack()
-        waitForScrolling(By.text(str(R.string.settings)), "More not shown after back")
+        waitForScrolling(By.text(str(Res.string.settings)), "More not shown after back")
     }
 
     @Test
@@ -605,7 +678,7 @@ class ComposeUiTest {
                 "the app did not come to the front",
                 device.wait(Until.hasObject(By.pkg(target.packageName).depth(0)), TIMEOUT_MS),
             )
-            waitText(str(R.string.tab_more))
+            waitText(str(Res.string.tab_more))
         } finally {
             NotificationManagerCompat.from(target).cancelAll()
         }
@@ -615,12 +688,12 @@ class ComposeUiTest {
     fun loginScreenStructure() {
         // First run only: after the login-skip the flag is set and this path
         // is never shown again. Skip the assertions when already past it.
-        waitAny(str(R.string.use_app_without_login), str(R.string.tab_more))
-        if (device.findObject(By.text(str(R.string.login))) == null) {
+        waitAny(str(Res.string.use_app_without_login), str(Res.string.tab_more))
+        if (device.findObject(By.text(str(Res.string.login))) == null) {
             return
         }
-        waitText(str(R.string.login))
-        waitText(str(R.string.signup))
+        waitText(str(Res.string.login))
+        waitText(str(Res.string.signup))
     }
 
     @Test
@@ -636,8 +709,8 @@ class ComposeUiTest {
                 "second history row not found",
             ),
         )
-        waitFor(By.desc(str(R.string.chart_options)), "parse overview not posted", 180_000)
-        waitTextGone(str(R.string.parsing_text), 180_000)
+        waitFor(By.desc(str(Res.string.chart_options)), "parse overview not posted", 180_000)
+        waitTextGone(str(Res.string.parsing_text), 180_000)
 
         // Let the history pass start and run a bit, then LEAVE the screen
         // (the pass keeps running in its process scope) and return: the
@@ -651,12 +724,12 @@ class ComposeUiTest {
         // this file's, so a still-live one was superseded, not completed,
         // by this pass start).
         val logStart = logFile.length()
-        tap(waitText(str(R.string.tab_activity)))
+        tap(waitText(str(Res.string.tab_activity)))
         // The transactions screen is up.
         waitFor(transactionRow("UI Pass Wallet"), "no 'UI Pass Wallet' row")
         sleep(3_000)
         device.pressBack()
-        waitFor(By.desc(str(R.string.chart_options)), "chart panel not posted")
+        waitFor(By.desc(str(Res.string.chart_options)), "chart panel not posted")
 
         // The app log is the ground truth for the pass bookkeeping; the
         // writer thread is slightly lagging, so poll (429-cooldown budget).
@@ -703,27 +776,27 @@ class ComposeUiTest {
         ensureOnOverview()
         parseTestUpload()
         val series = listOf(
-            str(R.string.series_spent),
-            str(R.string.series_portfolio_value),
-            str(R.string.profit_loss),
-            str(R.string.series_bonus),
+            str(Res.string.series_spent),
+            str(Res.string.series_portfolio_value),
+            str(Res.string.profit_loss),
+            str(Res.string.series_bonus),
         )
         val frames = listOf(
-            str(R.string.timeframe_week),
-            str(R.string.timeframe_month),
-            str(R.string.timeframe_quarter),
-            str(R.string.timeframe_year),
+            str(Res.string.timeframe_week),
+            str(Res.string.timeframe_month),
+            str(Res.string.timeframe_quarter),
+            str(Res.string.timeframe_year),
         )
         val ranges = listOf(
-            str(R.string.range_one_week),
-            str(R.string.range_one_month),
-            str(R.string.range_three_months),
-            str(R.string.range_ytd),
-            str(R.string.range_one_year),
-            str(R.string.range_all),
+            str(Res.string.range_one_week),
+            str(Res.string.range_one_month),
+            str(Res.string.range_three_months),
+            str(Res.string.range_ytd),
+            str(Res.string.range_one_year),
+            str(Res.string.range_all),
         )
         // The interval chip reads "Interval: <frame>": match its prefix.
-        val intervalPrefix = str(R.string.chart_interval).substringBefore("%")
+        val intervalPrefix = str(Res.string.chart_interval).substringBefore("%")
         var clicks = 0
         // 36 iterations: three controls in round-robin, cycling all four
         // entries of each -> every entry hit at least 3 times, and the
@@ -761,7 +834,7 @@ class ComposeUiTest {
         closeChartOptions()
         // The app survived: the activity is resumable and the chart panel
         // (title + its controls) is still there.
-        waitFor(By.desc(str(R.string.chart_options)), "chart panel not posted")
+        waitFor(By.desc(str(Res.string.chart_options)), "chart panel not posted")
         // Settle: the very last tap of the routine just swapped the chart
         // state - counting from a mid-recomposition snapshot is a race.
         sleep(500)
@@ -793,7 +866,7 @@ class ComposeUiTest {
         // via its content-description, not its glyph).
         val seriesSelectors: List<BySelector> =
             series.map { By.text(it) as BySelector } +
-                (By.desc(str(R.string.chart_cumulative_spent_cd)) as BySelector)
+                (By.desc(str(Res.string.chart_cumulative_spent_cd)) as BySelector)
         val atRest = seriesSelectors.map { device.findObject(it) != null }
         swipeSeriesRowToLeft()
         val scrolled = seriesSelectors.map { device.findObject(it) != null }
@@ -821,7 +894,7 @@ class ComposeUiTest {
         // The scope row sits in the chart options sheet.
         openChartOptions()
         waitForScrolling(
-            By.text(str(R.string.chart_wallet_total)),
+            By.text(str(Res.string.chart_wallet_total)),
             "wallet scope row not visible",
         )
         // The fixture's wallet chips: the deposit row books an ETH wallet
@@ -832,26 +905,26 @@ class ComposeUiTest {
         sleep(500)
         closeChartOptions()
         waitForScrolling(
-            By.desc(str(R.string.chart_options)),
+            By.desc(str(Res.string.chart_options)),
             "chart panel gone in wallet mode",
         )
         // Back to the aggregate view via the total chip.
         openChartOptions()
         tap(
             waitForScrolling(
-                By.text(str(R.string.chart_wallet_total)),
+                By.text(str(Res.string.chart_wallet_total)),
                 "total chip not visible in wallet mode",
             ),
         )
         sleep(500)
         closeChartOptions()
         waitForScrolling(
-            By.desc(str(R.string.chart_options)),
+            By.desc(str(Res.string.chart_options)),
             "chart panel gone after restore",
         )
         openChartOptions()
         waitForScrolling(
-            By.text(str(R.string.chart_wallet_total)),
+            By.text(str(Res.string.chart_wallet_total)),
             "wallet scope row gone after restore",
         )
         closeChartOptions()
@@ -887,38 +960,38 @@ class ComposeUiTest {
             val before = historyCsvs()
 
             pickDownload(name)
-            waitText(str(R.string.mapping_title), 30_000)
+            waitText(str(Res.string.mapping_title), 30_000)
             // The core's preview line: the guess mapped the columns.
             waitForScrolling(
-                By.textStartsWith(str(R.string.mapping_preview_summary).substringBefore("%1")),
+                By.textStartsWith(str(Res.string.mapping_preview_summary).substringBefore("%1")),
                 "mapping preview not shown",
             )
-            tap(waitFor(By.desc(str(R.string.cancel)), "mapping close button"))
-            waitTextGone(str(R.string.mapping_title), 10_000)
+            tap(waitFor(By.desc(str(Res.string.cancel)), "mapping close button"))
+            waitTextGone(str(Res.string.mapping_title), 10_000)
             assertEquals("a cancelled pick stays in the history", before, historyCsvs())
 
             pickDownload(name)
-            waitText(str(R.string.mapping_title), 30_000)
-            tap(waitFor(By.text(str(R.string.mapping_import)).enabled(true), "import button not enabled"))
-            waitTextGone(str(R.string.mapping_title), 10_000)
+            waitText(str(Res.string.mapping_title), 30_000)
+            tap(waitFor(By.text(str(Res.string.mapping_import)).enabled(true), "import button not enabled"))
+            waitTextGone(str(Res.string.mapping_title), 10_000)
             assertEquals("the mapped pick is one new history entry", before.size + 1, historyCsvs().size)
-            waitTextGone(str(R.string.parsing_text), 180_000)
-            tap(waitText(str(R.string.tab_activity)))
+            waitTextGone(str(Res.string.parsing_text), 180_000)
+            tap(waitText(str(Res.string.tab_activity)))
             // Other models may list newer rows first: search for the file's own text.
             waitFor(By.clazz("android.widget.EditText"), "transaction search field").text = "UI mapped buy"
             waitFor(transactionRow("UI mapped buy"), "mapped row not listed", 30_000)
 
             // The same header again: the saved profile reads it, the editor stays closed.
-            tap(waitText(str(R.string.tab_overview)))
+            tap(waitText(str(Res.string.tab_overview)))
             ensureOnOverview()
             pickDownload(nextName)
             assertNull(
                 "the saved profile should read a file with the same header",
-                device.wait(Until.findObject(By.text(str(R.string.mapping_title))), 5_000),
+                device.wait(Until.findObject(By.text(str(Res.string.mapping_title))), 5_000),
             )
-            waitTextGone(str(R.string.parsing_text), 180_000)
+            waitTextGone(str(Res.string.parsing_text), 180_000)
             assertEquals("the re-import is one more history entry", before.size + 2, historyCsvs().size)
-            tap(waitText(str(R.string.tab_activity)))
+            tap(waitText(str(Res.string.tab_activity)))
             waitFor(By.clazz("android.widget.EditText"), "transaction search field").text = "UI mapped rebuy"
             waitFor(transactionRow("UI mapped rebuy"), "re-imported row not listed", 30_000)
         } finally {
@@ -943,7 +1016,7 @@ class ComposeUiTest {
 
     /** The app-bar upload action, then [name] in the system picker (its Downloads root if not listed first). */
     private fun pickDownload(name: String) {
-        tap(waitFor(By.desc(str(R.string.upload_file)), "upload action not visible"))
+        tap(waitFor(By.desc(str(Res.string.upload_file)), "upload action not visible"))
         val row = device.wait(Until.findObject(By.text(name)), 8_000) ?: run {
             tap(waitFor(By.desc("Show roots"), "picker roots button"))
             tap(waitFor(By.text(Pattern.compile("Downloads?")), "picker Downloads root"))

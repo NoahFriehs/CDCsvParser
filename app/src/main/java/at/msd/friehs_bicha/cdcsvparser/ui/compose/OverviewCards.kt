@@ -17,13 +17,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.SpendingLines
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.allocation_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.overview_spending_less
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.overview_spending_more
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.overview_spending_same
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.overview_spending_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.overview_spending_top
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.performance_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.see_all
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.stocks_no_price
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.top_holdings_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_baseline_price
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_estimated_price
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow
@@ -32,6 +43,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.monthTitle
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.NetWorthViewModel
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
+import org.jetbrains.compose.resources.stringResource
 
 /** How many positions the Overview lists before "See all". */
 const val TOP_HOLDINGS = 5
@@ -85,7 +97,7 @@ fun PerformanceSection(
     onBenchmarkPick: (String) -> Unit,
 ) {
     Text(
-        text = stringResource(R.string.performance_title),
+        text = stringResource(Res.string.performance_title),
         style = MaterialTheme.typography.titleMedium,
         modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
     )
@@ -106,13 +118,13 @@ fun TopHoldingsCard(rows: List<WalletRow>, onRowClick: (Int) -> Unit, onSeeAll: 
     val context = LocalContext.current
     Spacer(Modifier.height(16.dp))
     OverviewCard {
-        CardTitle(stringResource(R.string.top_holdings_title), stringResource(R.string.see_all), onSeeAll)
+        CardTitle(stringResource(Res.string.top_holdings_title), stringResource(Res.string.see_all), onSeeAll)
         rows.forEach { row ->
             val name = row.title?.let(Securities::shortName) ?: row.name
             val pnl = row.pnlEur?.let { formatAmountToString(it, 2, "€", true) + (row.percentText?.let { p -> " · $p" } ?: "") }
-            val value = if (row.unpriced) stringResource(R.string.stocks_no_price) else row.assetValueText
-            val baseline = if (row.baselinePrice) stringResource(R.string.wallet_baseline_price)
-            else if (row.priceEstimated) stringResource(R.string.wallet_estimated_price) else null
+            val value = if (row.unpriced) stringResource(Res.string.stocks_no_price) else row.assetValueText
+            val baseline = if (row.baselinePrice) stringResource(Res.string.wallet_baseline_price)
+            else if (row.priceEstimated) stringResource(Res.string.wallet_estimated_price) else null
             val a11y = listOfNotNull(name, value, baseline, pnl).joinToString(", ")
             Row(
                 modifier = Modifier
@@ -155,7 +167,7 @@ fun TopHoldingsCard(rows: List<WalletRow>, onRowClick: (Int) -> Unit, onSeeAll: 
 fun AllocationCard(rows: List<WalletRow>, onOpen: () -> Unit) {
     Spacer(Modifier.height(16.dp))
     OverviewCard {
-        CardTitle(stringResource(R.string.allocation_title), stringResource(R.string.see_all), onOpen)
+        CardTitle(stringResource(Res.string.allocation_title), stringResource(Res.string.see_all), onOpen)
         AllocationDonut(rows = rows, modifier = Modifier.padding(horizontal = 8.dp))
     }
 }
@@ -168,12 +180,12 @@ fun SpendingSummaryCard(glance: SpendingLines.MonthGlance, onOpen: () -> Unit) {
     val monthName = monthTitle(glance.month, localeTag)
     val delta = glance.deltaEur?.let { d ->
         when {
-            d > 0.005 -> stringResource(R.string.overview_spending_more, formatAmountToString(d))
-            d < -0.005 -> stringResource(R.string.overview_spending_less, formatAmountToString(-d))
-            else -> stringResource(R.string.overview_spending_same)
+            d > 0.005 -> stringResource(Res.string.overview_spending_more, formatAmountToString(d))
+            d < -0.005 -> stringResource(Res.string.overview_spending_less, formatAmountToString(-d))
+            else -> stringResource(Res.string.overview_spending_same)
         }
     }
-    val top = glance.topCategory?.let { stringResource(R.string.overview_spending_top, stringResource(categoryLabelRes(it))) }
+    val top = glance.topCategory?.let { stringResource(Res.string.overview_spending_top, stringResource(categoryLabelRes(it))) }
     Spacer(Modifier.height(16.dp))
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen),
@@ -182,7 +194,7 @@ fun SpendingSummaryCard(glance: SpendingLines.MonthGlance, onOpen: () -> Unit) {
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             Text(
-                text = stringResource(R.string.overview_spending_title, monthName),
+                text = stringResource(Res.string.overview_spending_title, monthName),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

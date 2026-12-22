@@ -62,7 +62,7 @@ class ViewModelsTest {
         // The three derived values carry the transport token until the
         // price lookup is running; "money spent" (a core value, no price
         // needed) is still shown. The token is mapped to the localized
-        // R.string.no_internet_connection by the screen.
+        // Res.string.no_internet_connection by the screen.
         val std = WalletAssets.standard(
             moneySpentText = "100.00 €",
             assetsText = "150.00 €",

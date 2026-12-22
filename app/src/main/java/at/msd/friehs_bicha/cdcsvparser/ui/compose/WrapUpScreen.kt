@@ -31,8 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
@@ -44,6 +42,36 @@ import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ok
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_newer_month
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_older_month
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.upload_file
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.value_unknown
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_budget
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_budget_value
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_empty
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_empty_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_filter_off
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_filter_on
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_hide_small
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_invested
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_min_percent
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_movers
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_movers_none_above
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_pnl
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_portfolio
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_rewards
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_skipped
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_spending
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_spent
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_summary
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_summary_failed
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_summary_refused
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_summary_sent_to
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_summary_write
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_summary_writing
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_vs_previous
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
 import at.msd.friehs_bicha.cdcsvparser.ui.display.monthTitle
@@ -60,6 +88,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
 import kotlinx.datetime.onDay
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** How many months back the wrap-up reaches. */
 private const val WRAP_UP_MONTHS = 24L
@@ -84,9 +114,9 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
         // No model at all: an empty state, not a month of zeros.
         EmptyState(
             icon = R.drawable.ic_file_open_24,
-            title = stringResource(R.string.wrapup_empty_title),
-            text = stringResource(R.string.wrapup_empty),
-            action = stringResource(R.string.upload_file),
+            title = stringResource(Res.string.wrapup_empty_title),
+            text = stringResource(Res.string.wrapup_empty),
+            action = stringResource(Res.string.upload_file),
             onAction = onImport,
         )
         return
@@ -134,30 +164,30 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
         val label = remember(month) { monthTitle(month) }
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { back++ }, enabled = back < WRAP_UP_MONTHS) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.spending_older_month))
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(Res.string.spending_older_month))
             }
             Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             IconButton(onClick = { back-- }, enabled = back > 0) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.spending_newer_month))
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(Res.string.spending_newer_month))
             }
         }
         val w = wrap
         if (w == null) {
             Text(
-                stringResource(R.string.wrapup_empty),
+                stringResource(Res.string.wrapup_empty),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             return@Column
         }
-        TitledCard(stringResource(R.string.wrapup_spending)) {
+        TitledCard(stringResource(Res.string.wrapup_spending)) {
             Text(
-                pluralStringResource(R.plurals.wrapup_spent, w.payments, StringHelper.formatAmountToString(w.spentEur), w.payments),
+                pluralStringResource(Res.plurals.wrapup_spent, w.payments, StringHelper.formatAmountToString(w.spentEur), w.payments),
                 style = MaterialTheme.typography.bodyLarge,
             )
             if (w.previousSpentEur > 0.0) {
                 Text(
-                    stringResource(R.string.wrapup_vs_previous, StringHelper.formatTrendPercent(w.spentEur / w.previousSpentEur - 1.0)),
+                    stringResource(Res.string.wrapup_vs_previous, StringHelper.formatTrendPercent(w.spentEur / w.previousSpentEur - 1.0)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -167,9 +197,9 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
             }
             w.budgets.forEach { b ->
                 ValueRow(
-                    stringResource(R.string.wrapup_budget, stringResource(categoryLabelRes(b.category))),
+                    stringResource(Res.string.wrapup_budget, stringResource(categoryLabelRes(b.category))),
                     stringResource(
-                        R.string.wrapup_budget_value,
+                        Res.string.wrapup_budget_value,
                         StringHelper.formatAmountToString(b.spentEur),
                         StringHelper.formatAmountToString(b.limitEur),
                     ),
@@ -177,34 +207,34 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
                 )
             }
         }
-        TitledCard(stringResource(R.string.wrapup_portfolio)) {
+        TitledCard(stringResource(Res.string.wrapup_portfolio)) {
             // No figure for a month the prices do not cover yet: unknown, not a partial month.
             val pnl = portfolio?.pnlEur
             if (pnl != null) {
-                ValueRow(stringResource(R.string.wrapup_pnl), StringHelper.formatAmountToString(pnl, 2, "€", true), warn = pnl < 0.0)
+                ValueRow(stringResource(Res.string.wrapup_pnl), StringHelper.formatAmountToString(pnl, 2, "€", true), warn = pnl < 0.0)
             } else {
-                ValueRow(stringResource(R.string.wrapup_pnl), stringResource(R.string.value_unknown))
+                ValueRow(stringResource(Res.string.wrapup_pnl), stringResource(Res.string.value_unknown))
             }
-            ValueRow(stringResource(R.string.wrapup_invested), StringHelper.formatAmountToString(w.investedEur))
+            ValueRow(stringResource(Res.string.wrapup_invested), StringHelper.formatAmountToString(w.investedEur))
             ValueRow(
-                pluralStringResource(R.plurals.wrapup_rewards, w.rewards, w.rewards),
+                pluralStringResource(Res.plurals.wrapup_rewards, w.rewards, w.rewards),
                 StringHelper.formatAmountToString(w.rewardsEur),
             )
             if (w.skipped.isNotEmpty()) {
                 Text(
-                    pluralStringResource(R.plurals.wrapup_skipped, w.skipped.size, w.skipped.size, w.skipped.joinToString(", ")),
+                    pluralStringResource(Res.plurals.wrapup_skipped, w.skipped.size, w.skipped.size, w.skipped.joinToString(", ")),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
             }
         }
         if (allMovers.first.isNotEmpty()) {
-            TitledCard(stringResource(R.string.wrapup_movers)) {
+            TitledCard(stringResource(Res.string.wrapup_movers)) {
                 val fundNames = remember(movers) { Securities.fundNames(Core.walletsFeed.value.orEmpty()) }
                 movers.forEach { m -> ValueRow(Securities.label(m.currency, fundNames), StringHelper.formatTrendPercent(m.change), warn = m.change < 0.0) }
                 if (movers.isEmpty()) {
                     Text(
-                        stringResource(R.string.wrapup_movers_none_above),
+                        stringResource(Res.string.wrapup_movers_none_above),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -213,9 +243,9 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
                 TextButton(onClick = { moversOptions = true }, modifier = Modifier.a11yTarget()) {
                     Text(
                         if (hideSmall) {
-                            stringResource(R.string.wrapup_filter_on, minPercentText)
+                            stringResource(Res.string.wrapup_filter_on, minPercentText)
                         } else {
-                            stringResource(R.string.wrapup_filter_off)
+                            stringResource(Res.string.wrapup_filter_off)
                         },
                     )
                 }
@@ -224,12 +254,12 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
         if (moversOptions) {
             AlertDialog(
                 onDismissRequest = { moversOptions = false },
-                title = { Text(stringResource(R.string.wrapup_hide_small)) },
+                title = { Text(stringResource(Res.string.wrapup_hide_small)) },
                 text = {
                     Column {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                stringResource(R.string.wrapup_hide_small),
+                                stringResource(Res.string.wrapup_hide_small),
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.weight(1f),
                             )
@@ -248,7 +278,7 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
                                     minPercentText = it
                                     if (WrapUpLines.parsePercent(it) != null) UiPrefs.wrapUpMinPercent = it
                                 },
-                                label = { Text(stringResource(R.string.wrapup_min_percent)) },
+                                label = { Text(stringResource(Res.string.wrapup_min_percent)) },
                                 isError = minShare == null,
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -258,7 +288,7 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { moversOptions = false }) { Text(stringResource(android.R.string.ok)) }
+                    TextButton(onClick = { moversOptions = false }) { Text(stringResource(Res.string.ok)) }
                 },
             )
         }
@@ -270,8 +300,8 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
                 spentEur = w.spentEur,
                 payments = w.payments,
                 previousSpentEur = w.previousSpentEur,
-                categories = w.categories.map { resources.getString(categoryLabelRes(it.category)) to it.eur },
-                budgets = w.budgets.map { Triple(resources.getString(categoryLabelRes(it.category)), it.spentEur, it.limitEur) },
+                categories = w.categories.map { stringResource(categoryLabelRes(it.category)) to it.eur },
+                budgets = w.budgets.map { Triple(stringResource(categoryLabelRes(it.category)), it.spentEur, it.limitEur) },
                 pnlEur = portfolio?.pnlEur,
                 investedEur = w.investedEur,
                 rewards = w.rewards,
@@ -293,21 +323,21 @@ private fun SummaryCard(month: YearMonth, endpoint: LlmSummary.Endpoint, facts: 
     val target = remember(endpoint) {
         LlmSummary.request(endpoint, "", "").getOrNull()?.let { LlmSummary.hostOf(it.url) } ?: endpoint.baseUrl
     }
-    TitledCard(stringResource(R.string.wrapup_summary)) {
+    TitledCard(stringResource(Res.string.wrapup_summary)) {
         when (val r = reply) {
             is LlmSummary.Reply.Text -> Text(r.text, style = MaterialTheme.typography.bodyMedium)
             LlmSummary.Reply.Refused -> Text(
-                stringResource(R.string.wrapup_summary_refused),
+                stringResource(Res.string.wrapup_summary_refused),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
             )
             is LlmSummary.Reply.Failed -> Text(
-                stringResource(R.string.wrapup_summary_failed, r.message),
+                stringResource(Res.string.wrapup_summary_failed, r.message),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
             )
             null -> Text(
-                stringResource(R.string.wrapup_summary_sent_to, target),
+                stringResource(Res.string.wrapup_summary_sent_to, target),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -325,7 +355,7 @@ private fun SummaryCard(month: YearMonth, endpoint: LlmSummary.Endpoint, facts: 
             enabled = !writing,
             modifier = Modifier.a11yTarget(),
         ) {
-            Text(stringResource(if (writing) R.string.wrapup_summary_writing else R.string.wrapup_summary_write))
+            Text(stringResource(if (writing) Res.string.wrapup_summary_writing else Res.string.wrapup_summary_write))
         }
     }
 }

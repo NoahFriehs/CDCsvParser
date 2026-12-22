@@ -20,20 +20,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.core.ParseData
 import at.msd.friehs_bicha.cdcsvparser.core.WalletAssets
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_value_cash
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_value_cash_no_rate
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.bank_balance_flow
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.bank_balance_known
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.no_internet_connection
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.prices_busy
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.prices_loading
+import org.jetbrains.compose.resources.stringResource
 
 /** The cash beside the asset value: the EUR part, then each foreign currency still without a rate. */
 @Composable
 internal fun cashSubline(data: ParseData?): String? {
     if (data == null) return null
-    val parts = listOfNotNull(data.cash?.let { stringResource(R.string.assets_value_cash, it) }) +
-        data.cashNoRate.map { stringResource(R.string.assets_value_cash_no_rate, it) }
+    val parts = listOfNotNull(data.cash?.let { stringResource(Res.string.assets_value_cash, it) }) +
+        data.cashNoRate.map { stringResource(Res.string.assets_value_cash_no_rate, it) }
     return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 }
 
@@ -42,16 +49,17 @@ internal fun cashSubline(data: ParseData?): String? {
 internal fun bankSubline(data: ParseData?, scope: SpendScope): String? {
     val balance = data?.bankBalance ?: return null
     if (scope != SpendScope.BANK) return null
-    return stringResource(if (data.bankAnchored) R.string.bank_balance_known else R.string.bank_balance_flow, balance)
+    return stringResource(if (data.bankAnchored) Res.string.bank_balance_known else Res.string.bank_balance_flow, balance)
 }
 
-internal fun displayValue(context: android.content.Context, raw: String?): String? {
+@Composable
+internal fun displayValue(raw: String?): String? {
     if (raw == null) return null
     return when (raw) {
         // Raw tokens the core posts into the map; localized here.
-        "no internet connection" -> context.getString(R.string.no_internet_connection)
-        "prices loading" -> context.getString(R.string.prices_loading)
-        WalletAssets.PRICES_BUSY -> context.getString(R.string.prices_busy)
+        "no internet connection" -> stringResource(Res.string.no_internet_connection)
+        "prices loading" -> stringResource(Res.string.prices_loading)
+        WalletAssets.PRICES_BUSY -> stringResource(Res.string.prices_busy)
         else -> raw
     }
 }

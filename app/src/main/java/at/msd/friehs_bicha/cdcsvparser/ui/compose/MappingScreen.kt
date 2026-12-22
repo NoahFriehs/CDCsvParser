@@ -34,11 +34,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.MappingGuess
 import at.msd.friehs_bicha.cdcsvparser.app.MappingPreview
 import at.msd.friehs_bicha.cdcsvparser.app.MappingProfile
@@ -46,8 +44,40 @@ import at.msd.friehs_bicha.cdcsvparser.app.MappingSuggest
 import at.msd.friehs_bicha.cdcsvparser.app.MappingTarget
 import at.msd.friehs_bicha.cdcsvparser.app.RowKind
 import at.msd.friehs_bicha.cdcsvparser.app.SignMode
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_save
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_auto
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_book_cash
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_charset
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_currency
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_date_format
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_decimal
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_delimiter
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_delimiter_tab
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_domestic
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_edit_intro
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_header_row
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_import
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_intro
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_kind_default
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_name
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_section_amounts
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_section_columns
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_section_format
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_section_kinds
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_section_preview
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_section_target
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_start_from
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_suggest
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_suggest_failed
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_suggest_running
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_supported
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_unverified
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 
 /** The mapping editor's hooks into the core and the model (the host runs them off the main thread). */
 class MappingActions(
@@ -130,10 +160,10 @@ fun MappingDialog(
         Scaffold(
             topBar = {
                 TopAppBar(
-                    title = { Text(stringResource(R.string.mapping_title)) },
+                    title = { Text(stringResource(Res.string.mapping_title)) },
                     navigationIcon = {
                         IconButton(onClick = onDismiss) {
-                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.cancel))
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.cancel))
                         }
                     },
                     actions = {
@@ -141,12 +171,12 @@ fun MappingDialog(
                             TextButton(
                                 onClick = { onImport(profile) },
                                 enabled = "date" in profile.columns && profile.name.isNotBlank(),
-                            ) { Text(stringResource(R.string.assets_save)) }
+                            ) { Text(stringResource(Res.string.assets_save)) }
                         } else {
                             TextButton(
                                 onClick = { onImport(profile.copy(signature = preview?.header.orEmpty())) },
                                 enabled = (preview?.total ?: 0) > 0,
-                            ) { Text(stringResource(R.string.mapping_import)) }
+                            ) { Text(stringResource(Res.string.mapping_import)) }
                         }
                     },
                 )
@@ -160,14 +190,14 @@ fun MappingDialog(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
                 Text(
-                    stringResource(if (editOnly) R.string.mapping_edit_intro else R.string.mapping_intro),
+                    stringResource(if (editOnly) Res.string.mapping_edit_intro else Res.string.mapping_intro),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (!profile.verified) {
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        stringResource(R.string.mapping_unverified),
+                        stringResource(Res.string.mapping_unverified),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -176,14 +206,14 @@ fun MappingDialog(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp)) {
                         if (actions.suggest != null) {
                             OutlinedButton(onClick = { consent = true }, enabled = !suggesting) {
-                                Text(stringResource(if (suggesting) R.string.mapping_suggest_running else R.string.mapping_suggest))
+                                Text(stringResource(if (suggesting) Res.string.mapping_suggest_running else Res.string.mapping_suggest))
                             }
                         }
-                        TextButton(onClick = onSupportedExport) { Text(stringResource(R.string.mapping_supported)) }
+                        TextButton(onClick = onSupportedExport) { Text(stringResource(Res.string.mapping_supported)) }
                     }
                     if (actions.templates.isNotEmpty()) {
                         Box {
-                            TextButton(onClick = { templatesOpen = true }) { Text(stringResource(R.string.mapping_start_from)) }
+                            TextButton(onClick = { templatesOpen = true }) { Text(stringResource(Res.string.mapping_start_from)) }
                             DropdownMenu(expanded = templatesOpen, onDismissRequest = { templatesOpen = false }) {
                                 actions.templates.forEach { template ->
                                     DropdownMenuItem(
@@ -200,7 +230,7 @@ fun MappingDialog(
                 }
                 suggestError?.let {
                     Text(
-                        stringResource(R.string.mapping_suggest_failed, it),
+                        stringResource(Res.string.mapping_suggest_failed, it),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -208,12 +238,12 @@ fun MappingDialog(
                 TextField(
                     value = profile.name,
                     onValueChange = { profile = profile.copy(name = it.take(64)) },
-                    label = { Text(stringResource(R.string.mapping_name)) },
+                    label = { Text(stringResource(Res.string.mapping_name)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                Heading(R.string.mapping_section_target)
+                Heading(Res.string.mapping_section_target)
                 Segmented(
                     options = MappingTarget.entries.map { it to targetLabel(it) },
                     selected = profile.target,
@@ -221,28 +251,28 @@ fun MappingDialog(
                     onSelect = { profile = profile.copy(target = it, bookCash = profile.bookCash && it != MappingTarget.CARD) },
                 )
 
-                Heading(R.string.mapping_section_format)
+                Heading(Res.string.mapping_section_format)
                 ChipRow(
-                    label = R.string.mapping_delimiter,
-                    options = listOf(';' to ";", ',' to ",", '\t' to stringResource(R.string.mapping_delimiter_tab), '|' to "|"),
+                    label = Res.string.mapping_delimiter,
+                    options = listOf(';' to ";", ',' to ",", '\t' to stringResource(Res.string.mapping_delimiter_tab), '|' to "|"),
                     selected = profile.delimiter,
                     onSelect = { profile = profile.copy(delimiter = it) },
                 )
                 ChipRow(
-                    label = R.string.mapping_decimal,
-                    options = listOf(null to stringResource(R.string.mapping_auto), ',' to ",", '.' to "."),
+                    label = Res.string.mapping_decimal,
+                    options = listOf(null to stringResource(Res.string.mapping_auto), ',' to ",", '.' to "."),
                     selected = profile.decimal,
                     onSelect = { profile = profile.copy(decimal = it) },
                 )
                 ChipRow(
-                    label = R.string.mapping_charset,
+                    label = Res.string.mapping_charset,
                     options = charsets.map { it to it },
                     selected = charset,
                     onSelect = onCharset,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        stringResource(R.string.mapping_header_row, profile.headerRows + 1),
+                        stringResource(Res.string.mapping_header_row, profile.headerRows + 1),
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.weight(1f),
                     )
@@ -258,12 +288,12 @@ fun MappingDialog(
                 TextField(
                     value = profile.dateFormat,
                     onValueChange = { profile = profile.copy(dateFormat = it.trim().ifEmpty { "auto" }) },
-                    label = { Text(stringResource(R.string.mapping_date_format)) },
+                    label = { Text(stringResource(Res.string.mapping_date_format)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                Heading(R.string.mapping_section_columns)
+                Heading(Res.string.mapping_section_columns)
                 MappingProfile.FIELDS.forEach { field ->
                     Picker(
                         label = stringResource(fieldLabel(field)),
@@ -278,21 +308,21 @@ fun MappingDialog(
                     )
                 }
 
-                Heading(R.string.mapping_section_amounts)
+                Heading(Res.string.mapping_section_amounts)
                 Segmented(
                     options = SignMode.entries.map { it to signLabel(it) },
                     selected = profile.sign,
                     onSelect = { profile = profile.copy(sign = it) },
                 )
                 SwitchRow(
-                    label = stringResource(R.string.mapping_domestic),
+                    label = stringResource(Res.string.mapping_domestic),
                     checked = profile.domestic,
                     enabled = true,
                     onCheckedChange = { profile = profile.copy(domestic = it) },
                 )
                 if (profile.target != MappingTarget.CARD) {
                     SwitchRow(
-                        label = stringResource(R.string.mapping_book_cash),
+                        label = stringResource(Res.string.mapping_book_cash),
                         checked = profile.bookCash,
                         enabled = true,
                         onCheckedChange = { profile = profile.copy(bookCash = it) },
@@ -301,14 +331,14 @@ fun MappingDialog(
                 TextField(
                     value = profile.currency,
                     onValueChange = { profile = profile.copy(currency = it.uppercase().take(10)) },
-                    label = { Text(stringResource(R.string.mapping_currency)) },
+                    label = { Text(stringResource(Res.string.mapping_currency)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                Heading(R.string.mapping_section_kinds)
+                Heading(Res.string.mapping_section_kinds)
                 Picker(
-                    label = stringResource(R.string.mapping_kind_default),
+                    label = stringResource(Res.string.mapping_kind_default),
                     options = RowKind.entries.toList(),
                     selected = profile.defaultKind,
                     text = { stringResource(kindLabel(it)) },
@@ -328,7 +358,7 @@ fun MappingDialog(
                 }
 
                 if (!editOnly) {
-                    Heading(R.string.mapping_section_preview)
+                    Heading(Res.string.mapping_section_preview)
                     PreviewBlock(preview)
                 }
                 Spacer(Modifier.height(24.dp))

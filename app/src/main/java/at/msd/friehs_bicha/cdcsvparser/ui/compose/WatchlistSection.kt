@@ -1,7 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
-import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -38,11 +36,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.Backtest
 import at.msd.friehs_bicha.cdcsvparser.app.WatchItemLine
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
@@ -50,12 +46,39 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_add
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_save
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.backtest_amount
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.backtest_bought_at
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.backtest_date
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.backtest_no_data
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.backtest_open
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.backtest_portfolio
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.backtest_portfolio_none
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.backtest_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.backtest_value
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.benchmark_loading
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ok
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.watchlist_add_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.watchlist_empty
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.watchlist_help
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.watchlist_invalid
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.watchlist_no_price
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.watchlist_remove
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.watchlist_since
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.watchlist_symbol
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.watchlist_title
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
+import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.util.minusYears
 import at.msd.friehs_bicha.cdcsvparser.util.now
+import java.util.UUID
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
-import java.util.UUID
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The Holdings "Watchlist" tab: coins and tickers the user follows (core
@@ -79,12 +102,12 @@ fun WatchlistSection() {
 
     Column(modifier = Modifier.fillMaxWidth()) {
         SectionHeader(
-            title = stringResource(R.string.watchlist_title),
-            help = stringResource(R.string.watchlist_help),
-            addLabel = stringResource(R.string.assets_add),
+            title = stringResource(Res.string.watchlist_title),
+            help = stringResource(Res.string.watchlist_help),
+            addLabel = stringResource(Res.string.assets_add),
             onAdd = { adding = true },
         )
-        if (items.isEmpty()) SectionEmpty(stringResource(R.string.watchlist_empty))
+        if (items.isEmpty()) SectionEmpty(stringResource(Res.string.watchlist_empty))
         items.forEach { item ->
             WatchRow(
                 item = item,
@@ -101,7 +124,7 @@ fun WatchlistSection() {
         }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = { backtest = "" }, modifier = Modifier.a11yTarget()) {
-            Text(stringResource(R.string.backtest_open))
+            Text(stringResource(Res.string.backtest_open))
         }
     }
 
@@ -150,8 +173,8 @@ private fun WatchRow(
                 Text(item.symbol, style = MaterialTheme.typography.bodyLarge)
                 Text(
                     text = change?.let {
-                        stringResource(R.string.watchlist_since, StringHelper.formatTrendPercent(it), DateFormats.day(since))
-                    } ?: stringResource(R.string.watchlist_no_price),
+                        stringResource(Res.string.watchlist_since, StringHelper.formatTrendPercent(it), DateFormats.day(since))
+                    } ?: stringResource(Res.string.watchlist_no_price),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -160,7 +183,7 @@ private fun WatchRow(
                 Text(StringHelper.formatAmountToString(last, if (last < 1.0) 4 else 2), style = MaterialTheme.typography.bodyLarge)
             }
             IconButton(onClick = onDelete) {
-                Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.watchlist_remove, item.symbol))
+                Icon(Icons.Filled.Delete, contentDescription = stringResource(Res.string.watchlist_remove, item.symbol))
             }
         }
     }
@@ -172,7 +195,7 @@ private fun WatchAddDialog(onDismiss: () -> Unit, onAdd: (String, () -> Unit) ->
     var invalid by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.watchlist_add_title)) },
+        title = { Text(stringResource(Res.string.watchlist_add_title)) },
         text = {
             Column {
                 TextField(
@@ -181,14 +204,14 @@ private fun WatchAddDialog(onDismiss: () -> Unit, onAdd: (String, () -> Unit) ->
                         text = it
                         invalid = false
                     },
-                    label = { Text(stringResource(R.string.watchlist_symbol)) },
+                    label = { Text(stringResource(Res.string.watchlist_symbol)) },
                     singleLine = true,
                     isError = invalid,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                 )
                 if (invalid) {
                     Text(
-                        stringResource(R.string.watchlist_invalid),
+                        stringResource(Res.string.watchlist_invalid),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -199,9 +222,9 @@ private fun WatchAddDialog(onDismiss: () -> Unit, onAdd: (String, () -> Unit) ->
             TextButton(onClick = {
                 val symbol = ChartBenchmark.normalize(text)
                 if (symbol == null) invalid = true else onAdd(symbol) { invalid = true }
-            }) { Text(stringResource(R.string.assets_save)) }
+            }) { Text(stringResource(Res.string.assets_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 
@@ -238,40 +261,40 @@ private fun BacktestDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.backtest_title)) },
+        title = { Text(stringResource(Res.string.backtest_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextField(
                     value = symbolText,
                     onValueChange = { symbolText = it },
-                    label = { Text(stringResource(R.string.watchlist_symbol)) },
+                    label = { Text(stringResource(Res.string.watchlist_symbol)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                 )
                 TextField(
                     value = amountText,
                     onValueChange = { amountText = it },
-                    label = { Text(stringResource(R.string.backtest_amount)) },
+                    label = { Text(stringResource(Res.string.backtest_amount)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
                 OutlinedButton(onClick = { picking = true }, modifier = Modifier.a11yTarget()) {
-                    Text(stringResource(R.string.backtest_date, DateFormats.day(day)))
+                    Text(stringResource(Res.string.backtest_date, DateFormats.day(day)))
                 }
                 when {
                     symbol == null || amount == null -> Unit
                     closes == null -> Text(
-                        stringResource(R.string.benchmark_loading, symbol),
+                        stringResource(Res.string.benchmark_loading, symbol),
                         style = MaterialTheme.typography.bodySmall,
                     )
                     result == null -> Text(
-                        stringResource(R.string.backtest_no_data, symbol),
+                        stringResource(Res.string.backtest_no_data, symbol),
                         style = MaterialTheme.typography.bodySmall,
                     )
                     else -> {
                         Text(
                             stringResource(
-                                R.string.backtest_value,
+                                Res.string.backtest_value,
                                 StringHelper.formatAmountToString(result.valueEur),
                                 StringHelper.formatAmountToString(result.profitEur, 2, "€", true),
                                 StringHelper.formatTrendPercent(result.change),
@@ -280,7 +303,7 @@ private fun BacktestDialog(
                         )
                         Text(
                             stringResource(
-                                R.string.backtest_bought_at,
+                                Res.string.backtest_bought_at,
                                 StringHelper.formatAmountToString(result.buyPrice, if (result.buyPrice < 1.0) 4 else 2),
                                 DateFormats.day(result.buyDay),
                                 StringHelper.formatAmountToString(result.lastPrice, if (result.lastPrice < 1.0) 4 else 2),
@@ -294,16 +317,16 @@ private fun BacktestDialog(
                 val twr = portfolio?.twrAbsolute
                 Text(
                     text = if (twr != null) {
-                        stringResource(R.string.backtest_portfolio, StringHelper.formatTrendPercent(twr))
+                        stringResource(Res.string.backtest_portfolio, StringHelper.formatTrendPercent(twr))
                     } else {
-                        stringResource(R.string.backtest_portfolio_none)
+                        stringResource(Res.string.backtest_portfolio_none)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.ok)) } },
     )
 
     if (picking) {
@@ -320,9 +343,9 @@ private fun BacktestDialog(
                 TextButton(onClick = {
                     state.selectedDateMillis?.let { day = utcDateOf(it) }
                     picking = false
-                }) { Text(stringResource(R.string.ok)) }
+                }) { Text(stringResource(Res.string.ok)) }
             },
-            dismissButton = { TextButton(onClick = { picking = false }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { picking = false }) { Text(stringResource(Res.string.cancel)) } },
         ) { DatePicker(state = state) }
     }
 }

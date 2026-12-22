@@ -16,19 +16,39 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.prices_loading
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.stocks_no_price
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.value_unknown
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_baseline_price
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_estimated_price
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_incomplete_history
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_outside_name
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_payments
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_security_subtitle
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_transactions
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_cash_negative_note
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_cash_note
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_cost_and_pnl
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_open_spending
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_part_card
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_part_cash
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_part_crypto
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_part_securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.APPROX_PREFIX
 import at.msd.friehs_bicha.cdcsvparser.ui.display.PartSummary
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
@@ -36,25 +56,25 @@ internal fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
     // The outside wallet (coins moved out of the app) shares the
     // currency name with the app wallet: mark it, or two rows read alike.
     val name = row.title ?: row.name
-    val displayName = if (row.isOutside) stringResource(R.string.wallet_outside_name, name) else name
+    val displayName = if (row.isOutside) stringResource(Res.string.wallet_outside_name, name) else name
     val subtitle = when (row.part) {
-        WalletPart.SECURITIES -> stringResource(R.string.wallet_security_subtitle, row.name, formatAmountToString(row.amountValue, 6, ""))
-        WalletPart.CARD -> pluralStringResource(R.plurals.wallet_payments, row.transactionCount, row.transactionCount)
+        WalletPart.SECURITIES -> stringResource(Res.string.wallet_security_subtitle, row.name, formatAmountToString(row.amountValue, 6, ""))
+        WalletPart.CARD -> pluralStringResource(Res.plurals.wallet_payments, row.transactionCount, row.transactionCount)
         else -> row.amountText + " · " +
-            pluralStringResource(R.plurals.wallet_transactions, row.transactionCount, row.transactionCount)
+            pluralStringResource(Res.plurals.wallet_transactions, row.transactionCount, row.transactionCount)
     }
     val approx = if (row.costEstimated) APPROX_PREFIX else ""
     val pnl = if (row.costUnknown) {
-        stringResource(R.string.value_unknown)
+        stringResource(Res.string.value_unknown)
     } else {
         row.pnlEur?.let { p -> approx + formatAmountToString(p, 2, "€", true) + (row.percentText?.let { " · $it" } ?: "") }
     }
     // One a11y node per row: merge all the sub-labels into a single clean
     // description instead of a stream of fragments.
-    val baseline = if (row.baselinePrice) stringResource(R.string.wallet_baseline_price)
-    else if (row.priceEstimated) stringResource(R.string.wallet_estimated_price) else null
+    val baseline = if (row.baselinePrice) stringResource(Res.string.wallet_baseline_price)
+    else if (row.priceEstimated) stringResource(Res.string.wallet_estimated_price) else null
     val rowA11y = listOfNotNull(displayName, subtitle, row.assetValueText, baseline, pnl).joinToString(", ") +
-        if (row.incompleteHistory) " (" + stringResource(R.string.wallet_incomplete_history) + ")" else ""
+        if (row.incompleteHistory) " (" + stringResource(Res.string.wallet_incomplete_history) + ")" else ""
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -93,7 +113,7 @@ internal fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = if (row.unpriced) stringResource(R.string.stocks_no_price) else row.assetValueText,
+                    text = if (row.unpriced) stringResource(Res.string.stocks_no_price) else row.assetValueText,
                     style = MaterialTheme.typography.titleMedium.tabular(),
                 )
                 if (row.baselinePrice) BaselinePriceLabel()
@@ -112,7 +132,7 @@ internal fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
         // so right at the number (isIncompleteHistory on the row model).
         if (row.incompleteHistory) {
             Text(
-                text = stringResource(R.string.wallet_incomplete_history),
+                text = stringResource(Res.string.wallet_incomplete_history),
                 style = MaterialTheme.typography.bodySmall,
                 color = Color(ContextCompat.getColor(context, R.color.trend_negative)),
                 modifier = Modifier.padding(start = 64.dp, end = 12.dp, top = 2.dp),
@@ -132,11 +152,11 @@ internal fun trendColor(context: android.content.Context, value: Double?): Color
     else -> Color(ContextCompat.getColor(context, R.color.trend_negative))
 }
 
-internal fun partLabel(part: WalletPart): Int = when (part) {
-    WalletPart.CRYPTO -> R.string.wallets_part_crypto
-    WalletPart.SECURITIES -> R.string.wallets_part_securities
-    WalletPart.CARD -> R.string.wallets_part_card
-    WalletPart.CASH -> R.string.wallets_part_cash
+internal fun partLabel(part: WalletPart): StringResource = when (part) {
+    WalletPart.CRYPTO -> Res.string.wallets_part_crypto
+    WalletPart.SECURITIES -> Res.string.wallets_part_securities
+    WalletPart.CARD -> Res.string.wallets_part_card
+    WalletPart.CASH -> Res.string.wallets_part_cash
 }
 
 /** The part's totals: value, and cost + profit where they mean something. */
@@ -150,14 +170,14 @@ internal fun PartSummaryCard(summary: PartSummary, onOpenSpending: () -> Unit) {
             if (summary.costUnknown) {
                 Text(
                     stringResource(
-                        R.string.wallets_cost_and_pnl,
-                        stringResource(R.string.value_unknown),
-                        stringResource(R.string.value_unknown),
+                        Res.string.wallets_cost_and_pnl,
+                        stringResource(Res.string.value_unknown),
+                        stringResource(Res.string.value_unknown),
                     ),
                     style = MaterialTheme.typography.bodyMedium.tabular(),
                 )
                 Text(
-                    stringResource(R.string.prices_loading),
+                    stringResource(Res.string.prices_loading),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -167,7 +187,7 @@ internal fun PartSummaryCard(summary: PartSummary, onOpenSpending: () -> Unit) {
             if (costEur != null && pnlEur != null) {
                 Text(
                     stringResource(
-                        R.string.wallets_cost_and_pnl,
+                        Res.string.wallets_cost_and_pnl,
                         (if (summary.costEstimated) APPROX_PREFIX else "") + formatAmountToString(costEur),
                         (if (summary.costEstimated) APPROX_PREFIX else "") + formatAmountToString(pnlEur, 2, "€", true) +
                             (summary.pnlPercent?.let { " · " + formatAmountToString(it, 2, "%", true) } ?: ""),
@@ -181,13 +201,13 @@ internal fun PartSummaryCard(summary: PartSummary, onOpenSpending: () -> Unit) {
                     // A negative buffer is EUR the export shows spent but never
                     // arriving: net worth counts it as 0, so say so here.
                     stringResource(
-                        if (summary.valueEur < 0.0) R.string.wallets_cash_negative_note else R.string.wallets_cash_note,
+                        if (summary.valueEur < 0.0) Res.string.wallets_cash_negative_note else Res.string.wallets_cash_note,
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 WalletPart.CARD -> TextButton(onClick = onOpenSpending, modifier = Modifier.a11yTarget()) {
-                    Text(stringResource(R.string.wallets_open_spending))
+                    Text(stringResource(Res.string.wallets_open_spending))
                 }
                 else -> Unit
             }

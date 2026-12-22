@@ -1,13 +1,14 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
+
 /**
  * Typed per-wallet display state. A `null` field = the corresponding row
  * is hidden on the screen.
  *
  * The two sentinel strings carried by the fields are TRANSPORT TOKENS, not
  * user-facing literals: the screen maps them to localized resources
- * ([WalletAssets.NO_INTERNET] -> `R.string.no_internet_connection`,
- * `"prices loading"` -> `R.string.prices_loading`). The parse screen has
+ * ([WalletAssets.NO_INTERNET] -> `Res.string.no_internet_connection`,
+ * `"prices loading"` -> `Res.string.prices_loading`). The parse screen has
  * the same mapping; the wallet producers only ever emit [NO_INTERNET].
  */
 data class WalletAssets(

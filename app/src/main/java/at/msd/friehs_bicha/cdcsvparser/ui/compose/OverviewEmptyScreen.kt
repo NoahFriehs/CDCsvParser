@@ -32,16 +32,33 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.DeltaBasis
 import at.msd.friehs_bicha.cdcsvparser.app.SummaryDelta
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guides_overview_link
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_text
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.load_latest_from_database
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_row_tracked
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.summary_delta_basis_30d
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.summary_delta_basis_day
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.summary_delta_down_a11y
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.summary_delta_down_abs_a11y
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.summary_delta_flat_a11y
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.summary_delta_missing_a11y
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.summary_delta_up_a11y
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.summary_delta_up_abs_a11y
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.summary_hint_networth
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.upload_file
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.welcome_message
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The Overview tab before any model is posted: the import-first layout
@@ -72,7 +89,7 @@ fun OverviewEmptyScreen(
                 .padding(horizontal = 16.dp),
         ) {
             Text(
-                text = stringResource(R.string.welcome_message),
+                text = stringResource(Res.string.welcome_message),
                 style = MaterialTheme.typography.headlineMedium,
                 modifier = Modifier.padding(top = 32.dp),
             )
@@ -90,7 +107,7 @@ fun OverviewEmptyScreen(
                 onClick = { guidesOpen = true },
                 modifier = Modifier.align(Alignment.CenterHorizontally).a11yTarget(),
             ) {
-                Text(stringResource(R.string.guides_overview_link))
+                Text(stringResource(Res.string.guides_overview_link))
             }
             Spacer(Modifier.height(8.dp))
 
@@ -105,7 +122,7 @@ fun OverviewEmptyScreen(
                         .size(20.dp)
                         .padding(end = 8.dp),
                 )
-                Text(stringResource(R.string.upload_file))
+                Text(stringResource(Res.string.upload_file))
             }
 
             AnimatedVisibility(
@@ -119,7 +136,7 @@ fun OverviewEmptyScreen(
                     val historyFile = newestHistoryFile.orEmpty()
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        text = stringResource(R.string.history_text),
+                        text = stringResource(Res.string.history_text),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -144,7 +161,7 @@ fun OverviewEmptyScreen(
                         onClick = onLoadFromDbClick,
                         modifier = Modifier.fillMaxWidth().a11yTarget(),
                     ) {
-                        Text(stringResource(R.string.load_latest_from_database))
+                        Text(stringResource(Res.string.load_latest_from_database))
                     }
                 }
             }
@@ -183,9 +200,9 @@ fun HeroCard(summary: SummaryDelta, onClick: () -> Unit, modifier: Modifier = Mo
                 Text(
                     text = stringResource(
                         if (summary.isNetWorth) {
-                            R.string.networth_title
+                            Res.string.networth_title
                         } else {
-                            R.string.networth_row_tracked
+                            Res.string.networth_row_tracked
                         },
                     ),
                     style = MaterialTheme.typography.labelLarge,
@@ -216,7 +233,7 @@ fun HeroCard(summary: SummaryDelta, onClick: () -> Unit, modifier: Modifier = Mo
             if (!summary.isNetWorth) {
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = stringResource(R.string.summary_hint_networth),
+                    text = stringResource(Res.string.summary_hint_networth),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
@@ -241,9 +258,9 @@ private fun DeltaChip(summary: SummaryDelta) {
     val hasDelta = summary.deltaEur != null
     val basisLabel = stringResource(
         if (summary.basis == DeltaBasis.THIRTY_DAYS) {
-            R.string.summary_delta_basis_30d
+            Res.string.summary_delta_basis_30d
         } else {
-            R.string.summary_delta_basis_day
+            Res.string.summary_delta_basis_day
         },
     )
     // The direction is carried by the arrow + the tint: the amount stays
@@ -262,16 +279,16 @@ private fun DeltaChip(summary: SummaryDelta) {
     // The announced sentence carries the whole value incl. the active
     // basis (the visible chip is a glance, the description is the data).
     val a11y = when {
-        !hasDelta -> stringResource(R.string.summary_delta_missing_a11y, basisLabel)
+        !hasDelta -> stringResource(Res.string.summary_delta_missing_a11y, basisLabel)
         up && pctText != null ->
-            stringResource(R.string.summary_delta_up_a11y, pctText, amountText, basisLabel)
+            stringResource(Res.string.summary_delta_up_a11y, pctText, amountText, basisLabel)
 
-        up -> stringResource(R.string.summary_delta_up_abs_a11y, amountText, basisLabel)
+        up -> stringResource(Res.string.summary_delta_up_abs_a11y, amountText, basisLabel)
         down && pctText != null ->
-            stringResource(R.string.summary_delta_down_a11y, pctText, amountText, basisLabel)
+            stringResource(Res.string.summary_delta_down_a11y, pctText, amountText, basisLabel)
 
-        down -> stringResource(R.string.summary_delta_down_abs_a11y, amountText, basisLabel)
-        else -> stringResource(R.string.summary_delta_flat_a11y, amountText, basisLabel)
+        down -> stringResource(Res.string.summary_delta_down_abs_a11y, amountText, basisLabel)
+        else -> stringResource(Res.string.summary_delta_flat_a11y, amountText, basisLabel)
     }
     val arrow = when {
         !hasDelta -> "\u2013" // –

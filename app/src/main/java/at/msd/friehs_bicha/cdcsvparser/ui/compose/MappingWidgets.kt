@@ -1,14 +1,13 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -35,26 +34,35 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.MappingPreview
 import at.msd.friehs_bicha.cdcsvparser.app.MappingSuggest
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_error_line
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_preview_none
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_preview_summary
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_suggest_real
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_suggest_send
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_suggest_text
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_suggest_title
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun PreviewBlock(preview: MappingPreview?) {
     if (preview == null || preview.total == 0) {
         Text(
-            stringResource(R.string.mapping_preview_none),
+            stringResource(Res.string.mapping_preview_none),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
     if (preview == null) return
     Text(
-        stringResource(R.string.mapping_preview_summary, preview.total, preview.failed, preview.ignored, preview.assets),
+        stringResource(Res.string.mapping_preview_summary, preview.total, preview.failed, preview.ignored, preview.assets),
         style = MaterialTheme.typography.bodyMedium,
     )
     if (preview.firstDate.isNotEmpty()) {
@@ -90,7 +98,7 @@ internal fun PreviewBlock(preview: MappingPreview?) {
     }
     preview.errors.forEach { error ->
         Text(
-            stringResource(R.string.mapping_error_line, error.line, stringResource(reasonLabel(error.reason))),
+            stringResource(Res.string.mapping_error_line, error.line, stringResource(reasonLabel(error.reason))),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
         )
@@ -112,19 +120,19 @@ internal fun SuggestConsent(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.mapping_suggest_title, host)) },
+        title = { Text(stringResource(Res.string.mapping_suggest_title, host)) },
         text = {
             Column {
                 Text(
                     pluralStringResource(
-                        R.plurals.mapping_suggest_text,
+                        Res.plurals.mapping_suggest_text,
                         MappingSuggest.SAMPLE_ROWS,
                         MappingSuggest.SAMPLE_ROWS,
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 SwitchRow(
-                    label = stringResource(R.string.mapping_suggest_real),
+                    label = stringResource(Res.string.mapping_suggest_real),
                     checked = real,
                     enabled = true,
                     onCheckedChange = { real = it },
@@ -140,20 +148,20 @@ internal fun SuggestConsent(
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onSend(text) }) { Text(stringResource(R.string.mapping_suggest_send)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { TextButton(onClick = { onSend(text) }) { Text(stringResource(Res.string.mapping_suggest_send)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 
 @Composable
-internal fun Heading(@StringRes text: Int) {
+internal fun Heading(text: StringResource) {
     Spacer(Modifier.height(16.dp))
     Text(stringResource(text), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
     Spacer(Modifier.height(6.dp))
 }
 
 @Composable
-internal fun <T> Segmented(options: List<Pair<T, Int>>, selected: T, onSelect: (T) -> Unit) {
+internal fun <T> Segmented(options: List<Pair<T, StringResource>>, selected: T, onSelect: (T) -> Unit) {
     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
         options.forEachIndexed { index, (value, label) ->
             SegmentedButton(
@@ -167,7 +175,7 @@ internal fun <T> Segmented(options: List<Pair<T, Int>>, selected: T, onSelect: (
 }
 
 @Composable
-internal fun <T> ChipRow(@StringRes label: Int, options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+internal fun <T> ChipRow(label: StringResource, options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(label), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(120.dp))
         Row(

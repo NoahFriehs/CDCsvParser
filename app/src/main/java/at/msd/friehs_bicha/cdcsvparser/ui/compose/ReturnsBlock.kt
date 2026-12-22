@@ -18,15 +18,34 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.networth.BenchmarkComparison
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.benchmark_msci_world
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_annualized
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_benchmark_irr_explain
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_benchmark_late
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_benchmark_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_benchmark_twr_explain
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_estimated_before
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_in_irr
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_in_twr
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_insufficient
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_irr
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_irr_explain
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_no_valuation
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_since
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_twr
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_twr_explain
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_valuation_gap
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_you_irr
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_you_twr
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The Returns block card: the two core-computed metric lines (TWR,
@@ -50,18 +69,18 @@ internal fun ReturnsBlock(
     onBenchmarkPick: (String) -> Unit = {},
 ) {
     var customBenchmark by remember { mutableStateOf(false) }
-    val twrLabel = stringResource(R.string.networth_returns_twr)
-    val irrLabel = stringResource(R.string.networth_returns_irr)
+    val twrLabel = stringResource(Res.string.networth_returns_twr)
+    val irrLabel = stringResource(Res.string.networth_returns_irr)
     val since = pluralStringResource(
-        R.plurals.networth_returns_since, returns.spanDays, DateFormats.day(firstDay), returns.spanDays,
+        Res.plurals.networth_returns_since, returns.spanDays, DateFormats.day(firstDay), returns.spanDays,
     )
     val noValuation = pluralStringResource(
-        R.plurals.networth_returns_no_valuation, returns.twrSkipped, returns.twrSkipped,
+        Res.plurals.networth_returns_no_valuation, returns.twrSkipped, returns.twrSkipped,
     )
     val insuffHint = stringResource(
-        if (returns.valuationGap) R.string.networth_returns_valuation_gap else R.string.networth_returns_insufficient,
+        if (returns.valuationGap) Res.string.networth_returns_valuation_gap else Res.string.networth_returns_insufficient,
     )
-    val annSuffix = stringResource(R.string.networth_returns_annualized)
+    val annSuffix = stringResource(Res.string.networth_returns_annualized)
 
     // One metric line: the absolute figure + the annualized one when the
     // core numbered it (the "-" marker / INSUFFICIENT both parse to a
@@ -73,7 +92,7 @@ internal fun ReturnsBlock(
         return StringHelper.formatTrendPercent(abs) + " (" + StringHelper.formatTrendPercent(annualized) + " " + annSuffix + ")"
     }
 
-    val estimatedNote = stringResource(R.string.networth_returns_estimated_before)
+    val estimatedNote = stringResource(Res.string.networth_returns_estimated_before)
     val caption = since + (if (returns.twrSkipped > 0) " · $noValuation" else "") +
         (if (estimatedBefore) "\n" + estimatedNote else "")
 
@@ -91,12 +110,12 @@ internal fun ReturnsBlock(
             MetricRow(
                 label = twrLabel,
                 value = metricText(returns.twrAbsolute, returns.twrAnnualized),
-                explanation = stringResource(R.string.networth_returns_twr_explain),
+                explanation = stringResource(Res.string.networth_returns_twr_explain),
             )
             MetricRow(
                 label = irrLabel,
                 value = metricText(returns.mwrAbsolute, returns.mwrAnnualized),
-                explanation = stringResource(R.string.networth_returns_irr_explain),
+                explanation = stringResource(Res.string.networth_returns_irr_explain),
             )
             // The honesty rule's display side: a marked metric (span < 30
             // days / no computable period / IRR without a root / a
@@ -116,10 +135,10 @@ internal fun ReturnsBlock(
                 val compared = comparison.benchmark
                 val you = comparison.you
                 val from = comparison.from
-                val name = if (benchmark == ChartBenchmark.MSCI_WORLD) stringResource(R.string.benchmark_msci_world) else benchmark
+                val name = if (benchmark == ChartBenchmark.MSCI_WORLD) stringResource(Res.string.benchmark_msci_world) else benchmark
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
                 Text(
-                    text = stringResource(R.string.networth_returns_benchmark_title, name),
+                    text = stringResource(Res.string.networth_returns_benchmark_title, name),
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
@@ -127,7 +146,7 @@ internal fun ReturnsBlock(
                 // the portfolio's own figures for it sit next to the benchmark's.
                 if (from != null) {
                     Text(
-                        text = stringResource(R.string.networth_returns_benchmark_late, name, DateFormats.day(from)),
+                        text = stringResource(Res.string.networth_returns_benchmark_late, name, DateFormats.day(from)),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp),
@@ -135,33 +154,33 @@ internal fun ReturnsBlock(
                 }
                 if (you != null) {
                     MetricRow(
-                        label = stringResource(R.string.networth_returns_you_twr),
+                        label = stringResource(Res.string.networth_returns_you_twr),
                         value = metricText(you.twrAbsolute, you.twrAnnualized),
-                        explanation = stringResource(R.string.networth_returns_twr_explain),
+                        explanation = stringResource(Res.string.networth_returns_twr_explain),
                     )
                 }
                 MetricRow(
-                    label = if (you != null) stringResource(R.string.networth_returns_in_twr, name) else twrLabel,
+                    label = if (you != null) stringResource(Res.string.networth_returns_in_twr, name) else twrLabel,
                     value = metricText(compared.twrAbsolute, compared.twrAnnualized),
-                    explanation = stringResource(R.string.networth_returns_benchmark_twr_explain, name),
+                    explanation = stringResource(Res.string.networth_returns_benchmark_twr_explain, name),
                 )
                 if (you != null) {
                     MetricRow(
-                        label = stringResource(R.string.networth_returns_you_irr),
+                        label = stringResource(Res.string.networth_returns_you_irr),
                         value = metricText(you.mwrAbsolute, you.mwrAnnualized),
-                        explanation = stringResource(R.string.networth_returns_irr_explain),
+                        explanation = stringResource(Res.string.networth_returns_irr_explain),
                     )
                 }
                 MetricRow(
-                    label = if (you != null) stringResource(R.string.networth_returns_in_irr, name) else irrLabel,
+                    label = if (you != null) stringResource(Res.string.networth_returns_in_irr, name) else irrLabel,
                     value = metricText(compared.mwrAbsolute, compared.mwrAnnualized),
-                    explanation = stringResource(R.string.networth_returns_benchmark_irr_explain, name),
+                    explanation = stringResource(Res.string.networth_returns_benchmark_irr_explain, name),
                 )
                 val marked = listOfNotNull(compared, you).filter { it.twrAbsolute == null || it.mwrAbsolute == null }
                 if (marked.isNotEmpty()) {
                     Text(
                         text = stringResource(
-                            if (marked.any { it.valuationGap }) R.string.networth_returns_valuation_gap else R.string.networth_returns_insufficient,
+                            if (marked.any { it.valuationGap }) Res.string.networth_returns_valuation_gap else Res.string.networth_returns_insufficient,
                         ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -41,7 +41,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -57,9 +56,15 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.core.CoreBusy
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.core_busy
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_sankey_action
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.navigate_up
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.please_wait
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.upload_file
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.AssistantScreen
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.HoldingsSection
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.FlowsScreen
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.HoldingsSection
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.IncomeScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.LocalSnackbarHost
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ManualScreen
@@ -68,6 +73,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.SettingsPage
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SpendingScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TaxScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.WrapUpScreen
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The single-activity shell: one top bar (the destination's title, up), the
@@ -110,7 +116,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
     LaunchedEffect(Unit) {
         if (showLoginFirst) navController.navigate(LoginRoute)
     }
-    val coreBusyText = stringResource(R.string.core_busy)
+    val coreBusyText = stringResource(Res.string.core_busy)
     LaunchedEffect(Unit) {
         CoreBusy.events.collect { snackbarHostState.showSnackbar(coreBusyText) }
     }
@@ -190,7 +196,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                     IconButton(onClick = { navController.navigateUp() }) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.navigate_up),
+                            contentDescription = stringResource(Res.string.navigate_up),
                         )
                     }
                 }
@@ -199,14 +205,14 @@ fun AppNavHost(showLoginFirst: Boolean) {
                 if (NavChrome.showsPrivacyToggle(routeClass)) PrivacyToggle()
                 if (routeClass == OverviewRoute::class) {
                     IconButton(onClick = imports.pickFile) {
-                        Icon(painterResource(R.drawable.ic_file_open_24), contentDescription = stringResource(R.string.upload_file))
+                        Icon(painterResource(R.drawable.ic_file_open_24), contentDescription = stringResource(Res.string.upload_file))
                     }
                 }
                 if (routeClass == FlowsRoute::class) {
                     IconButton(onClick = { flowSankeyRequest = true }) {
                         Icon(
                             painterResource(R.drawable.ic_account_tree_24),
-                            contentDescription = stringResource(R.string.flows_sankey_action),
+                            contentDescription = stringResource(Res.string.flows_sankey_action),
                         )
                     }
                 }
@@ -445,7 +451,7 @@ private fun ProgressDialog() {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CircularProgressIndicator()
-                Text(stringResource(R.string.please_wait))
+                Text(stringResource(Res.string.please_wait))
             }
         }
     }

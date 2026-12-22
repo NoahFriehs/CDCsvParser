@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,16 +24,35 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.FireSettings
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_dialog_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_field_birth
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_field_end_age
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_field_expenses
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_field_inflation
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_field_pension
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_field_pension_age
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_field_retire
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_field_return
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_field_savings
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_field_savings_indexed
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_field_stop
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_field_swr
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_field_volatility
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_invalid
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_reset
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_save
+import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun FireDialog(initial: FireSettings, onDismiss: () -> Unit, onSave: suspend (FireSettings?) -> Boolean) {
@@ -61,11 +79,11 @@ internal fun FireDialog(initial: FireSettings, onDismiss: () -> Unit, onSave: su
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.fire_dialog_title)) },
+        title = { Text(stringResource(Res.string.fire_dialog_title)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                FireField(stringResource(R.string.fire_field_expenses), expenses) { expenses = it; error = false }
-                FireField(stringResource(R.string.fire_field_savings), savings) { savings = it; error = false }
+                FireField(stringResource(Res.string.fire_field_expenses), expenses) { expenses = it; error = false }
+                FireField(stringResource(Res.string.fire_field_savings), savings) { savings = it; error = false }
                 // The whole row toggles, so the label is the switch's accessible name.
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -74,23 +92,23 @@ internal fun FireDialog(initial: FireSettings, onDismiss: () -> Unit, onSave: su
                         .toggleable(value = savingsIndexed, role = Role.Switch, onValueChange = { savingsIndexed = it })
                         .padding(vertical = 8.dp),
                 ) {
-                    Text(stringResource(R.string.fire_field_savings_indexed), modifier = Modifier.weight(1f))
+                    Text(stringResource(Res.string.fire_field_savings_indexed), modifier = Modifier.weight(1f))
                     Switch(checked = savingsIndexed, onCheckedChange = null)
                 }
-                FireField(stringResource(R.string.fire_field_swr), swr) { swr = it; error = false }
-                FireField(stringResource(R.string.fire_field_return), returnPct, signed = true) { returnPct = it; error = false }
-                FireField(stringResource(R.string.fire_field_inflation), inflation, signed = true) { inflation = it; error = false }
-                FireField(stringResource(R.string.fire_field_volatility), volatility) { volatility = it; error = false }
-                FireField(stringResource(R.string.fire_field_birth), birth, whole = true) { birth = it; error = false }
-                FireField(stringResource(R.string.fire_field_retire), retire, whole = true) { retire = it; error = false }
-                FireField(stringResource(R.string.fire_field_stop), stop, signed = true) { stop = it; error = false }
-                FireField(stringResource(R.string.fire_field_pension), pension) { pension = it; error = false }
-                FireField(stringResource(R.string.fire_field_pension_age), pensionAge, whole = true) { pensionAge = it; error = false }
-                FireField(stringResource(R.string.fire_field_end_age), endAge, whole = true) { endAge = it; error = false }
+                FireField(stringResource(Res.string.fire_field_swr), swr) { swr = it; error = false }
+                FireField(stringResource(Res.string.fire_field_return), returnPct, signed = true) { returnPct = it; error = false }
+                FireField(stringResource(Res.string.fire_field_inflation), inflation, signed = true) { inflation = it; error = false }
+                FireField(stringResource(Res.string.fire_field_volatility), volatility) { volatility = it; error = false }
+                FireField(stringResource(Res.string.fire_field_birth), birth, whole = true) { birth = it; error = false }
+                FireField(stringResource(Res.string.fire_field_retire), retire, whole = true) { retire = it; error = false }
+                FireField(stringResource(Res.string.fire_field_stop), stop, signed = true) { stop = it; error = false }
+                FireField(stringResource(Res.string.fire_field_pension), pension) { pension = it; error = false }
+                FireField(stringResource(Res.string.fire_field_pension_age), pensionAge, whole = true) { pensionAge = it; error = false }
+                FireField(stringResource(Res.string.fire_field_end_age), endAge, whole = true) { endAge = it; error = false }
                 if (error) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        stringResource(R.string.fire_invalid),
+                        stringResource(Res.string.fire_invalid),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -108,15 +126,15 @@ internal fun FireDialog(initial: FireSettings, onDismiss: () -> Unit, onSave: su
                     if (settings == null) error = true else save(settings)
                 },
                 modifier = Modifier.a11yTarget(),
-            ) { Text(stringResource(R.string.fire_save)) }
+            ) { Text(stringResource(Res.string.fire_save)) }
         },
         dismissButton = {
             Row {
                 TextButton(onClick = { save(null) }, modifier = Modifier.a11yTarget()) {
-                    Text(stringResource(R.string.fire_reset))
+                    Text(stringResource(Res.string.fire_reset))
                 }
                 TextButton(onClick = onDismiss, modifier = Modifier.a11yTarget()) {
-                    Text(stringResource(R.string.cancel))
+                    Text(stringResource(Res.string.cancel))
                 }
             }
         },

@@ -17,18 +17,24 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.SpendingLines
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_save_failed
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.empty_how_to_get
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.empty_import_card
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_empty_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_no_card_data
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportSource
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import at.msd.friehs_bicha.cdcsvparser.widget.MonthWidgetStore
 import java.util.UUID
 import kotlinx.coroutines.launch
 import kotlinx.datetime.YearMonth
+import org.jetbrains.compose.resources.stringResource
 
 /** Everything one month of the screen shows, read from the core in one go. */
 internal data class SpendingState(
@@ -102,7 +108,7 @@ fun SpendingScreen(onImport: () -> Unit = {}) {
     }
 
     val snackbar = LocalSnackbarHost.current
-    val saveFailed = stringResource(R.string.assets_save_failed)
+    val saveFailed = stringResource(Res.string.assets_save_failed)
     val appContext = LocalContext.current.applicationContext
     fun edit(line: String?, deleteId: String?) {
         scope.launch {
@@ -135,11 +141,11 @@ fun SpendingScreen(onImport: () -> Unit = {}) {
             if (guide) ExportGuideSheet(start = ExportSource.Curve, onDismiss = { guide = false })
             EmptyState(
                 icon = R.drawable.ic_spending_24,
-                title = stringResource(R.string.spending_empty_title),
-                text = stringResource(R.string.spending_no_card_data),
-                action = stringResource(R.string.empty_import_card),
+                title = stringResource(Res.string.spending_empty_title),
+                text = stringResource(Res.string.spending_no_card_data),
+                action = stringResource(Res.string.empty_import_card),
                 onAction = onImport,
-                link = stringResource(R.string.empty_how_to_get),
+                link = stringResource(Res.string.empty_how_to_get),
                 onLink = { guide = true },
             )
             return@Column

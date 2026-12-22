@@ -27,11 +27,11 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.SwipeToDismissBoxDefaults
 import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,16 +42,23 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.core_busy
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.entry_delete
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.entry_delete_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.entry_deleted
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.entry_undo
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.entry_undo_failed
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 
 /** A list section's head: its title with the add button, the help text below. */
 @Composable
@@ -124,16 +131,16 @@ fun EditableEntry(
         IconButton(onClick = { confirm = true }) {
             Icon(
                 Icons.Filled.Delete,
-                contentDescription = stringResource(R.string.entry_delete),
+                contentDescription = stringResource(Res.string.entry_delete),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
     if (confirm) {
         ConfirmDialog(
-            title = stringResource(R.string.entry_delete_title),
+            title = stringResource(Res.string.entry_delete_title),
             text = null,
-            confirmLabel = stringResource(R.string.entry_delete),
+            confirmLabel = stringResource(Res.string.entry_delete),
             onConfirm = onDelete,
             onDismiss = { confirm = false },
         )
@@ -162,7 +169,7 @@ fun ConfirmDialog(
     confirmLabel: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    dismissLabel: String = stringResource(R.string.cancel),
+    dismissLabel: String = stringResource(Res.string.cancel),
     destructive: Boolean = false,
 ) {
     AlertDialog(
@@ -206,11 +213,11 @@ private fun SwipeEntry(
 ) {
     val snackbar = LocalSnackbarHost.current
     val scope = rememberCoroutineScope()
-    val deleted = stringResource(R.string.entry_deleted)
-    val undo = stringResource(R.string.entry_undo)
-    val deleteLabel = stringResource(R.string.entry_delete)
-    val busy = stringResource(R.string.core_busy)
-    val undoFailed = stringResource(R.string.entry_undo_failed)
+    val deleted = stringResource(Res.string.entry_deleted)
+    val undo = stringResource(Res.string.entry_undo)
+    val deleteLabel = stringResource(Res.string.entry_delete)
+    val busy = stringResource(Res.string.core_busy)
+    val undoFailed = stringResource(Res.string.entry_undo_failed)
     val state = rememberDismissState()
     fun delete() {
         onDelete()

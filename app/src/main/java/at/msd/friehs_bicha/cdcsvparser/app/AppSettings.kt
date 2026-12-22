@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
-import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_cipher_too_new
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.UiMessages
 
@@ -50,7 +51,7 @@ class AppSettings(var userID: String, var appType: AppType, var useStrictType: B
     fun compareVersionsWithDefault(): Boolean {
         if (StringHelper.compareVersions(dbVersion, "1.0.0")) {
             // A document written by a newer version of the app.
-            UiMessages.show(R.string.cloud_cipher_too_new, long = true)
+            UiMessages.show(Res.string.cloud_cipher_too_new, long = true)
             return false
         }
         return true

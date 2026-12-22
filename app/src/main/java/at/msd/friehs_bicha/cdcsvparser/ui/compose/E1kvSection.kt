@@ -3,7 +3,6 @@ package at.msd.friehs_bicha.cdcsvparser.ui.compose
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,12 +21,60 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.E1kvLines
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_copied
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_copy
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_e1_heading
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_export_csv
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_export_pdf
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_172
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_174
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_176
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_801
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_860
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_861
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_862
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_863
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_891
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_892
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_897
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_898
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_899
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_936
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_937
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_981
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_994
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_998
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_none
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_crypto_income
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_deemed
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_foreign_wht
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_form
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_freigrenze
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_incomplete
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_netsale
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_noform
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_oldreward
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_opt2022
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_opt2022_on
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_spec
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_spec_frei
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_spec_loss
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_wht_capped
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_withheld
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_option_2022
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_wht_enter
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_wht_row
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * One year of the E1kv: the Kennzahlen with their amounts (tap = the rows
@@ -55,25 +102,25 @@ fun E1kvSection(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(stringResource(R.string.e1kv_title, year), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(Res.string.e1kv_title, year), style = MaterialTheme.typography.titleMedium)
             Text(
-                stringResource(R.string.e1kv_hint),
+                stringResource(Res.string.e1kv_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             val rows = data?.kz.orEmpty()
             val (e1Rows, kvRows) = rows.partition { it.code == E1kvLines.E1_SPECULATION }
             if (rows.isEmpty()) {
-                Text(stringResource(R.string.e1kv_none), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(Res.string.e1kv_none), style = MaterialTheme.typography.bodyMedium)
             }
-            val blocks = listOf(null to kvRows, stringResource(R.string.e1kv_e1_heading) to e1Rows)
+            val blocks = listOf(null to kvRows, stringResource(Res.string.e1kv_e1_heading) to e1Rows)
             blocks.forEach { (heading, block) ->
                 if (block.isNotEmpty() && heading != null) {
                     Text(heading, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp))
                 }
                 block.forEach { kz ->
                     val label = stringResource(kzLabel(kz.code))
-                    val copied = stringResource(R.string.e1kv_copied, kz.code)
+                    val copied = stringResource(Res.string.e1kv_copied, kz.code)
                     val onClick = kz.ref?.let { onOpen(it, "KZ ${kz.code} · $label") }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -82,7 +129,7 @@ fun E1kvSection(
                             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
                     ) {
                         Column(Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text(stringResource(R.string.e1kv_kz, kz.code), style = MaterialTheme.typography.titleSmall)
+                            Text(stringResource(Res.string.e1kv_kz, kz.code), style = MaterialTheme.typography.titleSmall)
                             Text(
                                 label,
                                 style = MaterialTheme.typography.bodySmall,
@@ -100,7 +147,7 @@ fun E1kvSection(
                         }) {
                             Icon(
                                 painterResource(R.drawable.ic_copy_24),
-                                contentDescription = stringResource(R.string.e1kv_copy, kz.code),
+                                contentDescription = stringResource(Res.string.e1kv_copy, kz.code),
                             )
                         }
                     }
@@ -114,7 +161,7 @@ fun E1kvSection(
             option2022?.let { on ->
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        stringResource(R.string.e1kv_option_2022),
+                        stringResource(Res.string.e1kv_option_2022),
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.weight(1f).padding(end = 8.dp),
                     )
@@ -129,49 +176,48 @@ fun E1kvSection(
                     .padding(vertical = 6.dp),
             ) {
                 Text(
-                    stringResource(R.string.e1kv_wht_row),
+                    stringResource(Res.string.e1kv_wht_row),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
                     foreignTaxEur?.let { StringHelper.formatAmountToString(it, 2, "EUR", false) }
-                        ?: stringResource(R.string.e1kv_wht_enter),
+                        ?: stringResource(Res.string.e1kv_wht_enter),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onExportPdf, enabled = rows.isNotEmpty()) {
-                    Text(stringResource(R.string.e1kv_export_pdf))
+                    Text(stringResource(Res.string.e1kv_export_pdf))
                 }
                 OutlinedButton(onClick = onExportCsv, enabled = rows.isNotEmpty()) {
-                    Text(stringResource(R.string.e1kv_export_csv))
+                    Text(stringResource(Res.string.e1kv_export_csv))
                 }
             }
         }
     }
 }
 
-@StringRes
-fun kzLabel(code: Int): Int = when (code) {
-    862 -> R.string.e1kv_kz_862
-    863 -> R.string.e1kv_kz_863
-    981 -> R.string.e1kv_kz_981
-    994 -> R.string.e1kv_kz_994
-    891 -> R.string.e1kv_kz_891
-    892 -> R.string.e1kv_kz_892
-    897 -> R.string.e1kv_kz_897
-    898 -> R.string.e1kv_kz_898
-    936 -> R.string.e1kv_kz_936
-    937 -> R.string.e1kv_kz_937
-    172 -> R.string.e1kv_kz_172
-    174 -> R.string.e1kv_kz_174
-    176 -> R.string.e1kv_kz_176
-    860 -> R.string.e1kv_kz_860
-    861 -> R.string.e1kv_kz_861
-    899 -> R.string.e1kv_kz_899
-    E1kvLines.E1_SPECULATION -> R.string.e1kv_kz_801
-    else -> R.string.e1kv_kz_998
+fun kzLabel(code: Int): StringResource = when (code) {
+    862 -> Res.string.e1kv_kz_862
+    863 -> Res.string.e1kv_kz_863
+    981 -> Res.string.e1kv_kz_981
+    994 -> Res.string.e1kv_kz_994
+    891 -> Res.string.e1kv_kz_891
+    892 -> Res.string.e1kv_kz_892
+    897 -> Res.string.e1kv_kz_897
+    898 -> Res.string.e1kv_kz_898
+    936 -> Res.string.e1kv_kz_936
+    937 -> Res.string.e1kv_kz_937
+    172 -> Res.string.e1kv_kz_172
+    174 -> Res.string.e1kv_kz_174
+    176 -> Res.string.e1kv_kz_176
+    860 -> Res.string.e1kv_kz_860
+    861 -> Res.string.e1kv_kz_861
+    899 -> Res.string.e1kv_kz_899
+    E1kvLines.E1_SPECULATION -> Res.string.e1kv_kz_801
+    else -> Res.string.e1kv_kz_998
 }
 
 /** A note's EUR argument ("3000.00") in the display locale, unmasked like the PDF it also feeds. */
@@ -181,21 +227,21 @@ private fun noteAmount(arg: String?): String =
 /** The note's text; null for a code this build does not explain. */
 @Composable
 fun noteText(note: E1kvLines.Note): String? = when (note.code) {
-    "FORM" -> stringResource(R.string.e1kv_note_form, note.arg.orEmpty())
-    "NOFORM" -> stringResource(R.string.e1kv_note_noform, note.arg.orEmpty())
-    "WITHHELD" -> stringResource(R.string.e1kv_note_withheld)
-    "FOREIGN_WHT" -> stringResource(R.string.e1kv_note_foreign_wht)
-    "WHT_CAPPED" -> stringResource(R.string.e1kv_note_wht_capped, noteAmount(note.arg))
-    "CRYPTO_INCOME" -> stringResource(R.string.e1kv_note_crypto_income)
-    "FREIGRENZE" -> stringResource(R.string.e1kv_note_freigrenze, noteAmount(note.arg))
-    "INCOMPLETE" -> stringResource(R.string.e1kv_note_incomplete)
-    "DEEMED" -> stringResource(R.string.e1kv_note_deemed)
-    "NETSALE" -> stringResource(R.string.e1kv_note_netsale)
-    "SPEC" -> stringResource(R.string.e1kv_note_spec)
-    "SPEC_FREI" -> stringResource(R.string.e1kv_note_spec_frei, noteAmount(note.arg))
-    "SPEC_LOSS" -> stringResource(R.string.e1kv_note_spec_loss, noteAmount(note.arg))
-    "OPT2022" -> note.arg?.toIntOrNull()?.let { pluralStringResource(R.plurals.e1kv_note_opt2022, it, it) }
-    "OPT2022ON" -> note.arg?.toIntOrNull()?.let { pluralStringResource(R.plurals.e1kv_note_opt2022_on, it, it) }
-    "OLDREWARD" -> note.arg?.toIntOrNull()?.let { pluralStringResource(R.plurals.e1kv_note_oldreward, it, it) }
+    "FORM" -> stringResource(Res.string.e1kv_note_form, note.arg.orEmpty())
+    "NOFORM" -> stringResource(Res.string.e1kv_note_noform, note.arg.orEmpty())
+    "WITHHELD" -> stringResource(Res.string.e1kv_note_withheld)
+    "FOREIGN_WHT" -> stringResource(Res.string.e1kv_note_foreign_wht)
+    "WHT_CAPPED" -> stringResource(Res.string.e1kv_note_wht_capped, noteAmount(note.arg))
+    "CRYPTO_INCOME" -> stringResource(Res.string.e1kv_note_crypto_income)
+    "FREIGRENZE" -> stringResource(Res.string.e1kv_note_freigrenze, noteAmount(note.arg))
+    "INCOMPLETE" -> stringResource(Res.string.e1kv_note_incomplete)
+    "DEEMED" -> stringResource(Res.string.e1kv_note_deemed)
+    "NETSALE" -> stringResource(Res.string.e1kv_note_netsale)
+    "SPEC" -> stringResource(Res.string.e1kv_note_spec)
+    "SPEC_FREI" -> stringResource(Res.string.e1kv_note_spec_frei, noteAmount(note.arg))
+    "SPEC_LOSS" -> stringResource(Res.string.e1kv_note_spec_loss, noteAmount(note.arg))
+    "OPT2022" -> note.arg?.toIntOrNull()?.let { pluralStringResource(Res.plurals.e1kv_note_opt2022, it, it) }
+    "OPT2022ON" -> note.arg?.toIntOrNull()?.let { pluralStringResource(Res.plurals.e1kv_note_opt2022_on, it, it) }
+    "OLDREWARD" -> note.arg?.toIntOrNull()?.let { pluralStringResource(Res.plurals.e1kv_note_oldreward, it, it) }
     else -> null
 }

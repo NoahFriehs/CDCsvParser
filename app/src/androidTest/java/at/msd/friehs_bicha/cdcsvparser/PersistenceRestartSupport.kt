@@ -7,14 +7,25 @@ import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_options
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.history
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_data_local
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings_page_data
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tab_more
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.use_app_without_login
 import at.msd.friehs_bicha.cdcsvparser.ui.activity.StartingActivity
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
+import java.io.File
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Before
-import java.io.File
 
 /**
  * Shared base for the persistence-across-restart legs.
@@ -78,7 +89,7 @@ internal abstract class PersistenceRestartSupport(private val wipesAtStart: Bool
     protected val device: UiDevice
         get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
 
-    protected fun str(id: Int) = target.getString(id)
+    protected fun str(res: StringResource) = runBlocking { getString(res) }
 
     /**
      * Leg precondition + launch. The wipe (setup legs only) deletes the
@@ -166,7 +177,7 @@ internal abstract class PersistenceRestartSupport(private val wipesAtStart: Bool
         openHistoryDialog()
         tap(waitFor(By.textContains(FIXTURE_NAME), "fixture history row not found"))
         waitFor(
-            By.desc(str(R.string.chart_options)),
+            By.desc(str(Res.string.chart_options)),
             "parse overview not posted",
             180_000,
         )
@@ -174,27 +185,27 @@ internal abstract class PersistenceRestartSupport(private val wipesAtStart: Bool
 
     /** Settings > Data & backup via the More tab from the current screen; waits for the fast-start row. */
     protected fun openSettings() {
-        tap(waitText(str(R.string.tab_more)))
+        tap(waitText(str(Res.string.tab_more)))
         // The More list runs past the fold on a phone: swipe up until Settings shows.
-        var row = device.wait(Until.findObject(By.text(str(R.string.settings))), 3_000)
+        var row = device.wait(Until.findObject(By.text(str(Res.string.settings))), 3_000)
         repeat(4) {
             if (row != null) return@repeat
             val w = device.getDisplayWidth()
             val h = device.getDisplayHeight()
             device.swipe(w / 2, (h * 0.7).toInt(), w / 2, (h * 0.3).toInt(), 12)
-            row = device.wait(Until.findObject(By.text(str(R.string.settings))), 2_000)
+            row = device.wait(Until.findObject(By.text(str(Res.string.settings))), 2_000)
         }
         // A tap on a still-flinging list only stops the fling: let it
         // settle, re-find the row and tap again if the page did not open.
         device.waitForIdle()
         sleep(600)
-        val page = str(R.string.settings_page_data)
-        tap(waitText(str(R.string.settings)))
+        val page = str(Res.string.settings_page_data)
+        tap(waitText(str(Res.string.settings)))
         if (device.wait(Until.findObject(By.text(page)), 5_000) == null) {
-            device.findObject(By.text(str(R.string.settings)))?.let { tap(it) }
+            device.findObject(By.text(str(Res.string.settings)))?.let { tap(it) }
         }
         tap(waitText(page))
-        waitText(str(R.string.keep_data_local))
+        waitText(str(Res.string.keep_data_local))
     }
 
     /**
@@ -384,18 +395,18 @@ internal abstract class PersistenceRestartSupport(private val wipesAtStart: Bool
 
     /** Lands on the main screen from either the login screen or a warm start. */
     protected fun ensureOnOverview() {
-        waitAny(str(R.string.use_app_without_login), str(R.string.tab_more))
-        val loginSkip = device.findObject(By.text(str(R.string.use_app_without_login)))
+        waitAny(str(Res.string.use_app_without_login), str(Res.string.tab_more))
+        val loginSkip = device.findObject(By.text(str(Res.string.use_app_without_login)))
         if (loginSkip != null) {
             tap(loginSkip)
         }
-        waitText(str(R.string.tab_more))
+        waitText(str(Res.string.tab_more))
     }
 
     /** More -> History: the upload history dialog, reachable whatever the overview shows. */
     protected fun openHistoryDialog() {
-        tap(waitText(str(R.string.tab_more)))
-        tap(waitText(str(R.string.history)))
+        tap(waitText(str(Res.string.tab_more)))
+        tap(waitText(str(Res.string.history)))
     }
 
     /** Lines of [logFile] from byte [fromByte] on (ASCII markers only). */

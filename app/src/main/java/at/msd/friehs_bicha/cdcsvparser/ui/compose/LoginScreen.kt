@@ -14,16 +14,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.withStyle
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SecureTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SecureTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
@@ -34,9 +30,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.app_name
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cdcsvparser
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.email
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.login
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.password
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.password_forgotten
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.signup
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.use_app_without_login
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Login screen. The Firebase calls stay in the auth destination (including the "use without login" first-start side effect).
@@ -64,7 +73,7 @@ fun LoginScreen(
         // adaptive launcher icon; Compose can't load adaptive icons).
         Image(
             painter = painterResource(R.drawable.ic_brand),
-            contentDescription = stringResource(R.string.app_name),
+            contentDescription = stringResource(Res.string.app_name),
             modifier = Modifier
                 .padding(top = 64.dp)
                 .size(96.dp),
@@ -73,7 +82,7 @@ fun LoginScreen(
         // MaterialTheme does not provide LocalContentColor (platform black
         // default would be unreadable in dark mode).
         Text(
-            text = stringResource(R.string.cdcsvparser),
+            text = stringResource(Res.string.cdcsvparser),
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
@@ -83,14 +92,14 @@ fun LoginScreen(
         TextField(
             value = email,
             onValueChange = { email = it },
-            label = { Text(stringResource(R.string.email)) },
+            label = { Text(stringResource(Res.string.email)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(12.dp))
         SecureTextField(
             state = password,
-            label = { Text(stringResource(R.string.password)) },
+            label = { Text(stringResource(Res.string.password)) },
             modifier = Modifier.fillMaxWidth(),
         )
 
@@ -108,7 +117,7 @@ fun LoginScreen(
             onClick = { onLogin(email, password.text.toString()) },
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(stringResource(R.string.login))
+            Text(stringResource(Res.string.login))
         }
 
         Row(
@@ -123,7 +132,7 @@ fun LoginScreen(
             Text(
                 text = buildAnnotatedString {
                     withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) {
-                        append(stringResource(R.string.signup))
+                        append(stringResource(Res.string.signup))
                     }
                 },
                 color = MaterialTheme.colorScheme.primary,
@@ -133,7 +142,7 @@ fun LoginScreen(
             Text(
                 text = buildAnnotatedString {
                     withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) {
-                        append(stringResource(R.string.password_forgotten))
+                        append(stringResource(Res.string.password_forgotten))
                     }
                 },
                 color = MaterialTheme.colorScheme.primary,
@@ -151,7 +160,7 @@ fun LoginScreen(
                 .a11yTarget()
                 .padding(bottom = 24.dp),
         ) {
-            Text(stringResource(R.string.use_app_without_login))
+            Text(stringResource(Res.string.use_app_without_login))
         }
     }
 

@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -25,26 +24,53 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_add_address
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_add_kraken
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_address
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_address_help_bch
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_address_help_btc
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_address_help_eth
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_all
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_error_key
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_error_network
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_error_rate
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_failed
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_help
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_kraken_help
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_kraken_key
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_kraken_secret
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_label
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_never
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_now
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_partial_addresses
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_partial_listing
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_remove
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_remove_question
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_running
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_status
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_save
 import at.msd.friehs_bicha.cdcsvparser.sync.ChainApi
-import at.msd.friehs_bicha.cdcsvparser.sync.ChainSync
 import at.msd.friehs_bicha.cdcsvparser.sync.ChainKeys
+import at.msd.friehs_bicha.cdcsvparser.sync.ChainSync
 import at.msd.friehs_bicha.cdcsvparser.sync.SyncRunner
 import at.msd.friehs_bicha.cdcsvparser.sync.SyncStore
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ImportDispatch
 import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
+import java.util.UUID
+import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
-import java.util.UUID
-import kotlin.time.Instant
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Settings → Connected sources: a Kraken account (a read-only API key) and
@@ -71,7 +97,7 @@ fun ConnectedSourcesSection() {
     }
 
     Text(
-        stringResource(R.string.sync_help),
+        stringResource(Res.string.sync_help),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -96,15 +122,15 @@ fun ConnectedSourcesSection() {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (sources.none { it.kind == SyncStore.Kind.KRAKEN }) {
                 OutlinedButton(onClick = { adding = SyncStore.Kind.KRAKEN }, modifier = Modifier.a11yTarget()) {
-                    Text(stringResource(R.string.sync_add_kraken))
+                    Text(stringResource(Res.string.sync_add_kraken))
                 }
             }
             OutlinedButton(onClick = { adding = SyncStore.Kind.BTC }, modifier = Modifier.a11yTarget()) {
-                Text(stringResource(R.string.sync_add_address))
+                Text(stringResource(Res.string.sync_add_address))
             }
             if (sources.size > 1) {
                 TextButton(onClick = { sync(null) }, enabled = syncing == null, modifier = Modifier.a11yTarget()) {
-                    Text(stringResource(R.string.sync_all))
+                    Text(stringResource(Res.string.sync_all))
                 }
             }
         }
@@ -157,15 +183,15 @@ private fun SourceCard(source: SyncStore.Source, syncing: Boolean, onSync: () ->
                 )
             }
             val status = when {
-                syncing -> stringResource(R.string.sync_running)
-                source.error != null -> stringResource(R.string.sync_failed, errorText(source.error))
+                syncing -> stringResource(Res.string.sync_running)
+                source.error != null -> stringResource(Res.string.sync_failed, errorText(source.error))
                 source.lastSyncMs > 0 -> pluralStringResource(
-                    R.plurals.sync_status,
+                    Res.plurals.sync_status,
                     source.lastAdded,
                     DateFormats.dayTime(Instant.fromEpochMilliseconds(source.lastSyncMs).toLocalDateTime(TimeZone.currentSystemDefault())),
                     source.lastAdded,
                 )
-                else -> stringResource(R.string.sync_never)
+                else -> stringResource(Res.string.sync_never)
             }
             Text(
                 status,
@@ -176,7 +202,7 @@ private fun SourceCard(source: SyncStore.Source, syncing: Boolean, onSync: () ->
             if (partial != null && source.error == null && !syncing) {
                 Text(
                     stringResource(
-                        if (partial == ChainSync.PARTIAL_ADDRESSES) R.string.sync_partial_addresses else R.string.sync_partial_listing,
+                        if (partial == ChainSync.PARTIAL_ADDRESSES) Res.string.sync_partial_addresses else Res.string.sync_partial_listing,
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
@@ -184,10 +210,10 @@ private fun SourceCard(source: SyncStore.Source, syncing: Boolean, onSync: () ->
             }
             Row {
                 TextButton(onClick = onSync, enabled = !syncing, modifier = Modifier.a11yTarget()) {
-                    Text(stringResource(R.string.sync_now))
+                    Text(stringResource(Res.string.sync_now))
                 }
                 TextButton(onClick = { confirmRemove = true }, enabled = !syncing, modifier = Modifier.a11yTarget()) {
-                    Text(stringResource(R.string.sync_remove))
+                    Text(stringResource(Res.string.sync_remove))
                 }
             }
         }
@@ -195,8 +221,8 @@ private fun SourceCard(source: SyncStore.Source, syncing: Boolean, onSync: () ->
     if (confirmRemove) {
         ConfirmDialog(
             title = null,
-            text = stringResource(R.string.sync_remove_question, source.label),
-            confirmLabel = stringResource(R.string.sync_remove),
+            text = stringResource(Res.string.sync_remove_question, source.label),
+            confirmLabel = stringResource(Res.string.sync_remove),
             onConfirm = onRemove,
             onDismiss = { confirmRemove = false },
         )
@@ -205,9 +231,9 @@ private fun SourceCard(source: SyncStore.Source, syncing: Boolean, onSync: () ->
 
 @Composable
 private fun errorText(error: String): String = when (error) {
-    "key" -> stringResource(R.string.sync_error_key)
-    "network" -> stringResource(R.string.sync_error_network)
-    "rate" -> stringResource(R.string.sync_error_rate)
+    "key" -> stringResource(Res.string.sync_error_key)
+    "network" -> stringResource(Res.string.sync_error_network)
+    "rate" -> stringResource(Res.string.sync_error_rate)
     else -> error
 }
 
@@ -219,22 +245,22 @@ private fun KrakenDialog(onDismiss: () -> Unit, onSave: (String, String) -> Unit
         runCatching { java.util.Base64.getDecoder().decode(secret.trim()) }.isSuccess
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.sync_add_kraken)) },
+        title = { Text(stringResource(Res.string.sync_add_kraken)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.sync_kraken_help), style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(value = key, onValueChange = { key = it }, label = { Text(stringResource(R.string.sync_kraken_key)) }, singleLine = true)
+                Text(stringResource(Res.string.sync_kraken_help), style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(value = key, onValueChange = { key = it }, label = { Text(stringResource(Res.string.sync_kraken_key)) }, singleLine = true)
                 OutlinedTextField(
                     value = secret,
                     onValueChange = { secret = it },
-                    label = { Text(stringResource(R.string.sync_kraken_secret)) },
+                    label = { Text(stringResource(Res.string.sync_kraken_secret)) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(key, secret) }, enabled = valid) { Text(stringResource(R.string.tax_deemed_save)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { TextButton(onClick = { onSave(key, secret) }, enabled = valid) { Text(stringResource(Res.string.tax_deemed_save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 
@@ -246,7 +272,7 @@ private fun AddressDialog(onDismiss: () -> Unit, onSave: (SyncStore.Kind, String
     val valid = label.isNotBlank() && isValidAddress(kind, address)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.sync_add_address)) },
+        title = { Text(stringResource(Res.string.sync_add_address)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -256,25 +282,25 @@ private fun AddressDialog(onDismiss: () -> Unit, onSave: (SyncStore.Kind, String
                 Text(
                     stringResource(
                         when (kind) {
-                            SyncStore.Kind.ETH -> R.string.sync_address_help_eth
-                            SyncStore.Kind.BCH -> R.string.sync_address_help_bch
-                            else -> R.string.sync_address_help_btc
+                            SyncStore.Kind.ETH -> Res.string.sync_address_help_eth
+                            SyncStore.Kind.BCH -> Res.string.sync_address_help_bch
+                            else -> Res.string.sync_address_help_btc
                         },
                     ),
                     style = MaterialTheme.typography.bodySmall,
                 )
-                OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text(stringResource(R.string.sync_label)) }, singleLine = true)
+                OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text(stringResource(Res.string.sync_label)) }, singleLine = true)
                 OutlinedTextField(
                     value = address,
                     onValueChange = { address = it },
-                    label = { Text(stringResource(R.string.sync_address)) },
+                    label = { Text(stringResource(Res.string.sync_address)) },
                     isError = address.isNotBlank() && !isValidAddress(kind, address),
                     singleLine = true,
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(kind, label.trim(), address.trim()) }, enabled = valid) { Text(stringResource(R.string.tax_deemed_save)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { TextButton(onClick = { onSave(kind, label.trim(), address.trim()) }, enabled = valid) { Text(stringResource(Res.string.tax_deemed_save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 

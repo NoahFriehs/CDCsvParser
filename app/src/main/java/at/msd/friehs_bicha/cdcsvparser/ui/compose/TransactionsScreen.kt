@@ -42,19 +42,39 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.R
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.activity_add
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.filter_asset
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.filter_clear
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.filter_coin_list
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.filter_manual
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.filter_picked_more
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.filter_source
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.filter_type
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.search_clear
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.search_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_bank
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_blockpit
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_card
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_cdc
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_exchange
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_flatex
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_kraken
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_mapped
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_other
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_trade_republic
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ActivityFilter
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ChipOrder
-import at.msd.friehs_bicha.cdcsvparser.ui.display.OTHER_KIND
 import at.msd.friehs_bicha.cdcsvparser.ui.display.RowSource
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ScrollToTopOnReselect
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.TopTab
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** From this many assets the asset sheet gets a search field. */
 private const val ASSET_SHEET_SEARCH_FROM = 10
@@ -79,7 +99,7 @@ fun TransactionsScreen(
     val options = remember(allRows) { ActivityFilter.options(allRows) }
     // The most valuable holding first; the sheet lists every asset that occurs.
     val assets = remember(options, holdingValues) { ChipOrder.order(options.assets, holdingValues, Int.MAX_VALUE) }
-    val kindLabels = options.kinds.associateWith { stringResource(if (it == OTHER_KIND) R.string.type_other else it) }
+    val kindLabels = options.kinds.associateWith { stringResource(it) }
     val sourceLabels = options.sources.associateWith { stringResource(it.labelRes) }
 
     Scaffold(
@@ -87,7 +107,7 @@ fun TransactionsScreen(
             ExtendedFloatingActionButton(
                 onClick = { adding = true },
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text(stringResource(R.string.activity_add)) },
+                text = { Text(stringResource(Res.string.activity_add)) },
             )
         },
     ) { padding ->
@@ -105,13 +125,13 @@ fun TransactionsScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 DropdownChip(
-                    label = chipLabel(stringResource(R.string.filter_asset), assets.filter { it in filter.assets }),
+                    label = chipLabel(stringResource(Res.string.filter_asset), assets.filter { it in filter.assets }),
                     selected = filter.assets.isNotEmpty(),
                     onClick = { sheet = FilterSheet.ASSET },
                 )
                 DropdownChip(
                     label = chipLabel(
-                        stringResource(R.string.filter_type),
+                        stringResource(Res.string.filter_type),
                         options.kinds.filter { it in filter.kinds }.map { kindLabels.getValue(it) },
                     ),
                     selected = filter.kinds.isNotEmpty(),
@@ -120,7 +140,7 @@ fun TransactionsScreen(
                 if (options.sources.size > 1) {
                     DropdownChip(
                         label = chipLabel(
-                            stringResource(R.string.filter_source),
+                            stringResource(Res.string.filter_source),
                             options.sources.filter { it in filter.sources }.map { sourceLabels.getValue(it) },
                         ),
                         selected = filter.sources.isNotEmpty(),
@@ -131,7 +151,7 @@ fun TransactionsScreen(
                     FilterChip(
                         selected = filter.manualOnly,
                         onClick = { onFilterChanged(filter.copy(manualOnly = !filter.manualOnly)) },
-                        label = { Text(stringResource(R.string.filter_manual)) },
+                        label = { Text(stringResource(Res.string.filter_manual)) },
                         modifier = Modifier.a11yTarget(),
                     )
                 }
@@ -152,7 +172,7 @@ fun TransactionsScreen(
 
     when (sheet) {
         FilterSheet.ASSET -> FilterSheetContent(
-            title = stringResource(R.string.filter_asset),
+            title = stringResource(Res.string.filter_asset),
             options = assets.map { it to it },
             selected = filter.assets,
             searchable = assets.size >= ASSET_SHEET_SEARCH_FROM,
@@ -160,14 +180,14 @@ fun TransactionsScreen(
             onDismiss = { sheet = null },
         )
         FilterSheet.TYPE -> FilterSheetContent(
-            title = stringResource(R.string.filter_type),
+            title = stringResource(Res.string.filter_type),
             options = options.kinds.map { it to kindLabels.getValue(it) },
             selected = filter.kinds,
             onChange = { onFilterChanged(filter.copy(kinds = it)) },
             onDismiss = { sheet = null },
         )
         FilterSheet.SOURCE -> FilterSheetContent(
-            title = stringResource(R.string.filter_source),
+            title = stringResource(Res.string.filter_source),
             options = options.sources.map { it to sourceLabels.getValue(it) },
             selected = filter.sources,
             onChange = { onFilterChanged(filter.copy(sources = it)) },
@@ -183,7 +203,7 @@ fun TransactionsScreen(
 private fun chipLabel(name: String, picked: List<String>): String = when (picked.size) {
     0 -> name
     1 -> picked.first()
-    else -> stringResource(R.string.filter_picked_more, picked.first(), picked.size - 1)
+    else -> stringResource(Res.string.filter_picked_more, picked.first(), picked.size - 1)
 }
 
 @Composable
@@ -218,10 +238,10 @@ private fun <K> FilterSheetContent(
         ) {
             Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             TextButton(onClick = { onChange(emptySet()) }, enabled = selected.isNotEmpty()) {
-                Text(stringResource(R.string.filter_clear))
+                Text(stringResource(Res.string.filter_clear))
             }
         }
-        if (searchable) SearchField(query, { query = it }, hint = R.string.filter_coin_list)
+        if (searchable) SearchField(query, { query = it }, hint = Res.string.filter_coin_list)
         val shown = options.filter { query.isBlank() || it.second.contains(query.trim(), ignoreCase = true) }
         LazyColumn(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
             items(shown.size) { i ->
@@ -243,7 +263,7 @@ private fun <K> FilterSheetContent(
 
 /** A rounded search field (the M3 search-bar look) with a clear button. */
 @Composable
-private fun SearchField(value: String, onChange: (String) -> Unit, hint: Int = R.string.search_hint) {
+private fun SearchField(value: String, onChange: (String) -> Unit, hint: StringResource = Res.string.search_hint) {
     TextField(
         value = value,
         onValueChange = onChange,
@@ -252,7 +272,7 @@ private fun SearchField(value: String, onChange: (String) -> Unit, hint: Int = R
         trailingIcon = if (value.isNotEmpty()) {
             {
                 IconButton(onClick = { onChange("") }) {
-                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.search_clear))
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.search_clear))
                 }
             }
         } else {
@@ -271,17 +291,17 @@ private fun SearchField(value: String, onChange: (String) -> Unit, hint: Int = R
     )
 }
 
-internal val RowSource.labelRes: Int
+internal val RowSource.labelRes: StringResource
     get() = when (this) {
-        RowSource.CDC -> R.string.source_cdc
-        RowSource.BLOCKPIT -> R.string.source_blockpit
-        RowSource.EXCHANGE -> R.string.source_exchange
-        RowSource.CARD -> R.string.source_card
-        RowSource.BANK -> R.string.source_bank
-        RowSource.KRAKEN -> R.string.source_kraken
-        RowSource.TRADE_REPUBLIC -> R.string.source_trade_republic
-        RowSource.FLATEX -> R.string.source_flatex
-        RowSource.MAPPED -> R.string.source_mapped
-        RowSource.MANUAL -> R.string.filter_manual
-        RowSource.OTHER -> R.string.source_other
+        RowSource.CDC -> Res.string.source_cdc
+        RowSource.BLOCKPIT -> Res.string.source_blockpit
+        RowSource.EXCHANGE -> Res.string.source_exchange
+        RowSource.CARD -> Res.string.source_card
+        RowSource.BANK -> Res.string.source_bank
+        RowSource.KRAKEN -> Res.string.source_kraken
+        RowSource.TRADE_REPUBLIC -> Res.string.source_trade_republic
+        RowSource.FLATEX -> Res.string.source_flatex
+        RowSource.MAPPED -> Res.string.source_mapped
+        RowSource.MANUAL -> Res.string.filter_manual
+        RowSource.OTHER -> Res.string.source_other
     }

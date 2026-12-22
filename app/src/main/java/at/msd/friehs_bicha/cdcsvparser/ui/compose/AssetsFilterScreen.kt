@@ -26,14 +26,31 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
 import at.msd.friehs_bicha.cdcsvparser.core.WalletAssets
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.all_transactions_regarding
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.choose_asset
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.invested_label
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_since
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.no_internet_connection
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.position_avg_cost
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.position_chart_legend
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.position_price
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.position_today
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.prices_busy
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.prices_loading
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.profit_loss
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.rewards_earned
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.value_unknown
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_payments
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_returns_line
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_security_subtitle
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_value_chart_a11y
 import at.msd.friehs_bicha.cdcsvparser.ui.display.APPROX_PREFIX
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.PositionFacts
@@ -46,6 +63,8 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.markerIndexes
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Asset filter screen (Compose): per-wallet aggregates above the
@@ -123,7 +142,7 @@ fun AssetsFilterScreen(
                             lineColor = toArgbInt(MaterialTheme.colorScheme.primary),
                             labelColor = toArgbInt(MaterialTheme.colorScheme.onSurfaceVariant),
                             gridColor = toArgbInt(MaterialTheme.colorScheme.outlineVariant),
-                            a11yDescription = stringResource(R.string.wallet_value_chart_a11y),
+                            a11yDescription = stringResource(Res.string.wallet_value_chart_a11y),
                             extras = extras,
                             // A trade dot opens that day's trade (the list keeps every row).
                             onMarkerTap = { day -> walletTransactions.firstOrNull { it.day == day }?.let { onRowClick(it.id) } },
@@ -138,7 +157,7 @@ fun AssetsFilterScreen(
                 selectedWallet?.let { wallet ->
                     item {
                         Text(
-                            text = stringResource(R.string.all_transactions_regarding, wallet.title ?: wallet.name),
+                            text = stringResource(Res.string.all_transactions_regarding, wallet.title ?: wallet.name),
                             style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
                         )
@@ -177,10 +196,10 @@ private fun WalletHeader(
                     Text(
                         text = when (wallet.part) {
                             WalletPart.SECURITIES -> stringResource(
-                                R.string.wallet_security_subtitle, wallet.name,
+                                Res.string.wallet_security_subtitle, wallet.name,
                                 StringHelper.formatAmountToString(wallet.amountValue, 6, ""),
                             )
-                            WalletPart.CARD -> pluralStringResource(R.plurals.wallet_payments, wallet.transactionCount, wallet.transactionCount)
+                            WalletPart.CARD -> pluralStringResource(Res.plurals.wallet_payments, wallet.transactionCount, wallet.transactionCount)
                             else -> wallet.amountText
                         },
                         style = MaterialTheme.typography.bodyMedium,
@@ -192,7 +211,7 @@ private fun WalletHeader(
                 if (wallets.size > 1) {
                     Box {
                         IconButton(onClick = { switcherOpen = true }) {
-                            Icon(Icons.Filled.ArrowDropDown, contentDescription = stringResource(R.string.choose_asset))
+                            Icon(Icons.Filled.ArrowDropDown, contentDescription = stringResource(Res.string.choose_asset))
                         }
                         DropdownMenu(expanded = switcherOpen, onDismissRequest = { switcherOpen = false }) {
                             wallets.forEach { other ->
@@ -211,10 +230,10 @@ private fun WalletHeader(
             val holding = wallet.part == WalletPart.CRYPTO || wallet.part == WalletPart.SECURITIES
             if (facts != null && holding) {
                 Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                    FactBlock(stringResource(R.string.position_price), facts.priceEur?.let { StringHelper.formatAmountToString(it) }, Modifier.weight(1f))
-                    FactBlock(stringResource(R.string.position_avg_cost), facts.avgCostEur?.let { StringHelper.formatAmountToString(it) }, Modifier.weight(1f))
+                    FactBlock(stringResource(Res.string.position_price), facts.priceEur?.let { StringHelper.formatAmountToString(it) }, Modifier.weight(1f))
+                    FactBlock(stringResource(Res.string.position_avg_cost), facts.avgCostEur?.let { StringHelper.formatAmountToString(it) }, Modifier.weight(1f))
                     FactBlock(
-                        stringResource(R.string.position_today),
+                        stringResource(Res.string.position_today),
                         facts.dayChange?.let(StringHelper::formatTrendPercent),
                         Modifier.weight(1f),
                         valueColor = facts.dayChange?.let { trendColor(context, it) },
@@ -223,16 +242,16 @@ private fun WalletHeader(
             }
             val pnl = wallet.pnlEur
             if (pnl != null || wallet.costUnknown) {
-                val unknown = stringResource(R.string.value_unknown)
+                val unknown = stringResource(Res.string.value_unknown)
                 val approx = if (wallet.costEstimated) APPROX_PREFIX else ""
                 Row(modifier = Modifier.fillMaxWidth()) {
                     ValueBlock(
-                        stringResource(R.string.invested_label),
+                        stringResource(Res.string.invested_label),
                         if (wallet.costUnknown) unknown else approx + StringHelper.formatAmountToString(wallet.costEur),
                         Modifier.weight(1f),
                     )
                     ValueBlock(
-                        stringResource(R.string.profit_loss),
+                        stringResource(Res.string.profit_loss),
                         if (pnl == null) {
                             unknown
                         } else {
@@ -247,8 +266,8 @@ private fun WalletHeader(
                             else -> null
                         },
                     )
-                    displayAssetValue(context, assets.rewards)?.takeIf { wallet.part == WalletPart.CRYPTO && hasRewards }?.let {
-                        ValueBlock(stringResource(R.string.rewards_earned), it, Modifier.weight(1f))
+                    displayAssetValue(assets.rewards)?.takeIf { wallet.part == WalletPart.CRYPTO && hasRewards }?.let {
+                        ValueBlock(stringResource(Res.string.rewards_earned), it, Modifier.weight(1f))
                     }
                 }
             }
@@ -274,7 +293,7 @@ private fun FactBlock(label: String, value: String?, modifier: Modifier = Modifi
 @Composable
 private fun ChartLegendLine() {
     Text(
-        text = stringResource(R.string.position_chart_legend),
+        text = stringResource(Res.string.position_chart_legend),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 4.dp),
@@ -288,12 +307,12 @@ private fun ReturnsLine(metrics: ReturnsMetrics, firstDay: LocalDate) {
         v?.let(StringHelper::formatTrendPercent) ?: "–"
     Column(modifier = Modifier.padding(top = 4.dp)) {
         Text(
-            text = stringResource(R.string.wallet_returns_line, percent(metrics.twrAbsolute), percent(metrics.mwrAbsolute)),
+            text = stringResource(Res.string.wallet_returns_line, percent(metrics.twrAbsolute), percent(metrics.mwrAbsolute)),
             style = MaterialTheme.typography.bodyLarge,
         )
         Text(
             text = pluralStringResource(
-                R.plurals.networth_returns_since, metrics.spanDays, DateFormats.day(firstDay), metrics.spanDays,
+                Res.plurals.networth_returns_since, metrics.spanDays, DateFormats.day(firstDay), metrics.spanDays,
             ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -324,13 +343,14 @@ private fun ValueBlock(label: String, value: String?, modifier: Modifier = Modif
     }
 }
 
-private fun displayAssetValue(context: android.content.Context, raw: String?): String? {
+@Composable
+private fun displayAssetValue(raw: String?): String? {
     if (raw == null) return null
     return when (raw) {
         // Same raw-token mapping as the overview screen.
-        "no internet connection" -> context.getString(R.string.no_internet_connection)
-        "prices loading" -> context.getString(R.string.prices_loading)
-        WalletAssets.PRICES_BUSY -> context.getString(R.string.prices_busy)
+        "no internet connection" -> stringResource(Res.string.no_internet_connection)
+        "prices loading" -> stringResource(Res.string.prices_loading)
+        WalletAssets.PRICES_BUSY -> stringResource(Res.string.prices_busy)
         else -> raw
     }
 }
