@@ -76,6 +76,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.readLines
 import at.msd.friehs_bicha.cdcsvparser.util.writeText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext

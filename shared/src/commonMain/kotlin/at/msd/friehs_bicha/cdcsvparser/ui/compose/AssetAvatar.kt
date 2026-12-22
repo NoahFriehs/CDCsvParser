@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import at.msd.friehs_bicha.cdcsvparser.price.AssetLogos
 import at.msd.friehs_bicha.cdcsvparser.ui.display.avatarLabel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 
 /**
@@ -77,7 +78,7 @@ fun AssetAvatar(
  */
 @Composable
 fun assetTint(currency: String): Color {
-    val hue = (Math.floorMod(currency.hashCode(), 997) * 137.508f) % 360f
+    val hue = (currency.hashCode().mod(997) * 137.508f) % 360f
     // Light: value 0.40 keeps the bold label >= 4.5:1 on its 16 % disc over
     // the list surface for every hue (0.55 fell to ~3:1).
     return Color.hsv(hue, 0.55f, if (isSystemInDarkTheme()) 0.85f else 0.40f)

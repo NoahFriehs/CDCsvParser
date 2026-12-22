@@ -19,8 +19,8 @@ import java.io.File
  */
 class RouteReachabilityTest {
 
-    private val navDir = File("src/main/java/at/msd/friehs_bicha/cdcsvparser/ui/nav")
-    private val sourceRoot = File("src/main/java")
+    private val navDir = File("src/commonMain/kotlin/at/msd/friehs_bicha/cdcsvparser/ui/nav")
+    private val sourceRoots = listOf(File("src"), File("../app/src/main/java"))
 
     /**
      * Screens opened for one item of the user's data. A route lands here
@@ -103,8 +103,8 @@ class RouteReachabilityTest {
     @Test
     fun navigationStaysInTheHost() {
         // A navigate call elsewhere would be invisible to the reachability check.
-        val outside = sourceRoot.walkTopDown()
-            .filter { it.isFile && it.extension == "kt" && it.name != "AppNavHost.kt" }
+        val outside = sourceRoots.onEach { assertTrue("$it", it.isDirectory) }.flatMap { it.walkTopDown() }
+            .filter { it.isFile && it.extension == "kt" && it.name !in setOf("AppNavHost.kt", "RouteReachabilityTest.kt") }
             .filter { file -> file.readLines().any { "navController.navigate(" in it || Regex("""\.navigate\(\w+Route""").containsMatchIn(it) } }
             .map { it.name }
             .toList()

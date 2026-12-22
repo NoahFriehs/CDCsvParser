@@ -45,6 +45,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.llm_test_ok
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.llm_test_running
 import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.pluralStringResource

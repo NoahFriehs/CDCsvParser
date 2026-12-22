@@ -34,7 +34,7 @@ class SheetSection<T : Any>(
         lines.mapNotNull { line -> parse(line)?.let { it to line } }
     }
     private val lineById: Map<String, String> by derivedStateOf {
-        buildMap { parsed.forEach { (row, line) -> putIfAbsent(idOf(row), line) } }
+        buildMap { parsed.forEach { (row, line) -> getOrPut(idOf(row)) { line } } }
     }
 
     val rows: List<T> by derivedStateOf { parsed.map { it.first } }

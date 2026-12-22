@@ -46,6 +46,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportGuides
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportSource
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberFilePicker
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.io.files.Path

@@ -24,6 +24,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch

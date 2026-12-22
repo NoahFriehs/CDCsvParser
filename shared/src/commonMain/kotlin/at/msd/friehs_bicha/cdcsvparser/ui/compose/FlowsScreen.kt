@@ -626,7 +626,7 @@ private fun OwnAccountsCard(onChanged: () -> Unit) {
             section.coreRejected = false
         },
         onSave = { iban, label ->
-            val line = FlowLines.ownAccountLine("oa-" + Integer.toHexString(iban.hashCode()), iban, label)
+            val line = FlowLines.ownAccountLine("oa-" + iban.hashCode().toUInt().toString(16), iban, label)
             scope.launch { if (section.upsert(line) == true) adding = false }
         },
     )

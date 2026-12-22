@@ -217,7 +217,7 @@ fun windowedSpentFlow(
         if (ts >= gridStart) out.add(p)
     }
     if (out.isEmpty() && windowEnd != null) {
-        val lastSlot = windowEnd - 1L - Math.floorMod(windowEnd - 1L - gridStart, slotSeconds)
+        val lastSlot = windowEnd - 1L - (windowEnd - 1L - gridStart).mod(slotSeconds)
         if (lastSlot > gridStart) {
             out.add(ChartPoint(windowKeyOf(gridStart), 0.0))
             out.add(ChartPoint(windowKeyOf(lastSlot), 0.0))

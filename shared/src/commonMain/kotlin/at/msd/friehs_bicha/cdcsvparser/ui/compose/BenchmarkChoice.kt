@@ -1,7 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 import androidx.compose.runtime.mutableStateOf
-import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 
 /**

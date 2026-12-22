@@ -39,17 +39,30 @@ kotlin {
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
             implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
             implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.9.0")
+            // Path is part of the file helpers :app calls.
+            api("org.jetbrains.kotlinx:kotlinx-io-core:0.9.3")
             implementation("org.jetbrains.kotlinx:atomicfu:0.33.0")
             implementation("org.kotlincrypto.hash:sha2:0.8.0")
             implementation("io.ktor:ktor-client-core:3.6.3")
             implementation("androidx.datastore:datastore-preferences-core:1.3.0")
             implementation("androidx.lifecycle:lifecycle-viewmodel:2.11.1")
+            implementation("org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0")
+            implementation("org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
+            implementation("org.jetbrains.androidx.navigation:navigation-compose:2.10.0")
+            // The last release under this name; Android resolves it to androidx's own.
+            implementation("org.jetbrains.compose.material:material-icons-core:1.7.3")
+            // Charts.
+            implementation("com.patrykandpatrick.vico:compose-m3:3.4.0")
         }
         androidMain.dependencies {
             implementation("io.ktor:ktor-client-okhttp:3.6.3")
             // The system pickers and the permission request of the screens.
             implementation("androidx.activity:activity-compose:1.13.1")
             implementation("androidx.core:core-ktx:1.19.1")
+            // Newer patch releases than the multiplatform artifacts ask for.
+            implementation("androidx.navigation:navigation-compose:2.10.2")
+            implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
+            implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
         }
         commonTest.dependencies {
             implementation(kotlin("test"))

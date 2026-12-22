@@ -119,7 +119,7 @@ class ActivityFilterTest {
 
     @Test
     fun everyCoreSourceTagHasItsSource() {
-        val header = File("src/main/cpp/RowSource.h").readText()
+        val header = File("../app/src/main/cpp/RowSource.h").readText()
         val tags = Regex("""inline const char \*const k\w+ = "(\w+)";""").findAll(header).map { it.groupValues[1] }.toSet()
         assertTrue("no tags read from RowSource.h", tags.size >= 9)
         assertEquals(tags, SOURCE_TAGS.keys)

@@ -40,6 +40,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.benchmark_off
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 

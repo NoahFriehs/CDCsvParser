@@ -38,7 +38,7 @@ class TransactionTypeTest {
     fun theOrdinalsAreTheCoresEnum() {
         // Rows cross from the core as ordinals: the Kotlin order must be the
         // core's (Enums.h), NONE included.
-        val cpp = File("src/main/cpp/Enums.h").readText()
+        val cpp = File("../app/src/main/cpp/Enums.h").readText()
         val body = Regex("""enum TransactionType \{([^}]*)}""").find(cpp)!!.groupValues[1]
         val core = body.lines().map { it.substringBefore("//").trim().trimEnd(',') }.filter { it.isNotEmpty() }
         assertEquals(core, TransactionType.values().map { it.name })

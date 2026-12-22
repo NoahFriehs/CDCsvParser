@@ -149,7 +149,7 @@ fun MappingDialog(
                                 .parseReply(text, profile, MappingGuess.headerCells(lines, profile))
                             if (next == null) suggestError = text.take(120) else profile = next
                         }
-                        .onFailure { suggestError = it.message ?: it.javaClass.simpleName }
+                        .onFailure { suggestError = it.message ?: it::class.simpleName }
                     suggesting = false
                 }
             },

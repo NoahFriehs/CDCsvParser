@@ -11,6 +11,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import kotlin.math.abs
+import kotlin.math.withSign
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
@@ -74,7 +75,7 @@ fun priceRows(
     val (eur, estimated) = TransferCost.valueOne(
         row.currency, day, row.tokenSigned, history, historyLoading, todayPrices,
     ) ?: return@map row
-    val shown = if (Math.abs(eur) < 0.005) 0.0 else eur
+    val shown = if (abs(eur) < 0.005) 0.0 else eur
     val text = StringHelper.formatAmountToString(shown)
     row.copy(
         nativeAmount = if (estimated && !Privacy.hidden) "≈ $text" else text,
@@ -134,8 +135,8 @@ private fun transactionRow(transaction: Transaction, localeTag: String): Transac
     // Below a cent the row shows a neutral 0 (no "-0 €", no colour).
     val native = (if (ownValue) tokenAmount else transaction.nativeAmount.toDouble()).let { eur ->
         when {
-            !known || Math.abs(eur) < 0.005 -> 0.0
-            tokenAmount != 0.0 -> Math.copySign(eur, tokenAmount)
+            !known || abs(eur) < 0.005 -> 0.0
+            tokenAmount != 0.0 -> eur.withSign(tokenAmount)
             else -> eur
         }
     }
