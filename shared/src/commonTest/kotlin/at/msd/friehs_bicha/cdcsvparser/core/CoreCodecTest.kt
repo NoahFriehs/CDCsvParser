@@ -58,7 +58,10 @@ class CoreCodecTest {
             { codec.clearAll() } to ("CLEAR_ALL" to ""),
             { codec.calculateBalances() } to ("CALC_BALANCES" to ""),
             { codec.currencies() } to ("GET_CURRENCIES" to ""),
-            { codec.setPrice(listOf(1.5, 0.0)) } to ("SET_PRICE" to rs("2", "3ff8000000000000", "0")),
+            { codec.setPrice(listOf(1.5, 0.0)) } to ("SET_PRICE" to "3ff80000000000000000000000000000"),
+            { codec.setPrice(listOf(-0.0, Double.NaN, Double.POSITIVE_INFINITY)) } to
+                ("SET_PRICE" to "80000000000000007ff80000000000007ff0000000000000"),
+            { codec.setPrice(emptyList()) } to ("SET_PRICE" to ""),
             { codec.totalMoneySpent() } to ("GET_TOTAL_SPENT" to ""),
             { codec.totalValueOfAssets() } to ("GET_TOTAL_VALUE" to ""),
             { codec.totalBonus() } to ("GET_TOTAL_BONUS" to ""),
@@ -144,7 +147,7 @@ class CoreCodecTest {
         native.calls.clear()
         codec.setPrice(listOf(Double.NaN, Double.POSITIVE_INFINITY, -0.0, 1e-300))
         assertEquals(
-            rs("4", "7ff8000000000000", "7ff0000000000000", "8000000000000000", "1a56e1fc2f8f359"),
+            "7ff80000000000007ff0000000000000800000000000000001a56e1fc2f8f359",
             sent().second,
         )
     }

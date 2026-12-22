@@ -67,9 +67,9 @@ class CoreCodec(private val native: CoreNative, private val log: (String) -> Uni
 
     fun currencies(): List<String>? = lines(call(GET_CURRENCIES))
 
-    /** Prices in the [currencies] order, each as its IEEE-754 bits in hex (exact, no decimal parse). */
+    /** Prices in the [currencies] order. */
     fun setPrice(prices: List<Double>) {
-        call(SET_PRICE, list(prices.map { it.toRawBits().toULong().toString(16) }))
+        call(SET_PRICE, doubles(prices))
     }
 
     fun totalMoneySpent(): Double = double(call(GET_TOTAL_SPENT))
@@ -230,6 +230,23 @@ class CoreCodec(private val native: CoreNative, private val log: (String) -> Uni
             }
             return out
         }
+
+        /**
+         * Each value's IEEE-754 bits as 16 hex digits, nothing between: exact,
+         * and one array for the whole list (a price push runs per publish).
+         */
+        internal fun doubles(values: List<Double>): ByteArray {
+            val out = ByteArray(values.size * DOUBLE_DIGITS)
+            var at = 0
+            for (value in values) {
+                val bits = value.toRawBits()
+                for (shift in 60 downTo 0 step 4) out[at++] = HEX[(bits ushr shift).toInt() and 0xf]
+            }
+            return out
+        }
+
+        private const val DOUBLE_DIGITS = 16
+        private val HEX = "0123456789abcdef".encodeToByteArray()
 
         private fun clean(value: String): String =
             if (value.indexOf(NUL) < 0 && value.indexOf(RS) < 0) {
