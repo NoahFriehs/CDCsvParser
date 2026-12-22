@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import android.graphics.Paint
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -13,11 +12,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import at.msd.friehs_bicha.cdcsvparser.app.networth.NetWorthBridge
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_bridge_a11y
@@ -40,10 +42,15 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_bridge_title
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
-import com.github.mikephil.charting.charts.CandleStickChart
-import com.github.mikephil.charting.data.CandleData
-import com.github.mikephil.charting.data.CandleDataSet
-import com.github.mikephil.charting.data.CandleEntry
+import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
+import com.patrykandpatrick.vico.compose.cartesian.data.CandlestickCartesianLayerModel
+import com.patrykandpatrick.vico.compose.cartesian.data.CartesianChartModel
+import com.patrykandpatrick.vico.compose.cartesian.layer.CandlestickCartesianLayer
+import com.patrykandpatrick.vico.compose.cartesian.layer.rememberCandlestickCartesianLayer
+import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
+import com.patrykandpatrick.vico.compose.common.Fill
+import com.patrykandpatrick.vico.compose.common.component.LineComponent
+import com.patrykandpatrick.vico.compose.common.data.ExtraStore
 import org.jetbrains.compose.resources.stringResource
 
 /** One bar of the waterfall: a total runs from 0, a step from the running sum before it. */
@@ -111,11 +118,11 @@ internal fun NetWorthBridgeCard(bridges: List<NetWorthBridge.Bridge>) {
         )
         BridgeChart(
             bars = bars,
-            upColor = toArgbInt(MaterialTheme.colorScheme.secondary),
-            downColor = toArgbInt(MaterialTheme.colorScheme.error),
-            totalColor = toArgbInt(MaterialTheme.colorScheme.primary),
-            labelColor = toArgbInt(MaterialTheme.colorScheme.onSurfaceVariant),
-            gridColor = toArgbInt(MaterialTheme.colorScheme.outlineVariant),
+            upColor = MaterialTheme.colorScheme.secondary,
+            downColor = MaterialTheme.colorScheme.error,
+            totalColor = MaterialTheme.colorScheme.primary,
+            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            gridColor = MaterialTheme.colorScheme.outlineVariant,
             a11yDescription = stringResource(Res.string.networth_bridge_a11y, money(b.startEur), money(b.endEur)),
         )
         bars.forEach { bar ->
@@ -147,81 +154,73 @@ private fun periodLabel(p: NetWorthBridge.Period): String = when (p.kind) {
 @Composable
 private fun BridgeChart(
     bars: List<BridgeBar>,
-    upColor: Int,
-    downColor: Int,
-    totalColor: Int,
-    labelColor: Int,
-    gridColor: Int,
+    upColor: Color,
+    downColor: Color,
+    totalColor: Color,
+    labelColor: Color,
+    gridColor: Color,
     a11yDescription: String,
 ) {
+    if (bars.isEmpty()) return
     val display by DisplayCurrency.state.collectAsState()
-    val signature = bars.hashCode().toString() + "|" + display.code + display.perEur + "|" + upColor + downColor + totalColor + labelColor
-    AndroidView(
-        factory = { context ->
-            CandleStickChart(context).apply {
-                applyBridge(bars, upColor, downColor, totalColor, labelColor, gridColor)
-                contentDescription = a11yDescription
-                setTag(signature)
-            }
-        },
-        update = { chart ->
-            chart.followPrivacy()
-            if (chart.getTag() != signature) {
-                chart.applyBridge(bars, upColor, downColor, totalColor, labelColor, gridColor)
-                chart.contentDescription = a11yDescription
-                chart.setTag(signature)
-            }
-        },
-        modifier = Modifier.fillMaxWidth().height(200.dp),
-    )
-}
-
-// A waterfall as candles: a candle spans open..close at any sign, where a
-// stacked bar's hidden base breaks once the net worth is negative.
-private fun CandleStickChart.applyBridge(
-    bars: List<BridgeBar>,
-    upColor: Int,
-    downColor: Int,
-    totalColor: Int,
-    labelColor: Int,
-    gridColor: Int,
-) {
-    legend.isEnabled = false
-    setScaleEnabled(false)
-    setPinchZoom(false)
-    isHighlightPerTapEnabled = false
-    isHighlightPerDragEnabled = false
-    xAxis.granularity = 1f
-    applyMoneyAxes(labelColor, gridColor, xLabels = bars.size, yLabels = 5) { bars.getOrNull(it.toInt())?.label.orEmpty() }
-    xAxis.axisMinimum = -0.5f
-    xAxis.axisMaximum = bars.size - 0.5f
-    fun entry(i: Int, bar: BridgeBar): CandleEntry {
-        val from = DisplayCurrency.fromEur(bar.from).toFloat()
-        val to = DisplayCurrency.fromEur(bar.to).toFloat()
-        return CandleEntry(i.toFloat(), maxOf(from, to), minOf(from, to), from, to)
+    val shown = remember(bars, display.chartKey) {
+        bars.map { DisplayCurrency.fromEur(it.from) to DisplayCurrency.fromEur(it.to) }
     }
-    fun set(entries: List<CandleEntry>, up: Int, down: Int) = CandleDataSet(entries, "").apply {
-        increasingColor = up
-        decreasingColor = down
-        increasingPaintStyle = Paint.Style.FILL
-        decreasingPaintStyle = Paint.Style.FILL
-        shadowColorSameAsCandle = true
-        shadowWidth = 0f
-        barSpace = 0.15f
-        setDrawValues(false)
-    }
-    val totals = bars.mapIndexedNotNull { i, bar -> if (bar.total) entry(i, bar) else null }
-    val steps = bars.mapIndexedNotNull { i, bar -> if (!bar.total) entry(i, bar) else null }
-    val all = bars.flatMap { listOf(it.from, it.to) }.map { DisplayCurrency.fromEur(it) }
+    val all = shown.flatMap { listOf(it.first, it.second) }
     // Some air above and below; 0 always in view (the totals start there).
     val top = maxOf(0.0, all.max())
     val bottom = minOf(0.0, all.min())
     val pad = maxOf(top - bottom, 1.0) * 0.05
-    axisLeft.axisMinimum = (bottom - if (bottom < 0) pad else 0.0).toFloat()
-    axisLeft.axisMaximum = (top + pad).toFloat()
-    data = CandleData(listOfNotNull(
-        set(totals, totalColor, totalColor),
-        steps.takeIf { it.isNotEmpty() }?.let { set(it, upColor, downColor) },
-    ))
-    invalidate()
+    val range = YRange(bottom - if (bottom < 0) pad else 0.0, top + pad)
+    // A waterfall as candles: a candle spans open..close at any sign, where a
+    // stacked bar's hidden base breaks once the net worth is negative.
+    fun candle(color: Color) = CandlestickCartesianLayer.Candle(
+        body = LineComponent(Fill(color), thickness = BAR_WIDTH),
+        topWick = LineComponent(Fill.Transparent, thickness = 0.dp),
+    )
+    val candles = remember(bars, upColor, downColor, totalColor) {
+        val total = candle(totalColor)
+        val up = candle(upColor)
+        val down = candle(downColor)
+        object : CandlestickCartesianLayer.CandleProvider {
+            override fun getCandle(entry: CandlestickCartesianLayerModel.Entry, key: Any, extraStore: ExtraStore) = when {
+                bars.getOrNull(entry.x.toInt())?.total == true -> total
+                entry.closing >= entry.opening -> up
+                else -> down
+            }
+
+            override fun getWidestCandle(key: Any, extraStore: ExtraStore) = total
+        }
+    }
+    val chart = rememberCartesianChart(
+        rememberCandlestickCartesianLayer(
+            candleProvider = candles,
+            candleSpacing = BAR_GAP,
+            rangeProvider = range.provider,
+        ),
+        startAxis = rememberMoneyStartAxis(labelColor, gridColor, step = range.step(5)),
+        bottomAxis = rememberIndexBottomAxis(labelColor, bars.size, xLabels = bars.size, key = bars) { i ->
+            bars.getOrNull(i)?.label.orEmpty()
+        },
+    )
+    val model = remember(shown) {
+        CartesianChartModel(
+            CandlestickCartesianLayerModel.build(
+                opening = shown.map { it.first },
+                closing = shown.map { it.second },
+                low = shown.map { minOf(it.first, it.second) },
+                high = shown.map { maxOf(it.first, it.second) },
+            ),
+        )
+    }
+    CartesianChartHost(
+        chart = chart,
+        model = model,
+        scrollState = rememberFixedScroll(),
+        zoomState = rememberFitZoom(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(200.dp)
+            .clearAndSetSemantics { contentDescription = a11yDescription },
+    )
 }
