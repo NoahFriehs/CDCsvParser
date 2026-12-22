@@ -1,0 +1,175 @@
+package at.msd.friehs_bicha.cdcsvparser.app
+
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.YearMonth
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** The core's FLOWS / FLOWCAND lines, the year fold and the FL / OA sheet lines. */
+class FlowLinesTest {
+
+    private val lines = listOf(
+        "FM;2024-12;0;42.5;0;0;0;0;-42.5;0",
+        "FM;2025-01;3000.12;1097.49;4.9;100;750;0;1047.73;1",
+        "FM;2025-02;3000.11;21.99;0;0;500;0;2478.12;1",
+        "FM;2026-01;100;20;0;0;0;10;80;1",
+        "FD;INVEST;tr;1650;5;2025-01-05;2025-03-11",
+        "FD;INCOME;Employer GmbH;15300;5;2025-01-02;2025-05-02",
+        "FK;mp:stmk:WITHDRAWAL:B02|2025-01-05|-50000;INVEST;EXACT;2025-01-05;-500;Trade Republic;" +
+            "trc:f01|2025-01-07|50000|Transfer;2025-01-07;500;tr;-",
+        "FK;k2;SPEND;TAUGHT;2025-01-05;-500;Trade Republic;-;-;0;-;t2",
+        "FU;k3;2025-01-12;-1000;Me Savings;Sparen;0",
+        "FU;k4;2025-01-15;-9.99;Streaming AG;-;1",
+        "FA;CR1;MD1;Streaming AG;4;12.99;9.99;2025-01-15;2025-04-15;1",
+        "FA;-;MD2;Gym;1;30;30;2025-04-01;2025-04-01;0",
+        "FP;AT11;Employer GmbH;5;15300;3150;2025-05-02",
+        "FJ;AT11;2025-04-02;3000;3150",
+        "FE;2025;4.9;1",
+        "FF;bank;2025-05-06;26",
+        "FR;2886.75;1879.91;12",
+        "FW;FOREIGN;1",
+    )
+
+    @Test
+    fun readsTheFlowsQuery() {
+        val d = FlowLines.parse(lines)
+        assertEquals(4, d.months.size)
+        val jan = d.months[1]
+        assertEquals(YearMonth(2025, 1), jan.month)
+        assertEquals(3000.12, jan.incomeEur, 1e-9)
+        assertEquals(1097.49, jan.spendEur, 1e-9)
+        assertEquals(750.0, jan.investEur, 1e-9)
+        assertEquals(1047.73, jan.saveEur, 1e-9)
+        assertTrue(jan.bank)
+        assertFalse(d.months[0].bank)
+
+        assertEquals(FlowLines.Kind.INVEST, d.destinations[0].kind)
+        assertEquals("tr", d.destinations[0].name)
+        assertEquals(LocalDate(2025, 3, 11), d.destinations[0].lastDay)
+
+        val exact = d.links[0]
+        assertEquals("mp:stmk:WITHDRAWAL:B02|2025-01-05|-50000", exact.bankKey)
+        assertEquals(FlowLines.How.EXACT, exact.how)
+        assertEquals("trc:f01|2025-01-07|50000|Transfer", exact.otherKey)
+        assertEquals(500.0, exact.otherEur, 1e-9)
+        assertNull(exact.taughtId)
+        val taught = d.links[1]
+        assertEquals("t2", taught.taughtId)
+        assertNull(taught.otherKey)
+        assertNull(taught.otherDay)
+
+        assertEquals(listOf("Me Savings", "Streaming AG"), d.unmatched.map { it.partner })
+        assertEquals("", d.unmatched[1].purpose)   // "-" = empty
+        assertTrue(d.unmatched[1].recurring)
+
+        assertEquals(2, d.subscriptions.size)
+        assertTrue(d.subscriptions[0].raised)
+        assertEquals("", d.subscriptions[1].creditor)
+        assertEquals("Employer GmbH", d.salaries.single().partner)
+        assertEquals(3150.0, d.salaries.single().typicalEur, 1e-9)
+        assertEquals(LocalDate(2025, 4, 2), d.jumps.single().day)
+        assertEquals(4.9, d.fees.single().eur, 1e-9)
+        assertEquals("bank", d.fresh.single().source)
+        assertEquals(1879.91, d.measured!!.savingsMonthlyEur, 1e-9)
+        assertEquals(1, d.foreign)
+        assertFalse(d.noBank)
+        assertFalse(d.isEmpty)
+    }
+
+    @Test
+    fun badLinesAreSkippedNotFatal() {
+        val d = FlowLines.parse(
+            listOf(
+                "FM;2025-13;1;1;1;1;1;1;1;1",
+                "FM;2025-01;x;1;1;1;1;1;1;1",
+                "FM;2025-02;1;1;1;1;1;1",
+                "FK;k;BOGUS;EXACT;2025-01-01;1;t;-;-;0;-;-",
+                "ZZ;whatever",
+                "FW;NOBANK",
+            ),
+        )
+        assertTrue(d.isEmpty)
+        assertTrue(d.links.isEmpty())
+        assertTrue(d.noBank)
+        assertNull(d.measured)
+    }
+
+    @Test
+    fun yearsAreTheSumOfTheirMonths() {
+        val d = FlowLines.parse(lines)
+        val years = d.years
+        assertEquals(listOf(2024, 2025, 2026), years.map { it.year })
+        val y2025 = years[1]
+        assertEquals(6000.23, y2025.incomeEur, 1e-9)
+        assertEquals(1119.48, y2025.spendEur, 1e-9)
+        assertEquals(1250.0, y2025.investEur, 1e-9)
+        // The year's save is the sum of the monthly saves (never clamped).
+        assertEquals(1047.73 + 2478.12, y2025.saveEur, 1e-9)
+        assertEquals(y2025.incomeEur - y2025.spendEur - y2025.feesEur - y2025.cashEur - y2025.investEur, y2025.saveEur, 1e-9)
+        assertEquals(2, y2025.bankMonths)
+        assertEquals(2, y2025.months)
+        // A year without a bank month: card spend only, the bank figures unknown.
+        assertTrue(years[0].needsBank)
+        assertFalse(y2025.needsBank)
+        assertEquals(listOf(YearMonth(2025, 1), YearMonth(2025, 2)), FlowLines.monthsOf(d.months, 2025).map { it.month })
+    }
+
+    @Test
+    fun readsTheMoneyFlowParts() {
+        val d = FlowLines.parse(
+            listOf(
+                "FS;2025-01;IN;INCOME;Employer GmbH;3000",
+                "FS;2025-01;OUT;CARD;DINING;42.5",
+                "FS;2025-01;OUT;SPEND;Super;;markt;45",
+                "FS;2025-01;OUT;FEE;-;4.9",
+                "FS;2025-06;OUT;SAVE;-;-600",
+                "FS;2025-01;OWN;INTERNAL;Me Savings;1000",
+                "FS;2025-01;OUT;BOGUS;x;1",
+                "FS;2025-01;SIDEWAYS;SPEND;x;1",
+                "FS;2025-01;OUT;SPEND;x",
+            ),
+        )
+        assertEquals(6, d.flows.size)
+        val income = d.flows[0]
+        assertEquals(YearMonth(2025, 1), income.month)
+        assertEquals(FlowLines.Side.IN, income.side)
+        assertEquals(FlowLines.FlowKind.INCOME, income.kind)
+        assertEquals("Employer GmbH", income.label)
+        assertEquals("Super;markt", d.flows[2].label)   // ';;' unescaped
+        assertEquals("", d.flows[3].label)               // "-" = empty
+        assertEquals(-600.0, d.flows[4].eur, 1e-9)
+        assertEquals(FlowLines.Side.OWN, d.flows[5].side)
+        // The flow parts alone are no months: the screen still reads empty.
+        assertTrue(d.isEmpty)
+    }
+
+    @Test
+    fun readsTheCandidates() {
+        val c = FlowLines.parseCandidates(
+            listOf("FO;trc:f02|2025-01-21|24900|Transfer;2025-01-21;249;tr;Transfer", "FO;bad;line"),
+        )
+        assertEquals(1, c.size)
+        assertEquals("trc:f02|2025-01-21|24900|Transfer", c[0].otherKey)
+        assertEquals(249.0, c[0].eur, 1e-9)
+    }
+
+    @Test
+    fun buildsTheSheetLines() {
+        assertEquals("FL;fl-1;a;;b|2025;-;INTERNAL", FlowLines.markLine("fl-1", "a;b|2025", null, FlowLines.Kind.INTERNAL))
+        assertEquals("FL;fl-1;k;o;;x;INVEST", FlowLines.markLine("fl-1", "k", "o;x", FlowLines.Kind.INVEST))
+        assertEquals("FL;fl-1;k;-;NONE", FlowLines.markLine("fl-1", "k", null, null))
+        assertTrue(FlowLines.markId("k").matches(Regex("[A-Za-z0-9-]{1,64}")))
+        assertEquals(FlowLines.markId("k"), FlowLines.markId("k"))
+        assertEquals("OA;oa-1;AT000000000000000055;Savings", FlowLines.ownAccountLine("oa-1", "at00 0000 0000 0000 0055", "Savings"))
+        assertEquals("OA;oa-1;AT000000000000000055;-", FlowLines.ownAccountLine("oa-1", "AT000000000000000055", " "))
+        assertNull(FlowLines.normalizeIban("AT12"))
+        assertNull(FlowLines.normalizeIban("12000000000000000055"))
+        assertEquals("AT000000000000000055", FlowLines.normalizeIban(" at00 0000 0000 0000 0055 "))
+        val acct = FlowLines.parseOwnAccount("OA;oa-1;AT000000000000000055;-")!!
+        assertEquals("", acct.label)
+        assertNull(FlowLines.parseOwnAccount("OA;oa-1"))
+    }
+}
