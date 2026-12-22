@@ -1,0 +1,6 @@
+headers = nfcore.h
+package = nfcore
+# The payload is raw UTF-8 bytes, not a Kotlin string.
+noStringConversion = nfc_call
+staticLibraries = libnfcore.a
+linkerOpts = -lc++

@@ -1,38 +1,140 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.platform
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.uikit.LocalUIViewController
+import at.msd.friehs_bicha.cdcsvparser.util.SecureScreens
+import at.msd.friehs_bicha.cdcsvparser.util.readBytes
+import at.msd.friehs_bicha.cdcsvparser.util.toNSData
+import at.msd.friehs_bicha.cdcsvparser.util.writeText
+import kotlinx.cinterop.BetaInteropApi
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.io.IOException
+import kotlinx.io.files.Path
+import platform.Foundation.NSTemporaryDirectory
+import platform.Foundation.NSURL
+import platform.Foundation.writeToURL
+import platform.UIKit.UIAccessibilityIsReduceMotionEnabled
+import platform.UIKit.UIApplication
+import platform.UIKit.UIApplicationOpenSettingsURLString
+import platform.UIKit.UIDocumentPickerDelegateProtocol
+import platform.UIKit.UIDocumentPickerViewController
+import platform.UIKit.UIPasteboard
+import platform.UIKit.UIViewController
+import platform.UniformTypeIdentifiers.UTTypeItem
+import platform.darwin.NSObject
 
-// The iOS app brings these. Services a screen asks for while it draws answer
-// "off"; the ones behind a tap fail loudly.
+/**
+ * The open picker's delegate. UIKit holds it weakly: without this reference
+ * it is collected before the user has chosen.
+ */
+private var openPicker: PickerDelegate? = null
 
-private fun missing(what: String): Nothing = throw NotImplementedError("No iOS $what yet")
+private class PickerDelegate(private val onDone: (List<NSURL>) -> Unit) : NSObject(), UIDocumentPickerDelegateProtocol {
 
+    override fun documentPicker(controller: UIDocumentPickerViewController, didPickDocumentsAtURLs: List<*>) =
+        finish(didPickDocumentsAtURLs.filterIsInstance<NSURL>())
+
+    override fun documentPickerWasCancelled(controller: UIDocumentPickerViewController) = finish(emptyList())
+
+    private fun finish(urls: List<NSURL>) {
+        openPicker = null
+        onDone(urls)
+    }
+}
+
+private fun UIViewController.show(picker: UIDocumentPickerViewController, onDone: (List<NSURL>) -> Unit) {
+    val delegate = PickerDelegate(onDone)
+    openPicker = delegate
+    picker.delegate = delegate
+    presentViewController(picker, animated = true, completion = null)
+}
+
+private fun NSURL.filePath(): Path = Path(path ?: throw IOException("Not a file: $this"))
+
+/** The picked files are copied into the app's temporary directory (emptied at the next start). */
 @Composable
-actual fun rememberFilePicker(onPicked: (List<PickedFile>) -> Unit): () -> Unit = { missing("file picker") }
+actual fun rememberFilePicker(onPicked: (List<PickedFile>) -> Unit): () -> Unit {
+    val controller = LocalUIViewController.current
+    val picked by rememberUpdatedState(onPicked)
+    return {
+        val picker = UIDocumentPickerViewController(forOpeningContentTypes = listOf(UTTypeItem), asCopy = true)
+        picker.allowsMultipleSelection = true
+        controller.show(picker) { urls -> picked(urls.map { url -> PickedFile { url.filePath().readBytes() } }) }
+    }
+}
 
+/**
+ * iOS asks where to put an existing file, not for a name: an empty one is
+ * moved to the chosen place (a move leaves the app access to it) and
+ * written there.
+ */
 @Composable
-actual fun rememberFileSaver(mimeType: String, onTarget: (SaveTarget?) -> Unit): (suggestedName: String) -> Unit =
-    { missing("file saver") }
+actual fun rememberFileSaver(mimeType: String, onTarget: (SaveTarget?) -> Unit): (suggestedName: String) -> Unit {
+    val controller = LocalUIViewController.current
+    val target by rememberUpdatedState(onTarget)
+    return { name ->
+        val placeholder = Path(NSTemporaryDirectory(), name.replace('/', '-'))
+        placeholder.writeText("")
+        val picker = UIDocumentPickerViewController(
+            forExportingURLs = listOf(NSURL.fileURLWithPath(placeholder.toString())),
+            asCopy = false,
+        )
+        controller.show(picker) { urls -> target(urls.firstOrNull()?.let { url -> SaveTarget { write(it, url) } }) }
+    }
+}
 
+@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
+private fun write(bytes: ByteArray, url: NSURL) {
+    val scoped = url.startAccessingSecurityScopedResource()
+    try {
+        // In place: the app may write this file, not a second one beside it.
+        if (!bytes.toNSData().writeToURL(url, options = 0uL, error = null)) throw IOException("The file could not be written")
+    } finally {
+        if (scoped) url.stopAccessingSecurityScopedResource()
+    }
+}
+
+/** The app sends no notifications here yet: nothing to ask for. */
 @Composable
 actual fun rememberNotificationAccess(onAnswer: () -> Unit): NotificationAccess = NoNotifications
 
 private object NoNotifications : NotificationAccess {
     override fun enabled(): Boolean = false
-
     override fun ask(): Boolean = false
+    override fun openSettings() = openUrl(UIApplicationOpenSettingsURLString)
+}
 
-    override fun openSettings() = missing("notification settings")
+private fun openUrl(text: String) {
+    val url = NSURL.URLWithString(text) ?: return
+    UIApplication.sharedApplication.openURL(url, options = emptyMap<Any?, Any>(), completionHandler = null)
 }
 
 @Composable
-actual fun rememberClipboard(): (label: String, text: String) -> Boolean = { _, _ -> false }
+actual fun rememberClipboard(): (label: String, text: String) -> Boolean = remember {
+    { _, text ->
+        UIPasteboard.generalPasteboard.string = text
+        true
+    }
+}
 
 @Composable
-actual fun rememberMailSender(): (address: String) -> Unit = { missing("mail") }
+actual fun rememberMailSender(): (address: String) -> Unit = remember { { address -> openUrl("mailto:$address") } }
 
 @Composable
-actual fun rememberReduceMotion(): Boolean = false
+actual fun rememberReduceMotion(): Boolean = remember { UIAccessibilityIsReduceMotionEnabled() }
 
+/** iOS cannot forbid screenshots; the app switcher's picture is covered. */
 @Composable
-actual fun SecureWhileShown() = Unit
+actual fun SecureWhileShown() {
+    val controller = LocalUIViewController.current
+    val on = SecureScreens.enabled
+    DisposableEffect(controller, on) {
+        if (!on) return@DisposableEffect onDispose {}
+        SwitcherCover.acquire(controller)
+        onDispose { SwitcherCover.release() }
+    }
+}

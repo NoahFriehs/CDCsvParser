@@ -1,0 +1,5 @@
+/iosApp.xcodeproj
+/iosApp/Info.plist
+/build
+xcuserdata/
+.DS_Store

@@ -1,3 +1,6 @@
+import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
+
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
     id("com.android.kotlin.multiplatform.library")
@@ -7,6 +10,30 @@ plugins {
 }
 
 val composeVersion = "1.13.0"
+
+// The Apple SDK is needed to build the core for iOS and to read its C
+// header: only a Mac binds it. Elsewhere the iOS code compiles against a
+// stand-in, so its klibs stay a check on every host.
+val isMac = System.getProperty("os.name").startsWith("Mac")
+val coreSources = rootProject.file("app/src/main/cpp")
+
+fun KotlinNativeTarget.coreBuildDir() = layout.buildDirectory.dir("core/$targetName").get().asFile
+
+/** Builds the C++ core as a static library for this target. */
+fun KotlinNativeTarget.coreTask(sysroot: String) =
+    tasks.register<Exec>("buildCore${targetName.replaceFirstChar { it.uppercase() }}") {
+        val out = coreBuildDir()
+        val project = rootProject.file("iosApp/core")
+        inputs.dir(coreSources)
+        inputs.dir(project)
+        outputs.file(File(out, "libnfcore.a"))
+        commandLine(
+            "bash", "-c",
+            "cmake -S '$project' -B '$out' -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_ARCHITECTURES=arm64 " +
+                "-DCMAKE_OSX_SYSROOT=$sysroot -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 -DCMAKE_BUILD_TYPE=Release " +
+                "&& cmake --build '$out' --target nfcore -j 4",
+        )
+    }
 
 kotlin {
     android {
@@ -21,10 +48,19 @@ kotlin {
         withHostTest { isReturnDefaultValues = true }
     }
 
-    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+    listOf(iosArm64() to "iphoneos", iosSimulatorArm64() to "iphonesimulator").forEach { (target, sysroot) ->
         target.binaries.framework {
             baseName = "Shared"
             isStatic = true
+        }
+        if (isMac) {
+            val core = target.coreTask(sysroot)
+            target.compilations.getByName("main").cinterops.create("nfcore") {
+                definitionFile.set(file("src/nativeInterop/cinterop/nfcore.def"))
+                includeDirs(coreSources)
+                extraOpts("-libraryPath", target.coreBuildDir().absolutePath)
+                tasks.named(interopProcessingTaskName) { dependsOn(core) }
+            }
         }
     }
 
@@ -64,6 +100,12 @@ kotlin {
             implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
             implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
         }
+        iosMain {
+            kotlin.srcDir(if (isMac) "src/iosCoreMain/kotlin" else "src/iosNoCoreMain/kotlin")
+            dependencies {
+                implementation("io.ktor:ktor-client-darwin:3.6.3")
+            }
+        }
         commonTest.dependencies {
             implementation(kotlin("test"))
         }
@@ -73,6 +115,11 @@ kotlin {
             implementation("io.ktor:ktor-client-mock:3.6.3")
         }
     }
+}
+
+// CI picks an installed simulator (the runner image decides which exist).
+providers.gradleProperty("iosSimDevice").orNull?.let { sim ->
+    tasks.withType<KotlinNativeSimulatorTest>().configureEach { device.set(sim) }
 }
 
 compose.resources {

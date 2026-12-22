@@ -1,3 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.logging
 
-internal actual val consoleLog: ConsoleLog = ConsoleLog { _, tag, message -> println("$tag: $message") }
+import platform.Foundation.NSLog
+
+internal actual val consoleLog: ConsoleLog = ConsoleLog { _, tag, message -> NSLog("%@", "$tag: $message") }

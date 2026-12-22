@@ -1,0 +1,112 @@
+package at.msd.friehs_bicha.cdcsvparser
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import at.msd.friehs_bicha.cdcsvparser.core.Core
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.WipeHooks
+import at.msd.friehs_bicha.cdcsvparser.core.wipeHooks
+import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.price.DisplayRates
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DisplayLocale
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.AppStart
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.isDebugBuild
+import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
+import at.msd.friehs_bicha.cdcsvparser.util.IosPdfText
+import at.msd.friehs_bicha.cdcsvparser.util.KeychainSecretCipher
+import at.msd.friehs_bicha.cdcsvparser.util.LegacyPrefs
+import at.msd.friehs_bicha.cdcsvparser.util.PdfText
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceStore
+import at.msd.friehs_bicha.cdcsvparser.util.Privacy
+import at.msd.friehs_bicha.cdcsvparser.util.SecretStore
+import at.msd.friehs_bicha.cdcsvparser.util.SecureScreens
+import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
+import at.msd.friehs_bicha.cdcsvparser.util.appendText
+import at.msd.friehs_bicha.cdcsvparser.util.deleteRecursively
+import at.msd.friehs_bicha.cdcsvparser.util.listFiles
+import at.msd.friehs_bicha.cdcsvparser.util.mkdirs
+import kotlin.experimental.ExperimentalNativeApi
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.io.files.Path
+import okio.Path.Companion.toPath
+import platform.Foundation.NSApplicationSupportDirectory
+import platform.Foundation.NSSearchPathForDirectoriesInDomains
+import platform.Foundation.NSTemporaryDirectory
+import platform.Foundation.NSUserDomainMask
+
+/**
+ * The iOS app's process start: what `App` and `MainActivity` do on Android.
+ * The cloud backup, the connected sources and the widgets stay unset - their
+ * entries are hidden.
+ */
+internal object IosApp {
+    private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var started = false
+
+    /** Runs once per process, before the first frame. */
+    @OptIn(ExperimentalForeignApi::class)
+    fun start() {
+        if (started) return
+        started = true
+        installCrashHook()
+        val files = Path(applicationSupport(), "CDCsvParser")
+        files.mkdirs()
+        AppDirs.init(files)
+        SecretStore.cipherProvider = { KeychainSecretCipher(KeychainSecretCipher.keychainKey(SecretStore.KEY_ALIAS)) }
+        PdfText.extractor = IosPdfText
+        isDebugBuild = isDebugBinary()
+        val settings = PreferenceDataStoreFactory.createWithPath { "$files/${PreferenceStore.DATASTORE_FILE}".toPath() }
+        wipeHooks = IosWipeHooks(settings)
+        PreferenceStore.init(settings, NoLegacyPrefs)
+        FileLog.init()
+        CoreService.isInitialized
+        applyStoredFlags()
+        // A slow start read the defaults above.
+        PreferenceHelper.whenLoaded(::applyStoredFlags)
+        DisplayLocale.refresh()
+        background.launch { DisplayRates.loadAndRefresh() }
+        // Copies of the files picked in the last run.
+        background.launch { Path(NSTemporaryDirectory()).listFiles()?.forEach { it.deleteRecursively() } }
+        AppStart.ensureStarted(Core)
+    }
+
+    @OptIn(ExperimentalForeignApi::class)
+    private fun applicationSupport(): String =
+        NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, true).first() as String
+
+    private fun applyStoredFlags() {
+        Privacy.set(UiPrefs.privacyMode)
+        SecureScreens.set(UiPrefs.secureScreens)
+    }
+
+    @OptIn(ExperimentalNativeApi::class)
+    private fun isDebugBinary(): Boolean = Platform.isDebugBinary
+
+    /** Leaves an uncaught exception's stack in the app log; the app still ends. */
+    @OptIn(ExperimentalNativeApi::class)
+    private fun installCrashHook() {
+        setUnhandledExceptionHook { throwable ->
+            // Written here, not queued: the process ends when this returns.
+            runCatching { FileLog.getLogFiles().appendText("Crash: ${throwable.stackTraceToString()}\n") }
+        }
+    }
+}
+
+private object NoLegacyPrefs : LegacyPrefs {
+    override fun values(): Map<String, Any?> = emptyMap()
+    override fun clear() = Unit
+}
+
+private class IosWipeHooks(private val settings: DataStore<Preferences>) : WipeHooks {
+    override suspend fun deleteLegacyDatabase() = Unit
+    override suspend fun clearPreferences() = PreferenceStore.clearAll(settings, NoLegacyPrefs)
+    override suspend fun deleteSyncFiles(): Int = 0
+    override suspend fun clearWidgets(): Int = 0
+}
