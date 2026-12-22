@@ -13,6 +13,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.DisplayLocale
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.AppStart
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.isDebugBuild
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
+import at.msd.friehs_bicha.cdcsvparser.util.IosBackup
 import at.msd.friehs_bicha.cdcsvparser.util.IosPdfText
 import at.msd.friehs_bicha.cdcsvparser.util.KeychainSecretCipher
 import at.msd.friehs_bicha.cdcsvparser.util.LegacyPrefs
@@ -72,6 +73,7 @@ internal object IosApp {
         PreferenceHelper.whenLoaded(::applyStoredFlags)
         DisplayLocale.refresh()
         background.launch { DisplayRates.loadAndRefresh() }
+        background.launch { IosBackup.start(files) }
         // Copies of the files picked in the last run.
         background.launch { Path(NSTemporaryDirectory()).listFiles()?.forEach { it.deleteRecursively() } }
         AppStart.ensureStarted(Core)

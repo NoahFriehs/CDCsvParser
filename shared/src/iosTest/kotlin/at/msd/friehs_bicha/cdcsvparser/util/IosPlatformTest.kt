@@ -18,6 +18,8 @@ import kotlinx.io.files.Path
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Surface
 import platform.Foundation.NSTemporaryDirectory
+import platform.Foundation.NSURL
+import platform.Foundation.NSURLIsExcludedFromBackupKey
 
 /** The iOS platform implementations, against the texts the Android ones write. */
 class IosPlatformTest {
@@ -103,5 +105,25 @@ class IosPlatformTest {
         val text = IosPdfText.lines(pdf).joinToString("\n")
         assertTrue("Übersicht" in text && "Kennzahl 863" in text && "1.234,56" in text, text)
         assertFailsWith<Exception> { IosPdfText.lines("%PDF broken".encodeToByteArray()) }
+    }
+
+    @OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+    @Test
+    fun logsAndCachesStayOutOfTheBackup() {
+        val files = Path(NSTemporaryDirectory(), "backup-test")
+        Path(files, "log").mkdirs()
+        Path(files, "stock_prices.json").writeText("{}")
+        Path(files, "settings.preferences_pb").writeText("x")
+        try {
+            IosBackup.exclude(files)
+            fun excluded(name: String) = NSURL.fileURLWithPath(Path(files, name).toString())
+                .resourceValuesForKeys(listOf(NSURLIsExcludedFromBackupKey), error = null)
+                ?.get(NSURLIsExcludedFromBackupKey) as? Boolean
+            assertEquals(true, excluded("log"))
+            assertEquals(true, excluded("stock_prices.json"))
+            assertEquals(false, excluded("settings.preferences_pb"))
+        } finally {
+            files.deleteRecursively()
+        }
     }
 }
