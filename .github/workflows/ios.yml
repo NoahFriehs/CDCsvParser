@@ -1,0 +1,93 @@
+name: iOS
+
+# By hand only: macOS minutes are scarce.
+on:
+  workflow_dispatch:
+    inputs:
+      skip_tests:
+        description: Package only (Swift or Info.plist changes)
+        type: boolean
+        default: false
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+      # Linking the release framework needs more than the project's 2 GB.
+      GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Cache Kotlin/Native toolchain
+        uses: actions/cache@v6
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('**/*.gradle.kts', '**/*.gradle', 'gradle.properties') }}
+
+      - name: Tools
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: |
+          command -v xcodegen || brew install xcodegen
+          command -v cmake || brew install cmake
+          xcodebuild -version
+          cmake --version | head -1
+
+      - name: Shared tests on the iOS simulator (incl. the C++ core)
+        if: ${{ !inputs.skip_tests }}
+        run: |
+          SIM=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          runtimes = json.load(sys.stdin)["devices"]
+          found = [(d["name"], r.rsplit(".", 1)[-1], d["udid"]) for r, v in runtimes.items() if "iOS" in r for d in v]
+          pick = next((d for d in found if d[0].startswith("iPad")), found[0])
+          print("simulator:", *pick[:2], file=sys.stderr)
+          print(pick[2])')
+          ./gradlew --no-daemon :shared:iosSimulatorArm64Test -PiosSimDevice="$SIM"
+
+      - name: Upload the test report (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-test-report
+          path: |
+            shared/build/reports/tests/
+            shared/build/test-results/iosSimulatorArm64Test/
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Build the unsigned app
+        run: |
+          (cd iosApp && xcodegen generate)
+          xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+
+      - name: Package the .ipa
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/DerivedData/Build/Products/Release-iphoneos/iosApp.app build/ipa/Payload/
+          (cd build/ipa && zip -qry ../CDCsvParser-ios-unsigned.ipa Payload)
+          ls -lh build/CDCsvParser-ios-unsigned.ipa
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: CDCsvParser-ios-unsigned
+          path: build/CDCsvParser-ios-unsigned.ipa
+          retention-days: 14
