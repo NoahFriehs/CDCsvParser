@@ -4,10 +4,10 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import at.msd.friehs_bicha.cdcsvparser.core.Core
-import at.msd.friehs_bicha.cdcsvparser.ui.activity.AppStart
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.CdcsvTheme
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DisplayLocale
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.AppNavHost
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.AppStart
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ImportDispatch
 import at.msd.friehs_bicha.cdcsvparser.util.EdgeToEdge
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper

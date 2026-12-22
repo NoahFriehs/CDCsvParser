@@ -1,18 +1,16 @@
-package at.msd.friehs_bicha.cdcsvparser.ui.activity
+package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
-import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
-import at.msd.friehs_bicha.cdcsvparser.ui.nav.ImportDispatch
 import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 import kotlin.concurrent.Volatile
 
 /**
- * Starts the core once per process. The launcher's [StartingActivity] does it
- * first; a process that opens without it (Android restores the last screen
+ * Starts the core once per process. On Android the launcher activity
+ * does it first; a process that opens without it (Android restores the last screen
  * after killing the app in the background) starts it from the main activity,
  * or every screen stays empty.
  */
-internal object AppStart {
+object AppStart {
 
     @Volatile private var started = false
 
