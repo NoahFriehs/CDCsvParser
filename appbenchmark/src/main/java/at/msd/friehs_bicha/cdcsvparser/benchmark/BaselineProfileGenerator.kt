@@ -1,24 +1,19 @@
 package at.msd.friehs_bicha.cdcsvparser.benchmark
 
-import android.content.Context
-import android.content.res.Configuration
 import androidx.benchmark.macro.junit4.BaselineProfileRule
-import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
-import at.msd.friehs_bicha.cdcsvparser.R
 import org.junit.Rule
 import org.junit.Test
-import java.util.Locale
 
 /**
  * Baseline Profile journeys (four routes, run on the device budget):
  * 1. cold start to the overview (also marked as startup profile),
  * 2. the import route (More -> History -> the seeded upload),
  * 3. the tab-switch route through all four tabs and the net-worth screen,
- * 4. the wallet-scope route (per-wallet chart scope on the overview).
+ * 4. the wallet-scope route (chart options sheet, one wallet's chart).
  * Routes 3 and 4 import first when no model is loaded yet, so they do
  * not depend on the run order.
  *
@@ -29,27 +24,14 @@ import java.util.Locale
  * uid-shared androidTest), so it cannot touch the app's data dir -
  * that is why no test code writes into it.
  *
- * UI strings are resolved from the app package's resources (with the
- * app's per-app German locale forced) because the embedded app R IDs
- * point at the app resource table, not this test APK's table.
+ * The journeys match the German texts as literals (the lane sets the
+ * app's locale to German): the in-app texts are Compose resources, which
+ * a separate test APK cannot look up by id.
  */
 class BaselineProfileGenerator {
 
     @get:Rule
     val rule = BaselineProfileRule()
-
-    /**
-     * Resolves an app R string ID against the APP package's resources.
-     * The app classes embedded in this test APK carry R IDs baked
-     * against the app table, so they only resolve there; the config
-     * forces the per-app German locale the generation device runs.
-     */
-    private fun str(id: Int): String {
-        val config = Configuration().apply { setLocale(Locale.GERMAN) }
-        val appContext = InstrumentationRegistry.getInstrumentation().context
-            .createPackageContext(APP_PACKAGE, 0) // resources only - no code
-        return appContext.createConfigurationContext(config).getString(id)
-    }
 
     @Test
     fun coldStartToMain() {
@@ -74,7 +56,7 @@ class BaselineProfileGenerator {
             startActivityAndWait()
             landOnMain(device)
             ensureModel(device)
-            listOf(R.string.tab_holdings, R.string.tab_activity, R.string.tab_more, R.string.tab_overview)
+            listOf(TAB_HOLDINGS, TAB_ACTIVITY, TAB_MORE, TAB_OVERVIEW)
                 .forEach { openTab(device, it) }
             openNetWorth(device)
             device.pressBack()
@@ -99,11 +81,11 @@ class BaselineProfileGenerator {
     private fun landOnMain(device: UiDevice, timeoutMs: Long = 90_000) {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
-            if (device.findObject(By.text(str(R.string.tab_more))) != null) {
+            if (device.findObject(By.text(TAB_MORE)) != null) {
                 device.waitForIdle()
                 return
             }
-            val skip = device.findObject(By.text(str(R.string.use_app_without_login)))
+            val skip = device.findObject(By.text(SKIP_LOGIN))
             if (skip != null) skip.click()
             sleep(device, 750)
         }
@@ -114,8 +96,7 @@ class BaselineProfileGenerator {
      * Taps a bottom-bar tab. The open tab's label also shows as the
      * app-bar title, so the lowest match is the bar item.
      */
-    private fun openTab(device: UiDevice, label: Int) {
-        val text = str(label)
+    private fun openTab(device: UiDevice, text: String) {
         device.wait(Until.findObject(By.text(text)), 30_000)
             ?: throw IllegalStateException("tab '$text' not visible")
         device.findObjects(By.text(text)).maxBy { it.visibleBounds.top }.click()
@@ -124,7 +105,7 @@ class BaselineProfileGenerator {
 
     /** Imports the seed when the overview shows no posted model yet. */
     private fun ensureModel(device: UiDevice) {
-        if (device.wait(Until.findObject(By.text(str(R.string.overview_charts))), 30_000) == null) {
+        if (device.wait(Until.findObject(By.desc(CHART_OPTIONS)), 30_000) == null) {
             importSeed(device)
         }
     }
@@ -135,8 +116,8 @@ class BaselineProfileGenerator {
      * the final wait carries the documented worst-case budget.
      */
     private fun importSeed(device: UiDevice) {
-        openTab(device, R.string.tab_more)
-        val history: UiObject2 = device.wait(Until.findObject(By.text(str(R.string.history))), 30_000)
+        openTab(device, TAB_MORE)
+        val history: UiObject2 = device.wait(Until.findObject(By.text(HISTORY)), 30_000)
             ?: throw IllegalStateException("history entry not visible on the More tab")
         history.click()
 
@@ -147,7 +128,7 @@ class BaselineProfileGenerator {
         row.click()
 
         device.wait(
-            Until.findObject(By.text(str(R.string.overview_charts))),
+            Until.findObject(By.desc(CHART_OPTIONS)),
             PARSE_POST_TIMEOUT_MS,
         ) ?: throw IllegalStateException("parse overview did not post")
         device.waitForIdle()
@@ -156,42 +137,40 @@ class BaselineProfileGenerator {
     /** The hero card (titled net worth, or tracked assets on an empty sheet) opens the net-worth screen. */
     private fun openNetWorth(device: UiDevice) {
         val hero = device.wait(
-            Until.findObject(By.text(str(R.string.networth_title))),
+            Until.findObject(By.text(NET_WORTH)),
             5_000,
-        ) ?: device.wait(Until.findObject(By.text(str(R.string.networth_row_tracked))), 20_000)
+        ) ?: device.wait(Until.findObject(By.text(TRACKED_ASSETS)), 20_000)
             ?: throw IllegalStateException("hero card not visible on the overview")
         hero.click()
         device.waitForIdle()
     }
 
     /**
-     * The wallet-detail surface: the per-wallet chart scope row under
-     * the overview chart. The fixture's deposit row books an ETH wallet,
-     * so the ETH chip is present once the row has posted. If the row
-     * cannot be reached within its budget, the route degrades to the
-     * overview instead of failing the whole collection.
+     * The per-wallet chart: options sheet -> the ETH chip (the fixture's
+     * deposit books that wallet) -> back to the chart, which redraws.
      */
     private fun openWalletScope(device: UiDevice) {
-        val w = device.displayWidth
-        val h = device.displayHeight
-        var scopeRow: UiObject2? = null
-        val deadline = System.currentTimeMillis() + 90_000
-        while (System.currentTimeMillis() < deadline) {
-            scopeRow = device.findObject(By.text(str(R.string.chart_wallet_total)))
-            if (scopeRow != null) break
-            device.swipe(w / 2, (h * 0.6).toInt(), w / 2, (h * 0.25).toInt(), 12)
-            sleep(device, 500)
-        }
-        if (scopeRow == null) return
+        val options = device.wait(Until.findObject(By.desc(CHART_OPTIONS)), 30_000)
+            ?: throw IllegalStateException("chart options button not visible on the overview")
+        options.click()
+        device.wait(Until.findObject(By.text(SHEET_SERIES)), 20_000)
+            ?: throw IllegalStateException("chart options sheet did not open")
+        device.waitForIdle()
 
-        val walletChip: UiObject2? = device.wait(
-            Until.findObject(By.text(WALLET_CHIP_SYMBOL)),
-            20_000,
-        )
-        if (walletChip != null) {
-            walletChip.click()
-            device.waitForIdle()
+        // The wallet chips are the sheet's last row, below the fold when it opens half.
+        val x = device.displayWidth / 2
+        val h = device.displayHeight
+        val deadline = System.currentTimeMillis() + 60_000
+        var chip = device.findObject(By.text(WALLET_CHIP_SYMBOL))
+        while (chip == null && System.currentTimeMillis() < deadline) {
+            device.swipe(x, (h * 0.8).toInt(), x, (h * 0.4).toInt(), 12)
+            sleep(device, 500)
+            chip = device.findObject(By.text(WALLET_CHIP_SYMBOL))
         }
+        checkNotNull(chip) { "wallet chip '$WALLET_CHIP_SYMBOL' not in the chart options" }.click()
+        device.waitForIdle()
+        device.pressBack()
+        device.waitForIdle()
     }
 
     /** Condition-based sleep (UiAutomator has no raw wait). */
@@ -204,6 +183,18 @@ class BaselineProfileGenerator {
         const val SLEEP_MARKER_UNUSED = "sleep_marker_unused"
         const val PARSE_POST_TIMEOUT_MS = 180_000L
         const val WALLET_CHIP_SYMBOL = "ETH"
+
+        // The app's German texts.
+        const val TAB_OVERVIEW = "Übersicht"
+        const val TAB_HOLDINGS = "Bestände"
+        const val TAB_ACTIVITY = "Aktivität"
+        const val TAB_MORE = "Mehr"
+        const val SKIP_LOGIN = "App ohne Anmeldung verwenden"
+        const val HISTORY = "Importierte Dateien"
+        const val NET_WORTH = "Nettovermögen"
+        const val TRACKED_ASSETS = "Depot & Guthaben"
+        const val CHART_OPTIONS = "Optionen"
+        const val SHEET_SERIES = "Reihen"
 
         /**
          * Name of the fixture CSV the host seeds into the app's
