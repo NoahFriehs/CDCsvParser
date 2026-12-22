@@ -33,6 +33,9 @@ TASKS=(:app:assembleDebug :app:testDebugUnitTest :app:lintDebug)
 # Screenshot previews compile only in their own source set: a previewed
 # composable's changed signature otherwise first fails in CI.
 [ -d app/src/screenshotTest ] && TASKS+=(:app:compileDebugScreenshotTestKotlin)
+# The device tests need no device to compile: a hidden or renamed symbol
+# otherwise first fails in the UI lane.
+[ -d app/src/androidTest ] && TASKS+=(:app:compileDebugAndroidTestKotlin)
 if [ -f shared/build.gradle.kts ] || [ -f shared/build.gradle ]; then
   RESULTS+=(shared/build/test-results/testAndroidHostTest)
   TASKS+=(:shared:testAndroidHostTest)
