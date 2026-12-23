@@ -1008,13 +1008,13 @@
     <string name="guide_tr_pdf_tips">Wenn möglich den Transaktionsexport (CSV) verwenden - der Kontoauszug hat keine Gebühren und Steuern je Trade.</string>
     <string-array name="guide_kraken_steps">
         <item>Auf kraken.com anmelden, oben rechts auf das Profilsymbol klicken und Documents (Dokumente) wählen.</item>
-        <item>Create export klicken und Trades wählen.</item>
+        <item>Create export klicken und Trades wählen. Für Prämien und Coin-Transfers einen zweiten Export anlegen und Ledgers wählen.</item>
         <item>Start- und Enddatum setzen, CSV wählen und Generate klicken.</item>
         <item>Sobald das Download-Symbol aktiv ist, die Datei laden und aufs Handy kopieren.</item>
         <item>Hier: Datei importieren und die CSV wählen.</item>
     </string-array>
-    <string name="guide_kraken_reads">Jeder ausgeführte Trade: Paar, Richtung, Preis, Menge und Gebühr.</string>
-    <string name="guide_kraken_tips">Ein Export dauert wenige Minuten bis mehrere Tage, Kraken schickt keine E-Mail - auf der Documents-Seite nachsehen. Zeiten sind in UTC. Ein- und Auszahlungen stehen im Ledgers-Export, den die App nicht liest.</string>
+    <string name="guide_kraken_reads">Trades: jeder ausgeführte Trade mit Paar, Richtung, Preis, Menge und Gebühr. Ledgers: Prämien sowie Ein- und Auszahlungen von Coins.</string>
+    <string name="guide_kraken_tips">Ein Export dauert wenige Minuten bis mehrere Tage, Kraken schickt keine E-Mail - auf der Documents-Seite nachsehen. Zeiten sind in UTC. Beide Dateien importieren: jede enthält Zeilen, die die andere nicht liefert. Ein- und Auszahlungen von Geld im Ledgers-Export werden ausgelassen.</string>
     <string-array name="guide_blockpit_steps">
         <item>Bei Blockpit anmelden und Transaktionen öffnen.</item>
         <item>Optional filtern, z. B. nach Steuerjahr - ohne Filter wird die ganze Historie exportiert.</item>

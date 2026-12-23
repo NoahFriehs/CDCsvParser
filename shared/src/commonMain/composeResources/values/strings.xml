@@ -1018,13 +1018,13 @@
     <string name="guide_tr_pdf_tips">Use the transaction export (CSV) when you can - the statement has no per-trade fees and taxes.</string>
     <string-array name="guide_kraken_steps">
         <item>Sign in on kraken.com, click your profile icon (top right) and choose Documents.</item>
-        <item>Click Create export and pick Trades.</item>
+        <item>Click Create export and pick Trades. For rewards and coin transfers create a second export and pick Ledgers.</item>
         <item>Set a start and an end date, choose CSV and click Generate.</item>
         <item>When its download icon turns active, download the file and copy it to your phone.</item>
         <item>Here: Import file and pick the CSV.</item>
     </string-array>
-    <string name="guide_kraken_reads">Every executed trade: pair, side, price, volume and fee.</string>
-    <string name="guide_kraken_tips">An export can take from a few minutes up to several days and Kraken sends no email - check the Documents page. Times are in UTC. Deposits and withdrawals are in the Ledgers export, which the app does not read.</string>
+    <string name="guide_kraken_reads">Trades: every executed trade with pair, side, price, volume and fee. Ledgers: rewards and coin deposits and withdrawals.</string>
+    <string name="guide_kraken_tips">An export can take from a few minutes up to several days and Kraken sends no email - check the Documents page. Times are in UTC. Import both files: each holds rows the other does not add. Cash deposits and withdrawals in the Ledgers export are left out.</string>
     <string-array name="guide_blockpit_steps">
         <item>Sign in to Blockpit and open Transactions.</item>
         <item>Optionally filter, e.g. by tax year - without filters the whole history is exported.</item>
