@@ -225,13 +225,12 @@ fun ParseScreen(
             // no chips at all (nothing to disambiguate).
             val spend = remember(data, spendScope) {
                 if (data == null) {
-                    SpendCard.resolve(null, null, null, null)
+                    SpendCard.resolve(null, null, null)
                 } else if (data.assets == null) {
                     // The card shape: card and / or bank account numbers.
                     SpendCard.resolve(
                         walletText = null,
                         cardText = data.cardMoneySpent ?: data.moneySpent.takeIf { data.bankMoneySpent == null },
-                        blendedText = data.blendedMoneySpent,
                         requested = spendScope,
                         bankText = data.bankMoneySpent,
                     )
@@ -239,7 +238,6 @@ fun ParseScreen(
                     SpendCard.resolve(
                         walletText = data.moneySpent,
                         cardText = data.cardMoneySpent,
-                        blendedText = data.blendedMoneySpent,
                         requested = spendScope,
                         bankText = data.bankMoneySpent,
                     )

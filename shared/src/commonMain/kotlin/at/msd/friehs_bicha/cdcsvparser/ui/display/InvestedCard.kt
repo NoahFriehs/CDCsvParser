@@ -22,7 +22,6 @@ fun withTransferCost(data: ParseData, cost: TransferCost.Cost): ParseData {
     if (!cost.known) {
         return data.copy(
             moneySpent = UNKNOWN_VALUE,
-            blendedMoneySpent = data.blendedMoneySpent?.let { UNKNOWN_VALUE },
             profitLoss = if (data.assetsEur == null) data.profitLoss else UNKNOWN_VALUE,
         )
     }
@@ -31,7 +30,6 @@ fun withTransferCost(data: ParseData, cost: TransferCost.Cost): ParseData {
     val prefix = if (cost.estimated > 0 || cost.unpriced > 0) APPROX_PREFIX else ""
     return data.copy(
         moneySpent = prefix + StringHelper.formatAmountToString(invested),
-        blendedMoneySpent = data.cardMoneySpentEur?.let { prefix + StringHelper.formatAmountToString(invested + it) },
         profitLoss = data.assetsEur?.let { prefix + StringHelper.formatAmountToString(it - invested) } ?: data.profitLoss,
         transferEstimated = cost.estimated,
         transferUnpriced = cost.unpriced,

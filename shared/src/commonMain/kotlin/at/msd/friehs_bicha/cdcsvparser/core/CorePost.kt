@@ -134,8 +134,8 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     val totalMoneySpentString =
         StringHelper.formatAmountToString(totalMoneySpent)
     // Mixed model (both scopes live at once): the 2x2 money-spent
-    // card disambiguates scope with a chip. The card-scope and the
-    // combined (both-scopes) totals ride the SAME post as the wallet
+    // card disambiguates scope with a chip. The card-scope and
+    // bank totals ride the SAME post as the wallet
     // scope; null in every single-scope model, which is what hides
     // the chip. Spend is a ledger fact - no price involved, so all
     // three price states below carry identical scope texts.
@@ -152,13 +152,6 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     val cardMoneySpentText = cardSpent?.let { StringHelper.formatAmountToString(it) }
     val bankMoneySpentText = bankSpent?.let { StringHelper.formatAmountToString(it) }
     val bankBalanceText = if (hasBank) StringHelper.formatAmountToString(bank.balance) else null
-    val scopeCount = listOf(hasCryptoTx, hasCard, hasBank).count { it }
-    // What the blended number adds to the wallet scope (card + bank).
-    val otherSpent = (cardSpent ?: 0.0) + (bankSpent ?: 0.0)
-    val blendedMoneySpentText = if (scopeCount >= 2) {
-        StringHelper.formatAmountToString((if (hasCryptoTx) totalMoneySpent else 0.0) + otherSpent)
-    } else null
-    val cardSpentEur: Double? = if (hasCryptoTx && scopeCount >= 2) otherSpent else null
     // Set in the offline branch below: there the 5 s retry loop owns
     // the recovery, so the phase-2 fetch must not stack on top of it.
     var offlinePlaceholder = false
@@ -210,14 +203,12 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
             parseBudgetNote = parseBudgetNote,
             incompleteHistory = incompleteHistory,
             cardMoneySpent = cardMoneySpentText,
-            blendedMoneySpent = blendedMoneySpentText,
             cashText = cashText,
             cashNoRate = cashNoRate,
             unpricedSymbols = if (placeholder == null) unpriced else emptyList(),
             baselineSymbols = if (placeholder == null) baseline else emptyList(),
             moneySpentEur = totalMoneySpent,
             assetsEur = if (placeholder == null) amountOfAsset else null,
-            cardMoneySpentEur = cardSpentEur,
             bankMoneySpent = bankMoneySpentText,
             bankBalance = bankBalanceText,
             bankAnchored = bank.anchored,
@@ -228,7 +219,6 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
         totalMoneySpent = cardSpent ?: 0.0
         ParseData.card(cardMoneySpentText ?: bankMoneySpentText, parseBudgetNote).copy(
             cardMoneySpent = cardMoneySpentText,
-            blendedMoneySpent = blendedMoneySpentText,
             bankMoneySpent = bankMoneySpentText,
             bankBalance = bankBalanceText,
             bankAnchored = bank.anchored,

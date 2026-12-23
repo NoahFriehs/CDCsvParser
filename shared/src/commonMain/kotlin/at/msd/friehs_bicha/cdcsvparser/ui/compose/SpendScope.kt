@@ -13,9 +13,6 @@ enum class SpendScope {
 
     /** A bank account's payments (its credits are no refunds). */
     BANK,
-
-    /** Every present scope combined. */
-    BLENDED,
 }
 
 /**
@@ -24,7 +21,9 @@ enum class SpendScope {
  * The card shows ONE number. When the model holds two or more of the
  * ledgers (wallet, card, bank account), every present one posts its number
  * and the scope chip ([chipVisible], [scopes]) toggles which one the card
- * covers. In a single-scope model nothing disambiguates: the chip stays
+ * covers. There is no sum over them: money put into coins and money spent
+ * are different figures (and bank money sent to an exchange would count
+ * twice). In a single-scope model nothing disambiguates: the chip stays
  * hidden and the card shows that ledger's number.
  *
  * [scope] is the EFFECTIVE scope after the stale-selection fallback below;
@@ -45,8 +44,6 @@ data class SpendCard(
          *   model has no crypto transactions
          * @param cardText the card scope number; null when the model has no
          *   card transactions (bank account rows are no card rows)
-         * @param blendedText the combined number; non-null exactly when two
-         *   or more scope numbers are present
          * @param requested the chip selection; null = no selection yet
          * @param bankText the bank accounts' number; null without one
          *
@@ -58,7 +55,6 @@ data class SpendCard(
         fun resolve(
             walletText: String?,
             cardText: String?,
-            blendedText: String?,
             requested: SpendScope?,
             bankText: String? = null,
         ): SpendCard {
@@ -69,20 +65,17 @@ data class SpendCard(
             )
             val mixed = present.size >= 2
             val fallback = present.firstOrNull() ?: SpendScope.WALLET
-            val scope = requested ?: fallback
-            val valid = if (scope == SpendScope.BLENDED) mixed else scope in present
-            val effective = if (valid) scope else fallback
+            val effective = requested?.takeIf { it in present } ?: fallback
             val text = when (effective) {
                 SpendScope.WALLET -> walletText
                 SpendScope.CARD -> cardText
                 SpendScope.BANK -> bankText
-                SpendScope.BLENDED -> blendedText
             }
             return SpendCard(
                 chipVisible = mixed,
                 scope = effective,
                 text = text,
-                scopes = if (mixed) present + SpendScope.BLENDED else emptyList(),
+                scopes = if (mixed) present else emptyList(),
             )
         }
     }

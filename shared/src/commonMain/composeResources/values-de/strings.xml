@@ -15,7 +15,6 @@
          Wallet+Karten-Modell): welche Buchhaltung die eine Zahl deckt. -->
     <string name="spend_scope_wallet">Wallet</string>
     <string name="spend_scope_card">Karte</string>
-    <string name="spend_scope_both">Alle</string>
     <string name="spend_scope_bank">Konto</string>
     <string name="bank_balance_flow">Saldo aus Umsätzen: %1$s</string>
     <string name="bank_balance_known">Kontostand: %1$s</string>

@@ -67,7 +67,6 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.series_net_worth
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.series_portfolio_value
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.series_spent
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spend_scope_bank
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.spend_scope_both
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spend_scope_card
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spend_scope_wallet
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.timeframe_15m
@@ -443,7 +442,6 @@ internal val SpendScope.labelRes: StringResource
         SpendScope.WALLET -> Res.string.spend_scope_wallet
         SpendScope.CARD -> Res.string.spend_scope_card
         SpendScope.BANK -> Res.string.spend_scope_bank
-        SpendScope.BLENDED -> Res.string.spend_scope_both
     }
 
 /** String resource for an interval (the menu item and the chip label). */

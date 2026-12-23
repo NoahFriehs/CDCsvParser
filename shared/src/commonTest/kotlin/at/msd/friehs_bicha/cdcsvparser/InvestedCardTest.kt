@@ -13,23 +13,20 @@ import kotlin.test.assertTrue
 
 class InvestedCardTest {
 
-    private fun cards(spent: Double, assets: Double?, card: Double? = null) = ParseData.standard(
+    private fun cards(spent: Double, assets: Double?) = ParseData.standard(
         moneySpentText = StringHelper.formatAmountToString(spent),
         assetsText = assets?.let { StringHelper.formatAmountToString(it) } ?: "prices loading",
         rewardsText = "0.00 €",
         profitLossText = assets?.let { StringHelper.formatAmountToString(it - spent) } ?: "prices loading",
-        blendedMoneySpent = card?.let { StringHelper.formatAmountToString(spent + it) },
         moneySpentEur = spent,
         assetsEur = assets,
-        cardMoneySpentEur = card,
     )
 
     @Test
     fun transfersJoinTheInvestedAmountAndThePnl() {
-        val shown = withTransferCost(cards(spent = 100.0, assets = 133.77, card = 40.0), TransferCost.Cost(250.0))
+        val shown = withTransferCost(cards(spent = 100.0, assets = 133.77), TransferCost.Cost(250.0))
         assertEquals(StringHelper.formatAmountToString(350.0), shown.moneySpent)
         assertEquals(StringHelper.formatAmountToString(133.77 - 350.0), shown.profitLoss)
-        assertEquals(StringHelper.formatAmountToString(390.0), shown.blendedMoneySpent)
     }
 
     @Test

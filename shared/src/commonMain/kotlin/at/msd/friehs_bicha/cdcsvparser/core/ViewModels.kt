@@ -85,14 +85,11 @@ data class ParseData(
     /**
      * Card scope's money spent (mixed wallet+card models only): null in
      * every single-scope model. In the card shape ([attributionVisible] =
-     * false) [moneySpent] already IS the card-scope number, so these two
-     * stay null there. Non-null exactly when the live model mixes both
+     * false) [moneySpent] already IS the card-scope number, so this
+     * stays null there. Non-null exactly when the live model mixes both
      * scopes - the parse screen's scope chip is visible in that state.
      */
     val cardMoneySpent: String? = null,
-    /** Both scopes' money spent summed; non-null under the same condition
-     *  as [cardMoneySpent]. */
-    val blendedMoneySpent: String? = null,
     val rewards: String? = null,
     val profitLoss: String? = null,
     /** The EUR cash on the exchange (formatted), shown under the asset value; null when none. */
@@ -115,8 +112,6 @@ data class ParseData(
     val moneySpentEur: Double? = null,
     /** The value of the assets, EUR; null while the cards show a price placeholder. */
     val assetsEur: Double? = null,
-    /** What the blended number adds to the wallet scope (card + bank money spent) of a mixed model, EUR; null otherwise. */
-    val cardMoneySpentEur: Double? = null,
     /** The bank accounts' payments (outflow-signed like the card figure); null without a bank account. */
     val bankMoneySpent: String? = null,
     /** The bank accounts' balance; null without a bank account. */
@@ -159,14 +154,12 @@ data class ParseData(
             parseBudgetNote: ParseBudgetNote? = null,
             incompleteHistory: List<IncompleteWalletNote> = emptyList(),
             cardMoneySpent: String? = null,
-            blendedMoneySpent: String? = null,
             cashText: String? = null,
             cashNoRate: List<String> = emptyList(),
             unpricedSymbols: List<String> = emptyList(),
             baselineSymbols: List<String> = emptyList(),
             moneySpentEur: Double? = null,
             assetsEur: Double? = null,
-            cardMoneySpentEur: Double? = null,
             bankMoneySpent: String? = null,
             bankBalance: String? = null,
             bankAnchored: Boolean = false,
@@ -178,7 +171,6 @@ data class ParseData(
             rewards = rewardsText,
             profitLoss = profitLossText,
             cardMoneySpent = cardMoneySpent,
-            blendedMoneySpent = blendedMoneySpent,
             offlinePriceNote = offlinePriceNote,
             parseBudgetNote = parseBudgetNote,
             incompleteHistory = incompleteHistory,
@@ -186,7 +178,6 @@ data class ParseData(
             baselineSymbols = baselineSymbols,
             moneySpentEur = moneySpentEur,
             assetsEur = assetsEur,
-            cardMoneySpentEur = cardMoneySpentEur,
             bankMoneySpent = bankMoneySpent,
             bankBalance = bankBalance,
             bankAnchored = bankAnchored,

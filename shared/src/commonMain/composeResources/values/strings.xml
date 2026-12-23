@@ -15,7 +15,6 @@
          only): which outflow ledger the card's one number covers. -->
     <string name="spend_scope_wallet">Wallet</string>
     <string name="spend_scope_card">Card</string>
-    <string name="spend_scope_both">All</string>
     <string name="spend_scope_bank">Account</string>
     <string name="bank_balance_flow">Balance from transactions: %1$s</string>
     <string name="bank_balance_known">Account balance: %1$s</string>
