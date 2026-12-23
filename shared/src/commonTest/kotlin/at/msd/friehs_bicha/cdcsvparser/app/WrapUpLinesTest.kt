@@ -54,6 +54,32 @@ class WrapUpLinesTest {
     }
 
     @Test
+    fun aMoveInEurCountsTheBalanceTheMonthBeganWith() {
+        val day = { m: Int, d: Int -> LocalDate(2026, m, d).toEpochDays() }
+        val closes = listOf(day(2, 28) to 100.0, day(3, 31) to 90.0)
+        val balances = mapOf(
+            "BTC" to listOf(day(1, 5) to 2.0, day(3, 10) to 5.0),   // the buy in March does not count
+            "ETH" to listOf(day(3, 10) to 5.0),                    // nothing held before
+        )
+        val movers = WrapUpLines.movers(
+            YearMonth(2026, 3), listOf("BTC", "ETH"), mapOf("BTC" to closes, "ETH" to closes), LocalDate(2026, 6, 1), balances,
+        ).associateBy { it.currency }
+        assertEquals(-20.0, movers.getValue("BTC").eur!!, 1e-9)
+        assertEquals(null, movers.getValue("ETH").eur)
+        assertEquals(-0.1, movers.getValue("ETH").change, 1e-9)
+    }
+
+    @Test
+    fun movesSplitIntoWinnersAndLosers() {
+        val sides = WrapUpLines.split(
+            listOf(0.1, -0.9, 0.0, 0.5, -0.2).mapIndexed { i, c -> WrapUpLines.Mover("C$i", c) },
+        )
+        assertEquals(listOf(0.5, 0.1), sides.winners.map { it.change })
+        assertEquals(listOf(-0.9, -0.2), sides.losers.map { it.change })
+        assertEquals(WrapUpLines.Sides(emptyList(), emptyList()), WrapUpLines.split(emptyList()))
+    }
+
+    @Test
     fun returnMetricsCarryThePnlLine() {
         val m = ReturnsMetrics.fromLines(listOf("TWR;INSUFFICIENT;3;0", "MWR;INSUFFICIENT;29", "PNL;-12.50"))!!
         assertEquals(-12.5, m.pnlEur!!, 0.0)

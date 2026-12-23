@@ -555,7 +555,8 @@
         <item quantity="one">%1$d reward</item>
         <item quantity="other">%1$d rewards</item>
     </plurals>
-    <string name="wrapup_movers">Biggest movers</string>
+    <string name="wrapup_winners">Biggest winners</string>
+    <string name="wrapup_losers">Biggest losers</string>
     <string name="wrapup_hide_small">Hide small positions</string>
     <string name="wrapup_min_percent">Smallest position in % of the portfolio</string>
     <string name="wrapup_movers_none_above">No position above the threshold moved.</string>

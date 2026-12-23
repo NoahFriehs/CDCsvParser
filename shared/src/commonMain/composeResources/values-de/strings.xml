@@ -546,7 +546,8 @@
         <item quantity="one">%1$d Belohnung</item>
         <item quantity="other">%1$d Belohnungen</item>
     </plurals>
-    <string name="wrapup_movers">Größte Bewegungen</string>
+    <string name="wrapup_winners">Größte Gewinner</string>
+    <string name="wrapup_losers">Größte Verlierer</string>
     <string name="wrapup_hide_small">Kleine Positionen ausblenden</string>
     <string name="wrapup_min_percent">Kleinste Position in % des Portfolios</string>
     <string name="wrapup_movers_none_above">Keine Position über der Schwelle hat sich bewegt.</string>

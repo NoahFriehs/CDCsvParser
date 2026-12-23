@@ -1,11 +1,14 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -13,9 +16,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -55,8 +60,8 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_filter_off
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_filter_on
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_hide_small
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_invested
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_losers
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_min_percent
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_movers
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_movers_none_above
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_pnl
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_portfolio
@@ -71,6 +76,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_summary_sent_to
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_summary_write
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_summary_writing
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_vs_previous
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_winners
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
 import at.msd.friehs_bicha.cdcsvparser.ui.display.monthTitle
@@ -88,8 +94,12 @@ import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
 import kotlinx.datetime.onDay
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+
+/** How many moves of each direction the card shows; the sheet lists all. */
+private const val CARD_MOVERS = 3
 
 /** How many months back the wrap-up reaches. */
 private const val WRAP_UP_MONTHS = 24L
@@ -97,7 +107,7 @@ private const val WRAP_UP_MONTHS = 24L
 /**
  * The monthly wrap-up: one month's spending (vs the month before, its top
  * categories and budgets), the portfolio's profit in that month, the money
- * put in and the rewards, and the coins that moved most. The month figures
+ * put in and the rewards, and the coins that won and lost most. The month figures
  * are core-computed (`WRAPUP` query, the return metric's PNL); this screen
  * only prices the movers and renders.
  */
@@ -142,15 +152,16 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
             val wallets = walletSeries?.let { parseWalletSeries(it) }.orEmpty()
             val coins = priceHistoryCodes(wallets.keys + wrap?.moved?.keys.orEmpty()).toSet()
             val closes = history.mapValues { it.value.points }
-            val movers = WrapUpLines.movers(month, coins, closes, LocalDate.now())
             val endDay = minOf(month.lastDay, LocalDate.now()).toEpochDays()
             val balances = wallets.mapValues { (_, days) -> days.map { it.date.toEpochDays() to it.balance } }
+            val movers = WrapUpLines.movers(month, coins, closes, LocalDate.now(), balances)
             Triple(movers, WrapUpLines.sharesOn(endDay, balances, closes), WrapUpLines.unpricedOn(endDay, balances, closes))
         }
     }
-    val movers = remember(allMovers, hideSmall, minShare) {
+    var openSide by remember { mutableStateOf<MoverSide?>(null) }
+    val sides = remember(allMovers, hideSmall, minShare) {
         val (list, shares, unpriced) = allMovers
-        (if (hideSmall && minShare != null) WrapUpLines.aboveShare(list, shares, minShare, unpriced) else list).take(3)
+        WrapUpLines.split(if (hideSmall && minShare != null) WrapUpLines.aboveShare(list, shares, minShare, unpriced) else list)
     }
 
     Column(
@@ -228,25 +239,32 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
             }
         }
         if (allMovers.first.isNotEmpty()) {
-            TitledCard(stringResource(Res.string.wrapup_movers)) {
-                val fundNames = remember(movers) { Securities.fundNames(Core.walletsFeed.value.orEmpty()) }
-                movers.forEach { m -> ValueRow(Securities.label(m.currency, fundNames), StringHelper.formatTrendPercent(m.change), warn = m.change < 0.0) }
-                if (movers.isEmpty()) {
+            val fundNames = remember(sides) { Securities.fundNames(Core.walletsFeed.value.orEmpty()) }
+            val shown = MoverSide.entries.filter { it.of(sides).isNotEmpty() }
+            shown.forEach { side ->
+                TitledCard(stringResource(side.title)) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().clickable { openSide = side },
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        side.of(sides).take(CARD_MOVERS).forEach { MoverRow(it, fundNames) }
+                    }
+                    if (side == shown.last()) MoversFilterLink(hideSmall, minPercentText) { moversOptions = true }
+                }
+            }
+            if (shown.isEmpty()) {
+                TitledCard(stringResource(Res.string.wrapup_winners)) {
                     Text(
                         stringResource(Res.string.wrapup_movers_none_above),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    MoversFilterLink(hideSmall, minPercentText) { moversOptions = true }
                 }
-                // The movers filter is a setting, not part of the report: a link opens it.
-                TextButton(onClick = { moversOptions = true }, modifier = Modifier.a11yTarget()) {
-                    Text(
-                        if (hideSmall) {
-                            stringResource(Res.string.wrapup_filter_on, minPercentText)
-                        } else {
-                            stringResource(Res.string.wrapup_filter_off)
-                        },
-                    )
+            }
+            openSide?.let { side ->
+                MoversSheet(side, side.of(sides), fundNames, onDismiss = { openSide = null }) {
+                    MoversFilterLink(hideSmall, minPercentText) { moversOptions = true }
                 }
             }
         }
@@ -305,11 +323,68 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
                 investedEur = w.investedEur,
                 rewards = w.rewards,
                 rewardsEur = w.rewardsEur,
-                movers = movers.map { moverLabel(it.currency, fundNames) to it.change },
+                movers = (sides.winners.take(CARD_MOVERS) + sides.losers.take(CARD_MOVERS)).map { moverLabel(it.currency, fundNames) to it.change },
             )
             SummaryCard(month, endpoint, facts)
         }
     }
+}
+
+private enum class MoverSide(val title: StringResource, val of: (WrapUpLines.Sides) -> List<WrapUpLines.Mover>) {
+    Winners(Res.string.wrapup_winners, { it.winners }),
+    Losers(Res.string.wrapup_losers, { it.losers }),
+}
+
+/** Every move of one direction in the month. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MoversSheet(
+    side: MoverSide,
+    movers: List<WrapUpLines.Mover>,
+    fundNames: Map<String, String>,
+    onDismiss: () -> Unit,
+    filter: @Composable () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item { Text(stringResource(side.title), style = MaterialTheme.typography.titleMedium) }
+            item { filter() }
+            if (movers.isEmpty()) {
+                item {
+                    Text(
+                        stringResource(Res.string.wrapup_movers_none_above),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            items(movers, key = { it.currency }) { MoverRow(it, fundNames) }
+        }
+    }
+}
+
+/** The movers filter is a setting, not part of the report: a link opens it. */
+@Composable
+private fun MoversFilterLink(hideSmall: Boolean, minPercent: String, onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = Modifier.a11yTarget()) {
+        Text(
+            if (hideSmall) stringResource(Res.string.wrapup_filter_on, minPercent)
+            else stringResource(Res.string.wrapup_filter_off),
+        )
+    }
+}
+
+@Composable
+private fun MoverRow(mover: WrapUpLines.Mover, fundNames: Map<String, String>) {
+    val percent = StringHelper.formatTrendPercent(mover.change)
+    ValueRow(
+        Securities.label(mover.currency, fundNames),
+        mover.eur?.let { "$percent · ${StringHelper.formatAmountToString(it, 2, "€", true)}" } ?: percent,
+        warn = mover.change < 0.0,
+    )
 }
 
 /** The optional model-written recap; written only on request, kept per month. */

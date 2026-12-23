@@ -28,8 +28,20 @@ object WrapUpLines {
         val skipped: List<String> = emptyList(),
     )
 
-    /** One coin's price move over the month (fraction: 0.12 = +12 %). */
-    data class Mover(val currency: String, val change: Double)
+    /**
+     * One coin's price move over the month (fraction: 0.12 = +12 %). [eur] =
+     * what it did to the balance held when the month began (no buys or
+     * sells in it); null = nothing held then.
+     */
+    data class Mover(val currency: String, val change: Double, val eur: Double? = null)
+
+    /** The month's moves by direction, the largest first; an unchanged price is in neither. */
+    data class Sides(val winners: List<Mover>, val losers: List<Mover>)
+
+    fun split(movers: List<Mover>): Sides = Sides(
+        winners = movers.filter { it.change > 0.0 }.sortedByDescending { it.change },
+        losers = movers.filter { it.change < 0.0 }.sortedBy { it.change },
+    )
 
     fun parse(lines: List<String>): Month? {
         var head: List<String>? = null
@@ -69,13 +81,14 @@ object WrapUpLines {
      * The price change over [month] of each of [currencies]: the last close
      * at or before the month's last day (today for the running month) against
      * the last close before the month began. Largest move (either way) first;
-     * a coin without both closes is left out.
+     * a coin without both closes is left out. [balances] as in [sharesOn].
      */
     fun movers(
         month: YearMonth,
         currencies: Collection<String>,
         history: Map<String, List<Pair<Long, Double>>>,
         today: LocalDate,
+        balances: Map<String, List<Pair<Long, Double>>> = emptyMap(),
     ): List<Mover> {
         val startDay = month.onDay(1).toEpochDays() - 1
         val endDay = minOf(month.lastDay, today).toEpochDays()
@@ -84,7 +97,8 @@ object WrapUpLines {
             val start = closes.lastOrNull { it.first <= startDay && it.second > 0.0 } ?: return@mapNotNull null
             val end = closes.lastOrNull { it.first <= endDay && it.second > 0.0 } ?: return@mapNotNull null
             if (end.first <= start.first) return@mapNotNull null
-            Mover(cur, end.second / start.second - 1.0)
+            val held = balances[cur]?.lastOrNull { it.first <= startDay }?.second?.takeIf { it > 0.0 }
+            Mover(cur, end.second / start.second - 1.0, held?.let { it * (end.second - start.second) })
         }.sortedByDescending { kotlin.math.abs(it.change) }
     }
 
