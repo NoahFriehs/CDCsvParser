@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -432,7 +433,7 @@ private fun TeachDialog(row: FlowLines.Unmatched, onDone: () -> Unit, onDismiss:
         title = { Text(stringResource(Res.string.flows_teach_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
-                Text(listOf(row.partner, row.purpose).filter { it.isNotEmpty() }.distinct().joinToString(" · "))
+                Text(Privacy.maskFigures(listOf(row.partner, row.purpose).filter { it.isNotEmpty() }.distinct().joinToString(" · ")))
                 Text(DateFormats.day(row.day) + " · " + money(row.eur), style = MaterialTheme.typography.bodySmall)
                 Text(stringResource(Res.string.flows_teach_kind), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

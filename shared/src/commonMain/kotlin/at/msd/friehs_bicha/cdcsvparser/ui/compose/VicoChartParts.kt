@@ -1,5 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import kotlin.math.floor
+import com.patrykandpatrick.vico.compose.cartesian.axis.BaseAxis
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.Composable
@@ -45,15 +47,17 @@ internal val AXIS_TEXT = 10.sp
 
 /**
  * The y axis of the money charts: compact display-currency labels every
- * [step] (see [niceStep]), no axis line or ticks, a dashed horizontal grid in
- * [gridColor] (null = none). Re-created on a privacy toggle or a display
- * currency switch, so the labels follow both.
+ * step (about [lines] over [range], see [niceStep]), no axis line or ticks, a
+ * dashed horizontal grid in [gridColor] (null = none). Re-created on a
+ * privacy toggle or a display currency switch, so the labels follow both; the
+ * width is always that of the real labels, or masking them moved the chart.
  */
 @Composable
 internal fun rememberMoneyStartAxis(
     labelColor: Color,
     gridColor: Color?,
-    step: Double,
+    range: YRange,
+    lines: Int,
 ): VerticalAxis<Axis.Position.Vertical.Start> {
     val masked = Privacy.hidden
     val symbol = DisplayCurrency.symbol
@@ -62,7 +66,10 @@ internal fun rememberMoneyStartAxis(
         CartesianValueFormatter { _, value, _ -> compactEuro(value, localeTag, symbol) }
     }
     val guideline = gridColor?.let { rememberAxisGuidelineComponent(fill = Fill(it)) }
+    val step = range.step(lines)
+    val widest = remember(range, step, symbol, localeTag) { widestAxisLabel(range, step, localeTag, symbol) }
     return VerticalAxis.rememberStart(
+        size = BaseAxis.Size.Text(widest),
         line = null,
         label = rememberAxisLabelComponent(style = TextStyle(color = labelColor, fontSize = AXIS_TEXT)),
         valueFormatter = formatter,
@@ -70,6 +77,14 @@ internal fun rememberMoneyStartAxis(
         guideline = guideline,
         itemPlacer = remember(step) { VerticalAxis.ItemPlacer.step({ step }) },
     )
+}
+
+/** The longest label of the money axis over [range], never masked: only its width is used. */
+internal fun widestAxisLabel(range: YRange, step: Double, localeTag: String, symbol: String): String {
+    val first = ceil(range.min / step).toLong()
+    val last = floor(range.max / step).toLong()
+    return (first..last.coerceAtLeast(first)).map { compactEuro(it * step, localeTag, symbol, respectPrivacy = false) }
+        .maxBy { it.length }
 }
 
 /**

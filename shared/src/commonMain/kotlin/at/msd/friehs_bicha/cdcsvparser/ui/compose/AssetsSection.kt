@@ -115,10 +115,12 @@ fun AssetsSection(onChanged: () -> Unit = {}) {
                 Text(
                     text = totalLabel,
                     style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f),
                 )
                 Text(
                     text = StringHelper.formatAmountToString(total),
                     style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.rowValue(),
                 )
             }
         }
@@ -159,6 +161,7 @@ private fun AssetEntryRow(
             Text(
                 text = StringHelper.formatAmountToString(row.valueEur),
                 style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.rowValue(),
             )
         }
         val detail = buildString {

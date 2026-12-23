@@ -180,7 +180,7 @@ private fun WatchRow(
                 )
             }
             if (last != null) {
-                Text(StringHelper.formatAmountToString(last, if (last < 1.0) 4 else 2), style = MaterialTheme.typography.bodyLarge)
+                Text(StringHelper.formatAmountToString(last, if (last < 1.0) 4 else 2), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.rowValue())
             }
             IconButton(onClick = onDelete) {
                 Icon(Icons.Filled.Delete, contentDescription = stringResource(Res.string.watchlist_remove, item.symbol))

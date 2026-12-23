@@ -33,6 +33,7 @@ object PreferenceHelper {
     const val CHART_BENCHMARK = "chart_benchmark"
     const val CHART_INTERVAL = "chart_interval"
     const val CHART_PART = "chart_part"
+    const val CHART_NET_WORTH_FROM = "chart_net_worth_from"
     const val WRAPUP_HIDE_SMALL = "wrapup_hide_small"
     const val WRAPUP_MIN_PERCENT = "wrapup_min_percent"
     const val PRIVACY_MODE = "privacy_mode"

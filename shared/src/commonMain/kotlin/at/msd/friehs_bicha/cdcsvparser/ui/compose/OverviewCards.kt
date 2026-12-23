@@ -143,7 +143,7 @@ fun TopHoldingsCard(rows: List<WalletRow>, onRowClick: (Int) -> Unit, onSeeAll: 
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
                 )
-                Column(horizontalAlignment = Alignment.End) {
+                Column(horizontalAlignment = Alignment.End, modifier = Modifier.rowValue()) {
                     Text(value, style = MaterialTheme.typography.bodyLarge.tabular())
                     if (row.baselinePrice) BaselinePriceLabel()
                     if (row.priceEstimated) EstimatedPriceLabel()

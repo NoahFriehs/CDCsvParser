@@ -1,5 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.util.Fmt
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_spent_of_income
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_spent_vs_previous
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -340,7 +343,7 @@ internal fun ChartSelectionCaption(series: ChartSeries?, point: ChartPoint?, tim
  * where it means something, the percentage (the value line's return).
  */
 @Composable
-internal fun ChartRangeChangeCaption(series: ChartSeries, change: ChartRangeChange?, timeFrame: TimeFrame) {
+internal fun ChartRangeChangeCaption(series: ChartSeries, change: ChartRangeChange?, timeFrame: TimeFrame, spent: SpentComparison? = null) {
     if (change == null) return
     val amount = formatAmountToString(change.amount, 2, DisplayCurrency.symbol, true)
     val figure = change.fraction?.let { "$amount (${StringHelper.formatTrendPercent(it)})" } ?: amount
@@ -350,7 +353,10 @@ internal fun ChartRangeChangeCaption(series: ChartSeries, change: ChartRangeChan
             if (series == ChartSeries.VALUE) Res.string.chart_range_gain else Res.string.chart_range_change,
             figure,
             since,
-        ),
+        ) + listOfNotNull(
+            spent?.toPrevious?.let { stringResource(Res.string.chart_spent_vs_previous, StringHelper.formatTrendPercent(it)) },
+            spent?.ofIncome?.let { stringResource(Res.string.chart_spent_of_income, Fmt.percent(it, 0)) },
+        ).joinToString("") { " · $it" },
         style = MaterialTheme.typography.bodySmall.tabular(),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

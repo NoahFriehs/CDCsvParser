@@ -147,19 +147,29 @@ data class FireOverview(
     data class Dated(val eur: Double, val month: YearMonth?)
 
     /** The screen's dated figures; null = not known. */
-    data class Shown(val fireNumber: Dated?, val expensesYear: Dated?, val pension: Dated?, val withdrawYear: Dated?)
+    data class Shown(
+        val fireNumber: Dated?,
+        val expensesYear: Dated?,
+        val pension: Dated?,
+        val withdrawYear: Dated?,
+        /** The monthly saving at its last month; a flat one is the same euros in every month. */
+        val savingsMonth: Dated?,
+    )
 
     /** The dated figures in today's euros, or with [future] in the euros of their month. */
     fun shown(now: YearMonth, future: Boolean): Shown {
         // Without a month (no FIRE month, no pension start) a figure stays in today's euros.
+        // Out of reach, the FIRE number is dated by the stop of the saving.
+        val goal = fireMonth ?: withdrawal?.start
         fun at(eur: Double?, month: YearMonth?) = eur?.let {
             if (future && month != null) Dated(nominal(it, month, now), month) else Dated(it, null)
         }
         return Shown(
-            fireNumber = at(fireNumberEur, fireMonth),
-            expensesYear = at(expensesYearEur, fireMonth),
+            fireNumber = at(fireNumberEur, goal),
+            expensesYear = at(expensesYearEur, goal),
             pension = at(settings.pensionMonthly, withdrawal?.pensionFrom),
             withdrawYear = at(withdrawal?.withdrawYearEur, withdrawal?.start),
+            savingsMonth = at(savingsMonthEur, if (settings.savingsIndexed) withdrawal?.start ?: fireMonth else null),
         )
     }
 

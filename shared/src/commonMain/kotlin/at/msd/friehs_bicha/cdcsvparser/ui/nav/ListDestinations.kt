@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
+import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -216,7 +217,7 @@ fun TransactionDetailDestination(transactionId: Int, onGone: () -> Unit, onEditM
     TransactionDetailScreen(
         type = kindLabel?.let { stringResource(it) } ?: titleCaseKind(rawType),
         date = tx.date?.let(::formatTransactionDate).orEmpty(),
-        description = tx.description,
+        description = Privacy.maskFigures(tx.description),
         amount = StringHelper.formatAmountToString(tx.amount, 6, assetLabel(tx)),
         toAmount = tx.toAmount?.takeIf { it != 0.0 }?.let { to ->
             tx.toCurrency?.takeIf { it != "" }?.let { StringHelper.formatAmountToString(to, 6, it) }

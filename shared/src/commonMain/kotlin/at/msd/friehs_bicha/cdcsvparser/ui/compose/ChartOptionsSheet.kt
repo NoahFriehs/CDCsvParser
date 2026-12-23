@@ -1,5 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_net_worth_start_range
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_net_worth_start
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -57,6 +60,14 @@ internal fun ChartOptionsSheet(
             )
             SheetLabel(Res.string.range_custom)
             ChartCustomRangeChip(state.customRange) { state.open(ChartSheet.RANGE) }
+            if (state.selectedSeries == ChartSeries.NET_WORTH && !state.isAll) {
+                SheetLabel(Res.string.chart_net_worth_start)
+                PanelChip(
+                    selected = state.netWorthFrom != null,
+                    onClick = { state.open(ChartSheet.NET_WORTH_START) },
+                    label = state.netWorthFrom?.let { DateFormats.shortDay(it) } ?: stringResource(Res.string.chart_net_worth_start_range),
+                )
+            }
             SheetLabel(Res.string.chart_options_interval)
             ChartIntervalRow(
                 timeFrame = state.savedFrame,

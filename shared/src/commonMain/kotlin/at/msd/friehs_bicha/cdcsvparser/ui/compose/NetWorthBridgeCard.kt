@@ -198,7 +198,7 @@ private fun BridgeChart(
             candleSpacing = BAR_GAP,
             rangeProvider = range.provider,
         ),
-        startAxis = rememberMoneyStartAxis(labelColor, gridColor, step = range.step(5)),
+        startAxis = rememberMoneyStartAxis(labelColor, gridColor, range = range, lines = 5),
         bottomAxis = rememberIndexBottomAxis(labelColor, bars.size, xLabels = bars.size, key = bars) { i ->
             bars.getOrNull(i)?.label.orEmpty()
         },

@@ -206,8 +206,8 @@ fun niceStep(span: Double, lines: Int): Double {
  * k / M suffix ("950 €", "1.2k €", "3M €"); a trailing ",0"/".0" is
  * dropped. [localeTag] picks the decimal separator.
  */
-fun compactEuro(value: Double, localeTag: String, symbol: String = "€"): String {
-    if (Privacy.hidden) return Privacy.MASK
+fun compactEuro(value: Double, localeTag: String, symbol: String = "€", respectPrivacy: Boolean = true): String {
+    if (respectPrivacy && Privacy.hidden) return Privacy.MASK
     val magnitude = abs(value)
     // The unit is picked on the ROUNDED value: 999.6 is "1k €", not "1000 €".
     val (scaled, suffix) = when {

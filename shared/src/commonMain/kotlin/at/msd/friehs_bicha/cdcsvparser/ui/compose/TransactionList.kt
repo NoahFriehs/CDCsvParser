@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -116,10 +117,11 @@ private fun TransactionRowView(row: TransactionRow, onClick: () -> Unit) {
     // single clean description (description + date + the leading figure,
     // a coin row's EUR value after it).
     // The kind leads (what happened); the export's description and the time follow.
-    val description = row.description.ifEmpty { row.fallbackDescription() }
+    val own = Privacy.maskFigures(row.description)
+    val description = own.ifEmpty { row.fallbackDescription() }
     val kind = row.kindLabel?.let { stringResource(it) }
     val title = kind ?: description
-    val subtitle = if (kind != null && row.description.isNotEmpty()) "${row.description} · ${row.date}" else row.date
+    val subtitle = if (kind != null && own.isNotEmpty()) "$own · ${row.date}" else row.date
     val rowA11y = (kind?.let { "$it, " } ?: "") + stringResource(
         Res.string.a11y_transaction_row,
         description,
@@ -165,7 +167,7 @@ private fun TransactionRowView(row: TransactionRow, onClick: () -> Unit) {
             // The moved amount leads (what changed hands); its EUR value
             // follows. A cash row's amount is its value: shown once.
             val mainSigned = if (row.isCash) row.nativeSigned else row.tokenSigned
-            Column(horizontalAlignment = Alignment.End) {
+            Column(horizontalAlignment = Alignment.End, modifier = Modifier.rowValue()) {
                 Text(
                     text = if (row.isCash) row.nativeAmount else row.assetAmount,
                     style = MaterialTheme.typography.titleMedium.tabular(),

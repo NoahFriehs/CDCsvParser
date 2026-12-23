@@ -179,7 +179,7 @@ internal fun FireChart(
             lineProvider = LineCartesianLayer.LineProvider.series(parts.map { it.second }),
             rangeProvider = range.provider,
         ),
-        startAxis = rememberMoneyStartAxis(labelColor, gridColor = null, step = range.step(5)),
+        startAxis = rememberMoneyStartAxis(labelColor, gridColor = null, range = range, lines = 5),
         bottomAxis = HorizontalAxis.rememberBottom(
             line = null,
             label = rememberAxisLabelComponent(style = TextStyle(color = labelColor, fontSize = AXIS_TEXT)),

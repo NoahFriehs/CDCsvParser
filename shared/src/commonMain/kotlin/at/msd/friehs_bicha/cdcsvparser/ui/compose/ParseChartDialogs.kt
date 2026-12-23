@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_reset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -95,6 +96,7 @@ internal fun ChartValuesDialog(
                                 text = formatAmountToString(p.value, 2, DisplayCurrency.symbol),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.rowValue(),
                             )
                         }
                     }
@@ -225,6 +227,39 @@ internal fun ChartRangeDialog(
             },
         ) { DatePicker(state = state) }
     }
+}
+
+/** The day the net worth's change counts from; "reset" = the shown range's start again. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ChartStartDialog(
+    today: LocalDate,
+    minDate: LocalDate,
+    initial: LocalDate?,
+    onDismiss: () -> Unit,
+    onApply: (LocalDate?) -> Unit,
+) {
+    val state = rememberDatePickerState(
+        initialSelectedDateMillis = initial?.let(::utcDateMillis),
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = utcDateOf(utcTimeMillis) in minDate..today
+        },
+    )
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                onClick = { state.selectedDateMillis?.let { onApply(utcDateOf(it)) } },
+                enabled = state.selectedDateMillis != null,
+                modifier = Modifier.a11yTarget(),
+            ) { Text(stringResource(Res.string.ok)) }
+        },
+        dismissButton = {
+            TextButton(onClick = { onApply(null) }, modifier = Modifier.a11yTarget()) {
+                Text(stringResource(Res.string.fire_reset))
+            }
+        },
+    ) { DatePicker(state = state) }
 }
 
 /** M3 DatePicker dates are UTC-midnight epoch millis. */

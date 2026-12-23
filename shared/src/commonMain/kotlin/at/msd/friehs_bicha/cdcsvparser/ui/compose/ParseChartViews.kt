@@ -128,7 +128,7 @@ internal fun ChartLine(
             lineProvider = LineCartesianLayer.LineProvider.series(lines),
             rangeProvider = range.provider,
         ),
-        startAxis = rememberMoneyStartAxis(labelColor, gridColor, step = range.step(5)),
+        startAxis = rememberMoneyStartAxis(labelColor, gridColor, range = range, lines = 5),
         bottomAxis = rememberBucketAxis(labelColor, points.size, timeFrame, points) { i ->
             points.getOrNull(i)?.let { bucketLabel(it.key, timeFrame) } ?: ""
         },
@@ -226,7 +226,7 @@ internal fun ChartMultiLine(
             lineProvider = LineCartesianLayer.LineProvider.series(parts.map { it.third }),
             rangeProvider = range.provider,
         ),
-        startAxis = rememberMoneyStartAxis(labelColor, gridColor, step = range.step(5)),
+        startAxis = rememberMoneyStartAxis(labelColor, gridColor, range = range, lines = 5),
         bottomAxis = rememberBucketAxis(labelColor, grid.size, timeFrame, grid) { i ->
             grid.getOrNull(i)?.let { bucketLabel(it, timeFrame) } ?: ""
         },

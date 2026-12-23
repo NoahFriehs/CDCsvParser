@@ -52,7 +52,46 @@ fun historyTimeOf(fileName: String): LocalDateTime? =
     runCatching { LocalDateTime.parse(fileName.removeSuffix(".csv").take(19), HISTORY_NAME) }.getOrNull()
 
 /** One dispatched import: [seq] rises per dispatch; [dedupNote] = a content-identical re-upload. */
-data class ImportRun(val seq: Long, val dedupNote: Boolean = false)
+data class ImportRun(
+    val seq: Long,
+    val dedupNote: Boolean = false,
+    /** The start put the model back (from the save and its files): nothing the user imported, so nothing to report. */
+    val restored: Boolean = false,
+)
+
+/**
+ * The one-shot notes of an import, collected from its posts until shown. A
+ * restore re-reads the model's files on every start: rows they share are
+ * no news then.
+ */
+class RunNotes(private val run: ImportRun) {
+    private var open = !run.restored
+    private var firstPost = true
+    private var duplicates = 0L
+
+    /** Takes one post in; the unparsable lines to report now (first post only), 0 = none. */
+    fun onPost(failedLines: Int, duplicateSkips: Long): Int {
+        if (!open) return 0
+        val failed = if (firstPost) failedLines.coerceAtLeast(0) else 0
+        firstPost = false
+        if (duplicateSkips > 0L) duplicates = duplicateSkips
+        if (!waiting) open = false
+        return failed
+    }
+
+    /** Notes wait for the run's last post. */
+    val waiting: Boolean get() = open && (run.dedupNote || duplicates > 0L)
+
+    /** Closes the run: (the file was a re-upload, the duplicate rows skipped). */
+    fun take(): Pair<Boolean, Long> {
+        open = false
+        return run.dedupNote to duplicates
+    }
+
+    fun drop() {
+        open = false
+    }
+}
 
 /** Hands each run to exactly one consumer; a run older than a claimed one is stale. */
 class RunClaims {
@@ -92,7 +131,7 @@ object ImportDispatch {
     fun claim(run: ImportRun): Boolean = claims.claim(run)
 
     /** The fast start reloads the saved model without a dispatch: the overview waits for it like an import. */
-    fun restoreStarted() = publish(dedupNote = false)
+    fun restoreStarted() = publish(dedupNote = false, restored = true)
 
     /**
      * The user deleted history files: their rows leave the model with them,
@@ -231,8 +270,8 @@ object ImportDispatch {
         if (cloudSync) saveToCloudIfSignedIn()
     }
 
-    private fun publish(dedupNote: Boolean) {
-        _runs.value = ImportRun(nextSeq.incrementAndGet(), dedupNote)
+    private fun publish(dedupNote: Boolean, restored: Boolean = false) {
+        _runs.value = ImportRun(nextSeq.incrementAndGet(), dedupNote, restored)
     }
 
     /** A signed-in user's cloud copy follows every import (queued after the parse on the cpp-core thread). */

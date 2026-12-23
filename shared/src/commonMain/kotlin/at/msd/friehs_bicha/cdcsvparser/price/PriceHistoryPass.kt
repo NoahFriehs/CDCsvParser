@@ -299,11 +299,12 @@ object PriceHistoryPass {
     private fun publishFiatFx(codes: List<String>) {
         if (codes.isEmpty()) return
         scope.launch {
-            val today = PriceHistoryProvider.todayUtcDay()
-            for (code in codes) {
-                StockPriceStore.refreshFxSync(code)
-                FiatCash.dailyEur(code)?.let { addSymbol(code, DailyPrices(today, it)) }
-            }
+            publishCached(
+                codes,
+                cached = { codes.associateWith { FiatCash.dailyEur(it).orEmpty() } },
+                refresh = { codes.forEach(StockPriceStore::refreshFxSync) },
+                publish = ::addSymbol,
+            )
         }
     }
 
@@ -311,14 +312,36 @@ object PriceHistoryPass {
     private fun publishSecurities(isins: List<String>) {
         if (isins.isEmpty()) return
         scope.launch {
-            StockPriceStore.refreshSync(isins)
+            publishCached(
+                isins,
+                cached = StockPriceStore::history,
+                refresh = { StockPriceStore.refreshSync(isins) },
+                publish = ::addSymbol,
+            )
+        }
+    }
+
+    /**
+     * The stored closes of [symbols] at once (any age), then again after the
+     * blocking [refresh]: a start draws from disk, not from the network.
+     */
+    internal fun publishCached(
+        symbols: List<String>,
+        cached: () -> Map<String, List<Pair<Long, Double>>>,
+        refresh: () -> Unit,
+        publish: (String, DailyPrices) -> Unit,
+    ) {
+        fun publishAll() {
             val today = PriceHistoryProvider.todayUtcDay()
-            val history = StockPriceStore.history()
-            for (isin in isins) {
-                val points = history[isin] ?: continue
-                if (points.isNotEmpty()) addSymbol(isin, DailyPrices(today, points))
+            val history = cached()
+            for (symbol in symbols) {
+                val points = history[symbol].orEmpty()
+                if (points.isNotEmpty()) publish(symbol, DailyPrices(today, points))
             }
         }
+        publishAll()
+        refresh()
+        publishAll()
     }
 
     /**

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,25 +49,11 @@ import kotlin.math.sin
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** Slice colors in legend order; more slices than colors cycle. */
-private fun ColorScheme.donutColors() = listOf(
-    primary, secondary, tertiary,
-    primaryContainer, secondaryContainer, tertiaryContainer,
-    onPrimaryContainer, onSecondaryContainer, onTertiaryContainer,
-    onSurfaceVariant,
-)
-
 /** Hole radius as a share of the outer radius. */
 private const val HOLE = 0.62f
 
-/**
- * Named legend entries: one per palette color but the last, so no two
- * entries share a dot; the rest is a "+n" count.
- */
-private const val LEGEND_MAX = 9
-
 /** Slices below this share get no percentage label (they would overlap). */
-private const val LABEL_MIN_SHARE = 0.03
+private const val LABEL_MIN_SHARE = 0.05
 
 /**
  * The allocation donut: a Canvas ring with the total in the hole, percentage
@@ -112,8 +97,12 @@ fun AllocationDonut(rows: List<WalletRow>, modifier: Modifier = Modifier) {
     // Slices (and the legend that follows their order) go by allocation:
     // biggest slice first.
     val slices = sliceable.sortedByDescending { it.assetValue }
-    val palette = MaterialTheme.colorScheme.donutColors()
-    fun colorOf(i: Int) = palette[i % palette.size]
+    // One color per named slice; the small rest shares a neutral one, so no
+    // two legend entries wear the same dot.
+    val palette = chartSliceColors()
+    val restColor = MaterialTheme.colorScheme.outline
+    val named = palette.size
+    fun colorOf(i: Int) = palette.getOrElse(i) { restColor }
     val localeTag = Fmt.languageTag()
     val labelStyle = TextStyle(fontSize = 11.sp)
     val measurer = rememberTextMeasurer()
@@ -180,7 +169,7 @@ fun AllocationDonut(rows: List<WalletRow>, modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            slices.take(LEGEND_MAX).forEachIndexed { i, slice ->
+            slices.take(named).forEachIndexed { i, slice ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier
@@ -195,9 +184,9 @@ fun AllocationDonut(rows: List<WalletRow>, modifier: Modifier = Modifier) {
                     )
                 }
             }
-            if (slices.size > LEGEND_MAX) {
+            if (slices.size > named) {
                 Text(
-                    text = "+${slices.size - LEGEND_MAX}",
+                    text = "+${slices.size - named}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -201,11 +201,11 @@ class PriceHistoryProvider(
 
     /**
      * Makes sure [symbols] have a usable cached history covering the last
-     * [days] days. Two-phase: every FRESH cached entry (fetched today or
-     * yesterday — zero network) is published FIRST via [onSymbol], so a
-     * relaunch re-values the chart from disk within milliseconds; only
-     * afterwards does the network phase fetch/tail-refresh what is not
-     * fresh, publishing each symbol as soon as it lands.
+     * [days] days. Two-phase: EVERY cached entry is published FIRST via
+     * [onSymbol] (zero network), so a relaunch re-values the chart from
+     * disk within milliseconds; only afterwards does the network phase
+     * fetch/tail-refresh what is not fresh (fetched today or yesterday),
+     * publishing each symbol again as soon as it lands.
      *
      * A fresh entry only counts when it COVERS the wanted window: a cache
      * built for a smaller window (or a shorter export) is deep-backed in
@@ -250,14 +250,18 @@ class PriceHistoryProvider(
             onProgress?.invoke(done, symbols.size)
         }
 
-        // Phase 1 (no network): fresh disk cache entries that COVER the
-        // wanted window, published at once.
+        // Phase 1 (no network): every disk cache entry, published at once;
+        // a fresh one that COVERS the wanted window is final.
         for (symbol in symbols) {
             val entry = memo[symbol]
             if (entry != null && (today - entry.fetchedDay) in 0..CACHE_TTL_DAYS &&
                 entry.firstDay <= windowStart
             ) {
                 publish(symbol, entry)
+            } else if (entry != null && entry.points.isNotEmpty()) {
+                // Old, or starting after the window: shown at once all the
+                // same - phase 2 refines it, and only then does it count as done.
+                onSymbol?.invoke(symbol, entry)
             }
         }
 

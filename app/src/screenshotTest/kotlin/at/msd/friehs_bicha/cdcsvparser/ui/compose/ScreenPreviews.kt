@@ -250,3 +250,39 @@ fun AssistantContentPreview() = Themed {
     )
 }
 
+
+/** The longest label / value texts of the app (German, a flat saving): no value may squeeze its label. */
+@PreviewTest
+@Preview(name = "de", widthDp = 411, showBackground = true, locale = "de", fontScale = 1f)
+@Preview(name = "de-large", widthDp = 360, showBackground = true, locale = "de", fontScale = 1.3f)
+@Composable
+fun FireScreenFlatSavingPreview() = Themed {
+    FireScreen(
+        fire = at.msd.friehs_bicha.cdcsvparser.app.FireOverview.parse(
+            listOf(
+                "FI;4;1500;800;7.1;15;1990;60;2;1000;67;-;-;flat",
+                "FN;92000;18000;MANUAL;0;450000;0.2044;800;MANUAL;-;-",
+                "CO;36;60;139000;0;420",
+            ),
+        ),
+        onSave = { true },
+    )
+}
+
+/** Ten positions: every named slice has its own color, the small rest shares a neutral one. */
+@PreviewTest
+@LightDark
+@Composable
+fun AllocationDonutPreview() = Themed {
+    val shares = listOf(3200.0, 1900.0, 1400.0, 1000.0, 800.0, 600.0, 450.0, 350.0, 200.0, 100.0)
+    AllocationDonut(
+        shares.mapIndexed { i, value ->
+            at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow(
+                walletId = i + 1, name = "Coin ${i + 1}", currencyType = "C${i + 1}", isFiatBuffer = false,
+                amountText = "", assetValueText = "", percentText = null,
+                trend = at.msd.friehs_bicha.cdcsvparser.ui.display.ProfitTrend.NEUTRAL, transactionCount = 1,
+                amountValue = 1.0, assetValue = value, percentProfit = null, isOutside = false,
+            )
+        },
+    )
+}

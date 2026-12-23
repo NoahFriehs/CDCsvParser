@@ -694,7 +694,22 @@ class ChartDataTest {
         // window 8 is the first window of day 41 -> the LIVE pin
         assertEquals(7.5, out.points[8].second, 1e-9)
         assertEquals(7.5, out.points[23].second, 1e-9)
-        assertEquals(out.points.size, out.firstRealIndex) // nothing real -> all estimated
+        assertEquals(0, out.firstRealIndex) // real closes, then the live price
+    }
+
+    @Test
+    fun aDailyCloseIsNoEstimateInTheIntradayFrames() {
+        val now = 10 * 86_400L + 3_600L   // day 10, 01:00
+        val frame = IntradayFrame(6 * 3600, 5)
+        fun firstReal(vararg closes: Long) = flattenIntraday(emptyList(), closes.map { it to 5.0 }, 7.5, now, frame)!!
+        // A fund never has candles: closes through the window, a weekend between them.
+        assertEquals(0, firstReal(4, 5, 8, 9).firstRealIndex)
+        // Listed on day 8: before it only the first price is known.
+        val listed = firstReal(8, 9)
+        assertTrue(windowKeyOf(listed.points[listed.firstRealIndex].first).startsWith("1970-01-09"))
+        // The last close is weeks old: only today's live price is real.
+        val stale = flattenIntraday(emptyList(), listOf(-20L to 5.0), 7.5, now, frame)!!
+        assertTrue(windowKeyOf(stale.points[stale.firstRealIndex].first).startsWith("1970-01-11"))
     }
 
     @Test
@@ -748,6 +763,20 @@ class ChartDataTest {
             "ETH" to IntradayPricing(ts.map { it to 10.0 }, firstRealIndex = 3),
         )
         assertEquals(3, historicalWindowState(emptyList(), wallet, pricing).estimatedCount)
+    }
+
+    @Test
+    fun aDustCoinWithoutPricesDoesNotDashTheLine() {
+        val ts = listOf(108_000L, 129_600L)
+        val wallet = mapOf(
+            "BTC" to listOf(WalletWindow(windowKeyOf(ts[0]), 1.0, 0.0)),
+            "DUST" to listOf(WalletWindow(windowKeyOf(ts[0]), 0.05, 0.0)),
+        )
+        val pricing = mapOf(
+            "BTC" to IntradayPricing(ts.map { it to 100.0 }, firstRealIndex = 0),
+            "DUST" to IntradayPricing(ts.map { it to 10.0 }, firstRealIndex = 2),
+        )
+        assertEquals(0, historicalWindowState(emptyList(), wallet, pricing).estimatedCount)
     }
 
     @Test
@@ -981,7 +1010,7 @@ class ChartDataTest {
         assertEquals(5.0, out.points[1].second, 1e-9)
         assertEquals(20.0, out.points[2].second, 1e-9) // real from slot 10 on
         assertEquals(29.0, out.points[11].second, 1e-9)
-        assertEquals(2, out.firstRealIndex) // estimated prefix within the window
+        assertEquals(0, out.firstRealIndex) // the daily close before it is real too
     }
 
     @Test
@@ -1013,7 +1042,7 @@ class ChartDataTest {
 
         assertEquals(gridKeys(24), series.value.map { it.key })
         assertTrue(series.value.all { it.value == 10.0 }) // 2.0 x 5.0, no 99.0
-        assertEquals(24, series.estimatedCount) // daily held flat: all estimated
+        assertEquals(0, series.estimatedCount) // a real daily close, held flat
         assertEquals(3.0, series.pl[0].value, 1e-9) // 10 - 7 (inception opens it)
         assertEquals(-7.0, series.pl[5].value, 1e-9) // 10 - (7 + 10)
         assertEquals(-7.0, series.pl[23].value, 1e-9)
@@ -1493,10 +1522,9 @@ class ChartDataTest {
     }
 
     @Test
-    fun `intraday wallet line without refinement is fully estimated`() {
+    fun `intraday wallet line without refinement rides the daily close`() {
         // Daily-only pricing (429 wall / offline): the daily close is held
-        // flat and the whole line is the estimated style - like the
-        // aggregate frame's degraded mode.
+        // flat; it is a real price, so the line is no estimate.
         val rows = listOf("BTC;1970-01-02 00:00;2.0;0.0")
         val series = walletIntradayValueSeries(
             subWalletRows = rows,
@@ -1513,7 +1541,7 @@ class ChartDataTest {
         val (value, _, _, estimatedCount) = series!!
         assertEquals(24, value.size)
         value.forEach { assertEquals(20.0, it.value, 1e-9) }
-        assertEquals(24, estimatedCount)
+        assertEquals(0, estimatedCount)
     }
 
     @Test

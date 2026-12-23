@@ -136,6 +136,7 @@ fun E1kvSection(
                         Text(
                             StringHelper.formatAmountToString(kz.amountEur, 2, "EUR", false),
                             style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.rowValue(),
                         )
                         IconButton(onClick = {
                             if (copy("KZ ${kz.code}", E1kvLines.formAmount(kz.amountEur))) onCopied(copied)
@@ -180,6 +181,7 @@ fun E1kvSection(
                         ?: stringResource(Res.string.e1kv_wht_enter),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.rowValue(),
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

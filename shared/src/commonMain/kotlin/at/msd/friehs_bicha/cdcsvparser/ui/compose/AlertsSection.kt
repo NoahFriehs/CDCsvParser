@@ -206,6 +206,7 @@ private fun AlertEntryRow(
             Text(
                 text = StringHelper.formatAmountToString(row.thresholdEur),
                 style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.rowValue(),
             )
         }
         val detail = buildString {

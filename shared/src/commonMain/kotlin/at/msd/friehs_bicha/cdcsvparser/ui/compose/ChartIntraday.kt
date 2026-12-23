@@ -1,5 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import kotlin.math.abs
+import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnSeriesBuilder
 import at.msd.friehs_bicha.cdcsvparser.util.sortedByKey
 import at.msd.friehs_bicha.cdcsvparser.app.DAY_MINUTE
 import at.msd.friehs_bicha.cdcsvparser.util.DAY_SECONDS
@@ -88,8 +90,8 @@ internal fun windowKeyOf(tsSec: Long): String =
 /**
  * One symbol's intraday pricing on a frame's window grid:
  * (windowStartTsSec, price) pairs covering the whole frame window.
- * [firstRealIndex] is the first pair backed by a REAL intraday price
- * (not the daily-held-flat / live fallback) - the leading pairs form the
+ * [firstRealIndex] is the first pair backed by a REAL price (a candle, a
+ * recent daily close, today's live price) - the leading pairs form the
  * dashed estimated region, exactly like [historicalStockSeries].estimat
  * edCount does for the daily frames.
  */
@@ -97,6 +99,9 @@ data class IntradayPricing(
     val points: List<Pair<Long, Double>>,
     val firstRealIndex: Int,
 )
+
+/** The longest a market stays shut (Easter: Friday to Monday): an older close is an estimate. */
+private const val MAX_CLOSE_AGE_DAYS = 4L
 
 /**
  * Flattens one symbol's data onto the frame's window grid: every window
@@ -147,7 +152,11 @@ fun flattenIntraday(
                 if ((end / DAY_SECONDS) == today) livePrice ?: lastDaily.second else daily[d].second
             else -> livePrice ?: lastDaily?.second ?: return null
         }
-        if (real && firstRealIndex == Int.MAX_VALUE) firstRealIndex = points.size
+        // A recent daily close is a real price, only a coarser one: the daily
+        // chart draws it solid too (a fund never has candles).
+        val closeAge = if (daily.isEmpty()) Long.MAX_VALUE else end / DAY_SECONDS - daily[d].first
+        val known = real || closeAge in 0..MAX_CLOSE_AGE_DAYS || (livePrice != null && end / DAY_SECONDS == today)
+        if (known && firstRealIndex == Int.MAX_VALUE) firstRealIndex = points.size
         points.add(start to price)
     }
     return IntradayPricing(points, if (firstRealIndex == Int.MAX_VALUE) points.size else firstRealIndex)
@@ -244,8 +253,9 @@ fun windowedSpentFlow(
  * telescopes to the G/V card (value - all-time spent), like the daily
  * frames.
  *
- * A slot is "estimated" while a currency held at that slot is still in its
- * fallback region (before its [IntradayPricing.firstRealIndex] ts); the
+ * A slot is "estimated" while the currencies held at that slot and still in
+ * their fallback region (before their [IntradayPricing.firstRealIndex] ts)
+ * carry a real share of its value ([ReturnSeriesBuilder.ESTIMATED_SHARE]); the
  * dashed prefix runs through the last such slot.
  * Currencies with no [pricing] entry at all cannot be valued and are
  * excluded (the panel only draws what has prices, as on the daily frames);
@@ -308,18 +318,21 @@ fun historicalWindowState(
 
         var value = 0.0
         var bonusValue = 0.0
+        var estimatedValue = 0.0
         for ((cur, p) in pricing) {
             val balance = balances[cur] ?: continue
             val bonus = bonuses[cur] ?: 0.0
             if (balance == 0.0 && bonus == 0.0) continue
-            if (slotTs < (realFrom[cur] ?: 0L)) lastEstimated = i
             // Every pricing entry shares the slot grid (same frame +
             // nowTsSec, [flattenIntraday]): the slot index IS the price
             // index for every currency, no pointer walking needed.
             val price = p.points[i].second
             value += balance * price
             bonusValue += bonus * price
+            if (slotTs < (realFrom[cur] ?: 0L)) estimatedValue += abs((balance + bonus) * price)
         }
+        // The daily chart's rule: a dust position without prices does not dash the line.
+        if (estimatedValue > 0.0 && (value <= 0.0 || estimatedValue >= value * ReturnSeriesBuilder.ESTIMATED_SHARE)) lastEstimated = i
         val key = windowKeyOf(slotTs)
         valuePoints.add(ChartPoint(key, value))
         plPoints.add(ChartPoint(key, value - spentSoFar))

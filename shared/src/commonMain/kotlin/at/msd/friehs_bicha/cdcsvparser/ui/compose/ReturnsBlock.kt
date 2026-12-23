@@ -235,7 +235,7 @@ private fun MetricRow(label: String, value: String?, explanation: String) {
                 modifier = Modifier.weight(1f),
             )
             if (value != null) {
-                Text(text = value, style = MaterialTheme.typography.bodyLarge)
+                Text(text = value, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.rowValue())
             }
         }
         if (open) {

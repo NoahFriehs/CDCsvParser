@@ -107,7 +107,7 @@ internal fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Column(horizontalAlignment = Alignment.End) {
+            Column(horizontalAlignment = Alignment.End, modifier = Modifier.rowValue()) {
                 Text(
                     text = if (row.unpriced) stringResource(Res.string.stocks_no_price) else row.assetValueText,
                     style = MaterialTheme.typography.titleMedium.tabular(),

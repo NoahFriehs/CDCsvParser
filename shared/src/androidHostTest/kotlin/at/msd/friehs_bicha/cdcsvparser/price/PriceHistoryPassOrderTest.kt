@@ -93,6 +93,46 @@ class PriceHistoryPassOrderTest {
     }
 
     @Test
+    fun `every cached series is shown before the first fetch, whatever its age or start`() = runTest {
+        val dir = tmp.newFolder().toKotlinxPath()
+        // OLD: not opened for weeks. YOUNG: a coin listed after the window's start, fetched today.
+        writeDaily(dir, mapOf("OLD" to (today - 30 to (today - 90..today - 30)), "YOUNG" to (today to (today - 10..today))))
+        val events = ArrayList<String>()
+        val progress = ArrayList<Pair<Int, Int>>()
+
+        provider(dir, RecordingSource(events)).ensureAll(
+            symbols = listOf("OLD", "YOUNG"),
+            days = 60,
+            anchorDay = null,
+            onSymbol = { symbol, _ -> events += "daily:$symbol" },
+            onProgress = { done, total -> progress += done to total },
+        )
+
+        val firstFetch = events.indexOfFirst { it.startsWith("fetch:") }
+        assertEquals("$events", setOf("daily:OLD", "daily:YOUNG"), events.take(firstFetch).toSet())
+        // Shown early is not done: only the two finished symbols count.
+        assertEquals("$progress", 2, progress.maxOf { it.first })
+    }
+
+    @Test
+    fun `funds and foreign cash show the stored closes before the refresh`() {
+        val events = ArrayList<String>()
+        val stored = mutableMapOf("ISIN" to listOf(1L to 10.0))
+
+        PriceHistoryPass.publishCached(
+            symbols = listOf("ISIN", "NEVER"),
+            cached = { stored },
+            refresh = {
+                events += "network"
+                stored["ISIN"] = listOf(1L to 10.0, 2L to 11.0)
+            },
+            publish = { symbol, prices -> events += "$symbol:${prices.points.size}" },
+        )
+
+        assertEquals(listOf("ISIN:1", "network", "ISIN:2"), events)
+    }
+
+    @Test
     fun `a fresh cache that does not reach the window start is refetched from it`() = runTest {
         val dir = tmp.newFolder().toKotlinxPath()
         writeDaily(dir, mapOf("ETH" to (today to (today - 10..today))))

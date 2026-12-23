@@ -27,7 +27,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 
 /** The panel's one open overlay: the options sheet or one of its dialogs. */
-internal enum class ChartSheet { OPTIONS, RANGE, BENCHMARK, VALUES }
+internal enum class ChartSheet { OPTIONS, RANGE, BENCHMARK, VALUES, NET_WORTH_START }
 
 /**
  * The chart panel's selection state (local UI state, resets on rotation;
@@ -61,6 +61,10 @@ internal class ChartPanelState(initialPart: ChartPart, initialFrame: TimeFrame) 
 
     /** The interval: the user's last pick, persisted (default DAY). */
     var savedFrame by mutableStateOf(initialFrame)
+        private set
+
+    /** The day the net worth's change counts from; null = the shown range's start. Remembered per device. */
+    var netWorthFrom by mutableStateOf(runCatching { LocalDate.parse(UiPrefs.chartNetWorthFrom) }.getOrNull())
         private set
 
     /** The touched bucket (tooltip); null = nothing selected. */
@@ -134,6 +138,12 @@ internal class ChartPanelState(initialPart: ChartPart, initialFrame: TimeFrame) 
         sheet = null
     }
 
+    fun applyNetWorthFrom(day: LocalDate?) {
+        netWorthFrom = day
+        UiPrefs.chartNetWorthFrom = day?.toString().orEmpty()
+        sheet = null
+    }
+
     fun open(next: ChartSheet) {
         sheet = next
     }
@@ -183,6 +193,9 @@ internal class ChartModel(
     val benchmarkLoading: Boolean,
     /** The bank data's salary level jumps (the net-worth line marks them). */
     val salaryJumps: List<FlowLines.Jump> = emptyList(),
+    /** The money spent per day over the full ledger (EUR), and the flow months: the spend's comparisons. */
+    val dailySpent: List<DailyPoint> = emptyList(),
+    val flowMonths: List<FlowLines.Month> = emptyList(),
 ) {
     /** Wallet mode keys off the scope, not the line: a loading wallet line keeps the chip selected. */
     val inWalletMode: Boolean get() = activeScope != null
@@ -213,6 +226,9 @@ internal fun rememberChartModel(
     // Keyed on the bank rows: a price re-post leaves them, an import moves them.
     val salaryJumps by produceState(emptyList<FlowLines.Jump>(), netWorthSeries.first) {
         value = coreOrBusy { core.salaryJumps() } ?: value
+    }
+    val flowMonths by produceState(emptyList<FlowLines.Month>(), netWorthSeries.first, state.selectedSeries == ChartSeries.SPENT) {
+        if (state.selectedSeries == ChartSeries.SPENT) value = coreOrBusy { core.flowMonths() } ?: value
     }
     val walletData by rememberOffMain(walletSeries) { parseWalletSeries(walletSeries) }
     // The aggregate (all-wallets) chart keeps the card scope: the cash
@@ -492,5 +508,7 @@ internal fun rememberChartModel(
         benchmarkLine = benchmarkLine,
         benchmarkLoading = benchmarkDaily == null,
         salaryJumps = salaryJumps,
+        dailySpent = if (spentKnown) aggregateSpent else emptyList(),
+        flowMonths = flowMonths,
     )
 }

@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -216,10 +217,11 @@ private fun ManualEntryRow(row: ManualTxLine, onEdit: () -> Unit, onDelete: () -
             Text(
                 text = StringHelper.formatAmountToString(row.eur),
                 style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.rowValue(),
             )
         }
         Text(
-            text = listOfNotNull(row.time.format(ManualTxLine.INPUT_FORMATTER), row.note).joinToString(" · "),
+            text = listOfNotNull(row.time.format(ManualTxLine.INPUT_FORMATTER), row.note?.let(Privacy::maskFigures)).joinToString(" · "),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

@@ -106,7 +106,7 @@ internal fun WalletValueChart(
             lineProvider = LineCartesianLayer.LineProvider.series(lines),
             rangeProvider = range.provider,
         ),
-        startAxis = rememberMoneyStartAxis(labelColor, gridColor, step = range.step(4)),
+        startAxis = rememberMoneyStartAxis(labelColor, gridColor, range = range, lines = 4),
         bottomAxis = rememberIndexBottomAxis(labelColor, points.size, xLabels = 4, key = points) { i ->
             points.getOrNull(i)?.first?.let(DateFormats::shortDay) ?: ""
         },

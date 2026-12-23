@@ -109,11 +109,27 @@ internal fun ChartPanel(
     // to tell its buys from its gains.
     val plPoints = model.frameSeries[ChartSeries.PL]?.first
     val touchedKey = state.selectedPoint?.key
-    val rangeChange by rememberOffMain(points, estimatedCount, plPoints, touchedKey, selectedSeries, useOverlay, inWalletMode, state.spentCumulative) {
+    val worthPoints = model.frameSeries[ChartSeries.VALUE]?.first
+    val rangeChange by rememberOffMain(
+        points, estimatedCount, plPoints, worthPoints, touchedKey, selectedSeries, useOverlay, inWalletMode,
+        state.spentCumulative, state.netWorthFrom,
+    ) {
         if (useOverlay || inWalletMode) {
             null
         } else {
-            ChartRangeChange.of(selectedSeries, points, estimatedCount, plPoints, touchedKey, state.spentCumulative)
+            ChartRangeChange.of(
+                selectedSeries, points, estimatedCount, plPoints, touchedKey, state.spentCumulative,
+                value = worthPoints, netWorthFrom = state.netWorthFrom,
+            )
+        }
+    }
+    val spentComparison by rememberOffMain(rangeChange, touchedKey, points, selectedSeries, model.dailySpent, model.flowMonths) {
+        val since = rangeChange?.fromKey
+        val until = touchedKey ?: points.lastOrNull()?.key
+        if (selectedSeries != ChartSeries.SPENT || since == null || until == null) {
+            null
+        } else {
+            SpentComparison.of(model.dailySpent, model.flowMonths, model.firstActivity, state.today, since, until)
         }
     }
     val visibleStock = when {
@@ -209,7 +225,7 @@ internal fun ChartPanel(
                 if (useOverlay) {
                     ChartSelectionCaption(state.overlaySelection?.first, state.overlaySelection?.second, timeFrame)
                 } else {
-                    ChartRangeChangeCaption(selectedSeries, rangeChange, timeFrame)
+                    ChartRangeChangeCaption(selectedSeries, rangeChange, timeFrame, spentComparison)
                     ChartSelectionCaption(null, state.selectedPoint, timeFrame)
                 }
             }
@@ -301,6 +317,13 @@ internal fun ChartPanel(
             initial = state.customRange,
             onDismiss = state::close,
             onApply = state::applyCustomRange,
+        )
+        ChartSheet.NET_WORTH_START -> ChartStartDialog(
+            today = state.today,
+            minDate = model.firstActivity,
+            initial = state.netWorthFrom,
+            onDismiss = state::close,
+            onApply = state::applyNetWorthFrom,
         )
         ChartSheet.VALUES -> ChartValuesDialog(
             series = a11ySeries,

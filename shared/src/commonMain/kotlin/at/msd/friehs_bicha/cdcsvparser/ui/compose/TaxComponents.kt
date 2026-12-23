@@ -65,6 +65,7 @@ internal fun TaxRow(
                 muted -> MaterialTheme.colorScheme.onSurfaceVariant
                 else -> MaterialTheme.colorScheme.onSurface
             },
+            modifier = Modifier.rowValue(),
         )
         if (onClick != null) {
             Icon(

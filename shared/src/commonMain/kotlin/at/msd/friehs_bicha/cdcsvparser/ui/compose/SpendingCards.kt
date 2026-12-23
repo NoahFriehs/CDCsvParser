@@ -105,8 +105,8 @@ internal fun CategoriesCard(state: SpendingState, onCategoryClick: (String) -> U
         val total = state.categories.sumOf { it.eur }
         if (shown.isNotEmpty()) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(stringResource(Res.string.assets_total), style = MaterialTheme.typography.titleSmall)
-                Text(StringHelper.formatAmountToString(total), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(Res.string.assets_total), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Text(StringHelper.formatAmountToString(total), style = MaterialTheme.typography.titleSmall, modifier = Modifier.rowValue())
             }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -126,8 +126,8 @@ private fun CategoryRow(category: String, eur: Double, budget: SpendingLines.Bud
             .padding(vertical = 4.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(stringResource(categoryLabelRes(category)), style = MaterialTheme.typography.bodyLarge)
-            Text(StringHelper.formatAmountToString(eur), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(categoryLabelRes(category)), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(StringHelper.formatAmountToString(eur), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.rowValue())
         }
         if (budget != null) {
             val over = budget.percent >= 100.0
@@ -240,7 +240,7 @@ internal fun MerchantsCard(merchants: List<SpendingLines.MerchantSpend>, onMerch
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Text(StringHelper.formatAmountToString(m.eur), style = MaterialTheme.typography.bodyLarge)
+                Text(StringHelper.formatAmountToString(m.eur), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.rowValue())
             }
         }
     }
@@ -284,6 +284,7 @@ internal fun RecurringCard(recurring: List<SpendingLines.Recurring>) {
                 Text(
                     text = (if (r.variable) "~" else "") + StringHelper.formatAmountToString(r.typicalEur) + " " + per,
                     style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.rowValue(),
                 )
             }
         }

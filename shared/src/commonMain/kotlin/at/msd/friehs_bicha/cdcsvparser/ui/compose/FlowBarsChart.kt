@@ -77,7 +77,7 @@ internal fun FlowBarsChart(
         remember(selected, band) { selected?.let { index -> { band at index } } }
     val chart = rememberCartesianChart(
         layer,
-        startAxis = rememberMoneyStartAxis(labelColor, gridColor, step = niceStep(maxY - minY, 5)),
+        startAxis = rememberMoneyStartAxis(labelColor, gridColor, range = YRange(minY, maxY), lines = 5),
         bottomAxis = rememberIndexBottomAxis(labelColor, periods.size, xLabels = 6, key = periods) { i ->
             periods.getOrNull(i)?.label ?: ""
         },

@@ -129,6 +129,26 @@ fun CdcsvTheme(
 }
 
 /**
+ * The slices of a parts-of-a-whole chart: the brand hues first, each a
+ * mid-lightness, saturated step per theme. The scheme's own roles are text
+ * and container tints: in the dark theme they are pastels that look washed
+ * out as an area. Neighbours are checked for colour-blind separation and
+ * 3:1 contrast on the background: keep the order.
+ */
+@Composable
+fun chartSliceColors(): List<Color> = if (isSystemInDarkTheme()) DarkSliceColors else LightSliceColors
+
+private val LightSliceColors = listOf(
+    Color(0xFF5B21B6), Color(0xFF0F9488), Color(0xFFB45309), Color(0xFF2A78D6),
+    Color(0xFFD03B3B), Color(0xFF9A6CC2), Color(0xFF4B8B1D), Color(0xFFC2407A),
+)
+
+private val DarkSliceColors = listOf(
+    Color(0xFF8B6CF0), Color(0xFF1A9E8F), Color(0xFFC98500), Color(0xFF3987E5),
+    Color(0xFFE66767), Color(0xFFA77BCA), Color(0xFF4C9A2A), Color(0xFFD55181),
+)
+
+/**
  * P/L line color for the parse chart (a deliberate green outside the
  * identity palette); the dark variant is brightened so the line stays
  * readable on the dark surface.

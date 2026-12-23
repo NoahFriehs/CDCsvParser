@@ -131,12 +131,8 @@ class OverviewViewModel : ViewModel() {
     private var uncostedLegs: List<TransferCost.Leg> = emptyList()
     private var transferCost = TransferCost.Cost(0.0)
 
-    /** Consumed once: the current run re-uploaded a content-identical file. */
-    private var pendingDedupNote = false
-    private var pendingDuplicateSkips = 0L
-    /** The run's notes are collected from its posts until they are shown. */
-    private var notesArmed = false
-    private var firstPostOfRun = false
+    /** The current run's notes, collected from its posts until they are shown. */
+    private var notes: RunNotes? = null
     private var noteJob: Job? = null
     private var watchdog: Job? = null
 
@@ -157,10 +153,7 @@ class OverviewViewModel : ViewModel() {
         FileLog.d(TAG, "Import run ${run.seq} started (dedup ${run.dedupNote})")
         initialErrors = core.errorCounter.value ?: 0
         noInternet = false
-        pendingDedupNote = run.dedupNote
-        pendingDuplicateSkips = 0L
-        notesArmed = true
-        firstPostOfRun = true
+        notes = RunNotes(run)
         isParsing = true
         armWatchdog()
     }
@@ -191,7 +184,7 @@ class OverviewViewModel : ViewModel() {
         watchdog?.cancel()
         FileLog.w(TAG, "errorCounter changed: $count")
         isParsing = false
-        notesArmed = false
+        notes?.drop()
         // The feeds keep the last posted model: every tab keeps showing it.
         events.trySend(OverviewNote(Res.string.error_while_parsing, long = true))
     }
@@ -220,34 +213,20 @@ class OverviewViewModel : ViewModel() {
         // The pipeline updates the selection right before its post.
         refreshCombinedBadge()
         // Price passes re-post the same model: only a run's posts carry notes.
-        if (!notesArmed) return
-        val failed = core.lastFailedLines
-        if (firstPostOfRun && failed > 0) {
-            events.trySend(OverviewNote(Res.string.unparsable_lines_skipped, failed, long = true))
-        }
-        firstPostOfRun = false
-        val duplicateSkips = core.lastDuplicateSkips
-        if (duplicateSkips > 0L) pendingDuplicateSkips = duplicateSkips
+        val run = notes ?: return
+        val failed = run.onPost(core.lastFailedLines, core.lastDuplicateSkips)
+        if (failed > 0) events.trySend(OverviewNote(Res.string.unparsable_lines_skipped, failed, long = true))
         // Snackbars replace, they don't queue, and the skip note holds the
         // slot for SnackbarDuration.Long: debounce the one-shot notes off
         // the LAST post of the run so they land in a free slot.
-        if (pendingDedupNote || pendingDuplicateSkips > 0L) {
+        if (run.waiting) {
             noteJob?.cancel()
             noteJob = viewModelScope.launch {
                 delay(NOTE_DELAY_MS)
-                notesArmed = false
-                if (pendingDedupNote) {
-                    pendingDedupNote = false
-                    events.send(OverviewNote(Res.string.history_updated_existing))
-                }
-                if (pendingDuplicateSkips > 0L) {
-                    val count = pendingDuplicateSkips
-                    pendingDuplicateSkips = 0L
-                    events.send(OverviewNote(Res.string.duplicates_skipped, count, long = true))
-                }
+                val (reUpload, duplicates) = run.take()
+                if (reUpload) events.send(OverviewNote(Res.string.history_updated_existing))
+                if (duplicates > 0L) events.send(OverviewNote(Res.string.duplicates_skipped, duplicates, long = true))
             }
-        } else {
-            notesArmed = false
         }
     }
 

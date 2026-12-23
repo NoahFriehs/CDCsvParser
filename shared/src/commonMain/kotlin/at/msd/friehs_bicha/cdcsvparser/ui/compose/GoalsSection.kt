@@ -130,6 +130,7 @@ private fun GoalEntryRow(
             Text(
                 text = StringHelper.formatAmountToString(row.targetEur),
                 style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.rowValue(),
             )
         }
         val detail = buildString {

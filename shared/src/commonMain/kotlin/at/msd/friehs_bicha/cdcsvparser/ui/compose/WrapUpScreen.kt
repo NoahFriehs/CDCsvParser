@@ -367,6 +367,7 @@ private fun ValueRow(label: String, value: String, warn: Boolean = false) {
             value,
             style = MaterialTheme.typography.bodyMedium,
             color = if (warn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.rowValue(),
         )
     }
 }

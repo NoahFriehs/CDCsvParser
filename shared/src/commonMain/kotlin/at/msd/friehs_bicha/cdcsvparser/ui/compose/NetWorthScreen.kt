@@ -350,6 +350,7 @@ private fun GoalRowEntry(row: GoalProgressRow) {
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
+                modifier = Modifier.rowValue(),
             )
         }
         Spacer(Modifier.height(6.dp))
@@ -374,6 +375,7 @@ private fun GoalRowEntry(row: GoalProgressRow) {
                     text = stringResource(Res.string.goals_by_date, it),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.rowValue(),
                 )
             }
         }
@@ -415,6 +417,7 @@ private fun SnapshotRow(
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
             color = if (negative) MaterialTheme.colorScheme.error else Color.Unspecified,
+            modifier = Modifier.rowValue(),
         )
         if (expanded != null) {
             Icon(
@@ -446,7 +449,7 @@ private fun AssetsVsDebtBars(assetsEur: Double, debtEur: Double, assetsLabel: St
         ).forEach { (label, amount, color) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                Text(StringHelper.formatAmountToString(amount), style = MaterialTheme.typography.bodyMedium)
+                Text(StringHelper.formatAmountToString(amount), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.rowValue())
             }
             Box(
                 modifier = Modifier

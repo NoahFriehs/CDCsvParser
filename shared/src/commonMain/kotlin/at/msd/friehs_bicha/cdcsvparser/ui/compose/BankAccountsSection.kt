@@ -134,7 +134,7 @@ private fun AccountHeadline(name: String, balance: Double?) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(text = name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         if (balance != null) {
-            Text(text = StringHelper.formatAmountToString(balance), style = MaterialTheme.typography.bodyLarge)
+            Text(text = StringHelper.formatAmountToString(balance), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.rowValue())
         }
     }
 }

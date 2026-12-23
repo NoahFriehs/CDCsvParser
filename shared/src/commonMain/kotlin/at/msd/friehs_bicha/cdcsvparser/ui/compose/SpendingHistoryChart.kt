@@ -82,7 +82,7 @@ internal fun SpendingHistoryChart(
     }
     val chart = rememberCartesianChart(
         rememberColumnCartesianLayer(columnProvider = columns, groupSpacing = BAR_GAP, rangeProvider = range),
-        startAxis = rememberMoneyStartAxis(labelColor, gridColor, step = niceStep(maxY - minY, 5)),
+        startAxis = rememberMoneyStartAxis(labelColor, gridColor, range = YRange(minY, maxY), lines = 5),
         bottomAxis = rememberIndexBottomAxis(labelColor, months.size, xLabels = 6, key = months) { i ->
             months.getOrNull(i)?.first?.let { DateFormats.axisMonth(it) } ?: ""
         },

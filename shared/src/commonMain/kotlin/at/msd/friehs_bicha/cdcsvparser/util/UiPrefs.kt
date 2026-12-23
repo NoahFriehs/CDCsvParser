@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.util
 
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.CHART_NET_WORTH_FROM
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.ALLOCATION_EXPANDED
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.ASSISTANT_CONSENT_HOST
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.CHART_BENCHMARK
@@ -40,6 +41,11 @@ object UiPrefs {
     var chartPart: String
         get() = PreferenceStore.str(CHART_PART) ?: ""
         set(value) = PreferenceStore.write(CHART_PART, value)
+
+    /** The day (ISO) the net worth's change counts from in the main chart; "" = the shown range's start. */
+    var chartNetWorthFrom: String
+        get() = PreferenceStore.str(CHART_NET_WORTH_FROM) ?: ""
+        set(value) = PreferenceStore.write(CHART_NET_WORTH_FROM, value)
 
     /** The host the user agreed to send the assistant's figures to; another endpoint asks again. null = never agreed. */
     val assistantConsentHost: String?

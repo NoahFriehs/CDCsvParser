@@ -1,6 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser
 
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.YRange
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.compactEuro
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.widestAxisLabel
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import kotlin.test.AfterTest
@@ -33,5 +35,33 @@ class PrivacyTest {
         assertEquals("1,234.50 €", StringHelper.formatAmountToString(1234.5))
         assertEquals("1.2k €", compactEuro(1200.0, "en-US"))
         assertEquals("0.5", Privacy.mask("0.5"))
+    }
+
+    @Test
+    fun theChartAxisKeepsItsWidthWhenMasked() {
+        val range = YRange(-200.0, 12_400.0)
+        val shown = widestAxisLabel(range, 2_500.0, "en-US", "€")
+        assertEquals("2.5k €", shown)
+        Privacy.set(true)
+        assertEquals(shown, widestAxisLabel(range, 2_500.0, "en-US", "€"))
+    }
+
+    @Test
+    fun figuresInsideADescriptionAreMasked() {
+        val m = Privacy.MASK
+        val cases = mapOf(
+            "Buy trade IE0003XJA0J9 Amundi Prime ACWI, quantity: 1234.56789" to "Buy trade IE0003XJA0J9 Amundi Prime ACWI, quantity: $m",
+            "Kauf IE0003XJA0J9 Fonds, Menge: 1.000" to "Kauf IE0003XJA0J9 Fonds, Menge: $m",
+            "Sparplan 12 Stück Core S&P 500" to "Sparplan $m Stück Core S&P 500",
+            "Miete 850,00 EUR" to "Miete $m EUR",
+            "Fee € 1" to "Fee € $m",
+            "Rechnung 1.234,56 vom 16.07.2025" to "Rechnung $m vom 16.07.2025",
+            // Names, codes and dates are no figures.
+            "AT61 1904 3002 3457 3201 Rate 12" to "AT61 1904 3002 3457 3201 Rate 12",
+            "iShares Core Euro Stoxx 50" to "iShares Core Euro Stoxx 50",
+        )
+        cases.keys.forEach { assertEquals(it, Privacy.maskFigures(it)) }
+        Privacy.set(true)
+        cases.forEach { (shown, masked) -> assertEquals(masked, Privacy.maskFigures(shown)) }
     }
 }

@@ -61,6 +61,9 @@ interface CoreSource {
     /** The salaries' level jumps of the bank data (the FLOWS `FJ` lines). */
     suspend fun salaryJumps(): List<FlowLines.Jump> = emptyList()
 
+    /** The cash flows per month (income is known only inside the bank data's span). */
+    suspend fun flowMonths(): List<FlowLines.Month> = emptyList()
+
     /** One wallet's typed asset state (standard layout). */
     fun getAssetMap(walletId: Int): WalletAssets
 
@@ -144,6 +147,9 @@ object Core : CoreSource {
 
     override suspend fun salaryJumps(): List<FlowLines.Jump> =
         withContext(Dispatchers.Default) { FlowLines.parse(CoreService.query("FLOWS")).jumps }
+
+    override suspend fun flowMonths(): List<FlowLines.Month> =
+        withContext(Dispatchers.Default) { FlowLines.parse(CoreService.query("FLOWS")).months }
 
     override fun getAssetMap(walletId: Int): WalletAssets =
         CoreService.getAssetMap(walletId)

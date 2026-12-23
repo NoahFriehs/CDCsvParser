@@ -23,11 +23,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.app.FireOverview
 import at.msd.friehs_bicha.cdcsvparser.app.FireSettings
@@ -71,6 +73,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_expenses_short
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_footnote
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_in
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_in_euros_of
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_in_todays_euros
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_inflation
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_inputs_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_investable
@@ -178,6 +181,8 @@ fun FireScreen(
     residue: UnpricedResidue.Residue = UnpricedResidue.EMPTY,
 ) {
     var editing by remember { mutableStateOf(false) }
+    // Above the null check: a reload must not flip the choice back to today's euros.
+    var nominal by rememberSaveable { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -193,17 +198,16 @@ fun FireScreen(
             )
             return@Column
         }
-        var nominal by remember { mutableStateOf(false) }
         val shown = remember(fire, nominal) { fire.shown(YearMonth.now(), nominal) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = !nominal, onClick = { nominal = false }, label = { Text(stringResource(Res.string.fire_show_today)) })
             FilterChip(selected = nominal, onClick = { nominal = true }, label = { Text(stringResource(Res.string.fire_show_nominal)) })
         }
-        HeaderCard(fire, shown)
+        HeaderCard(fire, shown, nominal)
         UnpricedResidueNote(residue)
-        InputsCard(fire, shown, onEdit = { editing = true })
+        InputsCard(fire, shown, nominal, onEdit = { editing = true })
         CoastCard(fire)
-        fire.withdrawal?.let { AfterFireCard(it, shown) }
+        fire.withdrawal?.let { AfterFireCard(it, shown, nominal) }
         if (fire.projection.isNotEmpty()) ProjectionCard(fire, nominal)
         Text(
             stringResource(Res.string.fire_footnote),
@@ -229,18 +233,25 @@ private fun ValueRow(label: String, value: String, note: String? = null, emphasi
             value,
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = if (emphasized) FontWeight.Bold else null,
-            modifier = Modifier.padding(start = 12.dp),
+            textAlign = TextAlign.End,
+            modifier = Modifier.rowValue().padding(start = 12.dp),
         )
     }
 }
 
-/** The month note of a figure in future euros; null = today's euros. */
+/**
+ * Which euros a figure of the future view is in: those of its month, or
+ * today's when it has none (never silently); null = the today view.
+ */
 @Composable
-private fun eurosOf(figure: FireOverview.Dated?): String? =
-    figure?.month?.let { stringResource(Res.string.fire_in_euros_of, monthText(it)) }
+private fun eurosOf(figure: FireOverview.Dated?, nominal: Boolean): String? = when {
+    figure == null || !nominal -> null
+    figure.month != null -> stringResource(Res.string.fire_in_euros_of, monthText(figure.month))
+    else -> stringResource(Res.string.fire_in_todays_euros)
+}
 
 @Composable
-private fun HeaderCard(fire: FireOverview, shown: FireOverview.Shown) {
+private fun HeaderCard(fire: FireOverview, shown: FireOverview.Shown, nominal: Boolean) {
     TitledCard(null) {
         ValueRow(stringResource(Res.string.fire_investable), money(fire.investableEur))
         val number = shown.fireNumber
@@ -252,7 +263,7 @@ private fun HeaderCard(fire: FireOverview, shown: FireOverview.Shown) {
             )
             return@TitledCard
         }
-        ValueRow(stringResource(Res.string.fire_number), money(number.eur), note = eurosOf(number))
+        ValueRow(stringResource(Res.string.fire_number), money(number.eur), note = eurosOf(number, nominal))
         Spacer(Modifier.height(4.dp))
         FireProgressBar(fire.progress ?: 0.0)
         Row {
@@ -267,6 +278,7 @@ private fun HeaderCard(fire: FireOverview, shown: FireOverview.Shown) {
                     stringResource(Res.string.fire_time_left, months / 12, months % 12),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.rowValue(),
                 )
             }
         }
@@ -279,7 +291,7 @@ private fun HeaderCard(fire: FireOverview, shown: FireOverview.Shown) {
 }
 
 @Composable
-private fun InputsCard(fire: FireOverview, shown: FireOverview.Shown, onEdit: () -> Unit) {
+private fun InputsCard(fire: FireOverview, shown: FireOverview.Shown, nominal: Boolean, onEdit: () -> Unit) {
     val s = fire.settings
     val notSet = stringResource(Res.string.fire_not_set)
     TitledCard(stringResource(Res.string.fire_inputs_title)) {
@@ -296,17 +308,18 @@ private fun InputsCard(fire: FireOverview, shown: FireOverview.Shown, onEdit: ()
                 } else {
                     null
                 }
-            }, eurosOf(shown.expensesYear)).joinToString(" · ").ifEmpty { null },
+            }, eurosOf(shown.expensesYear, nominal)).joinToString(" · ").ifEmpty { null },
         )
         ValueRow(
             stringResource(Res.string.fire_savings),
-            money(fire.savingsMonthEur ?: 0.0),
-            when (fire.savingsSource) {
+            money(shown.savingsMonth?.eur ?: 0.0),
+            // A flat saving is the same euros in every month: no month to name.
+            listOfNotNull(when (fire.savingsSource) {
                 FireSource.AUTO -> stringResource(Res.string.fire_savings_auto)
                 FireSource.MEASURED -> stringResource(Res.string.fire_savings_measured)
                 FireSource.MANUAL -> stringResource(Res.string.fire_manual)
                 FireSource.NONE -> stringResource(Res.string.fire_savings_none)
-            },
+            }, if (s.savingsIndexed) eurosOf(shown.savingsMonth, nominal) else null).joinToString(" · "),
         )
         ValueRow(
             stringResource(Res.string.fire_savings_growth),
@@ -331,7 +344,7 @@ private fun InputsCard(fire: FireOverview, shown: FireOverview.Shown, onEdit: ()
             shown.pension?.let { money(it.eur) } ?: notSet,
             shown.pension?.let {
                 // In future euros the month note replaces the "today's euros" part.
-                eurosOf(it)
+                eurosOf(it, nominal)
                     ?: s.pensionAge?.let { age -> stringResource(Res.string.fire_pension_from_age, age) }
                     ?: stringResource(Res.string.fire_pension_from_stop)
             },
@@ -392,13 +405,13 @@ private fun CoastCard(fire: FireOverview) {
 
 /** The phase after the saving stops: when, how much is drawn, how long it lasts and how often. */
 @Composable
-private fun AfterFireCard(w: FireOverview.Withdrawal, shown: FireOverview.Shown) {
+private fun AfterFireCard(w: FireOverview.Withdrawal, shown: FireOverview.Shown, nominal: Boolean) {
     TitledCard(stringResource(Res.string.fire_after_title)) {
         ValueRow(stringResource(Res.string.fire_stop), monthText(w.start))
         ValueRow(
             stringResource(Res.string.fire_after_withdraw),
             money(shown.withdrawYear?.eur ?: w.withdrawYearEur),
-            note = listOfNotNull(stringResource(Res.string.fire_after_withdraw_note), eurosOf(shown.withdrawYear)).joinToString(" · "),
+            note = listOfNotNull(stringResource(Res.string.fire_after_withdraw_note), eurosOf(shown.withdrawYear, nominal)).joinToString(" · "),
         )
         w.pensionFrom?.let { ValueRow(stringResource(Res.string.fire_after_pension), monthText(it)) }
         ValueRow(

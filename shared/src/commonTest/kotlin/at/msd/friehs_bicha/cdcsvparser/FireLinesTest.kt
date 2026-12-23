@@ -81,6 +81,36 @@ class FireLinesTest {
     }
 
     @Test
+    fun futureEurosReachTheSavingThatRisesWithInflation() {
+        val now = YearMonth(2026, 1)
+        fun fire(growth: String) = FireOverview.parse(
+            listOf("FI;4;-;-;7.1;15;1990;60;2;-;-;-;-$growth") + coreOutput.drop(1) +
+                listOf("WD;2037-02;11480;-;forever;-;0.9;2090-03"),
+        )!!
+        val indexed = fire("")
+        val today = indexed.savingsMonthEur!!
+        assertEquals(FireOverview.Dated(today, null), indexed.shown(now, future = false).savingsMonth)
+        assertEquals(
+            FireOverview.Dated(today * 1.02.pow(133 / 12.0), YearMonth(2037, 2)),
+            indexed.shown(now, future = true).savingsMonth,
+        )
+        // A flat saving is the same amount in every month's euros.
+        assertEquals(FireOverview.Dated(today, null), fire(";flat").shown(now, future = true).savingsMonth)
+    }
+
+    @Test
+    fun futureEurosWithoutAFireMonthUseTheStop() {
+        // Out of reach (no FIRE month), but the saving stops in 2037-02.
+        val fire = FireOverview.parse(
+            coreOutput.map { if (it.startsWith("FN;")) it.split(';').dropLast(2).joinToString(";") + ";-;-" else it } +
+                listOf("WD;2037-02;11480;-;318;2063-08;0.4;2090-03"),
+        )!!
+        val future = fire.shown(YearMonth(2026, 1), future = true)
+        assertEquals(YearMonth(2037, 2), future.fireNumber!!.month)
+        assertEquals(YearMonth(2037, 2), future.expensesYear!!.month)
+    }
+
+    @Test
     fun futureChartKeepsTheTargetAndTheRecordedHistory() {
         val fire = FireOverview.parse(coreOutput)!!
         val future = fireChartSeries(fire, YearMonth(2026, 1), nominal = true)

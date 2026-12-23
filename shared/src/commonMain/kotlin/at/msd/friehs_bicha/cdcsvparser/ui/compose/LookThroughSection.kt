@@ -241,6 +241,7 @@ private fun SliceRow(label: String, slice: LookThroughLines.Slice) {
                 Fmt.fixed(slice.percent, 1, localeTag) + " %" + "  " +
                     StringHelper.formatAmountToString(slice.eur),
                 style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.rowValue(),
             )
         }
         Spacer(Modifier.height(4.dp))
