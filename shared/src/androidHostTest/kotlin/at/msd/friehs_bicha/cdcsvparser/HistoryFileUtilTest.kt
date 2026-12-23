@@ -171,6 +171,19 @@ class HistoryFileUtilTest {
     }
 
     @Test
+    fun dateRangeStartsBelowTheAccountLinesOfABitpandaExport() {
+        val lines = sequenceOf(
+            "\"Disclaimer: no guarantee\"",
+            "\"Test Person, 1990-01-01\"",
+            "\"Account opened at: 2021-01-01T00:00:00+01:00\"",
+            "\"Transaction ID\",Timestamp,\"Transaction Type\",In/Out",
+            "T1,2022-01-03T10:00:00+01:00,buy,outgoing",
+            "T2,2022-08-07T10:00:00+02:00,sell,incoming",
+        )
+        assertEquals(LocalDate(2022, 1, 3) to LocalDate(2022, 8, 7), HistoryFileUtil.dateRange(lines))
+    }
+
+    @Test
     fun dateRangeSpansTheFirstDayOfEachDataLine() {
         val blockPit = sequenceOf(
             "Date (UTC);Integration Name;Label",

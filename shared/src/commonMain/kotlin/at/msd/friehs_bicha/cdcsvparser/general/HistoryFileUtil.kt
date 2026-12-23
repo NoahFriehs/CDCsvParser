@@ -66,12 +66,18 @@ object HistoryFileUtil {
      * The days a history file covers: the first day on each line after the
      * header, min to max. Only unambiguous formats count (ISO and dotted
      * day.month.year); null = no line carries one (the row shows the
-     * provider alone).
+     * provider alone). Bitpanda's header sits below account lines (a birth
+     * date, the day the account was opened): what stood above it is dropped.
      */
     fun dateRange(lines: Sequence<String>): Pair<LocalDate, LocalDate>? {
         var first: LocalDate? = null
         var last: LocalDate? = null
         for (line in lines.drop(1)) {
+            if ("Transaction ID" in line && "Timestamp" in line) {
+                first = null
+                last = null
+                continue
+            }
             val m = DAY.find(line) ?: continue
             val g = m.groupValues
             val day = runCatching {
