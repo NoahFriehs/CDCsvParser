@@ -26,8 +26,8 @@ data class ChartRangeChange(val amount: Double, val fraction: Double?, val fromK
          * - BONUS: the rewards and their yield on the average [value].
          * - NET_WORTH: the plain change, counted from [netWorthFrom] when
          *   that day is in the range; no percentage from a near-zero start.
-         * - SPENT: the spend after the start point; what it compares with is
-         *   [SpentComparison]'s part.
+         * - SPENT, INVESTED: the money after the start point; what the
+         *   spending compares with is [SpentComparison]'s part.
          * null = no change to show (fewer than two points, a missing P/L).
          */
         fun of(
@@ -36,12 +36,12 @@ data class ChartRangeChange(val amount: Double, val fraction: Double?, val fromK
             estimatedCount: Int = 0,
             pl: List<ChartPoint>? = null,
             toKey: String? = null,
-            /** The SPENT line is the running total (Σ on), not each bucket's own spend. */
+            /** A flow line is the running total (Σ on), not each bucket's own spend. */
             spentCumulative: Boolean = true,
             value: List<ChartPoint>? = null,
             netWorthFrom: LocalDate? = null,
         ): ChartRangeChange? {
-            val skip = if (series == ChartSeries.NET_WORTH || series == ChartSeries.SPENT) 0 else estimatedCount
+            val skip = if (series == ChartSeries.NET_WORTH || series.isFlow) 0 else estimatedCount
             var from = skip.coerceAtLeast(0)
             val to = if (toKey == null) points.lastIndex else points.indexOfFirst { it.key == toKey }
             if (series == ChartSeries.NET_WORTH && netWorthFrom != null) {
@@ -62,7 +62,7 @@ data class ChartRangeChange(val amount: Double, val fraction: Double?, val fromK
                 ChartSeries.BONUS -> ChartRangeChange(last - first, value?.let { yieldOn(it, last - first, points[from].key, points[to].key) })
                 // A flow line holds each bucket's own spend; the cumulative
                 // line (Σ) the running total - both give the spend after the start point.
-                ChartSeries.SPENT -> if (spentCumulative) {
+                ChartSeries.SPENT, ChartSeries.INVESTED -> if (spentCumulative) {
                     ChartRangeChange(last - first, null)
                 } else {
                     ChartRangeChange((from + 1..to).sumOf { points[it].value }, null)

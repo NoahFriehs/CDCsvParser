@@ -45,7 +45,7 @@ internal class ChartPanelState(initialPart: ChartPart, initialFrame: TimeFrame) 
     var selectedSeries by mutableStateOf(ChartSeries.VALUE)
         private set
 
-    /** The Σ toggle: the SPENT series as the running total from the export's start. */
+    /** The Σ toggle: spending and money put in as running totals from the ledger's start. */
     var spentCumulative by mutableStateOf(false)
         private set
 
@@ -77,8 +77,12 @@ internal class ChartPanelState(initialPart: ChartPart, initialFrame: TimeFrame) 
     /** 1W / 1M draw intraday by themselves. */
     val autoFrame: TimeFrame? get() = autoIntradayFrame(savedFrame, range, customRange != null)
 
-    /** What the chart draws. */
+    /** The interval of every line but the spending's. */
     val timeFrame: TimeFrame get() = autoFrame ?: savedFrame
+
+    /** The interval [series] is drawn at (null = a wallet's line or the overlay): spending never goes finer than a day. */
+    fun frameOf(series: ChartSeries?): TimeFrame =
+        if (series == ChartSeries.SPENT) savedFrame.takeIf { it.intradayFrame == null } ?: TimeFrame.DAY else timeFrame
 
     /** The visible span: the custom range wins over the preset row (presets are start-only limits). */
     val rangeStart: LocalDate? get() = customRange?.first ?: range.startDate(today)
@@ -177,9 +181,18 @@ internal class ChartModel(
     /** Both crypto and securities held: the part chips are offered. */
     val partChoice: Boolean,
     val activePart: ChartPart,
+    /** The series on offer ([offeredSeries]), the one drawn outside "All" mode and the ones drawn in it. */
+    val offered: List<ChartSeries>,
+    val selectedSeries: ChartSeries,
+    val visible: Set<ChartSeries>,
+    /** What the chart draws at; [autoFrame] = that interval, when a short range chose it by itself. */
+    val timeFrame: TimeFrame,
+    val autoFrame: TimeFrame?,
     /** The wallet scope the data contains (a stale stored scope reads as null). */
     val activeScope: String?,
     val firstActivity: LocalDate,
+    /** The first day any line has data for (a bank account can start before the first coin). */
+    val firstDay: LocalDate,
     val lastTxDate: LocalDate?,
     val nowTsSec: Long,
     val window: LongRange?,
@@ -194,8 +207,8 @@ internal class ChartModel(
     val benchmarkLoading: Boolean,
     /** The bank data's salary level jumps (the net-worth line marks them). */
     val salaryJumps: List<FlowLines.Jump> = emptyList(),
-    /** The money spent per day over the full ledger (EUR), and the flow months: the spend's comparisons. */
-    val dailySpent: List<DailyPoint> = emptyList(),
+    /** The card + bank spending of every day (EUR), and the flow months: the spending's comparisons. */
+    val spending: List<DailyPoint> = emptyList(),
     val flowMonths: List<FlowLines.Month> = emptyList(),
 ) {
     /** Wallet mode keys off the scope, not the line: a loading wallet line keeps the chip selected. */
@@ -215,6 +228,7 @@ internal fun rememberChartModel(
     walletSeries: List<String>,
     uncostedSeries: List<String>,
     netWorthSeries: Pair<List<String>, List<String>>,
+    spendingDays: List<String>,
     history: Map<String, PriceHistoryProvider.DailyPrices>,
     intraday: Map<String, IntradayHistory.IntradayData>,
     currentPrices: Map<String, Double>,
@@ -231,6 +245,7 @@ internal fun rememberChartModel(
     val flowMonths by produceState(emptyList<FlowLines.Month>(), netWorthSeries.first, state.selectedSeries == ChartSeries.SPENT) {
         if (state.selectedSeries == ChartSeries.SPENT) value = coreOrBusy { core.flowMonths() } ?: value
     }
+    val spending by rememberOffMain(spendingDays, today) { denseSpending(parseSpendDays(spendingDays), today) }
     val walletData by rememberOffMain(walletSeries) { parseWalletSeries(walletSeries) }
     // The aggregate (all-wallets) chart keeps the card scope: the cash
     // wallets (EUR, USD, ...) are first-class per-wallet scope entries (face
@@ -255,7 +270,7 @@ internal fun rememberChartModel(
     }
     val partSpent = partSpentDaily?.takeIf { it.first == aggregateWallets.keys }?.second
     val spentKnown = activePart == ChartPart.ALL || partSpent != null
-    val aggregateSpent = if (activePart == ChartPart.ALL) seriesData[ChartSeries.SPENT].orEmpty() else partSpent.orEmpty()
+    val aggregateSpent = if (activePart == ChartPart.ALL) seriesData[ChartSeries.INVESTED].orEmpty() else partSpent.orEmpty()
     // A re-parse replaces the ledger: a stored scope the new file does not
     // contain falls back to the aggregate view (and clears the stored
     // selection so a later file does not silently re-activate it).
@@ -263,7 +278,16 @@ internal fun rememberChartModel(
     LaunchedEffect(walletData) {
         if (activeScope == null && walletScope != null) onWalletScopeChanged(null)
     }
-    val timeFrame = state.timeFrame
+    // A line the model does not have (spending without a card or bank file,
+    // or with a part chosen) falls back to the portfolio's value.
+    val offered = remember(spending.isNotEmpty(), aggregateWallets.isNotEmpty(), activePart, state.isAll, state.timeFrame) {
+        offeredSeries(spending.isNotEmpty(), aggregateWallets.isNotEmpty(), activePart, state.isAll, state.timeFrame)
+    }
+    val selectedSeries = state.selectedSeries.takeIf { it in offered } ?: ChartSeries.VALUE
+    val visible = remember(offered, state.allVisible) {
+        state.allVisible.intersect(offered.toSet()).ifEmpty { offered.toSet() }
+    }
+    val timeFrame = state.frameOf(selectedSeries.takeIf { activeScope == null && !state.isAll })
     val rangeStart = state.rangeStart
     val rangeEnd = state.rangeEnd
     // The custom range never goes before the first activity day.
@@ -279,11 +303,13 @@ internal fun rememberChartModel(
         val legs = TransferCost.parse(uncostedSeries).filter { it.currency in aggregateWallets.keys }
         TransferCost.dailyFlows(legs, history.mapValues { it.value.points }, currentPrices).map { DailyPoint(it.first, it.second) }
     }
-    val historical by rememberOffMain(aggregateWallets, priceSeriesMap, aggregateSpent, transferFlow, timeFrame, currentPrices) {
+    // What the tile "Invested" counts, so the running total ends at it.
+    val invested by rememberOffMain(aggregateSpent, transferFlow) { investedFlow(aggregateSpent, transferFlow) }
+    val historical by rememberOffMain(aggregateWallets, priceSeriesMap, invested, timeFrame, currentPrices) {
         historicalStockSeries(
             walletSeries = aggregateWallets,
             prices = priceSeriesMap,
-            spentPoints = aggregateSpent + transferFlow,
+            spentPoints = invested,
             frame = timeFrame,
             today = today,
             currentPrices = currentPrices,
@@ -342,7 +368,7 @@ internal fun rememberChartModel(
     val spentCumulative = state.spentCumulative
     // Every series in the display currency, each bucket at its own day's rate.
     val display by DisplayCurrency.state.collectAsState()
-    // ALL FOUR series of the current frame (see [aggregateFrameSeries]); the
+    // The core-built series of the current frame (see [aggregateFrameSeries]); the
     // intraday frames' stock series are computed for all series at once.
     // Net worth is the whole of it: offered without a part chosen. Its
     // day-level inputs (cash, bank, sheet) are parsed once here; the
@@ -378,7 +404,7 @@ internal fun rememberChartModel(
         }
     }
     val frameSeries by rememberOffMain(
-        aggregateSpent, historical, subDaily, transferFlow, timeFrame, window, nowTsSec, rangeStart, rangeEnd,
+        invested, spending, historical, subDaily, transferFlow, timeFrame, window, nowTsSec, rangeStart, rangeEnd,
         spentCumulative, spentKnown, history, intraday, currentPrices, aggregateWallets, display, netWorth,
         netWorthInputs,
     ) {
@@ -405,7 +431,7 @@ internal fun rememberChartModel(
         }
         aggregateFrameSeries(
             timeFrame = timeFrame,
-            aggregateSpent = aggregateSpent,
+            aggregateInvested = invested,
             historical = historical,
             intradayStock = intradayStock,
             subSpentRows = subSpent,
@@ -416,6 +442,9 @@ internal fun rememberChartModel(
             spentCumulative = spentCumulative,
             spentKnown = spentKnown,
         ).let { m ->
+            if (spending.isEmpty() || frame != null) m
+            else m + (ChartSeries.SPENT to (spendingLine(spending, timeFrame, spentCumulative, rangeStart, rangeEnd) to 0))
+        }.let { m ->
             val inputs = netWorthInputs
             val line = netWorth
             when {
@@ -435,13 +464,12 @@ internal fun rememberChartModel(
         }.mapValues { (_, v) -> v.first.inDisplayCurrency() to v.second }
     }
     val isAll = state.isAll
-    val allVisible = state.allVisible
-    val overlay by rememberOffMain(frameSeries, allVisible, isAll) {
+    val overlay by rememberOffMain(frameSeries, visible, isAll) {
         if (!isAll) {
             null
         } else {
             alignOverlay(
-                allVisible.map { s ->
+                visible.map { s ->
                     val (pts, est) = frameSeries[s] ?: (emptyList<ChartPoint>() to 0)
                     OverlaySeries(s, pts, est)
                 },
@@ -471,7 +499,6 @@ internal fun rememberChartModel(
         }
     }
     // ---- Benchmark (the VALUE line on the daily frames only) ----
-    val selectedSeries = state.selectedSeries
     val benchmark = BenchmarkChoice.symbol
     val benchmarkAllowed = activeScope == null && !isAll && selectedSeries == ChartSeries.VALUE && intradayFrame == null
     val benchmarkDays = (today.toEpochDays() - firstActivity.toEpochDays() + 1).toInt().coerceAtLeast(1)
@@ -508,8 +535,14 @@ internal fun rememberChartModel(
         walletData = walletData,
         partChoice = partChoice,
         activePart = activePart,
+        offered = offered,
+        selectedSeries = selectedSeries,
+        visible = visible,
+        timeFrame = timeFrame,
+        autoFrame = state.autoFrame.takeIf { it == timeFrame },
         activeScope = activeScope,
         firstActivity = firstActivity,
+        firstDay = spending.firstOrNull()?.date?.let { minOf(it, firstActivity) } ?: firstActivity,
         lastTxDate = lastTxDate,
         nowTsSec = nowTsSec,
         window = window,
@@ -521,7 +554,7 @@ internal fun rememberChartModel(
         benchmarkChange = benchmarkDrawn?.second,
         benchmarkLoading = benchmarkDaily == null,
         salaryJumps = salaryJumps,
-        dailySpent = if (spentKnown) aggregateSpent else emptyList(),
+        spending = spending,
         flowMonths = flowMonths,
     )
 }

@@ -72,10 +72,10 @@ class ChartDataTest {
             ),
         )
         assertEquals(ChartSeries.coreSeries.size, parsed.size)
-        assertEquals(2, parsed[ChartSeries.SPENT]!!.size) // malformed 3rd row skipped
+        assertEquals(2, parsed[ChartSeries.INVESTED]!!.size) // malformed 3rd row skipped
         assertEquals(1, parsed[ChartSeries.VALUE]!!.size)
-        assertEquals(100.0, parsed[ChartSeries.SPENT]!!.first().value, 1e-9)
-        assertEquals(-20.0, parsed[ChartSeries.SPENT]!!.last().value, 1e-9)
+        assertEquals(100.0, parsed[ChartSeries.INVESTED]!!.first().value, 1e-9)
+        assertEquals(-20.0, parsed[ChartSeries.INVESTED]!!.last().value, 1e-9)
     }
 
     @Test

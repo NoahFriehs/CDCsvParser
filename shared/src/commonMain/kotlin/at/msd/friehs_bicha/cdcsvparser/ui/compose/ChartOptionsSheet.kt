@@ -49,9 +49,10 @@ internal fun ChartOptionsSheet(
             Text(stringResource(Res.string.chart_options), style = MaterialTheme.typography.titleMedium)
             SheetLabel(Res.string.chart_options_series)
             ChartSeriesRow(
+                offered = model.offered,
                 isAll = state.isAll,
-                allVisible = state.allVisible,
-                selectedSeries = state.selectedSeries,
+                allVisible = model.visible,
+                selectedSeries = model.selectedSeries,
                 spentCumulative = state.spentCumulative,
                 enabled = !model.inWalletMode,
                 onAllClick = state::toggleAll,
@@ -60,7 +61,7 @@ internal fun ChartOptionsSheet(
             )
             SheetLabel(Res.string.range_custom)
             ChartCustomRangeChip(state.customRange) { state.open(ChartSheet.RANGE) }
-            if (state.selectedSeries == ChartSeries.NET_WORTH && !state.isAll) {
+            if (model.selectedSeries == ChartSeries.NET_WORTH && !state.isAll) {
                 SheetLabel(Res.string.chart_net_worth_start)
                 PanelChip(
                     selected = state.netWorthFrom != null,

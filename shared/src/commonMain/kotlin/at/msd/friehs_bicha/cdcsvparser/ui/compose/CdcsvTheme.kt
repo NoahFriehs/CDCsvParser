@@ -157,6 +157,10 @@ private val DarkSliceColors = listOf(
 fun chartPlColor(): Color =
     if (isSystemInDarkTheme()) Color(0xFF4ADE80) else Color(0xFF16A34A)
 
+/** The money put in, in the chart overlay. */
+@Composable
+fun chartInvestedColor(): Color = if (isSystemInDarkTheme()) Color(0xFF38BDF8) else Color(0xFF0284C7)
+
 /** A gain; the dark variant is brightened like [chartPlColor]'s. */
 @Composable
 fun trendUpColor(): Color = if (isSystemInDarkTheme()) Color(0xFF7DD48A) else Color(0xFF1B7F3B)

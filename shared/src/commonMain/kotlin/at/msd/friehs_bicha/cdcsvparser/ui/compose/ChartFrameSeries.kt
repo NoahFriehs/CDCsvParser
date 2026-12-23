@@ -3,9 +3,9 @@ package at.msd.friehs_bicha.cdcsvparser.ui.compose
 import kotlinx.datetime.LocalDate
 
 /**
- * ALL FOUR aggregate series of the current frame as (points, estimated
+ * The four series built on the core's daily lines, for the current frame, as (points, estimated
  * prefix): single mode just picks its own entry, "All" aligns and overlays
- * the visible ones. The spent flow comes from the daily core rows on the
+ * the visible ones. The invested flow comes from the daily core rows on the
  * daily frames (bucketed + ranged) and from the windowed sub-daily rows on
  * the intraday frames.
  *
@@ -16,7 +16,7 @@ import kotlinx.datetime.LocalDate
  */
 fun aggregateFrameSeries(
     timeFrame: TimeFrame,
-    aggregateSpent: List<DailyPoint>,
+    aggregateInvested: List<DailyPoint>,
     historical: HistoricalSeries,
     intradayStock: HistoricalSeries?,
     subSpentRows: List<String>?,
@@ -25,7 +25,7 @@ fun aggregateFrameSeries(
     rangeStart: LocalDate?,
     rangeEnd: LocalDate?,
     spentCumulative: Boolean,
-    /** false while a part's own spent is still loading: SPENT and P/L are left out, not drawn wrong. */
+    /** false while a part's own spent is still loading: INVESTED and P/L are left out, not drawn wrong. */
     spentKnown: Boolean = true,
 ): Map<ChartSeries, Pair<List<ChartPoint>, Int>> {
     val m = LinkedHashMap<ChartSeries, Pair<List<ChartPoint>, Int>>()
@@ -37,7 +37,7 @@ fun aggregateFrameSeries(
         // running total on the window grid (the pre-window slots carry in);
         // Σ OFF windows it to the visible span so the flow line keeps
         // showing only the window.
-        m[ChartSeries.SPENT] = if (spentCumulative) {
+        m[ChartSeries.INVESTED] = if (spentCumulative) {
             intradaySpentCumulative(
                 parseSubDailySpent(sub), nowTsSec, frame, win.first, win.last,
             ) to 0
@@ -56,8 +56,8 @@ fun aggregateFrameSeries(
         // Σ ON: prefix sum over the FULL-HISTORY buckets first, limit
         // afterwards - the first visible bucket carries all pre-window
         // spend (inception reference).
-        val spentBuckets = bucketize(aggregateSpent, timeFrame, isFlow = true)
-        m[ChartSeries.SPENT] = limitRange(
+        val spentBuckets = bucketize(aggregateInvested, timeFrame, isFlow = true)
+        m[ChartSeries.INVESTED] = limitRange(
             if (spentCumulative) cumulative(spentBuckets) else spentBuckets,
             0,
             timeFrame,
@@ -68,7 +68,7 @@ fun aggregateFrameSeries(
         m[ChartSeries.PL] = limitRange(historical.pl, est, timeFrame, rangeStart, rangeEnd)
         m[ChartSeries.BONUS] = limitRange(historical.bonus, est, timeFrame, rangeStart, rangeEnd)
         if (!spentKnown) {
-            m.remove(ChartSeries.SPENT)
+            m.remove(ChartSeries.INVESTED)
             m.remove(ChartSeries.PL)
         }
     }

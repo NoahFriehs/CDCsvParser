@@ -60,7 +60,6 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.range_ytd
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.series_all
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.series_bonus
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.series_portfolio_value
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.series_spent
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings_account
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings_display_privacy
@@ -465,9 +464,9 @@ class ComposeUiTest {
         // The range row sits under the chart; the series chips are in the options sheet.
         waitForScrolling(By.text(str(Res.string.range_all)), "range row not posted")
         openChartOptions()
-        // On a narrow screen the Spent chip sits beyond the row's viewport.
-        if (device.findObject(By.text(str(Res.string.series_spent))) == null) swipeSeriesRowToLeft()
-        waitText(str(Res.string.series_spent))
+        // On a narrow screen the Invested chip sits beyond the row's viewport.
+        if (device.findObject(By.text(str(Res.string.invested_label))) == null) swipeSeriesRowToLeft()
+        waitText(str(Res.string.invested_label))
         closeChartOptions()
     }
 
@@ -776,7 +775,7 @@ class ComposeUiTest {
         ensureOnOverview()
         parseTestUpload()
         val series = listOf(
-            str(Res.string.series_spent),
+            str(Res.string.invested_label),
             str(Res.string.series_portfolio_value),
             str(Res.string.profit_loss),
             str(Res.string.series_bonus),

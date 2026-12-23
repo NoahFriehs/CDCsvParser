@@ -56,6 +56,8 @@ internal fun ChartPanel(
     uncostedSeries: List<String> = emptyList(),
     /** The net-worth line's core inputs: bank balances + the snapshot lines. */
     netWorthSeries: Pair<List<String>, List<String>> = emptyList<String>() to emptyList(),
+    /** The core's spending days (card + bank), see [parseSpendDays]. */
+    spendingDays: List<String> = emptyList(),
     /** ISIN -> fund name: a securities chip shows the (shortened) name. */
     walletNames: Map<String, String> = emptyMap(),
     history: Map<String, PriceHistoryProvider.DailyPrices>,
@@ -77,6 +79,7 @@ internal fun ChartPanel(
         walletSeries = walletSeries,
         uncostedSeries = uncostedSeries,
         netWorthSeries = netWorthSeries,
+        spendingDays = spendingDays,
         history = history,
         intraday = intraday,
         currentPrices = currentPrices,
@@ -85,9 +88,9 @@ internal fun ChartPanel(
         core = core,
     )
     val activeScope = model.activeScope
-    val timeFrame = state.timeFrame
-    val autoFrame = state.autoFrame
-    val selectedSeries = state.selectedSeries
+    val timeFrame = model.timeFrame
+    val autoFrame = model.autoFrame
+    val selectedSeries = model.selectedSeries
     val isAll = state.isAll
     val overlay = model.overlay
     val benchmark = BenchmarkChoice.symbol
@@ -123,18 +126,18 @@ internal fun ChartPanel(
             )
         }
     }
-    val spentComparison by rememberOffMain(rangeChange, touchedKey, points, selectedSeries, model.dailySpent, model.flowMonths) {
+    val spentComparison by rememberOffMain(rangeChange, touchedKey, points, selectedSeries, model.spending, model.flowMonths) {
         val since = rangeChange?.fromKey
         val until = touchedKey ?: points.lastOrNull()?.key
-        if (selectedSeries != ChartSeries.SPENT || since == null || until == null) {
+        if (selectedSeries != ChartSeries.SPENT || since == null || until == null || model.spending.isEmpty()) {
             null
         } else {
-            SpentComparison.of(model.dailySpent, model.flowMonths, model.firstActivity, state.today, since, until)
+            SpentComparison.of(model.spending, model.flowMonths, model.spending.first().date, state.today, since, until)
         }
     }
     val visibleStock = when {
         inWalletMode -> true   // the wallet line is a valued (stock) line
-        isAll -> state.allVisible.any { !it.isFlow }
+        isAll -> model.visible.any { !it.isFlow }
         else -> !selectedSeries.isFlow
     }
     val historyIncomplete = visibleStock &&
@@ -187,10 +190,11 @@ internal fun ChartPanel(
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val gridColor = MaterialTheme.colorScheme.outlineVariant
     // One clearly distinct color per series for the overlay
-    // (brand primary/secondary/tertiary + a green for P/L).
+    // (brand primary/secondary/tertiary + a green for P/L, a blue for the money put in).
     val seriesColors: Map<ChartSeries, Color> = linkedMapOf(
         ChartSeries.VALUE to MaterialTheme.colorScheme.primary,
         ChartSeries.SPENT to MaterialTheme.colorScheme.secondary,
+        ChartSeries.INVESTED to chartInvestedColor(),
         ChartSeries.PL to chartPlColor(),
         ChartSeries.BONUS to MaterialTheme.colorScheme.tertiary,
         ChartSeries.NET_WORTH to MaterialTheme.colorScheme.inversePrimary,
@@ -313,7 +317,7 @@ internal fun ChartPanel(
         )
         ChartSheet.RANGE -> ChartRangeDialog(
             today = state.today,
-            minDate = model.firstActivity,
+            minDate = model.firstDay,
             initial = state.customRange,
             onDismiss = state::close,
             onApply = state::applyCustomRange,

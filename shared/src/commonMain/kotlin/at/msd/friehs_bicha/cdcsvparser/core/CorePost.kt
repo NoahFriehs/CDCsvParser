@@ -237,7 +237,8 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     val uncostedRows: List<String> = getUncostedLegs()?.toList() ?: emptyList<String>().also { nullRead("uncosted legs") }
     FileLog.i(TAG, "chart series post: ${dailyRows.size} daily, ${walletRows.size} wallet rows, ${uncostedRows.size} uncosted legs")
     val bankRows = if (hasBank) CoreService.query("BANKSERIES") else emptyList()
-    chartSeriesFeed.post(ChartSeries(dailyRows, walletRows, uncostedRows, bankRows to CoreService.netWorthSnapshot()))
+    val spendingRows = if (hasCardTx) CoreService.query("SPENDDAYS") else emptyList()
+    chartSeriesFeed.post(ChartSeries(dailyRows, walletRows, uncostedRows, bankRows to CoreService.netWorthSnapshot(), spendingRows))
 
     //get transactions from core and post them
     val transactions = getTransactionsAsString() ?: emptyArray<String>().also { nullRead("transactions") }

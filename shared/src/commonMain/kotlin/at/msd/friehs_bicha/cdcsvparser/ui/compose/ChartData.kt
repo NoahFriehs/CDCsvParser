@@ -35,18 +35,22 @@ import kotlin.math.roundToLong
 enum class ChartSeries(
     val rawKey: String,
     /**
-     * Flow series (money spent) are summed per bucket; stock series (assets,
+     * Flow series (money put in, spending) are summed per bucket; stock series (assets,
      * P/L, rewards) use the last daily point inside the bucket.
      */
     val isFlow: Boolean,
 ) {
-    SPENT("spent", true),
+    /** The core's "spent": the money put into coins and securities. */
+    INVESTED("spent", true),
     VALUE("value", false),
     PL("pl", false),
     BONUS("bonus", false),
 
     /** App-built (no core daily line): portfolio + cash + bank + the balance sheet ([netWorthSeries]). */
-    NET_WORTH("networth", false);
+    NET_WORTH("networth", false),
+
+    /** App-built from the core's spending days: card + bank payments, never finer than a day ([spendingLine]). */
+    SPENT("spending", true);
 
     companion object {
         val fromRaw: (String) -> ChartSeries? = { key ->
@@ -54,10 +58,10 @@ enum class ChartSeries(
         }
 
         /** The series the core's daily lines carry (the rest are app-built). */
-        val coreSeries: List<ChartSeries> = listOf(SPENT, VALUE, PL, BONUS)
+        val coreSeries: List<ChartSeries> = listOf(INVESTED, VALUE, PL, BONUS)
 
         /** Chip order: the portfolio value first (the default selection). */
-        val chipOrder: List<ChartSeries> = listOf(VALUE, NET_WORTH, SPENT, PL, BONUS)
+        val chipOrder: List<ChartSeries> = listOf(VALUE, NET_WORTH, SPENT, INVESTED, PL, BONUS)
     }
 }
 

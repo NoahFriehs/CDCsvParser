@@ -26,4 +26,6 @@ data class ChartSeries(
      * the net-worth snapshot lines (`NW`, `GP`, `SV`).
      */
     val netWorth: Pair<List<String>, List<String>> = emptyList<String>() to emptyList(),
+    /** The card + bank spending per day ("DAY;YYYY-MM-DD;eur"); empty without a card or bank account. */
+    val spending: List<String> = emptyList(),
 )

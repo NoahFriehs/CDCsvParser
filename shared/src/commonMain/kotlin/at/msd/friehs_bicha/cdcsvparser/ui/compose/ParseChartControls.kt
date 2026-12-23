@@ -50,6 +50,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_range_gain
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_show_values
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_wallet_total
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.profit_loss
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.invested_label
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.range_active
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.range_all
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.range_custom
@@ -90,18 +91,20 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The series row: the "All" chip + the four series; in All mode the four
- * act as visibility toggles, tapping "All" again exits. The Σ toggle (spent
- * as the running total) rides the same row - disabled whenever the SPENT
- * series is not visible. Wallet mode draws ONE line (the selected wallet's
+ * The series row: the "All" chip + the [offered] series; in All mode they
+ * act as visibility toggles, tapping "All" again exits. The Σ toggle (spending
+ * and money put in as running totals) rides the same row - disabled whenever
+ * neither is visible. Wallet mode draws ONE line (the selected wallet's
  * valued balance): the aggregate series selection is meaningless there, so
  * the whole row is disabled ([enabled] = false) - the selection state itself
  * is untouched and comes back when the wallet scope is cleared. The row
- * scrolls horizontally: six chips do not fit a phone width, and a scroll
+ * scrolls horizontally: the chips do not fit a phone width, and a scroll
  * keeps each at its natural width.
  */
 @Composable
 internal fun ChartSeriesRow(
+    /** The series the model can draw ([offeredSeries]). */
+    offered: List<ChartSeries>,
     isAll: Boolean,
     allVisible: Set<ChartSeries>,
     selectedSeries: ChartSeries,
@@ -123,7 +126,7 @@ internal fun ChartSeriesRow(
             onClick = onAllClick,
             label = stringResource(Res.string.series_all),
         )
-        ChartSeries.chipOrder.forEach { series ->
+        offered.forEach { series ->
             PanelChip(
                 selected = if (enabled)
                     if (isAll) series in allVisible else selectedSeries == series
@@ -133,11 +136,10 @@ internal fun ChartSeriesRow(
                 label = stringResource(series.labelRes),
             )
         }
-        val spentVisible = if (isAll) ChartSeries.SPENT in allVisible
-            else selectedSeries == ChartSeries.SPENT
+        val flowVisible = if (isAll) allVisible.any { it.isFlow } else selectedSeries.isFlow
         PanelChip(
             selected = spentCumulative,
-            enabled = spentVisible && enabled,
+            enabled = flowVisible && enabled,
             onClick = onCumulativeClick,
             // The glyph is language-neutral; the localised name is the
             // accessibility label.
@@ -430,6 +432,7 @@ internal fun ChartScopeRow(
 internal val ChartSeries.labelRes: StringResource
     get() = when (this) {
         ChartSeries.SPENT -> Res.string.series_spent
+        ChartSeries.INVESTED -> Res.string.invested_label
         ChartSeries.VALUE -> Res.string.series_portfolio_value
         ChartSeries.PL -> Res.string.profit_loss
         ChartSeries.BONUS -> Res.string.series_bonus

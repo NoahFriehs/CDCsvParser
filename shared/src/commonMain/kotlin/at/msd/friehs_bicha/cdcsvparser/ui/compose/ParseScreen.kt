@@ -83,6 +83,8 @@ fun ParseScreen(
     uncostedSeries: List<String> = emptyList(),
     /** The chart's net-worth inputs (bank balances, sheet values), see [ChartSeries][at.msd.friehs_bicha.cdcsvparser.core.ChartSeries]. */
     netWorthSeries: Pair<List<String>, List<String>> = emptyList<String>() to emptyList(),
+    /** The core's spending days (card + bank), see [parseSpendDays]. */
+    spendingDays: List<String> = emptyList(),
     /** ISIN -> fund name: the chart's wallet chips show the name. */
     walletNames: Map<String, String> = emptyMap(),
     /** Fetched daily EUR price history per currency (may arrive in parts). */
@@ -179,6 +181,7 @@ fun ParseScreen(
                         walletSeries = walletSeries,
                         uncostedSeries = uncostedSeries,
                         netWorthSeries = netWorthSeries,
+                        spendingDays = spendingDays,
                         walletNames = walletNames,
                         history = history,
                         intraday = intraday,

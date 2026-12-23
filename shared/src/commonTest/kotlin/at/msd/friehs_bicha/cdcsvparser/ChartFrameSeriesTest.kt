@@ -30,7 +30,7 @@ class ChartFrameSeriesTest {
 
     private fun daily(rangeStart: LocalDate?, cumulative: Boolean) = aggregateFrameSeries(
         timeFrame = TimeFrame.DAY,
-        aggregateSpent = spent,
+        aggregateInvested = spent,
         historical = historical,
         intradayStock = null,
         subSpentRows = null,
@@ -45,7 +45,7 @@ class ChartFrameSeriesTest {
     fun `a part whose own spent is still loading draws no spent and no P L`() {
         val m = aggregateFrameSeries(
             timeFrame = TimeFrame.DAY,
-            aggregateSpent = emptyList(),
+            aggregateInvested = emptyList(),
             historical = historical,
             intradayStock = null,
             subSpentRows = null,
@@ -62,13 +62,13 @@ class ChartFrameSeriesTest {
     @Test
     fun `daily frame ranges the spent flow`() {
         val m = daily(rangeStart = d2, cumulative = false)
-        assertEquals(pts(d2 to 20.0, d3 to 30.0) to 0, m[ChartSeries.SPENT])
+        assertEquals(pts(d2 to 20.0, d3 to 30.0) to 0, m[ChartSeries.INVESTED])
     }
 
     @Test
     fun `daily cumulative spent carries the pre-range total into the first bucket`() {
         val m = daily(rangeStart = d2, cumulative = true)
-        assertEquals(pts(d2 to 30.0, d3 to 60.0) to 0, m[ChartSeries.SPENT])
+        assertEquals(pts(d2 to 30.0, d3 to 60.0) to 0, m[ChartSeries.INVESTED])
     }
 
     @Test
@@ -83,7 +83,7 @@ class ChartFrameSeriesTest {
     fun `intraday frame without rows or window has no series`() {
         fun intraday(rows: List<String>?, window: LongRange?) = aggregateFrameSeries(
             timeFrame = TimeFrame.HOURS_6,
-            aggregateSpent = spent,
+            aggregateInvested = spent,
             historical = historical,
             intradayStock = historical,
             subSpentRows = rows,
@@ -101,7 +101,7 @@ class ChartFrameSeriesTest {
     fun `intraday frame without the stock rows only has the spent series`() {
         val m = aggregateFrameSeries(
             timeFrame = TimeFrame.HOURS_6,
-            aggregateSpent = spent,
+            aggregateInvested = spent,
             historical = historical,
             intradayStock = null,
             subSpentRows = emptyList(),
@@ -111,7 +111,7 @@ class ChartFrameSeriesTest {
             rangeEnd = null,
             spentCumulative = false,
         )
-        assertEquals(setOf(ChartSeries.SPENT), m.keys)
+        assertEquals(setOf(ChartSeries.INVESTED), m.keys)
     }
 
     @Test
