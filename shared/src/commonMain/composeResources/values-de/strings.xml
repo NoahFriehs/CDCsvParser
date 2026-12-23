@@ -125,6 +125,7 @@
     <string name="password_forgotten">Passwort vergessen?</string>
     <string name="error_noEmail">Bitte geben Sie Ihre E-Mail-Adresse ein</string>
     <string name="to_amount">Erhalten</string>
+    <string name="given_amount">Abgegeben</string>
     <string name="transaction_hash">Transaktions-Hash</string>
     <string name="about_us">Über uns</string>
     <string name="about_developer">Entwickler</string>
@@ -453,6 +454,7 @@
     <string name="tx_kind_crypto_bounty_credited">Prämie</string>
     <string name="tx_kind_crypto_gift_received">Geschenk erhalten</string>
     <string name="tx_kind_stock_split">Aktiensplit</string>
+    <string name="tx_kind_coin_swap">Tausch</string>
     <string name="signup_heading">Konto erstellen</string>
     <!-- Navigation: bottom-bar tabs and per-screen titles -->
     <string name="tab_overview">Übersicht</string>

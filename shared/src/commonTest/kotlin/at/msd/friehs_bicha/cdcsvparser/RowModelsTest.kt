@@ -3,8 +3,11 @@ package at.msd.friehs_bicha.cdcsvparser
 import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.given_amount
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.to_amount
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.transaction_type_credit
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.transaction_type_debit
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_coin_swap
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_crypto_deposit
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_crypto_purchase
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_crypto_sale
@@ -14,6 +17,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_security_sell
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionData
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionType
+import at.msd.friehs_bicha.cdcsvparser.ui.display.ActivityFilter
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ProfitTrend
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionIcon
@@ -29,6 +33,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.priceRows
 import at.msd.friehs_bicha.cdcsvparser.ui.display.rowKindLabel
 import at.msd.friehs_bicha.cdcsvparser.ui.display.shownTransactionHash
 import at.msd.friehs_bicha.cdcsvparser.ui.display.sortWalletRows
+import at.msd.friehs_bicha.cdcsvparser.ui.display.toSideLabel
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionIcon
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionLabel
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionRow
@@ -189,6 +194,51 @@ class RowModelsTest {
         assertEquals(Res.string.transaction_type_credit, rowKindLabel(str, "ETH", 0.1, "", isCard = false))
         assertNull(rowKindLabel(str, "EUR", -12.0, "Bakery", isCard = true))
         assertEquals(Res.string.tx_kind_crypto_deposit, rowKindLabel(TransactionType.crypto_deposit, "ETH", 0.1, "", isCard = false))
+    }
+
+    private fun swapRow(currency: String, amount: Double, toCurrency: String, toAmount: Double, type: TransactionType, isCard: Boolean = false) =
+        Transaction(
+            transactionId = 1,
+            description = "Bitpanda swap",
+            walletId = 0,
+            date = LocalDateTime(2026, 10, 16, 15, 9, 10),
+            currencyType = currency,
+            amount = amount,
+            nativeAmount = 0.0,
+            transactionType = type,
+            toCurrency = toCurrency,
+            toAmount = toAmount,
+            isCard = isCard,
+        )
+
+    @Test
+    fun aCoinSwapReadsAsASwapAndNamesTheCoinGiven() {
+        val swap = swapRow("VSN", 0.26, "XFI", 0.38, TransactionType.STRING)
+        assertEquals("XFI", swap.swappedFrom)
+        assertEquals(Res.string.tx_kind_coin_swap, transactionRow(swap).kindLabel)
+        // Found by either coin, in the search and in the asset filter.
+        assertTrue(ActivityFilter(query = "xfi").matches(transactionRow(swap)))
+        assertTrue(ActivityFilter(assets = setOf("XFI")).matches(transactionRow(swap)))
+        assertTrue(ActivityFilter(assets = setOf("VSN")).matches(transactionRow(swap)))
+        assertFalse(ActivityFilter(query = "hippo").matches(transactionRow(swap)))
+    }
+
+    @Test
+    fun aRowWithoutTwoCoinsIsNoSwap() {
+        val str = TransactionType.STRING
+        assertEquals("", swapRow("BTC", 0.1, "EUR", 500.0, TransactionType.crypto_purchase).swappedFrom)
+        assertEquals("", swapRow("EUR", -99.0, "CRO", 282.0, TransactionType.viban_purchase).swappedFrom)
+        assertEquals("", swapRow("ETH", 0.1, "", 0.0, str).swappedFrom)
+        assertEquals("", swapRow("ETH", 0.1, "EUR", 5.0, str).swappedFrom)
+        assertEquals("", swapRow("ETH", 0.1, "BTC", 0.01, str, isCard = true).swappedFrom)
+    }
+
+    @Test
+    fun theToSideIsWhatWasGivenUnlessTheRowsOwnAmountLeft() {
+        // A purchase or a swap: the row's coin arrived, the to-side paid for it.
+        assertEquals(Res.string.given_amount, toSideLabel(0.26))
+        // A sale, or cash turned into a coin: the row's amount left, the to-side came in.
+        assertEquals(Res.string.to_amount, toSideLabel(-0.1))
     }
 
     @Test

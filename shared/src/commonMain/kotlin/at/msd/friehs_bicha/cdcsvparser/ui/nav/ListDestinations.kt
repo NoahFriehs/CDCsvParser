@@ -60,6 +60,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.rowKindLabel
 import at.msd.friehs_bicha.cdcsvparser.ui.display.rowSourceOf
 import at.msd.friehs_bicha.cdcsvparser.ui.display.shownTransactionHash
 import at.msd.friehs_bicha.cdcsvparser.ui.display.titleCaseKind
+import at.msd.friehs_bicha.cdcsvparser.ui.display.toSideLabel
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.walletDailyValues
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionDetailState
@@ -207,7 +208,7 @@ fun TransactionDetailDestination(transactionId: Int, onGone: () -> Unit, onEditM
     // A known CDC kind gets its label; card rows carry their own type text.
     val rawType = tx.getTxTypeString()
     val kindLabel = if (rawType == tx.transactionType?.name) {
-        rowKindLabel(tx.transactionType, tx.currencyType, tx.amount.toDouble(), tx.description, tx.isCard)
+        rowKindLabel(tx.transactionType, tx.currencyType, tx.amount.toDouble(), tx.description, tx.isCard, isSwap = tx.swappedFrom.isNotEmpty())
     } else {
         null
     }
@@ -222,6 +223,7 @@ fun TransactionDetailDestination(transactionId: Int, onGone: () -> Unit, onEditM
         toAmount = tx.toAmount?.takeIf { it != 0.0 }?.let { to ->
             tx.toCurrency?.takeIf { it != "" }?.let { StringHelper.formatAmountToString(to, 6, it) }
         },
+        toLabel = stringResource(toSideLabel(tx.amount)),
         txHash = shownTransactionHash(tx.transHash),
         currency = tx.currencyType,
         valueEur = priced?.firstOrNull()?.nativeAmount?.takeIf { it != UNKNOWN_VALUE },

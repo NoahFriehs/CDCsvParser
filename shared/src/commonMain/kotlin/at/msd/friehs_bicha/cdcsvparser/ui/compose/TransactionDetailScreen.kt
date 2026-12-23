@@ -24,7 +24,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_copy_24
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.to_amount
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.transaction_hash
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_date
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_description
@@ -49,6 +48,8 @@ fun TransactionDetailScreen(
     description: String,
     amount: String,
     toAmount: String?,
+    /** What [toAmount] was: received or given. */
+    toLabel: String,
     txHash: String?,
     /** The asset symbol (the avatar). */
     currency: String = "",
@@ -89,7 +90,7 @@ fun TransactionDetailScreen(
             DetailLine(stringResource(Res.string.tx_value_eur), valueEur)
             DetailLine(stringResource(Res.string.tx_date), date.ifEmpty { null })
             DetailLine(stringResource(Res.string.tx_description), description.ifEmpty { null })
-            DetailLine(stringResource(Res.string.to_amount), toAmount)
+            DetailLine(toLabel, toAmount)
             if (!txHash.isNullOrBlank()) {
                 DetailLine(
                     label = stringResource(Res.string.transaction_hash),

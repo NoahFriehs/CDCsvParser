@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.transactions
 
+import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
 import kotlinx.datetime.LocalDateTime
 
 /**
@@ -39,6 +40,18 @@ class Transaction(
 
     /** A bank row in another currency (its [amount] is no EUR). */
     val isForeignBankRow: Boolean get() = source == BANK_SOURCE && currencyType != "EUR"
+
+    /**
+     * The coin given in a coin-to-coin swap, "" for any other row. A swap is
+     * one row: its own coin arrived, the to-side is what went.
+     */
+    val swappedFrom: String
+        get() {
+            val given = toCurrency.orEmpty()
+            val swap = !isCard && transactionType == TransactionType.STRING && amount > 0.0 && (toAmount ?: 0.0) > 0.0 &&
+                given.isNotEmpty() && !FiatCash.isFiat(given) && !FiatCash.isFiat(currencyType)
+            return if (swap) given else ""
+        }
 
     /** The type as shown: a card row's merchant text, else the type constant. */
     fun getTxTypeString(): String = if (isCard) transactionTypeString else transactionType.toString()

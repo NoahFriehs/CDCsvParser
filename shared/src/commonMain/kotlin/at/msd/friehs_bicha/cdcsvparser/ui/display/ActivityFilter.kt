@@ -66,8 +66,9 @@ data class ActivityFilter(
 ) {
     fun matches(row: TransactionRow): Boolean {
         val q = query.trim().lowercase()
-        return (q.isEmpty() || row.description.lowercase().contains(q) || row.currency.lowercase().contains(q)) &&
-            (assets.isEmpty() || row.currency in assets) &&
+        return (q.isEmpty() || row.description.lowercase().contains(q) || row.currency.lowercase().contains(q) ||
+            row.swappedFrom.lowercase().contains(q)) &&
+            (assets.isEmpty() || row.currency in assets || row.swappedFrom in assets) &&
             (kinds.isEmpty() || row.kindKey in kinds) &&
             (sources.isEmpty() || row.source in sources) &&
             (!manualOnly || row.source == RowSource.MANUAL)

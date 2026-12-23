@@ -1,10 +1,13 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.display
 
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.given_amount
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.to_amount
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.transaction_type_credit
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.transaction_type_debit
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_admin_wallet_credited
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_card_cashback_reverted
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_coin_swap
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_crypto_airdrop_credited
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_crypto_bounty_credited
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_crypto_deposit
@@ -92,12 +95,28 @@ fun transactionLabel(type: TransactionType?, currency: String, amount: Double, d
  * merchant leads - the direction (Credit / Debit), so no exchange row is
  * titled by its wallet name or a raw type string. null = card / no amount.
  */
-fun rowKindLabel(type: TransactionType?, currency: String, amount: Double, description: String, isCard: Boolean): StringResource? =
+fun rowKindLabel(
+    type: TransactionType?,
+    currency: String,
+    amount: Double,
+    description: String,
+    isCard: Boolean,
+    isSwap: Boolean = false,
+): StringResource? =
     transactionLabel(type, currency, amount, description) ?: when {
         isCard || amount == 0.0 -> null
+        isSwap -> Res.string.tx_kind_coin_swap
         amount > 0 -> Res.string.transaction_type_credit
         else -> Res.string.transaction_type_debit
     }
+
+/**
+ * The label of a row's to-side. The row's sign tells which way it went: a
+ * row whose own amount arrived ([amount] > 0: a purchase, a swap) paid with
+ * it, a row whose own amount left (a sale) received it.
+ */
+fun toSideLabel(amount: Double): StringResource =
+    if (amount > 0.0) Res.string.given_amount else Res.string.to_amount
 
 /** How the broker exports name a savings-plan execution (en / de). */
 private val SAVINGS_PLAN = listOf("Savings plan", "Sparplan")

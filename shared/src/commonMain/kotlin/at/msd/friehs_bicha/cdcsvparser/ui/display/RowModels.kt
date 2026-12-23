@@ -45,6 +45,8 @@ data class TransactionRow(
     val needsPrice: Boolean = false,
     /** The import the row came from (the Source filter). */
     val source: RowSource = RowSource.EXCHANGE,
+    /** The coin a swap gave, "" for any other row: the search and the asset filter find the swap by it too. */
+    val swappedFrom: String = "",
 )
 
 /**
@@ -154,13 +156,14 @@ private fun transactionRow(transaction: Transaction, localeTag: String): Transac
         icon = transactionIcon(transaction.transactionType?.name),
         kindLabel = rowKindLabel(
             transaction.transactionType, transaction.currencyType, tokenAmount, transaction.description,
-            transaction.isCard,
+            transaction.isCard, isSwap = transaction.swappedFrom.isNotEmpty(),
         ),
         tokenSigned = tokenAmount,
         isCash = isCash,
         day = transaction.date?.date,
         needsPrice = !known && !isCash && tokenAmount != 0.0,
         source = rowSourceOf(transaction.transHash, transaction.isCard, transaction.source),
+        swappedFrom = transaction.swappedFrom,
     )
 }
 
