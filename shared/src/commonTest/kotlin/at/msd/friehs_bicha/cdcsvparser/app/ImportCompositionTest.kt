@@ -8,6 +8,7 @@ class ImportCompositionTest {
     private val types = mapOf(
         "blockpit.csv" to AppType.BlockPit,
         "kraken.csv" to AppType.Kraken,
+        "bitpanda.csv" to AppType.Bitpanda,
         "curve.csv" to AppType.CurveCard,
         "card.csv" to AppType.CroCard,
         "cdc.csv" to AppType.CdCsvParser,
@@ -37,6 +38,7 @@ class ImportCompositionTest {
         // the core drops what two files share.
         assertEquals(listOf("cdc.csv", "kraken.csv"), compose(listOf("cdc.csv"), "kraken.csv"))
         assertEquals(listOf("cdc.csv", "cdc2.csv"), compose(listOf("cdc.csv"), "cdc2.csv"))
+        assertEquals(listOf("blockpit.csv", "bitpanda.csv"), compose(listOf("blockpit.csv"), "bitpanda.csv"))
         assertEquals(
             listOf("blockpit.csv", "kraken.csv", "curve.csv", "cdc.csv"),
             compose(listOf("blockpit.csv", "kraken.csv", "curve.csv"), "cdc.csv"),

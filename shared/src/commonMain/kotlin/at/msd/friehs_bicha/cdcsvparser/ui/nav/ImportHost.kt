@@ -33,6 +33,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.guides_picker_link
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_deleted
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_file_missing
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_purged_count
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_bitpanda
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_blockpit
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_cdc
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_cdc_card
@@ -208,6 +209,7 @@ private val PICKABLE_TYPES = listOf(
     AppType.CurveCard to Res.string.import_type_curve,
     AppType.Kraken to Res.string.import_type_kraken,
     AppType.BlockPit to Res.string.import_type_blockpit,
+    AppType.Bitpanda to Res.string.import_type_bitpanda,
 )
 
 @Composable

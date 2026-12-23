@@ -58,6 +58,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.filter_type
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.search_clear
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.search_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_bank
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_bitpanda
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_blockpit
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_card
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_cdc
@@ -299,6 +300,7 @@ internal val RowSource.labelRes: StringResource
         RowSource.CARD -> Res.string.source_card
         RowSource.BANK -> Res.string.source_bank
         RowSource.KRAKEN -> Res.string.source_kraken
+        RowSource.BITPANDA -> Res.string.source_bitpanda
         RowSource.TRADE_REPUBLIC -> Res.string.source_trade_republic
         RowSource.FLATEX -> Res.string.source_flatex
         RowSource.MAPPED -> Res.string.source_mapped

@@ -2,6 +2,10 @@ package at.msd.friehs_bicha.cdcsvparser.ui.display
 
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_bitpanda_help_url
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_bitpanda_reads
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_bitpanda_steps
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_bitpanda_tips
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_blockpit_help_url
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_blockpit_reads
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_blockpit_steps
@@ -45,6 +49,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_tr_pdf_reads
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_tr_pdf_steps
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_tr_pdf_tips
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_tr_pdf_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_bitpanda
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_blockpit
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_cdc
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_cdc_card
@@ -102,6 +107,11 @@ enum class ExportSource(
         Res.string.guide_blockpit_reads, Res.string.guide_blockpit_tips, Res.string.guide_blockpit_help_url,
         YearMonth(2026, 12),
     ),
+    Bitpanda(
+        Res.string.import_type_bitpanda, Res.string.guide_kind_csv, Res.array.guide_bitpanda_steps,
+        Res.string.guide_bitpanda_reads, Res.string.guide_bitpanda_tips, Res.string.guide_bitpanda_help_url,
+        YearMonth(2026, 12), verified = false,
+    ),
     Curve(
         Res.string.import_type_curve, Res.string.guide_kind_csv, Res.array.guide_curve_steps,
         Res.string.guide_curve_reads, Res.string.guide_curve_tips, null,
@@ -147,6 +157,7 @@ object ExportGuides {
         AppType.CurveCard -> listOf(ExportSource.Curve)
         AppType.Kraken -> listOf(ExportSource.Kraken)
         AppType.BlockPit -> listOf(ExportSource.BlockPit)
+        AppType.Bitpanda -> listOf(ExportSource.Bitpanda)
         // The CSV first: it carries the per-trade fees and taxes the PDF lacks.
         AppType.TradeRepublic -> listOf(ExportSource.TrCsv, ExportSource.TrPdf)
         AppType.OwnExport -> listOf(ExportSource.OwnExport)

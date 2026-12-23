@@ -195,6 +195,7 @@
     <string name="source_exchange">Crypto export</string>
     <string name="source_card">Card</string>
     <string name="source_kraken">Kraken</string>
+    <string name="source_bitpanda">Bitpanda</string>
     <string name="source_trade_republic">Trade Republic</string>
     <string name="source_flatex">flatex</string>
     <string name="source_mapped">Mapped file</string>
@@ -624,6 +625,7 @@
     <string name="import_type_curve">Curve</string>
     <string name="import_type_kraken">Kraken</string>
     <string name="import_type_blockpit">BlockPit</string>
+    <string name="import_type_bitpanda">Bitpanda</string>
     <string name="wallet_returns_line">TWR %1$s · IRR %2$s</string>
     <string name="log_copy_failed">Copying failed - on Xiaomi phones allow clipboard access for this app in the privacy settings.</string>
     <plurals name="spending_per_days">
@@ -923,7 +925,7 @@
     <string name="tx_kind_savings_plan">Savings plan</string>
     <string name="provider_trade_republic">Trade Republic</string>
     <string name="provider_own_export">CDCsvParser export</string>
-    <string name="history_supported">Supported: Crypto.com app and card (CSV), Trade Republic (statement PDF, transaction CSV), Kraken, BlockPit, Curve (CSV), this app's own export and any other CSV once its columns are mapped.</string>
+    <string name="history_supported">Supported: Crypto.com app and card (CSV), Trade Republic (statement PDF, transaction CSV), Kraken, BlockPit, Bitpanda, Curve (CSV), this app's own export and any other CSV once its columns are mapped.</string>
     <string name="keep_data_local">Keep data on this device</string>
     <string name="keep_data_local_hint">Opens at once on the next start</string>
     <string name="settings_account">Account</string>
@@ -977,6 +979,7 @@
     <string name="guide_cdc_help_url">https://help.crypto.com/en/articles/3438579</string>
     <string name="guide_kraken_help_url">https://support.kraken.com/articles/208267878</string>
     <string name="guide_blockpit_help_url">https://intercom.help/blockpit/en/articles/12137149</string>
+    <string name="guide_bitpanda_help_url">https://support.bitpanda.com/hc/en-us/articles/360000122759</string>
     <string-array name="guide_cdc_app_steps">
         <item>In the Crypto.com app open Accounts and tap the History icon (top right).</item>
         <item>Tap Export (top right).</item>
@@ -1029,6 +1032,14 @@
     </string-array>
     <string name="guide_blockpit_reads">The transactions of every connected wallet and exchange, as Blockpit labels them.</string>
     <string name="guide_blockpit_tips">Transactions you excluded from the tax report are not in the export. Transfers come out as separate deposit and withdrawal rows.</string>
+    <string-array name="guide_bitpanda_steps">
+        <item>Sign in to Bitpanda, open your profile and choose History.</item>
+        <item>Tap Export and pick CSV.</item>
+        <item>Save the file to your phone.</item>
+        <item>Here: Import file and pick the CSV.</item>
+    </string-array>
+    <string name="guide_bitpanda_reads">Deposits, withdrawals, trades with their fees, rewards and bonuses, staking, coin migrations and stock splits.</string>
+    <string name="guide_bitpanda_tips">Next to a BlockPit export every row counts once: what BlockPit already holds is left out. Your name and e-mail at the top of the file are not taken over.</string>
     <string-array name="guide_curve_steps">
         <item>In the Curve app open your transactions.</item>
         <item>Use the CSV export - it covers all cards added to Curve.</item>

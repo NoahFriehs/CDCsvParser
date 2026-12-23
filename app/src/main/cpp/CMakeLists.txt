@@ -73,11 +73,13 @@ add_library(${CMAKE_PROJECT_NAME} SHARED
         TransactionManagerState.cpp
         TransactionManager.h
         Transaction/BaseTransaction.cpp
+        Transaction/ParseBitpanda.cpp
         Transaction/ParseBlockPit.cpp
         Transaction/ParseCDC.cpp
         Transaction/ParseCurve.cpp
         Transaction/ParseKraken.cpp
         Transaction/BaseTransaction.h
+        Transaction/Bitpanda.h
         Enums.h
         FileLog.cpp
         TimeSpan.h

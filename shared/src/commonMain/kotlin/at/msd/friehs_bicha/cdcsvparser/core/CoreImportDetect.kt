@@ -36,10 +36,11 @@ internal fun CoreService.detectedType(data: List<String>): AppType? {
         data.asSequence().drop(1).firstOrNull { it.isNotBlank() },
     )
     CoreModeMapper.fromCoreMode(detectMode(head.toTypedArray()))?.let { return it }
-    // Only the flatex note is read from deeper lines: every other format
-    // keeps its header-only detection.
+    // Only the flatex note and Bitpanda's export (its header sits below some
+    // account lines) are read from deeper lines: every other format keeps
+    // its header-only detection.
     return CoreModeMapper.fromCoreMode(detectMode(data.take(PDF_HEAD_LINES).toTypedArray()))
-        .takeIf { it == AppType.Flatex }
+        .takeIf { it == AppType.Flatex || it == AppType.Bitpanda }
 }
 
 /**

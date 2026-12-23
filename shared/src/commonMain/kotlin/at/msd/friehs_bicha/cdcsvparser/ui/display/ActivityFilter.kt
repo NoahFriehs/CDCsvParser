@@ -10,13 +10,14 @@ import org.jetbrains.compose.resources.StringResource
  * exports carry no tag, so they share [EXCHANGE]. [OTHER] = a core source
  * tag this app does not know: shown as such, never folded into another.
  */
-enum class RowSource { CDC, BLOCKPIT, EXCHANGE, CARD, BANK, KRAKEN, TRADE_REPUBLIC, FLATEX, MAPPED, MANUAL, OTHER }
+enum class RowSource { CDC, BLOCKPIT, EXCHANGE, CARD, BANK, KRAKEN, BITPANDA, TRADE_REPUBLIC, FLATEX, MAPPED, MANUAL, OTHER }
 
 /** The core's source tags (`RowSource.h`, `RowSourceTag`); a test keeps the two in step. */
 internal val SOURCE_TAGS: Map<String, RowSource> = mapOf(
     "cdc" to RowSource.CDC,
     "blockpit" to RowSource.BLOCKPIT,
     "kraken" to RowSource.KRAKEN,
+    "bitpanda" to RowSource.BITPANDA,
     "card" to RowSource.CARD,
     "curve" to RowSource.CARD,
     "tr" to RowSource.TRADE_REPUBLIC,
@@ -40,6 +41,7 @@ fun rowSourceOf(hash: String?, isCard: Boolean, source: String = ""): RowSource 
     hash.startsWith("mp:") || hash.startsWith("mpd:") -> RowSource.MAPPED
     hash.startsWith("trs:") || hash.startsWith("trc:") -> RowSource.TRADE_REPUBLIC
     hash.startsWith("krl:") -> RowSource.KRAKEN
+    hash.startsWith("bpa:") -> RowSource.BITPANDA
     hash.startsWith("flx:") -> RowSource.FLATEX
     else -> RowSource.EXCHANGE
 }

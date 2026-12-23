@@ -75,6 +75,7 @@ class ActivityFilterTest {
         assertEquals(RowSource.MAPPED, rowSourceOf("mpd:x", false))
         assertEquals(RowSource.TRADE_REPUBLIC, rowSourceOf("trs:", false))
         assertEquals(RowSource.KRAKEN, rowSourceOf("krl:1", false))
+        assertEquals(RowSource.BITPANDA, rowSourceOf("bpa:1", false))
         assertEquals(RowSource.FLATEX, rowSourceOf("flx:9", false))
         assertEquals(RowSource.EXCHANGE, rowSourceOf("0xabc", false))
         assertEquals(RowSource.EXCHANGE, rowSourceOf(null, false))
@@ -95,6 +96,7 @@ class ActivityFilterTest {
         assertEquals(RowSource.CDC, rowSourceOf("", false, "cdc"))
         assertEquals(RowSource.BLOCKPIT, rowSourceOf("t3", false, "blockpit"))
         assertEquals(RowSource.KRAKEN, rowSourceOf(null, false, "kraken"))
+        assertEquals(RowSource.BITPANDA, rowSourceOf(null, false, "bitpanda"))
         assertEquals(RowSource.TRADE_REPUBLIC, rowSourceOf("trs:1", false, "tr"))
         // A card row stays a card row; without a tag the hash rules apply.
         assertEquals(RowSource.CARD, rowSourceOf("", true, "card"))

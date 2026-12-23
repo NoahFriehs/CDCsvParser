@@ -2,6 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.ui.display
 
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_bitpanda
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_blockpit
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_cdc
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_cdc_card
@@ -20,6 +21,7 @@ fun providerLabel(type: AppType?): StringResource? = when (type) {
     AppType.CurveCard -> Res.string.import_type_curve
     AppType.Kraken -> Res.string.import_type_kraken
     AppType.BlockPit -> Res.string.import_type_blockpit
+    AppType.Bitpanda -> Res.string.import_type_bitpanda
     AppType.TradeRepublic -> Res.string.provider_trade_republic
     AppType.Flatex -> Res.string.provider_flatex
     AppType.OwnExport -> Res.string.provider_own_export

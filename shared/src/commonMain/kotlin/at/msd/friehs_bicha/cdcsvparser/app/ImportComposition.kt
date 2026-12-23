@@ -2,7 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.app
 
 /**
  * Which files make up the model after an import (pure, JVM-tested). Crypto
- * exports (Crypto.com crypto, Kraken, BlockPit), broker statements (Trade
+ * exports (Crypto.com crypto, Kraken, BlockPit, Bitpanda), broker statements (Trade
  * Republic), flatex trade notes and mapped files accumulate: every one is
  * kept, the core skips rows an earlier file already booked (an overlapping
  * export of the same source, an exchange's rows BlockPit already holds).
@@ -17,7 +17,7 @@ object ImportComposition {
     enum class Part { CRYPTO, CARD, FULL, BROKER }
 
     fun partOf(type: AppType): Part? = when (type) {
-        AppType.CdCsvParser, AppType.Kraken, AppType.BlockPit -> Part.CRYPTO
+        AppType.CdCsvParser, AppType.Kraken, AppType.BlockPit, AppType.Bitpanda -> Part.CRYPTO
         AppType.CroCard, AppType.CurveCard -> Part.CARD
         AppType.OwnExport -> Part.FULL
         AppType.TradeRepublic, AppType.Flatex, AppType.Custom -> Part.BROKER

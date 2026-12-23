@@ -95,8 +95,8 @@ fun CoreService.handleImport(lines: ArrayList<String>?, fileName: String?, mode:
         errorCounter.post((errorCounter.value ?: 0) + 1)
         return
     }
-    if (appType == AppType.Kraken && !isCoreInitialized) {
-        FileLog.e(TAG, "Kraken files can only be parsed with the C++ core.")
+    if ((appType == AppType.Kraken || appType == AppType.Bitpanda) && !isCoreInitialized) {
+        FileLog.e(TAG, "$appType files can only be parsed with the C++ core.")
         errorCounter.post((errorCounter.value ?: 0) + 1)
         return
     }
