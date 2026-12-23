@@ -52,7 +52,7 @@
     <string name="chart_net_worth_without_sheet_note">Dashed section: without the balance sheet - other assets and debts are recorded only from their first daily value on.</string>
     <!-- Accessibility label of the Σ (running-total spent) chip; the
          visible glyph is language-neutral. -->
-    <string name="chart_cumulative_spent_cd">Cumulative spent</string>
+    <string name="chart_cumulative_spent_cd">Running total</string>
     <!-- Short labels so the row keeps fitting when 6 h / 15 m
          (the intraday frames) join it. D = day (English); the German resource says T. -->
     <string name="timeframe_week">Week</string>

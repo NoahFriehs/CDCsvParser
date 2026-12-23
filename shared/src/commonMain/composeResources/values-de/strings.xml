@@ -50,7 +50,7 @@
     <string name="series_bonus">Belohnungen</string>
     <string name="series_net_worth">Nettovermögen</string>
     <string name="chart_net_worth_without_sheet_note">Gestrichelter Teil: ohne Bilanz - sonstige Vermögenswerte und Schulden sind erst ab ihrem ersten Tageswert erfasst.</string>
-    <string name="chart_cumulative_spent_cd">Kumulative Ausgaben</string>
+    <string name="chart_cumulative_spent_cd">Laufende Summe</string>
     <!-- Short labels (T = Tag) so the row keeps fitting when
          6 h / 15 m join it. -->
     <string name="timeframe_week">Woche</string>
