@@ -167,11 +167,10 @@ private fun BridgeChart(
         bars.map { DisplayCurrency.fromEur(it.from) to DisplayCurrency.fromEur(it.to) }
     }
     val all = shown.flatMap { listOf(it.first, it.second) }
-    // Some air above and below; 0 always in view (the totals start there).
+    // 0 always in view (the totals start there).
     val top = maxOf(0.0, all.max())
     val bottom = minOf(0.0, all.min())
-    val pad = maxOf(top - bottom, 1.0) * 0.05
-    val range = YRange(bottom - if (bottom < 0) pad else 0.0, top + pad)
+    val range = YRange.of(bottom, top, lines = 5)
     // A waterfall as candles: a candle spans open..close at any sign, where a
     // stacked bar's hidden base breaks once the net worth is negative.
     fun candle(color: Color) = CandlestickCartesianLayer.Candle(
@@ -198,7 +197,7 @@ private fun BridgeChart(
             candleSpacing = BAR_GAP,
             rangeProvider = range.provider,
         ),
-        startAxis = rememberMoneyStartAxis(labelColor, gridColor, range = range, lines = 5),
+        startAxis = rememberMoneyStartAxis(labelColor, gridColor, range = range),
         bottomAxis = rememberIndexBottomAxis(labelColor, bars.size, xLabels = bars.size, key = bars) { i ->
             bars.getOrNull(i)?.label.orEmpty()
         },

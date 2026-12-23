@@ -84,9 +84,8 @@ internal fun BenchmarkRow(
 
 /** The comparison's result under the chart: the benchmark's change over the shown span. */
 @Composable
-internal fun BenchmarkResult(selected: String, line: List<Double?>?, loading: Boolean) {
+internal fun BenchmarkResult(selected: String, change: Double?, loading: Boolean) {
     if (selected.isEmpty()) return
-    val change = line?.let { ChartBenchmark.change(it) }
     val name = if (selected == ChartBenchmark.MSCI_WORLD) stringResource(Res.string.benchmark_msci_world) else selected
     Text(
         text = when {

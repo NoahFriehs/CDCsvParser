@@ -4,10 +4,12 @@ import kotlinx.datetime.LocalDate
 
 /**
  * The benchmark overlay of the portfolio-value chart (pure, JVM-tested):
- * "what the starting value would be worth had it been held in the
- * benchmark". The line starts at the first bucket where the portfolio has
- * a value and the benchmark a price, at that bucket's portfolio value,
- * and then moves with the benchmark's price.
+ * "what the same money would be worth in the benchmark". The line starts
+ * at the first bucket where the portfolio has a value and the benchmark a
+ * price, at that bucket's portfolio value; it then moves with the
+ * benchmark's price, and every later payment goes into the benchmark too.
+ * Holding the starting value alone drew a flat line over a portfolio that
+ * began with a few euros.
  */
 object ChartBenchmark {
 
@@ -21,10 +23,39 @@ object ChartBenchmark {
      * The benchmark value per [values] bucket (null before the line starts
      * or where the benchmark has no price yet). [daily] = (epoch day, EUR
      * close) ascending; each bucket takes the last close inside it, a
-     * bucket without one carries the previous close forward.
+     * bucket without one carries the previous close forward. [pl] = the P/L
+     * on the same buckets: what it does not explain of a value's change was
+     * paid in or out, and buys or sells the benchmark at that bucket's
+     * close. Without it only the starting value is held.
      */
-    fun line(values: List<ChartPoint>, daily: List<Pair<Long, Double>>, timeFrame: TimeFrame): List<Double?> {
-        if (values.isEmpty() || daily.isEmpty()) return List(values.size) { null }
+    fun line(
+        values: List<ChartPoint>,
+        daily: List<Pair<Long, Double>>,
+        timeFrame: TimeFrame,
+        pl: List<ChartPoint>? = null,
+    ): List<Double?> {
+        val prices = prices(values, daily, timeFrame)
+        val plByKey = pl?.associate { it.key to it.value }.orEmpty()
+        val paid = values.indices.map { i ->
+            val now = plByKey[values[i].key]
+            val before = values.getOrNull(i - 1)?.let { plByKey[it.key] }
+            if (now == null || before == null) 0.0 else values[i].value - values[i - 1].value - (now - before)
+        }
+        var units: Double? = null
+        return values.mapIndexed { i, point ->
+            val price = prices[i] ?: return@mapIndexed null
+            val held = units
+            units = when {
+                held != null -> (held + paid[i] / price).coerceAtLeast(0.0)
+                point.value > 0.0 -> point.value / price
+                else -> null
+            }
+            units?.let { it * price }
+        }
+    }
+
+    /** The benchmark's close per bucket, carried forward; null before its first one. */
+    private fun prices(values: List<ChartPoint>, daily: List<Pair<Long, Double>>, timeFrame: TimeFrame): List<Double?> {
         val closeByKey = LinkedHashMap<String, Double>()
         for ((day, close) in daily) {
             if (close > 0.0 && close.isFinite()) closeByKey[bucketKey(LocalDate.fromEpochDays(day), timeFrame)] = close
@@ -33,24 +64,31 @@ object ChartBenchmark {
         val sortedKeys = closeByKey.keys.sorted()
         var k = 0
         var carry: Double? = null
-        var scale: Double? = null
         return values.map { point ->
             while (k < sortedKeys.size && sortedKeys[k] <= point.key) {
                 carry = closeByKey[sortedKeys[k]]
                 k++
             }
-            val price = carry
-            if (scale == null && price != null && point.value > 0.0) scale = point.value / price
-            val s = scale
-            if (s != null && price != null) s * price else null
+            carry
         }
     }
 
-    /** The benchmark's change over the drawn line (last / first - 1); null = fewer than two points. */
-    fun change(line: List<Double?>): Double? {
-        val drawn = line.filterNotNull()
-        if (drawn.size < 2 || drawn.first() <= 0.0) return null
-        return drawn.last() / drawn.first() - 1.0
+    /**
+     * The benchmark's own price change over the drawn [line] (payments move
+     * the line, not this figure); null = fewer than two points.
+     */
+    fun change(
+        line: List<Double?>,
+        values: List<ChartPoint>,
+        daily: List<Pair<Long, Double>>,
+        timeFrame: TimeFrame,
+    ): Double? {
+        val prices = prices(values, daily, timeFrame)
+        val drawn = line.indices.filter { line[it] != null }
+        if (drawn.size < 2) return null
+        val first = prices[drawn.first()] ?: return null
+        val last = prices[drawn.last()] ?: return null
+        return last / first - 1.0
     }
 
     /** A benchmark symbol the user typed: trimmed, upper-cased; null = not a usable symbol. */

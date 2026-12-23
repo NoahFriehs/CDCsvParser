@@ -71,7 +71,7 @@ internal fun WalletValueChart(
         }
     }
     val dots = extras.markers.filter { it in values.indices }
-    val range = YRange.padded(values + investedSteps.orEmpty().map { it.second })
+    val range = YRange.of(values + investedSteps.orEmpty().map { it.second }, lines = 4)
 
     val lines = buildList {
         add(LineCartesianLayer.rememberLine(fill = remember(lineColor) { LineCartesianLayer.LineFill.single(Fill(lineColor)) }))
@@ -106,8 +106,8 @@ internal fun WalletValueChart(
             lineProvider = LineCartesianLayer.LineProvider.series(lines),
             rangeProvider = range.provider,
         ),
-        startAxis = rememberMoneyStartAxis(labelColor, gridColor, range = range, lines = 4),
-        bottomAxis = rememberIndexBottomAxis(labelColor, points.size, xLabels = 4, key = points) { i ->
+        startAxis = rememberMoneyStartAxis(labelColor, gridColor, range = range),
+        bottomAxis = rememberIndexBottomAxis(labelColor, points.size, xLabels = 4, key = points, edgeToEdge = true) { i ->
             points.getOrNull(i)?.first?.let(DateFormats::shortDay) ?: ""
         },
         decorations = remember(probe) { listOf(probe) },

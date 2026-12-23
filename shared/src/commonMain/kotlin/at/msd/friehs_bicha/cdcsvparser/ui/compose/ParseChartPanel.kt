@@ -282,7 +282,7 @@ internal fun ChartPanel(
                     markerColor = MaterialTheme.colorScheme.tertiary,
                 )
                 if (benchmarkAllowed && benchmark.isNotEmpty()) {
-                    BenchmarkResult(selected = benchmark, line = model.benchmarkLine, loading = model.benchmarkLoading)
+                    BenchmarkResult(selected = benchmark, change = model.benchmarkChange, loading = model.benchmarkLoading)
                 }
                 if (estimatedCount > 0) ChartEstimatedNote(if (inWalletMode || isAll) null else selectedSeries)
             }

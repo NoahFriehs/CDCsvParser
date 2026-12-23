@@ -127,8 +127,7 @@ internal fun FireChart(
     val all = (shown.history + shown.expected + shown.p10 + shown.p90 + shown.afterExpected + shown.afterP10 + shown.targetRising)
         .map { it.second }
     val bottom = minOf(0.0, all.minOrNull() ?: 0.0)
-    val top = (maxOf(all.maxOrNull() ?: 0.0, target ?: 0.0) * 1.08).coerceAtLeast(1.0)
-    val range = YRange(bottom, top)
+    val range = YRange.of(bottom, maxOf(all.maxOrNull() ?: 0.0, target ?: 0.0), lines = 5)
 
     // The 10-90 % band: the p90 area in the band colour, then the p10 area in
     // the card's colour over it (an area fills down to the axis only). No
@@ -179,7 +178,7 @@ internal fun FireChart(
             lineProvider = LineCartesianLayer.LineProvider.series(parts.map { it.second }),
             rangeProvider = range.provider,
         ),
-        startAxis = rememberMoneyStartAxis(labelColor, gridColor = null, range = range, lines = 5),
+        startAxis = rememberMoneyStartAxis(labelColor, gridColor = null, range = range),
         bottomAxis = HorizontalAxis.rememberBottom(
             line = null,
             label = rememberAxisLabelComponent(style = TextStyle(color = labelColor, fontSize = AXIS_TEXT)),
@@ -188,7 +187,7 @@ internal fun FireChart(
             },
             tick = null,
             guideline = null,
-            itemPlacer = remember(yearStep) { HorizontalAxis.ItemPlacer.aligned(spacing = { yearStep }) },
+            itemPlacer = remember(yearStep) { HorizontalAxis.ItemPlacer.aligned(spacing = { yearStep }, shiftExtremeLabels = true) },
         ),
         decorations = decorations,
     )

@@ -190,6 +190,7 @@ internal class ChartModel(
     val walletLine: Pair<List<ChartPoint>, Int>?,
     val benchmarkAllowed: Boolean,
     val benchmarkLine: List<Double?>?,
+    val benchmarkChange: Double?,
     val benchmarkLoading: Boolean,
     /** The bank data's salary level jumps (the net-worth line marks them). */
     val salaryJumps: List<FlowLines.Jump> = emptyList(),
@@ -488,10 +489,21 @@ internal fun rememberChartModel(
         }
     }
     val valuePoints = frameSeries[ChartSeries.VALUE]?.first.orEmpty()
-    val benchmarkLine: List<Double?>? = remember(valuePoints, benchmarkDaily, timeFrame, benchmarkAllowed) {
+    val profitPoints = frameSeries[ChartSeries.PL]?.first.orEmpty()
+    // The line and the benchmark's own change; off the main thread: a day grid over years is thousands of buckets.
+    val benchmarkDrawn by produceState<Pair<List<Double?>, Double?>?>(null, valuePoints, profitPoints, benchmarkDaily, timeFrame, benchmarkAllowed) {
         val daily = benchmarkDaily
-        if (!benchmarkAllowed || daily == null) null else ChartBenchmark.line(valuePoints, daily, timeFrame)
+        value = if (!benchmarkAllowed || daily == null) {
+            null
+        } else {
+            withContext(Dispatchers.Default) {
+                val line = ChartBenchmark.line(valuePoints, daily, timeFrame, profitPoints)
+                line to ChartBenchmark.change(line, valuePoints, daily, timeFrame)
+            }
+        }
     }
+    // The views index it by point: a line of the previous range must not meet the new points.
+    val benchmarkLine = benchmarkDrawn?.first?.takeIf { it.size == valuePoints.size }
     return ChartModel(
         walletData = walletData,
         partChoice = partChoice,
@@ -506,6 +518,7 @@ internal fun rememberChartModel(
         walletLine = walletLine,
         benchmarkAllowed = benchmarkAllowed,
         benchmarkLine = benchmarkLine,
+        benchmarkChange = benchmarkDrawn?.second,
         benchmarkLoading = benchmarkDaily == null,
         salaryJumps = salaryJumps,
         dailySpent = if (spentKnown) aggregateSpent else emptyList(),

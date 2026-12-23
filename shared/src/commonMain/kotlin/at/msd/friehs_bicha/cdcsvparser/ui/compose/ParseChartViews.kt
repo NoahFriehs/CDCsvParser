@@ -78,7 +78,9 @@ internal fun ChartLine(
     val benchmarkPoints = remember(benchmark) {
         benchmark.orEmpty().mapIndexedNotNull { i, v -> v?.let { i to it } }
     }
-    val range = YRange.padded(points.map { it.value } + benchmarkPoints.map { it.second })
+    // Remembered with the two providers below: new ones re-measure and redraw
+    // the whole chart on every recomposition of the panel.
+    val range = remember(points, benchmarkPoints) { YRange.of(points.map { it.value } + benchmarkPoints.map { it.second }, lines = 5) }
 
     val lines = buildList {
         if (estimated > 0) add(estimatedLine(lineColor))
@@ -125,10 +127,10 @@ internal fun ChartLine(
     }
     val chart = rememberCartesianChart(
         rememberLineCartesianLayer(
-            lineProvider = LineCartesianLayer.LineProvider.series(lines),
-            rangeProvider = range.provider,
+            lineProvider = remember(lines) { LineCartesianLayer.LineProvider.series(lines) },
+            rangeProvider = remember(range) { range.provider },
         ),
-        startAxis = rememberMoneyStartAxis(labelColor, gridColor, range = range, lines = 5),
+        startAxis = rememberMoneyStartAxis(labelColor, gridColor, range = range),
         bottomAxis = rememberBucketAxis(labelColor, points.size, timeFrame, points) { i ->
             points.getOrNull(i)?.let { bucketLabel(it.key, timeFrame) } ?: ""
         },
@@ -190,7 +192,7 @@ internal fun ChartMultiLine(
     if (grid.isEmpty() || drawn.isEmpty()) return
     val select by rememberUpdatedState(onPointSelected)
     var selected by remember(grid, series) { mutableStateOf<Pair<Int, Int>?>(null) }
-    val range = YRange.padded(drawn.flatMap { it.values })
+    val range = remember(drawn) { YRange.of(drawn.flatMap { it.values }, lines = 5) }
 
     // Per series: its estimated prefix (if any), then the solid rest.
     val parts = buildList {
@@ -226,7 +228,7 @@ internal fun ChartMultiLine(
             lineProvider = LineCartesianLayer.LineProvider.series(parts.map { it.third }),
             rangeProvider = range.provider,
         ),
-        startAxis = rememberMoneyStartAxis(labelColor, gridColor, range = range, lines = 5),
+        startAxis = rememberMoneyStartAxis(labelColor, gridColor, range = range),
         bottomAxis = rememberBucketAxis(labelColor, grid.size, timeFrame, grid) { i ->
             grid.getOrNull(i)?.let { bucketLabel(it, timeFrame) } ?: ""
         },
@@ -296,7 +298,7 @@ private fun rememberBucketAxis(
         TimeFrame.MINUTES_15 -> 4
         else -> 6
     }
-    return rememberIndexBottomAxis(labelColor, count, xLabels, key = key to timeFrame, xLabel = label)
+    return rememberIndexBottomAxis(labelColor, count, xLabels, key = key to timeFrame, edgeToEdge = true, xLabel = label)
 }
 
 /**

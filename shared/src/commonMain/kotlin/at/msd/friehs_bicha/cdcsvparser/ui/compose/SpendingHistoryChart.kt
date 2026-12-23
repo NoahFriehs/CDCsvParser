@@ -15,7 +15,6 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.data.CartesianChartModel
-import com.patrykandpatrick.vico.compose.cartesian.data.CartesianLayerRangeProvider
 import com.patrykandpatrick.vico.compose.cartesian.data.ColumnCartesianLayerModel
 import com.patrykandpatrick.vico.compose.cartesian.decoration.HorizontalLine
 import com.patrykandpatrick.vico.compose.cartesian.layer.ColumnCartesianLayer
@@ -57,8 +56,7 @@ internal fun SpendingHistoryChart(
     // Keep the budget line inside the drawn range even in cheap months.
     val top = maxOf(shown.maxOrNull() ?: 0.0, limit ?: 0.0)
     val minY = minOf(0.0, shown.minOrNull() ?: 0.0)
-    val maxY = (top * 1.1).coerceAtLeast(1.0)
-    val range = CartesianLayerRangeProvider.fixed(minY = minY, maxY = maxY)
+    val range = YRange.of(minY, top, lines = 5)
     val bar = rememberLineComponent(fill = Fill(barColor), thickness = BAR_WIDTH)
     val over = rememberLineComponent(fill = Fill(overColor), thickness = BAR_WIDTH)
     // Over budget is judged in EUR: the bars and the line use different days' rates.
@@ -81,8 +79,8 @@ internal fun SpendingHistoryChart(
         if (limit == null) emptyList() else listOf(HorizontalLine(y = { limit }, line = limitLine))
     }
     val chart = rememberCartesianChart(
-        rememberColumnCartesianLayer(columnProvider = columns, groupSpacing = BAR_GAP, rangeProvider = range),
-        startAxis = rememberMoneyStartAxis(labelColor, gridColor, range = YRange(minY, maxY), lines = 5),
+        rememberColumnCartesianLayer(columnProvider = columns, groupSpacing = BAR_GAP, rangeProvider = range.provider),
+        startAxis = rememberMoneyStartAxis(labelColor, gridColor, range = range),
         bottomAxis = rememberIndexBottomAxis(labelColor, months.size, xLabels = 6, key = months) { i ->
             months.getOrNull(i)?.first?.let { DateFormats.axisMonth(it) } ?: ""
         },

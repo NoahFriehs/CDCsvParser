@@ -1,6 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser
 
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.YRange
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.niceStep
+import kotlin.math.roundToLong
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -30,6 +32,21 @@ class NiceStepTest {
                 assertTrue(span / step <= lines + 1e-9, "$span / $step > $lines")
             }
         }
+    }
+
+    @Test
+    fun noValueLiesBeyondTheLastLabel() {
+        listOf(0.0 to 4_264.77, 61.25 to 35_691.4, -864.88 to 142.7, -2_500.0 to 0.0, 99.0 to 101.0, 5.0 to 5.0).forEach { (low, high) ->
+            (4..6).forEach { lines ->
+                val r = YRange.of(listOf(low, high), lines)
+                assertTrue(r.min <= low && r.max >= high, "$low..$high outside $r")
+                // Both ends are grid lines, so both carry a label.
+                listOf(r.min, r.max).forEach { end -> assertEquals(0.0, (end / r.step) - (end / r.step).roundToLong(), 1e-6) }
+                assertTrue((r.max - r.min) / r.step <= lines + 1e-6, "too many lines: $r")
+            }
+        }
+        // An exact step gets no empty one on top.
+        assertEquals(YRange(0.0, 5_000.0, 1_000.0), YRange.of(0.0, 5_000.0, lines = 5))
     }
 
     @Test

@@ -39,11 +39,11 @@ class PrivacyTest {
 
     @Test
     fun theChartAxisKeepsItsWidthWhenMasked() {
-        val range = YRange(-200.0, 12_400.0)
-        val shown = widestAxisLabel(range, 2_500.0, "en-US", "€")
-        assertEquals("2.5k €", shown)
+        val range = YRange.of(-200.0, 12_400.0, lines = 6)
+        val shown = widestAxisLabel(range, "en-US", "€")
+        assertEquals("-2.5k €", shown)
         Privacy.set(true)
-        assertEquals(shown, widestAxisLabel(range, 2_500.0, "en-US", "€"))
+        assertEquals(shown, widestAxisLabel(range, "en-US", "€"))
     }
 
     @Test

@@ -298,21 +298,26 @@ suspend fun buildReturns(
     benchmark: String,
     sheet: SheetSource,
     io: CoroutineDispatcher,
-): ReturnsBuild? {
-    if (series == null) return ReturnsBuild(null, emptyList())
-    // Off the main thread: the price pass re-runs this every few hundred ms.
-    val priced = withContext(io) {
+    memo: PricedMemo = PricedMemo(),
+): ReturnsBuild? = withContext(io) {
+    // All of it off the main thread: the price pass re-runs this every few
+    // hundred ms, and a benchmark switch walks every day of the ledger.
+    if (series == null) return@withContext ReturnsBuild(null, emptyList())
+    val priced = memo.of(series, history) {
         val currencies = parseWalletSeries(series.wallet).keys.toList()
-        if (currencies.isEmpty()) return@withContext null
-        ReturnSeriesBuilder.build(
-            walletSeries = series.wallet,
-            history = history.mapValues { it.value.points },
-            // The same source the core's price push uses, so the last V equals the tracked-assets figure.
-            livePrices = HeldPrices.fromCache(currencies),
-            today = LocalDate.now(),
-            costEur = walletCosts(Core.walletsFeed.value.orEmpty()),
-        )
-    } ?: return ReturnsBuild(null, emptyList())
+        if (currencies.isEmpty()) {
+            null
+        } else {
+            ReturnSeriesBuilder.build(
+                walletSeries = series.wallet,
+                history = history.mapValues { it.value.points },
+                // The same source the core's price push uses, so the last V equals the tracked-assets figure.
+                livePrices = HeldPrices.fromCache(currencies),
+                today = LocalDate.now(),
+                costEur = walletCosts(Core.walletsFeed.value.orEmpty()),
+            )
+        }
+    } ?: return@withContext ReturnsBuild(null, emptyList())
     // The metric starts where the prices back the value; FIRE keeps the
     // full value history.
     val firstDay = priced.backedFrom
@@ -326,28 +331,45 @@ suspend fun buildReturns(
     val backed = priced.backedLines
     val lines = benchmarkDaily?.let { ReturnSeriesBuilder.withBenchmark(backed, it) } ?: backed
     // The exact lines sent to the core metric (host re-verification); DEBUG so it never floods the log.
-    // Joined off the main thread: this runs per price publish.
-    if (lines.isNotEmpty()) {
-        withContext(io) { FileLog.d("NetWorthReturns", "Returns series ${lines.size} lines:\n" + lines.joinToString("\n")) }
-    }
+    if (lines.isNotEmpty()) FileLog.d("NetWorthReturns", "Returns series ${lines.size} lines:\n" + lines.joinToString("\n"))
     val metricLines = if (firstDay == null || lines.isEmpty()) {
         null
     } else {
-        withContext(io) { orBusy { sheet.returnMetrics(lines) } } ?: return null
+        orBusy { sheet.returnMetrics(lines) } ?: return@withContext null
     }
     val metrics = metricLines?.let { ReturnsMetrics.fromLines(it) }
     // A benchmark younger than the window compares over the shared part (a second core run).
     val comparison = if (benchmarkDaily == null || metrics == null) {
         null
     } else {
-        BenchmarkComparison.of(lines, metrics) { withContext(io) { orBusy { sheet.returnMetrics(it) } } }
+        BenchmarkComparison.of(lines, metrics) { orBusy { sheet.returnMetrics(it) } }
     }
     val state = firstDay?.let {
         metrics?.let {
             NetWorthViewModel.ReturnsState(it, firstDay, if (benchmarkDaily != null) benchmark else "", estimatedBefore, comparison)
         }
     }
-    return ReturnsBuild(state, priced.lines)
+    ReturnsBuild(state, priced.lines)
+}
+
+/**
+ * The last priced series, kept while the posted series and the published
+ * history are the same objects on the same day: a benchmark switch changes
+ * neither, and pricing every day of every wallet is the slow part.
+ */
+class PricedMemo {
+    private var key: Triple<Any, Any, LocalDate>? = null
+    private var value: ReturnSeriesBuilder.PricedSeries? = null
+
+    fun of(series: Any, history: Any, build: () -> ReturnSeriesBuilder.PricedSeries?): ReturnSeriesBuilder.PricedSeries? {
+        val wanted = Triple(series, history, LocalDate.now())
+        val held = key
+        if (held == null || held.first !== series || held.second !== history || held.third != wanted.third) {
+            value = build()
+            key = wanted
+        }
+        return value
+    }
 }
 
 /**
@@ -359,6 +381,7 @@ class PerformanceViewModel(
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val throttle: RebuildThrottle = RebuildThrottle(),
 ) : ViewModel() {
+    private val memo = PricedMemo()
     var returns by mutableStateOf<NetWorthViewModel.ReturnsState?>(null)
         private set
     var chartSeries by mutableStateOf<ChartSeries?>(null)
@@ -382,7 +405,7 @@ class PerformanceViewModel(
     ) {
         val wait = throttle.waitMs(loading, returns != null)
         if (wait > 0) delay(wait)
-        buildReturns(chartSeries, history, benchmark, sheet, io)?.let {
+        buildReturns(chartSeries, history, benchmark, sheet, io, memo)?.let {
             returns = it.state
             throttle.built()
         }

@@ -70,8 +70,23 @@ class TransferCostTest {
         assertTrue(costs.getValue("NOPE").known)
         assertEquals(1, costs.getValue("NOPE").unpriced)
         assertEquals("transfer cost: pending [], estimated [XYZ], unpriced [NOPE]", TransferCost.describe(costs))
-        // While the pass runs a missing history is only pending.
-        assertTrue(TransferCost.price(legs, emptyMap(), historyLoading = true).getValue("XYZ").pending)
+        // Before any price is known a missing history is only pending (cash at face value is no price).
+        val cash = mapOf("EUR" to listOf(d1.toEpochDays() to 1.0))
+        assertTrue(TransferCost.price(legs, cash, historyLoading = true).getValue("XYZ").pending)
+    }
+
+    @Test
+    fun oneCoinStillLoadingDoesNotHideTheFigure() {
+        val legs = listOf(leg("ETH", d1, 1.0), leg("XYZ", d1, 2.0), leg("NOPE", d1, 1.0))
+        val history = mapOf("ETH" to listOf(d1.toEpochDays() to 1500.0))
+        val total = TransferCost.total(
+            TransferCost.price(legs, history, historyLoading = true, todayPrices = mapOf("XYZ" to 3.0)).values,
+        )
+        // XYZ at today's price, NOPE left out: approximate, not unknown.
+        assertTrue(total.known)
+        assertEquals(1506.0, total.eur, 1e-9)
+        assertEquals(1, total.estimated)
+        assertEquals(1, total.unpriced)
     }
 
     @Test

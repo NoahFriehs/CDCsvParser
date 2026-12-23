@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.app.networth
 
+import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
 import kotlinx.datetime.LocalDate
 
 /**
@@ -22,9 +23,8 @@ object TransferCost {
 
     /**
      * One currency's movements in EUR. [estimated] = legs valued at the
-     * oldest close because they predate the history; [pending] = the
-     * history for an unvalued qty is not loaded (yet), so the cost is
-     * unknown for now.
+     * oldest close because they predate the history; [pending] = no price of
+     * anything is loaded yet, so the cost is unknown for now.
      */
     data class Cost(val eur: Double, val estimated: Int = 0, val pending: Boolean = false, val unpriced: Int = 0) {
         val known: Boolean get() = !pending
@@ -42,7 +42,9 @@ object TransferCost {
     /**
      * Per currency with movements: the EUR cost of the moved coins (in > 0,
      * out < 0). [history] = currency -> ascending (epochDay, close);
-     * [historyLoading] = the pass may still publish a missing currency;
+     * [historyLoading] = the pass may still publish a missing currency. As
+     * soon as any price is known, a missing one makes the figure approximate,
+     * not unknown: one airdrop without a source would hide it for the whole pass.
      * [todayPrices] = the cached current prices, the last resort.
      */
     fun price(
@@ -52,6 +54,8 @@ object TransferCost {
         todayPrices: Map<String, Double> = emptyMap(),
     ): Map<String, Cost> =
         legs.groupBy { it.currency }.mapValues { (currency, own) ->
+            val nothingKnown = historyLoading && todayPrices.none { it.value > 0.0 } &&
+                history.none { (cur, closes) -> !FiatCash.isFiat(cur) && closes.any { it.second > 0.0 } }
             val closes = history[currency]?.filter { it.second > 0.0 }.orEmpty()
             val today = todayPrices[currency]?.takeIf { it > 0.0 }
             var eur = 0.0
@@ -67,7 +71,7 @@ object TransferCost {
                         eur += leg.unvaluedQty * close.first
                         if (close.second) estimated++
                     }
-                    historyLoading -> pending = true
+                    nothingKnown -> pending = true
                     today != null -> {
                         eur += leg.unvaluedQty * today
                         estimated++

@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import kotlin.math.roundToLong
 import kotlin.math.floor
 import com.patrykandpatrick.vico.compose.cartesian.axis.BaseAxis
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -47,7 +48,7 @@ internal val AXIS_TEXT = 10.sp
 
 /**
  * The y axis of the money charts: compact display-currency labels every
- * step (about [lines] over [range], see [niceStep]), no axis line or ticks, a
+ * step of [range], no axis line or ticks, a
  * dashed horizontal grid in [gridColor] (null = none). Re-created on a
  * privacy toggle or a display currency switch, so the labels follow both; the
  * width is always that of the real labels, or masking them moved the chart.
@@ -57,7 +58,6 @@ internal fun rememberMoneyStartAxis(
     labelColor: Color,
     gridColor: Color?,
     range: YRange,
-    lines: Int,
 ): VerticalAxis<Axis.Position.Vertical.Start> {
     val masked = Privacy.hidden
     val symbol = DisplayCurrency.symbol
@@ -66,8 +66,8 @@ internal fun rememberMoneyStartAxis(
         CartesianValueFormatter { _, value, _ -> compactEuro(value, localeTag, symbol) }
     }
     val guideline = gridColor?.let { rememberAxisGuidelineComponent(fill = Fill(it)) }
-    val step = range.step(lines)
-    val widest = remember(range, step, symbol, localeTag) { widestAxisLabel(range, step, localeTag, symbol) }
+    val step = range.step
+    val widest = remember(range, symbol, localeTag) { widestAxisLabel(range, localeTag, symbol) }
     return VerticalAxis.rememberStart(
         size = BaseAxis.Size.Text(widest),
         line = null,
@@ -80,9 +80,10 @@ internal fun rememberMoneyStartAxis(
 }
 
 /** The longest label of the money axis over [range], never masked: only its width is used. */
-internal fun widestAxisLabel(range: YRange, step: Double, localeTag: String, symbol: String): String {
-    val first = ceil(range.min / step).toLong()
-    val last = floor(range.max / step).toLong()
+internal fun widestAxisLabel(range: YRange, localeTag: String, symbol: String): String {
+    val step = range.step
+    val first = (range.min / step).roundToLong()
+    val last = (range.max / step).roundToLong()
     return (first..last.coerceAtLeast(first)).map { compactEuro(it * step, localeTag, symbol, respectPrivacy = false) }
         .maxBy { it.length }
 }
@@ -90,7 +91,9 @@ internal fun widestAxisLabel(range: YRange, step: Double, localeTag: String, sym
 /**
  * The x axis of the money charts: about [xLabels] labels over [count]
  * evenly spaced points (index x values), [xLabel] names a point; no axis
- * line, ticks or vertical grid.
+ * line, ticks or vertical grid. [edgeToEdge] (line charts) = the first and
+ * last label sit inside the plot: centered on the edge points they would
+ * push the line in from both sides.
  */
 @Composable
 internal fun rememberIndexBottomAxis(
@@ -98,6 +101,7 @@ internal fun rememberIndexBottomAxis(
     count: Int,
     xLabels: Int,
     key: Any?,
+    edgeToEdge: Boolean = false,
     xLabel: (Int) -> String,
 ): HorizontalAxis<Axis.Position.Horizontal.Bottom> {
     val formatter = remember(key) {
@@ -110,7 +114,7 @@ internal fun rememberIndexBottomAxis(
         valueFormatter = formatter,
         tick = null,
         guideline = null,
-        itemPlacer = remember(spacing) { HorizontalAxis.ItemPlacer.aligned(spacing = { spacing }) },
+        itemPlacer = remember(spacing, edgeToEdge) { HorizontalAxis.ItemPlacer.aligned(spacing = { spacing }, shiftExtremeLabels = edgeToEdge) },
     )
 }
 
@@ -236,23 +240,29 @@ internal class SelectionBand(color: Color) : CartesianMarker {
     }
 }
 
-/** A fixed y range and its round grid step. */
-internal data class YRange(val min: Double, val max: Double) {
+/** A y range that begins and ends on a grid line [step] apart: no value lies beyond the last label. */
+internal data class YRange(val min: Double, val max: Double, val step: Double) {
     val provider: CartesianLayerRangeProvider get() = CartesianLayerRangeProvider.fixed(minY = min, maxY = max)
 
-    fun step(lines: Int) = niceStep(max - min, lines)
-
     companion object {
-        /**
-         * The range of a line chart over [values]: 10 % of the span added
-         * above and below, a flat series gets +-1.
-         */
-        fun padded(values: Iterable<Double>): YRange {
-            val min = values.minOrNull() ?: 0.0
-            val max = values.maxOrNull() ?: 0.0
-            val pad = if (max > min) (max - min) * 0.1 else 1.0
-            return YRange(min - pad, max + pad)
+        /** The range around [bottom] .. [top] with at most about [lines] steps; without a span, one step above. */
+        fun of(bottom: Double, top: Double, lines: Int): YRange {
+            val upper = if (top > bottom) top else bottom + maxOf(abs(bottom) * 0.1, 1.0)
+            var min = bottom
+            var max = upper
+            var step = niceStep(max - min, lines)
+            // Rounding outwards can widen the span past a coarser step: settle on it.
+            repeat(4) {
+                min = floor(bottom / step + 1e-9) * step
+                max = ceil(upper / step - 1e-9) * step
+                val next = niceStep(max - min, lines)
+                if (next <= step) return YRange(min, max, step)
+                step = next
+            }
+            return YRange(min, max, step)
         }
+
+        fun of(values: Iterable<Double>, lines: Int): YRange = of(values.minOrNull() ?: 0.0, values.maxOrNull() ?: 0.0, lines)
     }
 }
 

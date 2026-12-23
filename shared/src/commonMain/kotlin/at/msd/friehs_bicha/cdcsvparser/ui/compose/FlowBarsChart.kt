@@ -16,7 +16,6 @@ import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChart
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.data.CartesianChartModel
-import com.patrykandpatrick.vico.compose.cartesian.data.CartesianLayerRangeProvider
 import com.patrykandpatrick.vico.compose.cartesian.data.ColumnCartesianLayerModel
 import com.patrykandpatrick.vico.compose.cartesian.layer.ColumnCartesianLayer
 import com.patrykandpatrick.vico.compose.cartesian.layer.rememberColumnCartesianLayer
@@ -59,8 +58,7 @@ internal fun FlowBarsChart(
     }
     val top = periods.indices.maxOf { i -> series.sumOf { maxOf(it[i], 0.0) } }
     val bottom = periods.indices.minOf { i -> series.sumOf { minOf(it[i], 0.0) } }
-    val minY = minOf(0.0, bottom * 1.1)
-    val maxY = (top * 1.1).coerceAtLeast(1.0)
+    val range = YRange.of(minOf(0.0, bottom), top, lines = 5)
     val columns = listOf(spendColor, otherColor, investColor, saveColor).map {
         rememberLineComponent(fill = Fill(it), thickness = BAR_WIDTH)
     }
@@ -69,7 +67,7 @@ internal fun FlowBarsChart(
         groupSpacing = BAR_GAP,
         stackKeyProvider = ColumnCartesianLayer.StackKeyProvider.Stacked,
         stackSpacing = 0.dp,
-        rangeProvider = CartesianLayerRangeProvider.fixed(minY = minY, maxY = maxY),
+        rangeProvider = range.provider,
     )
     val probe = remember { XProbe() }
     val band = remember(labelColor) { SelectionBand(labelColor.copy(alpha = 0.16f)) }
@@ -77,7 +75,7 @@ internal fun FlowBarsChart(
         remember(selected, band) { selected?.let { index -> { band at index } } }
     val chart = rememberCartesianChart(
         layer,
-        startAxis = rememberMoneyStartAxis(labelColor, gridColor, range = YRange(minY, maxY), lines = 5),
+        startAxis = rememberMoneyStartAxis(labelColor, gridColor, range = range),
         bottomAxis = rememberIndexBottomAxis(labelColor, periods.size, xLabels = 6, key = periods) { i ->
             periods.getOrNull(i)?.label ?: ""
         },
