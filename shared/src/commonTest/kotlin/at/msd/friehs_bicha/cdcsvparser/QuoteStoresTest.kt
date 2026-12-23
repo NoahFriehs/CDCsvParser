@@ -22,7 +22,10 @@ class QuoteStoresTest {
             events += "refresh $symbols"
             return result()
         }
-        override fun pushToCore(core: CoreService): Map<String, Double> = emptyMap()
+        override fun pushToCore(core: CoreService): Map<String, Double> {
+            events += "core"
+            return emptyMap()
+        }
         override fun publish() {
             events += "publish"
         }
@@ -60,5 +63,26 @@ class QuoteStoresTest {
         val changed = QuoteStores.refreshAll(listOf(failing, healthy)) { pushed += it.name }
         assertTrue(changed)
         assertEquals(listOf("b"), pushed)
+    }
+
+    /** A loaded library without a model holds nothing to price: the core rejects the push. */
+    @Test
+    fun quotesReachOnlyALiveCore() {
+        val library = CoreService.isCoreInitialized
+        val live = CoreService.isRunning
+        try {
+            CoreService.isCoreInitialized = true
+            CoreService.isRunning = false
+            val store = FakeStore("a", listOf("X")) { true }
+            CoreService.pushQuotes(store)
+            assertEquals(emptyList(), store.events)
+
+            CoreService.isRunning = true
+            CoreService.pushQuotes(store)
+            assertEquals(listOf("core"), store.events)
+        } finally {
+            CoreService.isCoreInitialized = library
+            CoreService.isRunning = live
+        }
     }
 }

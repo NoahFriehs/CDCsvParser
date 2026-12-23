@@ -410,10 +410,14 @@ class CoreService private constructor() {
          */
         fun refreshStockPricesSync(): Boolean = QuoteStores.refreshAll(listOf(StockQuotes))
 
-        /** Pushes one store's cached quotes into the core (the cpp-core thread). */
+        /**
+         * Pushes one store's cached quotes into the core (the cpp-core
+         * thread). Only a live model takes prices: a background pass may
+         * run with the library loaded and no model.
+         */
         internal fun pushQuotes(store: QuoteStore) {
             onCoreThread {
-                if (isCoreInitialized) store.pushToCore(instance)
+                if (isRunning) store.pushToCore(instance)
             }
         }
 
