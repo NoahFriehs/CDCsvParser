@@ -22,6 +22,8 @@ import at.msd.friehs_bicha.cdcsvparser.util.exists
 import at.msd.friehs_bicha.cdcsvparser.util.serialDispatcher
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import kotlin.concurrent.Volatile
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CoroutineDispatcher
@@ -69,7 +71,10 @@ class CoreService private constructor() {
     }
 
     fun dispatchSavedModel() {
-        scope.launch { ensureLiveCore() }
+        scope.launch {
+            // A background pass may have loaded the model already, without a post.
+            if (isRunning && parsedDataFeed.value == null) provideDataToActivity() else ensureLiveCore()
+        }
     }
 
     fun dispatchImport(data: ArrayList<String>?, fileName: String?, mode: Int) {
@@ -730,10 +735,7 @@ class CoreService private constructor() {
                     // (the core resets its own at the start
                     // of the next parse, which no longer
                     // describes a wiped app).
-                    lastFailedLines = 0
-                    lastParseBudgetCut = false
-                    lastParseUnprocessedRows = 0
-                    lastDuplicateSkips = 0L
+                    forgetLastParse()
                     // Converge the UI: post the emptied core
                     // state so the screens hold the
                     // no-data state instead of the model
@@ -749,6 +751,15 @@ class CoreService private constructor() {
                 }
         }
 
+
+        /** What the last parse said of its file: nothing of it holds for an emptied model. */
+        private fun forgetLastParse() {
+            lastFailedLines = 0
+            lastParseBudgetCut = false
+            lastParseUnprocessedRows = 0
+            lastDuplicateSkips = 0L
+            CoreFx.publish(emptyMap())
+        }
 
         private fun sheetSet(line: String): Boolean = codec.sheetSet(line)
 
@@ -842,17 +853,23 @@ class CoreService private constructor() {
          *   in 30 s (a long import holds it); a block that had not
          *   started yet is dropped. Screen callers go through [coreOrBusy].
          */
-        fun <T> onCoreThread(block: () -> T): T {
+        fun <T> onCoreThread(block: () -> T): T = onCoreThread(CORE_BUSY_TIMEOUT, block)
+
+        /** [onCoreThread] with a caller's own limit: it covers the wait and the run. */
+        private fun <T> onCoreThread(limit: Duration, block: () -> T): T {
             if (PlatformThread.current() === coreThread) return block()
             return awaitBlocking(
                 coreJobs,
-                CORE_BUSY_TIMEOUT,
-                onTimeout = { CoreBusyException(IllegalStateException("no answer in $CORE_BUSY_TIMEOUT")) },
+                limit,
+                onTimeout = { CoreBusyException(IllegalStateException("no answer in $limit")) },
                 block = block,
             )
         }
 
         private val CORE_BUSY_TIMEOUT = 30.seconds
+
+        /** A background import parses the whole model: given up after 30 s it would run on and be queued a second time. */
+        private val IMPORT_TIMEOUT = 9.minutes
 
         @Volatile var isCoreInitialized = false
 
@@ -1020,7 +1037,7 @@ class CoreService private constructor() {
         /** [importFile], waiting for it (a background sync: the process may end right after). */
         fun importFileBlocking(fileName: String, mode: Int): Boolean {
             val epoch = WipeEpoch.currentData()
-            return onCoreThread {
+            return onCoreThread(IMPORT_TIMEOUT) {
                 if (WipeEpoch.currentData() != epoch) return@onCoreThread false
                 FileLog.i(TAG, "Core dispatch: file import $fileName (sync)")
                 instance.handleFileImport(fileName, mode)
@@ -1041,6 +1058,7 @@ class CoreService private constructor() {
             hasCardTx = false
             instance.checkAndSetModes()
             instance.replaceClearsCombinedState()
+            forgetLastParse()
             if (!instance.save(savePath)) FileLog.w(TAG, "Saving the cleared C++ state failed.")
             instance.provideDataToActivity()
             homeWidgets?.modelEmptied()

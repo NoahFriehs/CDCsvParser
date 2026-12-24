@@ -11,7 +11,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * Kraken deep history — free, keyless, but only its **14 EUR counter
+ * Kraken deep history — free, keyless, but only its **EUR counter
  * pairs** (verified 2026-10-08 via `0/public/AssetPairs`). Endpoint:
  * `0/public/OHLC?pair=<KEY>&interval=1440[&since=<unix s>]` — daily
  * candles, ascending, **max 720 per call**; `since` makes the call start at
@@ -104,11 +104,11 @@ class KrakenHistorySource(
         private const val SPACING_MS = 2500L
 
         /**
-         * The 14 EUR counter pairs (pair KEYs as returned by
+         * The EUR counter pairs (pair KEYs as returned by
          * `0/public/AssetPairs`, verified 2026-10-08: pair names
-         * 2Z/AIOZ/CHZ/REZ/ETC/ETH/LTC/MLN/XTZ/XBT/XLM/XMR/XRP/ZEC vs EUR).
-         * App tickers map to the pair key; unmapped symbols 404 into the next
-         * chain source.
+         * 2Z/AIOZ/CHZ/REZ/ETC/ETH/LTC/MLN/PAXG/XTZ/XBT/XLM/XMR/XRP/ZEC vs EUR).
+         * App tickers map to the pair key; unmapped symbols go to the next
+         * chain source without a request.
          */
         val EUR_PAIRS = mapOf(
             "BTC" to "XXBTZEUR",
@@ -129,13 +129,10 @@ class KrakenHistorySource(
         )
 
         /**
-         * Parses one `OHLC` reply → (UTC day, close) ascending.
+         * One OHLC reply -> (UTC day, close) per candle, or with [perDay]
+         * false (intraday candles) -> (epoch second, close), ascending.
          * `{"error":[],"result":{"<pair>":[[ts_s, o, h, l, CLOSE, …],…],"last":…}}`
          * — the pair key is the only non-"last" member.
-         */
-        /**
-         * One OHLC reply -> (UTC day, close) per candle, or with [perDay]
-         * false (intraday candles) -> (epoch second, close).
          */
         internal fun parsePage(json: JsonElement, perDay: Boolean = true): List<Pair<Long, Double>>? {
             val result = json.jsonObject["result"] as? JsonObject ?: return null

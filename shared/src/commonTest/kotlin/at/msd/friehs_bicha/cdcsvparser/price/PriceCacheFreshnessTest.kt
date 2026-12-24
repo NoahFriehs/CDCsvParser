@@ -18,4 +18,12 @@ class PriceCacheFreshnessTest {
         cache.addPrice("ETH", 50.0, Clock.System.now() - (10 * 60).seconds)
         assertFalse(cache.testCache("ETH"))
     }
+
+    @Test
+    fun aPriceFromTheFutureIsNotFresh() {
+        // Cached while the phone's clock was ahead.
+        val cache = PriceCache()
+        cache.addPrice("BTC", 100.0, Clock.System.now() + (3 * 3600).seconds)
+        assertFalse(cache.testCache("BTC"))
+    }
 }

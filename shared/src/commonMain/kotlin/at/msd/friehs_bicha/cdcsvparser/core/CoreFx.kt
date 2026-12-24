@@ -83,13 +83,14 @@ internal fun CoreService.followUpNativeFx() {
     CoreFx.publish(needs)
     if (needs.isEmpty() || !CoreFx.fetching.compareAndSet(false, true)) return
     FileLog.i("CoreFx", "No EUR rate yet for ${needs.entries.joinToString { "${it.key} (${it.value} rows)" }}; fetching.")
+    val epoch = WipeEpoch.currentData()
     CoreFx.fetchScope.launch {
         try {
             needs.keys.forEach { StockPriceStore.refreshFxSync(it) }
             val gained = CoreFx.gained(needs.keys, StockPriceStore.fxTables().mapValues { it.value.size })
             if (gained.isEmpty()) {
                 FileLog.w("CoreFx", "No new EUR rates for ${needs.keys}; the rows stay unconverted.")
-            } else {
+            } else if (WipeEpoch.currentData() == epoch) {
                 launchUnlessWiped { reparseModelForFx() }
             }
         } finally {

@@ -2,6 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
 import at.msd.friehs_bicha.cdcsvparser.core.cloudSignedIn
 import at.msd.friehs_bicha.cdcsvparser.core.orBusy
+import at.msd.friehs_bicha.cdcsvparser.price.DisplayRates
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -94,6 +95,8 @@ class HeroViewModel(
         // The cards + headline are from the last price pass; re-post in the
         // background when the cache holds newer or no longer fresh prices.
         core.refreshPricesIfStale()
+        // The display currency's rate has its own age limit; first fetched here when the start was offline.
+        viewModelScope.launch(Dispatchers.IO) { runCatching { DisplayRates.loadAndRefresh() } }
         isSignedIn = signedIn()
         ImportDispatch.refreshHistory()
         // The delta-basis toggle lives on the settings destination.

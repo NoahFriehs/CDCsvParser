@@ -414,6 +414,10 @@ class PriceHistoryProvider(
             FileLog.d(TAG, "Tail fetch failed for $symbol (fromDay=$fromDay); keeping the ${if (base == null) "" else "${today - base.fetchedDay}-day-old "}cache.")
             return merged
         }
+        if (base != null && !consistentWith(base.points, tail)) {
+            FileLog.w(TAG, "The CoinGecko tail for $symbol contradicts the settled days; rejecting it.")
+            return merged
+        }
         val result = DailyPrices(today, merge(base?.points ?: emptyList(), tail, maxOf(cgFrom, fromDay)))
         memo[symbol] = result
         saveCacheSoon()

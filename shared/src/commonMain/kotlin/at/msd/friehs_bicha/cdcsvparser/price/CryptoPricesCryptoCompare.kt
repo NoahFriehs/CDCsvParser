@@ -300,6 +300,13 @@ class CryptoPricesCryptoCompare(
         }
     }
 
+    /** Forgets every resolved, unknown and rejected ticker: they name the coins held before a wipe. */
+    fun clearIds() {
+        symbolToId.clear()
+        unknownSymbols.clear()
+        forgetRejections()
+    }
+
     /** Persists the symbol -> id cache. */
     private fun saveIdCacheFile() {
         val file = idCacheFile ?: return
@@ -406,17 +413,18 @@ class CryptoPricesCryptoCompare(
      */
     fun fetchLogoUrls(symbols: Collection<String>): Map<String, String>? {
         if (cgThrottle.skipMs() > 0) return null
-        val idToSymbol = LinkedHashMap<String, String>()
+        // Two tickers can be one coin (a renamed one): both take its logo.
+        val idToSymbols = LinkedHashMap<String, MutableList<String>>()
         for (symbol in symbols) {
             if (noLivePrice(symbol)) continue
             val id = curatedId(symbol.uppercase()) ?: symbolToId[symbol] ?: continue
-            idToSymbol.getOrPut(id) { symbol }
+            idToSymbols.getOrPut(id) { ArrayList() }.add(symbol)
         }
-        if (idToSymbol.isEmpty()) return emptyMap()
-        return cgCall("Logo urls", cgApi.markets("eur", idToSymbol.keys.joinToString(","))) { response ->
-            response.body.orEmpty().mapNotNull { row ->
-                val symbol = idToSymbol[row.id] ?: return@mapNotNull null
-                row.image?.takeIf { it.startsWith("https://") }?.let { symbol to it }
+        if (idToSymbols.isEmpty()) return emptyMap()
+        return cgCall("Logo urls", cgApi.markets("eur", idToSymbols.keys.joinToString(","))) { response ->
+            response.body.orEmpty().flatMap { row ->
+                val image = row.image?.takeIf { it.startsWith("https://") } ?: return@flatMap emptyList()
+                idToSymbols[row.id].orEmpty().map { it to image }
             }.toMap()
         }
     }
@@ -433,16 +441,15 @@ class CryptoPricesCryptoCompare(
             FileLog.d(TAG_CG, "CoinGecko cooldown/blackout active; skipping the bulk call.")
             return null
         }
-        val idToSymbol = LinkedHashMap<String, String>()
-        val idList = StringBuilder()
+        val idToSymbols = LinkedHashMap<String, MutableList<String>>()
         for (symbol in symbols) {
             val coinId = resolveCoinGeckoId(symbol, searchBudget) ?: continue // unresolved: no price
-            idToSymbol.getOrPut(coinId) { symbol }
-            if (idList.isNotEmpty()) idList.append(',')
-            idList.append(coinId)
+            idToSymbols.getOrPut(coinId) { ArrayList() }.add(symbol)
         }
-        if (idList.isEmpty()) return null
-        return cgCall("Bulk prices", cgApi.simplePrice(idList.toString(), "eur")) { response ->
+        if (idToSymbols.isEmpty()) return null
+        // An id search ran into the rate limit: another call now would only lengthen it.
+        if (cgThrottle.skipMs() > 0) return null
+        return cgCall("Bulk prices", cgApi.simplePrice(idToSymbols.keys.joinToString(","), "eur")) { response ->
             val json = response.body?.jsonObject
             val error = (json?.get("error") as? JsonPrimitive)?.contentOrNull
             if (error != null) {
@@ -450,9 +457,10 @@ class CryptoPricesCryptoCompare(
                 return@cgCall null
             }
             val prices = LinkedHashMap<String, Double>()
-            for ((coinId, symbol) in idToSymbol) {
+            for ((coinId, tickers) in idToSymbols) {
                 val price = (json?.get(coinId) as? JsonObject)?.get("eur")?.jsonPrimitive?.doubleOrNull
-                if (price != null && isUsableQuote(price)) prices[symbol] = judged(symbol, coinId, price) ?: 0.0
+                if (price == null || !isUsableQuote(price)) continue
+                for (symbol in tickers) prices[symbol] = judged(symbol, coinId, price) ?: 0.0
             }
             prices
         }

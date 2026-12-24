@@ -30,6 +30,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.appendText
 import at.msd.friehs_bicha.cdcsvparser.util.deleteRecursively
 import at.msd.friehs_bicha.cdcsvparser.util.listFiles
 import at.msd.friehs_bicha.cdcsvparser.util.mkdirs
+import at.msd.friehs_bicha.cdcsvparser.util.sweepTempFiles
 import kotlin.experimental.ExperimentalNativeApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CoroutineScope
@@ -62,6 +63,9 @@ internal object IosApp {
         val files = Path(applicationSupport(), "CDCsvParser")
         files.mkdirs()
         AppDirs.init(files)
+        // Before anything writes: what a killed write left behind.
+        files.sweepTempFiles()
+        Path(files, SecretStore.TEMP_DIR).sweepTempFiles()
         SecretStore.cipherProvider = { KeychainSecretCipher(KeychainSecretCipher.keychainKey(SecretStore.KEY_ALIAS)) }
         PdfText.extractor = IosPdfText
         isDebugBuild = isDebugBinary()

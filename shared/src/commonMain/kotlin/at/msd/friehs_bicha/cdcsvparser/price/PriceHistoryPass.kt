@@ -122,7 +122,8 @@ object PriceHistoryPass {
      * a pass that already covers it over [days] attaches; a shorter one is
      * re-run over the longer range. With no request yet it runs alone.
      */
-    fun ensureAlso(symbol: String, days: Int) {
+    fun ensureAlso(symbol: String, days: Int): Unit = synchronized(passLock) {
+        joined.add(symbol)
         if (symbol in passSymbols && days <= passDays && (job?.isActive == true || !retryDue())) return
         if (passSymbols.isEmpty()) {
             ensureAll(listOf(symbol), days, null, intradaySymbols = emptyList())
@@ -153,7 +154,23 @@ object PriceHistoryPass {
         days: Int,
         anchorDay: LocalDate?,
         intradaySymbols: List<String>? = null,
-    ) {
+    ): Unit = synchronized(passLock) {
+        // A joined symbol (a benchmark, a moved coin) stays in the export's request.
+        val joinedNow = joined.filter { it in passSymbols && it !in symbols }
+        startPass(symbols + joinedNow, days, anchorDay, intradaySymbols ?: symbols.takeIf { joinedNow.isNotEmpty() })
+    }
+
+    /** Requests come from the main thread and from the lists' background work. */
+    private val passLock = SynchronizedObject()
+
+    /** The symbols [ensureAlso] added to the pass. */
+    private val joined = HashSet<String>()
+
+    /** Rises with each pass: a superseded one's symbol in flight must not write the counter of the next. */
+    @Volatile
+    private var passNumber = 0
+
+    private fun startPass(symbols: List<String>, days: Int, anchorDay: LocalDate?, intradaySymbols: List<String>?) {
         if (symbols.isEmpty()) return
         // The fiat-skip split (see the doc): the request's currency set
         // stays authoritative (covers / pass identity run on the FULL
@@ -217,6 +234,7 @@ object PriceHistoryPass {
         setProgressNow(0 to symbols.size)
         running.value = true
         val superseded = job
+        val number = ++passNumber
         job = scope.launch {
             var incomplete = false
             try {
@@ -230,7 +248,7 @@ object PriceHistoryPass {
                     anchorDay = anchorDay,
                     // Coins only: a security's ISIN would go to the coin search.
                     intradaySymbols = (intradaySymbols ?: fetchSymbols).filter(fetchSymbols.toHashSet()::contains),
-                    onProgress = { done, total -> addProgress(done to total) },
+                    onProgress = { done, total -> if (number == passNumber) addProgress(done to total) },
                     onSymbol = { symbol, entry -> addSymbol(symbol, entry) },
                     onIntraday = { symbol, entry -> addIntraday(symbol, entry) },
                 )
@@ -415,8 +433,10 @@ object PriceHistoryPass {
     }
 
     /** Forgets the closes and that they were fetched: the next request asks for them again. */
-    fun reset() {
+    fun reset(): Unit = synchronized(passLock) {
         job?.cancel()
+        passNumber++
+        joined.clear()
         passSymbols = emptyList()
         passIntradaySymbols = null
         passDays = 0

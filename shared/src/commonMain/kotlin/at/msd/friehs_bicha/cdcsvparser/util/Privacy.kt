@@ -23,12 +23,12 @@ object Privacy {
     /** [text], or the mask while privacy mode is on. */
     fun mask(text: String): String = if (hidden) MASK else text
 
-    private const val NUMBER = """\d(?:[\d.,'\u00A0]*\d)?"""
+    private const val NUMBER = """[-+−]?\d(?:[\d.,'\u00A0]*\d)?(?: \d{3}(?!\d)(?:[.,]\d+)?)*(?:,-)?"""
     private const val CURRENCY = """(?:€|\$|£|EUR|USD|GBP|CHF)"""
     private const val UNIT = """(?:quantity|menge|stück|stk|shares|units|anteile)"""
     private val afterWord = Regex("""((?:^|\W)(?:$UNIT|$CURRENCY)[.:]?\s?)$NUMBER""", RegexOption.IGNORE_CASE)
     private val beforeWord = Regex("""(^|[^\w.,])$NUMBER(\s?(?:$UNIT|$CURRENCY)(?!\w))""", RegexOption.IGNORE_CASE)
-    private val decimal = Regex("""(^|[^\w.,:/-])(\d+(?:[.,]\d+)+)(?!\w)""")
+    private val decimal = Regex("""(^|[^\w.,:/-])([-+−]?\d+(?:[.,]\d+)+)(?!\w)""")
     private val date = Regex("""\d{1,2}\.\d{1,2}\.(?:\d{2}|\d{4})""")
 
     /**

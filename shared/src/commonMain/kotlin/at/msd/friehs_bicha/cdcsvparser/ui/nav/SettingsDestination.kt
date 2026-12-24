@@ -27,6 +27,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.cloudAccount
 import at.msd.friehs_bicha.cdcsvparser.core.cloudSignedIn
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.core.deleteAllData
+import at.msd.friehs_bicha.cdcsvparser.core.deletePriceCacheFiles
 import at.msd.friehs_bicha.cdcsvparser.core.setKeepNothing
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.logging.LogFilter
@@ -239,14 +240,9 @@ class SettingsViewModel(
     suspend fun deletePriceCaches(): Boolean = withContext(Dispatchers.IO) {
         // A fetch already on the network must not write the deleted caches back.
         WipeEpoch.bump()
-        var deleted = 0
-        for (name in DataWipe.PRICE_CACHE_FILE_NAMES) {
-            val file = Path(AppDirs.filesDir, name)
-            if (file.exists() && file.delete()) deleted++
-        }
+        val deleted = deletePriceCacheFiles()
         QuoteStores.clearAll()
         PriceHistoryPass.reset()
-        CryptoPricesCryptoCompare.forgetRejections()
         val hadLogos = Path(AppDirs.filesDir, "logos").exists()
         AssetLogos.wipe()
         deleted > 0 || hadLogos

@@ -20,9 +20,8 @@ import at.msd.friehs_bicha.cdcsvparser.util.nowMs
  * the pass fetches real sub-daily candles here:
  *
  *  - **Kraken** (keyless, only its [KrakenHistorySource.EUR_PAIRS]): two
- *    calls per symbol - 15-min candles since the 15m frame's window start
- *    (7 d <= 720 candles) and 6-hour candles since the 6h frame's window
- *    (30 d = 120 candles) - merged into one ascending (tsSec, close) list;
+ *    calls per symbol - 30-min candles (720 of them = 15 d, over the 15m
+ *    frame's 7 d) and 60-min candles (30 d, the 6h frame's window) - merged into one ascending (tsSec, close) list;
  *  - **CoinGecko hourly** `market_chart?days=30` as the catch-all for
  *    non-Kraken pairs (the public tier returns hourly points for 2..90 d;
  *    coarser than the frame, but a real price path).
@@ -164,8 +163,8 @@ class IntradayHistory(
             // ended up in the cache.) The response must actually reach NOW:
             // a set that stops days short is the full-history junk mode,
             // not refinement (same bar as the cache check in ensure).
-            val fine = krakenCandles(pair, KRAKEN_INTERVAL_15M_MS, 0L)
-            val coarse = krakenCandles(pair, KRAKEN_INTERVAL_6H_MS, 0L)
+            val fine = krakenCandles(pair, KRAKEN_FINE_MS, 0L)
+            val coarse = krakenCandles(pair, KRAKEN_COARSE_MS, 0L)
             val merged = (fine.orEmpty() + coarse.orEmpty())
                 .distinctBy { it.first }
                 .sortedBy { it.first }
@@ -229,7 +228,7 @@ class IntradayHistory(
                 }
                 return null // "EQuery:Unknown asset pair" & co
             }
-            KrakenHistorySource.parsePage(body, perDay = false)
+            KrakenHistorySource.parsePage(body, perDay = false)?.let { atCandleEnd(it, intervalMs, nowMs() / 1000) }
         } catch (e: Exception) {
             FileLog.d(TAG, "Kraken intraday OHLC failed for $pair: $e")
             null
@@ -322,6 +321,10 @@ class IntradayHistory(
          * ([lastFetchMs], null = none this process) is under
          * [REFETCH_THROTTLE_MS] old.
          */
+        /** Kraken stamps a candle with its start; its close is the price at the end (the running one's: now). */
+        internal fun atCandleEnd(points: List<Pair<Long, Double>>, intervalMs: Long, nowSec: Long): List<Pair<Long, Double>> =
+            points.map { (start, close) -> maxOf(start, minOf(start + intervalMs / 1000, nowSec)) to close }
+
         internal fun isFresh(lastPointSec: Long, lastFetchMs: Long?, nowMs: Long): Boolean =
             nowMs / 1000 - lastPointSec < MAX_CANDLE_AGE_SEC ||
                 (lastFetchMs != null && nowMs - lastFetchMs < REFETCH_THROTTLE_MS)
@@ -336,7 +339,7 @@ class IntradayHistory(
          *  minutes): 30 m x 720 candles = 15 d >= the 7 d frame; 60 m x 720
          *  = 30 d >= the 30 d frame. (900 - "15 minutes" in seconds - is
          *  NOT a Kraken resolution at all. */
-        const val KRAKEN_INTERVAL_15M_MS = 30 * 60_000L
-        const val KRAKEN_INTERVAL_6H_MS = 60 * 60_000L
+        const val KRAKEN_FINE_MS = 30 * 60_000L
+        const val KRAKEN_COARSE_MS = 60 * 60_000L
     }
 }

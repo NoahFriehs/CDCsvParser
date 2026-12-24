@@ -90,13 +90,16 @@ object FundHoldings {
         for (isin in funds) {
             val old = all[isin]
             if (!isDue(old, today)) continue
-            val fresh = runCatching { fetch(isin, old?.issuer, today) }
+            val answer = runCatching { fetch(isin, old?.issuer, today) }
                 .onFailure { FileLog.w(TAG, "$isin: fetch failed: $it") }
-                .getOrNull()
+            val fresh = answer.getOrNull()
             all[isin] = if (fresh != null) {
                 changed = true
                 FileLog.i(TAG, "$isin: ${fresh.issuer} composition, ${fresh.top.size} top holdings, swap=${fresh.swap}")
                 fresh.copy(lastTryDay = today)
+            } else if (answer.isSuccess && old?.issuer == null) {
+                // Every issuer answered that it is not theirs: no outage, asked again with the usual pause.
+                Fund(isin, fetchedDay = today, lastTryDay = today)
             } else {
                 (old ?: Fund(isin)).copy(failures = (old?.failures ?: 0) + 1, lastTryDay = today)
             }

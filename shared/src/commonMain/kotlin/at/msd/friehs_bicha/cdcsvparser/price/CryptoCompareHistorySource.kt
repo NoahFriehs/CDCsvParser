@@ -184,7 +184,7 @@ class CryptoCompareHistorySource(
         /** The API caps `limit` at 2000 points per call. */
         private const val PAGE_SIZE = 2000
 
-        /** 2000 d/page * 2 pages ≈ 11 years; a 3rd only for 10-year exports. */
+        /** 2000 d/page * 2 pages ≈ 11 years. */
         private const val MAX_PAGES = 2
 
         /**

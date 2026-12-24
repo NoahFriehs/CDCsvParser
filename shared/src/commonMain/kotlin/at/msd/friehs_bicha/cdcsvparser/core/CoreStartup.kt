@@ -25,9 +25,6 @@ import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 private const val TAG = "CoreService"
 
 /**
- * Checks which modes are available and sets the variables accordingly (cpp)
- */
-/**
  * Loads the persisted core state (the fast-start leg-1 load, no CSV
  * re-parse) for a pass with no UI in this process. Checks the save
  * first: a failed init still installs an empty core, which a later

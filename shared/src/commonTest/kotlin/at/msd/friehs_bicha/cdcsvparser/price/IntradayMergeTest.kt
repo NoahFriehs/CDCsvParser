@@ -49,4 +49,11 @@ class IntradayMergeTest {
         assertTrue(IntradayHistory.isFresh(now / 1000 - 3 * 3600, now - 5 * 60_000L, now))
         assertFalse(IntradayHistory.isFresh(now / 1000 - 3 * 3600, now - 20 * 60_000L, now))
     }
+
+    @Test
+    fun aCandlesCloseStandsAtItsEnd() {
+        val half = 30 * 60_000L
+        // 10:00 to 10:30 closed at 5; the running one counts now.
+        assertEquals(listOf(1800L to 5.0, 2000L to 6.0), IntradayHistory.atCandleEnd(listOf(0L to 5.0, 1800L to 6.0), half, nowSec = 2000L))
+    }
 }

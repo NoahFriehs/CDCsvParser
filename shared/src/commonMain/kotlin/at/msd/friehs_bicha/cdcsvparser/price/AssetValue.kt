@@ -242,6 +242,7 @@ class AssetValue private constructor() {
             val instance = getInstance()
             instance.cache.clear()
             instance.staticPriceMemo.clear()
+            (instance.priceProvider as? CryptoPricesCryptoCompare)?.clearIds()
         }
     }
 
@@ -510,8 +511,10 @@ class AssetValue private constructor() {
         val epoch = WipeEpoch.current()
         val bulk = priceProvider.getPricesBulk(symbols)
         if (bulk.isNotEmpty()) storeBulk(bulk, epoch)
-        if (bulk.isEmpty()) markOfflineUnlessRateLimited() else isConnected = true
-        isRunning = bulk.isNotEmpty()
+        // An empty answer is an outage only when the provider answers nothing at all.
+        val answers = bulk.isNotEmpty() || probeAnswers(symbols, epoch)
+        if (answers) isConnected = true else markOfflineUnlessRateLimited()
+        isRunning = answers
         return bulk.isNotEmpty()
     }
 

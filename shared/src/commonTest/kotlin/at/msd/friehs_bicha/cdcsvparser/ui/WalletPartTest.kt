@@ -101,4 +101,12 @@ class WalletPartTest {
         assertEquals(listOf(d("2025-01-02") to 1.0), walletDailyValues(days.take(1), emptyList(), d("2025-01-02"), unitPrice = 1.0))
         assertTrue(walletDailyValues(days, emptyList(), d("2025-01-05")).isEmpty())
     }
+
+    @Test
+    fun theCashTotalCountsEachCurrencyLikeTheNetWorthDoes() {
+        // Euros spent that the export never shows arriving are no debt of the dollars.
+        val eur = row(WalletPart.CASH, -200.0, 0.0).copy(currencyType = "EUR")
+        val usd = row(WalletPart.CASH, 1000.0, 0.0).copy(currencyType = "USD")
+        assertEquals(1000.0, partSummaries(listOf(eur, usd)).single().valueEur, 1e-9)
+    }
 }

@@ -10,6 +10,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.URLBuilder
 import io.ktor.http.Url
+import io.ktor.http.isSecure
 import io.ktor.http.takeFrom
 import kotlinx.coroutines.runBlocking
 import kotlinx.io.IOException
@@ -88,7 +89,7 @@ class KeyedHttp(engine: HttpClientEngine, timeouts: HttpTimeouts, private val cg
     private fun redirectTarget(response: HttpResponse, from: Url): Url? {
         if (response.status.value !in REDIRECTS) return null
         val location = response.headers[HttpHeaders.Location] ?: return null
-        return URLBuilder(from).takeFrom(location).build()
+        return redirectedTo(from, location)
     }
 
     private class TooManyRedirects : IOException("too many redirects")
@@ -98,4 +99,15 @@ class KeyedHttp(engine: HttpClientEngine, timeouts: HttpTimeouts, private val cg
         const val MAX_HOPS = 20
         val REDIRECTS = setOf(301, 302, 303, 307, 308)
     }
+}
+
+/** Where a reply to [from] with this [location] sends the client; null = not followed. */
+internal fun redirectedTo(from: Url, location: String): Url? {
+    val target = URLBuilder(from).apply {
+        // The location's query replaces the old one instead of joining it.
+        parameters.clear()
+        takeFrom(location)
+    }.build()
+    // The key must not go out in clear text.
+    return target.takeUnless { from.protocol.isSecure() && !it.protocol.isSecure() }
 }

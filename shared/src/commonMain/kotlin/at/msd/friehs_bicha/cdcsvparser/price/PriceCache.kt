@@ -154,5 +154,6 @@ class Cache(
      * @return true if it is older than five minutes
      */
     val isOlderThanFiveMinutes: Boolean
-        get() = Clock.System.now() > creationTime + 300.seconds
+        // A time ahead of now was stamped by a wrong clock: old, too.
+        get() = Clock.System.now().let { it > creationTime + 300.seconds || it < creationTime - 60.seconds }
 }

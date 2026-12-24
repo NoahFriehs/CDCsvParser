@@ -103,6 +103,19 @@ class CcDeepLedger(
         pending.clear()
     }
 
+    /**
+     * Runs [delete] (a wipe of the cache files, this one too) and writes the
+     * month's call count back: the key's quota is spent whatever is deleted.
+     */
+    fun keepCalls(delete: () -> Unit) = synchronized(lock) {
+        val spent = if (loadedEpoch != null) state else read() ?: State()
+        delete()
+        loadedEpoch = WipeEpoch.current()
+        pending.clear()
+        state = State(month = spent.month, calls = spent.calls)
+        if (state.calls > 0) update(state)
+    }
+
     private fun fresh(day: Long) = todayUtcDay() - day <= MARKER_TTL_DAYS
 
     private fun month(): String = LocalDate.fromEpochDays(todayUtcDay()).let { "${it.year}-${it.month.number}" }

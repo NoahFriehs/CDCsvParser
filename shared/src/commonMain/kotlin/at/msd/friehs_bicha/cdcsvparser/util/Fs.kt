@@ -32,6 +32,9 @@ interface PlatformFs {
     /** Last write time in epoch ms; 0 for a missing file. */
     fun lastModified(path: Path): Long
     fun setLastModified(path: Path, epochMs: Long): Boolean
+
+    /** Returns once the file's bytes are on the disk. */
+    fun sync(path: Path)
 }
 
 // The file operations the app does, over kotlinx-io. Shaped like
@@ -110,19 +113,27 @@ fun Path.appendText(text: String) =
  * Replaces this file with [bytes] through a temp file in the same
  * directory: a kill mid-write leaves the old file, never a truncated one.
  * Throws when the write fails (the old file is then untouched).
- * [tempDir]: another directory of the same file system for the temp file.
+ * [durable]: on the disk before the rename, so a power loss cannot leave an
+ * empty file either. [tempDir]: another directory of the same file system for the temp file.
  */
-fun Path.writeAtomic(bytes: ByteArray, tempDir: Path? = null) {
+fun Path.writeAtomic(bytes: ByteArray, tempDir: Path? = null, durable: Boolean = false) {
     if (SessionFiles.holds(this)) return SessionFiles.write(this, bytes)
     val dir = tempDir?.also { it.mkdirs() } ?: parent ?: throw IOException("no directory: $this")
-    val tmp = Path(dir, "$name.${Random.nextLong().toULong()}.tmp")
+    val tmp = Path(dir, "$name.${Random.nextLong().toULong()}$TEMP_SUFFIX")
     try {
         tmp.writeBytes(bytes)
+        if (durable) platform.sync(tmp)
         fs.atomicMove(tmp, this)
     } finally {
         tmp.delete()
     }
 }
+
+/** How a temp file of [writeAtomic] ends. */
+const val TEMP_SUFFIX = ".tmp"
+
+/** Deletes the temp files a killed write left in this directory (call it before anything writes). */
+fun Path.sweepTempFiles(): Int = listFiles().orEmpty().count { it.isFile && it.name.endsWith(TEMP_SUFFIX) && it.delete() }
 
 fun Path.writeAtomic(text: String) = writeAtomic(text.encodeToByteArray())
 

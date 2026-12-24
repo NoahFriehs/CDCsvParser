@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
+import at.msd.friehs_bicha.cdcsvparser.price.CcDeepLedger
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.LocalData
@@ -7,6 +8,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.SessionFiles
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.AssetLogos
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
+import at.msd.friehs_bicha.cdcsvparser.util.TEMP_SUFFIX
 import at.msd.friehs_bicha.cdcsvparser.util.delete
 import at.msd.friehs_bicha.cdcsvparser.util.exists
 import at.msd.friehs_bicha.cdcsvparser.util.isFile
@@ -41,7 +43,7 @@ suspend fun CoreService.Companion.deleteAllData(): DataWipe.Result = withContext
     WipeEpoch.bumpData()
     var coreStateCleared = false
     var filesDeleted = 0
-    for (step in DataWipe.STEPS) {
+    for (step in DataWipe.STEPS) try {
         when (step) {
             DataWipe.Step.CORE_STATE -> coreStateCleared = clearCoreState()
 
@@ -60,16 +62,15 @@ suspend fun CoreService.Companion.deleteAllData(): DataWipe.Result = withContext
                                 ?.count { it.delete() } ?: 0
 
                         DataWipe.Step.PRICE_CACHE_FILES ->
-                            DataWipe.PRICE_CACHE_FILE_NAMES.count {
-                                Path(AppDirs.filesDir, it).delete()
-                            }
+                            deletePriceCacheFiles()
 
                         // The upload history list is exactly the
                         // CSV files in the app's files dir (the
                         // history dialog lists the same set).
                         else ->
                             AppDirs.filesDir
-                                .listFiles()?.filter { f -> f.isFile && f.name.endsWith(".csv") }
+                                // And what a killed write left of any file.
+                                .listFiles()?.filter { f -> f.isFile && (f.name.endsWith(".csv") || f.name.endsWith(TEMP_SUFFIX)) }
                                 ?.count { it.delete() } ?: 0
                     }
                 }
@@ -113,6 +114,20 @@ suspend fun CoreService.Companion.deleteAllData(): DataWipe.Result = withContext
                     if (coreLog.exists()) FileLog.emptyFile(coreLog)
                 }
         }
+    } catch (e: CoreBusyException) {
+        // The first step: nothing was deleted, the user can try again.
+        throw e
+    } catch (e: Exception) {
+        FileLog.e("CoreWipe", "Wipe step $step failed: ${e::class.simpleName}")
     }
     DataWipe.Result(coreStateCleared, filesDeleted)
+}
+
+/** Deletes the price caches on disk; how many there were. The month's count of paid calls stays: it is no user data. */
+internal fun deletePriceCacheFiles(): Int {
+    var deleted = 0
+    CcDeepLedger.shared.keepCalls {
+        deleted = DataWipe.PRICE_CACHE_FILE_NAMES.count { name -> Path(AppDirs.filesDir, name).let { it.exists() && it.delete() } }
+    }
+    return deleted
 }

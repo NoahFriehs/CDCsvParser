@@ -11,7 +11,11 @@ import platform.Foundation.NSFileModificationDate
 import platform.Foundation.create
 import platform.Foundation.dateWithTimeIntervalSince1970
 import platform.Foundation.timeIntervalSince1970
+import platform.posix.O_RDONLY
+import platform.posix.close
+import platform.posix.fsync
 import platform.posix.memcpy
+import platform.posix.open
 
 /** [PlatformFs] over NSFileManager. */
 @OptIn(ExperimentalForeignApi::class)
@@ -28,6 +32,13 @@ object IosFs : PlatformFs {
             path.toString(),
             null,
         )
+
+    override fun sync(path: Path) {
+        val fd = open(path.toString(), O_RDONLY)
+        if (fd < 0) return
+        fsync(fd)
+        close(fd)
+    }
 }
 
 @OptIn(ExperimentalForeignApi::class, kotlinx.cinterop.BetaInteropApi::class)

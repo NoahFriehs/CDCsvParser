@@ -48,6 +48,7 @@ object SecretStore {
             file.writeAtomic(
                 cipher().seal(Json.encodeToString(serializer, secrets).encodeToByteArray()),
                 tempDir = file.parent?.let { Path(it, TEMP_DIR) },
+                durable = true,
             )
             cache = secrets
             true

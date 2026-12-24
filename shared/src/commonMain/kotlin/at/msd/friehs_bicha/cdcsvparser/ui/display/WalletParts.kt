@@ -107,7 +107,9 @@ fun partSummaries(rows: List<WalletRow>): List<PartSummary> =
             )
         }
         val unpriced = inPart.count { it.unpriced }
-        if (part == WalletPart.CASH) return@mapNotNull PartSummary(part, value, null, null, null, inPart.size, unpriced = unpriced)
+        // Per currency, like [cashOnExchange]: euros below zero take nothing from the dollars.
+        val cash = inPart.groupBy { it.currencyType }.values.sumOf { rows -> rows.sumOf { it.assetValue }.coerceAtLeast(0.0) }
+        if (part == WalletPart.CASH) return@mapNotNull PartSummary(part, cash, null, null, null, inPart.size, unpriced = unpriced)
         if (inPart.any { it.costUnknown }) {
             return@mapNotNull PartSummary(part, value, null, null, null, inPart.size, costUnknown = true, unpriced = unpriced)
         }

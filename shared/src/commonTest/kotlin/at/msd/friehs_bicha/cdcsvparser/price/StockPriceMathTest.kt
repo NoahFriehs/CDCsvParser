@@ -201,4 +201,11 @@ class StockPriceMathTest {
         assertEquals(LocalDate(2026, 6, 29).toEpochDays(), day(1_782_687_600))
         assertEquals(LocalDate(2025, 12, 1).toEpochDays(), day(1_764_547_200))
     }
+
+    @Test
+    fun everyListingOfAnIsinIsACandidateTheBestFirst() {
+        val reply = search(Triple("IE0003XJA0J9.SG", "STU", "MUTUALFUND"), Triple("WEBN.MI", "MIL", "ETF"), Triple("WEBN.DE", "GER", "ETF"))
+        assertEquals(listOf("WEBN.DE", "WEBN.MI", "IE0003XJA0J9.SG"), StockPriceMath.yahooSymbolsFor(reply, "IE0003XJA0J9"))
+        assertEquals(emptyList(), StockPriceMath.yahooSymbolsFor(search(), "IE0003XJA0J9"))
+    }
 }

@@ -54,6 +54,11 @@ class PrivacyTest {
             "Kauf IE0003XJA0J9 Fonds, Menge: 1.000" to "Kauf IE0003XJA0J9 Fonds, Menge: $m",
             "Sparplan 12 Stück Core S&P 500" to "Sparplan $m Stück Core S&P 500",
             "Miete 850,00 EUR" to "Miete $m EUR",
+            "Korrektur -12,50" to "Korrektur $m",
+            "EUR -1.250,00" to "EUR $m",
+            "Miete 850,- EUR" to "Miete $m EUR",
+            "Miete 1 234,56 EUR" to "Miete $m EUR",
+            "Rechnung 2024-0815 vom 01.02.2026" to "Rechnung 2024-0815 vom 01.02.2026",
             "Fee € 1" to "Fee € $m",
             "Rechnung 1.234,56 vom 16.07.2025" to "Rechnung $m vom 16.07.2025",
             // Names, codes and dates are no figures.

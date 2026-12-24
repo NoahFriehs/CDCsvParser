@@ -174,9 +174,14 @@ private fun transactionRow(transaction: Transaction, localeTag: String): Transac
  * carries nothing to show, an export row's is the broker's transaction id,
  * a flatex row's the order number.
  */
-fun shownTransactionHash(hash: String?): String? = when {
+fun shownTransactionHash(hash: String?, isCard: Boolean = false): String? = when {
     hash.isNullOrBlank() || hash == "trs:" -> null
+    hash.startsWith("krl:") || hash.startsWith("bpa:") -> hash.substring(4).ifBlank { null }
+    // "mp:<profile>:<KIND>[:<the file's own id>]"
+    hash.startsWith("mp:") || hash.startsWith("mpd:") -> hash.split(':', limit = 4).getOrNull(3)?.ifBlank { null }
     hash.startsWith("trc:") -> hash.removePrefix("trc:").ifBlank { null }
     hash.startsWith("flx:") -> hash.removePrefix("flx:").ifBlank { null }
+    // A Curve row keeps the card there.
+    isCard && !hash.startsWith("manual:") -> null
     else -> hash
 }

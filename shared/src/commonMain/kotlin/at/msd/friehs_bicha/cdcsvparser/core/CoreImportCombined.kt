@@ -107,6 +107,8 @@ internal fun CoreService.parseCombinedSelection(
         errorCounter.post(errorCounter.value?.plus(1) ?: 1)
         return false
     }
+    // Live from here on: reading the next file's profile must not load and post the half-built union.
+    isRunning = true
     if (firstType == AppType.Custom) MappedImport.committed(fileNames[0])
     var totalFailedLines = getFailedLines().coerceAtLeast(0)
     // Per-file budget units: every entry point gets the full budget, so

@@ -526,6 +526,11 @@ class RowModelsTest {
         assertEquals(null, shownTransactionHash(null))
         assertEquals("0xabc", shownTransactionHash("0xabc"))
         assertEquals("manual:x", shownTransactionHash("manual:x"))
+        assertEquals("LABC-1", shownTransactionHash("krl:LABC-1"))
+        assertEquals("T1", shownTransactionHash("bpa:T1"))
+        assertEquals("REF9", shownTransactionHash("mp:broker:BUY:REF9"))
+        assertEquals(null, shownTransactionHash("mpd:bank:CARD"))
+        assertEquals(null, shownTransactionHash("Curve Blue1111", isCard = true))
     }
 
     @Test

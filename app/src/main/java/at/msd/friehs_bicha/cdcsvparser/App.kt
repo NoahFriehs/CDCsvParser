@@ -18,6 +18,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.AndroidPdfText
 import at.msd.friehs_bicha.cdcsvparser.util.CloudMigration
 import at.msd.friehs_bicha.cdcsvparser.price.DisplayRates
 import at.msd.friehs_bicha.cdcsvparser.util.PdfText
+import at.msd.friehs_bicha.cdcsvparser.util.sweepTempFiles
 import at.msd.friehs_bicha.cdcsvparser.widget.AndroidHomeWidgets
 import at.msd.friehs_bicha.cdcsvparser.work.PriceRefreshWorker
 import java.io.PrintWriter
@@ -73,6 +74,9 @@ class App : Application() {
     private fun initAppInstances() {
         instance = this
         AppDirs.init(Path(filesDir.path))
+        // Before anything writes: what a killed write left behind.
+        AppDirs.filesDir.sweepTempFiles()
+        Path(AppDirs.filesDir, SecretStore.TEMP_DIR).sweepTempFiles()
         SecretStore.cipherProvider = { KeystoreSecretCipher(SecretStore.KEY_ALIAS) }
         PriceApiKey.builtInCoinGecko = BuildConfig.CG_API_KEY
         PriceApiKey.builtInCryptoCompare = BuildConfig.CC_API_KEY

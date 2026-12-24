@@ -232,7 +232,7 @@ fun TransactionDetailDestination(transactionId: Int, onGone: () -> Unit, onEditM
             tx.toCurrency?.takeIf { it != "" }?.let { StringHelper.formatAmountToString(to, 6, it) }
         },
         toLabel = stringResource(toSideLabel(tx.amount)),
-        txHash = shownTransactionHash(tx.transHash),
+        txHash = shownTransactionHash(tx.transHash, tx.isCard),
         currency = tx.currencyType,
         valueEur = priced?.firstOrNull()?.nativeAmount?.takeIf { it != UNKNOWN_VALUE },
         onEditManual = onEditManual.takeIf { rowSourceOf(tx.transHash, isCard = false) == RowSource.MANUAL },
@@ -283,6 +283,8 @@ fun WalletViewDestination(onWalletClick: (Int) -> Unit, onOpenSpending: () -> Un
     // 0..3 (see sortKeyFor) and 0 = desc / 1 = asc; survive the back stack.
     var sortKey by rememberSaveable { mutableIntStateOf(0) }
     var sortDirection by rememberSaveable { mutableIntStateOf(0) }
+    // After a process restore the view model starts with its defaults, the chips with the saved choice.
+    LaunchedEffect(viewModel) { viewModel.onSortChanged(sortKeyFor(sortKey), sortDirection == 1) }
     WalletViewScreen(
         rows = rows,
         allRows = allRows,

@@ -1,5 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
+import at.msd.friehs_bicha.cdcsvparser.util.readText
+import at.msd.friehs_bicha.cdcsvparser.util.writeText
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -137,5 +139,16 @@ class HistoryCacheWipeTest {
         val today = PriceHistoryProvider.todayUtcDay()
         paid(api, ledger()).dailyEur("OLDCOIN", today - 1499, today)
         assertEquals(1, api.calls)
+    }
+
+    @Test
+    fun aCacheWipeKeepsTheMonthsCallCount() {
+        val file = Path(kotlin.io.path.createTempDirectory("ledger").toString(), "calls.json")
+        file.writeText("""{"month":"2026-12","calls":50,"served":{"OLDCOIN":{"from":1,"to":2,"day":3}}}""")
+        // Not read in this process before the wipe.
+        CcDeepLedger(file = { file }).keepCalls { file.delete() }
+        assertTrue(file.exists())
+        val text = file.readText()
+        assertTrue(text, "50" in text && "OLDCOIN" !in text)
     }
 }

@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
+import io.ktor.http.Url
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -32,5 +33,14 @@ class PriceApiKeyTest {
         // BuildConfig of a release build is "" for both providers.
         assertEquals("user-key", PriceApiKey.resolve("user-key", ""))
         assertEquals("", PriceApiKey.resolve("", ""))
+    }
+
+    @Test
+    fun `a redirect takes the new query and never leaves https`() {
+        val from = Url("https://api.example.com/old?ids=btc&api_key=K")
+        assertEquals("https://api.example.com/new?ids=btc", redirectedTo(from, "/new?ids=btc").toString())
+        assertEquals("https://api.example.com/new", redirectedTo(from, "/new").toString())
+        assertEquals(null, redirectedTo(from, "http://api.example.com/new"))
+        assertEquals("http://home.lan/b", redirectedTo(Url("http://home.lan/a"), "/b").toString())
     }
 }

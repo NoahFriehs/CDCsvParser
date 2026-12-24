@@ -142,7 +142,10 @@ object StockPriceMath {
      * price but no daily closes, so no chart); within each, a EUR venue wins
      * (Xetra first), else the first listing. null = no listing of that base.
      */
-    fun yahooSymbolFor(json: JsonElement, bare: String): String? = runCatching {
+    fun yahooSymbolFor(json: JsonElement, bare: String): String? = yahooSymbolsFor(json, bare).firstOrNull()
+
+    /** Every listing of a search reply that is [bare], the best first: traded lines before fund lines, EUR exchanges first. */
+    fun yahooSymbolsFor(json: JsonElement, bare: String): List<String> = runCatching {
         val byIsin = ISIN.matches(bare)
         val listings = json.jsonObject["quotes"]!!.jsonArray.mapNotNull { q ->
             val o = q.jsonObject
@@ -154,11 +157,10 @@ object StockPriceMath {
             Triple(symbol, o["exchange"]?.jsonPrimitive?.contentOrNull, type)
         }
         val (traded, funds) = listings.partition { it.third != "MUTUALFUND" }
-        fun pick(from: List<Triple<String, String?, String?>>): String? =
-            EUR_EXCHANGES.firstNotNullOfOrNull { ex -> from.firstOrNull { it.second == ex }?.first }
-                ?: from.firstOrNull()?.first
-        pick(traded) ?: pick(funds)
-    }.getOrNull()
+        fun ranked(from: List<Triple<String, String?, String?>>) =
+            from.sortedBy { l -> EUR_EXCHANGES.indexOf(l.second).let { if (it < 0) EUR_EXCHANGES.size else it } }.map { it.first }
+        (ranked(traded) + ranked(funds)).distinct()
+    }.getOrElse { emptyList() }
 
     /** The onvista search term for a Yahoo ticker: the base without the exchange suffix. */
     fun onvistaSearchTerm(ticker: String): String = ticker.substringBefore('.')
@@ -404,14 +406,14 @@ object StockPriceStore {
             if (chart != null && chart.closes.isEmpty() && Securities.isIsin(symbol) &&
                 nowMs() >= cooldownUntilMs
             ) {
-                val better = resolve(symbol)
-                if (better != null && better != (current.resolved[symbol] ?: symbol)) {
-                    val alt = fetch(better, 0L, nowSec).chart
-                    if (alt != null && alt.closes.isNotEmpty()) {
-                        chart = alt
-                        current = current.copy(resolved = current.resolved + (symbol to better))
-                        FileLog.d(TAG, "$symbol re-resolved to $better (daily closes)")
-                    }
+                val tried = current.resolved[symbol] ?: symbol
+                for (better in listings(symbol).filter { it != tried }.take(MAX_OTHER_LISTINGS)) {
+                    val alt = fetch(better, 0L, nowSec).chart ?: continue
+                    if (alt.closes.isEmpty()) continue
+                    chart = alt
+                    current = current.copy(resolved = current.resolved + (symbol to better))
+                    FileLog.d(TAG, "$symbol re-resolved to $better (daily closes)")
+                    break
                 }
             }
             if (chart == null) {
@@ -467,6 +469,9 @@ object StockPriceStore {
      * ([reference] = that price): the first stock / ETF hit whose EUR quote
      * is [StockPriceMath.plausible]. null = no trusted price.
      */
+    /** One request each per pass, for an ISIN without a chart. */
+    private const val MAX_OTHER_LISTINGS = 3
+
     private fun fallbackEur(symbol: String, reference: Double): Double? {
         if (nowMs() < onvistaCooldownUntilMs) return null
         return try {
@@ -491,13 +496,16 @@ object StockPriceStore {
     }
 
     /** The Yahoo symbol of a bare ticker via the search endpoint; null = none / failed. */
-    private fun resolve(symbol: String): String? = try {
-        bodyOf(yahoo.search(symbol))?.let { StockPriceMath.yahooSymbolFor(it, symbol) }
-            .also { if (it == null) FileLog.w(TAG, "$symbol: no Yahoo listing found") }
+    private fun resolve(symbol: String): String? = listings(symbol).firstOrNull()
+
+    /** The Yahoo listings of [symbol], the best first; empty = none / failed. */
+    private fun listings(symbol: String): List<String> = try {
+        bodyOf(yahoo.search(symbol))?.let { StockPriceMath.yahooSymbolsFor(it, symbol) }.orEmpty()
+            .also { if (it.isEmpty()) FileLog.w(TAG, "$symbol: no Yahoo listing found") }
     } catch (e: Exception) {
         cooldownUntilMs = nowMs() + COOLDOWN_MS
         FileLog.w(TAG, "$symbol: Yahoo search failed: $e")
-        null
+        emptyList()
     }
 
     /**
