@@ -6,8 +6,9 @@ package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 /** One single-series point list as overlay input: [points] on its own
  *  bucket keys, [estimated] = the leading (dashed) prefix, [series] the
- *  series it came from. */
-data class OverlaySeries(val series: ChartSeries, val points: List<ChartPoint>, val estimated: Int)
+ *  series it came from. [flow] = each bucket's own payments: a bucket
+ *  without one is 0, nothing carries over. */
+data class OverlaySeries(val series: ChartSeries, val points: List<ChartPoint>, val estimated: Int, val flow: Boolean = false)
 
 /** One overlay series projected onto the COMMON grid (see [alignOverlay]):
  *  [values] per grid slot plus the leading estimated prefix on that grid. */
@@ -20,10 +21,9 @@ data class AlignedSeries(val series: ChartSeries, val values: List<Double>, val 
  * indices, which only coincide when every series has points in every
  * bucket - an export with long quiet months in one series and not in
  * another would otherwise DRIFT the overlay. A missing slot takes the
- * carried-forward value (0 before the series' first point) - the same
- * "the line connects the dots" reading the single-series charts use, for
- * flows and stocks alike. Estimated = the leading common slots before the
- * series' own first real key (its [OverlaySeries.estimated]-th point).
+ * carried-forward value (0 before the series' first point), in a
+ * [OverlaySeries.flow] always 0. Estimated = the leading common slots before
+ * the series' own first real key (its [OverlaySeries.estimated]-th point).
  *
  * @return (grid keys oldest first, the aligned series in input order).
  */
@@ -52,12 +52,11 @@ fun alignOverlay(series: List<OverlaySeries>): Pair<List<String>, List<AlignedSe
                     i++
                 }
                 val own = i < s.points.size && s.points[i].key == k
-                values.add(if (own) s.points[i].value else carry)
+                values.add(if (own) s.points[i].value else if (s.flow) 0.0 else carry)
                 slotEstimated.add(if (own) i < s.estimated else carryEstimated)
             }
-            var estimated = 0
-            while (estimated < grid.size && slotEstimated[estimated]) estimated++
-            AlignedSeries(s.series, values, estimated)
+            // Through the LAST estimated slot: zeros before it draw no real line either.
+            AlignedSeries(s.series, values, slotEstimated.indexOfLast { it } + 1)
         }
     }
     return grid to aligned

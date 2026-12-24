@@ -196,6 +196,16 @@ fun historicalStockSeries(
     val realStart = prices.mapNotNull { (cur, s) -> s.points.firstOrNull()?.first?.let { cur to it } }.toMap()
     val noHistory = realStart.isEmpty()
 
+    // Held today at a live price but without any history yet: unvalued until
+    // today, its whole value would then read as that day's gain. A share of
+    // the total that matters makes every day before an estimate.
+    val pinned = walletSeries.mapValues { (cur, days) ->
+        abs((days.lastOrNull { it.date <= pinDay }?.balance ?: 0.0) * (currentPrices[cur] ?: 0.0))
+    }
+    val liveOnly = pinned.filter { (cur, value) ->
+        value > 0.0 && cur !in realStart && value >= pinned.values.sum() * ReturnSeriesBuilder.ESTIMATED_SHARE
+    }.keys
+
     // Per currency: one cursor into its ascending running-balance list.
     val cursor = HashMap<String, Int>().apply { walletSeries.keys.forEach { put(it, 0) } }
     var spentSoFar = 0.0
@@ -207,6 +217,7 @@ fun historicalStockSeries(
         var bonus = 0.0
         var estimatedValue = 0.0
         var held = false
+        var heldLiveOnly = false
         for ((cur, days) in walletSeries) {
             var i = cursor.getValue(cur)
             while (i < days.size && days[i].date <= at) i++
@@ -214,6 +225,7 @@ fun historicalStockSeries(
             val last = days.getOrNull(i - 1) ?: continue   // no position yet
             val holds = last.balance != 0.0 || last.bonus != 0.0
             if (holds) held = true
+            if (holds && cur in liveOnly) heldLiveOnly = true
             val start = realStart[cur]
             val beforeRealStart = holds && start != null && at.toEpochDays() < start
             val price = if (at == pinDay) {
@@ -228,7 +240,7 @@ fun historicalStockSeries(
             bonus += last.bonus * price
             if (beforeRealStart) estimatedValue += abs(last.balance * price)
         }
-        val estimated = noHistory && held ||
+        val estimated = noHistory && held || heldLiveOnly ||
             estimatedValue > 0.0 && (value <= 0.0 || estimatedValue >= value * ReturnSeriesBuilder.ESTIMATED_SHARE)
         spentSoFar += spentPerBucket[key] ?: 0.0
         // The live-price-pinned bucket is never estimated (it carries the

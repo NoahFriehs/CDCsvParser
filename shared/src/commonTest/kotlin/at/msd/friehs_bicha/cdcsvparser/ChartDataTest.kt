@@ -801,6 +801,7 @@ class ChartDataTest {
             ChartSeries.SPENT,
             listOf(ChartPoint("2026-01-05", 10.0), ChartPoint("2026-01-19", 5.0)),
             estimated = 0,
+            flow = true,
         )
         val value = OverlaySeries(
             ChartSeries.VALUE,
@@ -816,9 +817,8 @@ class ChartDataTest {
         )
         val spentAligned = aligned.first { it.series == ChartSeries.SPENT }
         val valueAligned = aligned.first { it.series == ChartSeries.VALUE }
-        // carried forward (the single-series charts connect the dots too),
-        // 0 before the first point:
-        assertEquals(listOf(0.0, 10.0, 10.0, 5.0), spentAligned.values)
+        // A bucket without a payment is 0, never the last payment again.
+        assertEquals(listOf(0.0, 10.0, 0.0, 5.0), spentAligned.values)
         assertEquals(listOf(100.0, 100.0, 200.0, 200.0), valueAligned.values) // stock carry
         assertEquals(0, spentAligned.estimated)
         // everything before the first REAL key (01-12) is estimated:
@@ -1597,5 +1597,21 @@ class ChartDataTest {
         assertEquals("1M €", compactEuro(999_960.0, en))
         assertEquals("-1M €", compactEuro(-999_960.0, en))
         assertEquals("999.9k €", compactEuro(999_940.0, en))
+    }
+
+    @Test
+    fun `a coin with only a live price makes the days before today an estimate`() {
+        val d1 = LocalDate(2026, 6, 1)
+        fun day(d: LocalDate, balance: Double) = WalletDay(d, balance, 0.0)
+        val series = historicalStockSeries(
+            walletSeries = mapOf("AAA" to listOf(day(d1, 1.0)), "BBB" to listOf(day(d1, 100.0))),
+            prices = mapOf("AAA" to PriceSeries(listOf(d1.toEpochDays() to 10.0))),
+            spentPoints = listOf(DailyPoint(d1, 1010.0)),
+            frame = TimeFrame.DAY,
+            today = LocalDate(2026, 6, 4),
+            currentPrices = mapOf("AAA" to 10.0, "BBB" to 37.0),
+        )
+        assertEquals(4, series.value.size)
+        assertEquals(3, series.estimatedCount)
     }
 }

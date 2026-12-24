@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.util.plusDays
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_spent_of_income
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_spent_vs_previous
@@ -344,11 +345,12 @@ internal fun ChartSelectionCaption(series: ChartSeries?, point: ChartPoint?, tim
  * where it means something, the percentage (the value line's return).
  */
 @Composable
-internal fun ChartRangeChangeCaption(series: ChartSeries, change: ChartRangeChange?, timeFrame: TimeFrame, spent: SpentComparison? = null) {
+internal fun ChartRangeChangeCaption(series: ChartSeries, change: ChartRangeChange?, spent: SpentComparison? = null) {
     if (change == null) return
     val amount = formatAmountToString(change.amount, 2, DisplayCurrency.symbol, true)
     val figure = change.fraction?.let { "$amount (${StringHelper.formatTrendPercent(it)})" } ?: amount
-    val since = bucketLabel(change.fromKey, timeFrame)
+    // The first day that counts: the change starts from the close of the day before it.
+    val since = bucketEndDay(change.fromKey)?.let { bucketLabel(it.plusDays(1).toString(), TimeFrame.DAY) } ?: change.fromKey
     Text(
         text = stringResource(
             if (series == ChartSeries.VALUE) Res.string.chart_range_gain else Res.string.chart_range_change,

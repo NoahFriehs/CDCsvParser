@@ -52,6 +52,7 @@ class ChartSpendingTest {
         assertEquals(ChartSeries.chipOrder, offered())
         assertFalse(ChartSeries.SPENT in offered(spending = false))
         assertFalse(ChartSeries.SPENT in offered(part = ChartPart.CRYPTO))
+        assertFalse(ChartSeries.NET_WORTH in offered(part = ChartPart.CRYPTO))
         assertFalse(ChartSeries.INVESTED in offered(assets = false))
         // Alone it draws by days on any interval; the overlay's grid is one interval for all.
         assertTrue(ChartSeries.SPENT in offered(frame = TimeFrame.HOURS_6))

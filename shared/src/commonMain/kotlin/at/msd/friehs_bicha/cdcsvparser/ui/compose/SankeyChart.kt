@@ -91,19 +91,20 @@ fun SankeyChart(
     selectedText: @Composable (label: String, value: Double, endId: String) -> String,
 ) {
     val colors = MaterialTheme.colorScheme
+    val (violet, teal, amber, _, red) = chartSliceColors()   // areas: never the scheme's text tints
     fun colorOf(kind: SankeyKind): Color = when (kind) {
-        SankeyKind.CRYPTO -> colors.primary
-        SankeyKind.STOCKS -> colors.secondary
-        SankeyKind.CASH -> colors.tertiary
+        SankeyKind.CRYPTO -> violet
+        SankeyKind.STOCKS -> teal
+        SankeyKind.CASH -> amber
         SankeyKind.OTHER_ASSETS -> colors.outline
         SankeyKind.TOTAL -> colors.onSurfaceVariant
-        SankeyKind.NET -> colors.primary
-        SankeyKind.LIABILITY, SankeyKind.SHORTFALL, SankeyKind.FROM_SAVINGS -> colors.error
+        SankeyKind.NET -> violet
+        SankeyKind.LIABILITY, SankeyKind.SHORTFALL, SankeyKind.FROM_SAVINGS -> red
         // The money-flow kinds follow the Flows bars: spend amber, fees grey, investing violet, saved teal.
-        SankeyKind.INCOME, SankeyKind.SAVED -> colors.secondary
-        SankeyKind.SPEND -> colors.tertiary
+        SankeyKind.INCOME, SankeyKind.SAVED -> teal
+        SankeyKind.SPEND -> amber
         SankeyKind.FEES, SankeyKind.OTHER, SankeyKind.BACK_IN -> colors.outline
-        SankeyKind.INVEST -> colors.primary
+        SankeyKind.INVEST -> violet
     }
     val kindOf = remember(model) { model.nodes.associate { it.id to it.kind } }
     val nodeById = remember(model) { model.nodes.associateBy { it.id } }

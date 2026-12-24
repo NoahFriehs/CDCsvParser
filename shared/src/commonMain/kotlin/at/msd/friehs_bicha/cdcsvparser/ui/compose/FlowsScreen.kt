@@ -217,13 +217,14 @@ internal fun FlowsContent(
             TaxNote(stringResource(Res.string.flows_back_years, year)) { drillYear = null }
         }
         TaxCard(stringResource(Res.string.flows_per_period)) {
+            val (violet, teal, amber) = chartSliceColors()
             FlowBarsChart(
                 periods = periods,
                 selected = selected,
-                spendColor = MaterialTheme.colorScheme.tertiary,
+                spendColor = amber,
                 otherColor = MaterialTheme.colorScheme.outline,
-                investColor = MaterialTheme.colorScheme.primary,
-                saveColor = MaterialTheme.colorScheme.secondary,
+                investColor = violet,
+                saveColor = teal,
                 labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 gridColor = MaterialTheme.colorScheme.outlineVariant,
                 a11yDescription = pluralStringResource(Res.plurals.flows_chart_a11y, periods.size, periods.size),
@@ -303,11 +304,12 @@ private fun ScaleToggle(scale: FlowScale, drillYear: Int?, onPick: (FlowScale) -
 
 @Composable
 private fun Legend() {
+    val (violet, teal, amber) = chartSliceColors()
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(vertical = 4.dp)) {
-        LegendDot(MaterialTheme.colorScheme.tertiary, stringResource(Res.string.flows_spend))
+        LegendDot(amber, stringResource(Res.string.flows_spend))
         LegendDot(MaterialTheme.colorScheme.outline, stringResource(Res.string.flows_fees_cash))
-        LegendDot(MaterialTheme.colorScheme.primary, stringResource(Res.string.flows_invest))
-        LegendDot(MaterialTheme.colorScheme.secondary, stringResource(Res.string.flows_save))
+        LegendDot(violet, stringResource(Res.string.flows_invest))
+        LegendDot(teal, stringResource(Res.string.flows_save))
     }
 }
 

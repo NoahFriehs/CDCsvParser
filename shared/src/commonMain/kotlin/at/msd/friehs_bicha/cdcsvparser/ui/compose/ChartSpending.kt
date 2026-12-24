@@ -43,13 +43,15 @@ fun investedFlow(spent: List<DailyPoint>, transfers: List<DailyPoint>): List<Dai
 /**
  * The series the chart can offer. Spending needs card or bank payments and
  * belongs to no part; in the overlay of an intraday [frame] it has no place
- * (bank rows know no time of day). The money put in needs an asset.
+ * (bank rows know no time of day). The money put in needs an asset; net
+ * worth is the whole of it, never a part.
  */
 fun offeredSeries(hasSpending: Boolean, hasAssets: Boolean, part: ChartPart, overlay: Boolean, frame: TimeFrame): List<ChartSeries> =
     ChartSeries.chipOrder.filter {
         when (it) {
             ChartSeries.SPENT -> hasSpending && part == ChartPart.ALL && !(overlay && frame.intradayFrame != null)
             ChartSeries.INVESTED -> hasAssets
+            ChartSeries.NET_WORTH -> part == ChartPart.ALL
             else -> true
         }
     }

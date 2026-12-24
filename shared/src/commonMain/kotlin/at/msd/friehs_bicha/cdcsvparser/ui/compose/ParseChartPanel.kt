@@ -110,20 +110,29 @@ internal fun ChartPanel(
     // The change over the shown range (to the touched point while one is
     // touched); the single aggregate line only - a wallet line has no P/L
     // to tell its buys from its gains.
-    val plPoints = model.frameSeries[ChartSeries.PL]?.first
+    // Read from the days, so every interval states the same change.
     val touchedKey = state.selectedPoint?.key
-    val worthPoints = model.frameSeries[ChartSeries.VALUE]?.first
+    val daily = model.dailySeries
+    val changeStart = state.rangeStart ?: timeFrame.intradayFrame?.let { points.firstOrNull()?.let { p -> bucketEndDay(p.key) } }
     val rangeChange by rememberOffMain(
-        points, estimatedCount, plPoints, worthPoints, touchedKey, selectedSeries, useOverlay, inWalletMode,
-        state.spentCumulative, state.netWorthFrom,
+        points, daily, model.frameSeries, changeStart, touchedKey, selectedSeries, useOverlay, inWalletMode, timeFrame,
+        state.netWorthFrom,
     ) {
-        if (useOverlay || inWalletMode) {
+        val endKey = touchedKey ?: points.lastOrNull()?.key
+        if (useOverlay || inWalletMode || endKey == null) {
             null
         } else {
-            ChartRangeChange.of(
-                selectedSeries, points, estimatedCount, plPoints, touchedKey, state.spentCumulative,
-                value = worthPoints, netWorthFrom = state.netWorthFrom,
-            )
+            fun line(series: ChartSeries): Pair<List<ChartPoint>, Int>? = daily[series]?.let { days ->
+                val slot = if (timeFrame.intradayFrame == null || series.isFlow) null
+                else model.frameSeries[series]?.first?.firstOrNull { it.key == endKey }
+                changeLine(days, changeStart, endKey, zeroBefore = series != ChartSeries.NET_WORTH, slot = slot)
+            }
+            line(selectedSeries)?.let { (days, estimated) ->
+                ChartRangeChange.of(
+                    selectedSeries, days, estimated, line(ChartSeries.PL)?.first, spentCumulative = false,
+                    value = line(ChartSeries.VALUE)?.first, netWorthFrom = state.netWorthFrom,
+                )
+            }
         }
     }
     val spentComparison by rememberOffMain(rangeChange, touchedKey, points, selectedSeries, model.spending, model.flowMonths) {
@@ -197,7 +206,7 @@ internal fun ChartPanel(
         ChartSeries.INVESTED to chartInvestedColor(),
         ChartSeries.PL to chartPlColor(),
         ChartSeries.BONUS to MaterialTheme.colorScheme.tertiary,
-        ChartSeries.NET_WORTH to MaterialTheme.colorScheme.inversePrimary,
+        ChartSeries.NET_WORTH to chartSliceColors()[5],   // mauve: 3:1 on both grounds
     )
 
 
@@ -229,7 +238,7 @@ internal fun ChartPanel(
                 if (useOverlay) {
                     ChartSelectionCaption(state.overlaySelection?.first, state.overlaySelection?.second, timeFrame)
                 } else {
-                    ChartRangeChangeCaption(selectedSeries, rangeChange, timeFrame, spentComparison)
+                    ChartRangeChangeCaption(selectedSeries, rangeChange, spentComparison)
                     ChartSelectionCaption(null, state.selectedPoint, timeFrame)
                 }
             }

@@ -201,6 +201,8 @@ internal class ChartModel(
     val overlay: Pair<List<String>, List<AlignedSeries>>?,
     /** The selected wallet's valued-balance line (null = no scope, or the intraday rows not loaded yet). */
     val walletLine: Pair<List<ChartPoint>, Int>?,
+    /** Every line per day over the whole history, flows as each day's own: what a range's change is read from. */
+    val dailySeries: Map<ChartSeries, Pair<List<ChartPoint>, Int>>,
     val benchmarkAllowed: Boolean,
     val benchmarkLine: List<Double?>?,
     val benchmarkChange: Double?,
@@ -431,7 +433,7 @@ internal fun rememberChartModel(
         }
         aggregateFrameSeries(
             timeFrame = timeFrame,
-            aggregateInvested = invested,
+            aggregateInvested = denseSpending(invested, today),
             historical = historical,
             intradayStock = intradayStock,
             subSpentRows = subSpent,
@@ -463,15 +465,51 @@ internal fun rememberChartModel(
             }
         }.mapValues { (_, v) -> v.first.inDisplayCurrency() to v.second }
     }
+    val dailySeries by rememberOffMain(
+        historical, aggregateWallets, priceSeriesMap, invested, spending, currentPrices, timeFrame, spentKnown, display, netWorthInputs,
+    ) {
+        val stock = if (timeFrame == TimeFrame.DAY) {
+            historical
+        } else {
+            historicalStockSeries(aggregateWallets, priceSeriesMap, invested, TimeFrame.DAY, today, currentPrices)
+        }
+        val lines = aggregateFrameSeries(
+            timeFrame = TimeFrame.DAY,
+            aggregateInvested = denseSpending(invested, today),
+            historical = stock,
+            intradayStock = null,
+            subSpentRows = null,
+            window = null,
+            nowTsSec = 0L,
+            rangeStart = null,
+            rangeEnd = null,
+            spentCumulative = false,
+            spentKnown = spentKnown,
+        ).toMutableMap()
+        if (spending.isNotEmpty()) lines[ChartSeries.SPENT] = spendingLine(spending, TimeFrame.DAY, false, null, null) to 0
+        netWorthInputs?.let { inputs ->
+            val line = netWorthSeries(
+                value = stock.value,
+                eurCash = inputs.eurCash,
+                bank = inputs.bank,
+                sheetLines = inputs.sheetLines,
+                sheetEmpty = inputs.sheetEmpty,
+                frame = TimeFrame.DAY,
+                today = today,
+            )
+            lines[ChartSeries.NET_WORTH] = line.points to line.withoutSheetCount
+        }
+        lines.mapValues { (_, v) -> v.first.inDisplayCurrency() to v.second }
+    }
     val isAll = state.isAll
-    val overlay by rememberOffMain(frameSeries, visible, isAll) {
+    val overlay by rememberOffMain(frameSeries, visible, isAll, spentCumulative) {
         if (!isAll) {
             null
         } else {
+            // A line that is not known (yet) is left out: zeros would read as its figures.
             alignOverlay(
-                visible.map { s ->
-                    val (pts, est) = frameSeries[s] ?: (emptyList<ChartPoint>() to 0)
-                    OverlaySeries(s, pts, est)
+                visible.mapNotNull { s ->
+                    frameSeries[s]?.let { (pts, est) -> OverlaySeries(s, pts, est, flow = s.isFlow && !spentCumulative) }
                 },
             )
         }
@@ -549,6 +587,7 @@ internal fun rememberChartModel(
         frameSeries = frameSeries,
         overlay = overlay,
         walletLine = walletLine,
+        dailySeries = dailySeries,
         benchmarkAllowed = benchmarkAllowed,
         benchmarkLine = benchmarkLine,
         benchmarkChange = benchmarkDrawn?.second,
