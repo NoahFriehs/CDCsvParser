@@ -100,16 +100,28 @@ esac
 "$ADB" logcat -c
 "$ADB" shell am force-stop "$PKG"
 # `am start -W`, not monkey: monkey echoes its args and broke under set -e.
-"$ADB" shell am start -W -n "$ACTIVITY" >/dev/null
+# The old dump goes first, or a failed one would pass as this run's.
+rm -f "$DUMP"
+"$ADB" shell rm -f /sdcard/ui.xml
+"$ADB" shell am start -W -n "$ACTIVITY" >/dev/null || exit 1
 sleep 3
-"$ADB" shell uiautomator dump /sdcard/ui.xml >/dev/null
-"$ADB" pull -q /sdcard/ui.xml "$DUMP"
-echo "foreground: $("$ADB" shell dumpsys activity activities | grep -m1 ResumedActivity | xargs)"
-echo "ui dump: $DUMP ($(grep -o 'text="[^"]\+"' "$DUMP" | wc -l) text nodes)"
 # Attribute crashes by package: the emulator's crash buffer carries vendor noise.
-if "$ADB" logcat -d -b crash | grep -q "$PKG"; then
+# Read whole first: grep -q on the pipe closes it at the first match, and
+# pipefail then turns the found crash into "none".
+crash=$("$ADB" logcat -d -b crash) || { echo "crash buffer unreadable" >&2; exit 1; }
+if grep -qF "$PKG" <<<"$crash"; then
   echo "CRASH in $PKG:" >&2
-  "$ADB" logcat -d -b crash | grep -A20 "$PKG" >&2
+  grep -F -A20 "$PKG" <<<"$crash" >&2
   exit 1
 fi
 echo "no $PKG crash"
+resumed=$("$ADB" shell dumpsys activity activities)
+resumed=$(grep -m1 ResumedActivity <<<"$resumed" | xargs)
+echo "foreground: $resumed"
+case "$resumed" in
+  *"$PKG/"*) ;;
+  *) echo "$PKG is not in front" >&2; exit 1 ;;
+esac
+"$ADB" shell uiautomator dump /sdcard/ui.xml >/dev/null
+"$ADB" pull -q /sdcard/ui.xml "$DUMP" || { echo "no ui dump" >&2; exit 1; }
+echo "ui dump: $DUMP ($(grep -o 'text="[^"]\+"' "$DUMP" | wc -l) text nodes)"
