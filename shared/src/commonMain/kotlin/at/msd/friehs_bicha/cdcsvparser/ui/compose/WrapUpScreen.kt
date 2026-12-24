@@ -39,7 +39,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.app.LlmClient
 import at.msd.friehs_bicha.cdcsvparser.app.LlmSummary
+import at.msd.friehs_bicha.cdcsvparser.app.MonthRead
 import at.msd.friehs_bicha.cdcsvparser.app.WrapUpLines
+import at.msd.friehs_bicha.cdcsvparser.app.of
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
@@ -130,17 +132,20 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
         )
         return
     }
-    val wrap by produceState<WrapUpLines.Month?>(null, month, model) {
-        value = coreOrBusy { WrapUpLines.parse(CoreService.query("WRAPUP;$month")) } ?: value
+    val wrapRead by produceState<MonthRead<WrapUpLines.Month>?>(null, month, model) {
+        value = MonthRead.next(value, month, coreOrBusy { MonthRead(month, WrapUpLines.parse(CoreService.query("WRAPUP;$month"))) })
     }
-    val portfolio by produceState<ReturnsMetrics?>(null, month, history) {
-        value = coreOrBusy {
+    val wrap = wrapRead.of(month)
+    val portfolioRead by produceState<MonthRead<ReturnsMetrics>?>(null, month, history) {
+        val read = coreOrBusy {
             val from = month.onDay(1).minusDays(1)
             // The month's prices come from the shared pass: ask it to reach back that far.
             joinPassFrom(from, history)
-            portfolioWindowMetrics(from, month.lastDay, history, requireFull = true)
-        } ?: value
+            MonthRead(month, portfolioWindowMetrics(from, month.lastDay, history, requireFull = true))
+        }
+        value = MonthRead.next(value, month, read)
     }
+    val portfolio = portfolioRead.of(month)
     var hideSmall by remember { mutableStateOf(UiPrefs.wrapUpHideSmall) }
     var moversOptions by remember { mutableStateOf(false) }
     var minPercentText by remember { mutableStateOf(UiPrefs.wrapUpMinPercent) }
