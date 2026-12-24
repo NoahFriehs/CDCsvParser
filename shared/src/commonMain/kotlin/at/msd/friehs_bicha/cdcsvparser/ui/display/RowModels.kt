@@ -132,9 +132,10 @@ private fun transactionRow(transaction: Transaction, localeTag: String): Transac
     // A EUR row is its own EUR value. Any other row without an EUR column
     // (a deposit, a withdrawal) has no known value: "–", not 0 €.
     val ownValue = transaction.currencyType == "EUR" && tokenAmount != 0.0
-    val isCash = transaction.currencyType == "EUR" || transaction.isCard
     // A bank row in another currency carries that currency's amount until its day has a rate.
     val unrated = transaction.isForeignBankRow && transaction.bankEur == null
+    // Such a row has an amount and no EUR value: it shows both like a coin row.
+    val isCash = (transaction.currencyType == "EUR" || transaction.isCard) && !unrated
     val known = !unrated && (ownValue || transaction.nativeAmount != 0.0)
     // Below a cent the row shows a neutral 0 (no "-0 €", no colour).
     val native = (if (ownValue) tokenAmount else transaction.nativeAmount.toDouble()).let { eur ->
@@ -161,7 +162,7 @@ private fun transactionRow(transaction: Transaction, localeTag: String): Transac
         tokenSigned = tokenAmount,
         isCash = isCash,
         day = transaction.date?.date,
-        needsPrice = !known && !isCash && tokenAmount != 0.0,
+        needsPrice = !known && !isCash && !unrated && tokenAmount != 0.0,
         source = rowSourceOf(transaction.transHash, transaction.isCard, transaction.source),
         swappedFrom = transaction.swappedFrom,
     )

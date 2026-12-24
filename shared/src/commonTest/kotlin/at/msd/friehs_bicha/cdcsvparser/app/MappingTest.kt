@@ -202,7 +202,6 @@ class MappingTest {
     @Test
     fun readsASuggestion() {
         val base = MappingGuess.guess(broker, "u1", "Mine")
-        val cells = MappingGuess.headerCells(broker, base)
         val reply = """
             <think>the columns look German</think>
             ```json
@@ -213,7 +212,7 @@ class MappingTest {
              "defaultKind": "IGNORE", "sign": "bykind", "currency": "eur", "target": "securities", "bookCash": true}
             ```
         """.trimIndent()
-        val p = MappingSuggest.parseReply(reply, base, cells)!!
+        val p = MappingSuggest.parseReply(reply, base, broker)!!
         assertEquals("u1", p.id)
         assertEquals("Mine", p.name)
         assertEquals(',', p.decimal)
@@ -226,10 +225,10 @@ class MappingTest {
         assertEquals(SignMode.BY_KIND, p.sign)
         assertEquals("EUR", p.currency)
 
-        assertNull(MappingSuggest.parseReply("I cannot help with that.", base, cells))
-        assertNull(MappingSuggest.parseReply("{not json", base, cells))
+        assertNull(MappingSuggest.parseReply("I cannot help with that.", base, broker))
+        assertNull(MappingSuggest.parseReply("{not json", base, broker))
         // A reply without a date column keeps the guessed columns.
-        assertEquals(base.columns, MappingSuggest.parseReply("""{"columns": {"amount": "Betrag"}}""", base, cells)!!.columns)
+        assertEquals(base.columns, MappingSuggest.parseReply("""{"columns": {"amount": "Betrag"}}""", base, broker)!!.columns)
     }
 
     @Test
@@ -293,5 +292,54 @@ class MappingTest {
         )
         val p = MappingSuggest.parseReply("""{"kinds": {"Kauf": "BUY", "": "IGNORE"}}""", base, emptyList())!!
         assertEquals(mapOf("Kauf" to RowKind.BUY, "Verkauf" to RowKind.SELL), p.kinds.toMap())
+    }
+
+    /** The core books a word by the exact rule, then by the longest rule word it contains. */
+    @Test
+    fun theShownKindIsTheOneTheCoreBooks() {
+        val p = MappingProfile(
+            id = "u1", name = "Mine", defaultKind = RowKind.IGNORE,
+            kinds = listOf("Überweisung" to RowKind.WITHDRAWAL, "in" to RowKind.DEPOSIT, "SEPA Einzug" to RowKind.FEE),
+        )
+        assertEquals(RowKind.WITHDRAWAL, MappingGuess.shownKind(p, "SEPA Überweisung"))
+        assertEquals(RowKind.WITHDRAWAL, MappingGuess.shownKind(p, "Überweisung"))
+        assertEquals(RowKind.DEPOSIT, MappingGuess.shownKind(p, "Zinsen"))
+        assertEquals(RowKind.FEE, MappingGuess.shownKind(p, "sepa einzug"))
+        assertEquals(RowKind.IGNORE, MappingGuess.shownKind(p, "Kauf"))
+    }
+
+    @Test
+    fun aReplyThatCorrectsTheHeaderLineKeepsItsColumns() {
+        val lines = listOf("Datum;Betrag;Art", "02.06.2025;5,00;Kauf;", "03.06.2025;6,00;Kauf;")
+        val base = MappingGuess.guess(lines, "u1", "Mine")
+        assertEquals(1, base.headerRows)
+        val p = MappingSuggest.parseReply(
+            """{"delimiter": ";", "headerRows": 0, "columns": {"date": "Datum", "amount": "Betrag", "kind": "Art"}}""", base, lines,
+        )!!
+        assertEquals(0, p.headerRows)
+        assertEquals(mapOf("date" to "Datum", "amount" to "Betrag", "kind" to "Art"), p.columns)
+        // A reply with a wrong header line but right names keeps the line they are on.
+        val right = base.copy(headerRows = 0, columns = mapOf("date" to "Datum"))
+        val q = MappingSuggest.parseReply("""{"headerRows": 2, "columns": {"date": "Datum", "amount": "Betrag"}}""", right, lines)!!
+        assertEquals(0, q.headerRows)
+        assertEquals(mapOf("date" to "Datum", "amount" to "Betrag"), q.columns)
+    }
+
+    @Test
+    fun onlyWhatTheCoreTakesCanBeSaved() {
+        val p = MappingProfile(id = "u1", name = "Mine", columns = mapOf("date" to "Datum"))
+        assertTrue(p.savable)
+        assertTrue(p.copy(dateFormat = "%d.%m.%Y").savable)
+        assertFalse(p.copy(dateFormat = "dd.MM.yyyy").savable)
+        assertFalse(p.copy(currency = " ").savable)
+        assertFalse(p.copy(name = "").savable)
+        assertFalse(p.copy(columns = emptyMap()).savable)
+    }
+
+    @Test
+    fun aLookAtTheCardTargetLeavesTheMoneyMovementsOn() {
+        val p = MappingProfile(id = "u1", name = "Mine", bookCash = true)
+        assertTrue(p.withTarget(MappingTarget.CARD).withTarget(MappingTarget.CASH).bookCash)
+        assertFalse(p.copy(bookCash = false).withTarget(MappingTarget.CASH).bookCash)
     }
 }

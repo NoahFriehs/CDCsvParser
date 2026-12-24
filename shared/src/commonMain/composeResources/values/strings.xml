@@ -703,10 +703,15 @@
     <string name="tax_dividends">Dividends</string>
     <string name="tax_interest">Interest</string>
     <string name="tax_withheld">Tax withheld by the broker</string>
-    <string name="tax_status_withheld">Trade Republic withholds the KESt for Austrian residents from 2025 on: these figures are settled at source.</string>
-    <string name="tax_status_owed">Before 2025 the broker withheld no Austrian KESt: declare these figures in the E1kv.</string>
+    <string name="tax_status_withheld">The KESt on these figures was withheld at source: they are settled.</string>
+    <string name="tax_status_owed">No Austrian KESt was withheld on these figures: declare them in the E1kv.</string>
+    <string name="tax_status_mixed">The KESt was withheld on a part of these figures only: the rest has to be declared. The E1kv tab shows which amounts.</string>
     <string name="tax_sec_sales">Stock and ETF sales</string>
     <string name="tax_sec_sale_label">%1$s · %2$s</string>
+    <plurals name="tax_show_more">
+        <item quantity="one">Show %1$d more</item>
+        <item quantity="other">Show %1$d more</item>
+    </plurals>
     <string name="tax_deemed">%1$d: a fund held at the end of the year has no deemed distribution entered yet - enter it in that year's deemed distributions card.</string>
     <string name="tax_deemed_row">Deemed distributions</string>
     <string name="tax_deemed_title">Deemed distributions %1$d</string>
@@ -1107,6 +1112,7 @@
     <string name="mapping_decimal">Decimal mark</string>
     <string name="mapping_auto">Auto</string>
     <string name="mapping_date_format">Date format (auto or e.g. %d.%m.%Y)</string>
+    <string name="mapping_date_format_invalid">Enter auto or a format like the example above</string>
     <string name="mapping_header_row">Header in line %1$d</string>
     <string name="mapping_charset">Encoding</string>
     <string name="mapping_section_columns">Columns</string>
@@ -1133,6 +1139,8 @@
     <string name="mapping_sign_bykind">Kind decides</string>
     <string name="mapping_book_cash">Book money movements</string>
     <string name="mapping_currency">Currency when no column says</string>
+    <string name="mapping_currency_missing">Enter a currency, e.g. EUR</string>
+    <string name="mapping_save_failed">Not saved: the app does not accept this profile.</string>
     <string name="mapping_section_kinds">Kinds</string>
     <string name="mapping_kind_default">All other rows</string>
     <string name="mapping_kind_buy">Buy</string>
@@ -1362,7 +1370,7 @@
     <string name="assistant_no_endpoint">The Assistant answers with an AI endpoint you choose: a local server or Anthropic.</string>
     <string name="assistant_empty_title">No AI set up yet</string>
     <string name="assistant_open_ai_settings">Open AI settings</string>
-    <string name="assistant_consent">The assistant answers with the model at %1$s. To answer, the model looks up your figures - net worth, holdings, spending, transactions (at most 50 at a time), tax and income - and those results are sent there. Nothing is sent before you ask, and the chat is forgotten when you leave this screen.</string>
+    <string name="assistant_consent">The assistant answers with the model at %1$s. To answer, the model looks up your figures - net worth, holdings, spending, transactions (at most 50 at a time), tax and income - and those results are sent there. Nothing is sent before you ask. The chat is not saved to a file: it stays while you switch between the tabs and is forgotten when you go back from this screen or the app is closed.</string>
     <string name="assistant_consent_agree">I understand</string>
     <string name="assistant_sent_to">Answers by %1$s</string>
     <string name="assistant_clear">Clear chat</string>

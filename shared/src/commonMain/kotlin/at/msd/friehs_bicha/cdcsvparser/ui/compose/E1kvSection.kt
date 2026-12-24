@@ -11,7 +11,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -57,8 +56,8 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_incomplete
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_leftout
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_netsale
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_noform
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_oldreward
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_notaxrow
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_oldreward
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_opt2022
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_opt2022_on
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_spec
@@ -73,6 +72,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_wht_row
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_copy_24
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberClipboard
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
+import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -112,7 +112,7 @@ fun E1kvSection(
             )
             val rows = data?.kz.orEmpty()
             val (e1Rows, kvRows) = rows.partition { it.code == E1kvLines.E1_SPECULATION }
-            if (rows.isEmpty()) {
+            if (E1kvLines.nothingToEnter(data)) {
                 Text(stringResource(Res.string.e1kv_none), style = MaterialTheme.typography.bodyMedium)
             }
             val blocks = listOf(null to kvRows, stringResource(Res.string.e1kv_e1_heading) to e1Rows)
@@ -159,36 +159,9 @@ fun E1kvSection(
                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
             }
-            option2022?.let { on ->
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        stringResource(Res.string.e1kv_option_2022),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f).padding(end = 8.dp),
-                    )
-                    Switch(checked = on, onCheckedChange = onOption2022)
-                }
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onEditForeignTax)
-                    .padding(vertical = 6.dp),
-            ) {
-                Text(
-                    stringResource(Res.string.e1kv_wht_row),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    foreignTaxEur?.let { StringHelper.formatAmountToString(it, 2, "EUR", false) }
-                        ?: stringResource(Res.string.e1kv_wht_enter),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.rowValue(),
-                )
-            }
+            option2022?.let { on -> TaxSwitch(stringResource(Res.string.e1kv_option_2022), on, onOption2022) }
+            // An unmapped year has no Kennzahl the entry could go into.
+            if (!E1kvLines.unmapped(data)) ForeignTaxRow(foreignTaxEur, onEditForeignTax)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onExportPdf, enabled = rows.isNotEmpty()) {
                     Text(stringResource(Res.string.e1kv_export_pdf))
@@ -198,6 +171,29 @@ fun E1kvSection(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ForeignTaxRow(eur: Double?, onEdit: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onEdit)
+            .padding(vertical = 6.dp),
+    ) {
+        Text(
+            stringResource(Res.string.e1kv_wht_row),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            eur?.let { StringHelper.formatAmountToString(it, 2, "EUR", false) } ?: stringResource(Res.string.e1kv_wht_enter),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.rowValue(),
+        )
     }
 }
 
@@ -226,29 +222,37 @@ fun kzLabel(code: Int): StringResource = when (code) {
 }
 
 /** A note's EUR argument ("3000.00") in the display locale, unmasked like the PDF it also feeds. */
-private fun noteAmount(arg: String?): String =
+internal fun noteAmount(arg: String?): String =
     arg?.toDoubleOrNull()?.let { StringHelper.formatAmountToString(it, 2, "", respectPrivacy = false).trim() } ?: arg.orEmpty()
 
 /** The note's text; null for a code this build does not explain. */
 @Composable
-fun noteText(note: E1kvLines.Note): String? = when (note.code) {
-    "FORM" -> stringResource(Res.string.e1kv_note_form, note.arg.orEmpty())
-    "NOFORM" -> stringResource(Res.string.e1kv_note_noform, note.arg.orEmpty())
-    "WITHHELD" -> stringResource(Res.string.e1kv_note_withheld)
-    "FOREIGN_WHT" -> stringResource(Res.string.e1kv_note_foreign_wht)
-    "WHT_CAPPED" -> stringResource(Res.string.e1kv_note_wht_capped, noteAmount(note.arg))
-    "CRYPTO_INCOME" -> stringResource(Res.string.e1kv_note_crypto_income)
-    "FREIGRENZE" -> stringResource(Res.string.e1kv_note_freigrenze, noteAmount(note.arg))
-    "INCOMPLETE" -> stringResource(Res.string.e1kv_note_incomplete)
-    "DEEMED" -> stringResource(Res.string.e1kv_note_deemed)
-    "NETSALE" -> stringResource(Res.string.e1kv_note_netsale)
-    "LEFTOUT" -> note.arg?.toIntOrNull()?.let { pluralStringResource(Res.plurals.e1kv_note_leftout, it, it) }
-    "NOTAXROW" -> note.arg?.toIntOrNull()?.let { pluralStringResource(Res.plurals.e1kv_note_notaxrow, it, it) }
-    "SPEC" -> stringResource(Res.string.e1kv_note_spec)
-    "SPEC_FREI" -> stringResource(Res.string.e1kv_note_spec_frei, noteAmount(note.arg))
-    "SPEC_LOSS" -> stringResource(Res.string.e1kv_note_spec_loss, noteAmount(note.arg))
-    "OPT2022" -> note.arg?.toIntOrNull()?.let { pluralStringResource(Res.plurals.e1kv_note_opt2022, it, it) }
-    "OPT2022ON" -> note.arg?.toIntOrNull()?.let { pluralStringResource(Res.plurals.e1kv_note_opt2022_on, it, it) }
-    "OLDREWARD" -> note.arg?.toIntOrNull()?.let { pluralStringResource(Res.plurals.e1kv_note_oldreward, it, it) }
+fun noteText(note: E1kvLines.Note): String? =
+    noteText(note, { res, args -> stringResource(res, *args) }, { res, n -> pluralStringResource(res, n, n) })
+
+/** [noteText] outside the composition (the PDF): the caller's own way to read a text. */
+internal inline fun noteText(
+    note: E1kvLines.Note,
+    string: (StringResource, Array<Any>) -> String,
+    plural: (PluralStringResource, Int) -> String,
+): String? = when (note.code) {
+    "FORM" -> string(Res.string.e1kv_note_form, arrayOf(note.arg.orEmpty()))
+    "NOFORM" -> string(Res.string.e1kv_note_noform, arrayOf(note.arg.orEmpty()))
+    "WITHHELD" -> string(Res.string.e1kv_note_withheld, emptyArray())
+    "FOREIGN_WHT" -> string(Res.string.e1kv_note_foreign_wht, emptyArray())
+    "WHT_CAPPED" -> string(Res.string.e1kv_note_wht_capped, arrayOf(noteAmount(note.arg)))
+    "CRYPTO_INCOME" -> string(Res.string.e1kv_note_crypto_income, emptyArray())
+    "FREIGRENZE" -> string(Res.string.e1kv_note_freigrenze, arrayOf(noteAmount(note.arg)))
+    "INCOMPLETE" -> string(Res.string.e1kv_note_incomplete, emptyArray())
+    "DEEMED" -> string(Res.string.e1kv_note_deemed, emptyArray())
+    "NETSALE" -> string(Res.string.e1kv_note_netsale, emptyArray())
+    "LEFTOUT" -> note.arg?.toIntOrNull()?.let { plural(Res.plurals.e1kv_note_leftout, it) }
+    "NOTAXROW" -> note.arg?.toIntOrNull()?.let { plural(Res.plurals.e1kv_note_notaxrow, it) }
+    "SPEC" -> string(Res.string.e1kv_note_spec, emptyArray())
+    "SPEC_FREI" -> string(Res.string.e1kv_note_spec_frei, arrayOf(noteAmount(note.arg)))
+    "SPEC_LOSS" -> string(Res.string.e1kv_note_spec_loss, arrayOf(noteAmount(note.arg)))
+    "OPT2022" -> note.arg?.toIntOrNull()?.let { plural(Res.plurals.e1kv_note_opt2022, it) }
+    "OPT2022ON" -> note.arg?.toIntOrNull()?.let { plural(Res.plurals.e1kv_note_opt2022_on, it) }
+    "OLDREWARD" -> note.arg?.toIntOrNull()?.let { plural(Res.plurals.e1kv_note_oldreward, it) }
     else -> null
 }

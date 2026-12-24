@@ -30,6 +30,10 @@ object Securities {
     fun label(symbol: String, names: Map<String, String>): String =
         names[symbol]?.let { shortName(it) } ?: symbol
 
+    /** [symbol]'s entry in a filter list: the fund name with its ISIN, else the symbol. */
+    fun listLabel(symbol: String, names: Map<String, String>): String =
+        names[symbol]?.let { "${shortName(it, 32)} ($symbol)" } ?: symbol
+
     /**
      * [name] cut at a word boundary to fit a chip; "…" marks a cut. A
      * leading issuer ("Amundi Index Solutions - Amundi Core Stoxx …") is

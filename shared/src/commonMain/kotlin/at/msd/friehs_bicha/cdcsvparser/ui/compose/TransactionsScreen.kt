@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,8 +36,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,6 +49,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.activity_add
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.filter_asset
@@ -71,9 +75,12 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_trade_republic
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ActivityFilter
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ChipOrder
 import at.msd.friehs_bicha.cdcsvparser.ui.display.RowSource
+import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ScrollToTopOnReselect
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.TopTab
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -100,6 +107,24 @@ fun TransactionsScreen(
     val options = remember(allRows) { ActivityFilter.options(allRows) }
     // The most valuable holding first; the sheet lists every asset that occurs.
     val assets = remember(options, holdingValues) { ChipOrder.order(options.assets, holdingValues, Int.MAX_VALUE) }
+    val fundNames by produceState(emptyMap<String, String>(), allRows) {
+        value = withContext(Dispatchers.Default) { Securities.fundNames(Core.walletsFeed.value.orEmpty()) }
+    }
+    val listState = rememberLazyListState()
+    // A new search or filter starts at its newest match. The matching rows arrive later (and may
+    // follow a price publish), so the list is held at the top until the user drags it.
+    var holdTop by remember { mutableStateOf(false) }
+    val dragged by listState.interactionSource.collectIsDraggedAsState()
+    LaunchedEffect(dragged) { if (dragged) holdTop = false }
+    LaunchedEffect(rows, holdTop) { if (holdTop) listState.scrollToItem(0) }
+    fun search(text: String) {
+        holdTop = true
+        onSearchChanged(text)
+    }
+    fun applyFilter(next: ActivityFilter) {
+        holdTop = true
+        onFilterChanged(next)
+    }
     val kindLabels = options.kinds.associateWith { stringResource(it) }
     val sourceLabels = options.sources.associateWith { stringResource(it.labelRes) }
 
@@ -117,7 +142,7 @@ fun TransactionsScreen(
                 .fillMaxSize()
                 .padding(padding),
         ) {
-            SearchField(filter.query, onSearchChanged)
+            SearchField(filter.query, ::search)
             // One row of dropdown chips; each opens a multi-select sheet.
             Row(
                 modifier = Modifier
@@ -126,7 +151,7 @@ fun TransactionsScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 DropdownChip(
-                    label = chipLabel(stringResource(Res.string.filter_asset), assets.filter { it in filter.assets }),
+                    label = chipLabel(stringResource(Res.string.filter_asset), assets.filter { it in filter.assets }.map { Securities.label(it, fundNames) }),
                     selected = filter.assets.isNotEmpty(),
                     onClick = { sheet = FilterSheet.ASSET },
                 )
@@ -151,14 +176,13 @@ fun TransactionsScreen(
                 if (RowSource.MANUAL in options.sources) {
                     FilterChip(
                         selected = filter.manualOnly,
-                        onClick = { onFilterChanged(filter.copy(manualOnly = !filter.manualOnly)) },
+                        onClick = { applyFilter(filter.copy(manualOnly = !filter.manualOnly)) },
                         label = { Text(stringResource(Res.string.filter_manual)) },
                         modifier = Modifier.a11yTarget(),
                     )
                 }
             }
 
-            val listState = rememberLazyListState()
             ScrollToTopOnReselect(TopTab.ACTIVITY, listState)
             TransactionList(
                 rows = rows,
@@ -174,24 +198,24 @@ fun TransactionsScreen(
     when (sheet) {
         FilterSheet.ASSET -> FilterSheetContent(
             title = stringResource(Res.string.filter_asset),
-            options = assets.map { it to it },
+            options = assets.map { it to Securities.listLabel(it, fundNames) },
             selected = filter.assets,
             searchable = assets.size >= ASSET_SHEET_SEARCH_FROM,
-            onChange = { onFilterChanged(filter.copy(assets = it)) },
+            onChange = { applyFilter(filter.copy(assets = it)) },
             onDismiss = { sheet = null },
         )
         FilterSheet.TYPE -> FilterSheetContent(
             title = stringResource(Res.string.filter_type),
             options = options.kinds.map { it to kindLabels.getValue(it) },
             selected = filter.kinds,
-            onChange = { onFilterChanged(filter.copy(kinds = it)) },
+            onChange = { applyFilter(filter.copy(kinds = it)) },
             onDismiss = { sheet = null },
         )
         FilterSheet.SOURCE -> FilterSheetContent(
             title = stringResource(Res.string.filter_source),
             options = options.sources.map { it to sourceLabels.getValue(it) },
             selected = filter.sources,
-            onChange = { onFilterChanged(filter.copy(sources = it)) },
+            onChange = { applyFilter(filter.copy(sources = it)) },
             onDismiss = { sheet = null },
         )
         null -> Unit

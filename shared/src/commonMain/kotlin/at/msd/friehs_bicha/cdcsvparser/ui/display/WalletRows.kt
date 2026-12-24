@@ -179,8 +179,9 @@ fun sortWalletRows(
     // Must match the UI labels: "amount €" sorts the EUR value, "amount
     // Asset" the raw amount in the wallet's own unit.
     val byValue: (WalletRow) -> Double? = when (key) {
-        WalletSortKey.AMOUNT -> { it -> it.assetValue }
-        WalletSortKey.ASSET_VALUE -> { it -> it.amountValue }
+        // A card merchant's value is a payment (negative in most exports): by its size.
+        WalletSortKey.AMOUNT -> { it -> if (it.isCard) abs(it.assetValue) else it.assetValue }
+        WalletSortKey.ASSET_VALUE -> { it -> if (it.isCard) abs(it.amountValue) else it.amountValue }
         WalletSortKey.PERCENT -> { it -> it.percentProfit }
         WalletSortKey.TRANSACTIONS -> { it -> it.transactionCount.toDouble() }
     }

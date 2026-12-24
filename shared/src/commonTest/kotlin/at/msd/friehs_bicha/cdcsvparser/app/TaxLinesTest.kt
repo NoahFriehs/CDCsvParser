@@ -229,4 +229,44 @@ class TaxLinesTest {
         val o = TaxLines.parse(listOf("TW;UNPAIREDIN;2021;1"))
         assertEquals(listOf(2021), o.allYears)
     }
+
+    /** The year alone does not say it: an Austrian bank withheld before 2025, a foreign broker does not today. */
+    @Test
+    fun theSettlementFollowsTheScopesNotTheYear() {
+        fun settlement(vararg lines: String) = TaxLines.parse(lines.toList()).secYears.single().settlement
+        val old = "TS;2023;100;0;0;0;100;27.5;27.5;OWED;1;0"
+        val new = "TS;2025;100;0;0;0;100;27.5;0;WITHHELD;1;0"
+        assertEquals(TaxLines.Settlement.WITHHELD, settlement(old, "TK;2023;D;100;0;0;0;0;0;27.5"))
+        assertEquals(TaxLines.Settlement.OWED, settlement(new, "TK;2025;F;100;0;0;0;0;0;0"))
+        assertEquals(TaxLines.Settlement.MIXED, settlement(new, "TK;2025;F;40;0;0;0;0;0;0", "TK;2025;D;60;0;0;0;0;0;16.5"))
+        // A scope with a tax row only has nothing to declare.
+        assertEquals(TaxLines.Settlement.WITHHELD, settlement(new, "TK;2025;F;0;0;0;0;0;0;3", "TK;2025;D;100;0;0;0;0;0;27.5"))
+        // Without scope lines the year's flag stands.
+        assertEquals(TaxLines.Settlement.OWED, settlement(old))
+    }
+
+    @Test
+    fun theFilingNamesWhatTheFormNotesLeaveOut() {
+        val o = TaxLines.parse(
+            listOf(
+                "TY;2024;1;0;0;1;0.275;1;0",
+                "TW;GIFTBASIS;BTC;2023-05-01",
+                "TW;GIFTBASIS;ETH;2025-05-01",
+                "TW;UNPAIREDIN;2024;2",
+                "TW;UNPAIREDIN;2025;1",
+                "TW;UNCOVERED;SOL;0.5",
+                "TW;SKIPPED;lockup;3",
+            ),
+        )
+        assertEquals(
+            listOf(
+                // A gift of a later year is in no sale of this one.
+                TaxLines.Check.GiftBasis("BTC", "2023-05-01"),
+                TaxLines.Check.UnpairedIn(2),
+                TaxLines.Check.Uncovered("SOL", 0.5),
+                TaxLines.Check.Skipped("lockup", 3),
+            ),
+            TaxLines.filingChecks(o, 2024),
+        )
+    }
 }

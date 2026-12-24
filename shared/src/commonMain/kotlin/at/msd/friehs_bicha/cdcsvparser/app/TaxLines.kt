@@ -59,7 +59,11 @@ object TaxLines {
         val disposals: Int,
         /** The entered deemed distributions of the funds held at the year's end. */
         val deemedEur: Double = 0.0,
+        val settlement: Settlement = if (withheld) Settlement.WITHHELD else Settlement.OWED,
     )
+
+    /** Whether the KESt on a year's securities income was withheld at source, has to be declared, or each for a part. */
+    enum class Settlement { WITHHELD, OWED, MIXED }
 
     /**
      * The year's crypto and securities figures offset (§ 27 Abs 8 EStG):
@@ -148,6 +152,27 @@ object TaxLines {
                 .distinct().sortedDescending()
     }
 
+    /** Something the figures of a year rest on that the user has to look at before filing them. */
+    sealed interface Check {
+        data class GiftBasis(val coin: String, val day: String) : Check
+        data class UnpairedIn(val count: Int) : Check
+        data class Uncovered(val coin: String, val qty: Double) : Check
+        data class Skipped(val kind: String, val count: Int) : Check
+    }
+
+    /** The checks the E1kv's own notes do not name, for the filing of [year]. */
+    fun filingChecks(o: Overview, year: Int): List<Check> = buildList {
+        o.giftBasis.forEach { gift ->
+            val day = gift.substringAfterLast(' ')
+            // A gift of a later year is in no sale of this one.
+            val giftYear = runCatching { LocalDate.parse(day).year }.getOrNull()
+            if (giftYear == null || giftYear <= year) add(Check.GiftBasis(gift.substringBeforeLast(' '), day))
+        }
+        o.unpairedIn[year]?.let { add(Check.UnpairedIn(it)) }
+        o.uncovered.forEach { (coin, qty) -> add(Check.Uncovered(coin, qty)) }
+        o.skipped.forEach { (kind, count) -> add(Check.Skipped(kind, count)) }
+    }
+
     /** The first year the Neu-first choice can change a sale (the new regime begins 1.3.2022). */
     const val NEU_FIRST_FROM_YEAR = 2022
 
@@ -194,6 +219,8 @@ object TaxLines {
         val deemed = ArrayList<Int>()
         val deemedFunds = ArrayList<DeemedFund>()
         val rows = LinkedHashMap<String, List<Int>>()
+        val declared = mutableSetOf<Int>()
+        val settled = mutableSetOf<Int>()
         for (line in lines) {
             if (line.startsWith("TI;")) {
                 // The ref may hold any text; the ids are the last field.
@@ -240,6 +267,10 @@ object TaxLines {
                             SecYear(year, n[0]!!, n[1]!!, n[2]!!, n[3]!!, n[4]!!, n[5]!!, n[6]!!, f[9] == "WITHHELD", d, deemedEur),
                         )
                     }
+                }
+                // A scope with income in it (its last field is the tax alone).
+                "TK" -> if (f.size >= 10 && f.subList(3, 9).any { (it.toDoubleOrNull() ?: 0.0) != 0.0 }) {
+                    f[1].toIntOrNull()?.let { if (f[2] == "D") settled.add(it) else declared.add(it) }
                 }
                 "TOI" -> if (f.size == 3) {
                     val year = f[1].toIntOrNull()
@@ -304,10 +335,19 @@ object TaxLines {
         }
         return Overview(
             years.sortedByDescending { it.year }, disposals, uncovered, missing, skipped,
-            secYears.sortedByDescending { it.year }, secDisposals, deemed, deemedFunds, rows, netSales.sortedByKey(),
+            secYears.map { it.copy(settlement = settlementOf(it, it.year in settled, it.year in declared)) }
+                .sortedByDescending { it.year },
+            secDisposals, deemed, deemedFunds, rows, netSales.sortedByKey(),
             incomplete.sortedByKey(), unpairedIn.sortedByKey(), otherIncome.sortedByKey(), giftBasis, combined.sortedByKey(),
             leftOut.sortedByKey(),
         )
+    }
+
+    private fun settlementOf(year: SecYear, atSource: Boolean, toDeclare: Boolean): Settlement = when {
+        atSource && toDeclare -> Settlement.MIXED
+        atSource -> Settlement.WITHHELD
+        toDeclare -> Settlement.OWED
+        else -> year.settlement
     }
 
     /**

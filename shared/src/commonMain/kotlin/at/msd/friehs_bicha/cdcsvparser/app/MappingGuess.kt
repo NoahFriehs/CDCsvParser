@@ -115,6 +115,25 @@ object MappingGuess {
             .toList()
     }
 
+    /** The kind the core books [word] under: its own rule, else the longest rule word it contains, else the default. */
+    fun shownKind(profile: MappingProfile, word: String): RowKind =
+        profile.kinds.map { (rule, kind) -> asciiLower(rule.trim()) to kind }
+            .sortedByDescending { it.first.encodeToByteArray().size }
+            .let { rules ->
+                val w = asciiLower(word.trim())
+                rules.firstOrNull { it.first == w } ?: rules.firstOrNull { it.first.isNotEmpty() && it.first in w }
+            }?.second ?: profile.defaultKind
+
+    /** [profile] with its rule for [word] set to [kind]. */
+    fun withKind(profile: MappingProfile, word: String, kind: RowKind): MappingProfile {
+        val w = asciiLower(word.trim())
+        return profile.copy(kinds = profile.kinds.filterNot { asciiLower(it.first.trim()) == w } + (word to kind))
+    }
+
+    // The core folds ASCII letters only: "Ü" and "ü" are two words to it.
+    private fun asciiLower(s: String): String =
+        buildString(s.length) { for (c in s) append(if (c in 'A'..'Z') c + ('a' - 'A') else c) }
+
     fun kindOf(word: String): RowKind? {
         // "Übertrag" (a transfer, its direction unknown) holds "ertrag" (income).
         val w = word.lowercase().replace("übertrag", "").replace("uebertrag", "")

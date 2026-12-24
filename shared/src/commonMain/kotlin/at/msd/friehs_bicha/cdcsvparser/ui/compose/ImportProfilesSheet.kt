@@ -34,6 +34,8 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.core_busy
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_save_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ok
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_builtin
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_columns
@@ -73,10 +75,13 @@ fun ImportProfilesSheet(onDismiss: () -> Unit) {
     var renaming by remember { mutableStateOf<MappingProfile?>(null) }
     var deleting by remember { mutableStateOf<MappingProfile?>(null) }
     var editing by remember { mutableStateOf<MappingProfile?>(null) }
+    var editError by remember { mutableStateOf<String?>(null) }
     var pasting by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val copied = stringResource(Res.string.profiles_copied)
     val invalid = stringResource(Res.string.profiles_paste_invalid)
+    val notSaved = stringResource(Res.string.mapping_save_failed)
+    val busy = stringResource(Res.string.core_busy)
     val copySuffix = stringResource(Res.string.profiles_copy_suffix)
     LaunchedEffect(version) {
         coreOrBusy { CoreService.userProfiles() to CoreService.builtinProfiles() }?.let {
@@ -149,13 +154,27 @@ fun ImportProfilesSheet(onDismiss: () -> Unit) {
             charset = "UTF-8",
             onCharset = {},
             actions = remember { MappingActions(preview = { null }, suggest = null, suggestHost = null) },
+            // The editor closes once the core took the profile: a refused one keeps the edits.
             onImport = { edited ->
-                editing = null
-                save(edited)
+                scope.launch {
+                    editError = null
+                    when (coreOrBusy { CoreService.sheetUpsert(edited.toLine()) }) {
+                        true -> {
+                            editing = null
+                            version++
+                        }
+                        false -> editError = notSaved
+                        null -> editError = busy
+                    }
+                }
             },
             onSupportedExport = {},
-            onDismiss = { editing = null },
+            onDismiss = {
+                editing = null
+                editError = null
+            },
             editOnly = true,
+            saveError = editError,
         )
     }
     renaming?.let { profile ->

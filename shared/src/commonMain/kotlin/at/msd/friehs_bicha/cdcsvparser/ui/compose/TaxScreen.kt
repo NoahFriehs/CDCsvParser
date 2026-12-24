@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -46,7 +47,6 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_export_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_exported
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_receipt_24
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_alt
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_check
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_combined_base
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_combined_estimate
@@ -89,7 +89,6 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_moves
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_moves_label
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_net
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_netsale
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_neu
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_other_income
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_other_income_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_other_income_label
@@ -109,8 +108,8 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_sec_sales
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_securities
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_securities_year
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_skipped
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_spec
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_spec_row
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_status_mixed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_status_owed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_status_withheld
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_tab_e1kv
@@ -126,8 +125,10 @@ import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberFileSaver
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -161,26 +162,33 @@ fun TaxScreen(
     val scope = rememberCoroutineScope()
     val exported = stringResource(Res.string.e1kv_exported)
     val exportFailed = stringResource(Res.string.e1kv_export_failed)
-    // The export's content, built in the composition (strings) and written once a target is picked.
-    var pendingPdf by remember { mutableStateOf<List<E1kvLines.ReportLine>?>(null) }
-    var pendingCsv by remember { mutableStateOf<String?>(null) }
+    // Only the year is kept: the system's save dialog can outlive this activity (a rotation, a kill behind it).
+    var exportYear by rememberSaveable { mutableStateOf<Int?>(null) }
     fun note(text: String) {
         scope.launch { snackbar?.showNow(text) }
     }
-    fun writeTo(target: SaveTarget?, content: () -> ByteArray) {
+    // Builds the content once the target is picked, off the main thread. The file exists by
+    // then, so every way out says whether it holds the export.
+    fun writeTo(target: SaveTarget?, content: suspend (year: Int, data: TaxData) -> ByteArray) {
+        val year = exportYear
+        exportYear = null
         if (target == null) return
         scope.launch {
-            val ok = withContext(Dispatchers.IO) { runCatching { target.write(content()) }.isSuccess }
+            // After a restore the figures are still being computed.
+            val data = year?.let { y ->
+                withTimeoutOrNull(EXPORT_WAIT_MS) { snapshotFlow { taxData }.first { it != null && y in it.e1kv } }
+            }
+            val ok = data != null && withContext(Dispatchers.IO) { runCatching { target.write(content(year, data)) }.isSuccess }
             note(if (ok) exported else exportFailed)
         }
     }
     val savePdf = rememberFileSaver("application/pdf") { target ->
-        pendingPdf?.let { lines -> writeTo(target) { E1kvPdf.render(lines) } }
-        pendingPdf = null
+        writeTo(target) { year, data -> E1kvPdf.render(e1kvReport(year, data.e1kv[year], data.overview)) }
     }
     val saveCsv = rememberFileSaver("text/csv") { target ->
-        pendingCsv?.let { text -> writeTo(target) { text.encodeToByteArray() } }
-        pendingCsv = null
+        writeTo(target) { year, data ->
+            E1kvLines.rowsCsv(data.e1kv.getValue(year), data.overview.disposals, data.overview.secDisposals).encodeToByteArray()
+        }
     }
     // Keyed on the model post too: the wallets can land after the overview.
     val fundNames = remember(overview, model) { Securities.fundNames(Core.walletsFeed.value.orEmpty()) }
@@ -268,7 +276,6 @@ fun TaxScreen(
             }
             if (filing) {
                 val data = taxData?.e1kv?.get(shown)
-                val report = e1kvReport(shown, data, o)
                 E1kvSection(
                     year = shown,
                     data = data,
@@ -276,11 +283,11 @@ fun TaxScreen(
                     onOpen = { ref, label -> open(ref, label) },
                     onEditForeignTax = { editingForeignTax = shown },
                     onExportPdf = {
-                        pendingPdf = report
+                        exportYear = shown
                         savePdf("E1kv-$shown.pdf")
                     },
                     onExportCsv = {
-                        pendingCsv = data?.let { E1kvLines.rowsCsv(it, o.disposals, o.secDisposals) }
+                        exportYear = shown
                         saveCsv("E1kv-$shown-rows.csv")
                     },
                     onCopied = ::note,
@@ -301,6 +308,14 @@ fun TaxScreen(
                         }
                     },
                 )
+                // What the form's own notes leave out, next to the amounts that rest on it.
+                o.unpairedIn[shown]?.let { n ->
+                    TaxNote(
+                        pluralStringResource(Res.plurals.tax_unpaired_in, n, n),
+                        onClick = open("UNPAIREDIN:$shown", stringResource(Res.string.tax_unpaired_label, shown)),
+                    )
+                }
+                CheckCard(taxData, ::open) { editingPrice = it }
                 return@Column
             }
             val missingInYear = o.incomplete[shown]
@@ -396,19 +411,13 @@ fun TaxScreen(
                 }
                 if (sales.isNotEmpty()) {
                     TaxCard(stringResource(Res.string.tax_sales)) {
-                        sales.forEach { d ->
+                        Stepped(sales, "SELL:$shown") { d ->
                             TaxRow(
                                 stringResource(
                                     Res.string.tax_sale_label,
                                     d.date.toString(),
                                     StringHelper.formatAmountToString(d.qty, 8, d.coin),
-                                    stringResource(
-                                        when {
-                                            d.alt -> Res.string.tax_alt
-                                            d.spec -> Res.string.tax_spec
-                                            else -> Res.string.tax_neu
-                                        },
-                                    ),
+                                    stringResource(saleTaxLabel(E1kvLines.saleTax(d))),
                                 ),
                                 eur(d.gainEur),
                                 warn = d.gainEur < 0.0,
@@ -452,12 +461,20 @@ fun TaxScreen(
                         ),
                     )
                     TaxRow(stringResource(Res.string.tax_disposals), year.disposals.toString(), onClick = open(sells, salesLabel))
-                    TaxNote(stringResource(if (year.withheld) Res.string.tax_status_withheld else Res.string.tax_status_owed))
+                    TaxNote(
+                        stringResource(
+                            when (year.settlement) {
+                                TaxLines.Settlement.WITHHELD -> Res.string.tax_status_withheld
+                                TaxLines.Settlement.OWED -> Res.string.tax_status_owed
+                                TaxLines.Settlement.MIXED -> Res.string.tax_status_mixed
+                            },
+                        ),
+                    )
                 }
                 val sales = o.secDisposals.filter { it.date.year == shown }
                 if (sales.isNotEmpty()) {
                     TaxCard(stringResource(Res.string.tax_sec_sales)) {
-                        sales.forEach { d ->
+                        Stepped(sales, "SSELL:$shown") { d ->
                             TaxRow(
                                 stringResource(
                                     Res.string.tax_sec_sale_label,
@@ -523,66 +540,7 @@ fun TaxScreen(
                 }
             }
         }
-        val entered = taxData?.taxPrices.orEmpty()
-        if (o.uncovered.isNotEmpty() || o.missingPrices.isNotEmpty() || o.skipped.isNotEmpty() ||
-            o.deemedYears.isNotEmpty() || o.netSales.isNotEmpty() || entered.isNotEmpty() || o.giftBasis.isNotEmpty()
-        ) {
-            TaxCard(stringResource(Res.string.tax_check)) {
-                val checkLabel = stringResource(Res.string.tax_check)
-                o.giftBasis.forEach { gift ->
-                    val day = runCatching { LocalDate.parse(gift.substringAfter(' ')) }.getOrNull()
-                    TaxNote(stringResource(Res.string.tax_gift_basis, gift.substringBefore(' '), day?.let(::dayText) ?: gift.substringAfter(' ')))
-                }
-                o.deemedYears.forEach { year ->
-                    TaxNote(stringResource(Res.string.tax_deemed, year))
-                }
-                o.netSales.forEach { (year, count) ->
-                    TaxNote(pluralStringResource(Res.plurals.tax_netsale, count, year, count))
-                }
-                o.uncovered.forEach { (coin, qty) ->
-                    TaxNote(
-                        stringResource(Res.string.tax_uncovered, StringHelper.formatAmountToString(qty, 8, coin)),
-                        onClick = open("UNCOVERED:$coin", "$checkLabel · $coin"),
-                    )
-                }
-                if (o.missingPrices.isNotEmpty()) {
-                    TaxNote(
-                        pluralStringResource(Res.plurals.tax_missing, o.missingPrices.size, o.missingPrices.size),
-                        onClick = open("NOPRICE", checkLabel),
-                    )
-                    // Each missing price can be entered: the figures then use it instead of 0.
-                    val needs = taxData?.needs.orEmpty()
-                    o.missingPrices.mapNotNull { TaxPriceLine.needOf(it, needs) }.forEach { need ->
-                        TaxNote(
-                            stringResource(Res.string.tax_price_missing_entry, need.second, dayText(need.third)),
-                            onClick = { editingPrice = need },
-                        )
-                    }
-                }
-                entered.forEach { (price, use) ->
-                    TaxNote(
-                        stringResource(
-                            when (use) {
-                                PriceUse.USED -> Res.string.tax_price_entered
-                                PriceUse.HISTORY -> Res.string.tax_price_entered_unused
-                                PriceUse.NOT_NEEDED -> Res.string.tax_price_entered_unneeded
-                            },
-                            price.symbol,
-                            dayText(price.day),
-                            // Entered in EUR: shown in EUR, not the display currency.
-                            StringHelper.formatAmountToString(price.eur, 8, "EUR"),
-                        ),
-                        onClick = { editingPrice = Triple(price.kind, price.symbol, price.day) },
-                    )
-                }
-                o.skipped.forEach { (kind, count) ->
-                    TaxNote(
-                        pluralStringResource(Res.plurals.tax_skipped, count, count, kind),
-                        onClick = open("SKIPPED:$kind", "$checkLabel · $kind"),
-                    )
-                }
-            }
-        }
+        CheckCard(taxData, ::open) { editingPrice = it }
     }
     editingPrice?.let { (kind, symbol, day) ->
         TaxPriceDialog(
@@ -620,3 +578,76 @@ fun TaxScreen(
         )
     }
 }
+
+/** What the figures leave open, for both tabs: missing and entered prices, gifts without a cost, sales beyond the purchases. */
+@Composable
+private fun CheckCard(
+    data: TaxData?,
+    open: (ref: String, label: String) -> (() -> Unit)?,
+    onEditPrice: (Triple<String, String, LocalDate>) -> Unit,
+) {
+    val o = data?.overview ?: return
+    val entered = data.taxPrices
+    if (o.uncovered.isNotEmpty() || o.missingPrices.isNotEmpty() || o.skipped.isNotEmpty() ||
+        o.deemedYears.isNotEmpty() || o.netSales.isNotEmpty() || entered.isNotEmpty() || o.giftBasis.isNotEmpty()
+    ) {
+        TaxCard(stringResource(Res.string.tax_check)) {
+            val checkLabel = stringResource(Res.string.tax_check)
+            o.giftBasis.forEach { gift ->
+                val day = runCatching { LocalDate.parse(gift.substringAfter(' ')) }.getOrNull()
+                TaxNote(stringResource(Res.string.tax_gift_basis, gift.substringBefore(' '), day?.let(::dayText) ?: gift.substringAfter(' ')))
+            }
+            o.deemedYears.forEach { year ->
+                TaxNote(stringResource(Res.string.tax_deemed, year))
+            }
+            o.netSales.forEach { (year, count) ->
+                TaxNote(pluralStringResource(Res.plurals.tax_netsale, count, year, count))
+            }
+            o.uncovered.forEach { (coin, qty) ->
+                TaxNote(
+                    stringResource(Res.string.tax_uncovered, StringHelper.formatAmountToString(qty, 8, coin)),
+                    onClick = open("UNCOVERED:$coin", "$checkLabel · $coin"),
+                )
+            }
+            if (o.missingPrices.isNotEmpty()) {
+                TaxNote(
+                    pluralStringResource(Res.plurals.tax_missing, o.missingPrices.size, o.missingPrices.size),
+                    onClick = open("NOPRICE", checkLabel),
+                )
+                // Each missing price can be entered: the figures then use it instead of 0.
+                val needs = data.needs
+                Stepped(o.missingPrices.mapNotNull { TaxPriceLine.needOf(it, needs) }, "NOPRICE") { need ->
+                    TaxNote(
+                        stringResource(Res.string.tax_price_missing_entry, need.second, dayText(need.third)),
+                        onClick = { onEditPrice(need) },
+                    )
+                }
+            }
+            entered.forEach { (price, use) ->
+                TaxNote(
+                    stringResource(
+                        when (use) {
+                            PriceUse.USED -> Res.string.tax_price_entered
+                            PriceUse.HISTORY -> Res.string.tax_price_entered_unused
+                            PriceUse.NOT_NEEDED -> Res.string.tax_price_entered_unneeded
+                        },
+                        price.symbol,
+                        dayText(price.day),
+                        // Entered in EUR: shown in EUR, not the display currency.
+                        StringHelper.formatAmountToString(price.eur, 8, "EUR"),
+                    ),
+                    onClick = { onEditPrice(Triple(price.kind, price.symbol, price.day)) },
+                )
+            }
+            o.skipped.forEach { (kind, count) ->
+                TaxNote(
+                    pluralStringResource(Res.plurals.tax_skipped, count, count, kind),
+                    onClick = open("SKIPPED:$kind", "$checkLabel · $kind"),
+                )
+            }
+        }
+    }
+}
+
+/** How long an export waits for the figures after the app was restored behind the save dialog. */
+private const val EXPORT_WAIT_MS = 60_000L

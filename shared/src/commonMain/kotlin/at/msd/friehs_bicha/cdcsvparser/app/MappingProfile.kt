@@ -60,6 +60,14 @@ data class MappingProfile(
     val domestic: Boolean = false,
     val extra: Map<String, String> = emptyMap(),
 ) {
+    /** The core takes the profile's typed fields (it refuses a date format without a field and an empty currency). */
+    val savable: Boolean get() = "date" in columns && name.isNotBlank() && dateFormatOk && currencyOk
+    val dateFormatOk: Boolean get() = dateFormat == "auto" || '%' in dateFormat
+    val currencyOk: Boolean get() = currency.isNotBlank()
+
+    /** Only the target: a card file books no cash whatever [bookCash] says, and the choice stands for the next target. */
+    fun withTarget(next: MappingTarget): MappingProfile = copy(target = next)
+
     fun toLine(): String {
         val kv = buildList {
             add("d" to delimiter.toString())

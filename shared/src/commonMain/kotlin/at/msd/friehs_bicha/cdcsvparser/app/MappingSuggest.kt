@@ -55,9 +55,9 @@ object MappingSuggest {
 
     /**
      * Reads the reply onto [base] (id and name stay): unknown kinds and
-     * columns the header does not have are dropped. null = no JSON object.
+     * columns the header does not have are dropped. [lines] = the file. null = no JSON object.
      */
-    fun parseReply(text: String, base: MappingProfile, headerCells: List<String>): MappingProfile? {
+    fun parseReply(text: String, base: MappingProfile, lines: List<String>): MappingProfile? {
         val cleaned = LlmSummary.stripThinking(text)
         val start = cleaned.indexOf('{')
         val end = cleaned.lastIndexOf('}')
@@ -65,17 +65,27 @@ object MappingSuggest {
         val root = runCatching { json.parseToJsonElement(cleaned.substring(start, end + 1)).jsonObject }
             .getOrNull() ?: return null
         fun str(key: String) = (root[key] as? JsonPrimitive)?.contentOrNull
-        val byLower = headerCells.associateBy { it.lowercase() }
-        val columns = (root["columns"] as? JsonObject)?.mapNotNull { (field, v) ->
-            val name = (v as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
-            val cell = byLower[name.lowercase()] ?: return@mapNotNull null
-            if (field in MappingProfile.FIELDS) field to cell else null
-        }?.toMap().orEmpty()
+        val format = base.copy(
+            delimiter = str("delimiter")?.let { if (it == "\\t") '\t' else it.singleOrNull() } ?: base.delimiter,
+            headerRows = (root["headerRows"] as? JsonPrimitive)?.intOrNull?.coerceIn(0, 20) ?: base.headerRows,
+        )
+        fun columnsIn(profile: MappingProfile): Map<String, String> {
+            val byLower = MappingGuess.headerCells(lines, profile).associateBy { it.lowercase() }
+            return (root["columns"] as? JsonObject)?.mapNotNull { (field, v) ->
+                val name = (v as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
+                val cell = byLower[name.lowercase()] ?: return@mapNotNull null
+                if (field in MappingProfile.FIELDS) field to cell else null
+            }?.toMap().orEmpty()
+        }
+        // The names belong to the reply's own header line, which may correct the
+        // present one; where they are only on the present one, that one is right.
+        val read = listOf(format, base).firstOrNull { "date" in columnsIn(it) }
         val kinds = (root["kinds"] as? JsonObject)?.mapNotNull { (word, v) ->
             RowKind.of((v as? JsonPrimitive)?.contentOrNull.orEmpty())?.takeIf { word.isNotBlank() }?.let { word to it }
         }.orEmpty().toMap()
         return base.copy(
-            delimiter = str("delimiter")?.let { if (it == "\\t") '\t' else it.singleOrNull() } ?: base.delimiter,
+            delimiter = (read ?: format).delimiter,
+            headerRows = (read ?: format).headerRows,
             decimal = when (str("decimal")) {
                 "," -> ','
                 "." -> '.'
@@ -83,8 +93,7 @@ object MappingSuggest {
                 else -> base.decimal
             },
             dateFormat = str("dateFormat")?.takeIf { it == "auto" || '%' in it } ?: base.dateFormat,
-            headerRows = (root["headerRows"] as? JsonPrimitive)?.intOrNull?.coerceIn(0, 20) ?: base.headerRows,
-            columns = if ("date" in columns) columns else base.columns,
+            columns = read?.let { columnsIn(it) } ?: base.columns,
             // The model saw SAMPLE_ROWS rows, the guess the whole file.
             kinds = (base.kinds.toMap() + kinds).toList(),
             defaultKind = str("defaultKind")?.let { RowKind.of(it) } ?: base.defaultKind,

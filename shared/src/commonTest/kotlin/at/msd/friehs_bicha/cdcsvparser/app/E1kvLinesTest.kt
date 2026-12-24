@@ -103,4 +103,29 @@ class E1kvLinesTest {
         val year = E1kvLines.parse(listOf("KZ;2025;899;5;-", "KZ;2025;174;1;-", "KZ;2025;173;2;-", "KZ;2025;172;3;-", "KZ;2025;171;4;-")).getValue(2025)
         assertEquals(listOf(171, 172, 173, 174, 899), year.kz.map { it.code })
     }
+
+    @Test
+    fun aSaleSaysHowItIsTaxed() {
+        val o = TaxLines.parse(
+            listOf(
+                "TD;2021-06-01;BTC;1;30;10;20;ALT",
+                "TD;2021-06-02;BTC;1;30;10;20;SPEC",
+                "TD;2023-06-03;BTC;1;30;10;20;NEU",
+            ),
+        )
+        assertEquals(
+            listOf(E1kvLines.SaleTax.TAX_FREE, E1kvLines.SaleTax.SPECULATION, E1kvLines.SaleTax.TAXABLE),
+            o.disposals.map(E1kvLines::saleTax),
+        )
+    }
+
+    @Test
+    fun nothingToEnterNeedsAMappedAndCompleteYear() {
+        fun nothing(vararg lines: String) = E1kvLines.nothingToEnter(E1kvLines.parse(lines.toList()).values.singleOrNull())
+        assertEquals(true, nothing())
+        assertEquals(true, nothing("KN;2024;FREIGRENZE;5"))
+        assertEquals(false, nothing("KN;2019;NOFORM;2021"))
+        assertEquals(false, nothing("KN;2024;INCOMPLETE;1"))
+        assertEquals(false, nothing("KZ;2024;174;5;SELL:2024"))
+    }
 }

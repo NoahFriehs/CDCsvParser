@@ -51,7 +51,9 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_auto
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_book_cash
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_charset
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_currency
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_currency_missing
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_date_format
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_date_format_invalid
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_decimal
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_delimiter
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_delimiter_tab
@@ -91,6 +93,9 @@ class MappingActions(
     val templates: List<MappingProfile> = emptyList(),
 )
 
+/** A preview with the settings (without the name) and the lines it was read from. */
+private class ReadPreview(val profile: MappingProfile, val lines: List<String>, val preview: MappingPreview?)
+
 /**
  * The column mapping of a CSV the app has no parser for: the file format,
  * which column holds which field, the kind words, and the core's preview
@@ -111,18 +116,24 @@ fun MappingDialog(
     onDismiss: () -> Unit,
     /** A saved profile without its file: Save instead of Import, no preview, no suggestion. */
     editOnly: Boolean = false,
+    /** Why the last Save did not land; the edits stay. */
+    saveError: String? = null,
 ) {
     var profile by remember { mutableStateOf(initial) }
     var templatesOpen by remember { mutableStateOf(false) }
-    var preview by remember { mutableStateOf<MappingPreview?>(null) }
+    var read by remember { mutableStateOf<ReadPreview?>(null) }
+    // A preview of other settings or another encoding is none: Import books what it shows.
+    val preview = read?.takeIf { it.lines === lines && it.profile == profile.copy(name = "") }?.preview
     var consent by remember { mutableStateOf(false) }
     var suggesting by remember { mutableStateOf(false) }
     var suggestError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(profile, lines) {
+    // The name changes no row: typing it does not read the file again.
+    LaunchedEffect(profile.copy(name = ""), lines) {
         if (editOnly) return@LaunchedEffect
         delay(250)
-        preview = actions.preview(profile)
+        val asked = profile
+        read = ReadPreview(asked.copy(name = ""), lines, actions.preview(asked))
     }
     val cells = remember(lines, profile.delimiter, profile.headerRows) { MappingGuess.headerCells(lines, profile) }
     val fileWords = remember(lines, profile.delimiter, profile.headerRows, profile.columns["kind"]) {
@@ -146,7 +157,7 @@ fun MappingDialog(
                     suggest(MappingSuggest.SYSTEM, user)
                         .onSuccess { text ->
                             val next = MappingSuggest
-                                .parseReply(text, profile, MappingGuess.headerCells(lines, profile))
+                                .parseReply(text, profile, lines)
                             if (next == null) suggestError = text.take(120) else profile = next
                         }
                         .onFailure { suggestError = it.message ?: it::class.simpleName }
@@ -170,12 +181,12 @@ fun MappingDialog(
                         if (editOnly) {
                             TextButton(
                                 onClick = { onImport(profile) },
-                                enabled = "date" in profile.columns && profile.name.isNotBlank(),
+                                enabled = profile.savable,
                             ) { Text(stringResource(Res.string.assets_save)) }
                         } else {
                             TextButton(
                                 onClick = { onImport(profile.copy(signature = preview?.header.orEmpty())) },
-                                enabled = (preview?.total ?: 0) > 0,
+                                enabled = (preview?.total ?: 0) > 0 && profile.savable,
                             ) { Text(stringResource(Res.string.mapping_import)) }
                         }
                     },
@@ -228,6 +239,9 @@ fun MappingDialog(
                         }
                     }
                 }
+                saveError?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
                 suggestError?.let {
                     Text(
                         stringResource(Res.string.mapping_suggest_failed, it),
@@ -244,51 +258,60 @@ fun MappingDialog(
                 )
 
                 Heading(Res.string.mapping_section_target)
-                Segmented(
+                ChoiceChips(
                     options = MappingTarget.entries.map { it to targetLabel(it) },
                     selected = profile.target,
-                    // A card file has no cash account: its payments would count twice.
-                    onSelect = { profile = profile.copy(target = it, bookCash = profile.bookCash && it != MappingTarget.CARD) },
+                    onSelect = { profile = profile.withTarget(it) },
                 )
 
                 Heading(Res.string.mapping_section_format)
-                ChipRow(
-                    label = Res.string.mapping_delimiter,
-                    options = listOf(';' to ";", ',' to ",", '\t' to stringResource(Res.string.mapping_delimiter_tab), '|' to "|"),
-                    selected = profile.delimiter,
-                    onSelect = { profile = profile.copy(delimiter = it) },
-                )
+                // The saved header line is all there is without the file: another separator or
+                // line would only stop the profile from matching its files.
+                if (!editOnly) {
+                    ChipRow(
+                        label = Res.string.mapping_delimiter,
+                        options = listOf(';' to ";", ',' to ",", '\t' to stringResource(Res.string.mapping_delimiter_tab), '|' to "|"),
+                        selected = profile.delimiter,
+                        onSelect = { profile = profile.copy(delimiter = it) },
+                    )
+                }
                 ChipRow(
                     label = Res.string.mapping_decimal,
                     options = listOf(null to stringResource(Res.string.mapping_auto), ',' to ",", '.' to "."),
                     selected = profile.decimal,
                     onSelect = { profile = profile.copy(decimal = it) },
                 )
-                ChipRow(
-                    label = Res.string.mapping_charset,
-                    options = charsets.map { it to it },
-                    selected = charset,
-                    onSelect = onCharset,
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        stringResource(Res.string.mapping_header_row, profile.headerRows + 1),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f),
+                if (!editOnly) {
+                    ChipRow(
+                        label = Res.string.mapping_charset,
+                        options = charsets.map { it to it },
+                        selected = charset,
+                        onSelect = onCharset,
                     )
-                    TextButton(
-                        onClick = { profile = profile.copy(headerRows = profile.headerRows - 1) },
-                        enabled = profile.headerRows > 0,
-                    ) { Text("−") }
-                    TextButton(
-                        onClick = { profile = profile.copy(headerRows = profile.headerRows + 1) },
-                        enabled = profile.headerRows < minOf(20, lines.size - 1),
-                    ) { Text("+") }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            stringResource(Res.string.mapping_header_row, profile.headerRows + 1),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            onClick = { profile = profile.copy(headerRows = profile.headerRows - 1) },
+                            enabled = profile.headerRows > 0,
+                        ) { Text("−") }
+                        TextButton(
+                            onClick = { profile = profile.copy(headerRows = profile.headerRows + 1) },
+                            enabled = profile.headerRows < minOf(20, lines.size - 1),
+                        ) { Text("+") }
+                    }
                 }
                 TextField(
                     value = profile.dateFormat,
                     onValueChange = { profile = profile.copy(dateFormat = it.trim().ifEmpty { "auto" }) },
                     label = { Text(stringResource(Res.string.mapping_date_format)) },
+                    isError = !profile.dateFormatOk,
+                    supportingText = if (profile.dateFormatOk) null else {
+                        { Text(stringResource(Res.string.mapping_date_format_invalid)) }
+                    },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -309,7 +332,7 @@ fun MappingDialog(
                 }
 
                 Heading(Res.string.mapping_section_amounts)
-                Segmented(
+                ChoiceChips(
                     options = SignMode.entries.map { it to signLabel(it) },
                     selected = profile.sign,
                     onSelect = { profile = profile.copy(sign = it) },
@@ -332,6 +355,10 @@ fun MappingDialog(
                     value = profile.currency,
                     onValueChange = { profile = profile.copy(currency = it.uppercase().take(10)) },
                     label = { Text(stringResource(Res.string.mapping_currency)) },
+                    isError = !profile.currencyOk,
+                    supportingText = if (profile.currencyOk) null else {
+                        { Text(stringResource(Res.string.mapping_currency_missing)) }
+                    },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -345,15 +372,13 @@ fun MappingDialog(
                     onSelect = { profile = profile.copy(defaultKind = it) },
                 )
                 words.forEach { word ->
-                    val current = profile.kinds.firstOrNull { it.first == word }?.second ?: profile.defaultKind
+                    val current = MappingGuess.shownKind(profile, word)
                     Picker(
                         label = word,
                         options = RowKind.entries.toList(),
                         selected = current,
                         text = { stringResource(kindLabel(it)) },
-                        onSelect = { kind ->
-                            profile = profile.copy(kinds = profile.kinds.filterNot { it.first == word } + (word to kind))
-                        },
+                        onSelect = { kind -> profile = MappingGuess.withKind(profile, word, kind) },
                     )
                 }
 

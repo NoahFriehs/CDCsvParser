@@ -1,11 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import at.msd.friehs_bicha.cdcsvparser.app.E1kvLines
 import at.msd.friehs_bicha.cdcsvparser.app.TaxLines
 import at.msd.friehs_bicha.cdcsvparser.app.TaxPriceLine
@@ -18,11 +12,22 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_pdf_created
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_pdf_sales
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_pdf_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_alt
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_check
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_gift_basis
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_neu
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_skipped
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_spec
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_uncovered
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_unpaired_in
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import kotlinx.datetime.LocalDate
-import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.PluralStringResource
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getPluralString
+import org.jetbrains.compose.resources.getString
 
 /** The overview, its E1kv placement and the entered foreign withholding tax per year. */
 /** An entered price: in use, overruled by the history, or asked for by no row. */
@@ -40,32 +45,41 @@ internal class TaxData(
     val neuFirstYears: Set<Int> = emptySet(),
 )
 
-/** The year's E1kv as printed lines: the Kennzahlen, the notes, the year's sales. */
-@Composable
-internal fun e1kvReport(year: Int, data: E1kvLines.Year?, o: TaxLines.Overview): List<E1kvLines.ReportLine> {
+/** The year's E1kv as printed lines: the Kennzahlen, the notes, what to check, the year's sales. */
+internal suspend fun e1kvReport(year: Int, data: E1kvLines.Year?, o: TaxLines.Overview): List<E1kvLines.ReportLine> {
     val lines = mutableListOf<E1kvLines.ReportLine>()
-    lines += E1kvLines.ReportLine.Heading(stringResource(Res.string.e1kv_pdf_title, year))
-    E1kvLines.wrap(stringResource(Res.string.e1kv_hint), 95).forEach { lines += E1kvLines.ReportLine.Text(it) }
-    lines += E1kvLines.ReportLine.Text(stringResource(Res.string.e1kv_pdf_created, LocalDate.now().toString()))
+    fun paragraph(text: String) = E1kvLines.wrap(text, 95).forEach { lines += E1kvLines.ReportLine.Text(it) }
+    lines += E1kvLines.ReportLine.Heading(getString(Res.string.e1kv_pdf_title, year))
+    paragraph(getString(Res.string.e1kv_hint))
+    lines += E1kvLines.ReportLine.Text(getString(Res.string.e1kv_pdf_created, LocalDate.now().toString()))
     val (e1Rows, kvRows) = data?.kz.orEmpty().partition { it.code == E1kvLines.E1_SPECULATION }
     kvRows.forEach { kz ->
-        lines += E1kvLines.ReportLine.Row("KZ ${kz.code}  " + stringResource(kzLabel(kz.code)), E1kvLines.formAmount(kz.amountEur))
+        lines += E1kvLines.ReportLine.Row("KZ ${kz.code}  " + getString(kzLabel(kz.code)), E1kvLines.formAmount(kz.amountEur))
     }
-    if (e1Rows.isNotEmpty()) lines += E1kvLines.ReportLine.Heading(stringResource(Res.string.e1kv_e1_heading))
+    if (e1Rows.isNotEmpty()) lines += E1kvLines.ReportLine.Heading(getString(Res.string.e1kv_e1_heading))
     e1Rows.forEach { kz ->
-        lines += E1kvLines.ReportLine.Row("KZ ${kz.code}  " + stringResource(kzLabel(kz.code)), E1kvLines.formAmount(kz.amountEur))
+        lines += E1kvLines.ReportLine.Row("KZ ${kz.code}  " + getString(kzLabel(kz.code)), E1kvLines.formAmount(kz.amountEur))
     }
     data?.notes.orEmpty().forEach { note ->
-        noteText(note)?.let { text -> E1kvLines.wrap(text, 95).forEach { lines += E1kvLines.ReportLine.Text(it) } }
+        noteText(note, { res, args -> getString(res, *args) }, { res, n -> getPluralString(res, n, n) })?.let(::paragraph)
+    }
+    val checks = TaxLines.filingChecks(o, year)
+    if (checks.isNotEmpty()) {
+        lines += E1kvLines.ReportLine.Heading(getString(Res.string.tax_check))
+        checks.forEach { check ->
+            paragraph(checkText(check, { res, args -> getString(res, *args) }, { res, n, args -> getPluralString(res, n, *args) }))
+        }
     }
     val crypto = o.disposals.filter { it.date.year == year }
     val securities = o.secDisposals.filter { it.date.year == year }
     if (crypto.isNotEmpty() || securities.isNotEmpty()) {
-        lines += E1kvLines.ReportLine.Heading(stringResource(Res.string.e1kv_pdf_sales, year))
+        lines += E1kvLines.ReportLine.Heading(getString(Res.string.e1kv_pdf_sales, year))
+        val taxed = E1kvLines.SaleTax.entries.associateWith { getString(saleTaxLabel(it)) }
         crypto.forEach { d ->
             lines += E1kvLines.ReportLine.Row(
                 "${d.date}  ${d.coin} ${StringHelper.formatAmountToString(d.qty, 8, "", false, respectPrivacy = false).trim()}" +
-                    "  (${E1kvLines.formAmount(d.proceedsEur)} - ${E1kvLines.formAmount(d.basisEur)})",
+                    "  (${E1kvLines.formAmount(d.proceedsEur)} - ${E1kvLines.formAmount(d.basisEur)})" +
+                    "  ${taxed[E1kvLines.saleTax(d)]}",
                 E1kvLines.formAmount(d.gainEur),
             )
         }
@@ -78,6 +92,31 @@ internal fun e1kvReport(year: Int, data: E1kvLines.Year?, o: TaxLines.Overview):
         }
     }
     return lines
+}
+
+/** How a coin sale is taxed, as the sales lists and the PDF say it. */
+internal fun saleTaxLabel(tax: E1kvLines.SaleTax): StringResource = when (tax) {
+    E1kvLines.SaleTax.TAX_FREE -> Res.string.tax_alt
+    E1kvLines.SaleTax.SPECULATION -> Res.string.tax_spec
+    E1kvLines.SaleTax.TAXABLE -> Res.string.tax_neu
+}
+
+/** A check's text; inline, so the screen reads it in the composition and the PDF outside of it. */
+internal inline fun checkText(
+    check: TaxLines.Check,
+    string: (StringResource, Array<Any>) -> String,
+    plural: (PluralStringResource, Int, Array<Any>) -> String,
+): String = when (check) {
+    is TaxLines.Check.GiftBasis -> string(
+        Res.string.tax_gift_basis,
+        arrayOf(check.coin, runCatching { LocalDate.parse(check.day) }.getOrNull()?.let(::dayText) ?: check.day),
+    )
+    is TaxLines.Check.UnpairedIn -> plural(Res.plurals.tax_unpaired_in, check.count, arrayOf(check.count))
+    is TaxLines.Check.Uncovered -> string(
+        Res.string.tax_uncovered,
+        arrayOf(StringHelper.formatAmountToString(check.qty, 8, check.coin, respectPrivacy = false)),
+    )
+    is TaxLines.Check.Skipped -> plural(Res.plurals.tax_skipped, check.count, arrayOf(check.count, check.kind))
 }
 
 /** A tax day as the user reads dates (the locale's medium style). */

@@ -536,4 +536,31 @@ class RowModelsTest {
         val timed = formatTransactionDate(LocalDateTime(2023, 1, 2, 0, 1), "de-DE")
         assertTrue(timed.startsWith("02.01.2023") && timed.endsWith("00:01"), timed)
     }
+
+    @Test
+    fun aBankRowWithoutARateShowsItsOwnAmount() {
+        val row = transactionRow(bankRow(3, "USD", -7.0, -7.0, "USD"))
+        // Not a cash row: its own amount leads, coloured by its sign.
+        assertFalse(row.isCash)
+        assertEquals(-7.0, row.tokenSigned, 0.0)
+        assertTrue("USD" in row.assetAmount || "$" in row.assetAmount, row.assetAmount)
+        assertFalse(row.needsPrice)
+    }
+
+    @Test
+    fun theCardPartSortsByTheAmountSpent() {
+        val rows = listOf(cardWallet("Small", -5.0, 1), cardWallet("Big", -500.0, 1), cardWallet("Mid", -50.0, 1)).map(::walletRow)
+        for (key in listOf(WalletSortKey.AMOUNT, WalletSortKey.ASSET_VALUE)) {
+            assertEquals(listOf("Big", "Mid", "Small"), sortWalletRows(rows, key, false).map { it.name })
+            assertEquals(listOf("Small", "Mid", "Big"), sortWalletRows(rows, key, true).map { it.name })
+        }
+    }
+
+    @Test
+    fun aFundIsListedByNameAndIsin() {
+        val names = mapOf("IE00B4L5Y983" to "iShares Core MSCI World")
+        val label = Securities.listLabel("IE00B4L5Y983", names)
+        assertTrue("MSCI" in label && "IE00B4L5Y983" in label, label)
+        assertEquals("BTC", Securities.listLabel("BTC", names))
+    }
 }

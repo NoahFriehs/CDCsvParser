@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Card
@@ -15,13 +16,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_neu_first
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_neu_first_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_show_more
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -99,15 +107,36 @@ internal fun estimate(v: Double, missing: Int?): String = if (missing != null) "
 internal fun NeuFirstChoice(on: Boolean, onChange: (Boolean) -> Unit) {
     Card(shape = CardCorners, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    stringResource(Res.string.tax_neu_first),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.weight(1f).padding(end = 8.dp),
-                )
-                Switch(checked = on, onCheckedChange = onChange)
-            }
+            TaxSwitch(stringResource(Res.string.tax_neu_first), on, onChange)
             TaxNote(stringResource(Res.string.tax_neu_first_hint))
         }
     }
 }
+
+/** An option that changes the tax result: the whole row toggles it, a screen reader names it. */
+@Composable
+internal fun TaxSwitch(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
+            .a11yTarget(),
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(end = 8.dp))
+        Switch(checked = on, onCheckedChange = null)
+    }
+}
+
+/** [items] in steps of [LIST_STEP]: a year can hold hundreds of sales, and the screen's column composes all it is given. */
+@Composable
+internal fun <T> Stepped(items: List<T>, key: Any?, row: @Composable (T) -> Unit) {
+    var shown by rememberSaveable(key) { mutableIntStateOf(LIST_STEP) }
+    items.take(shown).forEach { row(it) }
+    val more = items.size - shown
+    if (more > 0) {
+        TaxNote(pluralStringResource(Res.plurals.tax_show_more, more, more), onClick = { shown += LIST_STEP })
+    }
+}
+
+private const val LIST_STEP = 50

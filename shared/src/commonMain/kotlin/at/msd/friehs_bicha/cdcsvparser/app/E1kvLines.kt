@@ -68,6 +68,22 @@ object E1kvLines {
         year to eur
     }.groupBy({ it.first }, { it.second }).mapValues { it.value.sum() }
 
+    /** How a coin sale is taxed: the word the screen and the PDF put on it. */
+    enum class SaleTax { TAXABLE, TAX_FREE, SPECULATION }
+
+    fun saleTax(d: TaxLines.Disposal): SaleTax = when {
+        d.alt -> SaleTax.TAX_FREE
+        d.spec -> SaleTax.SPECULATION
+        else -> SaleTax.TAXABLE
+    }
+
+    /** Nothing to enter: true only when the year is mapped and complete. */
+    fun nothingToEnter(year: Year?): Boolean =
+        year == null || year.kz.isEmpty() && year.notes.none { it.code == "NOFORM" || it.code == "INCOMPLETE" }
+
+    /** The form has no place for this year's amounts here. */
+    fun unmapped(year: Year?): Boolean = year?.notes.orEmpty().any { it.code == "NOFORM" }
+
     /** One printed line of the report: a heading, a label/value row, or plain text. */
     sealed interface ReportLine {
         data class Heading(val text: String) : ReportLine
