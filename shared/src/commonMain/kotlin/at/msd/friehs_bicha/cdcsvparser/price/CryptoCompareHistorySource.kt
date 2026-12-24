@@ -37,13 +37,15 @@ class CryptoCompareHistorySource(
     private val api: CryptoCompareDeepApi = PriceApi.cryptoCompareDeep,
     private val apiKey: String = PriceApiKey.builtInCryptoCompare,
     private val ledger: CcDeepLedger = CcDeepLedger.shared,
+    /** The pause between two calls. */
+    spacingMs: Long = SPACING_MS,
 ) : DeepHistorySource {
 
     override val name = "CryptoCompare"
     override var passExhausted = false
 
     private var callsThisPass = 0
-    private val spacer = CallSpacer(SPACING_MS)
+    private val spacer = CallSpacer(spacingMs)
 
     override fun onPassStart() {
         callsThisPass = 0

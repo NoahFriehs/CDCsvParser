@@ -261,4 +261,15 @@ class MappingTest {
         assertEquals(mapOf("date" to "Valuta"), next.columns)
         assertTrue(next.domestic)
     }
+
+    @Test
+    fun taxAndFeeWordsWinOverTheIncomeTheyNameAndATransferIsNoIncome() {
+        for (w in listOf("Kapitalertragsteuer", "Zinsabschlagsteuer", "Dividend tax", "Withholding tax on interest"))
+            assertEquals(RowKind.TAX, MappingGuess.kindOf(w), w)
+        for (w in listOf("Kaufgebühr", "Interest fee")) assertEquals(RowKind.FEE, MappingGuess.kindOf(w), w)
+        for (w in listOf("Übertrag", "Depotübertrag", "Uebertrag")) assertEquals(null, MappingGuess.kindOf(w), w)
+        for (w in listOf("Ertrag", "Erträgnis Ertragsgutschrift", "Fondsertrag")) assertEquals(RowKind.DIVIDEND, MappingGuess.kindOf(w), w)
+        assertEquals(RowKind.BUY, MappingGuess.kindOf("Kauf"))
+        assertEquals(RowKind.SELL, MappingGuess.kindOf("Verkauf"))
+    }
 }

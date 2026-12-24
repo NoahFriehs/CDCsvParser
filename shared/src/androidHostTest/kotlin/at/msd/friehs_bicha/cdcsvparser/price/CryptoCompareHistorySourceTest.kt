@@ -28,7 +28,7 @@ class CryptoCompareHistorySourceTest {
 
     /** A fresh source per pass, as the history pass builds one. */
     private fun source(api: FakeApi, ledger: CcDeepLedger) =
-        CryptoCompareHistorySource(api = api, apiKey = "k", ledger = ledger)
+        CryptoCompareHistorySource(api = api, apiKey = "k", spacingMs = 0, ledger = ledger)
 
     /** The Data API's quota reply (captured 2026-12-17, message shortened). */
     private val overQuota = "{\"Data\":[],\"Err\":{\"type\":99,\"message\":\"Rate limit excedeed.\"}}"
@@ -57,7 +57,7 @@ class CryptoCompareHistorySourceTest {
     @Test
     fun `a quota reply exhausts the pass instead of reading as a missing coin`() {
         val api = FakeApi { ok(overQuota) }
-        val source = CryptoCompareHistorySource(api = api, apiKey = "k", ledger = ledger())
+        val source = CryptoCompareHistorySource(api = api, apiKey = "k", spacingMs = 0, ledger = ledger())
 
         assertNull(source.dailyEur("CRO", 18_000, 20_000))
         assertTrue(source.passExhausted)
@@ -67,7 +67,7 @@ class CryptoCompareHistorySourceTest {
 
     @Test
     fun `a 429 exhausts the pass too`() {
-        val source = CryptoCompareHistorySource(api = FakeApi { error(429, overQuota) }, apiKey = "k", ledger = ledger())
+        val source = CryptoCompareHistorySource(api = FakeApi { error(429, overQuota) }, apiKey = "k", spacingMs = 0, ledger = ledger())
         assertNull(source.dailyEur("CRO", 18_000, 20_000))
         assertTrue(source.passExhausted)
     }
@@ -75,7 +75,7 @@ class CryptoCompareHistorySourceTest {
     @Test
     fun `an unknown instrument is a miss for that coin only`() {
         val api = FakeApi { error(404, unknownInstrument) }
-        val source = CryptoCompareHistorySource(api = api, apiKey = "k", ledger = ledger())
+        val source = CryptoCompareHistorySource(api = api, apiKey = "k", spacingMs = 0, ledger = ledger())
 
         assertNull(source.dailyEur("ZZZ", 18_000, 20_000))
         assertFalse(source.passExhausted)
@@ -84,7 +84,7 @@ class CryptoCompareHistorySourceTest {
     @Test
     fun `asks the EUR index up to the window's last day in seconds`() {
         val api = FakeApi { ok(days(19_998L to 0.2, 19_999L to 0.21, 20_000L to 0.22)) }
-        val source = CryptoCompareHistorySource(api = api, apiKey = "k", ledger = ledger())
+        val source = CryptoCompareHistorySource(api = api, apiKey = "k", spacingMs = 0, ledger = ledger())
 
         val series = source.dailyEur("CRO", 19_000, 20_000)
 

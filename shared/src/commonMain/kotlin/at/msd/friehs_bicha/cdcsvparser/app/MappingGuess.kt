@@ -32,14 +32,15 @@ object MappingGuess {
     )
 
     private val KIND_WORDS: List<Pair<String, RowKind>> = listOf(
+        // First: a tax or a fee names what it was taken on ("Kapitalertragsteuer", "Kaufgebühr").
+        "steuer" to RowKind.TAX, "tax" to RowKind.TAX,
+        "gebühr" to RowKind.FEE, "fee" to RowKind.FEE,
         "verkauf" to RowKind.SELL, "sell" to RowKind.SELL, "sale" to RowKind.SELL,
         "kauf" to RowKind.BUY, "buy" to RowKind.BUY, "purchase" to RowKind.BUY, "sparplan" to RowKind.BUY,
         "einzahlung" to RowKind.DEPOSIT, "deposit" to RowKind.DEPOSIT, "top up" to RowKind.DEPOSIT, "top-up" to RowKind.DEPOSIT,
         "auszahlung" to RowKind.WITHDRAWAL, "withdraw" to RowKind.WITHDRAWAL, "payout" to RowKind.WITHDRAWAL,
         "dividend" to RowKind.DIVIDEND, "ausschüttung" to RowKind.DIVIDEND, "ertrag" to RowKind.DIVIDEND,
         "interest" to RowKind.INTEREST, "zins" to RowKind.INTEREST,
-        "steuer" to RowKind.TAX, "tax" to RowKind.TAX,
-        "gebühr" to RowKind.FEE, "fee" to RowKind.FEE,
         "karte" to RowKind.CARD, "card" to RowKind.CARD,
         "reward" to RowKind.REWARD, "staking" to RowKind.REWARD, "bonus" to RowKind.REWARD, "cashback" to RowKind.REWARD,
         "receive" to RowKind.TRANSFER_IN, "send" to RowKind.TRANSFER_OUT,
@@ -115,7 +116,8 @@ object MappingGuess {
     }
 
     fun kindOf(word: String): RowKind? {
-        val w = word.lowercase()
+        // "Übertrag" (a transfer, its direction unknown) holds "ertrag" (income).
+        val w = word.lowercase().replace("übertrag", "").replace("uebertrag", "")
         return KIND_WORDS.firstOrNull { (k, _) -> k in w }?.second
     }
 

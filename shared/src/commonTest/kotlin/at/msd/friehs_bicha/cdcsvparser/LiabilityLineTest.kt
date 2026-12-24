@@ -134,4 +134,14 @@ class LiabilityLineTest {
         assertEquals("12345678900", LiabilityLine.formatDecimal(12_345_678_901.0))
         assertEquals("1.5", LiabilityLine.formatDecimal(1.5))
     }
+
+    @Test
+    fun aRoundAmountOfBillionsKeepsItsZeros() {
+        assertEquals("1500000000", LiabilityLine.formatDecimal(1.5e9))
+        assertEquals("1000000000", LiabilityLine.formatDecimal(1e9))
+        assertEquals("1234567890", LiabilityLine.formatDecimal(1234567890.0))
+        assertEquals("150", LiabilityLine.formatDecimal(150.0))
+        assertEquals("0", LiabilityLine.formatDecimal(0.0))
+        assertEquals("0.5", LiabilityLine.formatDecimal(0.5))
+    }
 }
