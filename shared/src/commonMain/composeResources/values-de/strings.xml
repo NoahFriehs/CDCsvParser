@@ -725,6 +725,11 @@
         <item quantity="other">%1$d Zeilen vom Typ %2$s sind von den Regeln nicht abgedeckt.</item>
     </plurals>
     <string name="tax_sec_estimate">Geschätzte KESt (27,5 %, Zinsen 25 %)</string>
+    <plurals name="tax_left_out">
+        <item quantity="one">%1$d Verkauf oder Geschenk einer Bitpanda-Aktie, eines ETF oder Metalls ist in diesen Werten nicht enthalten: Welche Steuerregel gilt, ist nicht geklärt. Bitte mit dem Steuerreport von Bitpanda oder einer Beratung prüfen.</item>
+        <item quantity="other">%1$d Verkäufe oder Geschenke von Bitpanda-Aktien, ETFs oder Metallen sind in diesen Werten nicht enthalten: Welche Steuerregel gilt, ist nicht geklärt. Bitte mit dem Steuerreport von Bitpanda oder einer Beratung prüfen.</item>
+    </plurals>
+    <string name="tax_left_out_label">%1$d · nicht in den Steuerwerten</string>
     <plurals name="tax_incomplete">
         <item quantity="one">Unvollständig - %1$d Preis fehlt, mit 0 gerechnet. Die Werte dieses Jahres sind nur ungefähr.</item>
         <item quantity="other">Unvollständig - %1$d Preise fehlen, mit 0 gerechnet. Die Werte dieses Jahres sind nur ungefähr.</item>
@@ -1214,6 +1219,10 @@
     <string name="e1kv_note_incomplete">Einige Kurse dieses Jahres fehlen: Die Beträge sind unvollständig.</string>
     <string name="e1kv_note_deemed">Für einen zum Jahresende gehaltenen Fonds fehlen die ausschüttungsgleichen Erträge (Reiter Übersicht).</string>
     <string name="e1kv_note_netsale">Einige Verkäufe zeigen den Gewinn eventuell nach Steuer (Kontoauszug): bitte prüfen.</string>
+    <plurals name="e1kv_note_leftout">
+        <item quantity="one">%1$d Verkauf oder Geschenk einer Bitpanda-Aktie, eines ETF oder Metalls fehlt in diesen Beträgen: Welche Steuerregel gilt, ist nicht geklärt. Bitte mit dem Steuerreport von Bitpanda oder einer Beratung prüfen.</item>
+        <item quantity="other">%1$d Verkäufe oder Geschenke von Bitpanda-Aktien, ETFs oder Metallen fehlen in diesen Beträgen: Welche Steuerregel gilt, ist nicht geklärt. Bitte mit dem Steuerreport von Bitpanda oder einer Beratung prüfen.</item>
+    </plurals>
     <string name="e1kv_kz_801">E1 Punkt 20.2: Einkünfte aus Spekulationsgeschäften (§ 31)</string>
     <string name="e1kv_e1_heading">Formular E1 (nicht E1kv)</string>
     <string name="e1kv_note_spec">Krypto, das vor dem 1. März 2022 innerhalb eines Jahres nach dem Kauf verkauft wurde, ist Spekulationseinkunft: Sie gehört ins E1 (KZ 801) und wird mit Ihrem übrigen Einkommen zum Tarif besteuert - hier ohne Schätzung.</string>

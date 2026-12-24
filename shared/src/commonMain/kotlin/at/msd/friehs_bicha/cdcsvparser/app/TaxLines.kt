@@ -136,10 +136,13 @@ object TaxLines {
         val giftBasis: List<String> = emptyList(),
         /** Year -> crypto and securities offset in one estimate. */
         val combined: Map<Int, Combined> = emptyMap(),
+        /** Year -> sales and gifts of Bitpanda shares, ETFs and metals, in no figure. */
+        val leftOut: Map<Int, Int> = emptyMap(),
     ) {
         /** Every year with a crypto or a securities figure, newest first. */
         val allYears: List<Int>
-            get() = (years.map { it.year } + secYears.map { it.year } + deemedFunds.map { it.year } + otherIncome.keys)
+            get() = (years.map { it.year } + secYears.map { it.year } + deemedFunds.map { it.year } + otherIncome.keys +
+                leftOut.keys)
                 .distinct().sortedDescending()
     }
 
@@ -180,6 +183,7 @@ object TaxLines {
         val netSales = mutableMapOf<Int, Int>()
         val unpairedIn = mutableMapOf<Int, Int>()
         val incomplete = mutableMapOf<Int, Int>()
+        val leftOut = mutableMapOf<Int, Int>()
         val otherIncome = mutableMapOf<Int, Double>()
         val giftBasis = ArrayList<String>()
         val combined = mutableMapOf<Int, Combined>()
@@ -283,6 +287,11 @@ object TaxLines {
                         val count = f[3].toIntOrNull()
                         if (year != null && count != null && count > 0) unpairedIn[year] = count
                     }
+                    f.size == 4 && f[1] == "LEFTOUT" -> {
+                        val year = f[2].toIntOrNull()
+                        val count = f[3].toIntOrNull()
+                        if (year != null && count != null && count > 0) leftOut[year] = count
+                    }
                     f.size == 4 && f[1] == "INCOMPLETE" -> {
                         val year = f[2].toIntOrNull()
                         val count = f[3].toIntOrNull()
@@ -295,6 +304,7 @@ object TaxLines {
             years.sortedByDescending { it.year }, disposals, uncovered, missing, skipped,
             secYears.sortedByDescending { it.year }, secDisposals, deemed, deemedFunds, rows, netSales.sortedByKey(),
             incomplete.sortedByKey(), unpairedIn.sortedByKey(), otherIncome.sortedByKey(), giftBasis, combined.sortedByKey(),
+            leftOut.sortedByKey(),
         )
     }
 

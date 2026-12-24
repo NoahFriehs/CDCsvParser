@@ -208,4 +208,12 @@ class TaxLinesTest {
             TaxLines.neuFirstYears(listOf("TO;o2022;2022", TaxLines.neuFirstLine(2023), "TO;x;y;NEUFIRST", "TO;n1;2024;OTHER")),
         )
     }
+
+    @Test
+    fun aYearWithOnlyLeftOutSalesIsStillShown() {
+        val o = TaxLines.parse(listOf("TW;LEFTOUT;2023;2", "TI;LEFTOUT:2023;4,9"))
+        assertEquals(listOf(2023), o.allYears)
+        assertEquals(mapOf(2023 to 2), o.leftOut)
+        assertEquals(listOf(4, 9), o.rows["LEFTOUT:2023"])
+    }
 }

@@ -734,6 +734,11 @@
         <item quantity="other">%1$d rows of type %2$s are not covered by the rules.</item>
     </plurals>
     <string name="tax_sec_estimate">Estimated KESt (27.5 %, interest 25 %)</string>
+    <plurals name="tax_left_out">
+        <item quantity="one">%1$d sale or gift of a Bitpanda share, ETF or metal is not in these figures: which tax rule applies is not settled. Check it with Bitpanda's tax report or an advisor.</item>
+        <item quantity="other">%1$d sales or gifts of Bitpanda shares, ETFs or metals are not in these figures: which tax rule applies is not settled. Check them with Bitpanda's tax report or an advisor.</item>
+    </plurals>
+    <string name="tax_left_out_label">%1$d · not in the tax figures</string>
     <plurals name="tax_incomplete">
         <item quantity="one">Incomplete - %1$d price missing, counted as 0. The figures of this year are approximate.</item>
         <item quantity="other">Incomplete - %1$d prices missing, counted as 0. The figures of this year are approximate.</item>
@@ -1224,6 +1229,10 @@
     <string name="e1kv_note_incomplete">Some prices of this year are missing: the amounts are incomplete.</string>
     <string name="e1kv_note_deemed">A fund held at the end of this year has no deemed distribution entered (Overview tab).</string>
     <string name="e1kv_note_netsale">Some sales may show a gain after tax (statement rows): check them.</string>
+    <plurals name="e1kv_note_leftout">
+        <item quantity="one">%1$d sale or gift of a Bitpanda share, ETF or metal is missing from these amounts: which tax rule applies is not settled. Check it with Bitpanda's tax report or an advisor.</item>
+        <item quantity="other">%1$d sales or gifts of Bitpanda shares, ETFs or metals are missing from these amounts: which tax rule applies is not settled. Check them with Bitpanda's tax report or an advisor.</item>
+    </plurals>
     <string name="e1kv_kz_801">E1 point 20.2: income from speculative transactions (§ 31)</string>
     <string name="e1kv_e1_heading">Form E1 (not the E1kv)</string>
     <string name="e1kv_note_spec">Crypto sold before 1 March 2022 within a year of buying is speculation income: it goes on the E1 (KZ 801) and is taxed at your progressive rate together with your other income - no estimate here.</string>

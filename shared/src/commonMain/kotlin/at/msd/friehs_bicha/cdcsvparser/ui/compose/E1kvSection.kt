@@ -51,6 +51,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_foreign_wht
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_form
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_freigrenze
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_incomplete
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_leftout
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_netsale
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_noform
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_oldreward
@@ -234,6 +235,7 @@ fun noteText(note: E1kvLines.Note): String? = when (note.code) {
     "INCOMPLETE" -> stringResource(Res.string.e1kv_note_incomplete)
     "DEEMED" -> stringResource(Res.string.e1kv_note_deemed)
     "NETSALE" -> stringResource(Res.string.e1kv_note_netsale)
+    "LEFTOUT" -> note.arg?.toIntOrNull()?.let { pluralStringResource(Res.plurals.e1kv_note_leftout, it, it) }
     "SPEC" -> stringResource(Res.string.e1kv_note_spec)
     "SPEC_FREI" -> stringResource(Res.string.e1kv_note_spec_frei, noteAmount(note.arg))
     "SPEC_LOSS" -> stringResource(Res.string.e1kv_note_spec_loss, noteAmount(note.arg))

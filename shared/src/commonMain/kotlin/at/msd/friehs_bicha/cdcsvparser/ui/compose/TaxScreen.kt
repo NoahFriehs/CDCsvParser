@@ -79,6 +79,8 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_gains
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_gift_basis
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_incomplete
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_interest
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_left_out
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_left_out_label
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_lending_income
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_loading
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_losses
@@ -306,6 +308,12 @@ fun TaxScreen(
                 TaxNote(
                     pluralStringResource(Res.plurals.tax_incomplete, missingInYear, missingInYear),
                     onClick = open("NOPRICE", stringResource(Res.string.tax_check)),
+                )
+            }
+            o.leftOut[shown]?.let { n ->
+                TaxNote(
+                    pluralStringResource(Res.plurals.tax_left_out, n, n),
+                    onClick = open("LEFTOUT:$shown", stringResource(Res.string.tax_left_out_label, shown)),
                 )
             }
             // Moves between the user's wallets keep their lots; a deposit with no
