@@ -26,7 +26,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -49,7 +48,6 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_section
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberNotificationAccess
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.runPriceCheckNow
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -69,7 +67,6 @@ data class AlertDialogState(val initial: PriceAlertLine?)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlertsSection() {
-    val scope = rememberCoroutineScope()
 
     // Hoisted before any coroutine lambda (stringResource is
     // composable-only).
@@ -83,6 +80,7 @@ fun AlertsSection() {
 
     val section = rememberSheetSection(PriceAlertLine.KIND, PriceAlertLine::parse, { it.id }, load = false)
     var heldSymbols by remember { mutableStateOf<List<String>>(emptyList()) }
+    val save = rememberSaveOnce()
     var dialog by remember { mutableStateOf<AlertDialogState?>(null) }
 
     val rows = section.rows
@@ -155,7 +153,7 @@ fun AlertsSection() {
                         armedText = armedText,
                         onEdit = { dialog = AlertDialogState(row) },
                         onUndo = raw?.let(section::undoOf),
-                        onDelete = { scope.launch { section.delete(row) } },
+                        onDelete = { section.delete(row) },
                     )
                     Spacer(Modifier.height(8.dp))
                 }
@@ -185,7 +183,8 @@ fun AlertsSection() {
             section.coreRejected = false
         },
         // A refused line keeps the dialog open with the input intact.
-        onSave = { line: String -> scope.launch { if (section.upsert(line) == true) dialog = null } },
+        saving = save.saving,
+        onSave = { line: String -> save { if (section.upsert(line) == true) dialog = null } },
     )
 }
 
@@ -194,7 +193,7 @@ private fun AlertEntryRow(
     row: PriceAlertLine,
     armedText: String,
     onEdit: () -> Unit,
-    onDelete: () -> Unit,
+    onDelete: suspend () -> Boolean?,
     onUndo: (suspend () -> Boolean?)?,
 ) {
     val directionText = stringResource(alertDirectionLabelRes(row.direction))

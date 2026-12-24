@@ -25,7 +25,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -58,7 +57,6 @@ import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import at.msd.friehs_bicha.cdcsvparser.util.randomId
-import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDateTime
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -77,7 +75,6 @@ data class AssetDialogState(val initial: NonFinancialAssetLine?)
  */
 @Composable
 fun AssetsSection(onChanged: () -> Unit = {}) {
-    val scope = rememberCoroutineScope()
 
     // Hoisted before any coroutine lambda (stringResource is
     // composable-only).
@@ -87,7 +84,8 @@ fun AssetsSection(onChanged: () -> Unit = {}) {
     val emptyText = stringResource(Res.string.assets_empty)
     val totalLabel = stringResource(Res.string.assets_total)
 
-    val section = rememberSheetSection(NonFinancialAssetLine.KIND, NonFinancialAssetLine::parse, { it.id }, onChanged)
+    val section = rememberSheetSection(NonFinancialAssetLine.KIND, NonFinancialAssetLine::parse, { it.id }, onChanged, postReads = true)
+    val save = rememberSaveOnce()
     var dialog by remember { mutableStateOf<AssetDialogState?>(null) }
     val rows = section.rows
     val total = remember(rows) { rows.sumOf { it.valueEur } }
@@ -104,7 +102,7 @@ fun AssetsSection(onChanged: () -> Unit = {}) {
                         row = row,
                         onEdit = { dialog = AssetDialogState(row) },
                         onUndo = raw?.let(section::undoOf),
-                        onDelete = { scope.launch { section.delete(row) } },
+                        onDelete = { section.delete(row) },
                     )
                     Spacer(Modifier.height(8.dp))
                 }
@@ -139,7 +137,8 @@ fun AssetsSection(onChanged: () -> Unit = {}) {
             section.coreRejected = false
         },
         // A refused line keeps the dialog open with the input intact.
-        onSave = { line: String -> scope.launch { if (section.upsert(line) == true) dialog = null } },
+        saving = save.saving,
+        onSave = { line: String -> save { if (section.upsert(line) == true) dialog = null } },
     )
 }
 
@@ -147,7 +146,7 @@ fun AssetsSection(onChanged: () -> Unit = {}) {
 private fun AssetEntryRow(
     row: NonFinancialAssetLine,
     onEdit: () -> Unit,
-    onDelete: () -> Unit,
+    onDelete: suspend () -> Boolean?,
     onUndo: (suspend () -> Boolean?)?,
 ) {
     val categoryLabel = stringResource(categoryLabelRes(row.category))
@@ -193,6 +192,7 @@ private fun AssetDialog(
     coreRejected: Boolean,
     onCoreRejectedChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
+    saving: Boolean,
     onSave: (String) -> Unit,
 ) {
     val labelPlaceholder = stringResource(Res.string.assets_field_label)
@@ -218,8 +218,10 @@ private fun AssetDialog(
         onCoreRejectedChange(false)
     }
 
+    // One id per dialog: a save the core answered too late may still have landed.
+    val id = remember(initial) { initial?.id ?: randomId() }
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!saving) onDismiss() },
         title = { Text(stringResource(Res.string.asset_dialog_title)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
@@ -303,6 +305,7 @@ private fun AssetDialog(
         },
         confirmButton = {
             TextButton(
+                enabled = !saving,
                 onClick = {
                     // The thin app-side pre-check of the core's contract
                     // (which field to point at), then the exact line the
@@ -313,7 +316,7 @@ private fun AssetDialog(
                         error = fieldError
                     } else {
                         val line = NonFinancialAssetLine.buildLine(
-                            id = initial?.id ?: randomId(),
+                            id = id,
                             label = label.trim(),
                             category = category,
                             valueEur = decimalOf(value) ?: 0.0,
@@ -333,7 +336,7 @@ private fun AssetDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.a11yTarget()) {
+            TextButton(onClick = onDismiss, enabled = !saving, modifier = Modifier.a11yTarget()) {
                 Text(cancelLabel)
             }
         },

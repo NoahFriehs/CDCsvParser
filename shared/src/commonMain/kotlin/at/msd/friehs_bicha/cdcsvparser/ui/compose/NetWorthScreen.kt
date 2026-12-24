@@ -233,9 +233,10 @@ fun NetWorthScreen(
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Spacer(Modifier.height(8.dp))
+                val bars = assetsAgainstDebt(snapshot, bank.balance)
                 AssetsVsDebtBars(
-                    assetsEur = snapshot.trackedAssetsEur.coerceAtLeast(0.0) + snapshot.nonFinancialEur,
-                    debtEur = snapshot.liabilitiesEur,
+                    assetsEur = bars.assetsEur,
+                    debtEur = bars.debtEur,
                     assetsLabel = stringResource(Res.string.sankey_assets),
                     debtLabel = liabilitiesLabel,
                 )

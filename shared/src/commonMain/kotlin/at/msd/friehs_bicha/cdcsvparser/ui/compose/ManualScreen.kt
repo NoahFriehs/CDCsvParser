@@ -26,7 +26,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -66,7 +65,6 @@ import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import at.msd.friehs_bicha.cdcsvparser.util.randomId
-import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.format
 import org.jetbrains.compose.resources.stringResource
@@ -82,7 +80,7 @@ data class ManualDialogState(val initial: ManualTxLine?)
  */
 @Composable
 fun ManualScreen() {
-    val scope = rememberCoroutineScope()
+    val save = rememberSaveOnce()
     var lines by remember { mutableStateOf<List<String>>(emptyList()) }
     var dialog by remember { mutableStateOf<ManualDialogState?>(null) }
     var coreRejected by remember { mutableStateOf(false) }
@@ -126,12 +124,7 @@ fun ManualScreen() {
                             ok
                         }
                     },
-                    onDelete = {
-                        scope.launch {
-                            val ok = coreOrBusy { CoreService.manualDelete(row.id) } ?: return@launch
-                            if (ok) reload()
-                        }
-                    },
+                    onDelete = { coreOrBusy { CoreService.manualDelete(row.id) }.also { if (it == true) reload() } },
                 )
                 HorizontalDivider()
             }
@@ -147,9 +140,10 @@ fun ManualScreen() {
             dialog = null
             coreRejected = false
         },
+        saving = save.saving,
         onSave = { line ->
-            scope.launch {
-                val ok = coreOrBusy { CoreService.manualUpsert(line) } ?: return@launch
+            save {
+                val ok = coreOrBusy { CoreService.manualUpsert(line) } ?: return@save
                 if (ok) {
                     dialog = null
                     coreRejected = false
@@ -165,16 +159,17 @@ fun ManualScreen() {
 /** The new-entry dialog on its own (the Activity tab's add button); [onDone] after a save or a cancel. */
 @Composable
 fun ManualAddDialog(onDone: () -> Unit) {
-    val scope = rememberCoroutineScope()
+    val save = rememberSaveOnce()
     var coreRejected by remember { mutableStateOf(false) }
     ManualDialog(
         state = ManualDialogState(null),
         coreRejected = coreRejected,
         onCoreRejectedChange = { coreRejected = it },
         onDismiss = onDone,
+        saving = save.saving,
         onSave = { line ->
-            scope.launch {
-                val ok = coreOrBusy { CoreService.manualUpsert(line) } ?: return@launch
+            save {
+                val ok = coreOrBusy { CoreService.manualUpsert(line) } ?: return@save
                 if (ok) onDone() else coreRejected = true
             }
         },
@@ -201,7 +196,7 @@ private fun rowLabel(row: ManualTxLine): String = when {
 }
 
 @Composable
-private fun ManualEntryRow(row: ManualTxLine, onEdit: () -> Unit, onDelete: () -> Unit, onUndo: (suspend () -> Boolean?)?) {
+private fun ManualEntryRow(row: ManualTxLine, onEdit: () -> Unit, onDelete: suspend () -> Boolean?, onUndo: (suspend () -> Boolean?)?) {
     val what = if (row.type.isSpend) {
         row.symbol
     } else {
@@ -241,6 +236,7 @@ private fun ManualDialog(
     coreRejected: Boolean,
     onCoreRejectedChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
+    saving: Boolean,
     onSave: (String) -> Unit,
 ) {
     val initial = state.initial
@@ -267,8 +263,10 @@ private fun ManualDialog(
         onCoreRejectedChange(false)
     }
 
+    // One id per dialog: a save the core answered too late may still have landed.
+    val id = remember(initial) { initial?.id ?: randomId() }
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!saving) onDismiss() },
         title = { Text(stringResource(Res.string.manual_dialog_title)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
@@ -364,8 +362,8 @@ private fun ManualDialog(
         },
         confirmButton = {
             TextButton(
+                enabled = !saving,
                 onClick = {
-                    val id = initial?.id ?: randomId()
                     val line = if (stock) {
                         ManualTxLine.buildStock(id, sell, time, symbol, amount, price, note)
                     } else {
@@ -387,7 +385,7 @@ private fun ManualDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.a11yTarget()) {
+            TextButton(onClick = onDismiss, enabled = !saving, modifier = Modifier.a11yTarget()) {
                 Text(stringResource(Res.string.cancel))
             }
         },

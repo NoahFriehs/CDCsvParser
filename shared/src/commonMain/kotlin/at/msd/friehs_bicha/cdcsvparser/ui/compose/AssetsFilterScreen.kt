@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_incomplete_history
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -201,7 +202,15 @@ private fun WalletHeader(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(wallet.assetValueText, style = MaterialTheme.typography.headlineSmall)
+                    if (wallet.baselinePrice) BaselinePriceLabel()
                     if (wallet.priceEstimated) EstimatedPriceLabel()
+                    if (wallet.incompleteHistory) {
+                        Text(
+                            stringResource(Res.string.wallet_incomplete_history),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 if (wallets.size > 1) {
                     Box {

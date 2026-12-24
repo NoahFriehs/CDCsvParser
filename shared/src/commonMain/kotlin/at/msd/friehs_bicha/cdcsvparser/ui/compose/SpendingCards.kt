@@ -1,5 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.util.now
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_reading
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -166,7 +168,7 @@ private fun CategoryRow(category: String, eur: Double, budget: SpendingLines.Bud
 }
 
 @Composable
-internal fun HistoryCard(history: SpendingLines.SpendHistory, category: String?, onSelect: (String?) -> Unit) {
+internal fun HistoryCard(history: SpendingLines.SpendHistory?, category: String?, onSelect: (String?) -> Unit) {
     TitledCard(stringResource(Res.string.spending_history), spacing = 8.dp) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
@@ -182,6 +184,10 @@ internal fun HistoryCard(history: SpendingLines.SpendHistory, category: String?,
                 )
             }
         }
+        if (history == null) {
+            ReadingNote()
+            return@TitledCard
+        }
         if (history.months.isEmpty()) {
             Text(
                 stringResource(Res.string.spending_history_empty),
@@ -190,8 +196,8 @@ internal fun HistoryCard(history: SpendingLines.SpendHistory, category: String?,
             )
             return@TitledCard
         }
-        val average = history.months.sumOf { it.second } / history.months.size
-        val averageText = stringResource(Res.string.spending_history_average, StringHelper.formatAmountToString(average))
+        val averageText = history.average(YearMonth.now())
+            ?.let { stringResource(Res.string.spending_history_average, StringHelper.formatAmountToString(it)) }.orEmpty()
         val limitLabel = history.limitEur?.let {
             stringResource(Res.string.spending_history_budget, StringHelper.formatAmountToString(it))
         } ?: ""
@@ -204,10 +210,10 @@ internal fun HistoryCard(history: SpendingLines.SpendHistory, category: String?,
             labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
             gridColor = MaterialTheme.colorScheme.outlineVariant,
             a11yDescription = pluralStringResource(Res.plurals.spending_history_a11y, history.months.size, history.months.size) +
-                ", " + averageText,
+                averageText.let { if (it.isEmpty()) "" else ", $it" },
         )
         Text(
-            text = if (limitLabel.isEmpty()) averageText else "$averageText · $limitLabel",
+            text = listOf(averageText, limitLabel).filter { it.isNotEmpty() }.joinToString(" · "),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -305,3 +311,11 @@ internal fun CategoryChips(selected: String?, onSelect: (String) -> Unit) {
         }
     }
 }
+
+/** The core has not answered for the picked month or category yet: no old figures, and no "nothing there". */
+@Composable
+internal fun ReadingNote() = Text(
+    stringResource(Res.string.spending_reading),
+    style = MaterialTheme.typography.bodySmall,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+)

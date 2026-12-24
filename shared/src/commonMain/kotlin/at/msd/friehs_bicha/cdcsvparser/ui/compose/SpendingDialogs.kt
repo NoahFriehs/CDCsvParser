@@ -55,18 +55,22 @@ import org.jetbrains.compose.resources.stringResource
 internal fun BudgetDialog(
     initialCategory: String?,
     current: SpendingLines.BudgetStatus?,
+    /** The month's budgets: a category that has one changes that one. */
+    budgets: List<SpendingLines.BudgetStatus>,
+    saving: Boolean,
     onDismiss: () -> Unit,
-    onSave: (String) -> Unit,
+    onSave: (category: String, line: String) -> Unit,
     onRemove: (() -> Unit)?,
 ) {
+    val newId = remember { randomId() }
     var category by remember { mutableStateOf(initialCategory) }
     var limit by remember { mutableStateOf(current?.limitEur?.let { TypedNumber.editText(it) } ?: "") }
     var invalid by remember { mutableStateOf(false) }
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!saving) onDismiss() },
         title = { Text(stringResource(Res.string.spending_budget_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (initialCategory == null) {
                     CategoryChips(category) { category = it; invalid = false }
                 } else {
@@ -98,16 +102,17 @@ internal fun BudgetDialog(
             TextButton(
                 onClick = {
                     val c = category
-                    val line = c?.let { SpendingLines.budgetLine(current?.id ?: randomId(), it, limit) }
-                    if (line == null) invalid = true else onSave(line)
+                    val line = c?.let { SpendingLines.budgetLine(SpendingLines.budgetIdFor(it, budgets) ?: newId, it, limit) }
+                    if (line == null) invalid = true else onSave(c, line)
                 },
+                enabled = !saving,
                 modifier = Modifier.a11yTarget(),
             ) { Text(stringResource(Res.string.assets_save)) }
         },
         dismissButton = {
             Row {
                 if (onRemove != null) {
-                    TextButton(onClick = onRemove, modifier = Modifier.a11yTarget()) {
+                    TextButton(onClick = onRemove, enabled = !saving, modifier = Modifier.a11yTarget()) {
                         Text(stringResource(Res.string.assets_delete))
                     }
                 }

@@ -1,5 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.util.Privacy
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_hidden
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -201,7 +203,8 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
                 pluralStringResource(Res.plurals.wrapup_spent, w.payments, StringHelper.formatAmountToString(w.spentEur), w.payments),
                 style = MaterialTheme.typography.bodyLarge,
             )
-            if (w.previousSpentEur > 0.0) {
+            // A month that still runs is no match for a full one.
+            if (w.previousSpentEur > 0.0 && month != now) {
                 Text(
                     stringResource(Res.string.wrapup_vs_previous, StringHelper.formatTrendPercent(w.spentEur / w.previousSpentEur - 1.0)),
                     style = MaterialTheme.typography.bodySmall,
@@ -401,13 +404,24 @@ private fun SummaryCard(month: YearMonth, endpoint: LlmSummary.Endpoint, facts: 
     val scope = rememberCoroutineScope()
     var reply by remember(month) { mutableStateOf<LlmSummary.Reply?>(null) }
     var writing by remember(month) { mutableStateOf(false) }
+    // The text holds real amounts: in privacy mode it shows on a tap, as in the Assistant.
+    var revealed by remember(reply, Privacy.hidden) { mutableStateOf(!Privacy.hidden) }
     val language = remember { Fmt.displayLanguageEnglish() }
     val target = remember(endpoint) {
         LlmSummary.request(endpoint, "", "").getOrNull()?.let { LlmSummary.hostOf(it.url) } ?: endpoint.baseUrl
     }
     TitledCard(stringResource(Res.string.wrapup_summary)) {
         when (val r = reply) {
-            is LlmSummary.Reply.Text -> Text(r.text, style = MaterialTheme.typography.bodyMedium)
+            is LlmSummary.Reply.Text -> if (revealed) {
+                Text(r.text, style = MaterialTheme.typography.bodyMedium)
+            } else {
+                Text(
+                    stringResource(Res.string.assistant_hidden),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.clickable { revealed = true }.a11yTarget(),
+                )
+            }
             LlmSummary.Reply.Refused -> Text(
                 stringResource(Res.string.wrapup_summary_refused),
                 style = MaterialTheme.typography.bodySmall,

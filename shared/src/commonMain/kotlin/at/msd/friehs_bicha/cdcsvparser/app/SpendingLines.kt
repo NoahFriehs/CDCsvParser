@@ -169,7 +169,14 @@ object SpendingLines {
     }
 
     /** Net spend per month, oldest first, and the category's monthly budget (null = none / all categories). */
-    data class SpendHistory(val months: List<Pair<YearMonth, Double>>, val limitEur: Double?)
+    data class SpendHistory(val months: List<Pair<YearMonth, Double>>, val limitEur: Double?) {
+        /** Per complete month ([thisMonth] still runs); null = there is none yet. */
+        fun average(thisMonth: YearMonth): Double? =
+            months.filter { it.first != thisMonth }.takeIf { it.isNotEmpty() }?.let { full -> full.sumOf { it.second } / full.size }
+    }
+
+    /** The id of [category]'s budget: a category has one, a new entry would count next to it. */
+    fun budgetIdFor(category: String, budgets: List<BudgetStatus>): String? = budgets.lastOrNull { it.category == category }?.id
 
     /** The `HISTORY;<category>|ALL` lines: `HIS;<YYYY-MM>;<eur>` per month, then an optional `LIM;<limit>`. */
     fun parseHistory(lines: List<String>): SpendHistory {

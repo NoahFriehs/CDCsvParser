@@ -613,7 +613,7 @@ private fun OwnAccountsCard(onChanged: () -> Unit) {
             key(a.id) {
                 EditableEntry(
                     onEdit = {},
-                    onDelete = { scope.launch { section.delete(a) } },
+                    onDelete = { section.delete(a) },
                     onUndo = section.lineOf(a)?.let(section::undoOf),
                 ) {
                     Text(a.label.ifEmpty { a.iban }, style = MaterialTheme.typography.bodyLarge)

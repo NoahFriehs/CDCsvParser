@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.entry_delete_failed
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -117,7 +118,7 @@ internal suspend fun SnackbarHostState.showNow(text: String) {
 @Composable
 fun EditableEntry(
     onEdit: () -> Unit,
-    onDelete: () -> Unit,
+    onDelete: suspend () -> Boolean?,
     onUndo: (suspend () -> Boolean?)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -144,11 +145,14 @@ fun EditableEntry(
         }
     }
     if (confirm) {
+        val snackbar = LocalSnackbarHost.current
+        val deleteFailed = stringResource(Res.string.entry_delete_failed)
         ConfirmDialog(
             title = stringResource(Res.string.entry_delete_title),
             text = null,
             confirmLabel = stringResource(Res.string.entry_delete),
-            onConfirm = onDelete,
+            // Not the row's scope: a deleted row leaves the composition.
+            onConfirm = { MainScope().launch { if (onDelete() == false) snackbar?.showSnackbar(deleteFailed) } },
             onDismiss = { confirm = false },
         )
     }
@@ -214,7 +218,7 @@ fun rememberDismissState(): SwipeToDismissBoxState {
 @Composable
 private fun SwipeEntry(
     onEdit: () -> Unit,
-    onDelete: () -> Unit,
+    onDelete: suspend () -> Boolean?,
     onUndo: suspend () -> Boolean?,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -225,14 +229,24 @@ private fun SwipeEntry(
     val deleteLabel = stringResource(Res.string.entry_delete)
     val busy = stringResource(Res.string.core_busy)
     val undoFailed = stringResource(Res.string.entry_undo_failed)
+    val deleteFailed = stringResource(Res.string.entry_delete_failed)
+    var deleting by remember { mutableStateOf(false) }
     val state = rememberDismissState()
     fun delete() {
-        onDelete()
         scope.launch { state.reset() }
+        if (deleting) return
+        deleting = true
         // Not the row's scope: the deleted row leaves the composition and
         // would cancel the snackbar (and its undo) with it. The undo runs in
         // the same coroutine, so it still lands after the screen was left.
         MainScope().launch {
+            val gone = onDelete()
+            deleting = false
+            if (gone != true) {
+                // Busy says so itself.
+                if (gone == false) snackbar?.showSnackbar(deleteFailed)
+                return@launch
+            }
             val result = snackbar?.showSnackbar(deleted, actionLabel = undo, duration = SnackbarDuration.Long)
             if (result != SnackbarResult.ActionPerformed) return@launch
             when (onUndo()) {

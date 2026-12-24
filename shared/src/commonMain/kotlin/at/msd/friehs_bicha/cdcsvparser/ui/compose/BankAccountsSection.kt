@@ -59,11 +59,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun BankAccountsSection(accounts: List<BankAccount>, onChanged: () -> Unit) {
     val scope = rememberCoroutineScope()
-    // The Overview's bank figure and the net-worth chart read the balance from the post.
-    val section = rememberSheetSection(BankBalanceLine.KIND, BankBalanceLine::parse, { it.id }, onChanged = {
-        onChanged()
-        scope.launch { coreOrBusy { CoreService.repost() } }
-    })
+    val section = rememberSheetSection(BankBalanceLine.KIND, BankBalanceLine::parse, { it.id }, onChanged, postReads = true)
     var editing by remember { mutableStateOf<Pair<String, BankBalanceLine?>?>(null) }
     val anchors = section.rows.associateBy { it.account }
 
@@ -89,7 +85,7 @@ fun BankAccountsSection(accounts: List<BankAccount>, onChanged: () -> Unit) {
                 } else {
                     EditableEntry(
                         onEdit = { editing = account.name to anchor },
-                        onDelete = { scope.launch { section.delete(anchor) } },
+                        onDelete = { section.delete(anchor) },
                         onUndo = section.lineOf(anchor)?.let(section::undoOf),
                     ) {
                         AccountHeadline(account.name, account.balance)
@@ -109,7 +105,7 @@ fun BankAccountsSection(accounts: List<BankAccount>, onChanged: () -> Unit) {
             key(orphan.id) {
                 EditableEntry(
                     onEdit = { editing = orphan.account to orphan },
-                    onDelete = { scope.launch { section.delete(orphan) } },
+                    onDelete = { section.delete(orphan) },
                     onUndo = section.lineOf(orphan)?.let(section::undoOf),
                 ) {
                     AccountHeadline(orphan.account, null)

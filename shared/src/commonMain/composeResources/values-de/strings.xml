@@ -512,14 +512,14 @@
     <string name="manual_field_isin">ISIN (z. B. IE00B4L5Y983)</string>
     <string name="manual_field_shares">Stückzahl</string>
     <string name="manual_field_price">Preis pro Stück in €</string>
-    <string name="manual_stock_invalid">Bitte die Eingaben prüfen: ein Datum als JJJJ-MM-TT HH:MM, eine gültige ISIN, eine Stückzahl über 0 und ein Preis von mindestens 0.</string>
+    <string name="manual_stock_invalid">Bitte die Eingaben prüfen: ein Datum als JJJJ-MM-TT HH:MM, das nicht in der Zukunft liegt, eine gültige ISIN, eine Stückzahl über 0 und ein Preis von mindestens 0.</string>
     <string name="manual_field_time">Datum und Uhrzeit (JJJJ-MM-TT HH:MM)</string>
     <string name="manual_field_symbol">Währung (z. B. BTC)</string>
     <string name="manual_field_merchant">Händler</string>
     <string name="manual_field_amount">Menge</string>
     <string name="manual_field_eur">Wert in €</string>
     <string name="manual_field_note">Notiz (optional)</string>
-    <string name="manual_invalid">Bitte prüfen Sie die Eingaben: ein Datum als JJJJ-MM-TT HH:MM, eine Währung aus Buchstaben und Ziffern, eine Menge über 0 und ein Wert ab 0 (eine Zahlung über 0).</string>
+    <string name="manual_invalid">Bitte prüfen Sie die Eingaben: ein Datum als JJJJ-MM-TT HH:MM, das nicht in der Zukunft liegt, eine Währung aus Buchstaben und Ziffern, eine Menge über 0 und ein Wert ab 0 (eine Zahlung über 0).</string>
     <string name="spending_title">Ausgaben &amp; Budgets</string>
     <string name="spending_older_month">Vorheriger Monat</string>
     <string name="spending_newer_month">Nächster Monat</string>
@@ -968,6 +968,8 @@
     <string name="delete_price_caches_hint">Kurse werden beim nächsten Bedarf neu geladen</string>
     <string name="entry_delete">Löschen</string>
     <string name="entry_delete_title">Diesen Eintrag löschen?</string>
+    <string name="entry_delete_failed">Der Eintrag konnte nicht gelöscht werden</string>
+    <string name="spending_reading">Zahlen werden gelesen …</string>
     <string name="entry_deleted">Eintrag gelöscht</string>
     <string name="entry_undo">Rückgängig</string>
     <string name="entry_undo_failed">Rückgängig machen fehlgeschlagen: Der Eintrag wurde nicht wiederhergestellt.</string>

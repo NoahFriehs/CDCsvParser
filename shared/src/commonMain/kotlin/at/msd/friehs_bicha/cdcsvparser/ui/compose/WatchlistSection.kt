@@ -91,6 +91,7 @@ fun WatchlistSection() {
     val scope = rememberCoroutineScope()
     var items by remember { mutableStateOf<List<WatchItemLine>>(emptyList()) }
     var reloadKey by remember { mutableIntStateOf(0) }
+    val save = rememberSaveOnce()
     var adding by remember { mutableStateOf(false) }
     var backtest by remember { mutableStateOf<String?>(null) }
     val history = PriceHistoryPass.history.value
@@ -129,13 +130,15 @@ fun WatchlistSection() {
     }
 
     if (adding) {
+        val newId = remember { randomId() }
         WatchAddDialog(
+            saving = save.saving,
             onDismiss = { adding = false },
             onAdd = { symbol, onRejected ->
-                scope.launch {
+                save {
                     val ok = coreOrBusy {
-                        CoreService.sheetUpsert(WatchItemLine.buildLine(randomId(), symbol, LocalDate.now()))
-                    } ?: return@launch
+                        CoreService.sheetUpsert(WatchItemLine.buildLine(newId, symbol, LocalDate.now()))
+                    } ?: return@save
                     if (ok) {
                         adding = false
                         reloadKey++
@@ -190,11 +193,11 @@ private fun WatchRow(
 }
 
 @Composable
-private fun WatchAddDialog(onDismiss: () -> Unit, onAdd: (String, () -> Unit) -> Unit) {
+private fun WatchAddDialog(saving: Boolean, onDismiss: () -> Unit, onAdd: (String, () -> Unit) -> Unit) {
     var text by remember { mutableStateOf("") }
     var invalid by remember { mutableStateOf(false) }
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!saving) onDismiss() },
         title = { Text(stringResource(Res.string.watchlist_add_title)) },
         text = {
             Column {
@@ -222,9 +225,9 @@ private fun WatchAddDialog(onDismiss: () -> Unit, onAdd: (String, () -> Unit) ->
             TextButton(onClick = {
                 val symbol = ChartBenchmark.normalize(text)
                 if (symbol == null) invalid = true else onAdd(symbol) { invalid = true }
-            }) { Text(stringResource(Res.string.assets_save)) }
+            }, enabled = !saving) { Text(stringResource(Res.string.assets_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !saving) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 

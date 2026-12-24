@@ -63,6 +63,7 @@ internal fun PriceAlertDialog(
     coreRejected: Boolean,
     onCoreRejectedChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
+    saving: Boolean,
     onSave: (String) -> Unit,
 ) {
     val symbolPlaceholder = stringResource(Res.string.alerts_field_symbol)
@@ -99,8 +100,10 @@ internal fun PriceAlertDialog(
         onCoreRejectedChange(false)
     }
 
+    // One id per dialog: a save the core answered too late may still have landed.
+    val id = remember(initial) { initial?.id ?: randomId() }
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!saving) onDismiss() },
         title = { Text(stringResource(Res.string.alerts_dialog_title)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
@@ -208,7 +211,7 @@ internal fun PriceAlertDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = symbolOptions.isNotEmpty(),
+                enabled = symbolOptions.isNotEmpty() && !saving,
                 onClick = {
                     // The thin app-side pre-check of the core's contract,
                     // then the exact line the core parses (fired = 0:
@@ -217,7 +220,7 @@ internal fun PriceAlertDialog(
                         error = true
                     } else {
                         val line = PriceAlertLine.buildLine(
-                            id = initial?.id ?: randomId(),
+                            id = id,
                             symbol = symbol,
                             direction = direction,
                             thresholdEur = decimalOf(threshold) ?: 0.0,
@@ -231,7 +234,7 @@ internal fun PriceAlertDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.a11yTarget()) {
+            TextButton(onClick = onDismiss, enabled = !saving, modifier = Modifier.a11yTarget()) {
                 Text(cancelLabel)
             }
         },

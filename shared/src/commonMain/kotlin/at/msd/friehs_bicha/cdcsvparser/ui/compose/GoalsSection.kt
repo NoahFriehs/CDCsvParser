@@ -24,7 +24,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -49,7 +48,6 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.goalMetricLabelRes
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.util.randomId
-import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 
@@ -65,7 +63,6 @@ data class GoalDialogState(val initial: GoalLine?)
  */
 @Composable
 fun GoalsSection(onChanged: () -> Unit = {}) {
-    val scope = rememberCoroutineScope()
 
     // Hoisted before any coroutine lambda (stringResource is
     // composable-only).
@@ -75,6 +72,7 @@ fun GoalsSection(onChanged: () -> Unit = {}) {
     val emptyText = stringResource(Res.string.goals_empty)
 
     val section = rememberSheetSection(GoalLine.KIND, GoalLine::parse, { it.id }, onChanged)
+    val save = rememberSaveOnce()
     var dialog by remember { mutableStateOf<GoalDialogState?>(null) }
     val rows = section.rows
 
@@ -90,7 +88,7 @@ fun GoalsSection(onChanged: () -> Unit = {}) {
                         row = row,
                         onEdit = { dialog = GoalDialogState(row) },
                         onUndo = raw?.let(section::undoOf),
-                        onDelete = { scope.launch { section.delete(row) } },
+                        onDelete = { section.delete(row) },
                     )
                     Spacer(Modifier.height(8.dp))
                 }
@@ -108,7 +106,8 @@ fun GoalsSection(onChanged: () -> Unit = {}) {
             section.coreRejected = false
         },
         // A refused line keeps the dialog open with the input intact.
-        onSave = { line: String -> scope.launch { if (section.upsert(line) == true) dialog = null } },
+        saving = save.saving,
+        onSave = { line: String -> save { if (section.upsert(line) == true) dialog = null } },
     )
 }
 
@@ -116,7 +115,7 @@ fun GoalsSection(onChanged: () -> Unit = {}) {
 private fun GoalEntryRow(
     row: GoalLine,
     onEdit: () -> Unit,
-    onDelete: () -> Unit,
+    onDelete: suspend () -> Boolean?,
     onUndo: (suspend () -> Boolean?)?,
 ) {
     val byDate = row.targetDate?.let { stringResource(Res.string.goals_by_date, it) }
@@ -164,6 +163,7 @@ private fun GoalDialog(
     coreRejected: Boolean,
     onCoreRejectedChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
+    saving: Boolean,
     onSave: (String) -> Unit,
 ) {
     val labelPlaceholder = stringResource(Res.string.goals_field_label)
@@ -191,8 +191,10 @@ private fun GoalDialog(
         onCoreRejectedChange(false)
     }
 
+    // One id per dialog: a save the core answered too late may still have landed.
+    val id = remember(initial) { initial?.id ?: randomId() }
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!saving) onDismiss() },
         title = { Text(stringResource(Res.string.goal_dialog_title)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
@@ -276,6 +278,7 @@ private fun GoalDialog(
         },
         confirmButton = {
             TextButton(
+                enabled = !saving,
                 onClick = {
                     // The thin app-side pre-check of the core's contract,
                     // then the exact line the core parses.
@@ -283,7 +286,7 @@ private fun GoalDialog(
                         error = true
                     } else {
                         val line = GoalLine.buildLine(
-                            id = initial?.id ?: randomId(),
+                            id = id,
                             label = label.trim(),
                             targetEur = decimalOf(target) ?: 0.0,
                             targetDate = if (date.isBlank()) null else LocalDate.parse(date),
@@ -298,7 +301,7 @@ private fun GoalDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.a11yTarget()) {
+            TextButton(onClick = onDismiss, enabled = !saving, modifier = Modifier.a11yTarget()) {
                 Text(cancelLabel)
             }
         },

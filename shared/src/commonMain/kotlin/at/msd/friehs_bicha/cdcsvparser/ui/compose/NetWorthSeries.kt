@@ -99,3 +99,15 @@ private fun sumPerDay(
     return NetWorthLine(points, withoutSheet)
 }
 
+
+/** The two bars under a negative net worth. */
+data class AssetsAgainstDebt(val assetsEur: Double, val debtEur: Double)
+
+/** [bankEur] is inside the tracked assets, signed: an overdrawn account is debt, not a smaller asset. */
+fun assetsAgainstDebt(snapshot: NetWorthSnapshot, bankEur: Double): AssetsAgainstDebt {
+    val overdraft = -minOf(bankEur, 0.0)
+    return AssetsAgainstDebt(
+        assetsEur = (snapshot.trackedAssetsEur + overdraft).coerceAtLeast(0.0) + snapshot.nonFinancialEur,
+        debtEur = snapshot.liabilitiesEur + overdraft,
+    )
+}

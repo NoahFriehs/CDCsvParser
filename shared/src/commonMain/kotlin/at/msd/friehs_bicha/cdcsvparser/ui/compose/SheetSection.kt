@@ -16,13 +16,15 @@ import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
  * One core sheet kind as an editable list section: the lines, their parsed
  * rows and the core writes. Every core hop (a blocking join, an upsert is a
  * full state file write) runs off the main thread; a busy core keeps the
- * shown state. [onChanged] runs after each landed write.
+ * shown state. [onChanged] runs after each landed write; [postReads] = the
+ * charts read these entries from the post, so a write posts again.
  */
 @Stable
 class SheetSection<T : Any>(
     private val kind: String,
     private val parse: (String) -> T?,
     private val idOf: (T) -> String,
+    private val postReads: Boolean = false,
     private val onChanged: () -> Unit,
 ) {
     var lines by mutableStateOf<List<String>>(emptyList())
@@ -49,6 +51,7 @@ class SheetSection<T : Any>(
     private suspend fun reload() {
         load()
         onChanged()
+        if (postReads) coreOrBusy { CoreService.repost() }
     }
 
     /** Stores [line]: true = landed, false = refused by the core ([coreRejected]), null = busy. */
@@ -59,9 +62,11 @@ class SheetSection<T : Any>(
         return ok
     }
 
-    suspend fun delete(row: T) {
-        val ok = coreOrBusy { CoreService.sheetDeleteEntry(kind + idOf(row)) } ?: return
-        if (ok) reload()
+    /** true = deleted, false = refused, null = busy. */
+    suspend fun delete(row: T): Boolean? {
+        val ok = coreOrBusy { CoreService.sheetDeleteEntry(kind + idOf(row)) }
+        if (ok == true) reload()
+        return ok
     }
 
     /** The undo of a delete: writes [line] back. */
@@ -80,9 +85,10 @@ fun <T : Any> rememberSheetSection(
     idOf: (T) -> String,
     onChanged: () -> Unit = {},
     load: Boolean = true,
+    postReads: Boolean = false,
 ): SheetSection<T> {
     val currentOnChanged by rememberUpdatedState(onChanged)
-    val section = remember(kind) { SheetSection(kind, parse, idOf) { currentOnChanged() } }
+    val section = remember(kind) { SheetSection(kind, parse, idOf, postReads) { currentOnChanged() } }
     if (load) LaunchedEffect(section) { section.load() }
     return section
 }

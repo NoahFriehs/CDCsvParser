@@ -1,5 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
+import at.msd.friehs_bicha.cdcsvparser.util.now
+import kotlinx.datetime.LocalDate
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.format.DateTimeFormat
@@ -124,6 +126,8 @@ data class ManualTxLine(
             } catch (e: IllegalArgumentException) {
                 return null
             }
+            // Cards would count it at once, the charts end today.
+            if (at.date > LocalDate.now()) return null
             val sym = if (type.isSpend) symbol.trim() else symbol.trim().uppercase()
             if (type.isSpend) {
                 if (sym.isEmpty() || sym.length > MAX_TEXT_LENGTH) return null

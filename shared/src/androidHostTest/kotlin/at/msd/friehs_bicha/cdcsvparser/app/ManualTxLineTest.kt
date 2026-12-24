@@ -104,4 +104,12 @@ class ManualTxLineTest {
             Locale.setDefault(before)
         }
     }
+
+    /** Cards would count it at once while the charts end today. */
+    @Test
+    fun aDayInTheFutureIsRefused() {
+        val today = java.time.LocalDate.now()
+        assertNull(build(time = "${today.plusDays(1)} 00:00"))
+        assertNotNull(build(time = "$today 23:59"))
+    }
 }

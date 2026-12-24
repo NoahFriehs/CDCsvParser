@@ -17,7 +17,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -45,7 +44,6 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.util.randomId
-import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 
@@ -60,7 +58,6 @@ data class LiabilityDialogState(val initial: LiabilityLine?)
  */
 @Composable
 fun LiabilitiesSection(onChanged: () -> Unit = {}) {
-    val scope = rememberCoroutineScope()
 
     // Hoisted before any coroutine lambda (stringResource is
     // composable-only).
@@ -71,7 +68,8 @@ fun LiabilitiesSection(onChanged: () -> Unit = {}) {
     val perMonth = stringResource(Res.string.liabilities_per_month)
     val totalLabel = stringResource(Res.string.liabilities_total)
 
-    val section = rememberSheetSection(LiabilityLine.KIND, LiabilityLine::parse, { it.id }, onChanged)
+    val section = rememberSheetSection(LiabilityLine.KIND, LiabilityLine::parse, { it.id }, onChanged, postReads = true)
+    val save = rememberSaveOnce()
     var dialog by remember { mutableStateOf<LiabilityDialogState?>(null) }
     val rows = section.rows
     val total = remember(rows) { rows.sumOf { it.balanceEur ?: 0.0 } }
@@ -89,7 +87,7 @@ fun LiabilitiesSection(onChanged: () -> Unit = {}) {
                         perMonth = perMonth,
                         onEdit = { dialog = LiabilityDialogState(row) },
                         onUndo = raw?.let(section::undoOf),
-                        onDelete = { scope.launch { section.delete(row) } },
+                        onDelete = { section.delete(row) },
                     )
                     Spacer(Modifier.height(8.dp))
                 }
@@ -123,7 +121,8 @@ fun LiabilitiesSection(onChanged: () -> Unit = {}) {
             section.coreRejected = false
         },
         // A refused line keeps the dialog open with the input intact.
-        onSave = { line: String -> scope.launch { if (section.upsert(line) == true) dialog = null } },
+        saving = save.saving,
+        onSave = { line: String -> save { if (section.upsert(line) == true) dialog = null } },
     )
 }
 
@@ -132,7 +131,7 @@ private fun LiabilityEntryRow(
     row: LiabilityLine,
     perMonth: String,
     onEdit: () -> Unit,
-    onDelete: () -> Unit,
+    onDelete: suspend () -> Boolean?,
     onUndo: (suspend () -> Boolean?)?,
 ) {
     EditableEntry(onEdit = onEdit, onDelete = onDelete, onUndo = onUndo) {
@@ -182,6 +181,7 @@ private fun LiabilityDialog(
     coreRejected: Boolean,
     onCoreRejectedChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
+    saving: Boolean,
     onSave: (String) -> Unit,
 ) {
     val labelPlaceholder = stringResource(Res.string.liabilities_field_label)
@@ -214,8 +214,10 @@ private fun LiabilityDialog(
         onCoreRejectedChange(false)
     }
 
+    // One id per dialog: a save the core answered too late may still have landed.
+    val id = remember(initial) { initial?.id ?: randomId() }
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!saving) onDismiss() },
         title = { Text(stringResource(Res.string.liability_dialog_title)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
@@ -292,6 +294,7 @@ private fun LiabilityDialog(
         },
         confirmButton = {
             TextButton(
+                enabled = !saving,
                 onClick = {
                     // The thin app-side pre-check of the core's contract
                     // (which field to point at), then the exact line the
@@ -301,7 +304,7 @@ private fun LiabilityDialog(
                         error = fieldError
                     } else {
                         val line = LiabilityLine.buildLine(
-                            id = initial?.id ?: randomId(),
+                            id = id,
                             label = label.trim(),
                             principalEur = decimalOf(principal) ?: 0.0,
                             annualRatePct = decimalOf(rate) ?: 0.0,
@@ -322,7 +325,7 @@ private fun LiabilityDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.a11yTarget()) {
+            TextButton(onClick = onDismiss, enabled = !saving, modifier = Modifier.a11yTarget()) {
                 Text(cancelLabel)
             }
         },
