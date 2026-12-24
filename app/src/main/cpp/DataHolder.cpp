@@ -50,6 +50,7 @@ bool DataHolder::loadData(const std::string &dirPath) {
                            " line(s) rejected (skipped)");
     }
     syncManualLocked();
+    if (usable) initialized_ = transactionManager->isReady();
     return usable;
 }
 
@@ -250,11 +251,13 @@ bool DataHolder::sheetDelete(const std::string &kindId) {
         FileLog::e("DataHolder", "sheetDelete before init: no live core");
         return false;
     }
+    const size_t manualBefore = sheet_.getManualTxs().size();
     if (!sheet_.deleteEntry(kindId)) {
         FileLog::e("DataHolder", "sheetDelete: unknown sheet entry " + kindId);
         return false;
     }
-    if (kindId[0] == 'T') syncManualLocked();
+    // Only a manual entry (not a tax option "TO" or tax price "TP") has rows.
+    if (sheet_.getManualTxs().size() != manualBefore) syncManualLocked();
     sheetAutoSave();
     return true;
 }
@@ -291,10 +294,6 @@ std::string DataHolder::exportCsv() {
                                    SheetSerde::todayWallClock());
 }
 
-namespace {
-
-} // namespace
-
 std::vector<Bank::Anchor> DataHolder::bankAnchorsLocked() const {
     std::vector<Bank::Anchor> out;
     for (const auto &b: sheet_.getBankBalances()) out.push_back({b.account, b.day, b.eur});
@@ -319,7 +318,6 @@ Flow::Input DataHolder::flowInputLocked(const std::string &ownIbans) const {
     in.aliases = sheet_.aliasMap();
     for (const auto &iban: TextUtil::splitRaw(ownIbans, '|'))
         if (!iban.empty()) in.ownIbans.insert(iban);
-    in.today = DateUtil::epochDay(SheetSerde::todayWallClock());
     return in;
 }
 
@@ -358,9 +356,9 @@ std::vector<std::string> DataHolder::query(const std::string &q) {
             const std::string code = leadingNotesCurrency(tx.getNotes());
             if (!code.empty() && code != "EUR" && tx.getCurrencyType() != code) ++rows[code];
         }
-        // A bank row needs its rate too: the amount is no wallet of its own.
+        // A bank or card row needs its rate too: the amount is no wallet of its own.
         for (const auto &tx: transactionManager->getCardTransactions()) {
-            if (tx.getSource() != RowSourceTag::kBank) continue;
+            if (tx.getSource() != RowSourceTag::kBank && tx.getSource() != RowSourceTag::kCard) continue;
             const std::string code = leadingNotesCurrency(tx.getNotes());
             if (!code.empty() && code != "EUR") ++rows[code];
         }

@@ -255,6 +255,7 @@
     <string name="key_not_stored">Dieses Gerät konnte die Änderung nicht speichern. Der bisherige Schlüssel gilt weiter - bitte versuchen Sie es erneut.</string>
     <string name="cloud_key_unavailable">Der Geräteschlüssel ist gerade nicht verfügbar. Es wurde nichts geändert - bitte versuchen Sie es erneut.</string>
     <string name="cloud_reencrypt_offline">Keine Verbindung: Die Cloud-Sicherung und ihr Schlüssel bleiben, wie sie sind. Bitte versuchen Sie es erneut, wenn Sie online sind.</string>
+    <string name="cloud_restore_empty">Die Cloud-Sicherung enthält keine Transaktionen. Ihre Daten auf diesem Gerät bleiben, wie sie sind.</string>
     <string name="cloud_restore_sheet_kept">Wiederhergestellt. Die Schulden, Vermögenswerte und Ziele auf diesem Gerät wurden behalten - die Einträge der Sicherung wurden nicht übernommen.</string>
     <string name="cloud_cipher_too_new">Diese Cloud-Sicherung wurde von einer neueren App-Version gespeichert und kann von dieser Version nicht gelesen werden.</string>
     <string name="cloud_reencrypt_success">Cloud-Sicherung unter dem neuen Schlüssel erneut verschlüsselt</string>
@@ -1281,6 +1282,10 @@
     <string name="e1kv_note_incomplete">Einige Kurse dieses Jahres fehlen: Die Beträge sind unvollständig.</string>
     <string name="e1kv_note_deemed">Für einen zum Jahresende gehaltenen Fonds fehlen die ausschüttungsgleichen Erträge (Reiter Übersicht).</string>
     <string name="e1kv_note_netsale">Einige Verkäufe zeigen den Gewinn eventuell nach Steuer (Kontoauszug): bitte prüfen.</string>
+    <plurals name="e1kv_note_uncovered">
+        <item quantity="one">%1$d Verkauf war größer als die bekannten Käufe: Der Teil ohne Kauf zählt zur Gänze als Gewinn. Bitte die fehlenden Käufe oder Überweisungen importieren.</item>
+        <item quantity="other">%1$d Verkäufe waren größer als die bekannten Käufe: Der Teil ohne Kauf zählt zur Gänze als Gewinn. Bitte die fehlenden Käufe oder Überweisungen importieren.</item>
+    </plurals>
     <plurals name="e1kv_note_notaxrow">
         <item quantity="one">%1$d Gewinn fiel bei Bitpanda an, das die KESt einbehält, aber die Datei nennt die Steuer nicht: Sie fehlt in KZ 899. Entnehmen Sie sie dem Steuerreport von Bitpanda oder importieren Sie den eigenen Export von Bitpanda.</item>
         <item quantity="other">%1$d Gewinne fielen bei Bitpanda an, das die KESt einbehält, aber die Datei nennt die Steuer nicht: Sie fehlt in KZ 899. Entnehmen Sie sie dem Steuerreport von Bitpanda oder importieren Sie den eigenen Export von Bitpanda.</item>

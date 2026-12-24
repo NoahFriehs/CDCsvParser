@@ -264,6 +264,7 @@
     <string name="key_not_stored">This device could not save the change. The previous key is still in use - please try again.</string>
     <string name="cloud_key_unavailable">The device key is not available right now. Nothing was changed - please try again.</string>
     <string name="cloud_reencrypt_offline">No connection: the cloud backup and its key stay as they are. Please try again when online.</string>
+    <string name="cloud_restore_empty">The cloud backup holds no transactions. Your data on this device stays as it is.</string>
     <string name="cloud_restore_sheet_kept">Restored. The debts, assets and goals on this device were kept - the backup's entries were not applied.</string>
     <string name="cloud_cipher_too_new">This cloud backup was saved by a newer version of the app and cannot be read by this version.</string>
     <string name="cloud_reencrypt_success">Cloud backup re-encrypted under the new key</string>
@@ -1291,6 +1292,10 @@
     <string name="e1kv_note_incomplete">Some prices of this year are missing: the amounts are incomplete.</string>
     <string name="e1kv_note_deemed">A fund held at the end of this year has no deemed distribution entered (Overview tab).</string>
     <string name="e1kv_note_netsale">Some sales may show a gain after tax (statement rows): check them.</string>
+    <plurals name="e1kv_note_uncovered">
+        <item quantity="one">%1$d sale was larger than the known purchases: the part without a purchase counts as gain in full. Import the missing purchases or transfers.</item>
+        <item quantity="other">%1$d sales were larger than the known purchases: the part without a purchase counts as gain in full. Import the missing purchases or transfers.</item>
+    </plurals>
     <plurals name="e1kv_note_notaxrow">
         <item quantity="one">%1$d gain was made at Bitpanda, which withholds the KESt, but the file does not name the tax: KZ 899 lacks it. Take it from Bitpanda's tax report or import Bitpanda's own export.</item>
         <item quantity="other">%1$d gains were made at Bitpanda, which withholds the KESt, but the file does not name the tax: KZ 899 lacks it. Take it from Bitpanda's tax report or import Bitpanda's own export.</item>

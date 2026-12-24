@@ -63,6 +63,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_opt2022_on
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_spec
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_spec_frei
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_spec_loss
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_uncovered
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_wht_capped
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_withheld
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_option_2022
@@ -247,6 +248,7 @@ internal inline fun noteText(
     "DEEMED" -> string(Res.string.e1kv_note_deemed, emptyArray())
     "NETSALE" -> string(Res.string.e1kv_note_netsale, emptyArray())
     "LEFTOUT" -> note.arg?.toIntOrNull()?.let { plural(Res.plurals.e1kv_note_leftout, it) }
+    "UNCOVERED" -> note.arg?.toIntOrNull()?.let { plural(Res.plurals.e1kv_note_uncovered, it) }
     "NOTAXROW" -> note.arg?.toIntOrNull()?.let { plural(Res.plurals.e1kv_note_notaxrow, it) }
     "SPEC" -> string(Res.string.e1kv_note_spec, emptyArray())
     "SPEC_FREI" -> string(Res.string.e1kv_note_spec_frei, arrayOf(noteAmount(note.arg)))

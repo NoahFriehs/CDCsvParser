@@ -185,11 +185,13 @@ struct Computation {
     //! and in the cost of what it sold.
     std::map<int, Unpriced> incomplete;
     int bookYear = 0;   // the tax year of the event being booked
+    int bookId = 0;     // and its row
     // coin -> wallet -> lots: the moving average is kept per wallet.
     std::map<std::string, std::map<std::string, Holding>> holdings;
     std::map<int, Year> years;
     std::map<std::string, int> skipped;
     std::map<std::string, double> uncovered;
+    std::map<int, int> uncoveredSales;   // year -> sales whose gain has no cost for a part
     std::map<int, int> leftOut;      // year -> sales and gifts of assets no rule here covers
     std::map<int, int> unpairedIn;   // year -> deposits with no matching withdrawal
     std::map<int, double> paidIn;    // year -> coins received as a payment, EUR
@@ -243,6 +245,7 @@ struct Computation {
     void miss(const std::string &key, Unpriced *unpriced) {
         missing.insert(key);
         incomplete[bookYear].insert(key);
+        note("NOPRICE", bookId);
         if (unpriced != nullptr) unpriced->insert(key);
     }
 
@@ -262,7 +265,6 @@ struct Computation {
         auto it = price.find("PX;" + e.coin + ";" + e.priceDay);
         if (it != price.end()) return e.qty * it->second;
         miss(e.coin + ";" + e.priceDay, &unpriced);
-        note("NOPRICE", e.id);
         return 0.0;
     }
 
@@ -417,6 +419,7 @@ struct Computation {
         const int year = e.date.tm_year + 1900;
         const std::string y4 = std::to_string(year);
         bookYear = year;
+        bookId = e.id;
         closeYearsBefore(year);
         if (e.kind == Kind::TaxPaid && e.cryptoTax) {
             const double paid = eur(e.value, e.valueCur, e.priceDay);
@@ -460,7 +463,10 @@ struct Computation {
                         if (e.qty - sold <= 1e-9) break;
                         if (depot != e.wallet) sellFrom(other);
                     }
-                    if (e.qty - sold > 1e-9) uncovered[e.coin] += e.qty - sold;
+                    if (e.qty - sold > 1e-9) {
+                        uncovered[e.coin] += e.qty - sold;
+                        ++uncoveredSales[year];
+                    }
                     const double gain = proceeds - basis;
                     if (gain >= 0) sy.gains += gain; else sy.losses += -gain;
                     if (gain >= 0) scope.gains += gain; else scope.losses += -gain;
@@ -628,14 +634,19 @@ struct Computation {
                 }
                 // Old regime: a swap is a sale at the out coin's market value.
                 g.realizes = true;
-                Unpriced unpriced;
-                const double value = marketValue(e, unpriced);
                 Consumed c = take(e.coin, e.wallet, e.qty, DateUtil::sameDayYearBefore(e.day), false);
+                // With the option a Neu swap is tax-neutral: its basis carries,
+                // only Alt coins in it are sold and need the market value.
+                const bool neutral = option2022 && e.day >= kOptionFromDay;
+                Unpriced unpriced;
                 Year &y = years[year];
-                ++y.disposals;
-                note("SELL:" + y4, e.id);
-                if (option2022 && e.day >= kOptionFromDay) {
-                    // With the option a Neu swap is tax-neutral: its basis carries.
+                double value = 0;
+                if (!neutral || c.altQty + c.specAltQty > 0) {
+                    value = marketValue(e, unpriced);
+                    ++y.disposals;
+                    note("SELL:" + y4, e.id);
+                }
+                if (neutral) {
                     const double neuShare = value * (c.neuQty + c.uncovered) / e.qty;
                     carried += c.neuBasis + (value - neuShare);
                     if (c.neuQty + c.uncovered > 0) ++y.optionSales;
@@ -650,6 +661,7 @@ struct Computation {
                 g.unpriced.insert(unpriced.begin(), unpriced.end());
                 if (c.uncovered > 0) {
                     uncovered[e.coin] += c.uncovered;
+                    if (!neutral) ++uncoveredSales[year];
                     note("UNCOVERED:" + e.coin, e.id);
                 }
                 break;
@@ -673,6 +685,7 @@ struct Computation {
                 realize(e, day, proceeds, c, y);
                 if (c.uncovered > 0) {
                     uncovered[e.coin] += c.uncovered;
+                    ++uncoveredSales[year];
                     note("UNCOVERED:" + e.coin, e.id);
                 }
                 break;
@@ -758,6 +771,8 @@ struct Computation {
         for (const auto &[year, count]: netSales)
             out.push_back("TW;NETSALE;" + std::to_string(year) + ";" + std::to_string(count));
         for (const auto &[coin, qty]: uncovered) out.push_back("TW;UNCOVERED;" + coin + ";" + num(qty));
+        for (const auto &[year, count]: uncoveredSales)
+            out.push_back("TW;UNCOVEREDIN;" + std::to_string(year) + ";" + std::to_string(count));
         for (const auto &m: missing) out.push_back("TW;NOPRICE;" + m);
         for (const auto &[year, prices]: incomplete)
             out.push_back("TW;INCOMPLETE;" + std::to_string(year) + ";" + std::to_string(prices.size()));
@@ -810,7 +825,7 @@ IncomeData income(const std::vector<BaseTransaction> &rows, const std::string &p
                 out.held[e.coin] += e.qty;
                 break;
             case Kind::SecSell:
-                out.held[e.coin] -= e.qty;
+                out.held[e.coin] = std::max(0.0, out.held[e.coin] - e.qty);
                 break;
             case Kind::Dividend:
             case Kind::Interest:
