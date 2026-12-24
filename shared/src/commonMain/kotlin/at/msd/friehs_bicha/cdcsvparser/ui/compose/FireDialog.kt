@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.app.FireSettings
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_birth_needed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_dialog_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_field_birth
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_field_end_age
@@ -108,7 +109,9 @@ internal fun FireDialog(initial: FireSettings, onDismiss: () -> Unit, onSave: su
                 if (error) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        stringResource(Res.string.fire_invalid),
+                        stringResource(
+                            if (ageNeedsBirthYear(birth, pensionAge, endAge, stop)) Res.string.fire_birth_needed else Res.string.fire_invalid,
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -141,6 +144,10 @@ internal fun FireDialog(initial: FireSettings, onDismiss: () -> Unit, onSave: su
     )
 }
 
+/** An age of the plan that means nothing without a birth year. */
+internal fun ageNeedsBirthYear(birth: String, pensionAge: String, endAge: String, stop: String): Boolean =
+    birth.isBlank() && (pensionAge.isNotBlank() || endAge.isNotBlank() || fireStopFrom(stop)?.second != null)
+
 /**
  * The dialog's text fields as settings, with the core's ranges checked up
  * front; null = a field is out of range. Commas count as decimal points.
@@ -171,6 +178,7 @@ internal fun fireSettingsFrom(
     val volatilityPct = num(volatility)?.takeIf { it in 0.0..60.0 } ?: return null
     val inflationPct = num(inflation)?.takeIf { it in -5.0..20.0 } ?: return null
     val (stopMonth, stopAge) = fireStopFrom(stop) ?: return null
+    if (ageNeedsBirthYear(birth, pensionAge, endAge, stop)) return null
     return FireSettings(
         swrPct = swrPct,
         expensesMonthly = optNum(expenses).getOrElse { return null },

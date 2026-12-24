@@ -47,6 +47,9 @@ object Fmt {
 
     fun isGerman(): Boolean = platform.language() == "de"
 
+    /** Numbers are written with a decimal comma (not in every German region: Switzerland uses the dot). */
+    fun decimalComma(): Boolean = ',' in number(1.5, 1, 1, grouping = false)
+
     /** The device language's English name ("German"), for an LLM prompt. */
     fun displayLanguageEnglish(): String = platform.displayLanguageEnglish()
 

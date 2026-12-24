@@ -30,6 +30,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_outside_name
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_payments
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_security_subtitle
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_transactions
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_bank_balance
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_cash_negative_note
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_cash_note
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_cost_and_pnl
@@ -38,6 +39,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_part_card
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_part_cash
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_part_crypto
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_part_securities
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_unpriced
 import at.msd.friehs_bicha.cdcsvparser.ui.display.APPROX_PREFIX
 import at.msd.friehs_bicha.cdcsvparser.ui.display.PartSummary
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
@@ -46,6 +48,16 @@ import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+
+/** A position's result: "≈" on an estimated cost, "–" while it is unknown; null = it has none. */
+@Composable
+internal fun pnlText(row: WalletRow): String? = if (row.costUnknown) {
+    stringResource(Res.string.value_unknown)
+} else {
+    row.pnlEur?.let { p ->
+        (if (row.costEstimated) APPROX_PREFIX else "") + formatAmountToString(p, 2, "€", true) + (row.percentText?.let { " · $it" } ?: "")
+    }
+}
 
 @Composable
 internal fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
@@ -59,17 +71,13 @@ internal fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
         else -> row.amountText + " · " +
             pluralStringResource(Res.plurals.wallet_transactions, row.transactionCount, row.transactionCount)
     }
-    val approx = if (row.costEstimated) APPROX_PREFIX else ""
-    val pnl = if (row.costUnknown) {
-        stringResource(Res.string.value_unknown)
-    } else {
-        row.pnlEur?.let { p -> approx + formatAmountToString(p, 2, "€", true) + (row.percentText?.let { " · $it" } ?: "") }
-    }
+    val pnl = pnlText(row)
+    val value = if (row.unpriced) stringResource(Res.string.stocks_no_price) else row.assetValueText
     // One a11y node per row: merge all the sub-labels into a single clean
     // description instead of a stream of fragments.
     val baseline = if (row.baselinePrice) stringResource(Res.string.wallet_baseline_price)
     else if (row.priceEstimated) stringResource(Res.string.wallet_estimated_price) else null
-    val rowA11y = listOfNotNull(displayName, subtitle, row.assetValueText, baseline, pnl).joinToString(", ") +
+    val rowA11y = listOfNotNull(displayName, subtitle, value, baseline, pnl).joinToString(", ") +
         if (row.incompleteHistory) " (" + stringResource(Res.string.wallet_incomplete_history) + ")" else ""
     Column(
         modifier = Modifier
@@ -109,7 +117,7 @@ internal fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
             }
             Column(horizontalAlignment = Alignment.End, modifier = Modifier.rowValue()) {
                 Text(
-                    text = if (row.unpriced) stringResource(Res.string.stocks_no_price) else row.assetValueText,
+                    text = value,
                     style = MaterialTheme.typography.titleMedium.tabular(),
                 )
                 if (row.baselinePrice) BaselinePriceLabel()
@@ -161,7 +169,20 @@ internal fun PartSummaryCard(summary: PartSummary, onOpenSpending: () -> Unit) {
     Card(shape = CardCorners, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(partLabel(summary.part)), style = MaterialTheme.typography.labelLarge)
-            Text(formatAmountToString(summary.valueEur), style = MaterialTheme.typography.headlineSmall.tabular())
+            Text(summary.valueText, style = MaterialTheme.typography.headlineSmall.tabular())
+            if (summary.unpriced > 0) {
+                Text(
+                    pluralStringResource(Res.plurals.wallets_unpriced, summary.unpriced, summary.unpriced),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            summary.bankEur?.let {
+                Text(
+                    stringResource(Res.string.wallets_bank_balance, formatAmountToString(it)),
+                    style = MaterialTheme.typography.bodyMedium.tabular(),
+                )
+            }
             if (summary.costUnknown) {
                 Text(
                     stringResource(

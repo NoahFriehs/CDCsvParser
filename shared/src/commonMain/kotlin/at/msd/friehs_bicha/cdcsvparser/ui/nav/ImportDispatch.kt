@@ -171,6 +171,7 @@ object ImportDispatch {
     /** Imports a history file; false = it is gone. */
     fun importHistoryFile(fileName: String, cloudSync: Boolean = true): Boolean {
         val file = historyFiles().find { it.name == fileName } ?: return false
+        pendingDeletes.callOff(fileName)
         dispatchImport(file, dedupNote = false, cloudSync = cloudSync)
         return true
     }
@@ -205,6 +206,7 @@ object ImportDispatch {
         val incomingBytes = (lines.joinToString("\n") + "\n").encodeToByteArray()
         val duplicate = HistoryFileUtil.findIdentical(historyFiles(), incomingBytes)
         val importFile = if (duplicate != null) {
+            pendingDeletes.callOff(duplicate.name)
             duplicate.setLastModified(nowMs())
             FileLog.i(TAG, "Dedup: re-upload content-identical to ${duplicate.name}; refreshing the entry.")
             duplicate
@@ -284,11 +286,17 @@ object ImportDispatch {
         _runs.value = ImportRun(nextSeq.incrementAndGet(), dedupNote, restored)
     }
 
+    /** Files swiped away whose undo still runs. */
+    val pendingDeletes = PendingDeletes()
+
+    /** [historyFiles] without the ones about to be deleted: what the user sees. */
+    fun listedFiles(): List<Path> = historyFiles().filter { it.name !in pendingDeletes }
+
     fun historyFiles(): List<Path> =
         AppDirs.filesDir.listFiles().orEmpty().filter { it.isFile && it.name.endsWith(".csv") }
 
     private fun newestHistoryDisplayName(): String? {
-        return displayName(historyFiles().maxByOrNull { it.lastModified() }?.name ?: return null)
+        return displayName(listedFiles().maxByOrNull { it.lastModified() }?.name ?: return null)
     }
 
     /** How the history lists [fileName]: its upload time, else the bare name. */

@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser
 
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.ageNeedsBirthYear
 import at.msd.friehs_bicha.cdcsvparser.app.FireOverview
 import at.msd.friehs_bicha.cdcsvparser.app.FireSettings
 import at.msd.friehs_bicha.cdcsvparser.app.FireSource
@@ -11,6 +12,7 @@ import kotlinx.datetime.YearMonth
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * The thin JVM mirror of the core's FIRE lines (the math is core-side): the
@@ -214,13 +216,13 @@ class FireLinesTest {
         )
         assertEquals(FireSettings(), fireSettingsFrom("", "", "4", "7,1", "15", "", "", currentYear = 2026))
         assertEquals(
-            FireSettings(returnPct = 6.0, inflationPct = 2.5, pensionMonthly = 900.0, pensionAge = 65, endAge = 95, stopMonth = YearMonth(2040, 6)),
-            fireSettingsFrom("", "", "4", "6", "15", "", "", 2026, "2,5", "900", "65", "95", "06/2040"),
+            FireSettings(returnPct = 6.0, birthYear = 1990, inflationPct = 2.5, pensionMonthly = 900.0, pensionAge = 65, endAge = 95, stopMonth = YearMonth(2040, 6)),
+            fireSettingsFrom("", "", "4", "6", "15", "1990", "", 2026, "2,5", "900", "65", "95", "06/2040"),
         )
         // A 0 pension is none; the stop as an age.
         assertEquals(
-            FireSettings(stopAge = 55),
-            fireSettingsFrom("", "", "4", "7.1", "15", "", "", 2026, "2", "0", "", "", "55"),
+            FireSettings(birthYear = 1990, stopAge = 55),
+            fireSettingsFrom("", "", "4", "7.1", "15", "1990", "", 2026, "2", "0", "", "", "55"),
         )
         assertNull(fireSettingsFrom("", "", "4", "26", "15", "", "", currentYear = 2026))
         assertNull(fireSettingsFrom("", "", "4", "5", "15", "", "", 2026, inflation = "21"))
@@ -278,5 +280,21 @@ class FireLinesTest {
         assertNull(fireStopFrom("20"))
         assertNull(fireStopFrom("2040-13"))
         assertNull(fireStopFrom("June 2040"))
+    }
+
+    /** The core drops an age it cannot place: the plan would silently stand for another one. */
+    @Test
+    fun anAgeNeedsTheBirthYear() {
+        fun settings(birth: String, pensionAge: String = "", endAge: String = "", stop: String = "") =
+            fireSettingsFrom("", "", "4", "6", "15", birth, "", 2026, "2", "900", pensionAge, endAge, stop)
+        for (ages in listOf(listOf("67", "", ""), listOf("", "95", ""), listOf("", "", "45"))) {
+            val (pensionAge, endAge, stop) = ages
+            assertNull(settings("", pensionAge, endAge, stop), "$ages")
+            assertTrue(ageNeedsBirthYear("", pensionAge, endAge, stop), "$ages")
+            assertTrue(settings("1986", pensionAge, endAge, stop) != null, "$ages")
+        }
+        // A month stands without it.
+        assertTrue(settings("", stop = "2040-06") != null)
+        assertTrue(!ageNeedsBirthYear("", "", "", "2040-06"))
     }
 }

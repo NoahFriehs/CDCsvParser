@@ -119,7 +119,7 @@ fun TopHoldingsCard(rows: List<WalletRow>, onRowClick: (Int) -> Unit, onSeeAll: 
         CardTitle(stringResource(Res.string.top_holdings_title), stringResource(Res.string.see_all), onSeeAll)
         rows.forEach { row ->
             val name = row.title?.let(Securities::shortName) ?: row.name
-            val pnl = row.pnlEur?.let { formatAmountToString(it, 2, "€", true) + (row.percentText?.let { p -> " · $p" } ?: "") }
+            val pnl = pnlText(row)
             val value = if (row.unpriced) stringResource(Res.string.stocks_no_price) else row.assetValueText
             val baseline = if (row.baselinePrice) stringResource(Res.string.wallet_baseline_price)
             else if (row.priceEstimated) stringResource(Res.string.wallet_estimated_price) else null

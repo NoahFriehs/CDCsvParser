@@ -428,7 +428,7 @@ private fun UnmatchedCard(data: FlowLines.Data, onChanged: () -> Unit) {
         TaxNote(stringResource(Res.string.flows_unmatched_hint))
         (if (all) data.unmatched else data.unmatched.take(LIST_PREVIEW)).forEach { u ->
             val detail = DateFormats.day(u.day) + (if (u.recurring) " · " + stringResource(Res.string.flows_recurring) else "")
-            val name = listOf(u.partner, u.purpose).filter { it.isNotEmpty() }.distinct().joinToString(" · ")
+            val name = Privacy.maskFigures(listOf(u.partner, u.purpose).filter { it.isNotEmpty() }.distinct().joinToString(" · "))
             TaxRow("$name\n$detail", money(u.eur), onClick = { teaching = u })
         }
         if (!all && data.unmatched.size > LIST_PREVIEW) {
@@ -438,24 +438,56 @@ private fun UnmatchedCard(data: FlowLines.Data, onChanged: () -> Unit) {
     teaching?.let { u -> TeachDialog(u, onDone = { teaching = null; onChanged() }, onDismiss = { teaching = null }) }
 }
 
-/** The ruling on one outflow: a kind, or a link to one broker row nearby. */
+/** The user's ruling on one outflow, whatever the app read into it: a kind, or a link to one broker row nearby. */
 @Composable
-private fun TeachDialog(row: FlowLines.Unmatched, onDone: () -> Unit, onDismiss: () -> Unit) {
+private fun RulingChoices(bankKey: String, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     var rejected by remember { mutableStateOf(false) }
-    val candidates by produceState<List<FlowLines.Candidate>?>(null, row.bankKey) {
+    val candidates by produceState<List<FlowLines.Candidate>?>(null, bankKey) {
         value = coreOrBusy {
-            FlowLines.parseCandidates(CoreService.query("FLOWCAND;" + LiabilityLine.escapeField(row.bankKey)))
+            FlowLines.parseCandidates(CoreService.query("FLOWCAND;" + LiabilityLine.escapeField(bankKey)))
         } ?: emptyList()
     }
     fun save(otherKey: String?, kind: FlowLines.Kind) {
         scope.launch {
             val ok = coreOrBusy {
-                CoreService.sheetUpsert(FlowLines.markLine(FlowLines.markId(row.bankKey), row.bankKey, otherKey, kind))
+                CoreService.sheetUpsert(FlowLines.markLine(FlowLines.markId(bankKey), bankKey, otherKey, kind))
             }
             if (ok == true) onDone() else rejected = ok == false
         }
     }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(Res.string.flows_teach_kind), style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                FlowLines.Kind.INVEST, FlowLines.Kind.INTERNAL, FlowLines.Kind.SPEND,
+                FlowLines.Kind.FEE, FlowLines.Kind.CASH,
+            ).forEach { kind ->
+                FilterChip(selected = false, onClick = { save(null, kind) }, label = { Text(stringResource(kindLabel(kind))) })
+            }
+        }
+        Text(stringResource(Res.string.flows_teach_link), style = MaterialTheme.typography.labelLarge)
+        val list = candidates
+        when {
+            list == null -> Text(stringResource(Res.string.tax_loading), style = MaterialTheme.typography.bodySmall)
+            list.isEmpty() -> Text(stringResource(Res.string.flows_teach_none), style = MaterialTheme.typography.bodySmall)
+            else -> list.forEach { c ->
+                TaxRow(
+                    sourceLabel(c.source) + " · " + DateFormats.day(c.day) + "\n" + Privacy.maskFigures(c.text),
+                    money(c.eur),
+                    onClick = { save(c.otherKey, FlowLines.Kind.INVEST) },
+                )
+            }
+        }
+        if (rejected) {
+            Text(stringResource(Res.string.flows_rejected), color = MaterialTheme.colorScheme.error)
+        }
+    }
+}
+
+/** An outflow the app could not explain, and what the user says it is. */
+@Composable
+private fun TeachDialog(row: FlowLines.Unmatched, onDone: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.flows_teach_title)) },
@@ -463,31 +495,7 @@ private fun TeachDialog(row: FlowLines.Unmatched, onDone: () -> Unit, onDismiss:
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Text(Privacy.maskFigures(listOf(row.partner, row.purpose).filter { it.isNotEmpty() }.distinct().joinToString(" · ")))
                 Text(DateFormats.day(row.day) + " · " + money(row.eur), style = MaterialTheme.typography.bodySmall)
-                Text(stringResource(Res.string.flows_teach_kind), style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(
-                        FlowLines.Kind.INVEST, FlowLines.Kind.INTERNAL, FlowLines.Kind.SPEND,
-                        FlowLines.Kind.FEE, FlowLines.Kind.CASH,
-                    ).forEach { kind ->
-                        FilterChip(selected = false, onClick = { save(null, kind) }, label = { Text(stringResource(kindLabel(kind))) })
-                    }
-                }
-                Text(stringResource(Res.string.flows_teach_link), style = MaterialTheme.typography.labelLarge)
-                val list = candidates
-                when {
-                    list == null -> Text(stringResource(Res.string.tax_loading), style = MaterialTheme.typography.bodySmall)
-                    list.isEmpty() -> Text(stringResource(Res.string.flows_teach_none), style = MaterialTheme.typography.bodySmall)
-                    else -> list.forEach { c ->
-                        TaxRow(
-                            sourceLabel(c.source) + " · " + DateFormats.day(c.day) + "\n" + c.text,
-                            money(c.eur),
-                            onClick = { save(c.otherKey, FlowLines.Kind.INVEST) },
-                        )
-                    }
-                }
-                if (rejected) {
-                    Text(stringResource(Res.string.flows_rejected), color = MaterialTheme.colorScheme.error)
-                }
+                RulingChoices(row.bankKey, onDone)
             }
         },
         confirmButton = {},
@@ -506,7 +514,7 @@ private fun LinksCard(data: FlowLines.Data, onChanged: () -> Unit) {
         (if (all) links else links.take(LIST_PREVIEW)).forEach { l ->
             val target = l.otherSource?.let { sourceLabel(it) } ?: stringResource(kindLabel(l.kind))
             val detail = DateFormats.day(l.day) + " · " + stringResource(howLabel(l.how))
-            TaxRow("${l.text} → $target\n$detail", money(l.eur), onClick = { open = l })
+            TaxRow("${Privacy.maskFigures(l.text)} → $target\n$detail", money(l.eur), onClick = { open = l })
         }
         if (!all && links.size > LIST_PREVIEW) TaxNote(stringResource(Res.string.flows_show_all, links.size)) { all = true }
     }
@@ -522,14 +530,16 @@ private fun LinkDialog(link: FlowLines.Link, onDone: () -> Unit, onDismiss: () -
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.flows_link_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(link.text + " · " + DateFormats.day(link.day) + " · " + money(link.eur))
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Text(Privacy.maskFigures(link.text) + " · " + DateFormats.day(link.day) + " · " + money(link.eur))
                 Text(stringResource(kindLabel(link.kind)) + " · " + stringResource(howLabel(link.how)))
                 link.otherDay?.let { otherDay ->
                     val source = link.otherSource?.let { sourceLabel(it) } ?: ""
                     Text("→ $source · ${DateFormats.day(otherDay)} · ${money(link.otherEur)}")
                 }
                 if (rejected) Text(stringResource(Res.string.flows_rejected), color = MaterialTheme.colorScheme.error)
+                // A wrong link can be corrected to what the transfer is, not only undone.
+                RulingChoices(link.bankKey, onDone)
             }
         },
         confirmButton = {

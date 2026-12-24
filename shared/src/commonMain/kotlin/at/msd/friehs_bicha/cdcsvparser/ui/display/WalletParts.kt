@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.display
 
 import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
+import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 
 /** The groups the wallets screen shows one at a time. */
@@ -75,7 +76,15 @@ data class PartSummary(
     val costUnknown: Boolean = false,
     /** A wallet's cost rides an estimate: the totals are approximate. */
     val costEstimated: Boolean = false,
-)
+    /** Holdings left out of [valueEur]: no price of them is known yet. */
+    val unpriced: Int = 0,
+    /** The bank accounts' balance next to the card spending; null = none, or the part holds nothing else. */
+    val bankEur: Double? = null,
+) {
+    /** The value as text: unknown when no holding of the part has a price. */
+    val valueText: String
+        get() = if (unpriced > 0 && unpriced == wallets) UNKNOWN_VALUE else StringHelper.formatAmountToString(valueEur)
+}
 
 /**
  * The totals per present part, in display order. Outside (transfer
@@ -87,10 +96,20 @@ fun partSummaries(rows: List<WalletRow>): List<PartSummary> =
         if (inPart.isEmpty()) return@mapNotNull null
         val value = inPart.sumOf { it.assetValue }
         // The card part is spending: shown as the amount spent.
-        if (part == WalletPart.CARD) return@mapNotNull PartSummary(part, kotlin.math.abs(value), null, null, null, inPart.size)
-        if (part == WalletPart.CASH) return@mapNotNull PartSummary(part, value, null, null, null, inPart.size)
+        if (part == WalletPart.CARD) {
+            // A bank account's balance is no spending: it stands next to it, or alone.
+            val (banks, cards) = inPart.partition { it.isBank }
+            val balance = banks.sumOf { it.assetValue }
+            return@mapNotNull if (cards.isEmpty()) PartSummary(part, balance, null, null, null, inPart.size)
+            else PartSummary(
+                part, kotlin.math.abs(cards.sumOf { it.assetValue }), null, null, null, inPart.size,
+                bankEur = balance.takeIf { banks.isNotEmpty() },
+            )
+        }
+        val unpriced = inPart.count { it.unpriced }
+        if (part == WalletPart.CASH) return@mapNotNull PartSummary(part, value, null, null, null, inPart.size, unpriced = unpriced)
         if (inPart.any { it.costUnknown }) {
-            return@mapNotNull PartSummary(part, value, null, null, null, inPart.size, costUnknown = true)
+            return@mapNotNull PartSummary(part, value, null, null, null, inPart.size, costUnknown = true, unpriced = unpriced)
         }
         // A holding without a price yet would count as a total loss.
         val cost = inPart.filterNot { it.unpriced }.sumOf { it.costEur }
@@ -98,5 +117,6 @@ fun partSummaries(rows: List<WalletRow>): List<PartSummary> =
         PartSummary(
             part, value, cost, pnl, if (cost > 0.0) pnl / cost * 100.0 else null, inPart.size,
             costEstimated = inPart.any { it.costEstimated },
+            unpriced = unpriced,
         )
     }

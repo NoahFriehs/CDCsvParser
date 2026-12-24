@@ -129,4 +129,19 @@ class FmtTest {
         Locale.setDefault(Locale.US)
         assertFalse(Fmt.isGerman())
     }
+
+    /** Switzerland and Liechtenstein write German with a decimal dot. */
+    @Test
+    fun aTypedNumberFollowsTheRegionsDecimalMark() {
+        for (tag in listOf("de-CH", "de-LI")) {
+            Locale.setDefault(Locale.forLanguageTag(tag))
+            assertEquals(tag, 1.125, TypedNumber.parse("1.125")!!, 0.0)
+            assertEquals(tag, "2.125", TypedNumber.editText(2.125))
+        }
+        for (tag in listOf("de-DE", "de-AT")) {
+            Locale.setDefault(Locale.forLanguageTag(tag))
+            assertEquals(tag, 1125.0, TypedNumber.parse("1.125")!!, 0.0)
+            assertEquals(tag, "2,125", TypedNumber.editText(2.125))
+        }
+    }
 }

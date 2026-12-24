@@ -224,7 +224,8 @@ object FlowLines {
             cashEur = list.sumOf { it.cashEur },
             investEur = list.sumOf { it.investEur },
             internalEur = list.sumOf { it.internalEur },
-            saveEur = list.sumOf { it.saveEur },
+            // Without bank data a month's income is unknown: its card spending is no loss.
+            saveEur = list.filter { it.bank }.sumOf { it.saveEur },
             bankMonths = list.count { it.bank },
             months = list.size,
         )

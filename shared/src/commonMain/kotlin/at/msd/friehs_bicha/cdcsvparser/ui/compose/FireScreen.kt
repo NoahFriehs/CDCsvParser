@@ -45,9 +45,11 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_after_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_after_withdraw
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_after_withdraw_note
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_age
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_age_unused
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_card_progress
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_card_setup
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_card_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_chance_keep_saving
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_chance_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_chance_within
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_chart_a11y
@@ -71,6 +73,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_expenses_auto
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_expenses_measured
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_expenses_short
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_footnote
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_if_you_keep_saving
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_in
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_in_euros_of
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_in_todays_euros
@@ -206,7 +209,7 @@ fun FireScreen(
         HeaderCard(fire, shown, nominal)
         UnpricedResidueNote(residue)
         InputsCard(fire, shown, nominal, onEdit = { editing = true })
-        CoastCard(fire)
+        CoastCard(fire, nominal)
         fire.withdrawal?.let { AfterFireCard(it, shown, nominal) }
         if (fire.projection.isNotEmpty()) ProjectionCard(fire, nominal)
         Text(
@@ -282,8 +285,9 @@ private fun HeaderCard(fire: FireOverview, shown: FireOverview.Shown, nominal: B
                 )
             }
         }
+        val status = fireStatus(fire)
         Text(
-            fireStatus(fire),
+            if (fire.stopsBeforeFire) status + " · " + stringResource(Res.string.fire_if_you_keep_saving) else status,
             style = MaterialTheme.typography.titleMedium,
             color = if (fire.months == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
         )
@@ -294,6 +298,8 @@ private fun HeaderCard(fire: FireOverview, shown: FireOverview.Shown, nominal: B
 private fun InputsCard(fire: FireOverview, shown: FireOverview.Shown, nominal: Boolean, onEdit: () -> Unit) {
     val s = fire.settings
     val notSet = stringResource(Res.string.fire_not_set)
+    // Settings stored by an older dialog: the model cannot use an age without the birth year.
+    val unplaced = if (s.birthYear == null) " (" + stringResource(Res.string.fire_age_unused) + ")" else ""
     TitledCard(stringResource(Res.string.fire_inputs_title)) {
         ValueRow(
             stringResource(Res.string.fire_expenses),
@@ -336,7 +342,7 @@ private fun InputsCard(fire: FireOverview, shown: FireOverview.Shown, nominal: B
         ValueRow(
             stringResource(Res.string.fire_stop),
             s.stopMonth?.let { monthText(it) }
-                ?: s.stopAge?.let { stringResource(Res.string.fire_stop_age, it) }
+                ?: s.stopAge?.let { stringResource(Res.string.fire_stop_age, it) + unplaced }
                 ?: stringResource(Res.string.fire_stop_fire_date),
         )
         ValueRow(
@@ -345,13 +351,13 @@ private fun InputsCard(fire: FireOverview, shown: FireOverview.Shown, nominal: B
             shown.pension?.let {
                 // In future euros the month note replaces the "today's euros" part.
                 eurosOf(it, nominal)
-                    ?: s.pensionAge?.let { age -> stringResource(Res.string.fire_pension_from_age, age) }
+                    ?: s.pensionAge?.let { age -> stringResource(Res.string.fire_pension_from_age, age) + unplaced }
                     ?: stringResource(Res.string.fire_pension_from_stop)
             },
         )
         ValueRow(
             stringResource(Res.string.fire_end_age),
-            s.endAge?.toString() ?: if (s.birthYear != null) "100" else stringResource(Res.string.fire_end_default),
+            s.endAge?.let { it.toString() + unplaced } ?: if (s.birthYear != null) "100" else stringResource(Res.string.fire_end_default),
         )
         Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
             TextButton(onClick = onEdit, modifier = Modifier.a11yTarget()) { Text(stringResource(Res.string.fire_edit)) }
@@ -363,7 +369,7 @@ private fun percentOf(pct: Double): String =
     Fmt.number(pct, 0, 2) + " %"
 
 @Composable
-private fun CoastCard(fire: FireOverview) {
+private fun CoastCard(fire: FireOverview, nominal: Boolean) {
     if (fire.fireNumberEur == null) return
     TitledCard(stringResource(Res.string.fire_coast_title)) {
         val coast = fire.coast
@@ -378,6 +384,14 @@ private fun CoastCard(fire: FireOverview) {
             )
         }
         Text(text, style = MaterialTheme.typography.bodyMedium)
+        // Every amount here is a present value, also in the view of future euros.
+        if (nominal && coast != null) {
+            Text(
+                stringResource(Res.string.fire_in_todays_euros),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         val coastDate = fire.coastDate
         if (coast != null && coastDate != null) {
             ValueRow(
@@ -396,7 +410,10 @@ private fun CoastCard(fire: FireOverview) {
             ValueRow(
                 stringResource(Res.string.fire_coast_monthly),
                 money(needed),
-                note = stringResource(Res.string.fire_coast_monthly_note, coast.retireAge),
+                note = listOfNotNull(
+                    stringResource(Res.string.fire_coast_monthly_note, coast.retireAge),
+                    if (nominal) stringResource(Res.string.fire_in_todays_euros) else null,
+                ).joinToString(" · "),
                 emphasized = true,
             )
         }
@@ -456,6 +473,13 @@ private fun ProjectionCard(fire: FireOverview, nominal: Boolean) {
         if (fire.fireNumberEur != null) {
             Spacer(Modifier.height(8.dp))
             Text(stringResource(Res.string.fire_chance_title), style = MaterialTheme.typography.titleSmall)
+            fire.withdrawal?.takeIf { fire.stopsBeforeFire }?.let {
+                Text(
+                    stringResource(Res.string.fire_chance_keep_saving, monthText(it.start)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             listOf(5, 10, 20, 30).forEach { years ->
                 fire.probabilityWithin(years)?.let { p ->
                     ValueRow(pluralStringResource(Res.plurals.fire_chance_within, years, years), percentText(p))

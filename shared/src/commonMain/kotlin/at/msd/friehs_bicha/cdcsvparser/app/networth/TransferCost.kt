@@ -26,7 +26,10 @@ object TransferCost {
      * oldest close because they predate the history; [pending] = no price of
      * anything is loaded yet, so the cost is unknown for now.
      */
-    data class Cost(val eur: Double, val estimated: Int = 0, val pending: Boolean = false, val unpriced: Int = 0) {
+    data class Cost(val eur: Double, val estimated: Int = 0, val pending: Boolean = false, val unpriced: Int = 0,
+        /** The arrivals alone: [eur] is net of what left. */
+        val inEur: Double = 0.0,
+    ) {
         val known: Boolean get() = !pending
     }
 
@@ -59,27 +62,32 @@ object TransferCost {
             val closes = history[currency]?.filter { it.second > 0.0 }.orEmpty()
             val today = todayPrices[currency]?.takeIf { it > 0.0 }
             var eur = 0.0
+            var inEur = 0.0
             var estimated = 0
             var unpriced = 0
             var pending = false
+            fun add(value: Double) {
+                eur += value
+                if (value > 0.0) inEur += value
+            }
             for (leg in own) {
-                eur += leg.eur
+                add(leg.eur)
                 if (leg.unvaluedQty == 0.0) continue
                 val close = valueOf(closes, leg.day)
                 when {
                     close != null -> {
-                        eur += leg.unvaluedQty * close.first
+                        add(leg.unvaluedQty * close.first)
                         if (close.second) estimated++
                     }
                     nothingKnown -> pending = true
                     today != null -> {
-                        eur += leg.unvaluedQty * today
+                        add(leg.unvaluedQty * today)
                         estimated++
                     }
                     else -> unpriced++
                 }
             }
-            Cost(eur, estimated, pending, unpriced)
+            Cost(eur, estimated, pending, unpriced, inEur)
         }
 
     /**

@@ -59,6 +59,8 @@ data class WalletRow(
     val isOutside: Boolean,
     // A card "wallet" (a merchant of a card export), not a crypto holding.
     val isCard: Boolean = false,
+    // A bank account: it rides the card ledger, but its balance is no spending.
+    val isBank: Boolean = false,
     val part: WalletPart = WalletPart.CRYPTO,
     // The fund name for a security (its ISIN stays in [name]); null = none.
     val title: String? = null,
@@ -89,7 +91,9 @@ fun walletRow(wallet: Wallet, transfer: TransferCost.Cost? = null): WalletRow {
     val assetValue = walletValueInEur(wallet)
     // Summed over currencies the raw amount means nothing: such an account shows its EUR value.
     val mixed = hasForeignBankRows(wallet)
-    val amount = if (mixed) assetValue else wallet.amount
+    // A Curve payment is booked with the other sign: its wallet's raw amount is not what was spent.
+    val curve = wallet.isCard && wallet.transactions.any { it.isCurve }
+    val amount = if (mixed || curve) assetValue else wallet.amount
     val part = walletPartOf(wallet.currencyType, wallet.isCard)
     val holding = part == WalletPart.CRYPTO || part == WalletPart.SECURITIES
     val moved = transfer?.takeIf { holding && !wallet.isOutsideWallet }
@@ -104,7 +108,7 @@ fun walletRow(wallet: Wallet, transfer: TransferCost.Cost? = null): WalletRow {
     // A sold-out position: its result against what its buys cost - against
     // the 0 value it would always read -100 %.
     val closed = holding && !wallet.isOutsideWallet && abs(wallet.amount.toDouble()) < 1e-9
-    val boughtEur = if (closed) grossBuyCostEur(wallet) + (moved?.eur ?: 0.0) else 0.0
+    val boughtEur = if (closed) grossBuyCostEur(wallet) + (moved?.inEur ?: 0.0) else 0.0
     val trend = when {
         percentProfit > 100 -> ProfitTrend.POSITIVE
         percentProfit == 100.0 || percentProfit == 0.0 -> ProfitTrend.NEUTRAL
@@ -125,7 +129,8 @@ fun walletRow(wallet: Wallet, transfer: TransferCost.Cost? = null): WalletRow {
         isFiatBuffer = !wallet.isCard && FiatCash.isFiat(wallet.currencyType),
         incompleteHistory = isIncompleteHistory(wallet),
         amountText = StringHelper.formatAmountToString(amount, 5, if (mixed) "EUR" else wallet.currencyType),
-        assetValueText = (if (priceEstimated) APPROX_PREFIX else "") + StringHelper.formatAmountToString(assetValue),
+        assetValueText = if (unpriced) UNKNOWN_VALUE
+        else (if (priceEstimated) APPROX_PREFIX else "") + StringHelper.formatAmountToString(assetValue),
         percentText = shownPercent?.let { StringHelper.formatAmountToString(it, 2, "%", true) },
         trend = trend,
         transactionCount = wallet.transactions.count(),
@@ -134,6 +139,7 @@ fun walletRow(wallet: Wallet, transfer: TransferCost.Cost? = null): WalletRow {
         percentProfit = shownPercent,
         isOutside = wallet.isOutsideWallet,
         isCard = wallet.isCard,
+        isBank = wallet.isCard && wallet.transactions.any { it.isBank },
         part = part,
         title = if (part == WalletPart.SECURITIES) {
             Securities.nameFrom(wallet.transactions.map { it.description })
@@ -154,9 +160,13 @@ fun walletRow(wallet: Wallet, transfer: TransferCost.Cost? = null): WalletRow {
 /** What the wallet's buys paid, EUR: the purchases only, not its sales or rewards. */
 internal fun grossBuyCostEur(wallet: Wallet): Double =
     wallet.transactions.sumOf { tx ->
-        val buy = tx.transactionType == TransactionType.crypto_purchase ||
-            tx.transactionType == TransactionType.viban_purchase
-        if (buy && tx.amount > 0.0 && tx.nativeAmount > 0.0) tx.nativeAmount.toDouble() else 0.0
+        when (tx.transactionType) {
+            TransactionType.crypto_purchase ->
+                if (tx.currencyType == wallet.currencyType && tx.amount > 0.0 && tx.nativeAmount > 0.0) tx.nativeAmount else 0.0
+            // Its own amount is the cash paid (negative); the coin is the to-side.
+            TransactionType.viban_purchase -> if (tx.toCurrency == wallet.currencyType) abs(tx.nativeAmount) else 0.0
+            else -> 0.0
+        }
     }
 
 /**

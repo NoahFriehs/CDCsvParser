@@ -172,4 +172,15 @@ class FlowLinesTest {
         assertEquals("", acct.label)
         assertNull(FlowLines.parseOwnAccount("OA;oa-1"))
     }
+
+    /** Outside the bank data the income is unknown, not 0: card spending there is no loss. */
+    @Test
+    fun aPartlyCoveredYearSavesInItsBankMonthsOnly() {
+        val d = FlowLines.parse(
+            listOf("FM;2025-04;0;1000;0;0;0;0;-1000;0", "FM;2025-05;3000;1000;0;0;0;0;2000;1", "FM;2025-06;3000;1000;0;0;0;0;2000;1"),
+        )
+        val year = d.years.single()
+        assertEquals(4000.0, year.saveEur, 1e-9)
+        assertEquals(3000.0, year.spendEur, 1e-9)
+    }
 }

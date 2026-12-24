@@ -209,7 +209,7 @@ private fun purge(candidates: List<Path>, onPurged: (List<String>) -> Unit): Lis
 @Composable
 private fun rememberHistorySetup(prechecked: Boolean): HistorySetup {
     return remember {
-        val fileList = ImportDispatch.historyFiles()
+        val fileList = ImportDispatch.listedFiles()
             .sortedByDescending { it.lastModified() }
         val existingNames = fileList.mapTo(HashSet()) { it.name }
         // Names no longer on disk fall out: the list never proposes a

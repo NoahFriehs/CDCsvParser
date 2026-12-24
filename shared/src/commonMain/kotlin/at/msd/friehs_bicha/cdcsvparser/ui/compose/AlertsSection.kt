@@ -208,7 +208,7 @@ private fun AlertEntryRow(
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = StringHelper.formatAmountToString(row.thresholdEur),
+                text = StringHelper.formatPrice(row.thresholdEur),
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.rowValue(),
             )

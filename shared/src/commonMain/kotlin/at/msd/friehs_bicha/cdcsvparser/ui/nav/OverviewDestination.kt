@@ -456,7 +456,13 @@ fun OverviewDestination(
         fxUnconverted = fxUnconverted,
         header = {
             hero.summary?.let { summary ->
-                HeroCard(summary, onNetWorth, Modifier.fillMaxWidth().padding(bottom = 8.dp))
+                val data = viewModel.data
+                HeroCard(
+                    summary, onNetWorth, Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    // The tiles show a placeholder instead of a value then.
+                    unpriced = if (data != null && data.assets != null && data.assetsEur == null) null
+                    else data?.unpricedSymbols.orEmpty().size,
+                )
             }
         },
         footer = {

@@ -91,4 +91,14 @@ class StringHelperTest {
         assertEquals("-550%", bare(-0.055))
         assertEquals("000%", bare(0.0))
     }
+
+    @Test
+    fun aUnitPriceKeepsItsSignificantDigits() {
+        fun digits(v: Double) = h.formatPrice(v).filter { it.isDigit() }.trimStart('0')
+        assertEquals("1", digits(0.00001))
+        assertEquals("14", digits(0.014))
+        assertEquals("1234", digits(0.000012341))
+        assertEquals(h.formatAmountToString(1234.5), h.formatPrice(1234.5))
+        assertEquals(h.formatAmountToString(0.0), h.formatPrice(0.0))
+    }
 }

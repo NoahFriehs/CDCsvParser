@@ -1,6 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.util
 
 import kotlin.math.abs
+import kotlin.math.floor
+import kotlin.math.log10
 import kotlin.math.pow
 
 
@@ -58,6 +60,14 @@ object StringHelper {
         }
         return result
     }
+
+    /** The EUR price of one unit: four significant digits below 1, so a cheap coin's price is not "0,00". */
+    fun formatPrice(eur: Double, respectPrivacy: Boolean = true): String =
+        formatAmountToString(eur, priceDecimals(abs(eur)), respectPrivacy = respectPrivacy)
+
+    private fun priceDecimals(price: Double): Int =
+        if (!price.isFinite() || price >= 1.0 || price < 1e-12) 2
+        else (3 - floor(log10(price)).toInt()).coerceIn(2, 12)
 
     /** Fraction -> "+21.00 %" (the house's trend format: two decimals, a plus on gains). */
     fun formatTrendPercent(fraction: Double): String = formatAmountToString(fraction * 100.0, 2, "%", true)

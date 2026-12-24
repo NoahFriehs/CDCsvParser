@@ -128,7 +128,7 @@ fun transactionRow(transaction: Transaction): TransactionRow = transactionRow(tr
 private fun transactionRow(transaction: Transaction, localeTag: String): TransactionRow {
     // The export's EUR column is unsigned; the EUR amount takes the sign of
     // the token amount, so an outflow reads red in both columns.
-    val tokenAmount = transaction.amount.toDouble()
+    val tokenAmount = transaction.shownAmount
     // A EUR row is its own EUR value. Any other row without an EUR column
     // (a deposit, a withdrawal) has no known value: "–", not 0 €.
     val ownValue = transaction.currencyType == "EUR" && tokenAmount != 0.0

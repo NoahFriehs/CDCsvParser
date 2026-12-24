@@ -38,6 +38,15 @@ class Transaction(
     val bankEur: Double? = null,
 ) {
 
+    /** A row of a bank account (it rides the card ledger). */
+    val isBank: Boolean get() = source == BANK_SOURCE
+
+    /** A Curve payment: booked positive, where every other card's payment is negative. */
+    val isCurve: Boolean get() = isCard && source == CURVE_SOURCE
+
+    /** [amount] with the sign every card shares: money spent is negative. */
+    val shownAmount: Double get() = if (isCurve) -amount else amount
+
     /** A bank row in another currency (its [amount] is no EUR). */
     val isForeignBankRow: Boolean get() = source == BANK_SOURCE && currencyType != "EUR"
 
@@ -59,6 +68,7 @@ class Transaction(
     companion object {
 
         private const val BANK_SOURCE = "bank"
+        private const val CURVE_SOURCE = "curve"
 
         /** A row from the core's XML; card rows are typed by their text only. */
         fun fromData(data: TransactionData, isCard: Boolean = false): Transaction = Transaction(
@@ -76,8 +86,9 @@ class Transaction(
             toCurrency = data.toCurrency,
             toAmount = data.toAmount,
             isOutsideTransaction = data.isOutsideTransaction,
-            // A card row's own tag matters only for a bank account's rows (they ride the card ledger).
-            source = if (isCard && data.source != BANK_SOURCE) "" else data.source,
+            // A card row's own tag matters only for a bank account's rows (they ride the card ledger)
+            // and for Curve's sign.
+            source = if (isCard && data.source != BANK_SOURCE && data.source != CURVE_SOURCE) "" else data.source,
             isCard = isCard,
             transactionTypeString = if (isCard) data.transactionTypeString else "",
             bankEur = when {

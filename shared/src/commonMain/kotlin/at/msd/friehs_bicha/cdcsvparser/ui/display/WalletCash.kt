@@ -81,7 +81,11 @@ fun cashOnExchange(wallets: List<Wallet>): Cash {
  */
 fun walletValueInEur(wallet: Wallet): Double {
     if (wallet.isCard) {
-        return if (hasForeignBankRows(wallet)) wallet.transactions.sumOf { it.bankEur ?: 0.0 } else wallet.amount
+        return when {
+            hasForeignBankRows(wallet) -> wallet.transactions.sumOf { it.bankEur ?: 0.0 }
+            wallet.transactions.any { it.isCurve } -> wallet.transactions.sumOf { it.shownAmount }
+            else -> wallet.amount
+        }
     }
     return unitPriceEur(wallet.currencyType) * wallet.amount.toDouble()
 }

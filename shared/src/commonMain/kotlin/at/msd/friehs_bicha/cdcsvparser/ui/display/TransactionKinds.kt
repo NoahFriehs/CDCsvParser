@@ -76,6 +76,10 @@ fun transactionKindLabel(type: TransactionType?): StringResource? = when (type) 
  * their own words.
  */
 fun transactionLabel(type: TransactionType?, currency: String, amount: Double, description: String): StringResource? {
+    // The brokers' sales are booked under the exchange's kind.
+    if (type == TransactionType.crypto_viban_exchange && Securities.isIsin(currency) && amount < 0) {
+        return Res.string.tx_kind_security_sell
+    }
     if (type != TransactionType.crypto_purchase) return transactionKindLabel(type)
     if (Securities.isIsin(currency)) {
         return when {

@@ -143,6 +143,11 @@ data class FireOverview(
         val end: YearMonth,
     )
 
+    /** The saving is set to stop before the FIRE month, which is computed with a saving that goes on. */
+    val stopsBeforeFire: Boolean
+        get() = withdrawal != null && (settings.stopMonth != null || settings.stopAge != null) &&
+            (fireMonth?.let { withdrawal.start < it } == true)
+
     /** A money figure in the euros of [month] (null = today's). */
     data class Dated(val eur: Double, val month: YearMonth?)
 

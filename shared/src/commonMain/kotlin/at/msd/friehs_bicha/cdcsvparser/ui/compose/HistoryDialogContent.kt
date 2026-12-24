@@ -59,6 +59,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_selected
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_selection_end
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ok
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.ImportDispatch
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.historyTimeOf
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.delete
@@ -167,11 +168,14 @@ fun HistoryDialogContent(
     fun deleteWithUndo(file: Path) {
         val before = files
         removeFromList(listOf(file))
+        val pending = ImportDispatch.pendingDeletes
+        pending.add(file.name)
         MainScope().launch {
             val result = snackbar?.showSnackbar(deletedText, actionLabel = undoText, duration = SnackbarDuration.Long)
             if (result == SnackbarResult.ActionPerformed) {
+                pending.callOff(file.name)
                 files = before.filter { it.exists() }
-            } else if (file.delete()) {
+            } else if (pending.due(file.name) && file.delete()) {
                 onDeleted(listOf(file))
                 if (files.isEmpty()) onEmpty()
             }

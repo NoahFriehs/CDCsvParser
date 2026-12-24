@@ -134,7 +134,7 @@ fun WalletViewScreen(
                                 FilterChip(
                                     selected = s.part == part,
                                     onClick = { onPartChanged(s.part) },
-                                    label = { Text(stringResource(partLabel(s.part)) + " · " + formatAmountToString(s.valueEur)) },
+                                    label = { Text(stringResource(partLabel(s.part)) + " · " + s.valueText) },
                                     modifier = Modifier.a11yTarget(),
                                 )
                             }

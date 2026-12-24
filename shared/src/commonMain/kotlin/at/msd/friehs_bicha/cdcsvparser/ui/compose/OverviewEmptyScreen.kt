@@ -52,12 +52,15 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.summary_delta_missing_a1
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.summary_delta_up_a11y
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.summary_delta_up_abs_a11y
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.summary_hint_networth
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.summary_prices_missing
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.upload_file
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_unpriced
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.welcome_message
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -177,7 +180,13 @@ fun OverviewEmptyScreen(
  * delta chip of the tracked series. Tap = the net-worth screen.
  */
 @Composable
-fun HeroCard(summary: SummaryDelta, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun HeroCard(
+    summary: SummaryDelta,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** Positions the amount leaves out for want of a price; null = no price is known yet at all. */
+    unpriced: Int? = 0,
+) {
     val headline = summary.headlineEur
     Card(
         modifier = modifier,
@@ -228,6 +237,14 @@ fun HeroCard(summary: SummaryDelta, onClick: () -> Unit, modifier: Modifier = Mo
                     MaterialTheme.colorScheme.onPrimaryContainer
                 },
             )
+            if (unpriced != 0) {
+                Text(
+                    text = if (unpriced == null) stringResource(Res.string.summary_prices_missing)
+                    else pluralStringResource(Res.plurals.wallets_unpriced, unpriced, unpriced),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
             Spacer(Modifier.height(8.dp))
             DeltaChip(summary)
             if (!summary.isNetWorth) {

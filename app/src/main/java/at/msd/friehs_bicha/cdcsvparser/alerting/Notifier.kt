@@ -108,9 +108,9 @@ object Notifier : AlertNotifier {
                     body = appContext.getString(
                         R.string.alert_price_body,
                         fired.symbol,
-                        StringHelper.formatAmountToString(fired.priceEur, respectPrivacy = false),
+                        StringHelper.formatPrice(fired.priceEur, respectPrivacy = false),
                         directionText,
-                        StringHelper.formatAmountToString(fired.thresholdEur, respectPrivacy = false),
+                        StringHelper.formatPrice(fired.thresholdEur, respectPrivacy = false),
                     )
                     id = notificationId("P", fired.id)
                 }

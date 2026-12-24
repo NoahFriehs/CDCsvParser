@@ -395,6 +395,7 @@
     <string name="summary_delta_basis_30d_title">30-day change</string>
     <string name="summary_delta_basis_30d_hint">On the overview instead of 24 hours</string>
     <string name="summary_hint_networth">Add liabilities for net worth</string>
+    <string name="summary_prices_missing">Prices are still missing: this amount is not complete.</string>
     <string name="summary_delta_up_a11y">up %1$s percent, %2$s %3$s</string>
     <string name="summary_delta_up_abs_a11y">up %1$s %2$s</string>
     <string name="summary_delta_down_a11y">down %1$s percent, %2$s %3$s</string>
@@ -775,6 +776,11 @@
     <string name="wallets_part_cash">Cash</string>
     <string name="wallets_cost_and_pnl">Invested %1$s · %2$s</string>
     <string name="wallets_cash_note">Euros held in the app and at the broker.</string>
+    <string name="wallets_bank_balance">Bank accounts: %1$s</string>
+    <plurals name="wallets_unpriced">
+        <item quantity="one">Without %1$d position that has no price yet</item>
+        <item quantity="other">Without %1$d positions that have no price yet</item>
+    </plurals>
     <string name="wallets_open_spending">Open spending</string>
     <string name="wallets_show_outside">Show transfer bookkeeping (coins moved out)</string>
     <string name="wallet_security_subtitle">%1$s · %2$s units</string>
@@ -792,6 +798,7 @@
     <string name="fire_card_progress">%1$s of %2$s</string>
     <string name="fire_card_setup">Set up your FIRE target</string>
     <string name="fire_in">FIRE in %1$s</string>
+    <string name="fire_if_you_keep_saving">if you keep saving</string>
     <string name="fire_reached">FIRE number reached</string>
     <string name="fire_out_of_reach">Not within 100 years at this pace</string>
     <string name="fire_no_number">No expenses yet: import a card or bank export or enter your monthly expenses.</string>
@@ -835,6 +842,7 @@
     <string name="fire_chart_caption">Solid: tracked assets so far, then the expected path; after the saving stops it continues in the second colour. Band: 10–90 % of 1,000 simulated paths, thin line: their median. Dashed: the FIRE number.</string>
     <string name="fire_chart_a11y">Net worth so far and its projection up to the FIRE number</string>
     <string name="fire_chance_title">Chance to reach FIRE</string>
+    <string name="fire_chance_keep_saving">Date and chances assume that you keep saving. The chart stops saving in %1$s.</string>
     <plurals name="fire_chance_within">
         <item quantity="one">within %1$d year</item>
         <item quantity="other">within %1$d years</item>
@@ -850,6 +858,8 @@
     <string name="fire_field_birth">Birth year (optional)</string>
     <string name="fire_field_retire">Retirement age (optional)</string>
     <string name="fire_invalid">Check the values: rate 0–20 %, return −10–25 %, inflation −5–20 %, volatility 0–60 %, ages 30–100, plan until 50–120; stop saving: a month (2040-06) or an age.</string>
+    <string name="fire_birth_needed">Enter your birth year: without it an age (stop saving, pension, plan until) cannot be placed.</string>
+    <string name="fire_age_unused">not used: birth year missing</string>
     <string name="fire_save">Save</string>
     <string name="fire_inflation">Inflation per year</string>
     <string name="fire_pension">Pension per month</string>

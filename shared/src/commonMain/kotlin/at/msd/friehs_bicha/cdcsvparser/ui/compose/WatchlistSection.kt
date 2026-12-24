@@ -76,6 +76,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.util.minusYears
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import at.msd.friehs_bicha.cdcsvparser.util.randomId
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
@@ -183,7 +184,7 @@ private fun WatchRow(
                 )
             }
             if (last != null) {
-                Text(StringHelper.formatAmountToString(last, if (last < 1.0) 4 else 2), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.rowValue())
+                Text(StringHelper.formatPrice(last), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.rowValue())
             }
             IconButton(onClick = onDelete) {
                 Icon(Icons.Filled.Delete, contentDescription = stringResource(Res.string.watchlist_remove, item.symbol))
@@ -253,12 +254,15 @@ private fun BacktestDialog(
     val closes by produceState<List<Pair<Long, Double>>?>(null, symbol, day, history) {
         value = null
         if (symbol != null) {
+            // Every letter is a symbol of its own: only the one the typing stops at is fetched.
+            delay(600)
             val days = (LocalDate.now().toEpochDays() - day.toEpochDays() + 8).toInt().coerceAtLeast(8)
             value = benchmarkPrices(symbol, history, days)
         }
     }
     val portfolio by produceState<ReturnsMetrics?>(null, day, history) {
-        value = coreOrBusy { portfolioWindowMetrics(day, null, history) } ?: value
+        // Null when its prices start later: another stretch of time is no comparison.
+        value = coreOrBusy { portfolioWindowMetrics(day, null, history, requireFull = true) }
     }
     val result = closes?.let { c -> amount?.let { Backtest.run(it, day, c) } }
 
@@ -307,9 +311,9 @@ private fun BacktestDialog(
                         Text(
                             stringResource(
                                 Res.string.backtest_bought_at,
-                                StringHelper.formatAmountToString(result.buyPrice, if (result.buyPrice < 1.0) 4 else 2),
+                                StringHelper.formatPrice(result.buyPrice),
                                 DateFormats.day(result.buyDay),
-                                StringHelper.formatAmountToString(result.lastPrice, if (result.lastPrice < 1.0) 4 else 2),
+                                StringHelper.formatPrice(result.lastPrice),
                                 DateFormats.day(result.lastDay),
                             ),
                             style = MaterialTheme.typography.bodySmall,

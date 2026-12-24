@@ -32,6 +32,8 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_tune_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.no_internet_connection
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.range_active
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.series_all
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_part_crypto
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_part_securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
@@ -194,7 +196,6 @@ internal fun ChartPanel(
             ),
         )
     }
-    val chartSummary = summaryParts.joinToString("; ")
 
     // The chart's colours come from the scheme, so they follow dark mode.
     val lineColor = MaterialTheme.colorScheme.primary
@@ -216,8 +217,14 @@ internal fun ChartPanel(
     // What the chart shows, in one line under the title: the series, the
     // interval and the comparison - the controls themselves sit in the sheet.
     val seriesLabel = if (isAll) stringResource(Res.string.series_all) else stringResource(selectedSeries.labelRes)
+    val partLabel = when (model.activePart) {
+        ChartPart.ALL -> null
+        ChartPart.CRYPTO -> stringResource(Res.string.wallets_part_crypto)
+        ChartPart.SECURITIES -> stringResource(Res.string.wallets_part_securities)
+    }
     val summary = listOfNotNull(
-        activeScope?.let { Securities.label(it, walletNames) },
+        // A part's figures must not pass for the whole's: the choice outlives the screen.
+        activeScope?.let { Securities.label(it, walletNames) } ?: partLabel,
         if (inWalletMode) null else seriesLabel,
         if (autoFrame != null) {
             stringResource(Res.string.chart_interval_auto, stringResource(autoFrame.labelRes))
@@ -229,6 +236,7 @@ internal fun ChartPanel(
         },
         state.customRange?.let { stringResource(Res.string.range_active, shortDate(it.first), shortDate(it.second)) },
     ).joinToString(" · ")
+    val chartSummary = (listOfNotNull(partLabel.takeIf { activeScope == null }) + summaryParts).joinToString("; ")
 
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {

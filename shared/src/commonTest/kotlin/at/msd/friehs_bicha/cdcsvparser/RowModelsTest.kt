@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser
 
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_crypto_viban_exchange
 import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
@@ -562,5 +563,81 @@ class RowModelsTest {
         val label = Securities.listLabel("IE00B4L5Y983", names)
         assertTrue("MSCI" in label && "IE00B4L5Y983" in label, label)
         assertEquals("BTC", Securities.listLabel("BTC", names))
+    }
+
+    /** A closed position: what its buys cost is the base, whatever left it. */
+    @Test
+    fun aWithdrawalDoesNotShrinkWhatTheBuysCost() {
+        val wallet = Wallet(0, "ETH", 0.0, moneySpent = 1000.0)
+        wallet.transactions.add(tx("buy", 1.0, "ETH", 1000.0, TransactionType.crypto_purchase))
+        // Withdrawn on a day it was worth 900: a loss of 100 on 1000.
+        assertEquals(-10.0, walletRow(wallet, TransferCost.Cost(-900.0)).percentProfit!!, 1e-9)
+        // Another 500 came in from outside and left again.
+        val moved = walletRow(wallet, TransferCost.Cost(-900.0, inEur = 1000.0)).percentProfit!!
+        assertEquals(-5.0, moved, 1e-9)
+    }
+
+    @Test
+    fun aBuyFromTheFiatAccountIsABuy() {
+        val wallet = Wallet(0, "CRO", 0.0, moneySpent = -90.0)
+        wallet.transactions.add(tx("card", 100.0, "CRO", 10.0, TransactionType.crypto_purchase))
+        // Its own amount is the EUR paid.
+        wallet.transactions.add(
+            Transaction(
+                transactionId = 2, description = "EUR -> CRO", walletId = 0, date = LocalDateTime(2022, 7, 20, 18, 19, 24),
+                currencyType = "EUR", amount = -1000.0, nativeAmount = 1000.0, transactionType = TransactionType.viban_purchase,
+                toCurrency = "CRO", toAmount = 10_000.0,
+            ),
+        )
+        assertEquals(90.0 / 1010.0 * 100, walletRow(wallet).percentProfit!!, 1e-9)
+    }
+
+    @Test
+    fun aBrokersSaleOfASecurityIsASale() {
+        val sale = TransactionType.crypto_viban_exchange
+        assertEquals(Res.string.tx_kind_security_sell, transactionLabel(sale, "IE00B4L5Y983", -1.0, "Sell trade"))
+        assertEquals(Res.string.tx_kind_crypto_viban_exchange, transactionLabel(sale, "BTC", -1.0, ""))
+    }
+
+    private fun cardRow(source: String, amount: Double): Transaction {
+        val data = TransactionData()
+        data.transactionId = 1
+        data.currencyType = "EUR"
+        data.amount = amount
+        data.nativeAmount = amount
+        data.source = source
+        return Transaction.fromData(data, isCard = true)
+    }
+
+    @Test
+    fun aCurvePaymentIsSpentLikeAnyCards() {
+        assertEquals(-42.5, transactionRow(cardRow("curve", 42.5)).nativeSigned, 1e-9)
+        assertEquals(-42.5, transactionRow(cardRow("card", -42.5)).nativeSigned, 1e-9)
+        val curve = Wallet(0, "EUR", 100.0, isCard = true, typeString = "Shop").apply { transactions.add(cardRow("curve", 100.0)) }
+        val card = Wallet(1, "EUR", -100.0, isCard = true, typeString = "Shop").apply { transactions.add(cardRow("card", -100.0)) }
+        assertEquals(200.0, partSummaries(listOf(curve, card).map(::walletRow)).single().valueEur, 1e-9)
+    }
+
+    @Test
+    fun theCardPartCountsNoBankAccount() {
+        val bank = Wallet(0, "EUR", 3000.0, isCard = true, typeString = "Giro").apply { transactions.add(bankRow(1, "EUR", 3000.0, 3000.0, "EUR")) }
+        val card = cardWallet("Shop", -500.0, 1)
+        val both = partSummaries(listOf(bank, card).map(::walletRow)).single()
+        assertEquals(500.0, both.valueEur, 1e-9)
+        assertEquals(3000.0, both.bankEur!!, 1e-9)
+        // Alone, an account shows its balance - an overdraft stays negative.
+        val overdrawn = Wallet(0, "EUR", -20.0, isCard = true).apply { transactions.add(bankRow(1, "EUR", -20.0, -20.0, "EUR")) }
+        val alone = partSummaries(listOf(walletRow(overdrawn))).single()
+        assertEquals(-20.0, alone.valueEur, 1e-9)
+        assertNull(alone.bankEur)
+    }
+
+    @Test
+    fun aHoldingWithoutAPriceIsUnknownNotZero() {
+        AssetValue.getInstance().staticLookup = { 0.0 }
+        val row = walletRow(Wallet(0, "IE00B4L5Y983", 3.0, moneySpent = 240.0))
+        assertTrue(row.unpriced)
+        assertEquals("\u2013", row.assetValueText)
+        assertEquals(1, partSummaries(listOf(row)).single().unpriced)
     }
 }
