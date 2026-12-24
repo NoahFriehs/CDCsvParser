@@ -3,6 +3,7 @@ package at.msd.friehs_bicha.cdcsvparser.ui.nav
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +21,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.DataWipe
 import at.msd.friehs_bicha.cdcsvparser.core.QuoteStores
 import at.msd.friehs_bicha.cdcsvparser.core.WipeEpoch
 import at.msd.friehs_bicha.cdcsvparser.core.cloudAccount
+import at.msd.friehs_bicha.cdcsvparser.core.CloudBackup
 import at.msd.friehs_bicha.cdcsvparser.core.cloudSignedIn
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.core.deleteAllData
@@ -28,6 +30,9 @@ import at.msd.friehs_bicha.cdcsvparser.logging.LogFilter
 import at.msd.friehs_bicha.cdcsvparser.price.AssetLogos
 import at.msd.friehs_bicha.cdcsvparser.price.CryptoPricesCryptoCompare
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_backup_ask
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_backup_failed
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_backup_waiting
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.account_delete_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.account_delete_offline
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.all_data_deleted
@@ -121,6 +126,7 @@ class SettingsViewModel : ViewModel() {
     }
 
     fun readPreferences() {
+        CloudBackup.refresh()
         // One switch for both stored flags; a state with only one of them on
         // (from the two-switch screen) counts as on and is completed.
         keepLocal = StartupPrefs.isDataLocal || StartupPrefs.fastStartEnabled
@@ -324,6 +330,7 @@ fun SettingsDestination(
         onSignedOut()
     }
 
+    val cloudState by CloudBackup.states.collectAsState()
     SettingsScreen(
         page = page,
         onOpenPage = onOpenPage,
@@ -333,6 +340,13 @@ fun SettingsDestination(
         deltaBasis30d = viewModel.deltaBasis30d,
         onDeltaBasis30dChange = viewModel::changeDeltaBasis30d,
         isSignedIn = viewModel.signedIn,
+        cloudBackupNote = when (cloudState) {
+            CloudBackup.State.CURRENT -> null
+            CloudBackup.State.WAITING -> Res.string.cloud_backup_waiting
+            CloudBackup.State.ASK -> Res.string.cloud_backup_ask
+            CloudBackup.State.FAILED -> Res.string.cloud_backup_failed
+        },
+        onCloudBackupNote = { CoreService.saveToCloud() },
         coingeckoKey = viewModel.cgKey,
         onCoinGeckoKeyChange = viewModel::changeCgKey,
         cryptocompareKey = viewModel.ccKey,

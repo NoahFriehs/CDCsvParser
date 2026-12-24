@@ -25,6 +25,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.CloudPayloadCodec
 import at.msd.friehs_bicha.cdcsvparser.util.CoreCipher
 import at.msd.friehs_bicha.cdcsvparser.util.FirebaseUtil
 import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
+import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
 import at.msd.friehs_bicha.cdcsvparser.util.Toasts
 import at.msd.friehs_bicha.cdcsvparser.util.mapAt
 import at.msd.friehs_bicha.cdcsvparser.util.mapListAt
@@ -52,10 +53,10 @@ private const val TAG = "CoreService"
 /**
  * Saves the data to Firebase
  */
-internal suspend fun CoreService.handleSaveDataToFirebase() {
+internal suspend fun CoreService.handleSaveDataToFirebase(replace: Boolean): CloudSaveResult {
     if (FirebaseAuth.getInstance().currentUser == null) {
         FileLog.e(TAG, "User is null")
-        return
+        return CloudSaveResult.FAILED
     }
 
     //wait until walletNames is set (bounded, so we can never spin forever)
@@ -69,29 +70,31 @@ internal suspend fun CoreService.handleSaveDataToFirebase() {
     } catch (e: TimeoutCancellationException) {
         FileLog.e(TAG, "Timed out waiting for walletNames to be set.")
         errorCounter.post((errorCounter.value ?: 0) + 1)
-        return
+        return CloudSaveResult.FAILED
     }
 
-    CoreService.saveToFireBase()
+    return CoreService.saveToFireBase(replace)
 }
 
 /**
  * Loads the data from Firebase
  */
-internal suspend fun CoreService.handleLoadFromCloud() {
+internal suspend fun CoreService.handleLoadFromCloud(): Boolean {
     // A failed load leaves the live model as it was: its file list and
     // combined selection still describe it.
     restoredFromExport = false
-    if (!loadFromFirebase()) return
+    if (!loadFromFirebase()) return false
+    CloudBackup.loaded()
     // A document with the app's export was imported as a model file (the
     // import set the file record and saved); one without restored rows only.
-    if (restoredFromExport) return
+    if (restoredFromExport) return true
     replaceClearsCombinedState()
     provideDataToActivity()
     // The restored model is the fast-start state from now on: without the
     // save the next cold start loads the model it replaced.
     checkAndSetModes()
     if (!save(savePath)) FileLog.w(TAG, "Saving the restored C++ state failed.")
+    return true
 }
 
 /**
@@ -135,6 +138,7 @@ internal suspend fun CoreService.loadFromFirebase(): Boolean {
     // The SDK byte fields (the cipher payload + salt) cross into the
     // cipher layer as plain byte arrays.
     if (!loadFromMap(FirebaseUtil.toPlainByteDoc(userMap))) return false
+    ServicePrefs.setCloudRevision(uid, FirebaseUtil.revisionOf(userMap))
     FileLog.i("FirebaseUtil", "User data loaded successfully")
     return true
 }
@@ -291,5 +295,5 @@ private fun CoreService.restoreFromExport(export: String): Boolean {
 object FirebaseCloudSync : CloudSync {
     override suspend fun load(service: CoreService) = service.handleLoadFromCloud()
 
-    override suspend fun save(service: CoreService) = service.handleSaveDataToFirebase()
+    override suspend fun save(service: CoreService, replace: Boolean) = service.handleSaveDataToFirebase(replace)
 }

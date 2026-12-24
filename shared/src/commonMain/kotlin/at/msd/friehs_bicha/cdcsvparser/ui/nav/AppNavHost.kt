@@ -30,6 +30,7 @@ import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,7 +52,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import at.msd.friehs_bicha.cdcsvparser.core.CloudBackup
 import at.msd.friehs_bicha.cdcsvparser.core.CoreBusy
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.core_busy
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_sankey_action
@@ -61,6 +64,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.navigate_up
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.please_wait
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.upload_file
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.AssistantScreen
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.CloudQuestionDialog
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.FlowsScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.HoldingsSection
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.IncomeScreen
@@ -120,6 +124,21 @@ fun AppNavHost(showLoginFirst: Boolean) {
     val coreBusyText = stringResource(Res.string.core_busy)
     LaunchedEffect(Unit) {
         CoreBusy.events.collect { snackbarHostState.showSnackbar(coreBusyText) }
+    }
+
+    val cloudQuestion by CloudBackup.question.collectAsState()
+    cloudQuestion?.let { question ->
+        CloudQuestionDialog(
+            onAdd = if (!question.canAdd) null else ({
+                CloudBackup.close()
+                ImportDispatch.loadCloudAndAdd()
+            }),
+            onReplace = {
+                CloudBackup.close()
+                CoreService.replaceCloud()
+            },
+            onLater = CloudBackup::close,
+        )
     }
 
     // Motion: fade each destination in, direction-neutral (the text-based

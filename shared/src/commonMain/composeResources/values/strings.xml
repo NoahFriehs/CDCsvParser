@@ -1506,4 +1506,14 @@
         <item quantity="one">%1$d bank booking in another currency is left out: no EUR exchange rate for its day.</item>
         <item quantity="other">%1$d bank bookings in another currency are left out: no EUR exchange rate for their days.</item>
     </plurals>
+    <string name="cloud_question_title">Your cloud backup comes from another device</string>
+    <string name="cloud_question_text">It holds data that was never loaded on this device. Saving now would replace it. Load the backup and add the files from this device, or replace the backup with what is on this device?</string>
+    <string name="cloud_question_add">Load backup and add my files</string>
+    <string name="cloud_question_replace">Replace the backup</string>
+    <string name="cloud_question_later">Not now</string>
+    <string name="cloud_save_waiting">No connection: the cloud backup is updated later</string>
+    <string name="cloud_backup_behind">Backup not updated</string>
+    <string name="cloud_backup_waiting">No connection last time. The app tries again at the next start or import; tap to try now.</string>
+    <string name="cloud_backup_ask">The cloud holds a backup from another device. Tap to decide what happens to it.</string>
+    <string name="cloud_backup_failed">The last save did not work. Tap to try again.</string>
 </resources>

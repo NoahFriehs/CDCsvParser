@@ -1,0 +1,84 @@
+package at.msd.friehs_bicha.cdcsvparser.core
+
+import at.msd.friehs_bicha.cdcsvparser.app.AppType
+import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/** What became of one cloud save. */
+enum class CloudSaveResult {
+    WRITTEN,
+
+    /** The cloud holds a backup this device never loaded or wrote: nothing was written. */
+    NOT_LOADED_HERE,
+
+    /** No connection: nothing was written, the next start or import tries again. */
+    OFFLINE,
+    FAILED,
+}
+
+/**
+ * Whether the cloud copy follows this device. Every write carries a random
+ * revision; the device remembers the ones it loaded or wrote, so a backup
+ * from elsewhere is never replaced without asking.
+ */
+object CloudBackup {
+
+    enum class State { CURRENT, WAITING, ASK, FAILED }
+
+    /** The open question; [canAdd] = the local files can be added to the loaded backup. */
+    data class Question(val canAdd: Boolean)
+
+    private val _question = MutableStateFlow<Question?>(null)
+    val question: StateFlow<Question?> = _question.asStateFlow()
+
+    private val _states by lazy { MutableStateFlow(storedState()) }
+    val states: StateFlow<State> get() = _states
+
+    var state: State
+        get() = storedState()
+        private set(value) {
+            ServicePrefs.cloudBackupState = value.name
+            _states.value = value
+        }
+
+    /** After the settings were wiped. */
+    fun refresh() {
+        _states.value = storedState()
+    }
+
+    private fun storedState() = State.entries.firstOrNull { it.name == ServicePrefs.cloudBackupState } ?: State.CURRENT
+
+    /**
+     * May this device replace the document? [revision] = the document's
+     * ("" = one from before revisions existed), null = there is none;
+     * [known] = the revisions this device loaded or wrote for the account.
+     */
+    fun mayReplace(revision: String?, known: List<String>): Boolean =
+        revision == null || revision in known
+
+    /** The files to import again on top of a loaded backup; null = one is a whole model itself and would replace it. */
+    fun filesToAdd(model: List<String>, typeOfFile: (String) -> AppType?): List<String>? =
+        model.takeIf { files -> files.none { typeOfFile(it) == AppType.OwnExport } }
+
+    fun saved(result: CloudSaveResult, canAdd: Boolean) {
+        state = when (result) {
+            CloudSaveResult.WRITTEN -> State.CURRENT
+            CloudSaveResult.NOT_LOADED_HERE -> State.ASK
+            CloudSaveResult.OFFLINE -> State.WAITING
+            CloudSaveResult.FAILED -> State.FAILED
+        }
+        _question.value = if (state == State.ASK) Question(canAdd) else null
+    }
+
+    fun loaded() {
+        state = State.CURRENT
+        _question.value = null
+    }
+
+    /** Answered or put off; [state] keeps an open question for Settings. */
+    fun close() {
+        _question.value = null
+    }
+}

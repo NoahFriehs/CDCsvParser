@@ -9,6 +9,7 @@ import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
+import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import kotlinx.io.files.Path
@@ -67,6 +68,30 @@ class CoreService private constructor() {
         }
     }
 
+    /** An upload that found no connection earlier, after the start put the model back. */
+    fun dispatchWaitingCloudSave() {
+        scope.launch {
+            if (CloudBackup.state != CloudBackup.State.WAITING || !cloudSignedIn() || !isRunning) return@launch
+            uploadAfter(landed = true, emptiedByUser = ImportPrefs.hasModelFilesRecord && ImportPrefs.modelFiles.isEmpty())
+        }
+    }
+
+    /** The user's answer to [CloudBackup.question]: this device's model replaces the backup. */
+    fun dispatchReplaceCloud() {
+        scope.launch { uploadAfter(landed = true, emptiedByUser = true, replace = true) }
+    }
+
+    /** The other answer: the backup becomes the base and this device's files are added to it. */
+    fun dispatchLoadCloudAndAdd(mode: Int) {
+        val sync = cloudSync ?: return
+        scope.launch {
+            val files = CloudBackup.filesToAdd(ImportPrefs.modelFiles) { typeOfFile(it) } ?: return@launch
+            if (!sync.load(this@CoreService)) return@launch
+            val landed = files.filterNot { it in ImportPrefs.modelFiles }.map { handleFileImport(it, mode) }
+            if (landed.any { it }) uploadAfter(landed = true, emptiedByUser = false)
+        }
+    }
+
     fun dispatchLoadFromCloud() {
         val sync = cloudSync ?: return
         scope.launch { sync.load(this@CoreService) }
@@ -77,12 +102,13 @@ class CoreService private constructor() {
     }
 
     /** The cloud copy follows a change of the model, in the job that made it (core thread). */
-    private suspend fun uploadAfter(landed: Boolean, emptiedByUser: Boolean) {
+    private suspend fun uploadAfter(landed: Boolean, emptiedByUser: Boolean, replace: Boolean = false) {
         val sync = cloudSync ?: return
         val hasRows = getModes() > 0
         val hasSheet = hasRows || OwnExportSheet.lines(csvExport().orEmpty()).isNotEmpty()
         if (CloudSaveRule.mayUpload(landed, hasRows, hasSheet, emptiedByUser)) {
-            sync.save(this)
+            val result = sync.save(this, replace)
+            CloudBackup.saved(result, canAdd = CloudBackup.filesToAdd(ImportPrefs.modelFiles) { typeOfFile(it) } != null)
         } else {
             FileLog.w(TAG, "No cloud save: ${if (landed) "the model is empty" else "the import did not land"}.")
         }
@@ -797,12 +823,14 @@ class CoreService private constructor() {
         fun fastStart() {
             FileLog.i(TAG, "Core dispatch: fast start")
             instance.dispatchFastStart()
+            instance.dispatchWaitingCloudSave()
         }
 
         /** Loads and posts the saved model when no core is live (no CSV re-parse). */
         fun loadSavedModel() {
             FileLog.i(TAG, "Core dispatch: saved model")
             instance.dispatchSavedModel()
+            instance.dispatchWaitingCloudSave()
         }
 
         /**
@@ -868,6 +896,16 @@ class CoreService private constructor() {
             }
             FileLog.i(TAG, "Core dispatch: combined import of ${fileNames.size} files")
             instance.dispatchCombined(fileNames, mode, toCloud)
+        }
+
+        fun replaceCloud() {
+            FileLog.i(TAG, "Core dispatch: cloud save over a backup from elsewhere")
+            instance.dispatchReplaceCloud()
+        }
+
+        fun loadCloudAndAdd(mode: Int) {
+            FileLog.i(TAG, "Core dispatch: cloud load, then this device's files")
+            instance.dispatchLoadCloudAndAdd(mode)
         }
 
         /** Restores the model from the signed-in user's encrypted cloud document. */

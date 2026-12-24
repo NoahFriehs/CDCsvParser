@@ -4,11 +4,14 @@ import kotlin.concurrent.Volatile
 
 /** The cloud backup of the model. */
 interface CloudSync {
-    /** Replaces the model with the signed-in user's cloud document. */
-    suspend fun load(service: CoreService)
+    /** Replaces the model with the signed-in user's cloud document; false = the model is the one from before. */
+    suspend fun load(service: CoreService): Boolean
 
-    /** Uploads the model to the signed-in user's cloud document. */
-    suspend fun save(service: CoreService)
+    /**
+     * Uploads the model to the signed-in user's cloud document; [replace] =
+     * also over a backup this device never loaded.
+     */
+    suspend fun save(service: CoreService, replace: Boolean): CloudSaveResult
 }
 
 /** The stores of a wipe that the platform app owns. */

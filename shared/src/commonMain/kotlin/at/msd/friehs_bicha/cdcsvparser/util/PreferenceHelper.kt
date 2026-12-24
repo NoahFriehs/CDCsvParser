@@ -54,6 +54,10 @@ object PreferenceHelper {
     // derives the key in password mode.
     const val CLOUD_KEY_MODEL = "cloud_key_model"
     const val CLOUD_PASSWORD = "cloud_password"
+    // The cloud document revisions this device loaded or wrote, and whether
+    // the backup is up to date.
+    const val CLOUD_REVISIONS = "cloud_revisions"
+    const val CLOUD_BACKUP_STATE = "cloud_backup_state"
     // One-shot flag of the post-update start-up check (the legacy
     // plaintext document re-encryption); set only after the document
     // was seen and handled.

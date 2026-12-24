@@ -3,6 +3,7 @@ package at.msd.friehs_bicha.cdcsvparser.util
 import android.content.Context
 import android.widget.Toast
 import at.msd.friehs_bicha.cdcsvparser.App
+import at.msd.friehs_bicha.cdcsvparser.core.CloudSaveResult
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_loading_data
@@ -10,8 +11,11 @@ import com.google.android.gms.tasks.Task
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.Blob
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.firestore
 import javax.crypto.SecretKey
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Firebase helpers.
@@ -147,6 +151,51 @@ class FirebaseUtil(private val context: Context) {
             }
             return out
         }
+
+        /** The revision a document names, "" = written before revisions existed. */
+        fun revisionOf(doc: Map<String, Any?>): String =
+            (doc["appSettings"] as? Map<*, *>)?.get("revision") as? String ?: ""
+
+        /**
+         * Replaces the user document in a transaction: read, ask
+         * [mayReplace] (the stored revision, null = no document), write. A
+         * transaction needs the server, so nothing is queued offline.
+         */
+        suspend fun replaceUserDoc(
+            uid: String,
+            db: FirebaseFirestore,
+            docFields: HashMap<String, Any>,
+            mayReplace: (revision: String?) -> Boolean,
+        ): CloudSaveResult {
+            val doc = db.collection("user").document(uid)
+            val toWrite = toSdkByteDoc(docFields)
+            val result = CompletableDeferred<CloudSaveResult>()
+            db.runTransaction { t ->
+                val stored = t.get(doc)
+                val allowed = mayReplace(if (stored.exists()) revisionOf(stored.data.orEmpty()) else null)
+                if (allowed) t.set(doc, toWrite)
+                allowed
+            }.addOnCompleteListener { done ->
+                val error = done.exception
+                if (error != null) FileLog.e("FirebaseUtil", "Cloud save failed: $error")
+                result.complete(
+                    when {
+                        error is FirebaseFirestoreException && error.code in NO_CONNECTION -> CloudSaveResult.OFFLINE
+                        !done.isSuccessful -> CloudSaveResult.FAILED
+                        done.result -> CloudSaveResult.WRITTEN
+                        else -> CloudSaveResult.NOT_LOADED_HERE
+                    },
+                )
+            }
+            return withTimeoutOrNull(SAVE_TIMEOUT_MS) { result.await() } ?: CloudSaveResult.OFFLINE
+        }
+
+        private const val SAVE_TIMEOUT_MS = 60_000L
+
+        private val NO_CONNECTION = setOf(
+            FirebaseFirestoreException.Code.UNAVAILABLE,
+            FirebaseFirestoreException.Code.DEADLINE_EXCEEDED,
+        )
 
         /**
          * Writes the user document with a single `set` (no field merge: an

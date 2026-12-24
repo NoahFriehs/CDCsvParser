@@ -4,20 +4,23 @@ import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.app.AppSettings
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_save_waiting
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.data_saved_successfully
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_saving_data
 import at.msd.friehs_bicha.cdcsvparser.util.AppTypePrefs
 import at.msd.friehs_bicha.cdcsvparser.util.CloudPayloadCodec
 import at.msd.friehs_bicha.cdcsvparser.util.CoreCipher
 import at.msd.friehs_bicha.cdcsvparser.util.FirebaseUtil
+import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
 import at.msd.friehs_bicha.cdcsvparser.util.Toasts
 import at.msd.friehs_bicha.cdcsvparser.util.buildCollectionsMap
+import at.msd.friehs_bicha.cdcsvparser.util.randomId
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.firestore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.jetbrains.compose.resources.getString
 
 
 private const val TAG = "CoreService"
@@ -29,20 +32,22 @@ private const val TAG = "CoreService"
  * wallet/transaction collections as one AES-256-GCM blob with
  * the cipher metadata (version / key model / KDF salt). The
  * mapping + the encryption (incl. the password-model KDF) run on
- * the IO pool - never on the core thread.
+ * the IO pool - never on the core thread. Without [replace] a document
+ * this device neither loaded nor wrote stays as it is.
  */
-internal suspend fun CoreService.Companion.saveToFireBase() {
+internal suspend fun CoreService.Companion.saveToFireBase(replace: Boolean): CloudSaveResult {
     val uid = FirebaseAuth.getInstance().currentUser?.uid
     if (uid == null) {
         FileLog.e(TAG, "saveToFireBase: user is null")
         Toasts.show(App.instance, Res.string.error_saving_data)
-        return
+        return CloudSaveResult.FAILED
     }
     val appSettings = AppSettings(
         uid,
         AppTypePrefs.selectedType,
         AppTypePrefs.useStrictType
     )
+    appSettings.revision = randomId()
     if (hasCardTx) appSettings.hasCardTx = "true"
     if (hasCryptoTx) appSettings.hasCryptoTx = "true"
 
@@ -58,17 +63,27 @@ internal suspend fun CoreService.Companion.saveToFireBase() {
             )
             FirebaseUtil.buildEncryptedUserDoc(appSettings.toHashMap(), withOwnExport(collections, ownExport))
         }
-        FirebaseUtil.writeUserDoc(
-            uid,
-            Firebase.firestore,
-            docFields,
-            App.instance,
-            getString(Res.string.data_saved_successfully),
-            getString(Res.string.error_saving_data),
-        )
+        val known = ServicePrefs.cloudRevisions(uid)
+        ServicePrefs.addCloudRevision(uid, appSettings.revision)
+        val result = FirebaseUtil.replaceUserDoc(uid, Firebase.firestore, docFields) { revision ->
+            replace || CloudBackup.mayReplace(revision, known)
+        }
+        when (result) {
+            CloudSaveResult.WRITTEN -> {
+                ServicePrefs.setCloudRevision(uid, appSettings.revision)
+                Toasts.show(App.instance, Res.string.data_saved_successfully)
+            }
+            CloudSaveResult.OFFLINE -> Toasts.show(App.instance, Res.string.cloud_save_waiting)
+            CloudSaveResult.FAILED -> Toasts.show(App.instance, Res.string.error_saving_data)
+            CloudSaveResult.NOT_LOADED_HERE -> Unit
+        }
+        return result
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Exception) {
         FileLog.e(TAG, "saveToFireBase: failed to build the encrypted document: ${e.message}")
         Toasts.show(App.instance, Res.string.error_saving_data)
+        return CloudSaveResult.FAILED
     }
 }
 

@@ -40,6 +40,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.api_keys_help
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.api_keys_section
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cc_key_label
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cg_key_label
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_backup_behind
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_backup_help
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_backup_section
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_password_apply
@@ -135,6 +136,9 @@ fun SettingsScreen(
     deltaBasis30d: Boolean,
     onDeltaBasis30dChange: (Boolean) -> Unit,
     isSignedIn: Boolean,
+    /** Why the cloud backup is behind this device; null = it is not. */
+    cloudBackupNote: StringResource? = null,
+    onCloudBackupNote: () -> Unit = {},
     coingeckoKey: String,
     onCoinGeckoKeyChange: (String) -> Unit,
     cryptocompareKey: String,
@@ -233,6 +237,13 @@ fun SettingsScreen(
                             text = stringResource(Res.string.settings_signed_in),
                             style = MaterialTheme.typography.bodyMedium,
                         )
+                        cloudBackupNote?.let {
+                            SettingsAction(
+                                title = stringResource(Res.string.cloud_backup_behind),
+                                supporting = stringResource(it),
+                                onClick = onCloudBackupNote,
+                            )
+                        }
                         Spacer(Modifier.height(8.dp))
                         OutlinedButton(
                             onClick = onLogout,

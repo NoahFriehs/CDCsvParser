@@ -257,6 +257,12 @@ object ImportDispatch {
         core.loadFromCloud()
     }
 
+    /** Loads the cloud backup and adds this device's files to it. */
+    fun loadCloudAndAdd() {
+        publish(dedupNote = false)
+        CoreService.loadCloudAndAdd(AppTypePrefs.selectedType.ordinal)
+    }
+
     fun refreshHistory() {
         _newestHistoryFile.value = newestHistoryDisplayName()
     }

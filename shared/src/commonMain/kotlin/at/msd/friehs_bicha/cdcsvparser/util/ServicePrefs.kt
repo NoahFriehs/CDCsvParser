@@ -3,8 +3,10 @@ package at.msd.friehs_bicha.cdcsvparser.util
 import at.msd.friehs_bicha.cdcsvparser.app.LlmSummary
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.CC_API_KEY
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.CG_API_KEY
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.CLOUD_BACKUP_STATE
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.CLOUD_KEY_MODEL
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.CLOUD_PASSWORD
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.CLOUD_REVISIONS
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.LLM_API_KEY
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.LLM_BASE_URL
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.LLM_MODEL
@@ -69,6 +71,27 @@ object ServicePrefs {
     var cloudPassword: String
         get() = secret(CLOUD_PASSWORD)
         set(value) = setSecret(CLOUD_PASSWORD, value)
+
+    var cloudBackupState: String
+        get() = PreferenceStore.str(CLOUD_BACKUP_STATE).orEmpty()
+        set(value) = PreferenceStore.write(CLOUD_BACKUP_STATE, value)
+
+    /** The revisions of [uid]'s cloud document this device loaded or wrote; none for another account. */
+    fun cloudRevisions(uid: String): List<String> {
+        val stored = PreferenceStore.str(CLOUD_REVISIONS)?.split('\n') ?: return emptyList()
+        return if (stored.first() == uid) stored.drop(1) else emptyList()
+    }
+
+    /** The document now is [revision] (it was loaded, or its write was acknowledged). */
+    fun setCloudRevision(uid: String, revision: String) = PreferenceStore.write(CLOUD_REVISIONS, "$uid\n$revision")
+
+    /** Before a write: its answer can get lost although the write landed. */
+    fun addCloudRevision(uid: String, revision: String) {
+        val known = (cloudRevisions(uid) + revision).takeLast(MAX_CLOUD_REVISIONS)
+        PreferenceStore.write(CLOUD_REVISIONS, (listOf(uid) + known).joinToString("\n"))
+    }
+
+    private const val MAX_CLOUD_REVISIONS = 10
 
     /**
      * A secret from [SecretStore]. An older install kept it in the

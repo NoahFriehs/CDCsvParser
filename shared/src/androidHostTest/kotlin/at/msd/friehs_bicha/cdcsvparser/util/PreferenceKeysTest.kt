@@ -196,4 +196,18 @@ class PreferenceKeysTest {
         assertNull(ImportPrefs.fileProfile("a.csv"))
         assertEquals(line, ImportPrefs.fileProfile("b.csv"))
     }
+
+    @Test
+    fun theKnownCloudRevisionsBelongToOneAccount() {
+        PreferenceStore.applyLoaded(emptyMap())
+        assertEquals(emptyList<String>(), ServicePrefs.cloudRevisions("u1"))
+        ServicePrefs.setCloudRevision("u1", "")
+        assertEquals(listOf(""), ServicePrefs.cloudRevisions("u1"))
+        ServicePrefs.addCloudRevision("u1", "r1")
+        assertEquals(listOf("", "r1"), ServicePrefs.cloudRevisions("u1"))
+        assertEquals(emptyList<String>(), ServicePrefs.cloudRevisions("u2"))
+        ServicePrefs.addCloudRevision("u2", "r2")
+        assertEquals(listOf("r2"), ServicePrefs.cloudRevisions("u2"))
+        assertEquals(emptyList<String>(), ServicePrefs.cloudRevisions("u1"))
+    }
 }

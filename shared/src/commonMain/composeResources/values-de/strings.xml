@@ -1496,4 +1496,14 @@
         <item quantity="one">%1$d Bankbuchung in einer anderen Währung wird nicht berücksichtigt: kein EUR-Wechselkurs für ihren Tag.</item>
         <item quantity="other">%1$d Bankbuchungen in einer anderen Währung werden nicht berücksichtigt: kein EUR-Wechselkurs für ihre Tage.</item>
     </plurals>
+    <string name="cloud_question_title">Ihre Cloud-Sicherung stammt von einem anderen Gerät</string>
+    <string name="cloud_question_text">Sie enthält Daten, die auf diesem Gerät nie geladen wurden. Speichern würde sie jetzt ersetzen. Möchten Sie die Sicherung laden und die Dateien dieses Geräts hinzufügen oder die Sicherung durch den Stand dieses Geräts ersetzen?</string>
+    <string name="cloud_question_add">Sicherung laden und meine Dateien hinzufügen</string>
+    <string name="cloud_question_replace">Sicherung ersetzen</string>
+    <string name="cloud_question_later">Nicht jetzt</string>
+    <string name="cloud_save_waiting">Keine Verbindung: Die Cloud-Sicherung wird später aktualisiert</string>
+    <string name="cloud_backup_behind">Sicherung nicht aktualisiert</string>
+    <string name="cloud_backup_waiting">Zuletzt keine Verbindung. Die App versucht es beim nächsten Start oder Import erneut; tippen Sie, um es jetzt zu versuchen.</string>
+    <string name="cloud_backup_ask">In der Cloud liegt eine Sicherung von einem anderen Gerät. Tippen Sie, um zu entscheiden, was damit geschieht.</string>
+    <string name="cloud_backup_failed">Das letzte Speichern hat nicht geklappt. Tippen Sie, um es erneut zu versuchen.</string>
 </resources>

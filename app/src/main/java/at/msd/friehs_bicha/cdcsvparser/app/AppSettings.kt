@@ -20,6 +20,9 @@ class AppSettings(var userID: String, var appType: AppType, var useStrictType: B
     var hasCardTx: String = ""
     var dbVersion: String = "1.0.0"
 
+    /** Names this write of the document; "" = written before revisions existed. */
+    var revision: String = ""
+
     /**
      * returns the settings as a HashMap
      */
@@ -31,6 +34,7 @@ class AppSettings(var userID: String, var appType: AppType, var useStrictType: B
         result.put("hasCryptoTx", hasCryptoTx)
         result.put("hasCardTx", hasCardTx)
         result.put("dbVersion", dbVersion)
+        result.put("revision", revision)
         return result
     }
 
@@ -45,6 +49,7 @@ class AppSettings(var userID: String, var appType: AppType, var useStrictType: B
         this.hasCryptoTx = map["hasCryptoTx"] as? String ?: ""
         this.hasCardTx = map["hasCardTx"] as? String ?: ""
         this.dbVersion = map["dbVersion"] as? String ?: "1.0.0"
+        this.revision = map["revision"] as? String ?: ""
         return this
     }
 
