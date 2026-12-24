@@ -60,7 +60,6 @@ class CryptoPricesCryptoCompare(
     private var ccRateLimitedUntilMs = 0L
     private val cgThrottle = CoinGeckoThrottle()
     private val symbolToId = ConcurrentMap<String, String>()
-    private val unknownSymbols = ConcurrentMap<String, Long>() // symbol -> first-seen ts
 
     /** App-private `symbol_id_cache.json`; null when no context is available yet. */
     private val idCacheFile: Path? by lazy {
@@ -129,8 +128,7 @@ class CryptoPricesCryptoCompare(
     /** No live price by design, or CoinGecko's catalog has no id for it (negative cache). */
     private fun isKnownPriceless(symbol: String): Boolean {
         if (noLivePrice(symbol)) return true
-        val seenAt = unknownSymbols[symbol] ?: return false
-        return nowMs() - seenAt < NEGATIVE_CACHE_TTL_MS
+        return isSearchMiss(symbol)
     }
 
     /** The effective CryptoCompare key ("" = keyless, also before the app context exists). */
@@ -142,6 +140,8 @@ class CryptoPricesCryptoCompare(
         }
 
     internal fun fetchCryptoCompare(symbol: String, apiKey: String): Double? {
+        // Asked by its bare ticker, a namesake answers with another coin's price.
+        if (noLivePrice(symbol)) return null
         if (!ccKeyCircuit.isOpen(apiKey)) return null
         if (clockMs() < ccRateLimitedUntilMs) return null
         return try {
@@ -162,7 +162,8 @@ class CryptoPricesCryptoCompare(
                     }
                     return null
                 }
-                ccPriceOf(response.body)
+                // Priced here: no longer a coin without a source.
+                ccPriceOf(response.body)?.also { unknownSymbols.remove(symbol) }
             }
         } catch (e: Exception) {
             FileLog.d(TAG_CC, "Failed to get price for $symbol from CryptoCompare: $e")
@@ -595,6 +596,13 @@ class CryptoPricesCryptoCompare(
 
         /** The static reference price of a symbol (0.0 = none); a seam for JVM tests. */
         internal val staticReference: (String) -> Double = { AssetValue.getInstance().staticReferencePrice(it) }
+
+        /** Symbols CoinGecko's search did not find -> when it said so (persisted, asked again after the TTL). */
+        internal val unknownSymbols = ConcurrentMap<String, Long>()
+
+        /** CoinGecko's search did not find [symbol] (remembered for the negative-cache TTL). */
+        fun isSearchMiss(symbol: String): Boolean =
+            unknownSymbols[symbol]?.let { nowMs() - it < NEGATIVE_CACHE_TTL_MS } == true
 
         /** No live price by design: the hand-kept list or a rejected namesake (never a curated id). */
         fun noLivePrice(symbol: String): Boolean =

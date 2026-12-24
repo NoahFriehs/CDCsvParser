@@ -136,7 +136,7 @@ object WidgetStore {
         val out = HashMap<String, List<Pair<Long, Double>>>()
         for (cur in currencies) coins[cur]?.let { out[cur] = it.points }
         if (currencies.any(Securities::isIsin)) {
-            StockPriceStore.history().forEach { (isin, points) -> if (isin in currencies) out[isin] = points }
+            StockPriceStore.quotedHistory().forEach { (isin, points) -> if (isin in currencies) out[isin] = points }
         }
         for (cur in currencies) FiatCash.dailyEur(cur)?.let { out[cur] = it }
         return out

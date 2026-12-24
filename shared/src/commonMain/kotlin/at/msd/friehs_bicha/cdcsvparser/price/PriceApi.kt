@@ -162,7 +162,7 @@ object PriceApi {
         override fun chart(symbol: String, period1: Long, period2: Long, interval: String, userAgent: String) =
             get(
                 YH_BASE, "v8/finance/chart/${seg(symbol)}", element,
-                "period1" to period1, "period2" to period2, "interval" to interval, headers = ua(userAgent),
+                "period1" to period1, "period2" to period2, "interval" to interval, "events" to "split", headers = ua(userAgent),
             )
 
         override fun search(query: String, count: Int, newsCount: Int, userAgent: String) =

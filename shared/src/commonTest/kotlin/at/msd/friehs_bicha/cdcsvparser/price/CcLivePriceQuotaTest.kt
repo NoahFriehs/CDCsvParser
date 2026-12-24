@@ -69,4 +69,13 @@ class CcLivePriceQuotaTest {
         assertEquals(2.5, prices.fetchCryptoCompare("ETH", "k")!!, 0.0)
         assertEquals(2, api.calls)
     }
+
+    @Test
+    fun `a ticker without a live price is not asked by its bare name`() {
+        val api = FakeApi { ApiResponse.success(PriceApi.CcPriceResponse(EUR = 2.5)) }
+        val prices = CryptoPricesCryptoCompare(ccApi = api, clockMs = { nowMs })
+
+        assertNull(prices.fetchCryptoCompare("BOOST", "k"))
+        assertEquals(0, api.calls)
+    }
 }

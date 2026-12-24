@@ -143,4 +143,28 @@ class BinanceCryptoComHistoryTest {
         assertEquals(today - 500, series.last().first)
         assertEquals(0.0045, series.last().second, 1e-12)
     }
+
+    /** Like [binance], but call number [failing] of [failingPair] gets no answer. */
+    private fun failingOnce(pairs: Map<String, Pair<Long, (Long) -> Double>>, failingPair: String, failing: Int): BinanceHistorySource {
+        var seen = 0
+        return BinanceHistorySource(fetchPage = { pair, startMs, endMs ->
+            if (pair == failingPair && ++seen == failing) return@BinanceHistorySource null
+            val (listed, price) = pairs[pair] ?: return@BinanceHistorySource null
+            (maxOf(startMs / dayMs, listed)..minOf(endMs / dayMs, today)).take(1000).map { Candle(it, price(it)) }
+        })
+    }
+
+    @Test
+    fun `a failed later page is no complete series`() {
+        val src = failingOnce(mapOf("FUNUSDT" to (0L to { _: Long -> 0.015 }), eurUsdt), "FUNUSDT", 2)
+        assertNull(src.dailyEur("FUN", today - 1800, today))
+        assertEquals(1801, src.dailyEur("FUN", today - 1800, today)!!.size)
+    }
+
+    @Test
+    fun `a failed later page of the rate is asked again`() {
+        val src = failingOnce(mapOf("FUNUSDT" to (0L to { _: Long -> 0.015 }), eurUsdt), "EURUSDT", 2)
+        assertNull(src.dailyEur("FUN", today - 1800, today))
+        assertEquals(1801, src.dailyEur("FUN", today - 1800, today)!!.size)
+    }
 }

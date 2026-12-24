@@ -77,7 +77,7 @@ class BinanceHistorySource(
     private fun rateOn(day: Long): Double? =
         (0..MAX_RATE_GAP_DAYS).firstNotNullOfOrNull { eurUsdt[day - it] }
 
-    /** Forward pagination over [fromDay]..[toDay]; null = the pair is not served. */
+    /** Forward pagination over [fromDay]..[toDay]; null = not served, or a page failed. */
     private fun daily(pair: String, fromDay: Long, toDay: Long): List<Pair<Long, Double>>? {
         if (pair.endsWith("USDT") && pair != "EURUSDT") eurPerUsd(fromDay, toDay)
         val out = ArrayList<Pair<Long, Double>>()
@@ -85,7 +85,7 @@ class BinanceHistorySource(
         repeat(MAX_PAGES) {
             if (start > toDay) return out.ifEmpty { null }
             val candles = page(pair, start * DAY_MS, (toDay + 1) * DAY_MS - 1)
-                ?: return out.ifEmpty { null }
+                ?: return null   // not served, or a failed later page: a cut series would pass as complete
             candles.filter { it.traded && it.day in start..toDay }.forEach { out.add(it.day to it.close) }
             if (candles.size < PAGE_SIZE) return out.ifEmpty { null }
             start = candles.last().day + 1

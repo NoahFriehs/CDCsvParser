@@ -302,7 +302,10 @@ object PriceHistoryPass {
             publishCached(
                 codes,
                 cached = { codes.associateWith { FiatCash.dailyEur(it).orEmpty() } },
-                refresh = { codes.forEach(StockPriceStore::refreshFxSync) },
+                refresh = {
+                    codes.forEach(StockPriceStore::refreshFxSync)
+                    CoreService.repostIfQuotesMoved()
+                },
                 publish = ::addSymbol,
             )
         }
@@ -314,8 +317,11 @@ object PriceHistoryPass {
         scope.launch {
             publishCached(
                 isins,
-                cached = StockPriceStore::history,
-                refresh = { StockPriceStore.refreshSync(isins) },
+                cached = StockPriceStore::quotedHistory,
+                refresh = {
+                    StockPriceStore.refreshSync(isins)
+                    CoreService.repostIfQuotesMoved()
+                },
                 publish = ::addSymbol,
             )
         }

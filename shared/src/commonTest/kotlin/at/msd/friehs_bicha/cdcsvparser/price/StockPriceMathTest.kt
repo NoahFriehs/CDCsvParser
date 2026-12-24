@@ -176,4 +176,17 @@ class StockPriceMathTest {
         assertNull(StockPriceMath.yahooSymbolFor(search(Triple("WEBN.X", "CCC", "CRYPTOCURRENCY")), "WEBN"))
         assertNull(StockPriceMath.yahooSymbolFor(Json.parseToJsonElement("""{"error":1}"""), "WEBN"))
     }
+
+    @Test
+    fun closesBeforeASplitReadAsQuotedThatDay() {
+        // NVIDIA's 10:1 split, trimmed from a live reply: the days before it come divided by 10.
+        val chart = parse(
+            """{"chart":{"result":[{"meta":{"currency":"USD","regularMarketPrice":140.81},
+            "timestamp":[1717680600,1717767000,1718026200],
+            "events":{"splits":{"1718026200":{"date":1718026200,"numerator":10.0,"denominator":1.0,"splitRatio":"10:1"}}},
+            "indicators":{"quote":[{"close":[120.998,120.888,121.79]}]}}],"error":null}}""",
+        )!!
+        assertEquals(mapOf(1718026200L / 86400 to 10.0), chart.splits)
+        assertEquals(listOf(1209.98, 1208.88, 121.79), StockPriceMath.asQuoted(chart.closes, chart.splits).map { (it.second * 100).roundToLong() / 100.0 })
+    }
 }

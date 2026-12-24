@@ -6,6 +6,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.MappingProfile
 import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.app.ManualTxLine
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
@@ -485,6 +486,7 @@ class CoreService private constructor() {
             stockScope.launch {
                 try {
                     refreshStockPricesSync()
+                    repostIfQuotesMoved()
                 } finally {
                     stockPassRunning.value = false
                 }
@@ -738,6 +740,23 @@ class CoreService private constructor() {
         /** The price-cache generation the last core post was priced with. */
         @Volatile internal var postedPriceGeneration = -1L
 
+        /** The stock quote generation the last core post was priced with (-1 = nothing posted yet). */
+        @Volatile internal var postedQuotesGeneration = -1L
+
+        /** Re-posts when the stock quotes or rates moved since the last post: the cards read them only there. */
+        internal fun repostIfQuotesMoved() {
+            if (!quotesMoved()) return
+            submitToCore {
+                if (!isRunning || !quotesMoved()) return@submitToCore
+                FileLog.d(TAG, "Stock quotes moved since the last post; re-posting.")
+                instance.provideDataToActivityFromCppCore()
+                StockPriceStore.publish()
+            }
+        }
+
+        private fun quotesMoved(): Boolean =
+            postedQuotesGeneration >= 0 && StockPriceStore.contentGeneration != postedQuotesGeneration
+
         /**
          * Re-runs the core price pass (re-price + re-post) on a screen
          * resume when the shown figures are outdated: the cache is past
@@ -754,6 +773,8 @@ class CoreService private constructor() {
                 hasFreshPrices = assetValues.hasFreshPrices(),
                 cacheGeneration = assetValues.priceGeneration(),
                 postedGeneration = postedPriceGeneration,
+                quotesGeneration = StockPriceStore.contentGeneration,
+                postedQuotesGeneration = postedQuotesGeneration,
             )
             // The stock quotes have their own TTL inside the store.
             launchStockPricePass()

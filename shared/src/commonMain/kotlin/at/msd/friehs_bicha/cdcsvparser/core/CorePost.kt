@@ -20,13 +20,13 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.lastParseUnpro
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.outsideWalletsFeed
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.parsedDataFeed
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.postedPriceGeneration
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.postedQuotesGeneration
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.priceProvider
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.transactionsFeed
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.walletNames
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.walletsFeed
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
-import at.msd.friehs_bicha.cdcsvparser.price.CryptoPricesCryptoCompare
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionData
@@ -109,6 +109,7 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     // Read BEFORE the cache: a value landing in between makes the
     // next resume re-post once more instead of being missed.
     postedPriceGeneration = priceProvider.priceGeneration()
+    postedQuotesGeneration = StockPriceStore.contentGeneration
     // Every quote store (crypto + the stock holdings, which the core does
     // not save) pushes its cached quotes.
     val cachePrices = QuoteStores.pushAll(this)
@@ -172,7 +173,7 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
         val held = currencies.filter { it != "EUR" && it in open }
         val unpriced = held.filterNot { cachePrices.containsKey(it) }.distinct().sorted()
         // Held coins without a live price by design, valued at the baseline price.
-        val baseline = held.filter { (cachePrices[it] ?: 0.0) > 0.0 && CryptoPricesCryptoCompare.noLivePrice(it) }
+        val baseline = held.filter { (cachePrices[it] ?: 0.0) > 0.0 && priceProvider.isBaselinePriced(it) }
             .distinct().sorted()
         val state = priceCardState(
             // A symbol the provider answered for without a price is settled

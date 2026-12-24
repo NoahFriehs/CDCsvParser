@@ -133,16 +133,22 @@ class AssetValue private constructor() {
 
     /**
      * [price] as the value to keep for [symbol]: a ticker without a live
-     * price by design (a namesake collision) answers 0.0, which would beat
+     * price (a namesake collision, or one the search does not find) answers 0.0, which would beat
      * its static reference price - it keeps that price instead, 0.0 only
      * without one.
      */
     private fun withNoLiveStatic(symbol: String, price: Double): Double =
-        if (price == 0.0 && CryptoPricesCryptoCompare.noLivePrice(symbol)) {
-            staticPrice(symbol).takeIf { it > 0.0 } ?: 0.0
-        } else {
-            price
-        }
+        when {
+            price != 0.0 -> price
+            CryptoPricesCryptoCompare.noLivePrice(symbol) -> staticPrice(symbol)
+            // The search does not know it: a real close first, then the table.
+            CryptoPricesCryptoCompare.isSearchMiss(symbol) -> recentCloseLookup(symbol) ?: staticPrice(symbol)
+            else -> price
+        }.coerceAtLeast(0.0)
+
+    /** True when [symbol] is valued at the static table's price: no live price, and no recent close either. */
+    fun isBaselinePriced(symbol: String): Boolean = CryptoPricesCryptoCompare.noLivePrice(symbol) ||
+        CryptoPricesCryptoCompare.isSearchMiss(symbol) && recentCloseLookup(symbol) == null
 
     /**
      * The one funnel for a provider's bulk answer (the in-app pass, the

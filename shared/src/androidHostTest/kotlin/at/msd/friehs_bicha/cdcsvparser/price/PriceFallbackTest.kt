@@ -230,4 +230,22 @@ class PriceFallbackTest {
         // Without a recent close the static table still answers.
         assertEquals(1.5, assetValue.getPricesFromCache(listOf("ZZR"))["ZZR"]!!, 0.0)
     }
+
+    @Test
+    fun `a coin the search does not find keeps the built-in price`() {
+        CryptoPricesCryptoCompare.unknownSymbols["XLT"] = System.currentTimeMillis()
+        try {
+            provider.bulkResult = mapOf("XLT" to 0.0)
+            assetValue.refreshSync(listOf("XLT"))
+            assertEquals(42.0, assetValue.getPrice("XLT")!!, 0.0)
+            // A real close beats the built-in price.
+            assetValue.recentCloseLookup = { 40.0 }
+            assetValue.refreshSync(listOf("XLT"))
+            AssetValue.clearPriceCache()
+            assetValue.refreshSync(listOf("XLT"))
+            assertEquals(40.0, assetValue.getPrice("XLT")!!, 0.0)
+        } finally {
+            CryptoPricesCryptoCompare.unknownSymbols.remove("XLT")
+        }
+    }
 }

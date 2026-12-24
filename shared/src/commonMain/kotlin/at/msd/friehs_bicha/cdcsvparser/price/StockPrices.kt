@@ -34,6 +34,8 @@ data class YahooChart(
     val price: Double,
     /** (UTC epoch day, close) ascending, in [currency]. */
     val closes: List<Pair<Long, Double>>,
+    /** Split day -> new shares per old one; [closes] are divided by the later ones. */
+    val splits: Map<Long, Double> = emptyMap(),
 )
 
 /**
@@ -62,8 +64,26 @@ object StockPriceMath {
             if (close.isFinite() && close > 0.0) byDay[stamps[i].floorDiv(DAY_SECONDS)] = close
         }
         if (!price.isFinite() || price <= 0.0 || currency.isEmpty()) return null
-        YahooChart(currency, price, byDay.sortedByKey().map { it.key to it.value })
+        val splits = HashMap<Long, Double>()
+        for (split in result["events"]?.jsonObject?.get("splits")?.jsonObject?.values.orEmpty()) {
+            val o = split.jsonObject
+            val day = o["date"]?.jsonPrimitive?.doubleOrNull?.toLong()?.floorDiv(DAY_SECONDS) ?: continue
+            val ratio = (o["numerator"]?.jsonPrimitive?.doubleOrNull ?: continue) / (o["denominator"]?.jsonPrimitive?.doubleOrNull ?: continue)
+            if (ratio.isFinite() && ratio > 0.0) splits[day] = ratio
+        }
+        YahooChart(currency, price, byDay.sortedByKey().map { it.key to it.value }, splits)
     }.getOrNull()
+
+    /** [closes] as they were quoted on their day: Yahoo divides a close by every later split. */
+    fun asQuoted(closes: List<Pair<Long, Double>>, splits: Map<Long, Double>): List<Pair<Long, Double>> =
+        if (splits.isEmpty()) closes else closes.map { (day, close) -> day to close * laterSplits(day, splits) }
+
+    /** [quoted] closes made comparable over their [splits]: the reverse of [asQuoted]. */
+    fun splitAdjusted(quoted: List<Pair<Long, Double>>, splits: Map<Long, Double>): List<Pair<Long, Double>> =
+        if (splits.isEmpty()) quoted else quoted.map { (day, close) -> day to close / laterSplits(day, splits) }
+
+    private fun laterSplits(day: Long, splits: Map<Long, Double>): Double =
+        splits.entries.fold(1.0) { ratio, (splitDay, r) -> if (splitDay > day) ratio * r else ratio }
 
     /**
      * Minor-unit quote currencies → (ISO currency, factor): London quotes
@@ -192,7 +212,7 @@ object StockPriceStore {
     private const val TAG = "StockPrices"
     /** A quote younger than this is not refetched. */
     private const val TTL_SECONDS = 15 * 60L
-    /** The re-fetch overlap: the last days settle (late closes, splits). */
+    /** The re-fetch overlap: the last days settle (late closes). */
     private const val OVERLAP_DAYS = 7L
     private const val COOLDOWN_MS = 15 * 60_000L
 
@@ -200,10 +220,14 @@ object StockPriceStore {
     data class Entry(
         val currentEur: Double,
         val fetchedAtSec: Long,
-        /** UTC epoch day → EUR close. */
+        /** UTC epoch day → EUR close as quoted that day (a later split changes nothing). */
         val daily: Map<Long, Double> = emptyMap(),
         /** The current price is onvista's fallback (Yahoo was unavailable), not a Yahoo quote. */
         val estimated: Boolean = false,
+        /** Split day → new shares per old one. */
+        val splits: Map<Long, Double> = emptyMap(),
+        /** false = stored before [splits] was: its [daily] may be divided by some, so the history is read again once. */
+        val asQuoted: Boolean = false,
     )
 
     @Serializable
@@ -223,6 +247,10 @@ object StockPriceStore {
     /** Bumped by [clear]: a pass that started before it must not write its old model back. */
     private var generation = 0
     @Volatile private var cooldownUntilMs = 0L
+
+    /** Moves with every stored quote or rate and every [clear]; a post remembers the one it was priced with. */
+    @Volatile var contentGeneration = 0L
+        private set
 
     private val _version = MutableStateFlow(0L)
 
@@ -253,9 +281,18 @@ object StockPriceStore {
     /** True when [symbol]'s current price is onvista's fallback, not a Yahoo quote. */
     fun isEstimated(symbol: String): Boolean = loaded().stocks[symbol]?.estimated == true
 
-    /** The daily EUR history per ticker, ascending. */
-    fun history(): Map<String, List<Pair<Long, Double>>> =
+    /**
+     * The daily EUR closes per ticker as quoted on their day, ascending: the
+     * price of one share held then. For positions valued by their quantity.
+     */
+    fun quotedHistory(): Map<String, List<Pair<Long, Double>>> =
         loaded().stocks.mapValues { (_, e) -> e.daily.entries.sortedBy { it.key }.map { it.key to it.value } }
+
+    /** One ticker's closes, comparable over its splits (a benchmark's course); null = none stored. */
+    fun comparableHistory(symbol: String): List<Pair<Long, Double>>? {
+        val entry = loaded().stocks[symbol] ?: return null
+        return StockPriceMath.splitAdjusted(entry.daily.entries.sortedBy { it.key }.map { it.key to it.value }, entry.splits)
+    }
 
     /**
      * EUR per one unit of [currency] (the `<CUR>EUR=X` chart): the current
@@ -283,6 +320,7 @@ object StockPriceStore {
     fun clear() {
         synchronized(lock) {
             generation++
+            contentGeneration++
             model = FileModel()
             file.delete()
         }
@@ -296,6 +334,7 @@ object StockPriceStore {
             return false
         }
         model = next
+        contentGeneration++
         runCatching { file.writeAtomic(json.encodeToString(FileModel.serializer(), next)) }
             .onFailure { FileLog.e(TAG, "Writing the stock price cache failed: $it") }
         true
@@ -372,11 +411,14 @@ object StockPriceStore {
                 fxRate = fx.currentEur
                 fxDaily = fx.daily.entries.sortedBy { it.key }.map { it.key to it.value }
             }
-            val eur = StockPriceMath.toEur(chart.closes, unit, fxDaily)
+            val eur = StockPriceMath.toEur(StockPriceMath.asQuoted(chart.closes, chart.splits), unit, fxDaily)
+            val kept = old?.takeIf { it.asQuoted || eur.isEmpty() }
             val entry = Entry(
                 currentEur = chart.price * unit * fxRate,
                 fetchedAtSec = nowSec,
-                daily = (old?.daily ?: emptyMap()) + eur,
+                daily = kept?.daily.orEmpty() + eur,
+                splits = kept?.splits.orEmpty() + chart.splits,
+                asQuoted = eur.isNotEmpty() || old?.asQuoted == true,
             )
             current = current.copy(stocks = current.stocks + (symbol to entry))
             changed = true
@@ -444,12 +486,12 @@ object StockPriceStore {
         val old = model.fx[currency]
         if (old != null && nowSec - old.fetchedAtSec < TTL_SECONDS) return old
         val chart = fetch("${currency}EUR=X", period1(old, nowSec), nowSec) ?: return old
-        return Entry(chart.price, nowSec, (old?.daily ?: emptyMap()) + chart.closes)
+        return Entry(chart.price, nowSec, (old?.daily ?: emptyMap()) + chart.closes, asQuoted = true)
     }
 
     /** Full history on the first fetch, else the last stored days again. */
     private fun period1(old: Entry?, nowSec: Long): Long {
-        val lastDay = old?.daily?.keys?.maxOrNull() ?: return 0L
+        val lastDay = old?.takeIf { it.asQuoted }?.daily?.keys?.maxOrNull() ?: return 0L
         return ((lastDay - OVERLAP_DAYS) * DAY_SECONDS).coerceIn(0L, nowSec)
     }
 

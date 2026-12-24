@@ -74,12 +74,12 @@ class PriceHistoryProvider(
         const val CACHE_FILE_NAME = "history_prices.json"
         private const val DAY_MS = 86_400_000L
         /**
-         * A cached series is reused while it was fetched today or yesterday:
-         * every completed day's close is final, and the still-open day is
-         * pinned to the LIVE prices by the chart code (card parity), so the
-         * cached last point does not go stale.
+         * A cached series is final only on the day it was fetched: its last
+         * point is that hour's price of a still-open day (today's is pinned
+         * to the LIVE prices by the chart code). From the next day on the
+         * tail is fetched again, so the point becomes that day's close.
          */
-        private const val CACHE_TTL_DAYS = 1L
+        private const val CACHE_TTL_DAYS = 0L
 
         /**
          * The public (demo) CoinGecko API only keeps the last ~365 days of
@@ -204,7 +204,7 @@ class PriceHistoryProvider(
      * [days] days. Two-phase: EVERY cached entry is published FIRST via
      * [onSymbol] (zero network), so a relaunch re-values the chart from
      * disk within milliseconds; only afterwards does the network phase
-     * fetch/tail-refresh what is not fresh (fetched today or yesterday),
+     * fetch/tail-refresh what is not fresh (fetched today),
      * publishing each symbol again as soon as it lands.
      *
      * A fresh entry only counts when it COVERS the wanted window: a cache

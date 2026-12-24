@@ -66,4 +66,15 @@ class HistoryCacheWipeTest {
         provider(dir, Source {}).ensureAll(symbols = listOf("BTC"), days = 30, anchorDay = null)
         assertTrue(Path(dir, PriceHistoryProvider.CACHE_FILE_NAME).exists())
     }
+
+    @Test
+    fun yesterdaysSnapshotIsReplacedByItsClose() = runTest {
+        val dir = tmp.newFolder().toKotlinxPath()
+        val today = PriceHistoryProvider.todayUtcDay()
+        // Fetched yesterday morning: the last point is that hour's price, not the close.
+        val points = (today - 40..today - 1).map { it to if (it == today - 1) 70.0 else 100.0 }
+        SeriesCacheFile.write(Path(dir, PriceHistoryProvider.CACHE_FILE_NAME), "d", mapOf("BTC" to SeriesCacheFile.Entry(today - 1, points)))
+        val result = provider(dir, Source {}).ensureAll(symbols = listOf("BTC"), days = 30, anchorDay = null)
+        assertTrue(result.getValue("BTC").points.first { it.first == today - 1 }.second == 100.0)
+    }
 }

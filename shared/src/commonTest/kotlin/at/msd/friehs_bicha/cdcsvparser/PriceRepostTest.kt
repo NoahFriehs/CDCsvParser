@@ -27,4 +27,24 @@ class PriceRepostTest {
         // The worker refreshed the cache in the background; the shown figures are older.
         assertTrue(PriceRepost.shouldRepost(cacheEmpty = false, hasFreshPrices = true, cacheGeneration = 8, postedGeneration = 7))
     }
+
+    @Test
+    fun newerStockQuotesRepostWithoutAnyCoin() {
+        assertTrue(
+            PriceRepost.shouldRepost(
+                cacheEmpty = true, hasFreshPrices = false, cacheGeneration = 0, postedGeneration = 0,
+                quotesGeneration = 4, postedQuotesGeneration = 3,
+            ),
+        )
+    }
+
+    @Test
+    fun stockQuotesBeforeTheFirstPostWaitForIt() {
+        assertFalse(
+            PriceRepost.shouldRepost(
+                cacheEmpty = true, hasFreshPrices = false, cacheGeneration = 0, postedGeneration = -1,
+                quotesGeneration = 4, postedQuotesGeneration = -1,
+            ),
+        )
+    }
 }

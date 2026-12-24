@@ -1,7 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.display
 
 import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
-import at.msd.friehs_bicha.cdcsvparser.price.CryptoPricesCryptoCompare
+import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
@@ -146,7 +146,7 @@ fun walletRow(wallet: Wallet, transfer: TransferCost.Cost? = null): WalletRow {
         costUnknown = costUnknown,
         costEstimated = moved != null && (moved.estimated > 0 || moved.unpriced > 0),
         baselinePrice = part == WalletPart.CRYPTO && !unpriced && wallet.amount.toDouble() != 0.0 &&
-            CryptoPricesCryptoCompare.noLivePrice(wallet.currencyType),
+            AssetValue.getInstance().isBaselinePriced(wallet.currencyType),
         priceEstimated = priceEstimated,
     )
 }

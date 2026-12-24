@@ -166,6 +166,6 @@ internal suspend fun benchmarkPrices(
     }
     return withContext(Dispatchers.IO) {
         runCatching { StockPriceStore.refreshSync(listOf(symbol)) }
-        StockPriceStore.history()[symbol]?.takeIf { it.isNotEmpty() }
+        StockPriceStore.comparableHistory(symbol)?.takeIf { it.isNotEmpty() }
     }
 }
