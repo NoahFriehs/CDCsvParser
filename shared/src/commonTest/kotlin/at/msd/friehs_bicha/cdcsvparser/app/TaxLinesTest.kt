@@ -269,4 +269,15 @@ class TaxLinesTest {
             TaxLines.filingChecks(o, 2024),
         )
     }
+
+    /** Deposits alone list the year, but nothing in it is taxed: the page says so instead of showing notes only. */
+    @Test
+    fun aYearWithOnlyUnmatchedDepositsHasNoFigures() {
+        val o = TaxLines.Overview(
+            emptyList(), emptyList(), emptyMap(), emptyList(), emptyMap(),
+            unpairedIn = mapOf(2026 to 9), otherIncome = mapOf(2025 to 1.0),
+        )
+        assertEquals(listOf(2026, 2025), o.allYears)
+        assertEquals(listOf(false, true), o.allYears.map(o::hasFigures))
+    }
 }

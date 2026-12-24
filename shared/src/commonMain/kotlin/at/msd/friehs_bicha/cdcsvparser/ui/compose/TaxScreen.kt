@@ -345,6 +345,7 @@ fun TaxScreen(
                     onClick = open("UNPAIREDIN:$shown", stringResource(Res.string.tax_unpaired_label, shown)),
                 )
             }
+            if (!o.hasFigures(shown)) Text(stringResource(Res.string.tax_empty), style = MaterialTheme.typography.bodyMedium)
             o.otherIncome[shown]?.let { eurValue ->
                 TaxCard(stringResource(Res.string.tax_other_income_title, shown)) {
                     TaxRow(

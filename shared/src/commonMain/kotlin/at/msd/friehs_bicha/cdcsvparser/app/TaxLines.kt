@@ -145,11 +145,16 @@ object TaxLines {
         /** Year -> sales and gifts of Bitpanda shares, ETFs and metals, in no figure. */
         val leftOut: Map<Int, Int> = emptyMap(),
     ) {
-        /** Every year with a crypto or a securities figure, newest first. */
-        val allYears: List<Int>
+        private val figureYears: Set<Int>
             get() = (years.map { it.year } + secYears.map { it.year } + deemedFunds.map { it.year } + otherIncome.keys +
-                leftOut.keys + unpairedIn.keys)
-                .distinct().sortedDescending()
+                leftOut.keys).toSet()
+
+        /** Every year with a crypto or a securities figure or an unmatched deposit, newest first. */
+        val allYears: List<Int>
+            get() = (figureYears + unpairedIn.keys).sortedDescending()
+
+        /** False for a year listed only for its unmatched deposits: nothing in it was sold or earned. */
+        fun hasFigures(year: Int): Boolean = year in figureYears
     }
 
     /** Something the figures of a year rest on that the user has to look at before filing them. */
