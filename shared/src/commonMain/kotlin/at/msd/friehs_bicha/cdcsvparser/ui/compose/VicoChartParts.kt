@@ -62,8 +62,8 @@ internal fun rememberMoneyStartAxis(
     val masked = Privacy.hidden
     val symbol = DisplayCurrency.symbol
     val localeTag = Fmt.languageTag()
-    val formatter = remember(masked, symbol, localeTag) {
-        CartesianValueFormatter { _, value, _ -> compactEuro(value, localeTag, symbol) }
+    val formatter = remember(masked, symbol, localeTag, range.step) {
+        CartesianValueFormatter { _, value, _ -> compactEuro(value, localeTag, symbol, step = range.step) }
     }
     val guideline = gridColor?.let { rememberAxisGuidelineComponent(fill = Fill(it)) }
     val step = range.step
@@ -84,7 +84,7 @@ internal fun widestAxisLabel(range: YRange, localeTag: String, symbol: String): 
     val step = range.step
     val first = (range.min / step).roundToLong()
     val last = (range.max / step).roundToLong()
-    return (first..last.coerceAtLeast(first)).map { compactEuro(it * step, localeTag, symbol, respectPrivacy = false) }
+    return (first..last.coerceAtLeast(first)).map { compactEuro(it * step, localeTag, symbol, respectPrivacy = false, step = step) }
         .maxBy { it.length }
 }
 

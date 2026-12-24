@@ -208,7 +208,7 @@ fun intradaySpentCumulative(
 
 /**
  * The frame window of a FULL-LEDGER sub-daily SPENT flow: keeps the rows
- * at or after [gridStart] (the frame window). Rows before it are pre-
+ * from [gridStart] up to [windowEnd] (the frame window). Rows before it are pre-
  * window spend - they belong to the P/L / Σ inception reference, not to
  * the visible flow line, which keeps showing only the frame's span.
  * Nothing spent inside the window draws a flat 0 line from the first to
@@ -223,7 +223,7 @@ fun windowedSpentFlow(
     val out = mutableListOf<ChartPoint>()
     for (p in spent) {
         val ts = toEpochSecond(p.key)
-        if (ts >= gridStart) out.add(p)
+        if (ts >= gridStart && (windowEnd == null || ts < windowEnd)) out.add(p)
     }
     if (out.isEmpty() && windowEnd != null) {
         val lastSlot = windowEnd - 1L - (windowEnd - 1L - gridStart).mod(slotSeconds)

@@ -26,13 +26,15 @@ object ChartBenchmark {
      * bucket without one carries the previous close forward. [pl] = the P/L
      * on the same buckets: what it does not explain of a value's change was
      * paid in or out, and buys or sells the benchmark at that bucket's
-     * close. Without it only the starting value is held.
+     * close. Without it only the starting value is held. The leading
+     * [estimatedCount] values rest on back-filled prices: no start.
      */
     fun line(
         values: List<ChartPoint>,
         daily: List<Pair<Long, Double>>,
         timeFrame: TimeFrame,
         pl: List<ChartPoint>? = null,
+        estimatedCount: Int = 0,
     ): List<Double?> {
         val prices = prices(values, daily, timeFrame)
         val plByKey = pl?.associate { it.key to it.value }.orEmpty()
@@ -43,6 +45,7 @@ object ChartBenchmark {
         }
         var units: Double? = null
         return values.mapIndexed { i, point ->
+            if (i < estimatedCount) return@mapIndexed null
             val price = prices[i] ?: return@mapIndexed null
             val held = units
             units = when {

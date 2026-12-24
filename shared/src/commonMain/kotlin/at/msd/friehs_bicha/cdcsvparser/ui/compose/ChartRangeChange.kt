@@ -5,6 +5,14 @@ import at.msd.friehs_bicha.cdcsvparser.util.minusDays
 import kotlinx.datetime.LocalDate
 
 /**
+ * Whose change is computed in EUR and converted once, at the end day's rate:
+ * between two points converted at their own days' rates lies the move of the
+ * rate on everything held or paid before, and that is no gain.
+ */
+internal val ChartSeries.changeInEur: Boolean
+    get() = this == ChartSeries.VALUE || this == ChartSeries.PL || this == ChartSeries.BONUS
+
+/**
  * The line chart's change over the shown range: from the first real point
  * to the last one (or to the touched one). [amount] is in the series'
  * unit (display currency); [fraction] = null where a percentage would
@@ -41,7 +49,7 @@ data class ChartRangeChange(val amount: Double, val fraction: Double?, val fromK
             value: List<ChartPoint>? = null,
             netWorthFrom: LocalDate? = null,
         ): ChartRangeChange? {
-            val skip = if (series == ChartSeries.NET_WORTH || series.isFlow) 0 else estimatedCount
+            val skip = if (series.isFlow) 0 else estimatedCount
             var from = skip.coerceAtLeast(0)
             val to = if (toKey == null) points.lastIndex else points.indexOfFirst { it.key == toKey }
             if (series == ChartSeries.NET_WORTH && netWorthFrom != null) {

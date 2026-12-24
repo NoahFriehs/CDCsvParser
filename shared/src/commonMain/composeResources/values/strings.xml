@@ -1441,6 +1441,8 @@
     <string name="flows_months">Months</string>
     <string name="flows_years">Years</string>
     <string name="flows_back_years">%1$d · back to all years</string>
+    <string name="flows_older_period">Previous period</string>
+    <string name="flows_newer_period">Next period</string>
     <string name="flows_open_year">Show the months of %1$s</string>
     <string name="flows_per_period">Income and where it went</string>
     <plurals name="flows_chart_a11y">

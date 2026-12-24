@@ -9,8 +9,13 @@ import kotlinx.datetime.LocalDate
  * LEADING buckets carry no balance-sheet part ([withoutSheetCount]: the
  * sheet's daily value is only recorded from some day on, so earlier
  * buckets show tracked money alone - drawn dashed, never back-filled).
+ * [estimatedCount] = the leading buckets whose portfolio rests on
+ * back-filled prices, as in the value line.
  */
-data class NetWorthLine(val points: List<ChartPoint>, val withoutSheetCount: Int)
+data class NetWorthLine(val points: List<ChartPoint>, val withoutSheetCount: Int, val estimatedCount: Int = 0) {
+    /** The leading buckets drawn dashed, for either reason. */
+    val dashedCount: Int get() = maxOf(withoutSheetCount, estimatedCount)
+}
 
 /** The net-worth line's day-level inputs, parsed once per post. */
 data class NetWorthInputs(
@@ -37,6 +42,7 @@ fun netWorthSeries(
     sheetEmpty: Boolean,
     frame: TimeFrame,
     today: LocalDate,
+    estimatedValue: Int = 0,
 ): NetWorthLine {
     val valueByKey = value.associate { it.key to it.value }
     val starts = listOfNotNull(
@@ -53,7 +59,11 @@ fun netWorthSeries(
         day = day.plusDays(1)
     }
     return sumPerDay(lastDayOf.map { (key, at) -> Triple(key, at, valueByKey[key] ?: 0.0) }, eurCash, bank, sheetLines, sheetEmpty)
+        .withEstimatedTo(value.getOrNull(estimatedValue - 1)?.key)
 }
+
+private fun NetWorthLine.withEstimatedTo(key: String?): NetWorthLine =
+    if (key == null) this else copy(estimatedCount = points.indexOfLast { it.key <= key } + 1)
 
 /**
  * The net-worth line on an intraday frame: per window slot of [value] (the
@@ -67,13 +77,14 @@ fun intradayNetWorthSeries(
     bank: List<Pair<LocalDate, Double>>,
     sheetLines: List<String>,
     sheetEmpty: Boolean,
+    estimatedValue: Int = 0,
 ): NetWorthLine = sumPerDay(
     value.mapNotNull { p -> bucketEndDay(p.key)?.let { Triple(p.key, it, p.value) } },
     eurCash,
     bank,
     sheetLines,
     sheetEmpty,
-)
+).withEstimatedTo(value.getOrNull(estimatedValue - 1)?.key)
 
 /** Each (key, day, portfolio) + the cash, bank and sheet value held on that day; days ascending. */
 private fun sumPerDay(

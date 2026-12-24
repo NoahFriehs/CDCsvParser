@@ -1,5 +1,12 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_newer_period
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_older_period
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -233,6 +240,12 @@ internal fun FlowsContent(
             Legend()
             val shown = selected?.let { periods.getOrNull(it) } ?: periods.lastOrNull()
             shown?.let { p ->
+                val at = periods.indexOf(p)
+                PeriodSteps(
+                    label = p.label,
+                    onOlder = { selected = at - 1 }.takeIf { at > 0 },
+                    onNewer = { selected = at + 1 }.takeIf { at < periods.lastIndex },
+                )
                 PeriodFigures(p, onShowFlow = { sankey = FlowSankeyPeriod(p.label, p.year, p.month) to p.partial })
                 if (scale == FlowScale.YEAR && drillYear == null) {
                     TaxNote(stringResource(Res.string.flows_open_year, p.label)) { drillYear = p.year }
@@ -323,10 +336,23 @@ private fun LegendDot(color: Color, label: String) {
 
 private fun money(eur: Double): String = StringHelper.formatAmountToString(eur)
 
+/** The shown period with a step to each neighbour: the bars answer only a touch, a screen reader or keyboard needs buttons. */
+@Composable
+private fun PeriodSteps(label: String, onOlder: (() -> Unit)?, onNewer: (() -> Unit)?) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        IconButton(onClick = { onOlder?.invoke() }, enabled = onOlder != null) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(Res.string.flows_older_period))
+        }
+        IconButton(onClick = { onNewer?.invoke() }, enabled = onNewer != null) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(Res.string.flows_newer_period))
+        }
+    }
+}
+
 /** [onShowFlow] opens the period's Sankey (only with bank data: without it the income is unknown). */
 @Composable
 private fun PeriodFigures(p: FlowPeriod, onShowFlow: () -> Unit) {
-    Text(p.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
     val unknown = "–"
     TaxRow(
         stringResource(Res.string.flows_income),

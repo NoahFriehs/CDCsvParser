@@ -205,26 +205,29 @@ fun niceStep(span: Double, lines: Int): Double {
     return digit * magnitude
 }
 
+private fun isWhole(v: Double) = abs(v - kotlin.math.round(v)) < 1e-6
+
 /**
  * A short EUR axis label: whole euros below 1 000, then one decimal with a
  * k / M suffix ("950 €", "1.2k €", "3M €"); a trailing ",0"/".0" is
- * dropped. [localeTag] picks the decimal separator.
+ * dropped. [localeTag] picks the decimal separator. [step] = the distance
+ * between two labels of an axis (0 = a label of its own): more decimals, or
+ * the full number, where the short form would repeat.
  */
-fun compactEuro(value: Double, localeTag: String, symbol: String = "€", respectPrivacy: Boolean = true): String {
+fun compactEuro(value: Double, localeTag: String, symbol: String = "€", respectPrivacy: Boolean = true, step: Double = 0.0): String {
     if (respectPrivacy && Privacy.hidden) return Privacy.MASK
     val magnitude = abs(value)
     // The unit is picked on the ROUNDED value: 999.6 is "1k €", not "1000 €".
-    val (scaled, suffix) = when {
-        magnitude >= 999_950 -> value / 1_000_000 to "M"
-        magnitude >= 999.5 -> value / 1_000 to "k"
-        else -> return Fmt.fixed(value, 0, localeTag) + " " + symbol
+    // Labels every [step] must differ: a step too fine for "k" shows the full number.
+    val (unit, suffix) = when {
+        magnitude >= 999_950 -> 1_000_000.0 to "M"
+        magnitude >= 999.5 && (step <= 0.0 || step >= 50.0) -> 1_000.0 to "k"
+        else -> 1.0 to ""
     }
-    val text = Fmt.fixed(scaled, 1, localeTag)
-    val trimmed = if (text.length > 2 && text.endsWith("0") && !text[text.length - 2].isDigit()) {
-        text.dropLast(2)
-    } else {
-        text
-    }
+    var decimals = if (unit == 1.0) 0 else 1
+    while (step > 0.0 && decimals < 6 && !isWhole(step / unit * 10.0.pow(decimals))) decimals++
+    val text = Fmt.fixed(value / unit, decimals, localeTag)
+    val trimmed = if (decimals == 0) text else text.trimEnd('0').let { if (it.last().isDigit()) it else it.dropLast(1) }
     return "$trimmed$suffix $symbol"
 }
 

@@ -115,7 +115,7 @@ internal fun ChartPanel(
     val daily = model.dailySeries
     val changeStart = state.rangeStart ?: timeFrame.intradayFrame?.let { points.firstOrNull()?.let { p -> bucketEndDay(p.key) } }
     val rangeChange by rememberOffMain(
-        points, daily, model.frameSeries, changeStart, touchedKey, selectedSeries, useOverlay, inWalletMode, timeFrame,
+        points, daily, model.frameEur, changeStart, touchedKey, selectedSeries, useOverlay, inWalletMode, timeFrame,
         state.netWorthFrom,
     ) {
         val endKey = touchedKey ?: points.lastOrNull()?.key
@@ -124,14 +124,17 @@ internal fun ChartPanel(
         } else {
             fun line(series: ChartSeries): Pair<List<ChartPoint>, Int>? = daily[series]?.let { days ->
                 val slot = if (timeFrame.intradayFrame == null || series.isFlow) null
-                else model.frameSeries[series]?.first?.firstOrNull { it.key == endKey }
+                else (if (series.changeInEur) model.frameEur else model.frameSeries)[series]?.first?.firstOrNull { it.key == endKey }
                 changeLine(days, changeStart, endKey, zeroBefore = series != ChartSeries.NET_WORTH, slot = slot)
             }
             line(selectedSeries)?.let { (days, estimated) ->
                 ChartRangeChange.of(
                     selectedSeries, days, estimated, line(ChartSeries.PL)?.first, spentCumulative = false,
                     value = line(ChartSeries.VALUE)?.first, netWorthFrom = state.netWorthFrom,
-                )
+                )?.let { change ->
+                    if (!selectedSeries.changeInEur) change
+                    else change.copy(amount = listOf(ChartPoint(endKey, change.amount)).inDisplayCurrency().single().value)
+                }
             }
         }
     }
@@ -297,7 +300,18 @@ internal fun ChartPanel(
                 if (benchmarkAllowed && benchmark.isNotEmpty()) {
                     BenchmarkResult(selected = benchmark, change = model.benchmarkChange, loading = model.benchmarkLoading)
                 }
-                if (estimatedCount > 0) ChartEstimatedNote(if (inWalletMode || isAll) null else selectedSeries)
+                if (estimatedCount > 0) {
+                    // Net worth is dashed for two reasons, each with its own note. Both are
+                    // prefixes: a range that starts later cuts the same buckets off both.
+                    val netWorth = model.netWorthLine.takeIf { !inWalletMode && selectedSeries == ChartSeries.NET_WORTH }
+                    val cut = (netWorth?.dashedCount ?: 0) - estimatedCount
+                    if (netWorth == null) {
+                        ChartEstimatedNote(if (inWalletMode) null else selectedSeries)
+                    } else {
+                        if (netWorth.withoutSheetCount > cut) ChartEstimatedNote(selectedSeries)
+                        if (netWorth.estimatedCount > cut) ChartEstimatedNote(null)
+                    }
+                }
             }
         }
         Spacer(Modifier.height(8.dp))

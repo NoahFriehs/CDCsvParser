@@ -66,8 +66,10 @@ internal fun WalletValueChart(
         points.map { (day, eur) -> DisplayCurrency.fromEurOn(eur, day.toEpochDays()) }
     }
     val investedSteps = remember(points, extras.invested, display.chartKey) {
-        extras.invested?.takeIf { it.size == points.size }?.let { invested ->
-            investedStepIndexes(invested).map { i -> i to DisplayCurrency.fromEurOn(invested[i], points[i].first.toEpochDays()) }
+        extras.invested?.takeIf { it.size == points.size }?.let { eur ->
+            // Every day at its own rate, like the value line: thinned before, the steps stood at old rates.
+            val invested = eur.mapIndexed { i, v -> DisplayCurrency.fromEurOn(v, points[i].first.toEpochDays()) }
+            investedStepIndexes(invested).map { i -> i to invested[i] }
         }
     }
     val dots = extras.markers.filter { it in values.indices }
