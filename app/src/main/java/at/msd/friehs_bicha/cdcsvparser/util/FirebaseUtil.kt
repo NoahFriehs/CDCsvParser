@@ -86,7 +86,7 @@ class FirebaseUtil(private val context: Context) {
             kdfIterations: Int?,
             password: String = ServicePrefs.cloudPassword,
         ): SecretKey? = when (keyModel) {
-            CoreCipher.KEY_MODEL_KEYSTORE -> CoreCipher.getOrCreateKeystoreKey()
+            CoreCipher.KEY_MODEL_KEYSTORE -> CoreCipher.existingKeystoreKey()
 
             CoreCipher.KEY_MODEL_PASSWORD -> {
                 if (password.isEmpty() || kdfSalt == null || kdfIterations == null) {

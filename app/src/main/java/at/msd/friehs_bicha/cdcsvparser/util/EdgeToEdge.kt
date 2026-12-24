@@ -23,7 +23,9 @@ object EdgeToEdge {
     fun enable(activity: Activity, root: View) {
         WindowCompat.setDecorFitsSystemWindows(activity.window, false)
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            // The cutout too: turned to landscape it sits on a side no bar covers.
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
             // With a non-overlay decor action bar in edge-to-edge mode,
             // appcompat's ActionBarOverlayLayout already folds the action
             // bar height into the TOP system inset it dispatches to this
@@ -43,13 +45,15 @@ object EdgeToEdge {
             // the system insets handed to the Compose roots so each
             // screen's M3 Scaffold does not re-apply the status/nav bar
             // heights on top (it would double them, since the Scaffold
-            // only excludes insets consumed elsewhere). Only the bars: the
-            // IME inset still reaches the Compose roots.
+            // only excludes insets consumed elsewhere). The keyboard's
+            // inset reaches them without the bar it stands on.
             WindowInsetsCompat.Builder(insets)
                 .setInsets(
-                    WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.navigationBars(),
+                    WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.navigationBars() or
+                        WindowInsetsCompat.Type.displayCutout(),
                     Insets.NONE,
                 )
+                .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, (ime.bottom - bars.bottom).coerceAtLeast(0)))
                 .build()
         }
     }

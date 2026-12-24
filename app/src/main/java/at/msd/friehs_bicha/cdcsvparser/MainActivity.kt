@@ -37,7 +37,6 @@ class MainActivity : AppCompatActivity() {
         SecureScreens.set(UiPrefs.secureScreens)
         // A slow cold start read the defaults above (the read stops waiting):
         // both flags follow the stored values once they are in.
-        val app = applicationContext
         PreferenceHelper.whenLoaded {
             Privacy.set(UiPrefs.privacyMode)
             SecureScreens.set(UiPrefs.secureScreens)

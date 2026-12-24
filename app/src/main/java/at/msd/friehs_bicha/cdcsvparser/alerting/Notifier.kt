@@ -90,7 +90,7 @@ object Notifier : AlertNotifier {
         var sent = 0
         for (line in firedLines) {
             val fired = FiredLine.parse(line) ?: run {
-                FileLog.e(TAG, "Unparseable FIRED line (contract drift?): $line")
+                FileLog.e(TAG, "Unparseable FIRED line (contract drift?): ${line.substringBefore(';')}, ${line.count { it == ';' } + 1} fields")
                 continue
             }
             val title: String
@@ -160,6 +160,7 @@ object Notifier : AlertNotifier {
                 .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(title)
                 .setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setAutoCancel(true)
                 .setContentIntent(launchIntent(appContext, id))
                 .build()
@@ -171,7 +172,7 @@ object Notifier : AlertNotifier {
                 FileLog.w(TAG, "Posting rejected (permission revoked during the pass): $e")
                 continue
             }
-            FileLog.i(TAG, "Posted ${fired::class.simpleName} notification for ${fired.id}")
+            FileLog.i(TAG, "Posted ${fired::class.simpleName} notification")
             sent++
         }
         return sent

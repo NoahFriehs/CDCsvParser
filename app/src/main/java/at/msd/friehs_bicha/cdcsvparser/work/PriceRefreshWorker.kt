@@ -1,9 +1,11 @@
 package at.msd.friehs_bicha.cdcsvparser.work
 
 import android.content.Context
+import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
@@ -124,15 +126,18 @@ class PriceRefreshWorker(context: Context, params: WorkerParameters) :
         internal fun shouldRunAlertCheck(passProducedFreshValues: Boolean, holdsPriced: () -> Boolean): Boolean =
             passProducedFreshValues || !runCatching(holdsPriced).getOrDefault(true)
 
-        /** Enqueues (or keeps) the unique periodic refresh job. */
+        /** Enqueues (or updates in place, its interval running on) the unique periodic refresh job. */
         fun enqueue(applicationContext: Context) {
             val minutes: Long = if (BuildConfig.DEBUG) 15 else 6 * 60
             val request = PeriodicWorkRequestBuilder<PriceRefreshWorker>(
                 minutes,
                 TimeUnit.MINUTES
-            ).build()
+            )
+                // Offline at the tick: it waits for the network, not for the next interval.
+                .setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED))
+                .build()
             WorkManager.getInstance(applicationContext)
-                .enqueueUniquePeriodicWork(UNIQUE_ID, ExistingPeriodicWorkPolicy.KEEP, request)
+                .enqueueUniquePeriodicWork(UNIQUE_ID, ExistingPeriodicWorkPolicy.UPDATE, request)
             FileLog.i(TAG, "Enqueued price refresh periodic work (every $minutes min).")
         }
 

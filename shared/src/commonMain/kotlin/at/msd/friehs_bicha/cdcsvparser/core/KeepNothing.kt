@@ -73,6 +73,7 @@ suspend fun CoreService.Companion.clearStoredData() = withContext(NonCancellable
     wipeHooks?.deleteLegacyDatabase()
     wipeHooks?.clearWidgets()
     wipeHooks?.forgetSyncProgress()
+    runCatching { wipeHooks?.clearCloudCache() }.onFailure { FileLog.w("KeepNothing", "The cloud cache was not cleared: $it") }
     delay(LOG_FLUSH_MS)
     FileLog.clearLog()
     val coreLog = Path(logFilePath)

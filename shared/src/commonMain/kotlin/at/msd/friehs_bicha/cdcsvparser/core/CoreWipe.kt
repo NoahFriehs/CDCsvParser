@@ -94,6 +94,7 @@ suspend fun CoreService.Companion.deleteAllData(): DataWipe.Result = withContext
             DataWipe.Step.SYNC_SOURCES ->
                 withContext(Dispatchers.IO) {
                     filesDeleted += wipeHooks?.deleteSyncFiles() ?: 0
+                    wipeHooks?.clearCloudCache()
                 }
 
             DataWipe.Step.WIDGET_SNAPSHOT ->

@@ -62,7 +62,8 @@ object PreferenceHelper {
     // One-shot flag of the post-update start-up check (the legacy
     // plaintext document re-encryption); set only after the document
     // was seen and handled.
-    const val CLOUD_MIGRATION_COMPLETED = "cloud_migration_completed"
+    /** The accounts whose cloud document was checked for the old plaintext form. */
+    const val CLOUD_MIGRATED_ACCOUNTS = "cloud_migrated_accounts"
     // The combined (multi-file) view: the history file names the live core
     // model was built from (comma-joined, "" = no combined view).
     const val COMBINED_SELECTION = "combined_selection"

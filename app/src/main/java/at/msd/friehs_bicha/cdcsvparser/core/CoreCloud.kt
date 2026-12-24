@@ -15,6 +15,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.savePath
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.walletNames
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_restore_empty
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_restore_sheet_kept
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_loading_data
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionData
@@ -27,11 +28,14 @@ import at.msd.friehs_bicha.cdcsvparser.util.FirebaseUtil
 import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
 import at.msd.friehs_bicha.cdcsvparser.util.Toasts
+import at.msd.friehs_bicha.cdcsvparser.util.delete
+import at.msd.friehs_bicha.cdcsvparser.util.exists
 import at.msd.friehs_bicha.cdcsvparser.util.mapAt
 import at.msd.friehs_bicha.cdcsvparser.util.mapListAt
+import at.msd.friehs_bicha.cdcsvparser.util.readBytes
 import at.msd.friehs_bicha.cdcsvparser.util.transactionFromCloud
 import at.msd.friehs_bicha.cdcsvparser.util.walletFromCloud
-import at.msd.friehs_bicha.cdcsvparser.util.writeText
+import at.msd.friehs_bicha.cdcsvparser.util.writeAtomic
 import at.msd.friehs_bicha.cdcsvparser.wallet.WalletData
 import at.msd.friehs_bicha.cdcsvparser.wallet.WalletXmlSerializer
 import com.google.firebase.Firebase
@@ -209,7 +213,14 @@ internal suspend fun CoreService.loadFromMap(userMap: HashMap<String, Any>, epoc
         if (dbWallets.isNullOrEmpty() && dbOutsideWallets.isNullOrEmpty() && dbTransactions.isNullOrEmpty()) {
             hasCryptoTx = false
         }
-        if ((hasCryptoTx || hasCardTx) && !isCoreInitialized) {
+        if (!hasCryptoTx && !hasCardTx) {
+            // Nothing to put in the model's place: it stays, with its files.
+            FileLog.w(TAG, "loadFromMap: the cloud document holds no rows")
+            checkAndSetModes()
+            Toasts.show(App.instance, Res.string.cloud_restore_empty, Toast.LENGTH_LONG)
+            return false
+        }
+        if (!isCoreInitialized) {
             // The C++ core is the only restore path: without the native
             // library the cloud document cannot be applied.
             FileLog.e(TAG, "Cloud restore needs the C++ core, which is unavailable.")
@@ -272,8 +283,11 @@ private fun CoreService.restoreFromExport(export: String): Boolean {
         errorCounter.post((errorCounter.value ?: 0) + 1)
         return false
     }
+    val file = Path(AppDirs.filesDir, CLOUD_EXPORT_FILE)
+    // The model may stand on an earlier restore's file: kept until this one is in.
+    val before = if (file.exists()) file.readBytes() else null
     try {
-        Path(AppDirs.filesDir, CLOUD_EXPORT_FILE).writeText(export)
+        file.writeAtomic(export)
     } catch (e: IOException) {
         FileLog.e(TAG, "Writing the cloud export failed: $e")
         errorCounter.post((errorCounter.value ?: 0) + 1)
@@ -284,8 +298,11 @@ private fun CoreService.restoreFromExport(export: String): Boolean {
     val sheetKept = OwnExportSheet.lines(export).isNotEmpty() &&
         OwnExportSheet.lines(CoreService.csvExport().orEmpty()).isNotEmpty()
     ImportPrefs.setFileType(CLOUD_EXPORT_FILE, AppType.OwnExport)
-    handleImport(null, CLOUD_EXPORT_FILE, AppType.OwnExport.ordinal)
-    val restored = ImportPrefs.modelFiles == listOf(CLOUD_EXPORT_FILE)
+    val restored = handleImport(null, CLOUD_EXPORT_FILE, AppType.OwnExport.ordinal)
+    if (!restored) {
+        FileLog.w(TAG, "Cloud restore: the document's export was refused, the model stays")
+        runCatching { if (before != null) file.writeAtomic(before) else file.delete() }
+    }
     restoredFromExport = restored
     if (restored) FileLog.i(TAG, "Cloud restore: the full model came back from the document's export")
     if (restored && sheetKept) {

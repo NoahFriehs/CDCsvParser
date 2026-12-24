@@ -99,14 +99,13 @@ object CloudMigration {
     suspend fun runFirstLaunchMigration(): Outcome = CloudBackup.exclusive { encryptLegacyDocument() }
 
     private suspend fun encryptLegacyDocument(): Outcome {
-        if (StartupPrefs.cloudMigrationCompleted) {
-            return Outcome.ALREADY_DONE
-        }
         val user = FirebaseAuth.getInstance().currentUser
         if (user == null) {
             FileLog.i(TAG, "Migration: not signed in, retrying on the next start")
             return Outcome.SIGNED_OUT
         }
+        // Per account: a second one on this phone can have an old document too.
+        if (StartupPrefs.cloudMigrationDoneFor(user.uid)) return Outcome.ALREADY_DONE
         val doc = fetchUserDoc(user.uid)?.let { FirebaseUtil.toPlainByteDoc(it) }
         if (doc == null) {
             FileLog.i(TAG, "Migration: no document (or fetch failed), retrying on the next start")
@@ -114,7 +113,7 @@ object CloudMigration {
         }
         when (CoreCipher.migrationAction(doc)) {
             CoreCipher.MigrationAction.NONE -> {
-                StartupPrefs.markCloudMigrationCompleted()
+                StartupPrefs.markCloudMigrationDone(user.uid)
                 FileLog.i(TAG, "Migration: document already encrypted (no action)")
                 return Outcome.NOTHING_ENCRYPTED
             }
@@ -124,7 +123,7 @@ object CloudMigration {
                 // re-written (a re-encrypt needs a readable document),
                 // and the restore funnel says the true thing where the
                 // data is fetched.
-                StartupPrefs.markCloudMigrationCompleted()
+                StartupPrefs.markCloudMigrationDone(user.uid)
                 FileLog.e(TAG, "Migration: document unreadable (cipher metadata); the restore funnel will surface it")
                 return Outcome.UNREADABLE
             }
@@ -136,14 +135,14 @@ object CloudMigration {
                     // A shape this app never wrote (no settings or a
                     // non-list collection): the restore path cannot use
                     // it either - never write over a guess.
-                    StartupPrefs.markCloudMigrationCompleted()
+                    StartupPrefs.markCloudMigrationDone(user.uid)
                     FileLog.e(TAG, "Migration: legacy document without a usable payload (settings/collections malformed); left alone")
                     return Outcome.UNREADABLE
                 }
                 val key = CloudKey(ServicePrefs.cloudKeyModel, ServicePrefs.cloudPassword)
                 val outcome = write(user.uid, FirebaseUtil.revisionOf(doc), appSettings, payload, key)
                 if (outcome == Outcome.RE_ENCRYPTED) {
-                    StartupPrefs.markCloudMigrationCompleted()
+                    StartupPrefs.markCloudMigrationDone(user.uid)
                     FileLog.i(TAG, "Migration: legacy document re-encrypted under the key model in force")
                 } else {
                     FileLog.w(TAG, "Migration: not re-encrypted ($outcome); retrying on the next start")
@@ -206,7 +205,7 @@ object CloudMigration {
                         // pre-change password (the settings may already
                         // hold the new one by the time this runs).
                         when (model) {
-                            CoreCipher.KEY_MODEL_KEYSTORE -> CoreCipher.getOrCreateKeystoreKey()
+                            CoreCipher.KEY_MODEL_KEYSTORE -> CoreCipher.existingKeystoreKey()
 
                             CoreCipher.KEY_MODEL_PASSWORD -> if (
                                 oldPassword.isEmpty() || salt == null || iterations == null

@@ -27,6 +27,9 @@ interface WipeHooks {
     /** The home-screen widget snapshots; how many were deleted. */
     suspend fun clearWidgets(): Int
 
+    /** What the cloud service keeps on this device (the document's copy, a queued upload). */
+    suspend fun clearCloudCache() = Unit
+
     /** The connected sources start over: their fetched rows are gone from this device. */
     suspend fun forgetSyncProgress() = Unit
 }

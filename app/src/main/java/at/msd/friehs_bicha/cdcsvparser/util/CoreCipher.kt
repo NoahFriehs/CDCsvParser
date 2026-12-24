@@ -43,8 +43,7 @@ import kotlin.concurrent.Volatile
  * for this build and must be reported as such - never as "wrong key" - so
  * an old app reading a future document says the true thing.
  *
- * Pure JVM (no Android framework types): the Keystore access is the only
- * platform-bound part; unit tests substitute a plain JCE AES key for the
+ * The Keystore access is the only platform-bound part; unit tests substitute a plain JCE AES key for the
  * device-bound key, which exercises the exact same encrypt/decrypt path.
  */
 object CoreCipher {
@@ -73,7 +72,8 @@ object CoreCipher {
 
     const val KDF_ALGORITHM = "PBKDF2withHmacSHA256"
     const val KDF_SALT_BYTES = 16
-    const val KDF_ITERATIONS = 210_000
+    /** For HMAC-SHA256 (each document names its own count, so older ones still open). */
+    const val KDF_ITERATIONS = 600_000
 
     const val GCM_IV_BYTES = 12
     const val GCM_TAG_BITS = 128
@@ -417,10 +417,21 @@ object CoreCipher {
      * refuses (e.g. a JVM unit test) - the caller treats that as
      * "no key right now" (the KEY_UNAVAILABLE error state).
      */
-    fun getOrCreateKeystoreKey(): SecretKey? {
+    fun getOrCreateKeystoreKey(): SecretKey? = deviceKey { keystoreKey(KEYSTORE_ALIAS) }
+
+    /**
+     * The device key for READING a document: null when this device never
+     * made one or lost it. Creating one here would fail later as "damaged
+     * document" instead of naming the missing key.
+     */
+    fun existingKeystoreKey(): SecretKey? = deviceKey {
+        KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.getKey(KEYSTORE_ALIAS, null) as? SecretKey
+    }
+
+    private fun deviceKey(read: () -> SecretKey?): SecretKey? {
         keystoreKey?.let { return it }
         val key = try {
-            keystoreKey(KEYSTORE_ALIAS)
+            read() ?: return null
         } catch (e: Exception) {
             FileLog.e(TAG, "Keystore key unavailable: ${e.message}")
             return null

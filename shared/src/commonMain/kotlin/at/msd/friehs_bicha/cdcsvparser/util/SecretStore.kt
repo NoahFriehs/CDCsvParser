@@ -17,6 +17,7 @@ import kotlinx.atomicfu.locks.synchronized
 object SecretStore {
 
     const val FILE = "app_secrets.bin"
+    const val TEMP_DIR = "secrets_tmp"
     /** The device key the app's cipher seals with. */
     const val KEY_ALIAS = "cdcsv_app_secrets_key"
     private const val TAG = "SecretStore"
@@ -42,7 +43,12 @@ object SecretStore {
         val secrets = load()?.toMutableMap() ?: return@synchronized false
         if (value.isEmpty()) secrets.remove(key) else secrets[key] = value
         try {
-            file().writeAtomic(cipher().seal(Json.encodeToString(serializer, secrets).encodeToByteArray()))
+            val file = file()
+            // A killed write leaves its temp file: in a folder the backup rules exclude.
+            file.writeAtomic(
+                cipher().seal(Json.encodeToString(serializer, secrets).encodeToByteArray()),
+                tempDir = file.parent?.let { Path(it, TEMP_DIR) },
+            )
             cache = secrets
             true
         } catch (e: Exception) {

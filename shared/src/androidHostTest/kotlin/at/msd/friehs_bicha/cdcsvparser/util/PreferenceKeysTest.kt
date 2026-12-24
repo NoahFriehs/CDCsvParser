@@ -52,7 +52,7 @@ class PreferenceKeysTest {
         assertEquals("", ServicePrefs.llmBaseUrl)
         assertEquals("", ServicePrefs.llmModel)
         assertEquals(ServicePrefs.KEY_MODEL_KEYSTORE, ServicePrefs.cloudKeyModel)
-        assertFalse(StartupPrefs.cloudMigrationCompleted)
+        assertFalse(StartupPrefs.cloudMigrationDoneFor("a"))
         assertEquals(emptyList<String>(), ImportPrefs.modelFiles)
         assertFalse(ImportPrefs.hasModelFilesRecord)
         assertNull(ImportPrefs.fileType("a.csv"))
@@ -87,7 +87,7 @@ class PreferenceKeysTest {
                 "llm_base_url" to "http://host:8080",
                 "llm_model" to "qwen",
                 "cloud_key_model" to ServicePrefs.KEY_MODEL_PASSWORD,
-                "cloud_migration_completed" to true,
+                "cloud_migrated_accounts" to "a",
                 "model_files" to "a.csv, b.csv",
                 "file_types" to "a.csv=${AppType.values().last().name}",
             )
@@ -115,7 +115,8 @@ class PreferenceKeysTest {
         assertEquals("http://host:8080", ServicePrefs.llmBaseUrl)
         assertEquals("qwen", ServicePrefs.llmModel)
         assertEquals(ServicePrefs.KEY_MODEL_PASSWORD, ServicePrefs.cloudKeyModel)
-        assertTrue(StartupPrefs.cloudMigrationCompleted)
+        assertTrue(StartupPrefs.cloudMigrationDoneFor("a"))
+        assertFalse(StartupPrefs.cloudMigrationDoneFor("b"))
         assertEquals(listOf("a.csv", "b.csv"), ImportPrefs.modelFiles)
         assertTrue(ImportPrefs.hasModelFilesRecord)
         assertEquals(AppType.values().last(), ImportPrefs.fileType("a.csv"))
@@ -153,7 +154,8 @@ class PreferenceKeysTest {
         ServicePrefs.llmBaseUrl = "u"
         ServicePrefs.llmModel = "m"
         ServicePrefs.cloudKeyModel = "password"
-        StartupPrefs.markCloudMigrationCompleted()
+        StartupPrefs.markCloudMigrationDone("a")
+        StartupPrefs.markCloudMigrationDone("b")
         ImportPrefs.modelFiles = listOf("x", "x", "y")
         ImportPrefs.setFileType("f", AppType.values().last())
 
@@ -180,7 +182,7 @@ class PreferenceKeysTest {
         assertEquals("u", PreferenceStore.cachedString("llm_base_url"))
         assertEquals("m", PreferenceStore.cachedString("llm_model"))
         assertEquals("password", PreferenceStore.cachedString("cloud_key_model"))
-        assertEquals(true, PreferenceStore.cachedBoolean("cloud_migration_completed"))
+        assertEquals("a,b", PreferenceStore.cachedString("cloud_migrated_accounts"))
         assertEquals("x,y", PreferenceStore.cachedString("model_files"))
         assertEquals("f=${AppType.values().last().name}", PreferenceStore.cachedString("file_types"))
     }

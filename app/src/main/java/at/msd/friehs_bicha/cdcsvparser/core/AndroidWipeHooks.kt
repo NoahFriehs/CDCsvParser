@@ -6,7 +6,13 @@ import at.msd.friehs_bicha.cdcsvparser.sync.SyncStore
 import at.msd.friehs_bicha.cdcsvparser.util.AndroidPreferences
 import at.msd.friehs_bicha.cdcsvparser.widget.MonthWidgetStore
 import at.msd.friehs_bicha.cdcsvparser.widget.WidgetStore
+import com.google.android.gms.tasks.Tasks
+import com.google.firebase.Firebase
+import com.google.firebase.firestore.firestore
 import java.io.File
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** The app's own stores in a wipe: the legacy DB, the DataStore, the sync state, the widgets. */
 class AndroidWipeHooks(private val context: Context) : WipeHooks {
@@ -22,5 +28,17 @@ class AndroidWipeHooks(private val context: Context) : WipeHooks {
     override suspend fun clearWidgets(): Int =
         listOf(WidgetStore.clear(context), MonthWidgetStore.clear(context)).count { it }
 
+    override suspend fun clearCloudCache() = withContext(Dispatchers.IO) {
+        // The cache can only be deleted while the client is down; the next call starts a new one.
+        val db = Firebase.firestore
+        Tasks.await(db.terminate(), CLOUD_CACHE_SECONDS, TimeUnit.SECONDS)
+        Tasks.await(db.clearPersistence(), CLOUD_CACHE_SECONDS, TimeUnit.SECONDS)
+        Unit
+    }
+
     override suspend fun forgetSyncProgress() = SyncStore.forgetProgress()
+
+    private companion object {
+        const val CLOUD_CACHE_SECONDS = 10L
+    }
 }

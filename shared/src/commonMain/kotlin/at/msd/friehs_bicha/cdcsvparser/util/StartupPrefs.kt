@@ -1,7 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.util
 
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.KEEP_NOTHING
-import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.CLOUD_MIGRATION_COMPLETED
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.CLOUD_MIGRATED_ACCOUNTS
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.FAST_START_ENABLED
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.IS_APPMODEL_SAVED_LOCAL
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.IS_DATA_LOCAL
@@ -71,15 +71,20 @@ object StartupPrefs {
         }
 
     /**
-     * Whether the one-shot post-update cloud migration already ran. Set
-     * only after the cloud document was seen and handled (signed-out
+     * Whether the one-shot post-update cloud migration already ran for the
+     * account [uid]. Set only after the cloud document was seen and handled (signed-out
      * starts and failed fetches keep it unset, so the check retries on the
      * next launch).
      */
-    val cloudMigrationCompleted: Boolean
-        get() = PreferenceStore.bool(CLOUD_MIGRATION_COMPLETED, false)
+    fun cloudMigrationDoneFor(uid: String): Boolean = uid in migratedAccounts()
 
-    fun markCloudMigrationCompleted() = PreferenceStore.write(CLOUD_MIGRATION_COMPLETED, true)
+    fun markCloudMigrationDone(uid: String) =
+        PreferenceStore.write(CLOUD_MIGRATED_ACCOUNTS, (migratedAccounts() + uid).joinToString(","))
+
+    private fun migratedAccounts(): Set<String> {
+        PreferenceStore.awaitLoaded()
+        return PreferenceStore.cachedString(CLOUD_MIGRATED_ACCOUNTS).orEmpty().split(',').filterTo(linkedSetOf()) { it.isNotEmpty() }
+    }
 
     private fun PreferenceStore.bool(key: String): Boolean? {
         awaitLoaded()

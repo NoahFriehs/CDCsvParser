@@ -110,10 +110,11 @@ fun Path.appendText(text: String) =
  * Replaces this file with [bytes] through a temp file in the same
  * directory: a kill mid-write leaves the old file, never a truncated one.
  * Throws when the write fails (the old file is then untouched).
+ * [tempDir]: another directory of the same file system for the temp file.
  */
-fun Path.writeAtomic(bytes: ByteArray) {
+fun Path.writeAtomic(bytes: ByteArray, tempDir: Path? = null) {
     if (SessionFiles.holds(this)) return SessionFiles.write(this, bytes)
-    val dir = parent ?: throw IOException("no directory: $this")
+    val dir = tempDir?.also { it.mkdirs() } ?: parent ?: throw IOException("no directory: $this")
     val tmp = Path(dir, "$name.${Random.nextLong().toULong()}.tmp")
     try {
         tmp.writeBytes(bytes)

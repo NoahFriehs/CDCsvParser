@@ -83,6 +83,9 @@ class MonthSnapshotTest {
         val s = MonthSnapshot.of(dec, listOf(cat("DINING", 1234.4)), emptyList(), null, now, "USD", 1.1)
         assertEquals("1,358 $", s.amountText(s.spentEur, false, Locale.US))
         assertEquals(Privacy.MASK, s.amountText(s.spentEur, true, Locale.US))
+        // Whole numbers: a few cents below zero are 0, not "-0".
+        for (cents in listOf(-0.3, -0.5, -0.004, 0.0)) assertEquals("0 €", s.copy(currency = "EUR", perEur = 1.0).amountText(cents, false, Locale.US))
+        assertEquals("-1 €", s.copy(currency = "EUR", perEur = 1.0).amountText(-0.6, false, Locale.US))
         assertEquals(s, MonthSnapshot.decode(MonthSnapshot.encode(s)))
         assertNull(MonthSnapshot.decode("{"))
     }

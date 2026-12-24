@@ -13,7 +13,6 @@ import java.time.Instant
 import java.time.YearMonth
 import java.time.ZoneId
 import java.util.Locale
-import kotlin.math.abs
 
 /**
  * What the "this month" widget shows: the month's spending (card + bank,
@@ -67,8 +66,8 @@ data class MonthSnapshot(
     /** [eur] in the display currency, masked in privacy mode. */
     fun amountText(eur: Double, privacy: Boolean, locale: Locale): String {
         if (privacy) return Privacy.MASK
-        var shown = eur * perEur
-        if (abs(shown) < 0.005) shown = 0.0
+        // Rounded before formatting: the pattern writes -0.3 as "-0".
+        val shown = Math.rint(eur * perEur) + 0.0
         val df = DecimalFormat("#,##0", DecimalFormatSymbols.getInstance(locale))
         return df.format(shown) + " " + DisplayCurrency.symbolOf(currency)
     }

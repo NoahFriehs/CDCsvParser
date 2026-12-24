@@ -607,4 +607,9 @@ class CoreCipherTest {
         assertTrue("got $busy", busy != null && busy !is UnreadableSecretException)
         assertThrows(UnreadableSecretException::class.java) { KeystoreSecretCipher(KEY_B).open(sealed) }
     }
+
+    @Test
+    fun `the password key costs what is advised for its hash`() {
+        assertTrue(CoreCipher.KDF_ITERATIONS >= 600_000)
+    }
 }
