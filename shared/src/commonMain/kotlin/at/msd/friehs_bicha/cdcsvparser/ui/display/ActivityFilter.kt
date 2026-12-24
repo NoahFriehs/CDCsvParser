@@ -54,7 +54,7 @@ val TransactionRow.kindKey: StringResource get() = kindLabel ?: OTHER_KIND
 
 /**
  * The Activity filter: each set is "any of" (empty = no restriction), the
- * sets combine with "and"; [manualOnly] is the Manual chip. Pure: the view
+ * sets and the [range] combine with "and"; [manualOnly] is the Manual chip. Pure: the view
  * model applies it, the sheets list the [options] the rows offer.
  */
 data class ActivityFilter(
@@ -63,6 +63,9 @@ data class ActivityFilter(
     val kinds: Set<StringResource> = emptySet(),
     val sources: Set<RowSource> = emptySet(),
     val manualOnly: Boolean = false,
+    /** null = all days. */
+    val range: ActivityRange? = null,
+    val order: ActivityOrder = ActivityOrder.NEWEST,
 ) {
     fun matches(row: TransactionRow): Boolean {
         val q = query.trim().lowercase()
@@ -71,11 +74,12 @@ data class ActivityFilter(
             (assets.isEmpty() || row.currency in assets || row.swappedFrom in assets) &&
             (kinds.isEmpty() || row.kindKey in kinds) &&
             (sources.isEmpty() || row.source in sources) &&
-            (!manualOnly || row.source == RowSource.MANUAL)
+            (!manualOnly || row.source == RowSource.MANUAL) &&
+            (range == null || row.day in range)
     }
 
     /** Any chip active (the search field aside). */
-    val active: Boolean get() = assets.isNotEmpty() || kinds.isNotEmpty() || sources.isNotEmpty() || manualOnly
+    val active: Boolean get() = assets.isNotEmpty() || kinds.isNotEmpty() || sources.isNotEmpty() || manualOnly || range != null
 
     /**
      * This filter without the values [options] no longer offer: a chip whose

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -30,6 +31,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,13 +54,26 @@ import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.activity_add
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.activity_range_all
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.activity_range_last_12_months
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.activity_range_last_month
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.activity_range_last_year
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.activity_range_this_month
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.activity_range_this_year
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.activity_sort
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.activity_sort_largest
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.activity_sort_newest
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.activity_sort_oldest
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.activity_sort_smallest
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.filter_asset
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.filter_clear
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.filter_coin_list
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.filter_manual
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.filter_picked_more
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.filter_source
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.filter_time
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.filter_type
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.range_custom
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.search_clear
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.search_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_bank
@@ -72,23 +87,31 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_kraken
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_mapped
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_other
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_trade_republic
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_transactions
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ActivityFilter
+import at.msd.friehs_bicha.cdcsvparser.ui.display.ActivityOrder
+import at.msd.friehs_bicha.cdcsvparser.ui.display.ActivityRange
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ChipOrder
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
+import at.msd.friehs_bicha.cdcsvparser.ui.display.RangePreset
 import at.msd.friehs_bicha.cdcsvparser.ui.display.RowSource
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ScrollToTopOnReselect
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.TopTab
+import at.msd.friehs_bicha.cdcsvparser.util.now
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** From this many assets the asset sheet gets a search field. */
 private const val ASSET_SHEET_SEARCH_FROM = 10
 
 /** Which filter sheet is open. */
-private enum class FilterSheet { ASSET, TYPE, SOURCE }
+private enum class FilterSheet { ASSET, TYPE, SOURCE, RANGE, CUSTOM_RANGE, ORDER }
 
 @Composable
 fun TransactionsScreen(
@@ -151,6 +174,11 @@ fun TransactionsScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 DropdownChip(
+                    label = filter.range?.let { rangeLabel(it) } ?: stringResource(Res.string.filter_time),
+                    selected = filter.range != null,
+                    onClick = { sheet = FilterSheet.RANGE },
+                )
+                DropdownChip(
                     label = chipLabel(stringResource(Res.string.filter_asset), assets.filter { it in filter.assets }.map { Securities.label(it, fundNames) }),
                     selected = filter.assets.isNotEmpty(),
                     onClick = { sheet = FilterSheet.ASSET },
@@ -181,6 +209,19 @@ fun TransactionsScreen(
                         modifier = Modifier.a11yTarget(),
                     )
                 }
+                DropdownChip(
+                    label = stringResource(filter.order.labelRes),
+                    selected = filter.order != ActivityOrder.NEWEST,
+                    onClick = { sheet = FilterSheet.ORDER },
+                )
+            }
+            if (filter.active || filter.query.isNotBlank()) {
+                Text(
+                    pluralStringResource(Res.plurals.wallet_transactions, rows.size, rows.size),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
             }
 
             ScrollToTopOnReselect(TopTab.ACTIVITY, listState)
@@ -191,6 +232,7 @@ fun TransactionsScreen(
                     .fillMaxWidth()
                     .weight(1f),
                 state = listState,
+                byMonth = filter.order.byDate,
             )
         }
     }
@@ -216,6 +258,43 @@ fun TransactionsScreen(
             options = options.sources.map { it to sourceLabels.getValue(it) },
             selected = filter.sources,
             onChange = { applyFilter(filter.copy(sources = it)) },
+            onDismiss = { sheet = null },
+        )
+        FilterSheet.RANGE -> ChoiceSheet(
+            title = stringResource(Res.string.filter_time),
+            options = listOf<RangePreset?>(null).plus(RangePreset.entries).map { it to stringResource(it.labelRes) },
+            selected = filter.range?.preset,
+            onPick = { preset ->
+                if (preset == RangePreset.CUSTOM) {
+                    sheet = FilterSheet.CUSTOM_RANGE
+                } else {
+                    applyFilter(filter.copy(range = preset?.let { ActivityRange.of(it, LocalDate.now()) }))
+                    sheet = null
+                }
+            },
+            onDismiss = { sheet = null },
+        )
+        FilterSheet.CUSTOM_RANGE -> {
+            val today = remember { LocalDate.now() }
+            ChartRangeDialog(
+                today = today,
+                minDate = remember(allRows) { allRows.mapNotNull { it.day }.minOrNull()?.coerceAtMost(today) ?: today },
+                initial = filter.range?.takeIf { it.preset == RangePreset.CUSTOM }?.let { it.from to it.to },
+                onDismiss = { sheet = null },
+                onApply = { (from, to) ->
+                    applyFilter(filter.copy(range = ActivityRange.custom(from, to)))
+                    sheet = null
+                },
+            )
+        }
+        FilterSheet.ORDER -> ChoiceSheet(
+            title = stringResource(Res.string.activity_sort),
+            options = ActivityOrder.entries.map { it to stringResource(it.labelRes) },
+            selected = filter.order,
+            onPick = {
+                applyFilter(filter.copy(order = it))
+                sheet = null
+            },
             onDismiss = { sheet = null },
         )
         null -> Unit
@@ -285,6 +364,55 @@ private fun <K> FilterSheetContent(
         }
     }
 }
+
+/** A single-choice sheet: a pick applies at once. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun <K> ChoiceSheet(
+    title: String,
+    options: List<Pair<K, String>>,
+    selected: K,
+    onPick: (K) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp))
+        LazyColumn(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+            items(options.size) { i ->
+                val (key, label) = options[i]
+                ListItem(
+                    headlineContent = { Text(label) },
+                    leadingContent = { RadioButton(selected = key == selected, onClick = null) },
+                    modifier = Modifier.selectable(selected = key == selected, role = Role.RadioButton, onClick = { onPick(key) }),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun rangeLabel(range: ActivityRange): String =
+    if (range.preset == RangePreset.CUSTOM) "${DateFormats.shortDay(range.from)} – ${DateFormats.shortDay(range.to)}"
+    else stringResource(range.preset.labelRes)
+
+private val RangePreset?.labelRes: StringResource
+    get() = when (this) {
+        null -> Res.string.activity_range_all
+        RangePreset.THIS_MONTH -> Res.string.activity_range_this_month
+        RangePreset.LAST_MONTH -> Res.string.activity_range_last_month
+        RangePreset.THIS_YEAR -> Res.string.activity_range_this_year
+        RangePreset.LAST_YEAR -> Res.string.activity_range_last_year
+        RangePreset.LAST_12_MONTHS -> Res.string.activity_range_last_12_months
+        RangePreset.CUSTOM -> Res.string.range_custom
+    }
+
+private val ActivityOrder.labelRes: StringResource
+    get() = when (this) {
+        ActivityOrder.NEWEST -> Res.string.activity_sort_newest
+        ActivityOrder.OLDEST -> Res.string.activity_sort_oldest
+        ActivityOrder.LARGEST -> Res.string.activity_sort_largest
+        ActivityOrder.SMALLEST -> Res.string.activity_sort_smallest
+    }
 
 /** A rounded search field (the M3 search-bar look) with a clear button. */
 @Composable

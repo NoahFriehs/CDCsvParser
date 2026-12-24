@@ -87,9 +87,9 @@ class TransactionsViewModel(
     val filter: StateFlow<ActivityFilter> =
         effectiveFilter.flowOn(compute).stateIn(viewModelScope, SharingStarted.Lazily, ActivityFilter())
 
-    /** The rows matching the search and the filter chips. */
+    /** The rows matching the search and the filter chips, in the chosen order. */
     val visibleRows: StateFlow<List<TransactionRow>> =
-        combine(rows, effectiveFilter) { list, filter -> list.filter { row -> filter.matches(row) } }
+        combine(rows, effectiveFilter) { list, filter -> filter.order.sort(list.filter { row -> filter.matches(row) }) }
             .flowOn(compute)
             .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 

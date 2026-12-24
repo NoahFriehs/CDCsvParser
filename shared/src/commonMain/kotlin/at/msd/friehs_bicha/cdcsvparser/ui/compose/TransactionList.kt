@@ -71,8 +71,12 @@ fun TransactionList(
     /** Items above the rows that scroll away with them (a screen's summary). */
     header: (LazyListScope.() -> Unit)? = null,
     state: LazyListState = rememberLazyListState(),
+    /** Month headers; off when the rows are not in date order. */
+    byMonth: Boolean = true,
 ) {
-    val items = remember(rows) { groupTransactionItems(rows) }
+    val items = remember(rows, byMonth) {
+        if (byMonth) groupTransactionItems(rows) else rows.map { TransactionListItem.RowItem(it) }
+    }
     // MOD 2.6: rows stagger in during the initial settle only.
     val settleStartedAt = rememberListSettleStart()
     LazyColumn(
