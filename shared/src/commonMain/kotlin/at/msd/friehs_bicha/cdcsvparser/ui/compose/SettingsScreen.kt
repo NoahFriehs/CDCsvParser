@@ -1,5 +1,9 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings_summary_keep_nothing
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_nothing_blocks_start
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_nothing_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_nothing
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -132,6 +136,9 @@ fun SettingsScreen(
     /** Keep the data on the device and open on it at the next start (one switch). */
     keepLocal: Boolean,
     onKeepLocalChange: (Boolean) -> Unit,
+    /** "Keep no data on this device": it rules out [keepLocal]. */
+    keepNothing: Boolean,
+    onKeepNothingChange: (Boolean) -> Unit,
     /** The summary delta chip's basis: true = 30 days, false = 24 h. */
     deltaBasis30d: Boolean,
     onDeltaBasis30dChange: (Boolean) -> Unit,
@@ -198,7 +205,11 @@ fun SettingsScreen(
                             if (Privacy.hidden) Res.string.settings_summary_privacy_on else Res.string.settings_summary_privacy_off,
                         ) + " · " + display.code,
                         SettingsPage.DATA to stringResource(
-                            if (keepLocal) Res.string.settings_summary_keep_on else Res.string.settings_summary_keep_off,
+                            when {
+                                keepNothing -> Res.string.settings_summary_keep_nothing
+                                keepLocal -> Res.string.settings_summary_keep_on
+                                else -> Res.string.settings_summary_keep_off
+                            },
                         ),
                         SettingsPage.SOURCES to stringResource(Res.string.settings_summary_sources),
                         SettingsPage.AI to stringResource(Res.string.settings_summary_ai),
@@ -332,10 +343,19 @@ fun SettingsScreen(
                 SettingsPage.DATA -> {
                     SwitchRow(
                         label = stringResource(Res.string.keep_data_local),
-                        supporting = stringResource(Res.string.keep_data_local_hint),
-                        checked = keepLocal,
-                        enabled = true,
+                        supporting = stringResource(
+                            if (keepNothing) Res.string.keep_nothing_blocks_start else Res.string.keep_data_local_hint,
+                        ),
+                        checked = keepLocal && !keepNothing,
+                        enabled = !keepNothing,
                         onCheckedChange = onKeepLocalChange,
+                    )
+                    SwitchRow(
+                        label = stringResource(Res.string.keep_nothing),
+                        supporting = stringResource(Res.string.keep_nothing_hint),
+                        checked = keepNothing,
+                        enabled = true,
+                        onCheckedChange = onKeepNothingChange,
                     )
                     Spacer(Modifier.height(8.dp))
                     SettingsAction(

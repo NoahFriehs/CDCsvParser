@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
+import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 import kotlin.concurrent.Volatile
@@ -16,7 +17,8 @@ object AppStart {
 
     /** Fast start: "Store data local" + "Enable fast start" on and a saved state present. */
     fun localModel(): Boolean =
-        StartupPrefs.fastStartEnabled &&
+        LocalData.keeps &&
+            StartupPrefs.fastStartEnabled &&
             StartupPrefs.isDataLocal &&
             StartupPrefs.isAppModelSavedLocal
 

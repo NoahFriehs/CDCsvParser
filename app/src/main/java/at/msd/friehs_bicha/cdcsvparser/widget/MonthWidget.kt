@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.widget
 
+import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import android.content.Context
 import android.text.format.DateUtils
 import androidx.compose.runtime.Composable
@@ -105,7 +106,7 @@ private fun MonthContent(snapshot: MonthSnapshot?, privacy: Boolean) {
     ) {
         if (snapshot == null) {
             Text(
-                text = context.getString(R.string.month_widget_empty),
+                text = context.getString(if (LocalData.keeps) R.string.month_widget_empty else R.string.widget_no_data_kept),
                 style = TextStyle(color = onCard, fontSize = 13.sp),
             )
             return@Column

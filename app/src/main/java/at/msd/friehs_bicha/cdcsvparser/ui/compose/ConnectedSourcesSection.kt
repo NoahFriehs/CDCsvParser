@@ -1,5 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.needs_kept_data
+import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -95,7 +97,7 @@ fun ConnectedSourcesSection() {
     }
 
     Text(
-        stringResource(Res.string.sync_help),
+        stringResource(if (LocalData.keeps) Res.string.sync_help else Res.string.needs_kept_data),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

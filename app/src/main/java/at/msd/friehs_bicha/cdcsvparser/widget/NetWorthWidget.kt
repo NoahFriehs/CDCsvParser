@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.widget
 
+import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -116,7 +117,7 @@ private fun WidgetContent(snapshot: WidgetSnapshot?, privacy: Boolean) {
     ) {
         if (snapshot == null) {
             Text(
-                text = context.getString(R.string.widget_empty),
+                text = context.getString(if (LocalData.keeps) R.string.widget_empty else R.string.widget_no_data_kept),
                 style = TextStyle(color = onCard, fontSize = 13.sp),
             )
             return@Column

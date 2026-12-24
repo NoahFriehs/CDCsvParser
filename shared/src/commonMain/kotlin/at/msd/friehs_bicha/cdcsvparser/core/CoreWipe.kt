@@ -1,5 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
+import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
+import at.msd.friehs_bicha.cdcsvparser.util.LocalData
+import at.msd.friehs_bicha.cdcsvparser.util.SessionFiles
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.AssetLogos
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
@@ -77,6 +80,9 @@ suspend fun CoreService.Companion.deleteAllData(): DataWipe.Result = withContext
             DataWipe.Step.DATASTORE -> {
                 wipeHooks?.clearPreferences()
                 SecretStore.clear()
+                SessionFiles.clear()
+                // The one setting that survives: without it the app would keep data again unasked.
+                if (!LocalData.keeps) StartupPrefs.keepNothing = true
             }
 
             DataWipe.Step.PRICE_CACHE_MEMORY -> {

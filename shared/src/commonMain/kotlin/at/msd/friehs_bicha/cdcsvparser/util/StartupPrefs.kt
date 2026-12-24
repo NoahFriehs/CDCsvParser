@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.util
 
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.KEEP_NOTHING
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.CLOUD_MIGRATION_COMPLETED
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.FAST_START_ENABLED
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.IS_APPMODEL_SAVED_LOCAL
@@ -16,6 +17,11 @@ object StartupPrefs {
     var isDataLocal: Boolean
         get() = dataLocalDefault(PreferenceStore.bool(IS_DATA_LOCAL), fastStartEnabled)
         set(value) = PreferenceStore.write(IS_DATA_LOCAL, value)
+
+    /** "Keep no data on this device"; [LocalData] is the live state. */
+    var keepNothing: Boolean
+        get() = PreferenceStore.bool(KEEP_NOTHING, false)
+        set(value) = PreferenceStore.write(KEEP_NOTHING, value)
 
     /**
      * One Settings switch sets both flags, and fast start needs the local

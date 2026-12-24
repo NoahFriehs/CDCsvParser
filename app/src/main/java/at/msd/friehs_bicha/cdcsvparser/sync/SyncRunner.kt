@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.sync
 
+import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import at.msd.friehs_bicha.cdcsvparser.core.orBusy
 import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
@@ -21,6 +22,8 @@ object SyncRunner {
     /** Syncs [only] (an id) or every source; returns the rows added. */
     @Synchronized
     fun syncAll(only: String? = null): Int {
+        // Its rows live in stored files: nothing to add them to.
+        if (!LocalData.keeps) return 0
         var total = 0
         for (source in SyncStore.sources().filter { only == null || it.id == only }) {
             val result = runCatching { syncOne(source) }

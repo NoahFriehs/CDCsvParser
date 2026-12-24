@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.logging
 
+import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 import at.msd.friehs_bicha.cdcsvparser.util.LogPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.serialDispatcher
@@ -92,7 +93,7 @@ class FileLog {
         private fun startWriterThread() {
             if (writer?.isActive == true) return
             writer = writerScope.launch {
-                LogFileWriter(logQueue, console, { logFileEpoch }, file = { getLogFiles() }).run()
+                LogFileWriter(logQueue, console, { logFileEpoch }, keep = { LocalData.keeps }, file = { getLogFiles() }).run()
             }
         }
 

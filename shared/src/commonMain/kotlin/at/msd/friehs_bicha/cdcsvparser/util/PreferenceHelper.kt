@@ -28,6 +28,7 @@ object PreferenceHelper {
     const val USE_STRICT_TYPE_KEY = "use_strict_app_type"
     const val IS_DATA_LOCAL = "is_data_local"
     const val IS_APPMODEL_SAVED_LOCAL = "is_appmodel_saved_local"
+    const val KEEP_NOTHING = "keep_no_data"
     const val FAST_START_ENABLED = "fast_start_enabled"
     const val LOG_FILENAME = "LOG_FILENAME"
     const val CHART_BENCHMARK = "chart_benchmark"

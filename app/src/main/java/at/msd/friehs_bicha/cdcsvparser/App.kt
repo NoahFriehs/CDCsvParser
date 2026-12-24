@@ -1,5 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser
 
+import at.msd.friehs_bicha.cdcsvparser.core.clearStoredData
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceStore
+import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import android.app.Application
 import android.content.Context
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
@@ -57,6 +60,7 @@ class App : Application() {
         // launch until the document was seen or is handled.
         cloudScope.launch { CloudMigration.runFirstLaunchMigration() }
         cloudScope.launch { deleteLegacyDatabase(this@App) }
+        cloudScope.launch { if (!LocalData.keeps) CoreService.clearStoredData() }
         // The display currency's rate (amounts show in EUR until it is known).
         cloudScope.launch { DisplayRates.loadAndRefresh() }
     }
@@ -82,6 +86,9 @@ class App : Application() {
         if (BuildConfig.DEBUG) runPriceCheckNow = { PriceRefreshWorker.runOnceNow(this) }
         // Before the log: it reads its stored level and name, and a read waits for the load.
         AndroidPreferences.init(this)
+        LocalData.load()
+        // A slow start read the default above.
+        PreferenceStore.whenLoaded(LocalData::load)
         FileLog.init()
         CoreService.isInitialized // init core service companion to check for .so
     }

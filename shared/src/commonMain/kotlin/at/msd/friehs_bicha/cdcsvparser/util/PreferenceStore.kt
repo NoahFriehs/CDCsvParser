@@ -186,7 +186,40 @@ object PreferenceStore {
         }
     }
 
+    /**
+     * What the settings store says about the user's data (the model's files,
+     * their types and mappings): for this session only while no data is kept.
+     */
+    private val dataKeys = listOf(
+        PreferenceHelper.MODEL_FILES,
+        PreferenceHelper.COMBINED_SELECTION,
+        PreferenceHelper.FILE_TYPES,
+        PreferenceHelper.FILE_PROFILES,
+        PreferenceHelper.PARTIAL_IMPORT_FILES,
+        PreferenceHelper.IS_APPMODEL_SAVED_LOCAL,
+    )
+
+    /** Drops [dataKeys] from the store; this session goes on with the cached values. */
+    internal suspend fun dropStoredData() {
+        val ds = dataStore ?: return
+        // In the write lane: a write queued before the switch must not land after this.
+        writes.launch {
+            try {
+                ds.edit { prefs -> dataKeys.forEach { prefs.remove(stringPreferencesKey(it)) } }
+            } catch (e: Exception) {
+                FileLog.e(TAG, "dropping the stored file names failed: $e")
+            }
+        }.join()
+    }
+
+    /** Stores this session's [dataKeys] (data is kept again). */
+    internal fun storeSessionData() = dataKeys.forEach { key ->
+        val value = synchronized(cacheLock) { cache[key] }
+        if (value != null) persist(key, value)
+    }
+
     fun persist(key: String, value: Any?) {
+        if (!LocalData.keeps && key in dataKeys) return
         val ds = dataStore ?: return
         writes.launch {
             try {

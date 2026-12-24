@@ -6,6 +6,14 @@ import at.msd.friehs_bicha.cdcsvparser.ui.nav.ImportDispatch
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceStore
+import at.msd.friehs_bicha.cdcsvparser.util.LocalData
+import at.msd.friehs_bicha.cdcsvparser.util.SessionFiles
+import at.msd.friehs_bicha.cdcsvparser.util.writeText
+import at.msd.friehs_bicha.cdcsvparser.util.appendText
+import at.msd.friehs_bicha.cdcsvparser.util.readLines
+import at.msd.friehs_bicha.cdcsvparser.util.delete
+import at.msd.friehs_bicha.cdcsvparser.util.exists
+import kotlinx.coroutines.runBlocking
 import kotlinx.io.files.Path
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -109,6 +117,8 @@ class CoreModelFlowTest {
     @After
     fun tearDown() {
         settle()
+        LocalData.set(true)
+        SessionFiles.clear()
         CoreService.codec = before
         CoreService.isCoreInitialized = false
         CoreService.isRunning = false
@@ -227,6 +237,53 @@ class CoreModelFlowTest {
         }
         settle()
         assertEquals(listOf("a1"), core.rows)
+    }
+
+    /** The names of the files on the disk that hold [text]. */
+    private fun onDisk(text: String) =
+        tmp.root.walk().filter { it.isFile && text in it.readText() }.map { it.name }.toList()
+
+    @Test
+    fun keepingNothingEmptiesTheDiskAndTheSessionGoesOn() = runBlocking {
+        file("a.csv", "h", "row-a")
+        saved(listOf("row-a"))
+        CoreService.onCoreThread { service.handleFileImport("a.csv", 0) }
+        assertTrue(CoreService.setKeepNothing(true))
+        assertEquals(emptyList<String>(), onDisk("row-a"))
+        assertFalse(File(tmp.root, "save/state").exists())
+
+        // A second file joins the model: the first one is read again, from memory.
+        val picked = Path(AppDirs.filesDir, "b.csv")
+        picked.writeText("h\nrow-b\n")
+        CoreService.onCoreThread { service.handleFileImport("b.csv", 0) }
+        assertEquals(setOf("row-a", "row-b"), core.rows.toSet())
+        assertEquals(setOf("a.csv", "b.csv"), ImportDispatch.historyFiles().map { it.name }.toSet())
+        assertEquals(emptyList<String>(), onDisk("row-"))
+        assertFalse(File(tmp.root, "save/state").exists())
+    }
+
+    @Test
+    fun keepingDataAgainStoresWhatTheSessionHolds() = runBlocking {
+        CoreService.setKeepNothing(true)
+        Path(AppDirs.filesDir, "a.csv").writeText("h\nrow-a\n")
+        CoreService.onCoreThread { service.handleFileImport("a.csv", 0) }
+        assertEquals(emptyList<String>(), onDisk("row-a"))
+        assertTrue(CoreService.setKeepNothing(false))
+        assertEquals(listOf("a.csv"), onDisk("row-a"))
+        assertEquals(listOf("row-a"), core.savedRows)
+        assertTrue(File(tmp.root, "save/state").exists())
+    }
+
+    @Test
+    fun aDeletedSessionFileIsGone() {
+        LocalData.set(false)
+        val path = Path(AppDirs.filesDir, "a.csv")
+        path.writeText("h\n1\n")
+        path.appendText("2\n")
+        assertEquals(listOf("h", "1", "2"), path.readLines())
+        assertTrue(path.delete())
+        assertFalse(path.exists())
+        assertEquals(emptyList<Path>(), ImportDispatch.historyFiles())
     }
 
     private companion object {

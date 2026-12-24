@@ -1,5 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser
 
+import at.msd.friehs_bicha.cdcsvparser.core.clearStoredData
+import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
@@ -66,11 +68,14 @@ internal object IosApp {
         val settings = PreferenceDataStoreFactory.createWithPath { "$files/${PreferenceStore.DATASTORE_FILE}".toPath() }
         wipeHooks = IosWipeHooks(settings)
         PreferenceStore.init(settings, NoLegacyPrefs)
+        LocalData.load()
         FileLog.init()
         CoreService.isInitialized
         applyStoredFlags()
         // A slow start read the defaults above.
         PreferenceHelper.whenLoaded(::applyStoredFlags)
+        PreferenceHelper.whenLoaded(LocalData::load)
+        background.launch { if (!LocalData.keeps) CoreService.clearStoredData() }
         DisplayLocale.refresh()
         background.launch { DisplayRates.loadAndRefresh() }
         background.launch { IosBackup.start(files) }
@@ -96,7 +101,7 @@ internal object IosApp {
     private fun installCrashHook() {
         setUnhandledExceptionHook { throwable ->
             // Written here, not queued: the process ends when this returns.
-            runCatching { FileLog.getLogFiles().appendText("Crash: ${throwable.stackTraceToString()}\n") }
+            if (LocalData.keeps) runCatching { FileLog.getLogFiles().appendText("Crash: ${throwable.stackTraceToString()}\n") }
         }
     }
 }

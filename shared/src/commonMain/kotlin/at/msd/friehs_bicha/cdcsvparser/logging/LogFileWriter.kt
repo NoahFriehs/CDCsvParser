@@ -41,6 +41,8 @@ internal class LogFileWriter(
     private val console: ConsoleLog,
     private val epoch: () -> Int,
     private val retryDelay: Duration = 5.seconds,
+    /** False = the line goes nowhere but the console (the user keeps no data). */
+    private val keep: () -> Boolean = { true },
     private val file: () -> Path,
 ) {
 
@@ -88,6 +90,7 @@ internal class LogFileWriter(
                     }
                     continue
                 }
+                if (!keep()) continue
                 val timestamp = entry.at.format(dateTimeFormatter)
                 buffer.writeString("$timestamp ${levelName(entry.level)} ${entry.tag}: ${entry.message}\n")
                 sinceFlush++

@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.widget
 
+import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import android.content.Context
 import androidx.glance.appwidget.updateAll
 import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
@@ -78,7 +79,7 @@ object MonthWidgetStore {
             month, categories, budgets, flows, System.currentTimeMillis(), display.code, display.perEur,
         )
         mutex.withLock {
-            if (!snapshot.needsWrite(read(context))) return
+            if (!LocalData.keeps || !snapshot.needsWrite(read(context))) return
             try {
                 file(context).writeAtomic(MonthSnapshot.encode(snapshot))
             } catch (e: IOException) {

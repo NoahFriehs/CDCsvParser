@@ -1,5 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.needs_kept_data
+import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -72,7 +74,7 @@ fun AlertsSection() {
     // Hoisted before any coroutine lambda (stringResource is
     // composable-only).
     val title = stringResource(Res.string.alerts_section)
-    val help = stringResource(Res.string.alerts_help)
+    val help = stringResource(if (LocalData.keeps) Res.string.alerts_help else Res.string.needs_kept_data)
     val addLabel = stringResource(Res.string.alerts_add)
     val emptyText = stringResource(Res.string.alerts_empty)
     val permissionHint = stringResource(Res.string.alerts_permission_hint)

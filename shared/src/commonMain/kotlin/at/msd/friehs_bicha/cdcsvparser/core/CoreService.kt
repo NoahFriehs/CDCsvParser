@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
+import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.app.MappingPreview
 import at.msd.friehs_bicha.cdcsvparser.app.MappingProfile
@@ -207,7 +208,15 @@ class CoreService private constructor() {
         setPrice(Array<Double>(currencies.size) { index -> prices[currencies[index]] ?: 0.0 })
     }
 
-    fun init(logFilePath: String, savePath: String): Boolean = codec.init(logFilePath, savePath)
+    fun init(logFilePath: String, savePath: String): Boolean {
+        tellCoreToKeep()
+        return codec.init(logFilePath, savePath)
+    }
+
+    /** The core writes its saves and its log only while the user keeps data here. */
+    internal fun tellCoreToKeep() {
+        codec.query(if (LocalData.keeps) "KEEP;1" else "KEEP;0")
+    }
 
     /** The core parse mode [lines] (header + first data row) ask for; -1 = undecided. */
     fun detectMode(lines: Array<String>): Int = codec.detectMode(lines.asList())
@@ -215,15 +224,18 @@ class CoreService private constructor() {
     fun wasLastParseBudgetCut(): Boolean = codec.wasLastParseBudgetCut()
     fun getLastParseUnprocessedRows(): Int = codec.lastParseUnprocessedRows()
 
-    fun initWithData(data: Array<String>, mode: Int, logFilePath: String, parseBudgetMs: Long): Boolean =
-        codec.initWithData(data.asList(), mode, logFilePath, parseBudgetMs)
+    fun initWithData(data: Array<String>, mode: Int, logFilePath: String, parseBudgetMs: Long): Boolean {
+        tellCoreToKeep()
+        return codec.initWithData(data.asList(), mode, logFilePath, parseBudgetMs)
+    }
 
     fun appendWithData(data: Array<String>, mode: Int, logFilePath: String, parseBudgetMs: Long): Boolean =
         codec.appendWithData(data.asList(), mode, logFilePath, parseBudgetMs)
 
     fun getDuplicateSkips(): Long = codec.duplicateSkips()
 
-    fun save(savePath: String): Boolean = codec.save(savePath)
+    /** True without a write while the user keeps no data here. */
+    fun save(savePath: String): Boolean = !LocalData.keeps || codec.save(savePath)
     fun load(savePath: String) = codec.load(savePath)
 
     fun getModes(): Int = codec.modes()

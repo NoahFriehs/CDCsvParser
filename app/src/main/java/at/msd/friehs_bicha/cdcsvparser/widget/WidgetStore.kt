@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.widget
 
+import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import android.content.Context
 import androidx.glance.appwidget.updateAll
 import at.msd.friehs_bicha.cdcsvparser.app.DeltaBasis
@@ -64,6 +65,7 @@ object WidgetStore {
     /** Writes [snapshot] and redraws the placed widgets. */
     suspend fun write(context: Context, snapshot: WidgetSnapshot) {
         mutex.withLock {
+            if (!LocalData.keeps) return
             val prev = last ?: read(context)
             if (prev != null && snapshot.sameFigures(prev) && snapshot.writtenAtMs - prev.writtenAtMs < REWRITE_MS) return
             try {

@@ -87,6 +87,12 @@ object SyncStore {
 
     fun add(source: Source) = synchronized(lock) { save(sources().filter { it.id != source.id } + source) }
 
+    /** Every source fetches from the beginning again (its history files are gone). */
+    fun forgetProgress() = synchronized(lock) {
+        val all = sources()
+        if (all.isNotEmpty()) save(all.map { it.copy(cursor = 0, cursor2 = 0, backfill = null, backfill2 = null, lastAdded = 0) })
+    }
+
     /** Removes [id], its history files and (for Kraken) the key. */
     fun remove(id: String) {
         synchronized(lock) {

@@ -26,6 +26,9 @@ interface WipeHooks {
 
     /** The home-screen widget snapshots; how many were deleted. */
     suspend fun clearWidgets(): Int
+
+    /** The connected sources start over: their fetched rows are gone from this device. */
+    suspend fun forgetSyncProgress() = Unit
 }
 
 /** The app's cloud backup, set at start; null = none on this platform. */

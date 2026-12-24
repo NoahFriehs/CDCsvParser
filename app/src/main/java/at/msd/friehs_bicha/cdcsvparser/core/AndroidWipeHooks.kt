@@ -21,4 +21,6 @@ class AndroidWipeHooks(private val context: Context) : WipeHooks {
 
     override suspend fun clearWidgets(): Int =
         listOf(WidgetStore.clear(context), MonthWidgetStore.clear(context)).count { it }
+
+    override suspend fun forgetSyncProgress() = SyncStore.forgetProgress()
 }

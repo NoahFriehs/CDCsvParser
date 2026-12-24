@@ -1,5 +1,11 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_nothing_off_failed
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_nothing_off_done
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_nothing_on_done
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.KeepNothingDialog
+import at.msd.friehs_bicha.cdcsvparser.core.setKeepNothing
+import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -202,6 +208,16 @@ class SettingsViewModel : ViewModel() {
         deleted > 0 || hadLogos
     }
 
+    /** Switches "Keep no data on this device"; the result for the snackbar. */
+    suspend fun changeKeepNothing(on: Boolean): StringResource {
+        val done = coreOrBusy { CoreService.setKeepNothing(on) } ?: return Res.string.core_busy
+        return when {
+            !done -> Res.string.keep_nothing_off_failed
+            on -> Res.string.keep_nothing_on_done
+            else -> Res.string.keep_nothing_off_done
+        }
+    }
+
     /** false = the core was busy (its step runs first: nothing was deleted). */
     suspend fun deleteAllData(): Boolean {
         coreOrBusy { CoreService.deleteAllData() } ?: return false
@@ -297,7 +313,7 @@ class SettingsViewModel : ViewModel() {
     }
 }
 
-private enum class SettingsConfirm { CLEAR_LOG, LOGOUT, DELETE_ACCOUNT }
+private enum class SettingsConfirm { KEEP_NOTHING, CLEAR_LOG, LOGOUT, DELETE_ACCOUNT }
 
 @Composable
 fun SettingsDestination(
@@ -330,6 +346,17 @@ fun SettingsDestination(
         onSignedOut()
     }
 
+    val keepsData by LocalData.states.collectAsState()
+    fun export() {
+        scope.launch {
+            if (viewModel.exportReady()) {
+                exportDocument(ExportFileNaming.suggestedName(LocalDateTime.now()))
+            } else {
+                snack(Res.string.export_not_ready)
+            }
+        }
+    }
+
     val cloudState by CloudBackup.states.collectAsState()
     SettingsScreen(
         page = page,
@@ -337,6 +364,11 @@ fun SettingsDestination(
         onOpenNotifications = onOpenNotifications,
         keepLocal = viewModel.keepLocal,
         onKeepLocalChange = viewModel::changeKeepLocal,
+        keepNothing = !keepsData,
+        onKeepNothingChange = { on ->
+            if (on) confirm = SettingsConfirm.KEEP_NOTHING
+            else scope.launch { snack(viewModel.changeKeepNothing(false), long = true) }
+        },
         deltaBasis30d = viewModel.deltaBasis30d,
         onDeltaBasis30dChange = viewModel::changeDeltaBasis30d,
         isSignedIn = viewModel.signedIn,
@@ -388,15 +420,7 @@ fun SettingsDestination(
             snack(if (copied) Res.string.log_copied else Res.string.log_copy_failed)
         },
         onClearLog = { confirm = SettingsConfirm.CLEAR_LOG },
-        onExportData = {
-            scope.launch {
-                if (viewModel.exportReady()) {
-                    exportDocument(ExportFileNaming.suggestedName(LocalDateTime.now()))
-                } else {
-                    snack(Res.string.export_not_ready)
-                }
-            }
-        },
+        onExportData = ::export,
         onLogin = onLogin,
         onLogout = { confirm = SettingsConfirm.LOGOUT },
         onDeleteAccount = { confirm = SettingsConfirm.DELETE_ACCOUNT },
@@ -405,8 +429,20 @@ fun SettingsDestination(
         connectedSources = connectedSourcesPage,
     )
 
+    if (confirm == SettingsConfirm.KEEP_NOTHING) {
+        KeepNothingDialog(
+            onExport = ::export,
+            onConfirm = {
+                confirm = null
+                scope.launch { snack(viewModel.changeKeepNothing(true), long = true) }
+            },
+            onDismiss = { confirm = null },
+        )
+        return
+    }
     confirm?.let { which ->
         val (title, message) = when (which) {
+            SettingsConfirm.KEEP_NOTHING -> return
             SettingsConfirm.CLEAR_LOG -> Res.string.log_clear to Res.string.log_clear_question
             SettingsConfirm.LOGOUT -> Res.string.logout to Res.string.logoutQuestion
             SettingsConfirm.DELETE_ACCOUNT -> Res.string.delete_account to Res.string.deleteQuestion
@@ -418,6 +454,7 @@ fun SettingsDestination(
             dismissLabel = stringResource(Res.string.no),
             onConfirm = {
                 when (which) {
+                    SettingsConfirm.KEEP_NOTHING -> Unit
                     SettingsConfirm.CLEAR_LOG -> scope.launch {
                         snack(viewModel.clearLog())
                     }
