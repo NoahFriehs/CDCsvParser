@@ -13,4 +13,10 @@ object OwnExportSheet {
         if (start < 0) return emptyList()
         return all.drop(start + 1).takeWhile { !it.startsWith(END) }.filter { it.isNotBlank() }
     }
+
+    /** The export without its section: what a rebuild reads, whose own sheet is newer. */
+    fun rowsOnly(lines: List<String>): List<String> {
+        val start = lines.indexOfFirst { it.trimEnd('\r') == MARKER }
+        return if (start < 0) lines else lines.take(start) + lines.drop(start).filter { it.startsWith(END) }
+    }
 }

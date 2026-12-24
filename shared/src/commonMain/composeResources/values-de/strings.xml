@@ -168,6 +168,7 @@
     <string name="parsing_timeout">Das Analysieren war nicht rechtzeitig fertig</string>
     <string name="import_model_file_unreadable">Nichts importiert: Die Zuordnung Ihrer Datei vom %1$s fehlt. Wählen Sie diese Datei erneut aus, um sie zuzuordnen.</string>
     <string name="import_file_left_out">Die Datei vom %1$s hat keine Zeilen ergeben und wurde ausgelassen</string>
+    <string name="import_file_not_read_again">Ihre Datei vom %1$s ließ sich nicht erneut lesen. Sie sehen Ihre zuletzt gespeicherten Daten.</string>
     <string name="import_two_own_exports">Bitte nur einen Export dieser App auswählen: Jeder ist eine vollständige Sicherung</string>
     <string name="error_while_parsing">Fehler beim Analysieren</string>
     <string name="error_saving_data">Fehler beim Speichern der Daten</string>

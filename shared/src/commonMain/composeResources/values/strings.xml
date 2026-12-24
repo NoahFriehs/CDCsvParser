@@ -177,6 +177,7 @@
     <string name="parsing_timeout">Parsing did not finish in time</string>
     <string name="import_model_file_unreadable">Nothing was imported: the mapping of your file from %1$s is missing. Pick that file again to map it.</string>
     <string name="import_file_left_out">The file from %1$s added no rows and was left out</string>
+    <string name="import_file_not_read_again">Your file from %1$s could not be read again. You see your last saved data.</string>
     <string name="import_two_own_exports">Select only one export of this app: each one is a complete backup</string>
     <string name="error_while_parsing">Error while parsing</string>
     <string name="error_saving_data">Error saving data</string>

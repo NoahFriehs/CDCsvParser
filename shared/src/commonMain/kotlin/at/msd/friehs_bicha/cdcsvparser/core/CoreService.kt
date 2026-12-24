@@ -16,6 +16,7 @@ import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import kotlinx.io.files.Path
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import at.msd.friehs_bicha.cdcsvparser.util.exists
@@ -42,6 +43,14 @@ class CoreService private constructor() {
         errorCounter.post((errorCounter.value ?: 0) + 1)
     }
 
+    /** Queues work on the model; a wipe of all data in between drops it, or it would write the data back. */
+    internal fun launchUnlessWiped(block: suspend CoroutineScope.() -> Unit) {
+        val epoch = WipeEpoch.currentData()
+        scope.launch {
+            if (WipeEpoch.currentData() == epoch) block() else FileLog.i(TAG, "All data was deleted; queued work dropped.")
+        }
+    }
+
     fun dispatchFastStart() {
         scope.launch { handleStartService() }
     }
@@ -51,11 +60,11 @@ class CoreService private constructor() {
     }
 
     fun dispatchImport(data: ArrayList<String>?, fileName: String?, mode: Int) {
-        scope.launch { handleImport(data, fileName, mode) }
+        launchUnlessWiped { handleImport(data, fileName, mode) }
     }
 
     fun dispatchCombined(fileNames: List<String>, mode: Int, toCloud: Boolean) {
-        scope.launch {
+        launchUnlessWiped {
             FileLog.i(TAG, "Parsing combined import: ${fileNames.size} file(s), mode $mode")
             val landed = parseCombinedSelection(ArrayList(fileNames), mode)
             if (toCloud) uploadAfter(landed, emptiedByUser = false)
@@ -63,7 +72,7 @@ class CoreService private constructor() {
     }
 
     fun dispatchFileImport(fileName: String, mode: Int, toCloud: Boolean) {
-        scope.launch {
+        launchUnlessWiped {
             val landed = handleFileImport(fileName, mode)
             if (toCloud) uploadAfter(landed, emptiedByUser = false)
         }
@@ -129,13 +138,20 @@ class CoreService private constructor() {
                 checkAndSetModes()
                 // The screens open before this load (a tab restored after
                 // process death never runs the overview's price pass): post
-                // the loaded model, or they keep their empty state.
+                // the loaded model, or they keep their empty state. A save
+                // of the user's entries alone has no model to post.
+                if (getModes() == 0) return
                 provideDataToActivity()
                 resumeNativeFx()
             }
         } else {
             init(logFilePath, "")
         }
+    }
+
+    /** The core saves an entry itself once it knows the save directory; before any import it has none. */
+    private fun storeFirstEntry() {
+        if (!Path(savePath, "state").exists() && !save(savePath)) FileLog.w(TAG, "Saving the first entry failed.")
     }
 
     /** After a manual entry changed the ledger: modes, store, post (core thread). */
@@ -251,8 +267,8 @@ class CoreService private constructor() {
         // second) and far below the 5-minute UI watchdog.
         internal const val PARSE_BUDGET_MS = 120_000L
 
-        /** Every core call: the codec over the native library's one verb entry. */
-        private val codec = CoreCodec(coreNative) { FileLog.e(TAG, it) }
+        /** Every core call: the codec over the native library's one verb entry (a test scripts its own). */
+        @Volatile internal var codec = CoreCodec(coreNative) { FileLog.e(TAG, it) }
 
         fun getDailySeries(): Array<String>? = codec.dailySeries()?.toTypedArray()
 
@@ -334,7 +350,7 @@ class CoreService private constructor() {
         fun sheetUpsert(line: String): Boolean = onCoreThread {
             if (!isCoreInitialized) return@onCoreThread false
             instance.ensureLiveCore()
-            sheetSet(line)
+            sheetSet(line).also { if (it) instance.storeFirstEntry() }
         }
 
         /** [sheetUpsert] into the core an import just built: no stored state is loaded over it. */
@@ -554,6 +570,9 @@ class CoreService private constructor() {
             instance.heldCurrencies().filter { it != "EUR" }
         }
 
+        /** True when the live model holds something a price pass must price first. */
+        fun holdsPriced(): Boolean = symbolsForBackgroundPass().isNotEmpty() || openSecurities().isNotEmpty()
+
         /** Re-posts the live state after a sheet entry the post reads changed (a bank balance). */
         fun repost() = onCoreThread {
             if (isRunning) instance.provideDataToActivity()
@@ -566,7 +585,7 @@ class CoreService private constructor() {
 
         fun alertPass(): List<String> = onCoreThread {
             if (!isRunning) return@onCoreThread emptyList()
-            if (instance.heldCurrencies().isEmpty()) return@onCoreThread emptyList()
+            // Budgets and raises need no price: a bank or card model holds nothing.
             QuoteStores.pushAll(instance)
             alertCheck() ?: emptyList()
         }
@@ -735,7 +754,7 @@ class CoreService private constructor() {
         @Volatile var isCoreInitialized = false
 
         /** The process-wide core host (created on first use, never torn down). */
-        private val instance: CoreService by lazy { CoreService() }
+        internal val instance: CoreService by lazy { CoreService() }
 
         /** The price-cache generation the last core post was priced with. */
         @Volatile internal var postedPriceGeneration = -1L
@@ -769,7 +788,7 @@ class CoreService private constructor() {
         fun refreshPricesIfStale() {
             val assetValues = AssetValue.getInstance()
             val repost = PriceRepost.shouldRepost(
-                cacheEmpty = assetValues.cacheKeys().isEmpty(),
+                coreLive = isRunning,
                 hasFreshPrices = assetValues.hasFreshPrices(),
                 cacheGeneration = assetValues.priceGeneration(),
                 postedGeneration = postedPriceGeneration,
@@ -878,9 +897,13 @@ class CoreService private constructor() {
         }
 
         /** [importFile], waiting for it (a background sync: the process may end right after). */
-        fun importFileBlocking(fileName: String, mode: Int) = onCoreThread {
-            FileLog.i(TAG, "Core dispatch: file import $fileName (sync)")
-            instance.handleFileImport(fileName, mode)
+        fun importFileBlocking(fileName: String, mode: Int): Boolean {
+            val epoch = WipeEpoch.currentData()
+            return onCoreThread {
+                if (WipeEpoch.currentData() != epoch) return@onCoreThread false
+                FileLog.i(TAG, "Core dispatch: file import $fileName (sync)")
+                instance.handleFileImport(fileName, mode)
+            }
         }
 
         /**

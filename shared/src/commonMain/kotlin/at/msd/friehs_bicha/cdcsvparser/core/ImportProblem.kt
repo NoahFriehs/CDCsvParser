@@ -10,4 +10,7 @@ sealed interface ImportProblem {
 
     /** The import landed without this file: it added no rows. */
     data class FileLeftOut(val fileName: String) : ImportProblem
+
+    /** A start could not read this file of the model again; the saved model stays. */
+    data class NotReadAgain(val fileName: String) : ImportProblem
 }

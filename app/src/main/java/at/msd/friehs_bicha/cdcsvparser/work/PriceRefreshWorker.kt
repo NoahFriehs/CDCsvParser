@@ -58,8 +58,8 @@ class PriceRefreshWorker(context: Context, params: WorkerParameters) :
         // persisted core holds; each store keeps its own TTL + cooldown.
         val ok = QuoteStores.refreshAll()
         FileLog.d(TAG, "Background price refresh done, ok=$ok")
-        if (shouldRunAlertCheck(ok)) {
-            runAlertPass()
+        if (shouldRunAlertCheck(ok) { CoreService.holdsPriced() }) runAlertPass()
+        if (ok) {
             // Fresh prices: the home-screen widget repeats the new figures.
             stepCatching { WidgetStore.fromCore(applicationContext) }
                 .onFailure { FileLog.e(TAG, "Widget snapshot failed: $it") }
@@ -113,9 +113,11 @@ class PriceRefreshWorker(context: Context, params: WorkerParameters) :
          * state machine evaluates ONLY when the price pass produced
          * fresh values - a no-op tick (a blackout, a failed bulk fetch)
          * must not evaluate (the latency ceiling is the pass cadence).
+         * A model that [holdsPriced] nothing (bank or card files only) has
+         * no pass to wait for: its budgets are checked on every tick.
          */
-        internal fun shouldRunAlertCheck(passProducedFreshValues: Boolean): Boolean =
-            passProducedFreshValues
+        internal fun shouldRunAlertCheck(passProducedFreshValues: Boolean, holdsPriced: () -> Boolean): Boolean =
+            passProducedFreshValues || !runCatching(holdsPriced).getOrDefault(true)
 
         /** Enqueues (or keeps) the unique periodic refresh job. */
         fun enqueue(applicationContext: Context) {

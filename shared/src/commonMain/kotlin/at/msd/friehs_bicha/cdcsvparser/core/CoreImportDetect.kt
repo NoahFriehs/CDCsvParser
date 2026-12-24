@@ -60,6 +60,12 @@ internal fun CoreService.detectAppType(
         ?: appTypeFromSettings
 }
 
-/** The lines the core gets for [appType]: a mapped file leads with its profile line. */
-internal fun coreInput(appType: AppType, fileName: String?, data: List<String>): Array<String> =
-    if (appType == AppType.Custom) MappedImport.input(fileName, data) else data.toTypedArray()
+/**
+ * The lines the core gets for [appType]: a mapped file leads with its profile
+ * line; without [withSheet] an own export gives its rows only.
+ */
+internal fun coreInput(appType: AppType, fileName: String?, data: List<String>, withSheet: Boolean = true): Array<String> = when {
+    appType == AppType.Custom -> MappedImport.input(fileName, data)
+    appType == AppType.OwnExport && !withSheet -> OwnExportSheet.rowsOnly(data).toTypedArray()
+    else -> data.toTypedArray()
+}

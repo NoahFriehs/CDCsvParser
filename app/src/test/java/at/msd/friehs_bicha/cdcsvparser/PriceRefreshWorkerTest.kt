@@ -18,13 +18,20 @@ class PriceRefreshWorkerTest {
 
     @Test
     fun freshPassRunsTheAlertCheck() {
-        assertTrue(PriceRefreshWorker.shouldRunAlertCheck(true))
+        assertTrue(PriceRefreshWorker.shouldRunAlertCheck(true) { true })
     }
 
     @Test
     fun noFreshValuesNeverRunsTheAlertCheck() {
         // The 429/no-op tick contract: nothing refreshed -> no check.
-        assertFalse(PriceRefreshWorker.shouldRunAlertCheck(false))
+        assertFalse(PriceRefreshWorker.shouldRunAlertCheck(false) { true })
+    }
+
+    @Test
+    fun aModelWithoutAnythingToPriceChecksItsBudgetsOnEveryTick() {
+        assertTrue(PriceRefreshWorker.shouldRunAlertCheck(false) { false })
+        // A busy core does not tell what the model holds: wait for the next tick.
+        assertFalse(PriceRefreshWorker.shouldRunAlertCheck(false) { error("busy") })
     }
 
     @Test

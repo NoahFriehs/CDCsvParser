@@ -420,8 +420,10 @@ private fun CoreService.startPriceRetryLoop(scope: CoroutineScope) {
     scope.launch {
         try {
             var checks = 0
-            while (!priceProvider.isRunning || !priceProvider.isConnected) {
-                checks++
+            // A cooldown ends by itself, so it does not count as a failed check;
+            // re-posting inside it would only start the next loop at once.
+            while (!priceProvider.isRunning || !priceProvider.isConnected || priceProvider.isRateLimited()) {
+                if (!priceProvider.isRateLimited()) checks++
                 if (checks > 36) {
                     FileLog.w(TAG, "Waiting for the price provider gave up.")
                     return@launch

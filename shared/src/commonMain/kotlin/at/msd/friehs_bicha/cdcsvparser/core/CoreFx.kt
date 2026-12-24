@@ -15,6 +15,7 @@ import kotlinx.io.files.Path
 import at.msd.friehs_bicha.cdcsvparser.util.exists
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 import kotlinx.atomicfu.atomic
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.IO
 
 /**
@@ -41,9 +42,21 @@ object CoreFx {
             daily.entries.sortedBy { it.key }.map { (day, rate) -> "$currency;${LocalDate.fromEpochDays(day)};$rate" }
         }
 
+    /** Currency -> the days the last parse had a rate for. */
+    @Volatile private var handedDays: Map<String, Int> = emptyMap()
+
+    /** The needed currencies with more days now than the last parse got (whoever fetched them). */
+    internal fun gained(
+        needs: Set<String>,
+        cachedDays: Map<String, Int>,
+        parsedWith: Map<String, Int> = handedDays,
+    ): List<String> = needs.filter { (cachedDays[it] ?: 0) > (parsedWith[it] ?: 0) }
+
     /** Before a parse: the core converts with every cached history. */
     internal fun handCachedRates() {
-        val taken = CoreService.setFxRates(rateLines(StockPriceStore.fxTables()))
+        val tables = StockPriceStore.fxTables()
+        handedDays = tables.mapValues { it.value.size }
+        val taken = CoreService.setFxRates(rateLines(tables))
         if (taken > 0) FileLog.d(TAG, "Handed $taken FX rate(s) to the core.")
     }
 
@@ -72,15 +85,12 @@ internal fun CoreService.followUpNativeFx() {
     FileLog.i("CoreFx", "No EUR rate yet for ${needs.entries.joinToString { "${it.key} (${it.value} rows)" }}; fetching.")
     CoreFx.fetchScope.launch {
         try {
-            val gained = needs.keys.filter { currency ->
-                val before = StockPriceStore.fxTables()[currency]?.size ?: 0
-                StockPriceStore.refreshFxSync(currency)
-                (StockPriceStore.fxTables()[currency]?.size ?: 0) > before
-            }
+            needs.keys.forEach { StockPriceStore.refreshFxSync(it) }
+            val gained = CoreFx.gained(needs.keys, StockPriceStore.fxTables().mapValues { it.value.size })
             if (gained.isEmpty()) {
                 FileLog.w("CoreFx", "No new EUR rates for ${needs.keys}; the rows stay unconverted.")
             } else {
-                scope.launch { reparseModelForFx() }
+                launchUnlessWiped { reparseModelForFx() }
             }
         } finally {
             CoreFx.fetching.value = false
@@ -111,7 +121,7 @@ private fun CoreService.reparseModelForFx(): Boolean {
     val dir = AppDirs.filesDir
     val files = ImportPrefs.modelFiles.filter { Path(dir, it).exists() }
     when {
-        files.size >= 2 -> parseCombinedSelection(files, AppTypePrefs.selectedType.ordinal)
+        files.size >= 2 -> parseCombinedSelection(files, AppTypePrefs.selectedType.ordinal, savedModel = true)
         files.size == 1 -> rebuildCppStateFrom(Path(dir, files[0]))
         else -> {
             FileLog.w("CoreFx", "New EUR rates, but no model file to parse again; the next import converts.")

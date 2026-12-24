@@ -110,6 +110,7 @@ internal suspend fun CoreService.loadFromFirebase(): Boolean {
         return false
     }
     val db = Firebase.firestore
+    val epoch = WipeEpoch.currentData()
 
     val userMapDeferred = CompletableDeferred<HashMap<String, Any>?>()
     FirebaseUtil.getUserDataFromFirestore(
@@ -137,16 +138,17 @@ internal suspend fun CoreService.loadFromFirebase(): Boolean {
     }
     // The SDK byte fields (the cipher payload + salt) cross into the
     // cipher layer as plain byte arrays.
-    if (!loadFromMap(FirebaseUtil.toPlainByteDoc(userMap))) return false
+    if (!loadFromMap(FirebaseUtil.toPlainByteDoc(userMap), epoch)) return false
     ServicePrefs.setCloudRevision(uid, FirebaseUtil.revisionOf(userMap))
     FileLog.i("FirebaseUtil", "User data loaded successfully")
     return true
 }
 
 /**
- * Loads the data from the fetched user document (the HashMap).
+ * Loads the data from the fetched user document (the HashMap); [epoch] =
+ * the [WipeEpoch] when the load was asked for: a wipe since then drops it.
  */
-internal suspend fun CoreService.loadFromMap(userMap: HashMap<String, Any>): Boolean {
+internal suspend fun CoreService.loadFromMap(userMap: HashMap<String, Any>, epoch: Long): Boolean {
     userMap.let {
         val appSettingsMap = it.mapAt("appSettings")
         if (appSettingsMap == null) {
@@ -186,6 +188,10 @@ internal suspend fun CoreService.loadFromMap(userMap: HashMap<String, Any>): Boo
                 errorCounter.post((errorCounter.value ?: 0) + 1)
                 return false
             }
+        }
+        if (WipeEpoch.currentData() != epoch) {
+            FileLog.i(TAG, "All data was deleted while the backup loaded; it is not restored.")
+            return false
         }
         (effective[CloudPayloadCodec.OWN_EXPORT] as? String)?.takeIf { e -> e.isNotBlank() }?.let { export ->
             return restoreFromExport(export)

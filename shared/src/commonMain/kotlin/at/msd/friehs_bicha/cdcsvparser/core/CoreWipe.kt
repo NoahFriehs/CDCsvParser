@@ -8,6 +8,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.exists
 import at.msd.friehs_bicha.cdcsvparser.util.isFile
 import at.msd.friehs_bicha.cdcsvparser.util.listFiles
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.io.files.Path
 import kotlinx.coroutines.IO
@@ -28,10 +29,12 @@ import at.msd.friehs_bicha.cdcsvparser.util.SecretStore
  * cloud document are NOT touched - the wipe is client-side
  * state only (the account-delete path owns the cloud side).
  */
-suspend fun CoreService.Companion.deleteAllData(): DataWipe.Result {
+suspend fun CoreService.Companion.deleteAllData(): DataWipe.Result = withContext(NonCancellable) {
+    // Not cancellable: the user may leave the settings page, and half a
+    // wipe would bring the data back on the next start.
     // First: a fetch already on the network drops its answer instead
-    // of writing the caches deleted below back.
-    WipeEpoch.bump()
+    // of writing the caches deleted below back, and so does a queued import.
+    WipeEpoch.bumpData()
     var coreStateCleared = false
     var filesDeleted = 0
     for (step in DataWipe.STEPS) {
@@ -102,5 +105,5 @@ suspend fun CoreService.Companion.deleteAllData(): DataWipe.Result {
                 }
         }
     }
-    return DataWipe.Result(coreStateCleared, filesDeleted)
+    DataWipe.Result(coreStateCleared, filesDeleted)
 }

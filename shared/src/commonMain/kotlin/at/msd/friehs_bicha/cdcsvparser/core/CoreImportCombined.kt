@@ -6,6 +6,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.importFailed
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.isCoreInitialized
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.isRunning
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.lastDuplicateSkips
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.lastFailedLines
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.lastParseBudgetCut
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.lastParseUnprocessedRows
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.logFilePath
@@ -44,8 +45,15 @@ private const val TAG = "CoreService"
  * names); [settingsMode] is the AppType ordinal the settings currently
  * carry - the fallback for files without a distinctive header, exactly
  * as for a single import. False = the live model is the one from before.
+ *
+ * [savedModel] = this re-reads the files of a model the save holds whole
+ * (a start, new rates): all of them land, or the saved model stays.
  */
-internal fun CoreService.parseCombinedSelection(selection: List<String>, settingsMode: Int): Boolean {
+internal fun CoreService.parseCombinedSelection(
+    selection: List<String>,
+    settingsMode: Int,
+    savedModel: Boolean = false,
+): Boolean {
     if (!isCoreInitialized) {
         FileLog.w(TAG, "Combined selection needs the C++ core path; refusing ${selection.size} file(s).")
         errorCounter.post(errorCounter.value?.plus(1) ?: 1)
@@ -93,7 +101,7 @@ internal fun CoreService.parseCombinedSelection(selection: List<String>, setting
         return false
     }
     CoreFx.handCachedRates()
-    val firstArray = coreInput(firstType, fileNames[0], contents.getValue(fileNames[0]))
+    val firstArray = coreInput(firstType, fileNames[0], contents.getValue(fileNames[0]), withSheet = !savedModel)
     if (!initWithData(firstArray, firstMode, logFilePath, PARSE_BUDGET_MS)) {
         FileLog.w(TAG, "Combined selection: initialization with the first file failed; aborting.")
         errorCounter.post(errorCounter.value?.plus(1) ?: 1)
@@ -143,6 +151,12 @@ internal fun CoreService.parseCombinedSelection(selection: List<String>, setting
         }
     }
 
+    if (savedModel && (skippedFiles.isNotEmpty() || cutAny)) {
+        backToSavedModel()
+        skippedFiles.firstOrNull()?.let { importFailed(ImportProblem.NotReadAgain(it)) }
+        return false
+    }
+
     val duplicateSkips = getDuplicateSkips()
     if (totalFailedLines > 0) {
         FileLog.w(TAG, "Combined selection skipped $totalFailedLines unparsable line(s) altogether.")
@@ -155,6 +169,7 @@ internal fun CoreService.parseCombinedSelection(selection: List<String>, setting
     // one-shot parse-screen note, and the selection for the badge +
     // the pre-checked re-open after a restart.
     lastDuplicateSkips = duplicateSkips
+    lastFailedLines = totalFailedLines
     lastParseBudgetCut = cutAny
     lastParseUnprocessedRows = totalUnprocessed
     if (cutAny) {

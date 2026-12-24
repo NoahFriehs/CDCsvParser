@@ -14,7 +14,7 @@ package at.msd.friehs_bicha.cdcsvparser.core
 internal object PriceRepost {
 
     fun shouldRepost(
-        cacheEmpty: Boolean,
+        coreLive: Boolean,
         hasFreshPrices: Boolean,
         cacheGeneration: Long,
         postedGeneration: Long,
@@ -22,8 +22,9 @@ internal object PriceRepost {
         postedQuotesGeneration: Long = 0L,
     ): Boolean {
         if (postedQuotesGeneration >= 0 && quotesGeneration != postedQuotesGeneration) return true
-        // Nothing parsed in this process yet: no core state to re-price.
-        if (cacheEmpty) return false
+        // Nothing parsed or loaded in this process yet: no core state to
+        // re-price. An empty cache under a live model is stale like any other.
+        if (!coreLive) return false
         if (!hasFreshPrices) return true
         return cacheGeneration != postedGeneration
     }

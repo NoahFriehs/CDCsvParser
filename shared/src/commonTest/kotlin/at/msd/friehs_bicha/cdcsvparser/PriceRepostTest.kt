@@ -8,31 +8,37 @@ import kotlin.test.assertTrue
 class PriceRepostTest {
 
     @Test
-    fun emptyCacheNeverReposts() {
-        assertFalse(PriceRepost.shouldRepost(cacheEmpty = true, hasFreshPrices = false, cacheGeneration = 5, postedGeneration = 1))
+    fun withoutALiveCoreNothingReposts() {
+        assertFalse(PriceRepost.shouldRepost(coreLive = false, hasFreshPrices = false, cacheGeneration = 5, postedGeneration = 1))
+    }
+
+    @Test
+    fun anEmptyCacheUnderALiveModelReposts() {
+        // Imported offline, or the price caches deleted: nothing else would fetch.
+        assertTrue(PriceRepost.shouldRepost(coreLive = true, hasFreshPrices = false, cacheGeneration = 0, postedGeneration = 0))
     }
 
     @Test
     fun staleCacheReposts() {
-        assertTrue(PriceRepost.shouldRepost(cacheEmpty = false, hasFreshPrices = false, cacheGeneration = 3, postedGeneration = 3))
+        assertTrue(PriceRepost.shouldRepost(coreLive = true, hasFreshPrices = false, cacheGeneration = 3, postedGeneration = 3))
     }
 
     @Test
     fun freshCacheAlreadyPostedIsANoOp() {
-        assertFalse(PriceRepost.shouldRepost(cacheEmpty = false, hasFreshPrices = true, cacheGeneration = 7, postedGeneration = 7))
+        assertFalse(PriceRepost.shouldRepost(coreLive = true, hasFreshPrices = true, cacheGeneration = 7, postedGeneration = 7))
     }
 
     @Test
     fun freshCacheNewerThanThePostReposts() {
         // The worker refreshed the cache in the background; the shown figures are older.
-        assertTrue(PriceRepost.shouldRepost(cacheEmpty = false, hasFreshPrices = true, cacheGeneration = 8, postedGeneration = 7))
+        assertTrue(PriceRepost.shouldRepost(coreLive = true, hasFreshPrices = true, cacheGeneration = 8, postedGeneration = 7))
     }
 
     @Test
     fun newerStockQuotesRepostWithoutAnyCoin() {
         assertTrue(
             PriceRepost.shouldRepost(
-                cacheEmpty = true, hasFreshPrices = false, cacheGeneration = 0, postedGeneration = 0,
+                coreLive = false, hasFreshPrices = false, cacheGeneration = 0, postedGeneration = 0,
                 quotesGeneration = 4, postedQuotesGeneration = 3,
             ),
         )
@@ -42,7 +48,7 @@ class PriceRepostTest {
     fun stockQuotesBeforeTheFirstPostWaitForIt() {
         assertFalse(
             PriceRepost.shouldRepost(
-                cacheEmpty = true, hasFreshPrices = false, cacheGeneration = 0, postedGeneration = -1,
+                coreLive = false, hasFreshPrices = false, cacheGeneration = 0, postedGeneration = -1,
                 quotesGeneration = 4, postedQuotesGeneration = -1,
             ),
         )

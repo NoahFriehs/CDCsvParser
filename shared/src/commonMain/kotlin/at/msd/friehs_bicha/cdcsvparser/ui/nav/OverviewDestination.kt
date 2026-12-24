@@ -40,6 +40,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.duplicates_skipped
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_while_parsing
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_file_left_out
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_file_not_read_again
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_model_file_unreadable
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_two_own_exports
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_file_missing
@@ -198,6 +199,8 @@ class OverviewViewModel : ViewModel() {
                 OverviewNote(Res.string.import_model_file_unreadable, ImportDispatch.displayName(problem.fileName), long = true)
             is ImportProblem.FileLeftOut ->
                 OverviewNote(Res.string.import_file_left_out, ImportDispatch.displayName(problem.fileName), long = true)
+            is ImportProblem.NotReadAgain ->
+                OverviewNote(Res.string.import_file_not_read_again, ImportDispatch.displayName(problem.fileName), long = true)
             null -> OverviewNote(Res.string.error_while_parsing, long = true)
         }
         events.trySend(note)

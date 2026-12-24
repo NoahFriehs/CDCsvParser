@@ -158,7 +158,12 @@ object ImportDispatch {
                 CoreService.clearImported()
                 if (cloudSignedIn()) core.saveToCloud(emptiedByUser = true)
             }
-            1 -> importHistoryFile(remaining.single())
+            1 -> {
+                // The import adds to the recorded files, and a removed source's
+                // file may still be on disk.
+                ImportPrefs.modelFiles = remaining
+                importHistoryFile(remaining.single())
+            }
             else -> importCombined(remaining)
         }
     }
