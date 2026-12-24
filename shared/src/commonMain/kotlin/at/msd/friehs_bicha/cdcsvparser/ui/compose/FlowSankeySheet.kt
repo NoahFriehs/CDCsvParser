@@ -30,6 +30,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_sankey_other
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_sankey_own
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_sankey_selected
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_sankey_summary
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_sankey_summary_savings
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_sankey_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_sankey_unnamed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_save
@@ -122,7 +123,17 @@ internal fun FlowSankeySheet(data: FlowLines.Data, period: FlowSankeyPeriod, par
 private fun FlowSankeyBody(result: FlowSankey.Result, partial: Boolean) {
     val money = { eur: Double -> StringHelper.formatAmountToString(eur) }
     Text(
-        pluralStringResource(Res.plurals.flows_sankey_summary, result.months, money(result.moneyInEur), result.months),
+        if (result.fromSavingsEur > 0) {
+            pluralStringResource(
+                Res.plurals.flows_sankey_summary_savings,
+                result.months,
+                money(result.moneyInEur - result.fromSavingsEur),
+                money(result.fromSavingsEur),
+                result.months,
+            )
+        } else {
+            pluralStringResource(Res.plurals.flows_sankey_summary, result.months, money(result.moneyInEur), result.months)
+        },
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(vertical = 8.dp),

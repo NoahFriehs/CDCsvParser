@@ -1500,6 +1500,10 @@
         <item quantity="one">%1$s kamen in %2$d Bankmonat herein.</item>
         <item quantity="other">%1$s kamen in %2$d Bankmonaten herein.</item>
     </plurals>
+    <plurals name="flows_sankey_summary_savings">
+        <item quantity="one">In %3$d Bankmonat kamen %1$s herein, %2$s wurden vom Ersparten genommen.</item>
+        <item quantity="other">In %3$d Bankmonaten kamen %1$s herein, %2$s wurden vom Ersparten genommen.</item>
+    </plurals>
     <string name="flows_destinations">Wohin es fließt</string>
     <plurals name="flows_dest_detail">
         <item quantity="one">%1$d Überweisung · %2$s – %3$s</item>

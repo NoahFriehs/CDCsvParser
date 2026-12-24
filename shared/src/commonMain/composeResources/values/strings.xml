@@ -1510,6 +1510,10 @@
         <item quantity="one">%1$s came in over %2$d bank month.</item>
         <item quantity="other">%1$s came in over %2$d bank months.</item>
     </plurals>
+    <plurals name="flows_sankey_summary_savings">
+        <item quantity="one">%1$s came in and %2$s was taken from savings over %3$d bank month.</item>
+        <item quantity="other">%1$s came in and %2$s was taken from savings over %3$d bank months.</item>
+    </plurals>
     <string name="flows_destinations">Where it goes</string>
     <plurals name="flows_dest_detail">
         <item quantity="one">%1$d transfer · %2$s – %3$s</item>

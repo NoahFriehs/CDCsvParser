@@ -43,6 +43,8 @@ object FlowSankey {
         val model: SankeyModel,
         /** The money in (= the money out). */
         val moneyInEur: Double,
+        /** The part of [moneyInEur] taken out of savings: it did not come in. */
+        val fromSavingsEur: Double,
         /** Net moved to own accounts: part of the saved rest, not drawn. */
         val ownEur: Double,
         /** Bank months the period's parts come from. */
@@ -115,7 +117,8 @@ object FlowSankey {
             nodes += SankeyNode("out:$i", p.label, p.eur, 2, p.kind)
             links += SankeyLink(hub, "out:$i", p.eur)
         }
-        return Result(SankeyModel(nodes, links, total), total, ownEur, flows.map { it.month }.distinct().size)
+        val fromSavings = ins.filter { it.kind == SankeyKind.FROM_SAVINGS }.sumOf { it.eur }
+        return Result(SankeyModel(nodes, links, total), total, fromSavings, ownEur, flows.map { it.month }.distinct().size)
     }
 
     /**

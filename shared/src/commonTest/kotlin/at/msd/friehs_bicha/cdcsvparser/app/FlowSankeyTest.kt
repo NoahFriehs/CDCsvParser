@@ -61,6 +61,7 @@ class FlowSankeyTest {
         assertEquals(SankeyKind.OTHER, other.kind)
         assertEquals(1, r.months)
         assertEquals(0.0, r.ownEur, 0.0)
+        assertEquals(0.0, r.fromSavingsEur, 0.0)
         // Every link runs through the hub.
         assertTrue(r.model.links.all { it.to == "hub" || it.from == "hub" })
     }
@@ -80,6 +81,7 @@ class FlowSankeyTest {
         assertEquals(0, from.column)
         assertEquals(600.0, from.value, 1e-9)
         assertTrue(r.model.nodes.none { it.kind == SankeyKind.SAVED })
+        assertEquals(600.0, r.fromSavingsEur, 1e-9)
         val (ins, outs) = sides(r)
         assertEquals(ins, outs, 1e-9)
     }
