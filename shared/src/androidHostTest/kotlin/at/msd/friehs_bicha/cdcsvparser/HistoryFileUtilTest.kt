@@ -203,4 +203,16 @@ class HistoryFileUtilTest {
         // Only US-style or no dates: no range rather than a guessed one.
         assertNull(HistoryFileUtil.dateRange(sequenceOf("h", "03/15/2026,x", "no date")))
     }
+
+    @Test
+    fun dateRangeReadsRowsOnly() {
+        // The balance-sheet lines of an own export: a goal's target day is no covered day.
+        val own = sequenceOf(
+            "Timestamp (UTC),Description", "2024-02-08 18:19:24,Buy", "2024-03-01 09:00:00,Sell",
+            "# balance sheet", "G;g1;House;50000;2035-01-01;networth", "# exported 2026-12-24",
+        )
+        assertEquals(LocalDate(2024, 2, 8) to LocalDate(2024, 3, 1), HistoryFileUtil.dateRange(own))
+        // A statement whose row days are words: its print day is not what it covers.
+        assertNull(HistoryFileUtil.dateRange(sequenceOf("Trade Republic", "02", "J\u00e4n.", "2025", "Erstellt am 2025-04-01 08:00")))
+    }
 }

@@ -2,10 +2,24 @@ package at.msd.friehs_bicha.cdcsvparser.price
 
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
+import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 import at.msd.friehs_bicha.cdcsvparser.util.DAY_SECONDS
 import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
+import at.msd.friehs_bicha.cdcsvparser.util.delete
+import at.msd.friehs_bicha.cdcsvparser.util.nowMs
+import at.msd.friehs_bicha.cdcsvparser.util.readText
+import at.msd.friehs_bicha.cdcsvparser.util.sortedByKey
+import at.msd.friehs_bicha.cdcsvparser.util.writeAtomic
+import kotlin.concurrent.Volatile
+import kotlin.time.Instant
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlinx.io.IOException
+import kotlinx.io.files.Path
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -16,23 +30,12 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
-import kotlinx.io.files.Path
-import at.msd.friehs_bicha.cdcsvparser.util.delete
-import at.msd.friehs_bicha.cdcsvparser.util.readText
-import at.msd.friehs_bicha.cdcsvparser.util.writeAtomic
-import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
-import kotlinx.io.IOException
-import kotlinx.atomicfu.locks.SynchronizedObject
-import kotlinx.atomicfu.locks.synchronized
-import kotlin.concurrent.Volatile
-import at.msd.friehs_bicha.cdcsvparser.util.sortedByKey
-import at.msd.friehs_bicha.cdcsvparser.util.nowMs
 
 /** One parsed Yahoo chart reply: the quote currency, the live price and the daily closes. */
 data class YahooChart(
     val currency: String,
     val price: Double,
-    /** (UTC epoch day, close) ascending, in [currency]. */
+    /** (epoch day at the exchange, close) ascending, in [currency]. */
     val closes: List<Pair<Long, Double>>,
     /** Split day -> new shares per old one; [closes] are divided by the later ones. */
     val splits: Map<Long, Double> = emptyMap(),
@@ -47,13 +50,18 @@ object StockPriceMath {
     /**
      * Parses a `v8/finance/chart` reply. null = no usable result (an error
      * object, no price, or a malformed body). Null closes (halted days)
-     * are skipped; two timestamps on the same UTC day keep the later.
+     * are skipped; two timestamps on the same day keep the later. A bar is
+     * stamped with its session's start, so its day is the EXCHANGE's: the
+     * rate bars start at London midnight, 23:00 UTC of the day before in summer.
      */
     fun parseChart(json: JsonElement): YahooChart? = runCatching {
         val result = json.jsonObject["chart"]!!.jsonObject["result"]!!.jsonArray.first().jsonObject
         val meta = result["meta"]!!.jsonObject
         val currency = meta["currency"]!!.jsonPrimitive.content
         val price = meta["regularMarketPrice"]!!.jsonPrimitive.double
+        val zone = meta["exchangeTimezoneName"]?.jsonPrimitive?.contentOrNull
+            ?.let { runCatching { TimeZone.of(it) }.getOrNull() } ?: TimeZone.UTC
+        fun dayOf(stamp: Long): Long = Instant.fromEpochSeconds(stamp).toLocalDateTime(zone).date.toEpochDays()
         val stamps = result["timestamp"]?.jsonArray?.map { it.jsonPrimitive.long } ?: emptyList()
         val closes = result["indicators"]?.jsonObject?.get("quote")?.jsonArray?.firstOrNull()
             ?.jsonObject?.get("close")?.jsonArray?.map { it.jsonPrimitive.doubleOrNull }
@@ -61,13 +69,13 @@ object StockPriceMath {
         val byDay = HashMap<Long, Double>()
         for (i in 0 until minOf(stamps.size, closes.size)) {
             val close = closes[i] ?: continue
-            if (close.isFinite() && close > 0.0) byDay[stamps[i].floorDiv(DAY_SECONDS)] = close
+            if (close.isFinite() && close > 0.0) byDay[dayOf(stamps[i])] = close
         }
         if (!price.isFinite() || price <= 0.0 || currency.isEmpty()) return null
         val splits = HashMap<Long, Double>()
         for (split in result["events"]?.jsonObject?.get("splits")?.jsonObject?.values.orEmpty()) {
             val o = split.jsonObject
-            val day = o["date"]?.jsonPrimitive?.doubleOrNull?.toLong()?.floorDiv(DAY_SECONDS) ?: continue
+            val day = o["date"]?.jsonPrimitive?.doubleOrNull?.toLong()?.let(::dayOf) ?: continue
             val ratio = (o["numerator"]?.jsonPrimitive?.doubleOrNull ?: continue) / (o["denominator"]?.jsonPrimitive?.doubleOrNull ?: continue)
             if (ratio.isFinite() && ratio > 0.0) splits[day] = ratio
         }
@@ -226,8 +234,11 @@ object StockPriceStore {
         val estimated: Boolean = false,
         /** Split day → new shares per old one. */
         val splits: Map<Long, Double> = emptyMap(),
-        /** false = stored before [splits] was: its [daily] may be divided by some, so the history is read again once. */
-        val asQuoted: Boolean = false,
+        /**
+         * [daily] is as quoted (not divided by a later split) and filed under the exchange's day;
+         * false = stored by a build that did not do both, so the history is read again once.
+         */
+        val exchangeDays: Boolean = false,
     )
 
     @Serializable
@@ -240,6 +251,10 @@ object StockPriceStore {
     )
 
     private val json = Json { ignoreUnknownKeys = true }
+
+    /** The endpoints; a test sets its own. */
+    internal var yahoo: PriceApi.YahooApi = PriceApi.yahoo
+    internal var onvista: PriceApi.OnvistaApi = PriceApi.onvista
     private val lock = SynchronizedObject()
     /** Serializes whole passes (the worker and a resume can overlap): no lost merge. */
     private val passLock = SynchronizedObject()
@@ -316,6 +331,11 @@ object StockPriceStore {
         store(next, startGeneration)
     }
 
+    /** Every stored entry through [edit], as a later app start would find it. */
+    internal fun rewriteForTest(edit: (Entry) -> Entry) = synchronized(lock) {
+        model = loaded().let { m -> m.copy(stocks = m.stocks.mapValues { edit(it.value) }, fx = m.fx.mapValues { edit(it.value) }) }
+    }
+
     /** Drops every stored price (the settings cache-delete and the full wipe). */
     fun clear() {
         synchronized(lock) {
@@ -361,15 +381,18 @@ object StockPriceStore {
             // A Yahoo throttle or network failure skips Yahoo for the rest
             // of the pass; the fallback still refreshes the current price.
             val yahooCooling = nowMs() < cooldownUntilMs
-            var chart = if (yahooCooling) null else fetch(current.resolved[symbol] ?: symbol, period1(old, nowSec), nowSec)
+            val listing = current.resolved[symbol] ?: symbol
+            val answer = if (yahooCooling) Fetched(null) else fetch(listing, period1(old, nowSec), nowSec)
+            var chart = answer.chart
             // A ticker entered without its venue (WEBN for Xetra's WEBN.DE)
-            // is unknown to the chart endpoint: resolve it once by search.
-            if (chart == null && old == null && symbol !in current.resolved && !symbol.contains('.') &&
+            // is unknown to the chart endpoint: resolve it by search. So is a
+            // listing Yahoo renamed or dropped: its ISIN lives on under another.
+            if (chart == null && (answer.unknown || old == null && symbol !in current.resolved) && !symbol.contains('.') &&
                 nowMs() >= cooldownUntilMs
             ) {
                 val yahooSymbol = resolve(symbol)
-                if (yahooSymbol != null && yahooSymbol != symbol) {
-                    chart = fetch(yahooSymbol, 0L, nowSec)
+                if (yahooSymbol != null && yahooSymbol != listing) {
+                    chart = fetch(yahooSymbol, 0L, nowSec).chart
                     if (chart != null) {
                         current = current.copy(resolved = current.resolved + (symbol to yahooSymbol))
                         FileLog.d(TAG, "$symbol resolved to $yahooSymbol")
@@ -383,7 +406,7 @@ object StockPriceStore {
             ) {
                 val better = resolve(symbol)
                 if (better != null && better != (current.resolved[symbol] ?: symbol)) {
-                    val alt = fetch(better, 0L, nowSec)
+                    val alt = fetch(better, 0L, nowSec).chart
                     if (alt != null && alt.closes.isNotEmpty()) {
                         chart = alt
                         current = current.copy(resolved = current.resolved + (symbol to better))
@@ -393,7 +416,15 @@ object StockPriceStore {
             }
             if (chart == null) {
                 if (old == null) continue
-                val eur = fallbackEur(symbol, old.currentEur) ?: continue
+                val eur = fallbackEur(symbol, old.currentEur)
+                if (eur == null) {
+                    // Nobody quotes the listing any more: its last price is shown as the estimate it is.
+                    if (answer.unknown && !old.estimated) {
+                        current = current.copy(stocks = current.stocks + (symbol to old.copy(estimated = true)))
+                        changed = true
+                    }
+                    continue
+                }
                 current = current.copy(stocks = current.stocks + (symbol to old.copy(currentEur = eur, fetchedAtSec = nowSec, estimated = true)))
                 changed = true
                 FileLog.d(TAG, "$symbol: Yahoo unavailable, onvista -> $eur EUR")
@@ -412,13 +443,13 @@ object StockPriceStore {
                 fxDaily = fx.daily.entries.sortedBy { it.key }.map { it.key to it.value }
             }
             val eur = StockPriceMath.toEur(StockPriceMath.asQuoted(chart.closes, chart.splits), unit, fxDaily)
-            val kept = old?.takeIf { it.asQuoted || eur.isEmpty() }
+            val kept = old?.takeIf { it.exchangeDays || eur.isEmpty() }
             val entry = Entry(
                 currentEur = chart.price * unit * fxRate,
                 fetchedAtSec = nowSec,
                 daily = kept?.daily.orEmpty() + eur,
                 splits = kept?.splits.orEmpty() + chart.splits,
-                asQuoted = eur.isNotEmpty() || old?.asQuoted == true,
+                exchangeDays = eur.isNotEmpty() || old?.exchangeDays == true,
             )
             current = current.copy(stocks = current.stocks + (symbol to entry))
             changed = true
@@ -443,11 +474,11 @@ object StockPriceStore {
             val candidates = if (known != null) {
                 listOf(known)
             } else {
-                bodyOf(PriceApi.onvista.search(StockPriceMath.onvistaSearchTerm(symbol)))
+                bodyOf(onvista.search(StockPriceMath.onvistaSearchTerm(symbol)))
                     ?.let { StockPriceMath.onvistaCandidates(it) }.orEmpty().take(3)
             }
             candidates.firstNotNullOfOrNull { id ->
-                val quote = bodyOf(PriceApi.onvista.snapshot(id.first, id.second))
+                val quote = bodyOf(onvista.snapshot(id.first, id.second))
                     ?.let { StockPriceMath.onvistaEurQuote(it) }
                 quote?.takeIf { StockPriceMath.plausible(it, reference) }
                     ?.also { onvistaIds[symbol] = id }
@@ -461,7 +492,7 @@ object StockPriceStore {
 
     /** The Yahoo symbol of a bare ticker via the search endpoint; null = none / failed. */
     private fun resolve(symbol: String): String? = try {
-        bodyOf(PriceApi.yahoo.search(symbol))?.let { StockPriceMath.yahooSymbolFor(it, symbol) }
+        bodyOf(yahoo.search(symbol))?.let { StockPriceMath.yahooSymbolFor(it, symbol) }
             .also { if (it == null) FileLog.w(TAG, "$symbol: no Yahoo listing found") }
     } catch (e: Exception) {
         cooldownUntilMs = nowMs() + COOLDOWN_MS
@@ -485,19 +516,23 @@ object StockPriceStore {
     private fun fxEntry(model: FileModel, currency: String, nowSec: Long): Entry? {
         val old = model.fx[currency]
         if (old != null && nowSec - old.fetchedAtSec < TTL_SECONDS) return old
-        val chart = fetch("${currency}EUR=X", period1(old, nowSec), nowSec) ?: return old
-        return Entry(chart.price, nowSec, (old?.daily ?: emptyMap()) + chart.closes, asQuoted = true)
+        val chart = fetch("${currency}EUR=X", period1(old, nowSec), nowSec).chart ?: return old
+        return Entry(chart.price, nowSec, old?.takeIf { it.exchangeDays }?.daily.orEmpty() + chart.closes, exchangeDays = true)
     }
 
     /** Full history on the first fetch, else the last stored days again. */
     private fun period1(old: Entry?, nowSec: Long): Long {
-        val lastDay = old?.takeIf { it.asQuoted }?.daily?.keys?.maxOrNull() ?: return 0L
+        val lastDay = old?.takeIf { it.exchangeDays }?.daily?.keys?.maxOrNull() ?: return 0L
         return ((lastDay - OVERLAP_DAYS) * DAY_SECONDS).coerceIn(0L, nowSec)
     }
 
-    private fun fetch(symbol: String, period1: Long, period2: Long): YahooChart? {
-        return try {
-            val response = PriceApi.yahoo.chart(symbol, period1, period2).execute()
+    /** A chart request's outcome; [unknown] = Yahoo has no such symbol (no throttle, no outage). */
+    private class Fetched(val chart: YahooChart?, val unknown: Boolean = false)
+
+    private fun fetch(symbol: String, period1: Long, period2: Long): Fetched {
+        var unknown = false
+        val chart = try {
+            val response = yahoo.chart(symbol, period1, period2).execute()
             when (response.code) {
                 200 -> response.body?.let { StockPriceMath.parseChart(it) }
                     .also { if (it == null) FileLog.w(TAG, "$symbol: unusable chart reply") }
@@ -507,6 +542,7 @@ object StockPriceStore {
                     null
                 }
                 else -> {
+                    unknown = response.code == 404
                     FileLog.w(TAG, "$symbol: no quote (HTTP ${response.code})")
                     null
                 }
@@ -516,5 +552,6 @@ object StockPriceStore {
             FileLog.w(TAG, "$symbol: Yahoo fetch failed: $e")
             null
         }
+        return Fetched(chart, unknown)
     }
 }

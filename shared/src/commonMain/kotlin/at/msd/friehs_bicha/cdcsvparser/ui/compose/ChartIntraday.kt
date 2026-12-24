@@ -103,9 +103,13 @@ data class IntradayPricing(
 /** The longest a market stays shut (Easter: Friday to Monday): an older close is an estimate. */
 private const val MAX_CLOSE_AGE_DAYS = 4L
 
+/** The longest a refined price stands for the windows after it: an older one is a cache nobody refreshed yet. */
+private const val MAX_REFINED_AGE_SECONDS = DAY_SECONDS
+
 /**
  * Flattens one symbol's data onto the frame's window grid: every window
- * takes the last refined price valid AT THE WINDOW (on or before its end);
+ * takes the last refined price valid AT THE WINDOW (on or before its end,
+ * at most [MAX_REFINED_AGE_SECONDS] old);
  * windows the refinement does not reach fall back to the daily close of
  * the window's calendar day (held flat intraday), and windows on or after
  * today pin the LIVE price (the same pin that keeps the daily frames at
@@ -144,13 +148,17 @@ fun flattenIntraday(
     for (start in windowStart until windowEnd step ws) {
         val end = start + ws - 1L
         while (r + 1 < refined.size && refined[r + 1].first <= end) r++
-        val real = refined.isNotEmpty() && refined[r].first <= end
+        val last = refined.getOrNull(r)?.takeIf { it.first <= end }
+        val real = last != null && end - last.first <= MAX_REFINED_AGE_SECONDS
         while (d + 1 < daily.size && daily[d + 1].first <= end / DAY_SECONDS) d++
         val price = when {
-            real -> refined[r].second
+            last != null && real -> last.second
             lastDaily != null && (end / DAY_SECONDS) <= lastDaily.first ->
                 if ((end / DAY_SECONDS) == today) livePrice ?: lastDaily.second else daily[d].second
-            else -> livePrice ?: lastDaily?.second ?: return null
+            // Neither a close of the day nor a live price: the newer of the two leftovers.
+            else -> livePrice
+                ?: last?.takeIf { lastDaily == null || it.first / DAY_SECONDS > lastDaily.first }?.second
+                ?: lastDaily?.second ?: refined.firstOrNull()?.second ?: return null
         }
         // A recent daily close is a real price, only a coarser one: the daily
         // chart draws it solid too (a fund never has candles).

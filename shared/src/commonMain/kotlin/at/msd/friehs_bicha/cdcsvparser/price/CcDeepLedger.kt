@@ -30,6 +30,10 @@ import kotlinx.atomicfu.locks.synchronized
  *   would be the same, so it is not bought again for [MARKER_TTL_DAYS]. The
  *   same holds when CC has more than a call's pages reach (capped).
  *
+ * A served window is written down only once the bought days are on disk
+ * themselves ([settle]): a pass that dies or is wiped before its save would
+ * otherwise leave a marker for days nobody has.
+ *
  * Deleting the price caches deletes the file; the [WipeEpoch] bump makes this
  * instance forget the markers too (the month's call count stays - those calls
  * were spent).
@@ -53,6 +57,9 @@ class CcDeepLedger(
     private var state = State()
     private var loadedEpoch: Long? = null
 
+    /** Bought in this pass, not known to be on disk yet. */
+    private val pending = HashMap<String, Served>()
+
     fun callsThisMonth(): Int = synchronized(lock) { current().let { if (it.month == month()) it.calls else 0 } }
 
     fun countCall() = synchronized(lock) {
@@ -70,14 +77,14 @@ class CcDeepLedger(
 
     /** True when CC already answered every day of [fromDay]..[toDay] for [symbol]. */
     fun covers(symbol: String, fromDay: Long, toDay: Long): Boolean = synchronized(lock) {
-        val served = current().served[symbol] ?: return false
+        val served = current().let { pending[symbol] ?: it.served[symbol] } ?: return false
         return fresh(served.day) && (served.capped || fromDay >= served.from) && toDay <= served.to
     }
 
     /** CC answered [fromDay]..[toDay] ([Long.MIN_VALUE] = back to the listing day). */
     fun markServed(symbol: String, fromDay: Long, toDay: Long) = synchronized(lock) {
-        val s = current()
-        update(s.copy(served = s.served + (symbol to Served(fromDay, toDay, todayUtcDay()))))
+        current()
+        pending[symbol] = Served(fromDay, toDay, todayUtcDay())
     }
 
     /**
@@ -85,8 +92,15 @@ class CcDeepLedger(
      * call buys at most that reach, so any older window is covered too.
      */
     fun markCapped(symbol: String, fromDay: Long, toDay: Long) = synchronized(lock) {
+        current()
+        pending[symbol] = Served(fromDay, toDay, todayUtcDay(), capped = true)
+    }
+
+    /** The bought series are on disk ([saved]) and count as served, or are lost and may be bought again. */
+    fun settle(saved: Boolean) = synchronized(lock) {
         val s = current()
-        update(s.copy(served = s.served + (symbol to Served(fromDay, toDay, todayUtcDay(), capped = true))))
+        if (saved && pending.isNotEmpty()) update(s.copy(served = s.served + pending))
+        pending.clear()
     }
 
     private fun fresh(day: Long) = todayUtcDay() - day <= MARKER_TTL_DAYS
@@ -98,6 +112,7 @@ class CcDeepLedger(
         if (loadedEpoch == epoch) return state
         val wiped = loadedEpoch != null
         loadedEpoch = epoch
+        pending.clear()
         val spent = state
         state = if (wiped) State(month = spent.month, calls = spent.calls) else read() ?: State()
         return state

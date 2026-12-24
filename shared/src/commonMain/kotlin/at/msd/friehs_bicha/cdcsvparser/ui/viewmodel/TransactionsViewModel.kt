@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.viewmodel
 
-import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -8,12 +7,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
+import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
-import at.msd.friehs_bicha.cdcsvparser.ui.display.ChipOrder
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ActivityFilter
+import at.msd.friehs_bicha.cdcsvparser.ui.display.ChipOrder
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DisplayLocale
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionRows
+import at.msd.friehs_bicha.cdcsvparser.wallet.isRowOf
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 
 /**
@@ -112,8 +114,10 @@ class TransactionsViewModel(
     /** Rows of the transaction list for whatever wallet the [selectedWalletId] flow points to. */
     fun rowsForWallet(selectedWalletId: Flow<Int>): StateFlow<List<TransactionRow>> =
         pricedRows(
-            combine(allTransactions, selectedWalletId, DisplayLocale.current) { all, walletId, _ ->
-                transactionRows(all.filter { it.walletId == walletId })
+            // The rows must not wait for the wallets: without them the id alone decides.
+            combine(allTransactions, selectedWalletId, core.allWalletsFeed.values.onStart { emit(ArrayList()) }, DisplayLocale.current) { all, walletId, wallets, _ ->
+                val wallet = wallets.firstOrNull { it.walletId == walletId }
+                transactionRows(all.filter { if (wallet == null) it.walletId == walletId else isRowOf(it, wallet) })
             },
         )
             .flowOn(compute)

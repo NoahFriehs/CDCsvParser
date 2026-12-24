@@ -1614,4 +1614,23 @@ class ChartDataTest {
         assertEquals(4, series.value.size)
         assertEquals(3, series.estimatedCount)
     }
+
+    @Test
+    fun aRefinementOfLastWeekDoesNotOverrideTheCloses() {
+        val now = 20 * 86_400L + 3_600L // day 20, 01:00
+        val frame = IntradayFrame(6 * 3600, 5)
+        val refined = listOf(10 * 86_400L to 3.0) // the app was last open ten days ago
+        val daily = (12L..19L).map { it to 5.0 }
+        val out = flattenIntraday(refined, daily, 7.5, now, frame)!!
+        assertEquals(5.0, out.points.first().second, 1e-9)
+        assertEquals(7.5, out.points.last().second, 1e-9)
+        assertEquals(0, out.firstRealIndex)
+        // With nothing newer it is still the best guess - and drawn as one.
+        val only = flattenIntraday(refined, emptyList(), null, now, frame)!!
+        assertEquals(3.0, only.points.last().second, 1e-9)
+        assertEquals(only.points.size, only.firstRealIndex)
+        // A few hours without a candle stay refined.
+        val fresh = flattenIntraday(listOf(now - 10 * 3600 to 6.0), daily, null, now, frame)!!
+        assertEquals(6.0, fresh.points.last().second, 1e-9)
+    }
 }

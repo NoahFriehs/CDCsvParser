@@ -1,5 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.viewmodel
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import at.msd.friehs_bicha.cdcsvparser.core.Core
@@ -41,6 +44,10 @@ class WalletsViewModel(
 ) : ViewModel() {
 
     private val searchQuery = MutableStateFlow("")
+
+    /** The search field's text as typed; it outlives the screen with the filter it stands for. */
+    var searchText by mutableStateOf("")
+        private set
     private val sortKey = MutableStateFlow(WalletSortKey.AMOUNT)
     private val sortAscending = MutableStateFlow(false)
     /** The chosen part; null = the first present one. */
@@ -103,11 +110,15 @@ class WalletsViewModel(
      */
     fun showPartOf(walletId: Int) {
         viewModelScope.launch {
-            chosenPart.value = walletSource.mapNotNull { partOfWallet(it, walletId) }.first()
+            val wallet = walletSource.mapNotNull { all -> all.firstOrNull { it.walletId == walletId } }.first()
+            chosenPart.value = partOfWallet(listOf(wallet), walletId)
+            // Hidden from the rows by default: its page would open on another wallet.
+            if (wallet.isOutsideWallet) showOutside.value = true
         }
     }
 
     fun onSearchChanged(query: String) {
+        searchText = query
         searchQuery.value = query.trim()
     }
 

@@ -188,21 +188,28 @@ class PriceHistoryProvider(
     }
 
     fun flushCache() {
-        if (!unsaved) return
-        unsaved = false
-        lastSaveMs = nowMs()
-        saveCache()
-    }
-
-    private fun saveCache() {
-        if (WipeEpoch.current() != startEpoch) {
-            FileLog.i(TAG, "A wipe ran during the pass; its cache is not saved.")
+        if (!unsaved) {
+            // Nothing new to write: what a source sold was refused by the merge, asking again brings the same.
+            deepChain.cacheSaved(WipeEpoch.current() == startEpoch)
             return
         }
-        try {
+        unsaved = false
+        lastSaveMs = nowMs()
+        deepChain.cacheSaved(saveCache())
+    }
+
+    /** True = the file holds [memo]. */
+    private fun saveCache(): Boolean {
+        if (WipeEpoch.current() != startEpoch) {
+            FileLog.i(TAG, "A wipe ran during the pass; its cache is not saved.")
+            return false
+        }
+        return try {
             SeriesCacheFile.write(cacheFile, "d", memo.mapValues { SeriesCacheFile.Entry(it.value.fetchedDay, it.value.points) })
+            true
         } catch (e: Exception) {
             FileLog.w(TAG, "Failed to save the history cache: $e")
+            false
         }
     }
 

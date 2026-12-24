@@ -287,7 +287,8 @@ fun WalletViewDestination(onWalletClick: (Int) -> Unit, onOpenSpending: () -> Un
         sortKey = sortKey,
         sortDirection = sortDirection,
         onWalletClick = onWalletClick,
-        onSearchChanged = { viewModel.onSearchChanged(it) },
+        search = viewModel.searchText,
+        onSearchChanged = viewModel::onSearchChanged,
         onSortKeySelected = { index ->
             sortKey = index
             viewModel.onSortChanged(sortKeyFor(index), sortDirection == 1)

@@ -51,6 +51,8 @@ class CryptoCompareHistorySource(
         callsThisPass = 0
     }
 
+    override fun onCacheSaved(saved: Boolean) = ledger.settle(saved)
+
     override fun dailyEur(symbol: String, fromDay: Long, toDay: Long): List<Pair<Long, Double>>? {
         if (apiKey.isBlank()) return null   // keyless build: never burn a request
         if (passExhausted) return null

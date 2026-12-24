@@ -28,6 +28,9 @@ interface DeepHistorySource {
     /** Hook at pass start (per-process budgets reset their pass counter). */
     fun onPassStart() {}
 
+    /** The series answered so far are in the history cache file, or ([saved] = false) will never be. */
+    fun onCacheSaved(saved: Boolean) {}
+
     fun dailyEur(symbol: String, fromDay: Long, toDay: Long): List<Pair<Long, Double>>?
 }
 
@@ -61,6 +64,9 @@ class DeepHistoryChain(
     fun beginPass() {
         sources.forEach { it.onPassStart() }
     }
+
+    /** See [DeepHistorySource.onCacheSaved]. */
+    fun cacheSaved(saved: Boolean) = sources.forEach { it.onCacheSaved(saved) }
 
     /** @return (series, winning source name) or null when every source declined. */
     fun fetch(symbol: String, fromDay: Long, toDay: Long): Pair<List<Pair<Long, Double>>, String>? {

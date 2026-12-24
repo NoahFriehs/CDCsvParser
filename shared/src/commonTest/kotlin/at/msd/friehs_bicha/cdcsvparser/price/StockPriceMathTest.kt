@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
+import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.Json
 import kotlin.math.roundToLong
 import kotlin.test.Test
@@ -188,5 +189,16 @@ class StockPriceMathTest {
         )!!
         assertEquals(mapOf(1718026200L / 86400 to 10.0), chart.splits)
         assertEquals(listOf(1209.98, 1208.88, 121.79), StockPriceMath.asQuoted(chart.closes, chart.splits).map { (it.second * 100).roundToLong() / 100.0 })
+    }
+
+    @Test
+    fun aBarBelongsToItsExchangesDay() {
+        // As served 2026-12-24: London's rate bars start at 23:00 UTC in summer (Mon 29 June), at 00:00 in winter (Mon 1 Dec).
+        fun day(stamp: Long) = parse(
+            """{"chart":{"result":[{"meta":{"currency":"EUR","regularMarketPrice":0.88,"exchangeTimezoneName":"Europe/London"},
+            "timestamp":[$stamp],"indicators":{"quote":[{"close":[0.8783]}]}}]}}""",
+        )!!.closes.single().first
+        assertEquals(LocalDate(2026, 6, 29).toEpochDays(), day(1_782_687_600))
+        assertEquals(LocalDate(2025, 12, 1).toEpochDays(), day(1_764_547_200))
     }
 }

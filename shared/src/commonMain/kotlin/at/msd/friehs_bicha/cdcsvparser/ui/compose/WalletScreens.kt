@@ -81,12 +81,13 @@ fun WalletViewScreen(
     sortKey: Int,
     sortDirection: Int,
     onWalletClick: (walletId: Int) -> Unit,
+    /** The search field's text; the caller keeps it with the filtered [rows]. */
+    search: String,
     onSearchChanged: (String) -> Unit,
     onSortKeySelected: (Int) -> Unit,
     onSortDirectionSelected: (Int) -> Unit,
     onOpenSpending: () -> Unit = {},
 ) {
-    var search by remember { mutableStateOf("") }
     // A short list needs no standing search field: an icon opens it.
     var searchOpen by remember { mutableStateOf(false) }
     val showSearch = searchOpen || search.isNotEmpty() ||
@@ -152,7 +153,7 @@ fun WalletViewScreen(
                         if (showSearch) {
                             TextField(
                                 value = search,
-                                onValueChange = { search = it; onSearchChanged(it) },
+                                onValueChange = onSearchChanged,
                                 placeholder = { Text(stringResource(Res.string.filter_coin_list)) },
                                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                                 singleLine = true,

@@ -1,5 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
 import at.msd.friehs_bicha.cdcsvparser.core.WipeEpoch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertFalse
@@ -76,5 +79,63 @@ class HistoryCacheWipeTest {
         SeriesCacheFile.write(Path(dir, PriceHistoryProvider.CACHE_FILE_NAME), "d", mapOf("BTC" to SeriesCacheFile.Entry(today - 1, points)))
         val result = provider(dir, Source {}).ensureAll(symbols = listOf("BTC"), days = 30, anchorDay = null)
         assertTrue(result.getValue("BTC").points.first { it.first == today - 1 }.second == 100.0)
+    }
+
+    /** 2000 days of a coin only the paid source knows, ending [today]. */
+    private class PaidApi : PriceApi.CryptoCompareDeepApi {
+        var calls = 0
+        var during: () -> Unit = {}
+
+        override fun historicalDays(market: String, instrument: String, limit: Int, toTs: Long, apiKey: String): ApiCall<JsonElement> = ApiCall {
+            calls++
+            during()
+            val to = toTs / 86_400
+            ApiResponse.success(
+                Json.parseToJsonElement(
+                    (to - 1999..to).joinToString(",", "{\"Data\":[", "]}") { "{\"TIMESTAMP\":${it * 86_400},\"CLOSE\":1.0,\"VOLUME\":5.0}" },
+                ),
+            )
+        }
+    }
+
+    private fun paid(api: PaidApi, ledger: CcDeepLedger) =
+        CryptoCompareHistorySource(api = api, apiKey = "k", ledger = ledger, spacingMs = 0)
+
+    @Test
+    fun aSeriesBoughtDuringAWipeIsBoughtAgain() = runTest {
+        val dir = tmp.newFolder().toKotlinxPath()
+        val api = PaidApi()
+        val ledger = CcDeepLedger(file = { Path(dir, CcDeepLedger.FILE_NAME) })
+        api.during = { WipeEpoch.bump() }
+        provider(dir, paid(api, ledger)).ensureAll(symbols = listOf("OLDCOIN"), days = 1500, anchorDay = null)
+        assertEquals(1, api.calls)
+        assertFalse(Path(dir, PriceHistoryProvider.CACHE_FILE_NAME).exists())
+
+        api.during = {}
+        val result = provider(dir, paid(api, ledger)).ensureAll(symbols = listOf("OLDCOIN"), days = 1500, anchorDay = null)
+        assertEquals("nothing of the first purchase is on disk", 2, api.calls)
+        assertTrue(result.getValue("OLDCOIN").points.size >= 1500)
+    }
+
+    @Test
+    fun aSeriesThatNeverReachedTheDiskCountsAsNotServed() = runTest {
+        val file = Path(tmp.newFolder().toKotlinxPath(), CcDeepLedger.FILE_NAME)
+        val api = PaidApi()
+        val today = PriceHistoryProvider.todayUtcDay()
+        // Bought, then the process dies before the history cache is written.
+        paid(api, CcDeepLedger(file = { file })).dailyEur("OLDCOIN", today - 1500, today)
+        paid(api, CcDeepLedger(file = { file })).dailyEur("OLDCOIN", today - 1500, today)
+        assertEquals(2, api.calls)
+    }
+
+    @Test
+    fun aSavedPurchaseIsNotRepeated() = runTest {
+        val dir = tmp.newFolder().toKotlinxPath()
+        val api = PaidApi()
+        fun ledger() = CcDeepLedger(file = { Path(dir, CcDeepLedger.FILE_NAME) })
+        provider(dir, paid(api, ledger())).ensureAll(symbols = listOf("OLDCOIN"), days = 1500, anchorDay = null)
+        val today = PriceHistoryProvider.todayUtcDay()
+        paid(api, ledger()).dailyEur("OLDCOIN", today - 1499, today)
+        assertEquals(1, api.calls)
     }
 }

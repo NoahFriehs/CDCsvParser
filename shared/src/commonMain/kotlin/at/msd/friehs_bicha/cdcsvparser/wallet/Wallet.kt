@@ -39,3 +39,9 @@ class Wallet(
         )
     }
 }
+
+/** Whether [tx] is one of [wallet]'s rows: the coin's page, its row count and its trade markers read the same ones. */
+fun isRowOf(tx: Transaction, wallet: Wallet): Boolean = tx.walletId == wallet.walletId ||
+    // The core names one wallet per row; a sale, a buy from cash and a swap move two.
+    !tx.isCard && !wallet.isCard && !wallet.isOutsideWallet &&
+    (tx.currencyType == wallet.currencyType || tx.toCurrency == wallet.currencyType)

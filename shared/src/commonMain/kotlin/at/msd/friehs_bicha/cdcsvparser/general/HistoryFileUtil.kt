@@ -62,6 +62,9 @@ object HistoryFileUtil {
     /** A day in a data line: ISO "2026-03-15" or dotted "15.03.2026". */
     private val DAY = Regex("""(?<![\d.])(?:(\d{4})-(\d{2})-(\d{2})|(\d{2})\.(\d{2})\.(\d{4}))(?![\d])""")
 
+    /** The footer of a statement: the day it was printed, not one it covers. */
+    private val PRINTED = Regex("""^\W*(?:Erstellt am|Created on|Generated on)\b""", RegexOption.IGNORE_CASE)
+
     /**
      * The days a history file covers: the first day on each line after the
      * header, min to max. Only unambiguous formats count (ISO and dotted
@@ -73,6 +76,9 @@ object HistoryFileUtil {
         var first: LocalDate? = null
         var last: LocalDate? = null
         for (line in lines.drop(1)) {
+            // An own export's sheet lines carry target and entry days, not rows.
+            if (line.startsWith("# balance sheet")) break
+            if (line.startsWith("#") || PRINTED.containsMatchIn(line)) continue
             if ("Transaction ID" in line && "Timestamp" in line) {
                 first = null
                 last = null

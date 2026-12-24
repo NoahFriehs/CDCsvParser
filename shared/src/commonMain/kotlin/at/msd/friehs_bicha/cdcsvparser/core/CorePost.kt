@@ -7,7 +7,6 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.assetMaps
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.cardTransactionsFeed
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.cardWalletsFeed
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.chartSeriesFeed
-import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.submitToCore
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.errorCounter
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.getDailySeries
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.getDailyWalletSeries
@@ -22,6 +21,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.parsedDataFeed
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.postedPriceGeneration
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.postedQuotesGeneration
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.priceProvider
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.submitToCore
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.transactionsFeed
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.walletNames
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.walletsFeed
@@ -35,20 +35,21 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
 import at.msd.friehs_bicha.cdcsvparser.ui.display.cashOnExchange
 import at.msd.friehs_bicha.cdcsvparser.ui.display.incompleteHistoryNotes
 import at.msd.friehs_bicha.cdcsvparser.ui.display.walletPartOf
+import at.msd.friehs_bicha.cdcsvparser.util.ConcurrentMap
 import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
+import at.msd.friehs_bicha.cdcsvparser.util.nowMs
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.WalletXmlSerializer
+import at.msd.friehs_bicha.cdcsvparser.wallet.isRowOf
+import kotlin.concurrent.Volatile
+import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.atomicfu.atomic
-import at.msd.friehs_bicha.cdcsvparser.util.ConcurrentMap
-import kotlinx.coroutines.Dispatchers
-import kotlin.concurrent.Volatile
-import at.msd.friehs_bicha.cdcsvparser.util.nowMs
-import kotlinx.coroutines.IO
 
 
 private const val TAG = "CoreService"
@@ -278,8 +279,12 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     // SAME wallet objects as before.
     val cardWallets = getCardWalletsAsStrings() ?: emptyArray<String>().also { nullRead("card wallets") }
     val cardWallets_ = ArrayList<Wallet>()
+    // The candidates by id and by coin: a scan of every wallet per row would grow with both.
+    val byId = wallets_.associateBy { it.walletId }
+    val byCurrency = wallets_.groupBy { it.currencyType }
     transactions_.forEach { tx ->
-        wallets_.find { it.walletId == tx.walletId }?.transactions?.add(tx)
+        (listOfNotNull(byId[tx.walletId]) + byCurrency[tx.currencyType].orEmpty() + byCurrency[tx.toCurrency].orEmpty())
+            .distinct().filter { isRowOf(tx, it) }.forEach { it.transactions.add(tx) }
     }
     cardWallets.forEach {
         val data = WalletXmlSerializer().deserializeFromXml(it)
