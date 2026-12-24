@@ -77,7 +77,6 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_import_bank
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_income
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_internal
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_invest
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_jump
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_kind_cash
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_kind_fee
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_kind_income
@@ -104,8 +103,6 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_raise_alerts
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_raise_alerts_help
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_recurring
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_rejected
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_salaries
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_salary_detail
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_salary_note
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_sankey_all
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_sankey_show
@@ -256,7 +253,7 @@ internal fun FlowsContent(
         UnmatchedCard(data, onChanged)
         LinksCard(data, onChanged)
         SubscriptionsCard(data)
-        SalaryCard(data)
+        SalaryCard(data.salariesByAge, stringResource(Res.string.flows_salary_note), data.jumps)
         FeesCard(data)
         FreshnessCard(data, today)
         OwnAccountsCard(onChanged)
@@ -594,21 +591,6 @@ private fun SubscriptionsCard(data: FlowLines.Data) {
         if (!all && data.subscriptions.size > LIST_PREVIEW) {
             TaxNote(stringResource(Res.string.flows_show_all, data.subscriptions.size)) { all = true }
         }
-    }
-}
-
-@Composable
-private fun SalaryCard(data: FlowLines.Data) {
-    if (data.salaries.isEmpty()) return
-    TaxCard(stringResource(Res.string.flows_salaries)) {
-        data.salaries.forEach { s ->
-            val detail = pluralStringResource(Res.plurals.flows_salary_detail, s.payments, money(s.typicalEur), s.payments)
-            TaxRow("${s.partner}\n$detail", money(s.last12mEur))
-            data.jumps.filter { it.partnerKey == s.partnerKey }.forEach { j ->
-                TaxNote(stringResource(Res.string.flows_jump, DateFormats.day(j.day), money(j.beforeEur), money(j.afterEur)))
-            }
-        }
-        TaxNote(stringResource(Res.string.flows_salary_note))
     }
 }
 

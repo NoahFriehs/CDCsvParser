@@ -1,8 +1,9 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
+import at.msd.friehs_bicha.cdcsvparser.util.minusMonths
+import at.msd.friehs_bicha.cdcsvparser.util.sortedByKey
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
-import at.msd.friehs_bicha.cdcsvparser.util.sortedByKey
 
 /**
  * The core's cash flows (`coreQuery("FLOWS")`): per month income, spend,
@@ -117,6 +118,11 @@ object FlowLines {
         val lastDay: LocalDate,
     )
 
+    /** Who pays now ([current]) and who no longer does ([past]). */
+    data class Salaries(val current: List<Salary> = emptyList(), val past: List<Salary> = emptyList()) {
+        val isEmpty: Boolean get() = current.isEmpty() && past.isEmpty()
+    }
+
     data class Jump(val partnerKey: String, val day: LocalDate, val beforeEur: Double, val afterEur: Double)
 
     data class FeeYear(val year: Int, val eur: Double, val rows: Int)
@@ -149,6 +155,21 @@ object FlowLines {
         val isEmpty: Boolean get() = months.isEmpty()
         /** The months folded per year (computed once, off the screen's main thread by the first reader). */
         val years: List<Year> by lazy { years(months) }
+        val salariesByAge: Salaries get() = salariesByAge(salaries, fresh.firstOrNull { it.source == BANK_SOURCE }?.lastDay)
+    }
+
+    /** The bank rows' source tag in the `FF` lines. */
+    private const val BANK_SOURCE = "bank"
+
+    /**
+     * An employer whose last payment is more than 12 months before the newest
+     * bank row is a past one. Counted from the data, not from today: a bank
+     * export not renewed for a year must not end every salary.
+     */
+    fun salariesByAge(salaries: List<Salary>, newestBankDay: LocalDate?): Salaries {
+        val newest = listOfNotNull(newestBankDay, salaries.maxOfOrNull { it.lastDay }).maxOrNull() ?: return Salaries()
+        val (current, past) = salaries.partition { it.lastDay >= newest.minusMonths(12) }
+        return Salaries(current, past.sortedByDescending { it.lastDay })
     }
 
     const val MARK_KIND = "FL"

@@ -1560,6 +1560,8 @@
         <item quantity="one">%1$s typically · %2$d payment</item>
         <item quantity="other">%1$s typically · %2$d payments</item>
     </plurals>
+    <string name="flows_salaries_past">Past salaries (%1$d)</string>
+    <string name="flows_salary_until">until %1$s</string>
     <string name="flows_jump">From %1$s: %2$s → %3$s</string>
     <string name="flows_salary_note">The figure is the last 12 months up to the latest payment.</string>
     <string name="flows_fees_card">Bank fees per year</string>

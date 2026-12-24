@@ -1550,6 +1550,8 @@
         <item quantity="one">üblich %1$s · %2$d Zahlung</item>
         <item quantity="other">üblich %1$s · %2$d Zahlungen</item>
     </plurals>
+    <string name="flows_salaries_past">Frühere Gehälter (%1$d)</string>
+    <string name="flows_salary_until">bis %1$s</string>
     <string name="flows_jump">Ab %1$s: %2$s → %3$s</string>
     <string name="flows_salary_note">Der Betrag umfasst die letzten 12 Monate bis zur jüngsten Zahlung.</string>
     <string name="flows_fees_card">Bankgebühren pro Jahr</string>

@@ -183,4 +183,30 @@ class FlowLinesTest {
         assertEquals(4000.0, year.saveEur, 1e-9)
         assertEquals(3000.0, year.spendEur, 1e-9)
     }
+
+    private fun salary(name: String, lastDay: String) =
+        FlowLines.Salary(name, name, 12, 30_000.0, 2_500.0, LocalDate.parse(lastDay))
+
+    @Test
+    fun anEmployerWithoutAPaymentForMoreThanTwelveMonthsIsAPastOne() {
+        val list = listOf(salary("Old", "2023-03-31"), salary("Border", "2024-05-06"), salary("Gone", "2024-05-05"), salary("Now", "2025-05-02"))
+        val s = FlowLines.salariesByAge(list, LocalDate(2025, 5, 6))
+        assertEquals(listOf("Border", "Now"), s.current.map { it.partner })
+        // The one that ended last comes first.
+        assertEquals(listOf("Gone", "Old"), s.past.map { it.partner })
+    }
+
+    @Test
+    fun theTwelveMonthsCountFromTheNewestBankRowNotFromToday() {
+        // An export that ends in 2020: its employer still pays there.
+        val s = FlowLines.salariesByAge(listOf(salary("Now", "2020-05-02")), LocalDate(2020, 5, 6))
+        assertEquals(1, s.current.size)
+        assertTrue(s.past.isEmpty())
+        // Bank rows went on for years without a salary: only a past one is left.
+        val ended = FlowLines.parse(listOf("FP;A;Employer;5;15300;3150;2020-05-02", "FF;bank;2025-05-06;26", "FF;tr;2030-01-01;1")).salariesByAge
+        assertTrue(ended.current.isEmpty())
+        assertEquals("Employer", ended.past.single().partner)
+        assertFalse(ended.isEmpty)
+        assertTrue(FlowLines.salariesByAge(emptyList(), LocalDate(2025, 5, 6)).isEmpty)
+    }
 }
