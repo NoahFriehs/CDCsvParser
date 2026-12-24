@@ -193,7 +193,9 @@ object ChainApi {
         }
         if (value.signum() == 0) return@mapNotNull null
         val trace = r.str("traceId")?.ifEmpty { null } ?: r.str("index")?.ifEmpty { null } ?: "0"
-        val id = (r.str("hash") ?: return@mapNotNull null) + ":internal:" + trace
+        // Etherscan names it "hash", Blockscout its own way.
+        val hash = r.str("hash") ?: r.str("transactionHash") ?: return@mapNotNull null
+        val id = "$hash:internal:$trace"
         row(time, direction, "ETH", BigDecimal(value, 18), id, "internal")
     }
 

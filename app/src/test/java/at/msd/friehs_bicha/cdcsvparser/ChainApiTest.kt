@@ -74,6 +74,19 @@ class ChainApiTest {
     }
 
     @Test
+    fun ethereumInternalTransfersUnderTheExplorersOwnFieldName() {
+        val me = "0x00000000000000000000000000000000000000aa"
+        val internal = ChainApi.blockscoutRows(
+            """
+            {"message":"OK","result":[
+             {"transactionHash":"0x9","index":"3","timeStamp":"1709800000","from":"0x00000000000000000000000000000000000000dd","to":"$me","value":"250000000000000000","isError":"0","blockNumber":"100"}
+            ]}
+            """.trimIndent(),
+        )!!
+        assertEquals(listOf("2024-03-07 08:26:40,in,ETH,0.25,0x9:internal:3,internal"), ChainApi.renderInternal(internal, me))
+    }
+
+    @Test
     fun ethereumNativeTokensGasAndFailedCalls() {
         val me = "0x00000000000000000000000000000000000000aa"
         val native = ChainApi.blockscoutRows(
