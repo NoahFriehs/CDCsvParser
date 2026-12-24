@@ -51,7 +51,7 @@ class LookThroughLinesTest {
     @Test
     fun sheetLineRoundTrip() {
         val line = LookThroughLines.splitLine("LU1829220216", Dimension.COUNTRY, listOf("US" to 64.0, "JP" to 5.5))
-        assertEquals("FS;LU1829220216-COUNTRY;LU1829220216;COUNTRY;US=64.00|JP=5.50", line)
+        assertEquals("FS;LU1829220216-COUNTRY;LU1829220216;COUNTRY;US=64|JP=5.5", line)
         val splits = LookThroughLines.splits(listOf(line, "QW;x;2025;1"))
         assertEquals(listOf("US" to 64.0, "JP" to 5.5), splits["LU1829220216" to Dimension.COUNTRY])
         assertEquals("US 64, JP 5.5", LookThroughLines.splitText(splits.values.first()))
@@ -65,5 +65,32 @@ class LookThroughLinesTest {
         assertEquals(mapOf("IE00B4L5Y983" to 120.0), data.scaled)
         assertEquals(listOf("VVS"), data.unpriced)
         assertEquals(300.0, data.totalEur, 1e-9)
+    }
+
+    @Test
+    fun regionsAreReadByTheNamesTheAppShows() {
+        val german = mapOf("Nordamerika" to "NORTH_AMERICA", "Naher Osten und Afrika" to "MIDDLE_EAST_AFRICA", "Asien-Pazifik" to "ASIA_PACIFIC")
+        assertEquals(
+            listOf("NORTH_AMERICA" to 65.0, "MIDDLE_EAST_AFRICA" to 5.0, "ASIA_PACIFIC" to 10.0, "EUROPE" to 15.0),
+            LookThroughLines.parseSplit("nordamerika 65, Naher Osten und Afrika 5, Asien-Pazifik 10, Europe 15", Dimension.REGION, german),
+        )
+    }
+
+    @Test
+    fun aSectorIsOneSliceHoweverItIsTyped() {
+        assertEquals(
+            listOf("Financials" to 15.0, "Information Technology" to 20.0, "OTHER" to 5.0, "My own" to 1.0),
+            LookThroughLines.parseSplit("financials 15, INFORMATION TECHNOLOGY 20, Other 5, My own 1", Dimension.SECTOR),
+        )
+        assertNull(LookThroughLines.parseSplit("Energy 5, energy 5", Dimension.SECTOR))
+    }
+
+    @Test
+    fun anAcceptedSplitIsWrittenAsTyped() {
+        // Rounded to two decimals seven of these add up to over 100.
+        val weights = LookThroughLines.parseSplit((1..7).joinToString(", ") { "S$it: 14.285" }, Dimension.SECTOR)!!
+        val written = LookThroughLines.splits(listOf(LookThroughLines.splitLine("LU1829220216", Dimension.SECTOR, weights))).values.single()
+        assertEquals(weights, written)
+        assertEquals("S1 14.285", LookThroughLines.splitText(written.take(1)))
     }
 }

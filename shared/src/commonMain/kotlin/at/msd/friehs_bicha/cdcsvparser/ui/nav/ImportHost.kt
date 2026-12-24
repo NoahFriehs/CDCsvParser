@@ -57,7 +57,7 @@ class ImportActions(
     /** Re-imports one history file; false = the file is gone. */
     val importHistoryFile: (String) -> Unit,
     val importCombined: (List<String>) -> Unit,
-    val onHistoryDeleted: (List<String>) -> Unit,
+    val onHistoryDeleted: (names: List<String>, announced: Boolean) -> Unit,
     val onHistoryPurged: (List<String>) -> Unit,
 )
 
@@ -114,8 +114,8 @@ fun ImportHost(
             importCombined = { names ->
                 if (ImportDispatch.importCombined(names)) onDispatched() else snack(fileMissing)
             },
-            onHistoryDeleted = { names ->
-                snack(historyDeleted)
+            onHistoryDeleted = { names, announced ->
+                if (!announced) snack(historyDeleted)
                 ImportDispatch.filesDeleted(names)
             },
             onHistoryPurged = { names ->
@@ -143,6 +143,7 @@ fun ImportHost(
                 pick.answered()
                 onDispatched()
             },
+            onStoreFailed = { scope.launch { snack(getPluralString(Res.plurals.import_unreadable_count, 1, 1), long = true) } },
             onSupportedExport = pick::askType,
             onDismiss = pick::cancel,
         )

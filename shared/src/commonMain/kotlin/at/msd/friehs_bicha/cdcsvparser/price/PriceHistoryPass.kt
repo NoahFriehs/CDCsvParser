@@ -414,6 +414,21 @@ object PriceHistoryPass {
         pendingProgress = null
     }
 
+    /** Forgets the closes and that they were fetched: the next request asks for them again. */
+    fun reset() {
+        job?.cancel()
+        passSymbols = emptyList()
+        passIntradaySymbols = null
+        passDays = 0
+        passAnchorDay = Long.MIN_VALUE
+        passCompletedDay = -1L
+        passCompletedAtMs = 0L
+        retryAtMs = 0L
+        running.value = false
+        progress.value = null
+        resetPublished()
+    }
+
     /** A different export: neither the published nor the batched maps describe it. */
     private fun resetPublished() = synchronized(lock) {
         pendingHistory.clear()

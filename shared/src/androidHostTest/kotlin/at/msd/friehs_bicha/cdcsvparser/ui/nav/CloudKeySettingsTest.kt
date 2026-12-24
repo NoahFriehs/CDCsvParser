@@ -98,7 +98,7 @@ class CloudKeySettingsTest {
 
     @Test
     fun `an API key this device could not store is said to be unsaved until a write lands`() {
-        val vm = SettingsViewModel()
+        val vm = SettingsViewModel(keyPauseMs = 0)
         vm.changeCgKey("cg-old")
         vm.changeCcKey("cc-old")
         assertTrue(vm.cgKeyStored && vm.ccKeyStored)
@@ -118,7 +118,7 @@ class CloudKeySettingsTest {
 
     @Test
     fun `reading the stored keys again clears the unsaved mark`() {
-        val vm = SettingsViewModel()
+        val vm = SettingsViewModel(keyPauseMs = 0)
         diskFull = true
         vm.changeCgKey("cg-new")
         assertFalse(vm.cgKeyStored)

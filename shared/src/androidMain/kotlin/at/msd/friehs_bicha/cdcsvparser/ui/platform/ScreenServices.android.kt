@@ -26,6 +26,9 @@ import at.msd.friehs_bicha.cdcsvparser.util.SecureScreens
 import java.io.IOException
 import java.util.WeakHashMap
 
+/** Far above any export or statement. */
+private const val MAX_PICK_BYTES = 100L * 1024 * 1024
+
 @Composable
 actual fun rememberFilePicker(onPicked: (List<PickedFile>) -> Unit): () -> Unit {
     val app = LocalContext.current.applicationContext
@@ -33,6 +36,9 @@ actual fun rememberFilePicker(onPicked: (List<PickedFile>) -> Unit): () -> Unit 
         onPicked(
             uris.map { uri ->
                 PickedFile {
+                    // Before the read: a picked video would not fit the memory.
+                    val size = runCatching { app.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } }.getOrNull() ?: -1L
+                    if (size > MAX_PICK_BYTES) throw IOException("a file of $size bytes")
                     app.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                         ?: throw IOException("InputStream is null for Uri: $uri")
                 }

@@ -35,6 +35,9 @@ interface CoreSource {
 
     /** What the error reported as [count] was, when known. */
     fun importProblemAt(count: Int): ImportProblem? = null
+
+    /** The imports whose work began (see [ImportRun][at.msd.friehs_bicha.cdcsvparser.ui.nav.ImportRun]). */
+    val startedImports: Long get() = Long.MAX_VALUE
     val parsedDataFeed: CoreFeed<ParseData>
     val chartSeriesFeed: CoreFeed<ChartSeries>
     val transactionsFeed: CoreFeed<ArrayList<Transaction>>
@@ -113,6 +116,8 @@ object Core : CoreSource {
         get() = CoreService.errorCounter
 
     override fun importProblemAt(count: Int): ImportProblem? = CoreService.importProblemAt(count)
+
+    override val startedImports: Long get() = CoreService.startedImports
 
     override val parsedDataFeed: CoreFeed<ParseData>
         get() = CoreService.parsedDataFeed

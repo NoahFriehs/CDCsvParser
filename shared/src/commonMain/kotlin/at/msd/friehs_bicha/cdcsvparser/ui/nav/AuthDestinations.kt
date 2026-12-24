@@ -2,11 +2,14 @@ package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
+import at.msd.friehs_bicha.cdcsvparser.core.CloudAccount
 import at.msd.friehs_bicha.cdcsvparser.core.cloudAccount
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_empty_fields
@@ -14,6 +17,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_login_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_noEmail
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_signup_email_empty
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_signup_failed
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_signup_failed_plain
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_signup_pw_empty
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_signup_pw_to_short
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.password_reset_email_sent
@@ -21,7 +25,70 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.LoginScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SignUpScreen
 import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+
+/**
+ * A sign-in or sign-up on its way. It belongs to its screen's entry, not to
+ * the composition: a rotation keeps it, and an answer that arrives after the
+ * user left the screen moves nothing.
+ */
+class AuthViewModel : ViewModel() {
+    var pending by mutableStateOf(false); private set
+    var done by mutableStateOf(false); private set
+    /** The text to show; [errorDetail] fills its place, when it has one. */
+    var error by mutableStateOf<StringResource?>(null); private set
+    var errorDetail by mutableStateOf<String?>(null); private set
+
+    fun fail(text: StringResource, detail: String? = null) {
+        pending = false
+        error = text
+        errorDetail = detail
+    }
+
+    fun signIn(typed: String, password: String) {
+        // A keyboard suggestion ends the address with a space Firebase rejects.
+        val email = typed.trim()
+        if (email.isEmpty() || password.isEmpty()) return fail(Res.string.error_empty_fields)
+        start { account -> account.signIn(email, password) { ok -> if (ok) finish() else fail(Res.string.error_login_failed) } }
+    }
+
+    fun signUp(typed: String, password: String) {
+        val email = typed.trim()
+        when {
+            email.isEmpty() -> fail(Res.string.error_signup_email_empty)
+            password.isEmpty() -> fail(Res.string.error_signup_pw_empty)
+            password.length < 6 -> fail(Res.string.error_signup_pw_to_short)
+            else -> start { account ->
+                account.signUp(email, password) { ok, reason ->
+                    when {
+                        ok -> finish()
+                        reason.isNullOrBlank() -> fail(Res.string.error_signup_failed_plain)
+                        else -> fail(Res.string.error_signup_failed, reason)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun start(run: (CloudAccount) -> Unit) {
+        val account = cloudAccount
+        if (pending || account == null) return
+        error = null
+        pending = true
+        run(account)
+    }
+
+    private fun finish() {
+        StartupPrefs.isFirstStart = false
+        pending = false
+        done = true
+    }
+}
+
+@Composable
+private fun AuthViewModel.errorText(): String? =
+    error?.let { text -> errorDetail?.let { stringResource(text, it) } ?: stringResource(text) }
 
 /**
  * Login (first start, or from settings). Sign-in, sign-up and "use without
@@ -35,28 +102,12 @@ fun LoginDestination(
     onDone: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
-    val emptyFields = stringResource(Res.string.error_empty_fields)
+    val viewModel: AuthViewModel = viewModel { AuthViewModel() }
+    LaunchedEffect(viewModel.done) { if (viewModel.done) onDone() }
     val loginFailed = stringResource(Res.string.error_login_failed)
-    val noEmail = stringResource(Res.string.error_noEmail)
     val resetSent = stringResource(Res.string.password_reset_email_sent)
     LoginScreen(
-        onLogin = { typed, password ->
-            // A keyboard suggestion ends the address with a space Firebase rejects.
-            val email = typed.trim()
-            if (email.isEmpty() || password.isEmpty()) {
-                errorMessage = emptyFields
-            } else {
-                cloudAccount?.signIn(email, password) { ok ->
-                    if (ok) {
-                        StartupPrefs.isFirstStart = false
-                        onDone()
-                    } else {
-                        errorMessage = loginFailed
-                    }
-                }
-            }
-        },
+        onLogin = viewModel::signIn,
         onSkipLogin = {
             StartupPrefs.isFirstStart = false
             onDone()
@@ -65,42 +116,22 @@ fun LoginDestination(
         onForgotPassword = { typed ->
             val email = typed.trim()
             if (email.isEmpty()) {
-                errorMessage = noEmail
+                viewModel.fail(Res.string.error_noEmail)
             } else {
                 cloudAccount?.sendPasswordReset(email) { ok ->
                     scope.launch { snackbarHostState.showSnackbar(if (ok) resetSent else loginFailed) }
                 }
             }
         },
-        errorMessage = errorMessage,
+        errorMessage = viewModel.errorText(),
         snackbarHostState = snackbarHostState,
+        busy = viewModel.pending,
     )
 }
 
 @Composable
 fun SignUpDestination(onDone: () -> Unit) {
-    var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
-    val emailEmpty = stringResource(Res.string.error_signup_email_empty)
-    val pwEmpty = stringResource(Res.string.error_signup_pw_empty)
-    val pwShort = stringResource(Res.string.error_signup_pw_to_short)
-    val failed = stringResource(Res.string.error_signup_failed)
-    SignUpScreen(
-        onSignup = { typed, password ->
-            val email = typed.trim()
-            when {
-                email.isEmpty() -> errorMessage = emailEmpty
-                password.isEmpty() -> errorMessage = pwEmpty
-                password.length < 6 -> errorMessage = pwShort
-                else -> cloudAccount?.signUp(email, password) { ok, error ->
-                    if (ok) {
-                        StartupPrefs.isFirstStart = false
-                        onDone()
-                    } else {
-                        errorMessage = failed + error
-                    }
-                }
-            }
-        },
-        errorMessage = errorMessage,
-    )
+    val viewModel: AuthViewModel = viewModel { AuthViewModel() }
+    LaunchedEffect(viewModel.done) { if (viewModel.done) onDone() }
+    SignUpScreen(onSignup = viewModel::signUp, errorMessage = viewModel.errorText(), busy = viewModel.pending)
 }

@@ -305,6 +305,7 @@ private fun SplitDialog(
     var dim by remember { mutableStateOf(Dimension.COUNTRY) }
     var text by remember(dim) { mutableStateOf(existing(dim)?.let(LookThroughLines::splitText).orEmpty()) }
     var invalid by remember(dim) { mutableStateOf(false) }
+    val regionNames = LookThroughLines.REGIONS.associateBy { regionLabel(it) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.lookthrough_split_title, Securities.shortName(fundName, 32))) },
@@ -334,7 +335,7 @@ private fun SplitDialog(
         },
         confirmButton = {
             TextButton(onClick = {
-                val weights = LookThroughLines.parseSplit(text, dim)
+                val weights = LookThroughLines.parseSplit(text, dim, regionNames)
                 if (weights == null) invalid = true else onSave(dim, weights)
             }) { Text(stringResource(Res.string.tax_deemed_save)) }
         },
@@ -369,6 +370,18 @@ private fun issuerName(issuer: FundSources.Issuer?): String = when (issuer) {
     null -> "-"
 }
 
+@Composable
+private fun regionLabel(key: String): String = stringResource(
+    when (key) {
+        "NORTH_AMERICA" -> Res.string.lookthrough_region_north_america
+        "EUROPE" -> Res.string.lookthrough_region_europe
+        "JAPAN" -> Res.string.lookthrough_region_japan
+        "ASIA_PACIFIC" -> Res.string.lookthrough_region_asia_pacific
+        "LATIN_AMERICA" -> Res.string.lookthrough_region_latin_america
+        else -> Res.string.lookthrough_region_middle_east_africa
+    },
+)
+
 /** A slice key as shown: the core's tokens and regions translated, countries and holdings named. */
 @Composable
 private fun sliceLabel(key: String, dimension: Dimension, s: LookThroughState): String = when (key) {
@@ -376,12 +389,7 @@ private fun sliceLabel(key: String, dimension: Dimension, s: LookThroughState): 
     "CRYPTO" -> stringResource(Res.string.lookthrough_crypto)
     "UNKNOWN" -> stringResource(Res.string.lookthrough_unknown)
     "OTHER" -> stringResource(Res.string.lookthrough_other)
-    "NORTH_AMERICA" -> stringResource(Res.string.lookthrough_region_north_america)
-    "EUROPE" -> stringResource(Res.string.lookthrough_region_europe)
-    "JAPAN" -> stringResource(Res.string.lookthrough_region_japan)
-    "ASIA_PACIFIC" -> stringResource(Res.string.lookthrough_region_asia_pacific)
-    "LATIN_AMERICA" -> stringResource(Res.string.lookthrough_region_latin_america)
-    "MIDDLE_EAST_AFRICA" -> stringResource(Res.string.lookthrough_region_middle_east_africa)
+    in LookThroughLines.REGIONS -> regionLabel(key)
     else -> when (dimension) {
         Dimension.COUNTRY -> if (key.length == 2) {
             Fmt.countryName(key) ?: key

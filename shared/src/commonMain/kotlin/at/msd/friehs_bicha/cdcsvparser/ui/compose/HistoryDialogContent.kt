@@ -118,7 +118,8 @@ fun HistoryDialogContent(
     onSelectCombined: (List<Path>) -> Unit,
     onSelect: (Path) -> Unit,
     /** Called after a deletion (file already removed from disk). */
-    onDeleted: (List<Path>) -> Unit,
+    /** [announced] = the undo note already said so. */
+    onDeleted: (files: List<Path>, announced: Boolean) -> Unit,
     /**
      * Confirmed purge of [purgeCandidates]: the host (`HistoryDialog`) runs the
      * deletion and returns the files ACTUALLY removed, so this list
@@ -158,7 +159,7 @@ fun HistoryDialogContent(
     fun deleteNow(targets: List<Path>) {
         val deleted = targets.filter { it.delete() }
         removeFromList(deleted)
-        if (deleted.isNotEmpty()) onDeleted(deleted)
+        if (deleted.isNotEmpty()) onDeleted(deleted, false)
         if (files.isEmpty()) onEmpty()
     }
 
@@ -176,7 +177,7 @@ fun HistoryDialogContent(
                 pending.callOff(file.name)
                 files = before.filter { it.exists() }
             } else if (pending.due(file.name) && file.delete()) {
-                onDeleted(listOf(file))
+                onDeleted(listOf(file), true)
                 if (files.isEmpty()) onEmpty()
             }
         }

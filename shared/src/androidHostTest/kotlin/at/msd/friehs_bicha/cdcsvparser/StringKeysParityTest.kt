@@ -74,6 +74,7 @@ class StringKeysParityTest {
                         assertTrue("$file $key: unnumbered %s / %d stays unfilled", !Regex("""%[sd]\b""").containsMatchIn(t))
                         assertTrue("$file $key: %.Nf is not filled", !Regex("""%\.?\d*f\b""").containsMatchIn(t))
                     }
+                    assertTrue("$file $key: the quotes around it are shown", !(t.length > 1 && t.startsWith('"') && t.endsWith('"')))
                     assertTrue("$file $key: Android escape left (\\' / \\\")", !t.contains("\\'") && !t.contains("\\\""))
                 }
             }

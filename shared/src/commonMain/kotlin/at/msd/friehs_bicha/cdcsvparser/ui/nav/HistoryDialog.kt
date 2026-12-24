@@ -89,7 +89,7 @@ fun HistoryDialog(
                     providers = rememberProviders(setup.files),
                     onSelectCombined = { files -> onSelectCombined(files.map { it.name }) },
                     onSelect = { file -> onSelect(file.name) },
-                    onDeleted = { files -> onDeleted(files.map { it.name }) },
+                    onDeleted = { files, _ -> onDeleted(files.map { it.name }) },
                     onPurge = { candidates -> purge(candidates, onDeleted) },
                     // The list is empty now: nothing left to offer.
                     onEmpty = onDismiss,
@@ -171,7 +171,7 @@ fun HistoryScreen(imports: ImportActions) {
                 onCheckedCount = { checked = it },
                 onSelectCombined = { files -> imports.importCombined(files.map { it.name }) },
                 onSelect = { file -> imports.importHistoryFile(file.name) },
-                onDeleted = { files -> imports.onHistoryDeleted(files.map { it.name }) },
+                onDeleted = { files, announced -> imports.onHistoryDeleted(files.map { it.name }, announced) },
                 onPurge = { candidates -> purge(candidates, imports.onHistoryPurged) },
                 onEmpty = { empty = true },
             )

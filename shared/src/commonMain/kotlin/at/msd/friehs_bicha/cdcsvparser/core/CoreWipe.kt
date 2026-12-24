@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
+import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import at.msd.friehs_bicha.cdcsvparser.util.SessionFiles
@@ -87,6 +88,7 @@ suspend fun CoreService.Companion.deleteAllData(): DataWipe.Result = withContext
 
             DataWipe.Step.PRICE_CACHE_MEMORY -> {
                 QuoteStores.clearAll()
+                PriceHistoryPass.reset()
                 // The coin logos are a price-side cache too (re-fetched on demand).
                 withContext(Dispatchers.IO) { AssetLogos.wipe() }
             }

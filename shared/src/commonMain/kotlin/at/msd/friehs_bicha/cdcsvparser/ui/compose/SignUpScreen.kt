@@ -42,6 +42,7 @@ import org.jetbrains.compose.resources.stringResource
 fun SignUpScreen(
     onSignup: (email: String, password: String) -> Unit,
     errorMessage: String?,
+    busy: Boolean = false,
 ) {
     var email by remember { mutableStateOf("") }
     val password = rememberTextFieldState()
@@ -94,6 +95,7 @@ fun SignUpScreen(
         Spacer(Modifier.height(16.dp))
         Button(
             onClick = { onSignup(email, password.text.toString()) },
+            enabled = !busy,
             modifier = Modifier.fillMaxWidth().a11yTarget(),
         ) {
             Text(stringResource(Res.string.signup))

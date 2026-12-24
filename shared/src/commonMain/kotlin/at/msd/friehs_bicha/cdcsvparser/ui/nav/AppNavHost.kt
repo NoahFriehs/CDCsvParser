@@ -312,6 +312,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                             route.walletId,
                             onTransactionClick = { navController.navigate(TransactionDetailRoute(it)) },
                             onTitle = { positionTitle = it },
+                            onGone = { navController.popBackStack() },
                         )
                         }
                     }

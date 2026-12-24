@@ -36,7 +36,10 @@ object IosE1kvPdf : E1kvPdfWriter {
                     when (line) {
                         is E1kvLines.ReportLine.Heading -> draw(line.text, left, y, bold)
                         is E1kvLines.ReportLine.Row -> {
-                            draw(ellipsize(line.label, text, right - left - VALUE_WIDTH), left, y, text)
+                            val room = right - left - VALUE_WIDTH
+                            val scale = (room / width(line.label, text)).coerceIn(E1kvPage.MIN_LABEL_SCALE.toDouble(), 1.0)
+                            val fitting = UIFont.systemFontOfSize(10.0 * scale)
+                            draw(ellipsize(line.label, fitting, room), left, y, fitting)
                             draw(line.value, right - width(line.value, text), y, text)
                         }
                         is E1kvLines.ReportLine.Text -> draw(ellipsize(line.text, text, right - left), left, y, text)

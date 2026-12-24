@@ -28,6 +28,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.plusSeconds
 import at.msd.friehs_bicha.cdcsvparser.util.setLastModified
 import at.msd.friehs_bicha.cdcsvparser.util.textLines
 import at.msd.friehs_bicha.cdcsvparser.util.writeBytes
+import kotlin.concurrent.Volatile
 import kotlinx.io.IOException
 import kotlinx.io.files.Path
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,6 +59,8 @@ data class ImportRun(
     val restored: Boolean = false,
     /** The error count before its work was dispatched: a higher one is this run's error. */
     val errorsBefore: Int = 0,
+    /** Its import's number: until that many began, a post still shows the model from before. */
+    val importNumber: Long = 0,
 )
 
 /**
@@ -177,6 +180,18 @@ object ImportDispatch {
         return true
     }
 
+    /** The last pick as it was picked: the stored copy is decoded already. */
+    @Volatile
+    private var original: Pair<String, ByteArray>? = null
+
+    /** The bytes the user picked for [fileName], while this process still has them (another encoding is read from these). */
+    fun originalOf(fileName: String): ByteArray? = original?.takeIf { it.first == fileName }?.second
+
+    /** Frees the picked bytes: its question is answered. */
+    fun forgetOriginal() {
+        original = null
+    }
+
     /**
      * Copies a pick into private storage (then [importStored] imports
      * it). A content-identical re-upload refreshes the existing entry
@@ -191,6 +206,7 @@ object ImportDispatch {
         // valid UTF-8 (a Windows-1252 export, German banks) is decoded as
         // such, or its text became NULs or U+FFFD here.
         else textLines(decodeText(bytes, detectCharset(bytes)))
+        val isText = !PdfText.isPdf(bytes)
         val incomingBytes = (lines.joinToString("\n") + "\n").encodeToByteArray()
         val duplicate = HistoryFileUtil.findIdentical(historyFiles(), incomingBytes)
         val importFile = if (duplicate != null) {
@@ -210,6 +226,7 @@ object ImportDispatch {
             }
             file
         }
+        original = if (isText) importFile.name to bytes else null
         refreshHistory()
         return importFile to (duplicate != null)
     }
@@ -250,7 +267,7 @@ object ImportDispatch {
     fun importStoredAll(picks: List<Pair<Path, Boolean>>) {
         val names = picks.map { it.first.name }
         FileLog.d(TAG, "Import dispatched: ${names.size} picked file(s)")
-        publish(dedupNote = picks.any { it.second })
+        publish(dedupNote = picks.any { it.second }, importNumber = CoreService.nextImport)
         Benchmarker.start()
         CoreService.importPicked(names, AppTypePrefs.selectedType.ordinal, toCloud = cloudSignedIn())
     }
@@ -273,15 +290,15 @@ object ImportDispatch {
     private fun dispatchImport(file: Path, dedupNote: Boolean, cloudSync: Boolean, pickedType: AppType? = null) {
         val mode = AppTypePrefs.selectedType.ordinal
         FileLog.d(TAG, "Import dispatched: ${file.name} (${file.length()} bytes, mode $mode)")
-        publish(dedupNote)
+        publish(dedupNote, importNumber = CoreService.nextImport)
         Benchmarker.start()
         val toCloud = cloudSync && cloudSignedIn()
         if (pickedType == null) core.importFile(file.name, mode, toCloud)
         else CoreService.importPicked(listOf(file.name), mode, toCloud, pickedType)
     }
 
-    private fun publish(dedupNote: Boolean, restored: Boolean = false, errorsBefore: Int = core.errorCounter.value ?: 0) {
-        _runs.value = ImportRun(nextSeq.incrementAndGet(), dedupNote, restored, errorsBefore)
+    private fun publish(dedupNote: Boolean, restored: Boolean = false, errorsBefore: Int = core.errorCounter.value ?: 0, importNumber: Long = 0) {
+        _runs.value = ImportRun(nextSeq.incrementAndGet(), dedupNote, restored, errorsBefore, importNumber)
     }
 
     /** Files swiped away whose undo still runs. */

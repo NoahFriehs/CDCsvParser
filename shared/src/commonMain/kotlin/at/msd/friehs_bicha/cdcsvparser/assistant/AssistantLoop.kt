@@ -149,7 +149,7 @@ object AssistantLoop {
                             else -> {
                                 val out = run(call)
                                 val room = MAX_RESULT_TOTAL - resultChars
-                                val content = if (out.content.length > room) out.content.take(room) + "\n(truncated)" else out.content
+                                val content = AssistantTools.cutAtLine(out.content, room)
                                 resultChars += content.length
                                 used += Used(out.label, content, out.isError).also(onUsed)
                                 LlmWire.ToolResult(call.id, call.name, content, out.isError)

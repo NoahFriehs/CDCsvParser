@@ -49,15 +49,19 @@ fun MappingHost(
     /** The id of the profile being built; the same one after a rotation. */
     draftId: String,
     onDispatched: () -> Unit,
+    /** The stored copy could not be rewritten in the chosen encoding: nothing was imported. */
+    onStoreFailed: () -> Unit,
     onSupportedExport: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val bytes by produceState<ByteArray?>(null, file) {
-        value = withContext(Dispatchers.IO) { runCatching { file.readBytes() }.getOrNull() ?: ByteArray(0) }
+        value = withContext(Dispatchers.IO) { ImportDispatch.originalOf(file.name) ?: runCatching { file.readBytes() }.getOrNull() ?: ByteArray(0) }
     }
     val raw = bytes ?: return
-    var charset by rememberSaveable(draftId) { mutableStateOf(detectCharset(raw)) }
+    // The stored file is the pick read this way.
+    val stored = remember(raw) { detectCharset(raw) }
+    var charset by rememberSaveable(draftId) { mutableStateOf(stored) }
     val lines = remember(raw, charset) { decodeText(raw, charset).removePrefix("\uFEFF").lines().dropLastWhile { it.isBlank() } }
     val defaultName = stringResource(Res.string.mapping_default_name)
     val initial = remember(raw) { MappingGuess.guess(lines, draftId, defaultName) }
@@ -92,10 +96,15 @@ fun MappingHost(
         actions = actions,
         onImport = { profile: MappingProfile ->
             scope.launch {
-                if (charset != UTF8) {
-                    withContext(Dispatchers.IO) {
+                if (charset != stored) {
+                    val written = withContext(Dispatchers.IO) {
                         runCatching { file.writeAtomic(lines.joinToString("\n", postfix = "\n")) }
-                            .onFailure { FileLog.e("MappingHost", "Rewriting ${file.name} as UTF-8 failed: $it") }
+                            .onFailure { FileLog.e("MappingHost", "Rewriting ${file.name} as UTF-8 failed: $it") }.isSuccess
+                    }
+                    // Importing the copy read the other way would book what the preview did not show.
+                    if (!written) {
+                        onStoreFailed()
+                        return@launch
                     }
                 }
                 MappedImport.stage(file.name, profile)

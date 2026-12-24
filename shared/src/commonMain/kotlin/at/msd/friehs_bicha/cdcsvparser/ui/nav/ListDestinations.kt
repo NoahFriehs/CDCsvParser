@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
+import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -308,8 +309,12 @@ fun WalletViewDestination(onWalletClick: (Int) -> Unit, onOpenSpending: () -> Un
     )
 }
 
+private const val NO_WALLET = -1
+
+private fun positionKey(row: WalletRow) = "${row.part}|${row.isOutside}|${row.currencyType}"
+
 @Composable
-fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> Unit, onTitle: (String?) -> Unit = {}) {
+fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> Unit, onTitle: (String?) -> Unit = {}, onGone: () -> Unit = {}) {
     val walletsViewModel: WalletsViewModel = viewModel { WalletsViewModel() }
     val transactionsViewModel: TransactionsViewModel = viewModel { TransactionsViewModel() }
     val wallets by walletsViewModel.rows.collectAsStateWithLifecycle()
@@ -318,16 +323,37 @@ fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> U
     var selectedId by rememberSaveable { mutableIntStateOf(initialWalletId) }
     // The picker lists one part (crypto or card): the one the wallet is in.
     LaunchedEffect(Unit) { walletsViewModel.showPartOf(selectedId) }
-    val selected = wallets.firstOrNull { it.walletId == selectedId } ?: wallets.firstOrNull()
+    // An import gives the wallets new ids: the position is found again by what it holds, or it is gone.
+    val allWallets by walletsViewModel.allRows.collectAsStateWithLifecycle()
+    var selectedKey by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(allWallets, selectedId) {
+        if (allWallets.isEmpty() || selectedId == NO_WALLET) return@LaunchedEffect
+        val row = allWallets.firstOrNull { it.walletId == selectedId }
+        if (row != null) {
+            selectedKey = positionKey(row)
+            return@LaunchedEffect
+        }
+        val again = allWallets.firstOrNull { positionKey(it) == selectedKey }
+        if (again == null) {
+            onGone()
+        } else {
+            selectedId = again.walletId
+            walletsViewModel.showPartOf(again.walletId)
+        }
+    }
+    val selected = wallets.firstOrNull { it.walletId == selectedId }
+        ?: wallets.firstOrNull().takeIf { selectedId == NO_WALLET }
     val selectedFlow = remember { MutableStateFlow(-1) }
     val walletTransactions by remember { transactionsViewModel.rowsForWallet(selectedFlow) }
         .collectAsStateWithLifecycle(emptyList())
     // Kept per position: another one's figures must not stand under this name while its own are missing.
     var assets by remember(selected?.walletId) { mutableStateOf(WalletAssets()) }
     var returns by remember(selected?.currencyType) { mutableStateOf<Pair<ReturnsMetrics, LocalDate>?>(null) }
+    // A new model post re-runs the figures too: its rows are in the value line already.
+    val walletSeries = Core.chartSeriesFeed.value?.wallet
     // Read here so a publish of the shared pass re-runs the metric.
     val history = PriceHistoryPass.history.value
-    LaunchedEffect(selected?.currencyType, history) {
+    LaunchedEffect(selected?.currencyType, history, walletSeries) {
         val currency = selected?.currencyType
         if (currency == null) returns = null
         // Wrapped: "no returns to show" replaces the old ones, a busy core does not.
@@ -343,7 +369,6 @@ fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> U
     // The wallet's value per day: its ledger quantity at that day's close
     // (cash at face value; card and outside wallets have no chart). Parsed
     // off the main thread: every price publish re-runs it.
-    val walletSeries = Core.chartSeriesFeed.value?.wallet
     val valuePoints by produceState(emptyList<Pair<LocalDate, Double>>(), selected?.walletId, history, walletSeries) {
         val wallet = selected
         value = if (wallet == null || wallet.isOutside || wallet.part == WalletPart.CARD || walletSeries == null) {
@@ -371,7 +396,7 @@ fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> U
     }
     // The running Invested: the wallet's own spent flow + its priced coin movements.
     var investedFlows by remember(currency) { mutableStateOf<List<Pair<LocalDate, Double>>>(emptyList()) }
-    LaunchedEffect(currency, history) {
+    LaunchedEffect(currency, history, walletSeries) {
         val cur = currency ?: return@LaunchedEffect
         if (selected.part != WalletPart.CRYPTO && selected.part != WalletPart.SECURITIES) {
             investedFlows = emptyList()

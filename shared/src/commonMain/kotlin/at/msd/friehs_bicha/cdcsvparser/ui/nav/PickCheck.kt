@@ -28,7 +28,8 @@ internal fun <F> checkPick(
         store()
     } catch (e: CoreBusyException) {
         return PickOutcome.Busy
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
+        // Also an OutOfMemoryError: a picked video is no reason to crash.
         return PickOutcome.Failed(e.message)
     }
     return try {
@@ -36,7 +37,7 @@ internal fun <F> checkPick(
     } catch (e: CoreBusyException) {
         discard(file, dedup)
         PickOutcome.Busy
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
         discard(file, dedup)
         PickOutcome.Failed(e.message)
     }

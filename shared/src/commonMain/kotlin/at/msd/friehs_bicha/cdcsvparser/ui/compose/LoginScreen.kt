@@ -58,6 +58,8 @@ fun LoginScreen(
     onForgotPassword: (email: String) -> Unit,
     errorMessage: String?,
     snackbarHostState: SnackbarHostState,
+    /** The sign-in is on its way. */
+    busy: Boolean = false,
 ) {
     var email by remember { mutableStateOf("") }
     val password = rememberTextFieldState()
@@ -115,6 +117,7 @@ fun LoginScreen(
         Spacer(Modifier.height(16.dp))
         Button(
             onClick = { onLogin(email, password.text.toString()) },
+            enabled = !busy,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(stringResource(Res.string.login))

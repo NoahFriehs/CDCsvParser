@@ -36,8 +36,8 @@ fun setPrivacy(on: Boolean) {
     Privacy.set(on)
     PreferenceStore.saveInBackground {
         UiPrefs.privacyMode = on
-        orBusy { CoreService.repostForDisplay() }
-        // The widgets read the setting when they draw.
+        // The widgets read the setting when they draw; the re-post can wait for a long import.
         homeWidgets?.redraw()
+        orBusy { CoreService.repostForDisplay() }
     }
 }

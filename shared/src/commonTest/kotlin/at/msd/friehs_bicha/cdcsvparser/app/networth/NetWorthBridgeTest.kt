@@ -139,4 +139,16 @@ class NetWorthBridgeTest {
         assertEquals(4978.0, b.otherEur, 1e-9)
         assertAddsUp(b)
     }
+
+    @Test
+    fun aSheetEmptiedInThePeriodKeepsItsRecordedStart() {
+        val priced = listOf("R;2026-02-28;1000;0", "R;2026-03-10;1000;0")
+        val bank = listOf(LocalDate(2026, 2, 28) to 5000.0, LocalDate(2026, 3, 5) to 0.0)
+        // The loan of 5,000 was paid off: nothing is on the sheet today.
+        val b = NetWorthBridge.build(Period(Kind.THIS_MONTH), today, priced, bank, listOf("SV;2026-02-01;-5000", "SV;2026-03-05;0"), true, emptyList())!!
+        assertEquals(1000.0, b.startEur, 1e-9)
+        assertEquals(5000.0, b.sheetEur!!, 1e-9)
+        assertEquals(1000.0, b.endEur, 1e-9)
+        assertAddsUp(b)
+    }
 }

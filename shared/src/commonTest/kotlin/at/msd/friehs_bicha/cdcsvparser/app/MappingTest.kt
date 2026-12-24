@@ -342,4 +342,23 @@ class MappingTest {
         assertTrue(p.withTarget(MappingTarget.CARD).withTarget(MappingTarget.CASH).bookCash)
         assertFalse(p.copy(bookCash = false).withTarget(MappingTarget.CASH).bookCash)
     }
+
+    @Test
+    fun anAmountIsNegativeHoweverItsMinusIsWritten() {
+        val profile = MappingProfile(id = "u", name = "n", delimiter = ';', columns = mapOf("date" to "Date", "amount" to "Amount"))
+        for (amount in listOf("-5", "5-", "(5)", "€ -12,00", "\u221212,00", "EUR \u22125")) {
+            assertTrue(MappingGuess.hasNegativeAmounts(listOf("Date;Amount", "2026-01-01;$amount"), profile), amount)
+        }
+        for (amount in listOf("5", "€ 12,00", "")) {
+            assertFalse(MappingGuess.hasNegativeAmounts(listOf("Date;Amount", "2026-01-01;$amount"), profile), amount)
+        }
+    }
+
+    @Test
+    fun theModelKnowsTheBankTargetAndThatDigitsAreRandom() {
+        assertTrue("\"bank\"" in MappingSuggest.SYSTEM)
+        val lines = listOf("Date;Amount", "03/04/2025;5")
+        assertTrue("random" in MappingSuggest.userPrompt(lines, 0, scrambled = true))
+        assertFalse("random" in MappingSuggest.userPrompt(lines, 0, scrambled = false))
+    }
 }

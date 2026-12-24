@@ -32,6 +32,7 @@ import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.logging.LogFilter
 import at.msd.friehs_bicha.cdcsvparser.price.AssetLogos
 import at.msd.friehs_bicha.cdcsvparser.price.CryptoPricesCryptoCompare
+import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.account_delete_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.account_delete_offline
@@ -91,7 +92,9 @@ import at.msd.friehs_bicha.cdcsvparser.util.readLines
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDateTime
@@ -106,7 +109,10 @@ import org.jetbrains.compose.resources.stringResource
  * screen re-reads the stored values after a wipe so it never shows a
  * deleted value.
  */
-class SettingsViewModel : ViewModel() {
+class SettingsViewModel(
+    /** An API key is stored this long after the last typed letter; 0 = at once. */
+    private val keyPauseMs: Long = KEY_PAUSE_MS,
+) : ViewModel() {
 
     var keepLocal by mutableStateOf(false); private set
     var deltaBasis30d by mutableStateOf(false); private set
@@ -118,53 +124,59 @@ class SettingsViewModel : ViewModel() {
     var ccKeyStored by mutableStateOf(true); private set
     var cloudKeyModelIndex by mutableIntStateOf(0); private set
     var cloudPassword by mutableStateOf(""); private set
-    /** The password the cloud document is encrypted under (null = none stored). */
-    private var cloudPasswordLastCommitted by mutableStateOf<String?>(null)
-    /** A password change is being written to the cloud (Apply waits for it). */
-    private var cloudPasswordApplying by mutableStateOf(false)
     /** The option the cloud document is under; the shown one can be a choice that waits for Apply. */
-    private var cloudKeyModelCommitted by mutableIntStateOf(0)
+    private val cloudKeyModelCommitted: Int get() = if (CloudKeyChange.committed.model == ServicePrefs.KEY_MODEL_PASSWORD) 1 else 0
     val cloudPasswordApplyEnabled: Boolean
-        get() = !cloudPasswordApplying && cloudPassword.isNotEmpty() &&
-            (cloudKeyModelIndex != cloudKeyModelCommitted || cloudPasswordLastCommitted != cloudPassword)
+        get() = !CloudKeyChange.applying && cloudPassword.isNotEmpty() &&
+            (cloudKeyModelIndex != cloudKeyModelCommitted || CloudKeyChange.committed.password != cloudPassword)
     /** "Password" is chosen, the backup still runs under the device key. */
     val cloudPasswordPending: Boolean
         get() = cloudKeyModelIndex == 1 && cloudKeyModelCommitted == 0
     /** What a key change has to say; shown once. */
-    var cloudKeyNote by mutableStateOf<StringResource?>(null); private set
+    val cloudKeyNote: StringResource? get() = CloudKeyChange.note
 
     var logVisible by mutableStateOf(false); private set
     var logFileIndex by mutableIntStateOf(0); private set
     var logFilterIndex by mutableIntStateOf(0); private set
     var logLines by mutableStateOf<List<String>>(emptyList()); private set
 
-    /** Re-encryptions run one at a time, off the main thread, and outlive the screen. */
-    private val cloudReEncryptScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+    private var cgSave: Job? = null
+    private var ccSave: Job? = null
 
     init {
         readPreferences()
+        // A change an earlier visit of the page started: its outcome is shown here.
+        CloudKeyChange.whenDone { readCloudKey() }
     }
 
     fun readPreferences() {
         CloudBackup.refresh()
         // One switch for both stored flags; a state with only one of them on
         // (from the two-switch screen) counts as on and is completed.
-        keepLocal = StartupPrefs.isDataLocal || StartupPrefs.fastStartEnabled
+        readKeepLocal()
         if (keepLocal) changeKeepLocal(true)
         deltaBasis30d = UiPrefs.deltaBasis30d
         cgKey = ServicePrefs.coinGeckoApiKey
         ccKey = ServicePrefs.cryptoCompareApiKey
         cgKeyStored = true
         ccKeyStored = true
-        cloudKeyModelCommitted = if (ServicePrefs.cloudKeyModel == ServicePrefs.KEY_MODEL_PASSWORD) 1 else 0
+        readCloudKey()
+    }
+
+    private fun readCloudKey() {
+        CloudKeyChange.readStored()
         cloudKeyModelIndex = cloudKeyModelCommitted
-        val stored = ServicePrefs.cloudPassword
-        cloudPassword = stored
-        cloudPasswordLastCommitted = stored
+        cloudPassword = CloudKeyChange.committed.password
+    }
+
+    private fun readKeepLocal() {
+        keepLocal = StartupPrefs.isDataLocal || StartupPrefs.fastStartEnabled
     }
 
     fun onStart() {
         signedIn = cloudSignedIn()
+        // The list behind a settings page keeps its own state: the page may have changed it.
+        readKeepLocal()
     }
 
     fun changeKeepLocal(value: Boolean) {
@@ -173,8 +185,28 @@ class SettingsViewModel : ViewModel() {
         StartupPrefs.fastStartEnabled = value
     }
     fun changeDeltaBasis30d(value: Boolean) { deltaBasis30d = value; UiPrefs.deltaBasis30d = value }
-    fun changeCgKey(key: String) { cgKey = key; cgKeyStored = ServicePrefs.storeCoinGeckoApiKey(key) }
-    fun changeCcKey(key: String) { ccKey = key; ccKeyStored = ServicePrefs.storeCryptoCompareApiKey(key) }
+    fun changeCgKey(key: String) {
+        cgKey = key
+        cgSave = storeAfterPause(cgSave) { cgKeyStored = ServicePrefs.storeCoinGeckoApiKey(key) }
+    }
+
+    fun changeCcKey(key: String) {
+        ccKey = key
+        ccSave = storeAfterPause(ccSave) { ccKeyStored = ServicePrefs.storeCryptoCompareApiKey(key) }
+    }
+
+    /** Every write seals and rewrites the secrets file: once per typed key, off the main thread, also when the page closes. */
+    private fun storeAfterPause(before: Job?, store: () -> Unit): Job? {
+        before?.cancel()
+        if (keyPauseMs == 0L) {
+            store()
+            return null
+        }
+        return keyScope.launch {
+            delay(keyPauseMs)
+            store()
+        }
+    }
 
     /**
      * The device key takes over at once; the password option is a choice
@@ -182,7 +214,7 @@ class SettingsViewModel : ViewModel() {
      * would fail.
      */
     fun changeCloudKeyModel(index: Int) {
-        if (index == cloudKeyModelIndex || cloudPasswordApplying) return
+        if (index == cloudKeyModelIndex || CloudKeyChange.applying) return
         cloudKeyModelIndex = index
         if (index == 0 && cloudKeyModelCommitted == 1) changeCloudKey(CloudKey(ServicePrefs.KEY_MODEL_KEYSTORE, ""))
     }
@@ -196,30 +228,12 @@ class SettingsViewModel : ViewModel() {
         if (cloudPasswordApplyEnabled) changeCloudKey(CloudKey(ServicePrefs.KEY_MODEL_PASSWORD, cloudPassword))
     }
 
-    /**
-     * Re-encrypts under [key] (the committed password is the read key) and
-     * stores it only once the cloud holds no document under the old one; a
-     * failed run keeps the old key and the way to try again.
-     */
-    private fun changeCloudKey(key: CloudKey) {
-        cloudPasswordApplying = true
-        cloudReEncryptScope.launch {
-            CloudBackup.exclusive {
-                when {
-                    cloudAccount?.reEncrypt(ServicePrefs.cloudPassword, key) != true ->
-                        if (key.model == ServicePrefs.KEY_MODEL_KEYSTORE) cloudKeyModelIndex = cloudKeyModelCommitted
-                    ServicePrefs.storeCloudKey(key) -> {
-                        cloudKeyModelCommitted = cloudKeyModelIndex
-                        if (key.model == ServicePrefs.KEY_MODEL_PASSWORD) cloudPasswordLastCommitted = key.password
-                    }
-                    else -> cloudKeyNote = Res.string.cloud_password_not_stored
-                }
-            }
-            cloudPasswordApplying = false
-        }
+    /** A failed switch to the device key goes back to the option in force. */
+    private fun changeCloudKey(key: CloudKey) = CloudKeyChange.start(key) { landed ->
+        if (!landed && key.model == ServicePrefs.KEY_MODEL_KEYSTORE) cloudKeyModelIndex = cloudKeyModelCommitted
     }
 
-    fun cloudKeyNoteShown() { cloudKeyNote = null }
+    fun cloudKeyNoteShown() = CloudKeyChange.noteShown()
 
     /** Deletes the on-disk price caches + the in-memory cache; true = something was deleted. */
     suspend fun deletePriceCaches(): Boolean = withContext(Dispatchers.IO) {
@@ -231,6 +245,7 @@ class SettingsViewModel : ViewModel() {
             if (file.exists() && file.delete()) deleted++
         }
         QuoteStores.clearAll()
+        PriceHistoryPass.reset()
         CryptoPricesCryptoCompare.forgetRejections()
         val hadLogos = Path(AppDirs.filesDir, "logos").exists()
         AssetLogos.wipe()
@@ -249,31 +264,38 @@ class SettingsViewModel : ViewModel() {
 
     /** false = the core was busy (its step runs first: nothing was deleted). */
     suspend fun deleteAllData(): Boolean {
+        // A key still waiting to be stored would come back after the wipe.
+        cgSave?.cancel()
+        ccSave?.cancel()
         coreOrBusy { CoreService.deleteAllData() } ?: return false
         readPreferences()
         return true
     }
 
     /**
-     * True when the core has something to export. Checked before the
+     * Whether the core has something to export. Checked before the
      * document picker opens: the picker creates the file on confirm, so a
      * later "nothing to export" would leave an empty file behind. The
      * export is kept for [exportTo], so the core serializes it once.
      */
-    suspend fun exportReady(): Boolean {
-        pendingExport = coreOrBusy { CoreService.csvExport() }
-        return pendingExport != null
+    suspend fun exportReady(): ExportState {
+        // Wrapped: a busy core answers null, and the shell has said so.
+        val csv = coreOrBusy { listOf(CoreService.csvExport()) } ?: return ExportState.BUSY
+        pendingExport = csv.single()
+        return if (pendingExport != null) ExportState.READY else ExportState.EMPTY
     }
+
+    enum class ExportState { READY, EMPTY, BUSY }
 
     private var pendingExport: String? = null
 
     /** The picker was cancelled: the kept export is not needed. */
     fun dropPendingExport() { pendingExport = null }
 
-    /** Writes the core's CSV export; the result string resource for the snackbar. */
-    suspend fun exportTo(target: SaveTarget): StringResource {
+    /** Writes the core's CSV export; the snackbar's text, null = the core was busy (already said). */
+    suspend fun exportTo(target: SaveTarget): StringResource? {
         val csv = pendingExport.also { pendingExport = null }
-            ?: coreOrBusy { CoreService.csvExport() }
+            ?: (coreOrBusy { listOf(CoreService.csvExport()) } ?: return null).single()
             ?: return Res.string.export_not_ready
         return try {
             withContext(Dispatchers.IO) { target.write(csv.encodeToByteArray()) }
@@ -291,11 +313,15 @@ class SettingsViewModel : ViewModel() {
     private fun logFile(fileIndex: Int): Path =
         if (fileIndex == 0) FileLog.getLogFiles() else Path(Core.logFilePath)
 
+    private var logRead: Job? = null
+
     private fun refreshLog() {
         if (!logVisible) return
         val fileIndex = logFileIndex
         val mode = LogFilter.Mode.values()[logFilterIndex]
-        viewModelScope.launch {
+        // The older read of the other file must not end last.
+        logRead?.cancel()
+        logRead = viewModelScope.launch {
             val lines = withContext(Dispatchers.IO) {
                 val file = logFile(fileIndex)
                 runCatching { file.readLines() }.getOrDefault(emptyList()).takeLast(LOG_TAIL_LINES)
@@ -339,6 +365,8 @@ class SettingsViewModel : ViewModel() {
 
     private companion object {
         const val LOG_TAIL_LINES = 2000
+        const val KEY_PAUSE_MS = 600L
+        val keyScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }
 }
 
@@ -366,7 +394,7 @@ fun SettingsDestination(
         }
     }
     val exportDocument = rememberFileSaver("text/csv") { target ->
-        if (target != null) scope.launch { snack(viewModel.exportTo(target)) } else viewModel.dropPendingExport()
+        if (target != null) scope.launch { viewModel.exportTo(target)?.let { snack(it) } } else viewModel.dropPendingExport()
     }
     LifecycleStartEffect(viewModel) {
         viewModel.onStart()
@@ -387,10 +415,10 @@ fun SettingsDestination(
     val keepsData by LocalData.states.collectAsState()
     fun export() {
         scope.launch {
-            if (viewModel.exportReady()) {
-                exportDocument(ExportFileNaming.suggestedName(LocalDateTime.now()))
-            } else {
-                snack(Res.string.export_not_ready)
+            when (viewModel.exportReady()) {
+                SettingsViewModel.ExportState.READY -> exportDocument(ExportFileNaming.suggestedName(LocalDateTime.now()))
+                SettingsViewModel.ExportState.EMPTY -> snack(Res.string.export_not_ready)
+                SettingsViewModel.ExportState.BUSY -> Unit
             }
         }
     }

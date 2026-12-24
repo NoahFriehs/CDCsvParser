@@ -28,13 +28,17 @@ object MappingSuggest {
          "headerRows": <lines above the header>, "columns": {<field>: <exact header name>},
          "kinds": {<exact value of the kind column>: <KIND>}, "defaultKind": <KIND>,
          "sign": "asis" (amounts carry the direction) | "negate" | "bykind" (amounts are magnitudes),
-         "currency": "EUR", "target": "crypto" | "securities" | "card" | "cash", "bookCash": true | false}
+         "currency": "EUR", "target": "crypto" | "securities" | "card" | "bank" | "cash", "bookCash": true | false}
         Fields: ${MappingProfile.FIELDS.joinToString(", ")}. "date" is required; "amount" is the cash amount,
         "quantity" the units of the asset, "asset" a coin symbol, "isin" a security id.
         KIND is one of: ${RowKind.entries.joinToString(", ") { it.token }}.
         Target "securities" for ISIN wallets, "crypto" for coin wallets, "card" for card payments,
-        "cash" for a bank account. bookCash = whether rows move a cash balance.
+        "bank" for a bank account statement, "cash" for any other money account. bookCash = whether rows move a cash balance.
     """.trimIndent()
+
+    private const val SCRAMBLED_NOTE =
+        "Every digit below was replaced by a random one: a date or an amount can look impossible. " +
+            "Where the order of day and month is not evident from the header, answer \"auto\" for dateFormat.\n"
 
     /** Every digit replaced by a random one: formats, separators and words survive, figures and ids do not. */
     fun scramble(text: String, random: Random = Random.Default): String =
@@ -50,7 +54,7 @@ object MappingSuggest {
 
     fun userPrompt(lines: List<String>, headerRows: Int, scrambled: Boolean, random: Random = Random.Default): String {
         val rows = sample(lines, headerRows).joinToString("\n")
-        return "The file starts with these lines:\n" + if (scrambled) scramble(rows, random) else rows
+        return (if (scrambled) SCRAMBLED_NOTE else "") + "The file starts with these lines:\n" + if (scrambled) scramble(rows, random) else rows
     }
 
     /**

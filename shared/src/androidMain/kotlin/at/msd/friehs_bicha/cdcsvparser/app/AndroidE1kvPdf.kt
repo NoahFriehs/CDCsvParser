@@ -28,7 +28,10 @@ object AndroidE1kvPdf : E1kvPdfWriter {
                     when (line) {
                         is E1kvLines.ReportLine.Heading -> canvas.drawText(line.text, MARGIN, y, bold)
                         is E1kvLines.ReportLine.Row -> {
-                            canvas.drawText(ellipsize(line.label, text, WIDTH - 2 * MARGIN - VALUE_WIDTH), MARGIN, y, text)
+                            val room = WIDTH - 2 * MARGIN - VALUE_WIDTH
+                            val scale = (room / text.measureText(line.label)).coerceIn(E1kvPage.MIN_LABEL_SCALE, 1f)
+                            val fitting = Paint(text).apply { textSize = text.textSize * scale }
+                            canvas.drawText(ellipsize(line.label, fitting, room), MARGIN, y, fitting)
                             canvas.drawText(line.value, WIDTH - MARGIN, y, right)
                         }
                         is E1kvLines.ReportLine.Text -> canvas.drawText(ellipsize(line.text, text, WIDTH - 2 * MARGIN), MARGIN, y, text)

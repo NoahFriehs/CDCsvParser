@@ -81,6 +81,7 @@ class PickViewModel(
                 question = PickQuestion(single.file, single.dedup)
                 return@launch
             }
+            ImportDispatch.forgetOriginal()
             // An unknown file needs the mapping editor, which maps one file at a time.
             val (unknown, known) = stored.partition { it.undecided }
             unknown.forEach { discard(it.file, it.dedup) }
@@ -100,15 +101,18 @@ class PickViewModel(
 
     fun answered() {
         question = null
+        ImportDispatch.forgetOriginal()
     }
 
     fun cancel() {
         question?.let { discard(it.file, it.dedup) }
         question = null
+        ImportDispatch.forgetOriginal()
     }
 
     fun pickType(type: AppType) {
         question?.let { ImportDispatch.importStored(it.file, it.dedup, type) }
         question = null
+        ImportDispatch.forgetOriginal()
     }
 }

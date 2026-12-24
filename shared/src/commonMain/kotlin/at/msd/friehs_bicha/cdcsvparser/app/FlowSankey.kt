@@ -8,7 +8,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyNode
 /**
  * A period's money as a 3-column Sankey: where it came from (income per
  * partner, money back, "from savings") → the money in → where it went (card
- * spend per category, bank spend per partner, fees, cash, investing per
+ * and bank spend per category, fees, cash, investing per
  * broker, the saved rest). The parts are the core's `FS` lines of the
  * period's bank months, summed; a part whose sign flipped over the period
  * (a refund over the spend, a payout over the deposits, a negative save)
@@ -80,6 +80,7 @@ object FlowSankey {
             }
             val out: Part = when (kind) {
                 FlowLines.FlowKind.CARD -> Part(SankeyKind.SPEND, labels.category(raw), eur)
+                // No current core writes it: its bank spend comes by category.
                 FlowLines.FlowKind.SPEND -> Part(SankeyKind.SPEND, raw.ifEmpty { labels.unnamed }, eur, partner = true)
                 FlowLines.FlowKind.FEE -> Part(SankeyKind.FEES, labels.fees, eur, 1)
                 FlowLines.FlowKind.CASH -> Part(SankeyKind.FEES, labels.cash, eur, 1)

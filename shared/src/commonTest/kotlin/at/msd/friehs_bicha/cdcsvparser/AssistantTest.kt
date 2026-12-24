@@ -103,7 +103,7 @@ class AssistantTest {
         assertTrue(nw.contains("other assets 0 EUR") && nw.contains("liabilities 0 EUR"), nw)
         assertTrue(nw.endsWith("net worth 134.33 EUR"), nw)
         // A coin amount keeps its digits; its EUR value is cents.
-        val tx = AssistantTools.run("transactions", """{"limit":1}""", source).content.lines()[1]
+        val tx = AssistantTools.run("transactions", """{"limit":1}""", source).content.lines()[2]                       // "more" note, header, row
         assertTrue(tx.contains(";0.001;50;"), tx)
         assertTrue(AssistantLoop.systemPrompt("German", source.today, limited = false).contains("decimal point"))
     }
@@ -111,8 +111,10 @@ class AssistantTest {
     @Test
     fun transactionsAreCappedAndFiltered() {
         val all = AssistantTools.run("transactions", """{"limit":500}""", source).content.lines()
-        assertEquals(1 + AssistantTools.MAX_TRANSACTIONS + 1, all.size)          // header, 50 rows, "more" note
-        assertTrue(all[1].startsWith("2026-03-22;"))                              // newest first
+        assertEquals(1 + AssistantTools.MAX_TRANSACTIONS + 1, all.size)          // "more" note, header, 50 rows
+        // The note leads: a long result is cut at its end.
+        assertTrue(all[0].endsWith("more not shown)") && all[1].startsWith("date;"))
+        assertTrue(all[2].startsWith("2026-03-22;"))                              // newest first
         val btc = AssistantTools.run("transactions", """{"asset":"btc","from":"2026-03-01","to":"2026-03-10"}""", source).content.lines()
         assertTrue(btc.drop(1).all { it.contains(";BTC;") && it.startsWith("2026-03-") })
         assertEquals(1 + 5, btc.size)
@@ -275,5 +277,15 @@ class AssistantTest {
         val history = AssistantTools.run("spending_history", """{"category":"RESTAURANTS"}""", source)
         assertTrue(history.isError && "DINING" in history.content, history.content)
         assertFalse(AssistantTools.run("spending_history", """{"category":"dining"}""", source).isError)
+    }
+
+    @Test
+    fun aLongResultIsCutAtALineEnd() {
+        val text = (1..2000).joinToString("\n") { "IM;2020-01;0.0123" }
+        val cut = AssistantTools.cap(text)
+        assertTrue(cut.length < text.length)
+        assertTrue(cut.lines().dropLast(1).all { it == "IM;2020-01;0.0123" }, cut.takeLast(60))
+        assertTrue(cut.lines().last().startsWith("(truncated"))
+        assertEquals("short", AssistantTools.cap("short"))
     }
 }

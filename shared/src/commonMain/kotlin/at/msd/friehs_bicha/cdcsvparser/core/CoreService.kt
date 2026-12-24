@@ -54,6 +54,16 @@ class CoreService private constructor() {
         }
     }
 
+    /** An import of the user's: counted when queued and when it runs, so its posts are told from an older one's. */
+    private fun launchImport(block: suspend CoroutineScope.() -> Unit) {
+        importsQueued.incrementAndGet()
+        val epoch = WipeEpoch.currentData()
+        scope.launch {
+            importsStarted.incrementAndGet()
+            if (WipeEpoch.currentData() == epoch) block() else FileLog.i(TAG, "All data was deleted; queued import dropped.")
+        }
+    }
+
     fun dispatchFastStart() {
         scope.launch { handleStartService() }
     }
@@ -63,11 +73,11 @@ class CoreService private constructor() {
     }
 
     fun dispatchImport(data: ArrayList<String>?, fileName: String?, mode: Int) {
-        launchUnlessWiped { handleImport(data, fileName, mode) }
+        launchImport { handleImport(data, fileName, mode) }
     }
 
     fun dispatchCombined(fileNames: List<String>, mode: Int, toCloud: Boolean) {
-        launchUnlessWiped {
+        launchImport {
             FileLog.i(TAG, "Parsing combined import: ${fileNames.size} file(s), mode $mode")
             val landed = parseCombinedSelection(ArrayList(fileNames), mode)
             if (toCloud) uploadAfter(landed, emptiedByUser = false)
@@ -75,7 +85,7 @@ class CoreService private constructor() {
     }
 
     fun dispatchFileImport(fileName: String, mode: Int, toCloud: Boolean) {
-        launchUnlessWiped {
+        launchImport {
             val landed = handleFileImport(fileName, mode)
             if (toCloud) uploadAfter(landed, emptiedByUser = false)
         }
@@ -88,7 +98,7 @@ class CoreService private constructor() {
      * only for a file it could read, or the next pick is never asked again.
      */
     fun dispatchPicked(fileNames: List<String>, mode: Int, toCloud: Boolean, pickedType: AppType?) {
-        launchUnlessWiped {
+        launchImport {
             val landed = postOnce {
                 fileNames.map { name ->
                     val typeBefore = ImportPrefs.fileType(name)
@@ -902,6 +912,14 @@ class CoreService private constructor() {
         @Volatile var hasCryptoTx = false
 
         val parsedDataFeed = CoreFeed<ParseData>()
+
+        private val importsQueued = atomic(0L)
+        private val importsStarted = atomic(0L)
+
+        /** The number the next queued import gets: its posts come once [startedImports] reached it. */
+        val nextImport: Long get() = importsQueued.value + 1
+
+        val startedImports: Long get() = importsStarted.value
         val chartSeriesFeed = CoreFeed<ChartSeries>()
         val walletsFeed = CoreFeed<ArrayList<Wallet>>()
         val outsideWalletsFeed = CoreFeed<ArrayList<Wallet>>()

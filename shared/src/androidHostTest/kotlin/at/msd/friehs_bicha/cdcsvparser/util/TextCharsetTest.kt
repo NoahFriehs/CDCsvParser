@@ -67,4 +67,13 @@ class TextCharsetTest {
         assertEquals(100, ids.toSet().size)
         assertEquals(ids[0], java.util.UUID.fromString(ids[0]).toString())
     }
+
+    @Test
+    fun utf16IsSeenWithoutItsByteOrderMark() {
+        val text = "Datum;Betrag;Empfänger\r\n01.02.2026;-5,00;Müller\r\n"
+        for (name in listOf(UTF16LE, UTF16BE)) assertEquals(name, detectCharset(text.toByteArray(Charset.forName(name))))
+        assertEquals(UTF8, detectCharset(text.toByteArray()))
+        assertEquals(CP1252, detectCharset(text.toByteArray(Charset.forName(CP1252))))
+        assertEquals(UTF8, detectCharset(ByteArray(0)))
+    }
 }

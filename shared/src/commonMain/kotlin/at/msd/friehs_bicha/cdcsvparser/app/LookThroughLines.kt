@@ -1,7 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
-import at.msd.friehs_bicha.cdcsvparser.util.Fmt
-
 /**
  * The core's look-through (`coreQuery("LOOKTHROUGH;<dimension>;<FC lines>")`)
  * parsed thin, and the manual fund split (sheet kind FS) the editor writes.
@@ -35,6 +33,15 @@ object LookThroughLines {
     val SPLIT_DIMENSIONS = listOf(Dimension.COUNTRY, Dimension.REGION, Dimension.SECTOR)
 
     /** The core's region keys, in display order. */
+    /** The core's key for what a split leaves open. */
+    private const val OTHER = "OTHER"
+
+    /** The GICS sectors, as the fund providers' lists name them. */
+    private val SECTORS = listOf(
+        "Communication Services", "Consumer Discretionary", "Consumer Staples", "Energy", "Financials", "Health Care",
+        "Industrials", "Information Technology", "Materials", "Real Estate", "Utilities", OTHER,
+    )
+
     val REGIONS = listOf("NORTH_AMERICA", "EUROPE", "JAPAN", "ASIA_PACIFIC", "LATIN_AMERICA", "MIDDLE_EAST_AFRICA")
 
     fun parse(lines: List<String>): Data {
@@ -66,7 +73,7 @@ object LookThroughLines {
 
     fun splitLine(isin: String, dimension: Dimension, weights: List<Pair<String, Double>>): String =
         "FS;${splitId(isin, dimension)};$isin;${dimension.name};" +
-            weights.joinToString("|") { (k, v) -> k + "=" + Fmt.fixed(v, 2) }
+            weights.joinToString("|") { (k, v) -> k + "=" + LiabilityLine.formatDecimal(v) }
 
     /** The manual splits on the sheet: (isin, dimension) -> weights in input order. */
     fun splits(lines: List<String>): Map<Pair<String, Dimension>, List<Pair<String, Double>>> =
@@ -84,9 +91,11 @@ object LookThroughLines {
     /**
      * The editor's text ("US 60, DE 40" or "US=60; DE=40") as weights; null
      * = unreadable, a key twice, a share <= 0 or a sum above 100. Country
-     * keys are upper-cased (ISO codes), region names map to the core's keys.
+     * keys are upper-cased (ISO codes); region names map to the core's keys,
+     * also the ones the app shows ([regionNames]: name -> key); a sector is
+     * written like the fetched ones, or it would be a slice of its own.
      */
-    fun parseSplit(text: String, dimension: Dimension): List<Pair<String, Double>>? {
+    fun parseSplit(text: String, dimension: Dimension, regionNames: Map<String, String> = emptyMap()): List<Pair<String, Double>>? {
         // A comma followed by a digit is a decimal comma ("65,5"), not a separator.
         val parts = text.split(Regex(",(?!\\d)|;|\n")).map { it.trim() }.filter { it.isNotEmpty() }
         if (parts.isEmpty()) return null
@@ -98,10 +107,12 @@ object LookThroughLines {
             val raw = m.groupValues[1].trim().replace('|', '/').replace('=', '-')
             val key = when (dimension) {
                 Dimension.COUNTRY -> raw.uppercase().takeIf { it.length == 2 && it.all(Char::isLetter) } ?: return null
-                Dimension.REGION -> raw.uppercase().replace(' ', '_').takeIf { it in REGIONS || it == "OTHER" } ?: return null
+                Dimension.REGION -> regionNames.entries.firstOrNull { it.key.equals(raw, ignoreCase = true) }?.value
+                    ?: raw.uppercase().replace(' ', '_').takeIf { it in REGIONS || it == OTHER } ?: return null
+                Dimension.SECTOR -> SECTORS.firstOrNull { it.equals(raw, ignoreCase = true) } ?: raw
                 else -> raw
             }
-            if (key in out) return null
+            if (out.keys.any { it.equals(key, ignoreCase = true) }) return null
             out[key] = value
         }
         if (out.values.sum() > 100.0 + 1e-6) return null
@@ -110,5 +121,5 @@ object LookThroughLines {
 
     /** The editor's text of existing weights. */
     fun splitText(weights: List<Pair<String, Double>>): String =
-        weights.joinToString(", ") { (k, v) -> "$k " + Fmt.fixed(v, 2).trimEnd('0').trimEnd('.') }
+        weights.joinToString(", ") { (k, v) -> "$k " + LiabilityLine.formatDecimal(v) }
 }

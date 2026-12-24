@@ -17,12 +17,22 @@ val TEXT_CHARSETS = listOf(UTF8, CP1252, UTF16LE, UTF16BE)
 fun detectCharset(bytes: ByteArray): String = when {
     bytes.size >= 2 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte() -> UTF16LE
     bytes.size >= 2 && bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte() -> UTF16BE
+    // Without the mark: every other byte of Latin text is a NUL (valid UTF-8, too).
+    looksUtf16(bytes, nulAt = 1) -> UTF16LE
+    looksUtf16(bytes, nulAt = 0) -> UTF16BE
     else -> try {
         bytes.decodeToString(throwOnInvalidSequence = true)
         UTF8
     } catch (e: CharacterCodingException) {
         CP1252
     }
+}
+
+private fun looksUtf16(bytes: ByteArray, nulAt: Int): Boolean {
+    val pairs = minOf(bytes.size / 2, 256)
+    if (pairs < 4) return false
+    val nuls = (0 until pairs).count { bytes[2 * it + nulAt] == 0.toByte() }
+    return nuls > pairs * 0.8 && (0 until pairs).none { bytes[2 * it + 1 - nulAt] == 0.toByte() }
 }
 
 /**

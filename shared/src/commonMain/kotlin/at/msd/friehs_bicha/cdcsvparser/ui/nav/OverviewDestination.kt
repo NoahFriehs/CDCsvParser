@@ -70,11 +70,15 @@ import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.minusMonths
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
 import org.jetbrains.compose.resources.StringResource
@@ -134,11 +138,11 @@ class OverviewViewModel : ViewModel() {
 
     /** The cards as the core posted them; [data] adds the priced transfers. */
     private var posted: ParseData? = null
-    private var uncostedLegs: List<TransferCost.Leg> = emptyList()
     private var transferCost = TransferCost.Cost(0.0)
 
     /** The current run's notes, collected from its posts until they are shown. */
     private var notes: RunNotes? = null
+    private var runNumber = 0L
     private var noteJob: Job? = null
     private var watchdog: Job? = null
 
@@ -159,6 +163,7 @@ class OverviewViewModel : ViewModel() {
         FileLog.d(TAG, "Import run ${run.seq} started (dedup ${run.dedupNote})")
         initialErrors = run.errorsBefore
         noInternet = false
+        runNumber = run.importNumber
         notes = RunNotes(run)
         isParsing = true
         armWatchdog()
@@ -179,7 +184,6 @@ class OverviewViewModel : ViewModel() {
         uncostedSeries = series.uncosted
         netWorthSeries = series.netWorth
         spendingDays = series.spending
-        uncostedLegs = TransferCost.parse(series.uncosted)
         FileLog.d(TAG, "chartSeriesFeed changed: ${series.daily.size} daily, ${series.wallet.size} wallet rows")
         attachHistoryPass()
     }
@@ -222,6 +226,13 @@ class OverviewViewModel : ViewModel() {
     }
 
     fun onData(posted: ParseData) {
+        // A price pass re-posts the old model while the import still waits: show it, the run goes on.
+        val running = isParsing && core.startedImports < runNumber
+        if (running) {
+            this.posted = posted
+            showCards()
+            return
+        }
         watchdog?.cancel()
         Benchmarker.stop()
         FileLog.d(TAG, "parsedDataFeed changed")
@@ -279,6 +290,14 @@ class OverviewViewModel : ViewModel() {
      * cost).
      */
     private fun attachHistoryPass() {
+        attachJob?.cancel()
+        // Off the main thread: a large export has tens of thousands of rows.
+        attachJob = viewModelScope.launch(Dispatchers.Default) { attachTo(walletSeries) }
+    }
+
+    private var attachJob: Job? = null
+
+    private suspend fun attachTo(walletSeries: List<String>) {
         val walletData = parseWalletSeries(walletSeries)
         val currencies = walletData.keys.toList()
         if (currencies.isEmpty()) return
@@ -290,19 +309,24 @@ class OverviewViewModel : ViewModel() {
             .toList()
         // The live prices the cards were valued with (pin for today's bucket).
         currentPrices = HeldPrices.fromCache(currencies)
+        currentCoroutineContext().ensureActive()
         PriceHistoryPass.ensureAll(currencies, rangeDays, LocalDate.now(), intradaySymbols = heldSymbols)
         // The held coins' logos ride the same pass (cached for 30 days).
         viewModelScope.launch { AssetLogos.refresh(heldSymbols) }
     }
 
     /** Prices the model's zero-cost movements with [history] (a newer pass re-prices them). */
-    fun priceTransfers(history: Map<String, PriceHistoryProvider.DailyPrices>, historyLoading: Boolean) {
-        val costs = TransferCost.price(
-            legs = uncostedLegs,
-            history = history.mapValues { it.value.points },
-            historyLoading = historyLoading,
-            todayPrices = HeldPrices.fromCache(uncostedLegs.map { it.currency }.distinct()),
-        )
+    suspend fun priceTransfers(history: Map<String, PriceHistoryProvider.DailyPrices>, historyLoading: Boolean) {
+        val lines = uncostedSeries
+        val costs = withContext(Dispatchers.Default) {
+            val legs = TransferCost.parse(lines)
+            TransferCost.price(
+                legs = legs,
+                history = history.mapValues { it.value.points },
+                historyLoading = historyLoading,
+                todayPrices = HeldPrices.fromCache(legs.map { it.currency }.distinct()),
+            )
+        }
         TransferCost.describe(costs)?.takeIf { it != lastTransferNote }?.let {
             lastTransferNote = it
             FileLog.i(TAG, it)
@@ -393,7 +417,8 @@ fun OverviewDestination(
     val top = remember(walletRows) { topHoldings(walletRows) }
     // Spending at a glance: the newest month with spending vs the one before.
     var spendingGlance by remember { mutableStateOf<SpendingLines.MonthGlance?>(null) }
-    LaunchedEffect(viewModel.data) {
+    // Keyed on the core's posts: a price publish re-prices the cards, spending depends on none.
+    LaunchedEffect(hero.chartSeries) {
         // Posts come in bursts (a fast start posts twice within ms): the
         // next post cancels this one before it spends three core queries.
         delay(GLANCE_SETTLE_MS)

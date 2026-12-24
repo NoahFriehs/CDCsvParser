@@ -102,7 +102,8 @@
     <string name="core_busy">Die App importiert gerade - bitte versuchen Sie es gleich noch einmal.</string>
     <string name="delete_all_data_help">Entfernt die App-Daten auf diesem Gerät – die importierten Daten und Dateien, die Einstellungen, die Preis-Caches und die Logs. Importieren Sie die Original-CSV-Exporte oder den CSV-Export dieser App erneut, um sie wiederherzustellen.</string>
     <string name="delete_all_data">Alle Daten löschen</string>
-    <string name="delete_all_data_question">Löscht alle importierten Daten und Dateien, alle Einstellungen, die Preis-Caches und die Logs auf diesem Gerät. Die Daten sind nur durch erneuten Import der Original-CSV-Exporte oder des CSV-Exports dieser App wiederherstellbar (Kontostände und Cashflow brauchen die Bankdateien).</string>
+    <string name="delete_all_data_question">Löscht alle importierten Daten und Dateien, alle Einstellungen, die Preis-Caches und die Logs auf diesem Gerät. Um die Daten zurückzuholen, importieren Sie die Original-CSV-Exporte oder den CSV-Export dieser App erneut (Kontostände und Cashflow brauchen die Bankdateien).</string>
+    <string name="delete_all_data_cloud">Ihre Cloud-Sicherung bleibt bestehen. Konto löschen entfernt sie.</string>
     <string name="all_data_deleted">Alle Daten gelöscht.</string>
     <string name="export_data">Daten exportieren</string>
     <string name="export_written">CSV-Export in die gewählte Datei geschrieben. Ein Import stellt diesen Stand wieder her; für Kontostände und Cashflow importieren Sie Ihre Bankdateien erneut.</string>
@@ -121,7 +122,8 @@
     <string name="error_signup_email_empty">Registrierung fehlgeschlagen: E-Mail leer</string>
     <string name="error_signup_pw_empty">Registrierung fehlgeschlagen: Passwort leer</string>
     <string name="error_signup_pw_to_short">Registrierung fehlgeschlagen: Passwort zu kurz, mindestens 6 Zeichen</string>
-    <string name="error_signup_failed">Registrierung fehlgeschlagen:</string>
+    <string name="error_signup_failed">Registrierung fehlgeschlagen: %1$s</string>
+    <string name="error_signup_failed_plain">Registrierung fehlgeschlagen. Bitte versuchen Sie es erneut.</string>
     <string name="use_app_without_login">App ohne Anmeldung verwenden</string>
     <string name="logout">Abmelden</string>
     <string name="delete_account">Konto löschen</string>
@@ -168,7 +170,7 @@
     <string name="sort_asc">Aufsteigend</string>
     <string name="sort_desc">Absteigend</string>
     <string name="user_needs_to_autheticate">Die Cloud-Sicherung wurde gelöscht, das Konto noch nicht: Melden Sie sich erneut an und löschen Sie es noch einmal.</string>
-    <string name="account_delete_offline">Keine Verbindung - der Account wurde nicht gelöscht. Versuche es online erneut.</string>
+    <string name="account_delete_offline">Keine Verbindung - der Account wurde nicht gelöscht. Versuchen Sie es online erneut.</string>
     <string name="account_delete_failed">Das Konto konnte nicht gelöscht werden. Die Cloud-Sicherung ist möglicherweise schon gelöscht. Versuchen Sie es später erneut.</string>
     <string name="user_deleted">Account wurde gelöscht</string>
     <string name="parsing_timeout">Das Analysieren war nicht rechtzeitig fertig</string>
@@ -274,12 +276,12 @@
     <string name="a11y_transaction_row">%1$s am %2$s: %3$s</string>
     <!-- Balance sheet (liabilities) -->
     <string name="liabilities_section">Schulden</string>
-    <string name="liabilities_help">Schulden, die Sie hier erfassen (Kredite, Hypotheken). Der aktuelle Restwert wird für Sie berechnet.</string>
+    <string name="liabilities_help">Schulden, die Sie hier erfassen (Kredite, Hypotheken). Geben Sie den Betrag zu Beginn ein: Die aktuelle Restschuld wird für Sie berechnet.</string>
     <string name="liabilities_empty">Noch keine Schulden.</string>
     <string name="liabilities_add">Hinzufügen</string>
     <string name="liabilities_per_month">/ Monat</string>
     <string name="liabilities_field_label">Bezeichnung</string>
-    <string name="liabilities_field_principal">Schuldhöhe (€)</string>
+    <string name="liabilities_field_principal">Kreditbetrag zu Beginn (€)</string>
     <string name="liabilities_field_rate">Zinssatz (% p.a.)</string>
     <string name="liabilities_field_start">Beginn (JJJJ-MM-TT)</string>
     <string name="liabilities_field_end">Ende (JJJJ-MM-TT, optional)</string>
@@ -968,7 +970,7 @@
     <string name="tx_kind_savings_plan">Sparplan</string>
     <string name="provider_trade_republic">Trade Republic</string>
     <string name="provider_own_export">CDCsvParser-Export</string>
-    <string name="history_supported">Unterstützt: Crypto.com App und Karte (CSV), Trade Republic (Kontoauszug-PDF, Transaktions-CSV), Kraken, BlockPit, Bitpanda, Curve (CSV), der eigene Export dieser App und jede andere CSV, sobald ihre Spalten zugeordnet sind.</string>
+    <string name="history_supported">Unterstützt: Crypto.com App und Karte (CSV), Trade Republic (Kontoauszug-PDF, Transaktions-CSV), flatex (Wertpapierabrechnung-PDF), Kraken, BlockPit, Bitpanda, Curve (CSV), der eigene Export dieser App und jede andere CSV, sobald ihre Spalten zugeordnet sind.</string>
     <string name="keep_data_local">Mit den letzten Daten starten</string>
     <string name="keep_data_local_hint">Zeigt Ihre letzten Daten sofort und prüft Preisalarme auch bei geschlossener App</string>
     <string name="keep_nothing">Keine Daten auf diesem Gerät behalten</string>
@@ -1011,8 +1013,8 @@
     <string name="entry_undo_failed">Rückgängig machen fehlgeschlagen: Der Eintrag wurde nicht wiederhergestellt.</string>
     <string name="wrapup_filter_on">Positionen unter %1$s % ausgeblendet</string>
     <string name="wrapup_filter_off">Alle Positionen werden gezeigt</string>
-    <string name="spending_no_card_data">Importieren Sie einen Crypto.com-Karten- oder Curve-Export, um Ausgaben nach Kategorie, Budgets und wiederkehrende Zahlungen zu sehen.</string>
-    <string name="spending_empty_title">Noch keine Kartenzahlungen</string>
+    <string name="spending_no_card_data">Importieren Sie einen Kartenexport oder Ihren Kontoauszug, um Ausgaben nach Kategorie, Budgets und wiederkehrende Zahlungen zu sehen.</string>
+    <string name="spending_empty_title">Noch keine Ausgaben</string>
     <string name="empty_import_card">Kartenexport importieren</string>
     <string name="empty_import_broker">Broker-Export importieren</string>
     <string name="empty_how_to_get">So bekommen Sie den Export</string>
@@ -1107,7 +1109,7 @@
     <string name="guide_curve_tips">Fragt die App, welcher Export die Datei ist, Curve wählen.</string>
     <string-array name="guide_own_export_steps">
         <item>In dieser App Mehr und dann Einstellungen öffnen.</item>
-        <item>Unter Daten Daten exportieren antippen und den Speicherort wählen.</item>
+        <item>Unter Daten &amp; Sicherung auf Daten exportieren tippen und den Speicherort wählen.</item>
         <item>Zum Wiederherstellen die Datei wie jeden anderen Export importieren.</item>
     </string-array>
     <string name="guide_own_export_reads">Alles Importierte und von Hand Eingegebene in einer Datei.</string>
@@ -1377,7 +1379,7 @@
     <string name="lookthrough_set_split">Aufteilung</string>
     <string name="lookthrough_split_title">Aufteilung von %1$s</string>
     <string name="lookthrough_split_hint_country">Ländercodes mit ihrem Anteil in %, z. B. US 60, JP 6, DE 3. Der Rest zählt als Sonstiges.</string>
-    <string name="lookthrough_split_hint_region">Regionen mit ihrem Anteil in %, z. B. North America 65, Europe 15, Japan 6, Asia Pacific 10.</string>
+    <string name="lookthrough_split_hint_region">Regionen mit ihrem Anteil in %, z. B. Nordamerika 65, Europa 15, Japan 6, Asien-Pazifik 10, Lateinamerika 2, Naher Osten und Afrika 2.</string>
     <string name="lookthrough_split_hint_sector">Sektoren mit ihrem Anteil in %, z. B. Information Technology 25, Financials 15.</string>
     <string name="lookthrough_split_invalid">Paare aus Name und Anteil, jedes einmal, zusammen höchstens 100 %.</string>
     <string name="lookthrough_cash">Guthaben</string>
@@ -1425,7 +1427,7 @@
     <string name="sync_all">Alle synchronisieren</string>
     <string name="sync_now">Jetzt synchronisieren</string>
     <string name="sync_remove">Entfernen</string>
-    <string name="sync_remove_question">%1$s entfernen? Die synchronisierten Zeilen verlassen damit die App (öffnen Sie Ihre Dateien im Verlauf neu, um neu aufzubauen).</string>
+    <string name="sync_remove_question">%1$s entfernen? Die synchronisierten Zeilen verlassen damit die App (öffnen Sie Ihre Dateien unter Importierte Dateien neu, um neu aufzubauen).</string>
     <string name="sync_running">Wird synchronisiert…</string>
     <string name="sync_never">Noch nicht synchronisiert</string>
     <string name="sync_partial_addresses">Nach 1000 Adressen beendet: Coins auf späteren Adressen dieses Schlüssels werden nicht gelesen.</string>

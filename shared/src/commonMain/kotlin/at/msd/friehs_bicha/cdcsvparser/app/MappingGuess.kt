@@ -198,7 +198,7 @@ object MappingGuess {
         return base.copy(kinds = kinds, sign = sign)
     }
 
-    /** Any amount cell written negative ("-5", "5-", "(5)"). */
+    /** Any amount cell written negative ("-5", "5-", "(5)", "€ -5", also with the typeset minus). */
     fun hasNegativeAmounts(lines: List<String>, profile: MappingProfile): Boolean {
         val column = profile.columns["amount"] ?: return false
         val header = lines.getOrNull(profile.headerRows)?.let { split(it, profile.delimiter) } ?: return false
@@ -206,7 +206,7 @@ object MappingGuess {
         if (index < 0) return false
         return lines.drop(profile.headerRows + 1).any { line ->
             val cell = split(line, profile.delimiter).getOrNull(index).orEmpty()
-            cell.startsWith('-') || cell.endsWith('-') || cell.startsWith('(')
+            cell.any { it == '-' || it == '\u2212' } || cell.startsWith('(')
         }
     }
 }

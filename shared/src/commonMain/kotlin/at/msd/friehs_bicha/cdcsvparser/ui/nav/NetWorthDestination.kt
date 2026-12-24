@@ -221,10 +221,10 @@ class NetWorthViewModel(
      * Joins the process-wide deep-history pass for the held currencies (the
      * EUR buffer is fiat-skipped by the pass; daily granularity, no intraday).
      */
-    private fun attachReturnsPass(series: ChartSeries) {
+    private fun attachReturnsPass(series: ChartSeries) = viewModelScope.launch(Dispatchers.Default) {
         val walletDays = parseWalletSeries(series.wallet)
         val currencies = walletDays.keys.toList()
-        if (currencies.isEmpty()) return
+        if (currencies.isEmpty()) return@launch
         val startDay = walletDays.values.flatten().minOf { it.date }
         val rangeDays = ((LocalDate.now().toEpochDays() - startDay.toEpochDays()).coerceAtLeast(0) + 1).toInt()
         PriceHistoryPass.ensureAll(currencies, rangeDays, null)

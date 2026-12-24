@@ -101,8 +101,10 @@ object NetWorthBridge {
         val unknownBefore = if (days.lastOrNull()?.let { it.day in from..to } == true) liveOnlyEur else 0.0
         val market = valueAt(to) - valueAt(before) - putIn - unknownBefore
 
-        val sheetStart = if (sheetEmpty) 0.0 else NetWorthSnapshot.sheetValueAt(sheetLines, before)
-        val sheetEnd = if (sheetEmpty) 0.0 else NetWorthSnapshot.sheetValueAt(sheetLines, to)
+        // Empty today, but recorded before (a loan paid off): the records say what it was.
+        val neverUsed = sheetEmpty && sheetLines.none { it.startsWith("SV;") && (it.substringAfterLast(';').toDoubleOrNull() ?: 0.0) != 0.0 }
+        val sheetStart = if (neverUsed) 0.0 else NetWorthSnapshot.sheetValueAt(sheetLines, before)
+        val sheetEnd = if (sheetEmpty && (neverUsed || to >= today)) 0.0 else NetWorthSnapshot.sheetValueAt(sheetLines, to)
         val sheet = if (sheetStart != null && sheetEnd != null) sheetEnd - sheetStart else null
 
         val first = from.yearMonth

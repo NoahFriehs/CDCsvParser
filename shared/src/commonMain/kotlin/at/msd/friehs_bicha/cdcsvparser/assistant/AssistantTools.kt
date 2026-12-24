@@ -171,9 +171,11 @@ object AssistantTools {
         }.sortedByDescending { it.date }
         if (matches.isEmpty()) return "no matching transactions"
         val shown = matches.take(limit)
-        return "date;type;currency;amount;nativeAmount;description\n" + shown.joinToString("\n") {
+        // The count first: a long result is cut at its end.
+        val more = if (matches.size > shown.size) "(${matches.size - shown.size} more not shown)\n" else ""
+        return more + "date;type;currency;amount;nativeAmount;description\n" + shown.joinToString("\n") {
             listOf(it.date?.toString() ?: "-", it.type, it.currency, num(it.amount), eur(it.native), it.description.replace('\n', ' ')).joinToString(";")
-        } + if (matches.size > shown.size) "\n(${matches.size - shown.size} more not shown)" else ""
+        }
     }
 
     private fun spending(month: YearMonth, source: ToolSource): String {
@@ -226,7 +228,9 @@ object AssistantTools {
     private fun income(source: ToolSource): String {
         val picked = source.query("INCOME;${source.priceSpec()}").filter { !it.startsWith("II;") }
         if (picked.none { it.startsWith("IM;") }) return "no dividends, distributions or interest"
-        return lines(INCOME_LEGEND, picked)
+        // A long result is cut at its end: the totals and warnings lead, the months follow, the newest first.
+        val (months, rest) = picked.partition { it.startsWith("IM;") }
+        return lines(INCOME_LEGEND, rest.sortedBy { INCOME_ORDER.indexOf(it.substringBefore(';')) } + months.asReversed())
     }
 
     private fun lookThrough(dimension: String, source: ToolSource): String =
@@ -238,7 +242,7 @@ object AssistantTools {
     // ---- helpers ----------------------------------------------------------
 
     /** The tax warnings whose third field is their year. */
-    private val YEAR_WARNINGS = setOf("DEEMED", "NETSALE", "INCOMPLETE", "OPT2022", "OPT2022ON", "OLDREWARD", "UNPAIREDIN", "LEFTOUT")
+    private val YEAR_WARNINGS = setOf("DEEMED", "NETSALE", "INCOMPLETE", "OPT2022", "OPT2022ON", "OLDREWARD", "UNPAIREDIN", "LEFTOUT", "UNCOVEREDIN")
 
     private const val WRAPUP_LEGEND =
         "WSP;spent;payments;spentPreviousMonth  WCR;invested;rewardsEur;rewards  WMV;currency;balanceChange  (other lines: categories, budgets)"
@@ -253,8 +257,10 @@ object AssistantTools {
             "TDF;year;isin;eur (entered deemed distribution, - = missing)  " +
             "TDE;year;isin;qty;estimate;SHARE|FLAT|NONE;perShare;day (an estimate, in NO total)  " +
             "TDC;year;isin;eur (entered but already covered: NOT counted)  " +
-            "TW;code;subject;value (warnings: NOPRICE/INCOMPLETE = a price is missing and counts as 0, UNCOVERED = sold without a known purchase, " +
+            "TW;code;subject;value (warnings: NOPRICE/INCOMPLETE = a price is missing and counts as 0, UNCOVERED / UNCOVEREDIN = sold without a known purchase, " +
             "DEEMED = deemed distribution missing, LEFTOUT = sales in no figure, SKIPPED = rows the rules do not cover)"
+    private val INCOME_ORDER = listOf("IT", "IW", "IS", "IX")
+
     private const val INCOME_LEGEND =
         "IM;month;gross;tax;net  IS;source;gross12m;grossAll;payments;cadence;lastDay;projected12m  " +
             "IT;gross12m;net12m;projected12m  IX;day;source;gross (expected)  IW;code;arg"
@@ -262,8 +268,15 @@ object AssistantTools {
     private fun lines(legend: String, lines: List<String>): String =
         if (lines.isEmpty()) "no data" else "columns: $legend\n" + lines.joinToString("\n")
 
-    private fun cap(text: String): String =
-        if (text.length <= MAX_RESULT_CHARS) text else text.take(MAX_RESULT_CHARS) + "\n(truncated)"
+    internal fun cap(text: String): String =
+        cutAtLine(text, MAX_RESULT_CHARS)
+
+    /** At most [max] characters of [text], whole lines only: half a figure reads as another one. */
+    internal fun cutAtLine(text: String, max: Int): String {
+        if (text.length <= max) return text
+        val kept = text.take(max).substringBeforeLast('\n', "")
+        return kept + "\n(truncated: ${text.substring(kept.length).count { it == '\n' }} more lines)"
+    }
 
     private fun month(args: JsonObject): YearMonth {
         val m = args.str("month") ?: throw IllegalArgumentException("month (YYYY-MM) is required")

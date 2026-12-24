@@ -1,5 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.core.cloudSignedIn
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.delete_all_data_cloud
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings_summary_keep_nothing
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_nothing_blocks_start
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_nothing_hint
@@ -456,7 +458,8 @@ fun SettingsScreen(
     if (showDeleteAllDataDialog) {
         ConfirmDialog(
             title = stringResource(Res.string.delete_all_data),
-            text = stringResource(Res.string.delete_all_data_question),
+            text = stringResource(Res.string.delete_all_data_question) +
+                if (cloudSignedIn()) "\n\n" + stringResource(Res.string.delete_all_data_cloud) else "",
             confirmLabel = stringResource(Res.string.yes),
             dismissLabel = stringResource(Res.string.no),
             onConfirm = onDeleteAllData,

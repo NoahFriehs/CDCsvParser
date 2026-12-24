@@ -104,7 +104,8 @@
     <string name="core_busy">The app is busy importing - try again in a moment.</string>
     <string name="delete_all_data_help">Removes the app's data on this device - the imported data and files, the settings, the price caches and the logs. Re-import the original CSV exports, or this app's own CSV export, to restore it.</string>
     <string name="delete_all_data">Delete all data</string>
-    <string name="delete_all_data_question">Deletes all imported data and files, all settings, the price caches and the logs on this device. The data can only be restored by re-importing the original CSV exports or this app's own CSV export (account balances and cash flow need the bank files).</string>
+    <string name="delete_all_data_question">Deletes all imported data and files, all settings, the price caches and the logs on this device. To get the data back, import the original CSV exports or this app's own CSV export again (account balances and cash flow need the bank files).</string>
+    <string name="delete_all_data_cloud">Your cloud backup stays. Delete account removes it.</string>
     <string name="all_data_deleted">All data deleted.</string>
     <string name="export_data">Export data</string>
     <string name="export_written">CSV export written to the selected file. Importing it restores this state; import your bank files again for account balances and cash flow.</string>
@@ -119,12 +120,13 @@
     <string name="login">Login</string>
     <string name="signup">Sign up</string>
     <string name="error_login_failed">Login failed</string>
-    <string name="error_empty_fields">Please fill out all fileds</string>
+    <string name="error_empty_fields">Please fill out all fields</string>
     <string name="load_latest_from_database">Load latest from Database</string>
     <string name="error_signup_email_empty">Signup failed: Email empty</string>
     <string name="error_signup_pw_empty">Signup failed: Password empty</string>
     <string name="error_signup_pw_to_short">Signup failed: Password too short, min 6 characters</string>
-    <string name="error_signup_failed">"Signup failed: "</string>
+    <string name="error_signup_failed">Signup failed: %1$s</string>
+    <string name="error_signup_failed_plain">Signup failed. Please try again.</string>
     <string name="use_app_without_login">Use the app without logging in</string>
     <string name="logout">Logout</string>
     <string name="delete_account">Delete Account</string>
@@ -283,12 +285,12 @@
     <string name="a11y_transaction_row">%1$s on %2$s: %3$s</string>
     <!-- Balance sheet (liabilities) -->
     <string name="liabilities_section">Liabilities</string>
-    <string name="liabilities_help">Debts you keep track of here (loans, mortgages). The current balance is worked out for you.</string>
+    <string name="liabilities_help">Debts you keep track of here (loans, mortgages). Enter the amount at the start: the current balance is worked out for you.</string>
     <string name="liabilities_empty">No liabilities yet.</string>
     <string name="liabilities_add">Add</string>
     <string name="liabilities_per_month">/ month</string>
     <string name="liabilities_field_label">Label</string>
-    <string name="liabilities_field_principal">Principal (€)</string>
+    <string name="liabilities_field_principal">Amount at the start (€)</string>
     <string name="liabilities_field_rate">Interest rate (% p.a.)</string>
     <string name="liabilities_field_start">Start (YYYY-MM-DD)</string>
     <string name="liabilities_field_end">End (YYYY-MM-DD, optional)</string>
@@ -978,7 +980,7 @@
     <string name="tx_kind_savings_plan">Savings plan</string>
     <string name="provider_trade_republic">Trade Republic</string>
     <string name="provider_own_export">CDCsvParser export</string>
-    <string name="history_supported">Supported: Crypto.com app and card (CSV), Trade Republic (statement PDF, transaction CSV), Kraken, BlockPit, Bitpanda, Curve (CSV), this app's own export and any other CSV once its columns are mapped.</string>
+    <string name="history_supported">Supported: Crypto.com app and card (CSV), Trade Republic (statement PDF, transaction CSV), flatex (trade confirmation PDF), Kraken, BlockPit, Bitpanda, Curve (CSV), this app's own export and any other CSV once its columns are mapped.</string>
     <string name="keep_data_local">Open with my last data</string>
     <string name="keep_data_local_hint">Shows your last data at once and checks price alerts while the app is closed</string>
     <string name="keep_nothing">Keep no data on this device</string>
@@ -1021,8 +1023,8 @@
     <string name="entry_undo_failed">Undo failed: the entry was not restored.</string>
     <string name="wrapup_filter_on">Hiding positions below %1$s %</string>
     <string name="wrapup_filter_off">Showing all positions</string>
-    <string name="spending_no_card_data">Import a Crypto.com card or Curve export to see your spending by category, budgets and recurring payments.</string>
-    <string name="spending_empty_title">No card payments yet</string>
+    <string name="spending_no_card_data">Import a card export or your bank statement to see your spending by category, budgets and recurring payments.</string>
+    <string name="spending_empty_title">No spending yet</string>
     <string name="empty_import_card">Import a card export</string>
     <string name="empty_import_broker">Import a broker export</string>
     <string name="empty_how_to_get">How to get the export</string>
@@ -1117,7 +1119,7 @@
     <string name="guide_curve_tips">If the app asks which export the file is, pick Curve.</string>
     <string-array name="guide_own_export_steps">
         <item>In this app open More, then Settings.</item>
-        <item>Under Data tap Export data and choose where to save the file.</item>
+        <item>Under Data &amp; backup tap Export data and choose where to save the file.</item>
         <item>To restore, import that file like any other export.</item>
     </string-array>
     <string name="guide_own_export_reads">Everything imported and entered by hand, in one file.</string>
@@ -1387,7 +1389,7 @@
     <string name="lookthrough_set_split">Set split</string>
     <string name="lookthrough_split_title">Split of %1$s</string>
     <string name="lookthrough_split_hint_country">Country codes with their share in %, e.g. US 60, JP 6, DE 3. The rest counts as other.</string>
-    <string name="lookthrough_split_hint_region">Regions with their share in %, e.g. North America 65, Europe 15, Japan 6, Asia Pacific 10.</string>
+    <string name="lookthrough_split_hint_region">Regions with their share in %, e.g. North America 65, Europe 15, Japan 6, Asia Pacific 10, Latin America 2, Middle East and Africa 2.</string>
     <string name="lookthrough_split_hint_sector">Sectors with their share in %, e.g. Information Technology 25, Financials 15.</string>
     <string name="lookthrough_split_invalid">Use name and share pairs, each once, together at most 100 %.</string>
     <string name="lookthrough_cash">Cash</string>
@@ -1435,7 +1437,7 @@
     <string name="sync_all">Sync all</string>
     <string name="sync_now">Sync now</string>
     <string name="sync_remove">Remove</string>
-    <string name="sync_remove_question">Remove %1$s? Its synced rows leave the app with it (re-open your files in History to rebuild).</string>
+    <string name="sync_remove_question">Remove %1$s? Its synced rows leave the app with it (re-open your files under Imported files to rebuild).</string>
     <string name="sync_running">Syncing…</string>
     <string name="sync_never">Not synced yet</string>
     <string name="sync_partial_addresses">Stopped after 1000 addresses: coins on later addresses of this key are not read.</string>

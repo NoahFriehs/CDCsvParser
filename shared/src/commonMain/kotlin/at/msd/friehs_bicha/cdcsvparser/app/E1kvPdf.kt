@@ -12,7 +12,10 @@ object E1kvPage {
     const val MARGIN = 48f
     const val LINE = 18f
     /** Room on a row for the right-aligned value. */
-    const val VALUE_WIDTH = 110f
+    const val VALUE_WIDTH = 72f
+
+    /** A label too long for its column is set smaller, down to this share of the size. */
+    const val MIN_LABEL_SCALE = 0.85f
 
     /** Lines that fit between the margins. */
     val LINES_PER_PAGE = ((HEIGHT - 2 * MARGIN) / LINE).toInt()

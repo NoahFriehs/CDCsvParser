@@ -71,4 +71,10 @@ class PickCheckTest {
         assertEquals(PickOutcome.Stored("b.csv", dedup = false, undecided = true), outcome)
         assertTrue(discarded.isEmpty())
     }
+
+    @Test
+    fun aFileTooLargeForTheMemoryIsAFailedPick() {
+        val outcome = checkPick<String>(store = { throw Error("out of memory") }, undecided = { false }, discard = ::discard)
+        assertEquals(PickOutcome.Failed("out of memory"), outcome)
+    }
 }
