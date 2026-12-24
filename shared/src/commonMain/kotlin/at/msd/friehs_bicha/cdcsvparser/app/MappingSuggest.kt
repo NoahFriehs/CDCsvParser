@@ -72,8 +72,8 @@ object MappingSuggest {
             if (field in MappingProfile.FIELDS) field to cell else null
         }?.toMap().orEmpty()
         val kinds = (root["kinds"] as? JsonObject)?.mapNotNull { (word, v) ->
-            RowKind.of((v as? JsonPrimitive)?.contentOrNull.orEmpty())?.let { word to it }
-        }.orEmpty()
+            RowKind.of((v as? JsonPrimitive)?.contentOrNull.orEmpty())?.takeIf { word.isNotBlank() }?.let { word to it }
+        }.orEmpty().toMap()
         return base.copy(
             delimiter = str("delimiter")?.let { if (it == "\\t") '\t' else it.singleOrNull() } ?: base.delimiter,
             decimal = when (str("decimal")) {
@@ -85,7 +85,8 @@ object MappingSuggest {
             dateFormat = str("dateFormat")?.takeIf { it == "auto" || '%' in it } ?: base.dateFormat,
             headerRows = (root["headerRows"] as? JsonPrimitive)?.intOrNull?.coerceIn(0, 20) ?: base.headerRows,
             columns = if ("date" in columns) columns else base.columns,
-            kinds = if (kinds.isNotEmpty()) kinds else base.kinds,
+            // The model saw SAMPLE_ROWS rows, the guess the whole file.
+            kinds = (base.kinds.toMap() + kinds).toList(),
             defaultKind = str("defaultKind")?.let { RowKind.of(it) } ?: base.defaultKind,
             sign = str("sign")?.let { SignMode.of(it) } ?: base.sign,
             currency = str("currency")?.uppercase()?.takeIf { it.length in 3..10 } ?: base.currency,

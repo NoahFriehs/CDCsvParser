@@ -210,4 +210,34 @@ class PreferenceKeysTest {
         assertEquals(listOf("r2"), ServicePrefs.cloudRevisions("u2"))
         assertEquals(emptyList<String>(), ServicePrefs.cloudRevisions("u1"))
     }
+
+    /** The Anthropic key must never go to the server on the LAN, nor the LAN address to Anthropic. */
+    @Test
+    fun eachModelProviderHasItsOwnAddressModelAndKey() {
+        val sealed = java.util.concurrent.atomic.AtomicReference<ByteArray>()
+        val dir = kotlin.io.path.createTempDirectory("llm").toString()
+        SecretStore.fileProvider = { kotlinx.io.files.Path(dir, SecretStore.FILE) }
+        SecretStore.cipherProvider = {
+            object : SecretCipher {
+                override fun seal(plain: ByteArray) = plain.also(sealed::set)
+                override fun open(sealed: ByteArray) = sealed
+            }
+        }
+        SecretStore.dropCache()
+        // An install from before the split: one set of values, Anthropic selected.
+        PreferenceStore.applyLoaded(mapOf("llm_provider" to "ANTHROPIC", "llm_model" to "claude-x"))
+        SecretStore.set("llm_api_key", "sk-ant-1")
+        assertEquals("sk-ant-1", ServicePrefs.llmApiKey)
+        ServicePrefs.llmProvider = LlmSummary.Provider.LOCAL
+        assertEquals("", ServicePrefs.llmApiKey)
+        assertEquals("", ServicePrefs.llmModel)
+        ServicePrefs.llmBaseUrl = "http://192.168.1.20:8080/v1"
+        ServicePrefs.llmProvider = LlmSummary.Provider.ANTHROPIC
+        assertEquals("", ServicePrefs.llmBaseUrl)
+        assertEquals("claude-x", ServicePrefs.llmModel)
+        assertEquals("sk-ant-1", ServicePrefs.llmApiKey)
+        ServicePrefs.llmProvider = LlmSummary.Provider.LOCAL
+        assertEquals("http://192.168.1.20:8080/v1", ServicePrefs.llmBaseUrl)
+        SecretStore.dropCache()
+    }
 }

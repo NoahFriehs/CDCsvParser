@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.assistant
 
 import at.msd.friehs_bicha.cdcsvparser.app.LlmWire
+import at.msd.friehs_bicha.cdcsvparser.app.SpendingLines
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
@@ -58,10 +59,10 @@ object AssistantTools {
 
     val catalogue: List<LlmWire.Tool> = listOf(
         tool("net_worth", "Current net worth: tracked assets (wallets incl. cash), other assets, liabilities.", schema()),
-        tool("holdings", "Every wallet held now: symbol, name, amount, value and money invested in EUR.", schema()),
+        tool("holdings", "Every wallet held now: symbol, name, amount, value and money invested in EUR. Bank accounts are not listed (net_worth counts them).", schema()),
         tool(
             "transactions",
-            "Imported transactions, newest first (max $MAX_TRANSACTIONS). Filters are optional.",
+            "Imported transactions (coins, funds, card and bank payments), newest first (max $MAX_TRANSACTIONS). Filters are optional.",
             schema(
                 obj("asset", "string", "Currency, coin or ISIN, e.g. BTC"),
                 obj("contains", "string", "Text in the description"),
@@ -74,7 +75,14 @@ object AssistantTools {
         tool(
             "spending_history",
             "Spending (card and bank) per month for every month with data; optionally one category token (e.g. GROCERIES).",
-            schema(obj("category", "string", "Category token; omit for all")),
+            schema(
+                buildJsonObject {
+                    put("name", "category")
+                    put("type", "string")
+                    put("description", "Category token; omit for all")
+                    putJsonArray("enum") { SpendingLines.CATEGORIES.forEach { add(JsonPrimitive(it)) } }
+                },
+            ),
         ),
         tool("budgets", "The budgets of a month: limit, spent, percent.", schema(monthArg, required = listOf("month"))),
         tool("recurring", "Recurring payments (subscriptions, rent) detected in the spending.", schema()),
@@ -176,7 +184,8 @@ object AssistantTools {
     }
 
     private fun spendingHistory(category: String?, source: ToolSource): String {
-        val arg = category?.trim()?.uppercase()?.ifEmpty { null } ?: "ALL"
+        val arg = category?.uppercase() ?: "ALL"
+        require(arg == "ALL" || arg in SpendingLines.CATEGORIES) { "category must be one of ${SpendingLines.CATEGORIES.joinToString()}" }
         return lines("HIS;month;eur (LIM;budget)", source.query("HISTORY;$arg"))
     }
 
@@ -186,7 +195,7 @@ object AssistantTools {
         val picked = all.filter { l ->
             val f = l.split(';')
             when (f[0]) {
-                "TY", "TX", "TS", "TK", "TDF", "TDE", "TDC" -> f.getOrNull(1) == y
+                "TY", "TX", "TS", "TC", "TK", "TDF", "TDE", "TDC", "TOI" -> f.getOrNull(1) == y
                 // A warning about another year must not read as one about this year.
                 "TW" -> when (f.getOrNull(1)) {
                     in YEAR_WARNINGS -> f.getOrNull(2) == y
@@ -196,7 +205,7 @@ object AssistantTools {
                 else -> false
             }
         }
-        if (picked.none { it.startsWith("TY;") || it.startsWith("TS;") }) {
+        if (picked.none { it.substringBefore(';') in setOf("TY", "TS", "TOI") }) {
             // A year with no events can still be incomplete or unpriced: its own warnings go along.
             val own = picked.filter { l ->
                 val f = l.split(';')
@@ -234,10 +243,18 @@ object AssistantTools {
     private const val WRAPUP_LEGEND =
         "WSP;spent;payments;spentPreviousMonth  WCR;invested;rewardsEur;rewards  WMV;currency;balanceChange  (other lines: categories, budgets)"
     private const val TAX_LEGEND =
-        "TY;year;gainsNeu;lossesNeu;taxFreeAlt;net;estimate;disposals;rewards (crypto)  " +
+        "TC;year;base;interest;estimate;withheld (crypto and securities offset together: the year's tax figure when present)  " +
+            "TY;year;gainsNeu;lossesNeu;taxFreeAlt;net;estimate;disposals;rewards;specGains;specLosses;lendingIncome " +
+            "(crypto alone; spec* is taxed at the progressive rate and not in estimate)  " +
             "TX;year;gains;losses;income;withheld;gainsWithoutTaxRow (the part of TY with KESt withheld)  " +
-            "TS;year;gains;losses;dividends;interest;net;kest;withheld;WITHHELD|OWED;disposals;deemed (securities)  " +
-            "TW;code;subject;value (warnings)"
+            "TS;year;gains;losses;dividends;interest;net;kest;withheld;WITHHELD|OWED;disposals;deemed (securities alone)  " +
+            "TOI;year;eur (coins received as payment: income at the progressive rate, in no estimate)  " +
+            "TK;year;F|D;gains;losses;dividends;fundDistributions;interest;deemed;withheld (the TS figures split: D = tax withheld, F = to declare)  " +
+            "TDF;year;isin;eur (entered deemed distribution, - = missing)  " +
+            "TDE;year;isin;qty;estimate;SHARE|FLAT|NONE;perShare;day (an estimate, in NO total)  " +
+            "TDC;year;isin;eur (entered but already covered: NOT counted)  " +
+            "TW;code;subject;value (warnings: NOPRICE/INCOMPLETE = a price is missing and counts as 0, UNCOVERED = sold without a known purchase, " +
+            "DEEMED = deemed distribution missing, LEFTOUT = sales in no figure, SKIPPED = rows the rules do not cover)"
     private const val INCOME_LEGEND =
         "IM;month;gross;tax;net  IS;source;gross12m;grossAll;payments;cadence;lastDay;projected12m  " +
             "IT;gross12m;net12m;projected12m  IX;day;source;gross (expected)  IW;code;arg"
@@ -269,7 +286,8 @@ object AssistantTools {
     private fun eur(v: Double): String =
         if (abs(v) < 0.005) "0" else Fmt.fixed(v, 2).trimEnd('0').trimEnd('.')
 
-    private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
+    /** "" = not given: some models fill every optional argument. */
+    private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull?.trim()?.ifEmpty { null }
 
     private fun tool(name: String, description: String, schema: JsonObject) = LlmWire.Tool(name, description, schema)
 

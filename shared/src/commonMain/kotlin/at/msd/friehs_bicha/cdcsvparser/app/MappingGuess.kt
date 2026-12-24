@@ -121,6 +121,11 @@ object MappingGuess {
         return KIND_WORDS.firstOrNull { (k, _) -> k in w }?.second
     }
 
+    private val MONEY_FIELDS = setOf("amount", "currency")
+
+    /** "Value Date" is a day; "Original Amount" / "Original Currency" are not the booked ones. */
+    private val NOT_MONEY = setOf("date", "datum", "original", "originalbetrag", "originalwährung")
+
     fun columnsOf(cells: List<String>): Map<String, String> {
         val used = mutableSetOf<String>()
         val out = mutableMapOf<String, String>()
@@ -132,7 +137,7 @@ object MappingGuess {
                 val hit = cells.firstOrNull { cell ->
                     val c = cell.lowercase()
                     val tokens = c.split(Regex("[^\\p{L}0-9]+"))
-                    cell !in used && words.any { w ->
+                    cell !in used && !(field in MONEY_FIELDS && tokens.any { it in NOT_MONEY }) && words.any { w ->
                         if (exact) c == w else if (' ' in w) w in c else w in tokens || compoundEnd(tokens, w)
                     }
                 } ?: continue

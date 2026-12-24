@@ -6,7 +6,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * The connection test of the AI settings: `GET …/models` on the configured
@@ -44,10 +43,7 @@ object LlmProbe {
     fun parse(status: Int, body: String, latencyMs: Long): Result {
         val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull()
         if (status !in 200..299) {
-            val message = root?.get("error")?.let { e ->
-                (e as? JsonObject)?.get("message")?.jsonPrimitive?.contentOrNull
-                    ?: (e as? JsonPrimitive)?.contentOrNull
-            }
+            val message = LlmSummary.errorText(root)
             return Result.Failed(if (message.isNullOrBlank()) "HTTP $status" else "HTTP $status: $message")
         }
         if (root == null) return Result.Failed("HTTP $status, not a JSON reply")

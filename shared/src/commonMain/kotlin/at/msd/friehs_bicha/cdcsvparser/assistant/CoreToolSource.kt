@@ -1,5 +1,11 @@
 package at.msd.friehs_bicha.cdcsvparser.assistant
 
+import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider.DailyPrices
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.missingTaxHistory
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.snapshotFlow
 import at.msd.friehs_bicha.cdcsvparser.app.fxRatesFor
 import at.msd.friehs_bicha.cdcsvparser.app.TaxLines
 import at.msd.friehs_bicha.cdcsvparser.app.TaxPriceLine
@@ -44,7 +50,7 @@ class CoreToolSource : AssistantTools.ToolSource {
     }
 
     override fun transactions(): List<AssistantTools.TxRow> =
-        Core.transactionsFeed.value.orEmpty().map { t ->
+        (Core.transactionsFeed.value.orEmpty() + Core.cardTransactionsFeed.value.orEmpty()).map { t ->
             AssistantTools.TxRow(
                 id = t.transactionId,
                 date = t.date?.date,
@@ -58,6 +64,7 @@ class CoreToolSource : AssistantTools.ToolSource {
 
     private val spec: String by lazy {
         val needs = CoreService.query("TAXNEEDS")
+        awaitTaxHistory(needs)
         TaxLines.priceSpec(
             needs,
             fxRatesFor(needs),
@@ -68,7 +75,24 @@ class CoreToolSource : AssistantTools.ToolSource {
 
     override fun priceSpec(): String = spec
 
+    /**
+     * Without the older closes a transfer-in counts at 0 and the tax comes out
+     * too high: asks for them like the Tax screen and waits a while. What is
+     * still missing then goes out as a NOPRICE warning.
+     */
+    private fun awaitTaxHistory(needs: List<String>) {
+        fun complete(history: Map<String, DailyPrices>) = missingTaxHistory(needs, history.mapValues { it.value.points }).isEmpty()
+        val now = PriceHistoryPass.history.value
+        if (complete(now)) return
+        missingTaxHistory(needs, now.mapValues { it.value.points }).forEach { (coin, days) -> PriceHistoryPass.ensureAlso(coin, days) }
+        runBlocking { withTimeoutOrNull(HISTORY_WAIT_MS) { snapshotFlow { PriceHistoryPass.history.value }.first(::complete) } }
+    }
+
     override fun fundLines(): String = FundSources.fcLines(FundHoldings.cached().values)
+
+    private companion object {
+        const val HISTORY_WAIT_MS = 15_000L
+    }
 
     /**
      * The fixed summary for a model without tool calling: net worth,

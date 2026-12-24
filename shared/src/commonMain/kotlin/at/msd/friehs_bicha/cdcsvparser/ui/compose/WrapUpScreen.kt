@@ -94,6 +94,7 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.yearMonth
 import kotlinx.datetime.YearMonth
 import kotlinx.datetime.onDay
 import org.jetbrains.compose.resources.StringResource
@@ -329,6 +330,8 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
                 rewards = w.rewards,
                 rewardsEur = w.rewardsEur,
                 movers = (sides.winners.take(CARD_MOVERS) + sides.losers.take(CARD_MOVERS)).map { moverLabel(it.currency, fundNames) to it.change },
+                runningUntil = LocalDate.now().takeIf { it.yearMonth == month }?.toString(),
+                leftOut = w.skipped,
             )
             SummaryCard(month, endpoint, facts)
         }

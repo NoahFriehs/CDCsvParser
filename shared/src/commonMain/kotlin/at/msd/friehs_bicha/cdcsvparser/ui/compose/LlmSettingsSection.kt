@@ -91,6 +91,9 @@ fun LlmSettingsSection() {
                         provider = option
                         probe = null
                         ServicePrefs.llmProvider = option
+                        baseUrl = ServicePrefs.llmBaseUrl
+                        model = ServicePrefs.llmModel
+                        apiKey = ServicePrefs.llmApiKey
                     },
                     shape = SegmentedButtonDefaults.itemShape(index, options.size),
                     modifier = Modifier.a11yTarget(),

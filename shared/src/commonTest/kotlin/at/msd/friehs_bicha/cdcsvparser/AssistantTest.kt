@@ -34,6 +34,9 @@ class AssistantTest {
                     "TW;DEEMED;2024;0",
                     "TW;INCOMPLETE;2023;2",
                     "TW;UNCOVERED;ADA;3",
+                    "TC;2025;110;2;30.75;0",
+                    "TDC;2025;IE00B4L5Y983;12",
+                    "TOI;2022;300",
                 )
                 q.startsWith("INCOME;") -> listOf("IM;2026-03;4;1.1;2.9", "IT;4;2.9;2", "II;M:2026-03;9")
                 q.startsWith("LOOKTHROUGH;REGION;") -> listOf("LT;EUROPE;100;100", "LTOT;100")
@@ -252,5 +255,25 @@ class AssistantTest {
         assertEquals(all, AssistantLoop.trimHistory(all, budget = 10_000))
         // The newest turn stays even when it alone is over the budget.
         assertEquals(turn("q3", 500), AssistantLoop.trimHistory(all, budget = 10))
+    }
+
+    @Test
+    fun theTaxAnswerCarriesTheCombinedEstimateAndPaymentsInCoins() {
+        val tax = AssistantTools.run("tax_year", """{"year":2025}""", source).content
+        assertTrue("TC;2025;110;2;30.75;0" in tax, tax)
+        // Every line kind that goes out is explained.
+        val legend = tax.lines().first()
+        for (kind in tax.lines().drop(1).map { it.substringBefore(';') }.toSet()) assertTrue("$kind;" in legend, "$kind: $legend")
+        val paid = AssistantTools.run("tax_year", """{"year":2022}""", source).content
+        assertTrue("TOI;2022;300" in paid && "no taxable events" !in paid, paid)
+    }
+
+    @Test
+    fun anEmptyOptionalArgumentIsNoFilterAndAnUnknownCategoryIsAnError() {
+        val rows = AssistantTools.run("transactions", """{"asset":"","contains":" ","from":"","limit":3}""", source)
+        assertTrue(!rows.isError && "Buy 80" in rows.content, rows.content)
+        val history = AssistantTools.run("spending_history", """{"category":"RESTAURANTS"}""", source)
+        assertTrue(history.isError && "DINING" in history.content, history.content)
+        assertFalse(AssistantTools.run("spending_history", """{"category":"dining"}""", source).isError)
     }
 }

@@ -131,7 +131,7 @@ data class SummaryDelta(
                     abs((lastBalances[cur] ?: 0.0) * p)
                 }
                 val valueLast = valueAt(lastBalances.filterKeys { it in compared }, pinDay, true, series, livePrices)
-                if (compared.isNotEmpty() && uncomparedToday < (valueLast + uncomparedToday) * UNCOMPARED_SHARE) {
+                if (compared.isNotEmpty() && (uncomparedToday == 0.0 || uncomparedToday < (valueLast + uncomparedToday) * UNCOMPARED_SHARE)) {
                     val valuePrev = valueAt(prevBalances.filterKeys { it in compared }, prevDay, false, series, livePrices)
                     deltaEur = valueLast - valuePrev
                     // A percent over an exactly zero previous value is

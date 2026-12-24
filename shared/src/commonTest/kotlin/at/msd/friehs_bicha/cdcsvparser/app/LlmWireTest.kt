@@ -184,4 +184,31 @@ class LlmWireTest {
         assertEquals("none", anthropic["tool_choice"]!!.jsonObject["type"]!!.jsonPrimitive.content)
         assertEquals(1, anthropic["tools"]!!.jsonArray.size)
     }
+
+    @Test
+    fun aReplyCutAtTheTokenCapIsAFailure() {
+        val cut = Turn.Failed(LlmSummary.CUT_OFF)
+        assertEquals(cut, LlmWire.parse(Provider.LOCAL, 200, """{"choices":[{"finish_reason":"length","message":{"content":"You spent 41"}}]}"""))
+        assertEquals(cut, LlmWire.parse(Provider.ANTHROPIC, 200, """{"stop_reason":"max_tokens","content":[{"type":"text","text":"You spent 41"}]}"""))
+        assertEquals(
+            LlmSummary.Reply.Failed(LlmSummary.CUT_OFF),
+            LlmSummary.parse(Provider.LOCAL, 200, """{"choices":[{"finish_reason":"length","message":{"content":"You spent 41"}}]}"""),
+        )
+        assertEquals(
+            LlmSummary.Reply.Failed(LlmSummary.CUT_OFF),
+            LlmSummary.parse(Provider.ANTHROPIC, 200, """{"stop_reason":"max_tokens","content":[{"type":"text","text":"You spent 41"}]}"""),
+        )
+    }
+
+    /** Some servers send content as parts, or an error message that is an object: a reply, not a crash. */
+    @Test
+    fun anUnexpectedFieldTypeNeverThrows() {
+        val parts = """{"choices":[{"message":{"content":[{"type":"text","text":"Hello"}]}}]}"""
+        assertEquals(LlmSummary.Reply.Text("Hello"), LlmSummary.parse(Provider.LOCAL, 200, parts))
+        assertEquals(Turn.Answer("Hello"), LlmWire.parse(Provider.LOCAL, 200, parts))
+        val error = """{"error":{"message":{"code":1}}}"""
+        assertEquals(LlmSummary.Reply.Failed("HTTP 500"), LlmSummary.parse(Provider.LOCAL, 500, error))
+        assertEquals(Turn.Failed("HTTP 500"), LlmWire.parse(Provider.LOCAL, 500, error))
+        assertEquals(LlmProbe.Result.Failed("HTTP 500"), LlmProbe.parse(500, error, 1))
+    }
 }

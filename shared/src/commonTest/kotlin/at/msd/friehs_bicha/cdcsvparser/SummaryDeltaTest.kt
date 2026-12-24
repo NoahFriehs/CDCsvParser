@@ -478,4 +478,15 @@ class SummaryDeltaTest {
     fun dailyValuesWithoutSeriesIsEmpty() {
         assertTrue(SummaryDelta.dailyValues(emptyList(), btcHistory, emptyMap(), today, 30).isEmpty())
     }
+
+    @Test
+    fun everythingSoldSinceYesterdayIsAFullLoss() {
+        val sold = listOf("BTC;2026-11-20;0.5;100.0", "BTC;2026-11-22;0.0;0.0")
+        val d = SummaryDelta.deltaChipSnapshot(
+            walletSeries = sold, history = btcHistory, livePrices = mapOf("BTC" to 1100.0), today = today, basis = DeltaBasis.DAY,
+            sheetLines = listOf("NW;0.0;0.0;0.0;0.0"),
+        )
+        assertEquals(-500.0, d!!.deltaEur!!, 1e-9)
+        assertEquals(-100.0, d.deltaPercent!!, 1e-9)
+    }
 }

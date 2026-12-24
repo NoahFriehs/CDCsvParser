@@ -220,7 +220,9 @@ class MappingTest {
         assertEquals("%d.%m.%Y", p.dateFormat)
         // Names are matched to the real header cells; unknown fields and columns drop out.
         assertEquals(mapOf("date" to "Datum", "amount" to "Betrag", "quantity" to "Stück", "kind" to "Typ"), p.columns)
-        assertEquals(3, p.kinds.size)
+        // "NOPE" is no kind: the guessed one of that word stays.
+        assertEquals(4, p.kinds.size)
+        assertEquals(RowKind.FEE, p.kinds.toMap()["Depotgebühr"])
         assertEquals(SignMode.BY_KIND, p.sign)
         assertEquals("EUR", p.currency)
 
@@ -271,5 +273,25 @@ class MappingTest {
         for (w in listOf("Ertrag", "Erträgnis Ertragsgutschrift", "Fondsertrag")) assertEquals(RowKind.DIVIDEND, MappingGuess.kindOf(w), w)
         assertEquals(RowKind.BUY, MappingGuess.kindOf("Kauf"))
         assertEquals(RowKind.SELL, MappingGuess.kindOf("Verkauf"))
+    }
+
+    @Test
+    fun aDateColumnIsNeverTheAmount() {
+        val n26 = "Booking Date,Value Date,Partner Name,Partner Iban,Type,Payment Reference,Account Name,Amount (EUR),Original Amount,Original Currency,Exchange Rate"
+        val columns = MappingGuess.columnsOf(MappingGuess.split(n26, ','))
+        assertEquals("Amount (EUR)", columns["amount"])
+        assertTrue(columns["currency"] != "Original Currency", "$columns")
+        assertEquals("Amount EUR", MappingGuess.columnsOf(listOf("Booking date", "Value date", "Text", "Amount EUR"))["amount"])
+    }
+
+    /** The model saw five rows; the guess read the whole file. */
+    @Test
+    fun anAiReplyKeepsTheKindsItDidNotSee() {
+        val base = MappingProfile(
+            id = "u1", name = "Mine",
+            kinds = listOf("Kauf" to RowKind.DEPOSIT, "Verkauf" to RowKind.SELL),
+        )
+        val p = MappingSuggest.parseReply("""{"kinds": {"Kauf": "BUY", "": "IGNORE"}}""", base, emptyList())!!
+        assertEquals(mapOf("Kauf" to RowKind.BUY, "Verkauf" to RowKind.SELL), p.kinds.toMap())
     }
 }

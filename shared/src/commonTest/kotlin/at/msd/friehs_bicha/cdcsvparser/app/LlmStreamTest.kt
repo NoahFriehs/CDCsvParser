@@ -96,4 +96,20 @@ class LlmStreamTest {
         assertEquals(Turn.Failed("proxy down"), round("""data: {"error":"proxy down"}""").turn())
         assertEquals(Turn.Failed("empty answer"), round("data: [DONE]").turn())
     }
+
+    @Test
+    fun anAnswerCutAtTheTokenCapIsAFailure() {
+        val end = """data: {"choices":[{"delta":{},"finish_reason":"length"}]}"""
+        assertEquals(Turn.Failed(LlmSummary.CUT_OFF), round(content("You spent 41"), end, "data: [DONE]").turn())
+        // A cut tool call would run with no arguments at all.
+        val call = """data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c","function":{"name":"transactions","arguments":"{\"ass"}}]}}]}"""
+        assertEquals(Turn.Failed(LlmSummary.CUT_OFF), round(call, end).turn())
+        // Thinking that never ended is no answer, whatever the server says about the end.
+        assertEquals(Turn.Failed("empty answer"), round(content("<think>Look up May")).turn())
+    }
+
+    @Test
+    fun anExplicitNullErrorIsNoError() {
+        assertEquals(Turn.Answer("ok"), round("""data: {"error":null,"choices":[{"delta":{"content":"ok"}}]}""").turn())
+    }
 }

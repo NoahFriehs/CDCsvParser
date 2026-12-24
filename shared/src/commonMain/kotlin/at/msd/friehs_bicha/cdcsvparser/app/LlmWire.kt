@@ -9,7 +9,6 @@ import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
@@ -192,17 +191,15 @@ object LlmWire {
     fun parse(provider: Provider, status: Int, body: String): Turn {
         val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull()
         if (status !in 200..299 || root == null) {
-            val message = root?.get("error")?.let { e ->
-                (e as? JsonObject)?.get("message")?.jsonPrimitive?.contentOrNull
-                    ?: (e as? JsonPrimitive)?.contentOrNull
-            }
+            val message = LlmSummary.errorText(root)
             // A 2xx that is not JSON (e.g. a server that streams despite
             // "stream": false) would otherwise read as a bare "HTTP 200".
             return Turn.Failed(message ?: if (status in 200..299) "HTTP $status, not a JSON reply" else "HTTP $status")
         }
         return when (provider) {
             Provider.ANTHROPIC -> {
-                if (root["stop_reason"]?.jsonPrimitive?.contentOrNull == "refusal") return Turn.Refused
+                if (root.str("stop_reason") == "refusal") return Turn.Refused
+                if (root.str("stop_reason") == "max_tokens") return Turn.Failed(LlmSummary.CUT_OFF)
                 val blocks = (root["content"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
                 val text = blocks.filter { it.str("type") == "text" }.mapNotNull { it.str("text") }.joinToString("")
                 val calls = blocks.filter { it.str("type") == "tool_use" }.mapNotNull { b ->
@@ -215,10 +212,11 @@ object LlmWire {
                 turnOf(text, calls)
             }
             Provider.LOCAL -> {
-                val message = (root["choices"] as? JsonArray)?.firstOrNull()
-                    ?.let { (it as? JsonObject)?.get("message") as? JsonObject }
-                    ?: return Turn.Failed("empty answer")
-                val text = LlmSummary.stripThinking(message.str("content").orEmpty())
+                val choice = (root["choices"] as? JsonArray)?.firstOrNull() as? JsonObject
+                // Also for a tool call: its arguments would be cut and read as none.
+                if (choice?.str("finish_reason") == "length") return Turn.Failed(LlmSummary.CUT_OFF)
+                val message = choice?.get("message") as? JsonObject ?: return Turn.Failed("empty answer")
+                val text = LlmSummary.stripThinking(LlmSummary.contentText(message["content"]))
                 val calls = (message["tool_calls"] as? JsonArray).orEmpty().mapIndexedNotNull { i, el ->
                     val c = el as? JsonObject ?: return@mapIndexedNotNull null
                     val fn = c["function"] as? JsonObject ?: return@mapIndexedNotNull null

@@ -3,13 +3,13 @@ package at.msd.friehs_bicha.cdcsvparser.app
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
@@ -52,6 +52,9 @@ object LlmSummary {
 
     private val json = Json { ignoreUnknownKeys = true }
 
+    /** The failure of an answer that stopped at the token cap: half a figure list reads like a whole one. */
+    const val CUT_OFF = "answer cut off"
+
     /** What the summary is written from: figures already on the wrap-up screen. */
     data class Facts(
         val month: String,
@@ -68,6 +71,10 @@ object LlmSummary {
         val rewardsEur: Double,
         /** Asset label (what it is, e.g. "BTC (crypto)", "<fund> (ETF or stock)") -> price change as a fraction. */
         val movers: List<Pair<String, Double>>,
+        /** The last day in the figures while the month still runs; null = a complete month. */
+        val runningUntil: String? = null,
+        /** Coins without a price: in neither the invested nor the rewards figure. */
+        val leftOut: List<String> = emptyList(),
     )
 
     fun systemPrompt(language: String): String =
@@ -77,9 +84,15 @@ object LlmSummary {
             "Write in $language."
 
     fun userPrompt(f: Facts): String = buildString {
-        appendLine("Month: ${f.month}")
+        appendLine("Month: ${f.month}" + f.runningUntil?.let { " (still running, figures up to $it)" }.orEmpty())
         append("Spending (card and bank): ${eur(f.spentEur)} in ${f.payments} payments")
-        if (f.previousSpentEur > 0.0) append(" (previous month ${eur(f.previousSpentEur)})")
+        if (f.previousSpentEur > 0.0) append(
+            if (f.runningUntil == null) {
+                " (previous month ${eur(f.previousSpentEur)})"
+            } else {
+                " (the full previous month: ${eur(f.previousSpentEur)} - not comparable yet)"
+            },
+        )
         appendLine()
         if (f.categories.isNotEmpty()) {
             appendLine("Top categories: " + f.categories.take(5).joinToString { "${it.first} ${eur(it.second)}" })
@@ -90,7 +103,8 @@ object LlmSummary {
         f.pnlEur?.let { appendLine("Portfolio profit in the month: ${eur(it)}") }
         // The portfolio mixes coins and funds: never call it all "crypto".
         appendLine("Money invested (crypto, ETFs and stocks): ${eur(f.investedEur)}")
-        appendLine("Rewards: ${f.rewards} worth ${eur(f.rewardsEur)}")
+        appendLine("Rewards: ${f.rewards} worth ${eur(f.rewardsEur)} at today's price")
+        if (f.leftOut.isNotEmpty()) appendLine("Left out of invested and rewards for want of a price: " + f.leftOut.joinToString())
         if (f.movers.isNotEmpty()) {
             appendLine("Biggest price moves: " + f.movers.joinToString { "${it.first} ${pct(it.second)}" })
         }
@@ -214,28 +228,26 @@ object LlmSummary {
     fun parse(provider: Provider, status: Int, body: String): Reply {
         val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull()
         if (status !in 200..299 || root == null) {
-            val message = root?.get("error")?.let { e ->
-                (e as? JsonObject)?.get("message")?.jsonPrimitive?.contentOrNull
-                    ?: (e as? JsonPrimitive)?.contentOrNull
-            }
+            val message = errorText(root)
             // A 2xx that is not JSON (e.g. a server that streams despite
             // "stream": false) would otherwise read as a bare "HTTP 200".
             return Reply.Failed(message ?: if (status in 200..299) "HTTP $status, not a JSON reply" else "HTTP $status")
         }
         return when (provider) {
             Provider.ANTHROPIC -> {
-                if (root["stop_reason"]?.jsonPrimitive?.contentOrNull == "refusal") return Reply.Refused
+                if (root.str("stop_reason") == "refusal") return Reply.Refused
+                if (root.str("stop_reason") == "max_tokens") return Reply.Failed(CUT_OFF)
                 val text = (root["content"] as? JsonArray).orEmpty()
                     .mapNotNull { it as? JsonObject }
-                    .filter { it["type"]?.jsonPrimitive?.contentOrNull == "text" }
-                    .mapNotNull { it["text"]?.jsonPrimitive?.contentOrNull }
+                    .filter { it.str("type") == "text" }
+                    .mapNotNull { it.str("text") }
                     .joinToString("")
                 textOrFailed(text)
             }
             Provider.LOCAL -> {
-                val message = (root["choices"] as? JsonArray)?.firstOrNull()
-                    ?.let { (it as? JsonObject)?.get("message") as? JsonObject }
-                textOrFailed(stripThinking(message?.get("content")?.jsonPrimitive?.contentOrNull.orEmpty()))
+                val choice = (root["choices"] as? JsonArray)?.firstOrNull() as? JsonObject
+                if (choice?.str("finish_reason") == "length") return Reply.Failed(CUT_OFF)
+                textOrFailed(stripThinking(contentText((choice?.get("message") as? JsonObject)?.get("content"))))
             }
         }
     }
@@ -243,9 +255,22 @@ object LlmSummary {
     private fun textOrFailed(text: String): Reply =
         text.trim().let { if (it.isEmpty()) Reply.Failed("empty answer") else Reply.Text(it) }
 
-    /** Local reasoning models (Qwen, DeepSeek) put their thinking inline. */
+    /** Local reasoning models (Qwen, DeepSeek) put their thinking inline; an unclosed block is thinking to the end. */
     internal fun stripThinking(text: String): String =
-        text.replace(Regex("(?s)<think>.*?</think>"), "").replace(Regex("(?s)^.*</think>"), "")
+        text.replace(Regex("(?s)<think>.*?</think>"), "").replace(Regex("(?s)^.*</think>"), "").replace(Regex("(?s)<think>.*$"), "")
+
+    /** An error reply's text: `{"error": {"message": ...}}` or `{"error": "..."}`. */
+    internal fun errorText(root: JsonObject?): String? =
+        ((root?.get("error") as? JsonObject)?.str("message") ?: root?.str("error"))?.takeIf { it.isNotBlank() }
+
+    /** A message's `content`: a text, or a list of parts with their texts. */
+    internal fun contentText(content: JsonElement?): String = when (content) {
+        is JsonPrimitive -> content.contentOrNull.orEmpty()
+        is JsonArray -> content.mapNotNull { (it as? JsonObject)?.str("text") }.joinToString("")
+        else -> ""
+    }
+
+    private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
 
     fun hostOf(url: String): String? =
         Regex("^[a-zA-Z]+://(\\[[^]]+]|[^/:?#]+)").find(url)?.groupValues?.get(1)

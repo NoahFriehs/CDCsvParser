@@ -33,23 +33,63 @@ object ServicePrefs {
         get() = secret(CC_API_KEY)
         set(value) { setSecret(CC_API_KEY, value) }
 
-    /** The wrap-up summary's model provider; null = the summary is off. */
+    /**
+     * The wrap-up summary's model provider; null = the summary is off. Each
+     * provider has its own address, model and key: one shared set sent the
+     * Anthropic key to whatever server was typed next.
+     */
     var llmProvider: LlmSummary.Provider?
         get() = PreferenceStore.str(LLM_PROVIDER)?.let { name -> LlmSummary.Provider.entries.firstOrNull { it.name == name } }
-        set(value) = PreferenceStore.write(LLM_PROVIDER, value?.name.orEmpty())
+        set(value) {
+            splitSharedLlmValues()
+            PreferenceStore.write(LLM_PROVIDER, value?.name.orEmpty())
+        }
 
     var llmBaseUrl: String
-        get() = PreferenceStore.str(LLM_BASE_URL).orEmpty()
-        set(value) = PreferenceStore.write(LLM_BASE_URL, value)
+        get() = llmText(LLM_BASE_URL)
+        set(value) = setLlmText(LLM_BASE_URL, value)
 
     var llmModel: String
-        get() = PreferenceStore.str(LLM_MODEL).orEmpty()
-        set(value) = PreferenceStore.write(LLM_MODEL, value)
+        get() = llmText(LLM_MODEL)
+        set(value) = setLlmText(LLM_MODEL, value)
 
     /** The key for the summary endpoint ("" = none; a local server may need none). */
     var llmApiKey: String
-        get() = secret(LLM_API_KEY)
-        set(value) { setSecret(LLM_API_KEY, value) }
+        get() = SecretStore.get(ofProvider(LLM_API_KEY)).ifEmpty { secret(LLM_API_KEY) }
+        set(value) {
+            if (llmProvider != null) splitSharedLlmValues()
+            setSecret(ofProvider(LLM_API_KEY), value)
+        }
+
+    // The shared value of an older install is still the selected provider's: every change below splits it first.
+    private fun llmText(key: String): String = (PreferenceStore.str(ofProvider(key)) ?: PreferenceStore.str(key)).orEmpty()
+
+    private fun setLlmText(key: String, value: String) {
+        if (llmProvider != null) splitSharedLlmValues()
+        PreferenceStore.write(ofProvider(key), value)
+    }
+
+    private fun ofProvider(key: String, provider: LlmSummary.Provider? = llmProvider): String =
+        if (provider == null) key else "${key}_${provider.name.lowercase()}"
+
+    /** An older install kept one set of values: it moves to the provider it was entered for. */
+    private fun splitSharedLlmValues() {
+        val key = secret(LLM_API_KEY)
+        val url = PreferenceStore.str(LLM_BASE_URL)
+        val model = PreferenceStore.str(LLM_MODEL)
+        if (key.isEmpty() && url == null && model == null) return
+        val owner = llmProvider
+            // Switched off: only Anthropic works without an address.
+            ?: if (url.isNullOrBlank() || key.startsWith("sk-ant-")) LlmSummary.Provider.ANTHROPIC else LlmSummary.Provider.LOCAL
+        if (key.isNotEmpty()) {
+            if (!SecretStore.set(ofProvider(LLM_API_KEY, owner), key)) return
+            SecretStore.set(LLM_API_KEY, "")
+        }
+        url?.let { PreferenceStore.write(ofProvider(LLM_BASE_URL, owner), it) }
+        model?.let { PreferenceStore.write(ofProvider(LLM_MODEL, owner), it) }
+        PreferenceStore.remove(LLM_BASE_URL)
+        PreferenceStore.remove(LLM_MODEL)
+    }
 
     /**
      * The key model for the cloud documents ("keystore" or "password");

@@ -41,7 +41,7 @@ class LlmSummaryTest {
             Budgets: Groceries 396.67 EUR of 400.00 EUR
             Portfolio profit in the month: -669.24 EUR
             Money invested (crypto, ETFs and stocks): 180.00 EUR
-            Rewards: 0 worth 0.00 EUR
+            Rewards: 0 worth 0.00 EUR at today's price
             Biggest price moves: BTC -21.17 %
             """.trimIndent(),
             LlmSummary.userPrompt(facts),
@@ -202,5 +202,15 @@ class LlmSummaryTest {
             val target = LlmSummary.target(LlmSummary.Endpoint(LlmSummary.Provider.ANTHROPIC, "https://api.anthropic.com", "m", bad))
             assertEquals("bad key", target.exceptionOrNull()?.message)
         }
+    }
+
+    /** On the 5th, 180 EUR against a full month of 2100 EUR is no fall in spending. */
+    @Test
+    fun aRunningMonthAndLeftOutCoinsAreSaid() {
+        val p = LlmSummary.userPrompt(facts.copy(runningUntil = "2026-11-05", leftOut = listOf("LUNA")))
+        assertTrue("Month: November 2026 (still running, figures up to 2026-11-05)" in p, p)
+        assertTrue("(the full previous month: 368.80 EUR - not comparable yet)" in p, p)
+        assertTrue("Left out of invested and rewards for want of a price: LUNA" in p, p)
+        assertTrue("Rewards: 0 worth 0.00 EUR at today's price" in p, p)
     }
 }

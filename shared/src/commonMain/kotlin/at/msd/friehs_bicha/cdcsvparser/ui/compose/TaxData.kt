@@ -83,24 +83,30 @@ internal fun e1kvReport(year: Int, data: E1kvLines.Year?, o: TaxLines.Overview):
 /** A tax day as the user reads dates (the locale's medium style). */
 internal fun dayText(day: LocalDate): String = DateFormats.day(day)
 
+/** The coins the tax [needs] prices of from before their first known close -> the days of history to ask for. */
+internal fun missingTaxHistory(needs: List<String>, coins: Map<String, List<Pair<Long, Double>>>): Map<String, Int> {
+    val today = LocalDate.now().toEpochDays()
+    return needs.filter { it.startsWith("PX;") }
+        .mapNotNull { n ->
+            val f = n.split(';').takeIf { it.size == 3 } ?: return@mapNotNull null
+            runCatching { LocalDate.parse(f[2]).toEpochDays() }.getOrNull()?.let { f[1] to it }
+        }
+        .groupBy({ it.first }, { it.second })
+        .mapNotNull { (coin, days) ->
+            val oldest = days.min()
+            val first = coins[coin]?.firstOrNull()?.first
+            if (first == null || first > oldest) coin to (today - oldest + 1).toInt() else null
+        }
+        .toMap()
+}
+
 /** Asks the core what it needs, answers from the FX and coin histories, runs the overview. */
 internal fun computeOverview(coins: Map<String, List<Pair<Long, Double>>>): TaxData {
     val needs = CoreService.query("TAXNEEDS")
     val fx = fxRatesFor(needs)
     // Coins whose history does not reach back far enough join the shared
     // pass; its publish re-runs this screen.
-    val today = LocalDate.now().toEpochDays()
-    needs.filter { it.startsWith("PX;") }
-        .mapNotNull { n ->
-            val f = n.split(';').takeIf { it.size == 3 } ?: return@mapNotNull null
-            runCatching { LocalDate.parse(f[2]).toEpochDays() }.getOrNull()?.let { f[1] to it }
-        }
-        .groupBy({ it.first }, { it.second })
-        .forEach { (coin, days) ->
-            val oldest = days.min()
-            val first = coins[coin]?.firstOrNull()?.first
-            if (first == null || first > oldest) PriceHistoryPass.ensureAlso(coin, (today - oldest + 1).toInt())
-        }
+    missingTaxHistory(needs, coins).forEach { (coin, days) -> PriceHistoryPass.ensureAlso(coin, days) }
     val entered = CoreService.sheetLines(TaxPriceLine.KIND).mapNotNull(TaxPriceLine::parse)
     val spec = TaxLines.priceSpec(needs, fx, coins, manual = entered.associate { it.need to it.eur })
     return TaxData(
