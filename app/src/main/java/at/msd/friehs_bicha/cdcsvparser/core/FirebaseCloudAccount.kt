@@ -5,7 +5,11 @@ import at.msd.friehs_bicha.cdcsvparser.util.CloudMigration
 import at.msd.friehs_bicha.cdcsvparser.util.FirebaseUtil
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseNetworkException
+import com.google.firebase.FirebaseTooManyRequestsException
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
+import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.firestore.firestore
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
@@ -22,8 +26,19 @@ object FirebaseCloudAccount : CloudAccount {
 
     override val signedIn: Boolean get() = auth.currentUser != null
 
-    override fun signIn(email: String, password: String, onResult: (ok: Boolean) -> Unit) {
-        auth.signInWithEmailAndPassword(email, password).addOnCompleteListener { onResult(it.isSuccessful) }
+    override fun signIn(email: String, password: String, onResult: (CloudAccount.SignIn) -> Unit) {
+        auth.signInWithEmailAndPassword(email, password).addOnCompleteListener { task ->
+            onResult(
+                when {
+                    task.isSuccessful -> CloudAccount.SignIn.OK
+                    task.exception is FirebaseNetworkException -> CloudAccount.SignIn.OFFLINE
+                    task.exception is FirebaseTooManyRequestsException -> CloudAccount.SignIn.TOO_MANY_TRIES
+                    task.exception is FirebaseAuthInvalidCredentialsException || task.exception is FirebaseAuthInvalidUserException ->
+                        CloudAccount.SignIn.WRONG_CREDENTIALS
+                    else -> CloudAccount.SignIn.FAILED
+                },
+            )
+        }
     }
 
     override fun signUp(email: String, password: String, onResult: (ok: Boolean, error: String?) -> Unit) {

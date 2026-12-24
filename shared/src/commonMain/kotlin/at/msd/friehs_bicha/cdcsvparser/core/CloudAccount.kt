@@ -6,7 +6,10 @@ import kotlin.concurrent.Volatile
 interface CloudAccount {
     val signedIn: Boolean
 
-    fun signIn(email: String, password: String, onResult: (ok: Boolean) -> Unit)
+    /** How a sign-in ended. */
+    enum class SignIn { OK, WRONG_CREDENTIALS, OFFLINE, TOO_MANY_TRIES, FAILED }
+
+    fun signIn(email: String, password: String, onResult: (SignIn) -> Unit)
 
     /** [onResult]'s error = the service's own text, when it gave one. */
     fun signUp(email: String, password: String, onResult: (ok: Boolean, error: String?) -> Unit)

@@ -3,6 +3,7 @@ package at.msd.friehs_bicha.cdcsvparser.ui.compose
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -87,6 +88,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_kraken
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_mapped
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_other
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_trade_republic
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.transactions_no_match
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_transactions
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ActivityFilter
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ActivityOrder
@@ -225,9 +227,21 @@ fun TransactionsScreen(
             }
 
             ScrollToTopOnReselect(TopTab.ACTIVITY, listState)
+            // A filter scrolled out of the chip row must not look like missing data.
+            if (rows.isEmpty() && allRows.isNotEmpty()) {
+                Box(Modifier.padding(horizontal = 16.dp)) { SectionEmpty(stringResource(Res.string.transactions_no_match)) }
+                TextButton(
+                    onClick = {
+                        search("")
+                        applyFilter(ActivityFilter(order = filter.order))
+                    },
+                    modifier = Modifier.padding(horizontal = 4.dp).a11yTarget(),
+                ) { Text(stringResource(Res.string.filter_clear)) }
+            }
             TransactionList(
                 rows = rows,
                 onRowClick = onRowClick,
+                bottomRoom = 88.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),

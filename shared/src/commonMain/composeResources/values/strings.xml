@@ -26,6 +26,7 @@
     <string name="all_transactions_regarding">All transactions regarding %1$s</string>
     <string name="history_delete_message">The file is removed from this device and cannot be restored. If it is in use, its transactions leave your figures too.</string>
     <string name="history_deleted">File deleted</string>
+    <string name="history_delete_failed">The file could not be deleted.</string>
     <string name="history_purge_all_old">Delete all older than 30 days</string>
     <string name="history_purge_confirm_title">Delete old imported files?</string>
     <plurals name="history_purge_confirm_message">
@@ -120,8 +121,14 @@
     <string name="login">Login</string>
     <string name="signup">Sign up</string>
     <string name="error_login_failed">Login failed</string>
+    <string name="error_login_credentials">Email or password is not correct.</string>
+    <string name="error_login_offline">No connection. Please try again when online.</string>
+    <string name="error_login_too_many">Too many attempts. Please wait a moment and try again.</string>
+    <string name="error_reset_failed">The reset email could not be sent. Check the address and your connection.</string>
     <string name="error_empty_fields">Please fill out all fields</string>
     <string name="load_latest_from_database">Load latest from Database</string>
+    <string name="more_cloud_load_hint">Replaces the data shown with your cloud backup</string>
+    <string name="more_cloud_load_question">The data in the app is replaced by your cloud backup. Files imported since that backup are not part of it.</string>
     <string name="error_signup_email_empty">Signup failed: Email empty</string>
     <string name="error_signup_pw_empty">Signup failed: Password empty</string>
     <string name="error_signup_pw_to_short">Signup failed: Password too short, min 6 characters</string>
@@ -213,6 +220,7 @@
     <string name="activity_sort_largest">Largest amount</string>
     <string name="activity_sort_smallest">Smallest amount</string>
     <string name="filter_clear">Clear</string>
+    <string name="transactions_no_match">No transaction matches the search and filters.</string>
     <string name="filter_picked_more">%1$s +%2$d</string>
     <string name="source_cdc">Crypto.com</string>
     <string name="source_blockpit">BlockPit</string>
@@ -675,7 +683,7 @@
         <item quantity="other">/ %1$d days</item>
     </plurals>
     <string name="llm_title">AI</string>
-    <string name="llm_help">Used for three things: the wrap-up summary, the Assistant and column suggestions for an unknown file. The wrap-up sends only the month's totals; the Assistant sends the figures a question needs. A local server (llama.cpp, Ollama, LM Studio) needs its OpenAI-compatible address; plain http works only on your own network.</string>
+    <string name="llm_help">Used for three things: the wrap-up summary, the Assistant and column suggestions for an unknown file. The wrap-up sends only the month's totals and the names of the biggest movers; the Assistant sends the figures a question needs. A local server (llama.cpp, Ollama, LM Studio) needs its OpenAI-compatible address; plain http works only on your own network.</string>
     <string name="llm_off">Off</string>
     <string name="llm_local">Local model</string>
     <string name="llm_anthropic">Anthropic</string>
@@ -804,7 +812,9 @@
     <string name="wallets_part_card">Card</string>
     <string name="wallets_part_cash">Cash</string>
     <string name="wallets_cost_and_pnl">Invested %1$s · %2$s</string>
-    <string name="wallets_cash_note">Euros held in the app and at the broker.</string>
+    <string name="wallets_cash_note">Cash held in the app and at the broker.</string>
+    <string name="wallets_no_match">No position matches "%1$s".</string>
+    <string name="allocation_without_negative">Without positions below zero.</string>
     <string name="wallets_bank_balance">Bank accounts: %1$s</string>
     <plurals name="wallets_unpriced">
         <item quantity="one">Without %1$d position that has no price yet</item>
@@ -1154,6 +1164,8 @@
     <string name="mapping_date_format">Date format (auto or e.g. %d.%m.%Y)</string>
     <string name="mapping_date_format_invalid">Enter auto or a format like the example above</string>
     <string name="mapping_header_row">Header in line %1$d</string>
+    <string name="mapping_header_up">Header one line up</string>
+    <string name="mapping_header_down">Header one line down</string>
     <string name="mapping_charset">Encoding</string>
     <string name="mapping_section_columns">Columns</string>
     <string name="mapping_field_date">Date</string>
@@ -1199,6 +1211,7 @@
     <string name="mapping_section_preview">Preview</string>
     <string name="mapping_preview_summary">Rows: %1$d · unreadable: %2$d · ignored: %3$d · assets: %4$d</string>
     <string name="mapping_preview_none">No row can be read yet - map at least the date and the amount.</string>
+    <string name="mapping_profile_incomplete">Enter a name and a currency first.</string>
     <string name="mapping_error_line">Line %1$d: %2$s</string>
     <string name="mapping_reason_date">date not readable</string>
     <string name="mapping_reason_amount">no amount</string>
@@ -1260,6 +1273,9 @@
     <string name="profiles_share">Copy as text</string>
     <string name="profiles_paste">Paste a profile</string>
     <string name="profiles_paste_invalid">That is not a valid profile.</string>
+    <string name="profiles_paste_exists">You already have this profile (%1$s). Replace it, or add the pasted one beside it?</string>
+    <string name="profiles_paste_replace">Replace</string>
+    <string name="profiles_paste_add">Add</string>
     <string name="profiles_copied">Profile copied</string>
     <string name="profiles_duplicate">Copy to my profiles</string>
     <string name="profiles_copy_suffix"> (copy)</string>
@@ -1426,6 +1442,7 @@
     <string name="assistant_stopping">Stopping…</string>
     <string name="assistant_stopped">Stopped - no answer.</string>
     <string name="assistant_close">Close</string>
+    <string name="assistant_again">Try again</string>
     <string name="assistant_thinking">Looking it up…</string>
     <string name="assistant_hidden">Answer hidden (privacy mode) - tap to show</string>
     <string name="assistant_limited">Limited answer: this model cannot look things up, it only got a summary of your figures.</string>
@@ -1481,6 +1498,9 @@
     <string name="received_gift_hint">The donor's purchase cost and date carry over. Without them the cost counts as 0 €.</string>
     <string name="received_gift_cost">Donor's cost (€)</string>
     <string name="received_gift_day">Bought on (YYYY-MM-DD)</string>
+    <string name="received_gift_both">Enter both the cost and the day, or neither.</string>
+    <string name="received_gift_day_invalid">A day as YYYY-MM-DD, not after the coins arrived.</string>
+    <string name="received_gift_cost_invalid">Enter an amount.</string>
     <string name="received_payment">A payment (income)</string>
     <string name="received_payment_hint">Taxed as income at its value on arrival (income tax, not KESt).</string>
     <string name="received_state_gift">Marked as a gift</string>

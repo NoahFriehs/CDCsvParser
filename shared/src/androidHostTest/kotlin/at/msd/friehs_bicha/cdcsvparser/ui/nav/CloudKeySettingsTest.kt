@@ -130,7 +130,7 @@ class CloudKeySettingsTest {
     private class FakeAccount : CloudAccount {
         var lands = true
         override val signedIn = true
-        override fun signIn(email: String, password: String, onResult: (ok: Boolean) -> Unit) = Unit
+        override fun signIn(email: String, password: String, onResult: (CloudAccount.SignIn) -> Unit) = Unit
         override fun signUp(email: String, password: String, onResult: (ok: Boolean, error: String?) -> Unit) = Unit
         override fun sendPasswordReset(email: String, onResult: (ok: Boolean) -> Unit) = Unit
         override fun signOut() = Unit

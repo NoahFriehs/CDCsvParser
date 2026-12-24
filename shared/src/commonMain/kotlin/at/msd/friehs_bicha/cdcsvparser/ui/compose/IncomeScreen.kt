@@ -115,6 +115,7 @@ fun IncomeContent(
         var guide by remember { mutableStateOf(false) }
         if (guide) ExportGuideSheet(start = ExportSource.TrCsv, onDismiss = { guide = false })
         EmptyState(
+            modifier = Modifier.verticalScroll(rememberScrollState()),
             icon = Res.drawable.ic_payments_24,
             title = stringResource(Res.string.income_empty_title),
             text = stringResource(Res.string.income_empty),

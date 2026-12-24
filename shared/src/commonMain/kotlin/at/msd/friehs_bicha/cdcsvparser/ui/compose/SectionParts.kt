@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import androidx.compose.ui.platform.LocalUriHandler
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.entry_delete_failed
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -294,3 +295,14 @@ private fun SwipeEntry(
 
 /** The core's stamp ("2026-03-01T08:15:00") as day and time. */
 internal fun isoStampText(iso: String): String = runCatching { DateFormats.dayTime(LocalDateTime.parse(iso)) }.getOrDefault(iso)
+
+/** Opens a web link; where no app can, the address is shown instead of a crash. */
+@Composable
+internal fun rememberLinkOpener(): (String) -> Unit {
+    val handler = LocalUriHandler.current
+    val snackbar = LocalSnackbarHost.current
+    val scope = rememberCoroutineScope()
+    return { url ->
+        runCatching { handler.openUri(url) }.onFailure { scope.launch { snackbar?.showSnackbar(url) } }
+    }
+}

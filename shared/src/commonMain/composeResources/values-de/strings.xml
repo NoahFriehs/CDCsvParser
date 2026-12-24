@@ -26,6 +26,7 @@
     <string name="all_transactions_regarding">Alle Transaktionen zu %1$s</string>
     <string name="history_delete_message">Die Datei wird von diesem Gerät gelöscht und kann nicht wiederhergestellt werden. Ist sie in Verwendung, fallen auch ihre Transaktionen aus Ihren Zahlen.</string>
     <string name="history_deleted">Datei gelöscht</string>
+    <string name="history_delete_failed">Die Datei konnte nicht gelöscht werden.</string>
     <string name="history_purge_all_old">Alle älter als 30 Tage löschen</string>
     <string name="history_purge_confirm_title">Ältere importierte Dateien löschen?</string>
     <plurals name="history_purge_confirm_message">
@@ -118,6 +119,10 @@
     <string name="login">Anmelden</string>
     <string name="signup">Registrieren</string>
     <string name="error_login_failed">Anmeldung fehlgeschlagen</string>
+    <string name="error_login_credentials">E-Mail oder Passwort ist nicht richtig.</string>
+    <string name="error_login_offline">Keine Verbindung. Bitte versuchen Sie es erneut, wenn Sie online sind.</string>
+    <string name="error_login_too_many">Zu viele Versuche. Bitte warten Sie einen Moment und versuchen Sie es erneut.</string>
+    <string name="error_reset_failed">Die E-Mail zum Zurücksetzen konnte nicht gesendet werden. Bitte prüfen Sie die Adresse und Ihre Verbindung.</string>
     <string name="error_empty_fields">Bitte füllen Sie alle Felder aus</string>
     <string name="error_signup_email_empty">Registrierung fehlgeschlagen: E-Mail leer</string>
     <string name="error_signup_pw_empty">Registrierung fehlgeschlagen: Passwort leer</string>
@@ -162,6 +167,8 @@
     <string name="no">Nein</string>
     <string name="deleteQuestion">Löscht Ihr Konto und dessen Cloud-Sicherung endgültig. Die Daten auf diesem Gerät bleiben.</string>
     <string name="load_latest_from_database">Letzten Stand laden</string>
+    <string name="more_cloud_load_hint">Ersetzt die angezeigten Daten durch Ihre Cloud-Sicherung</string>
+    <string name="more_cloud_load_question">Die Daten in der App werden durch Ihre Cloud-Sicherung ersetzt. Dateien, die Sie seit dieser Sicherung importiert haben, sind darin nicht enthalten.</string>
     <string name="filter_coin_list">Liste filtern</string>
     <string name="sort_amount">Wert</string>
     <string name="sort_amount_asset">Menge (Coins)</string>
@@ -204,6 +211,7 @@
     <string name="activity_sort_largest">Größter Betrag</string>
     <string name="activity_sort_smallest">Kleinster Betrag</string>
     <string name="filter_clear">Zurücksetzen</string>
+    <string name="transactions_no_match">Keine Transaktion passt zu Suche und Filtern.</string>
     <string name="filter_picked_more">%1$s +%2$d</string>
     <string name="source_cdc">Crypto.com</string>
     <string name="source_blockpit">BlockPit</string>
@@ -666,7 +674,7 @@
         <item quantity="other">/ %1$d Tage</item>
     </plurals>
     <string name="llm_title">KI</string>
-    <string name="llm_help">Für drei Dinge: die Monatsrückblick-Zusammenfassung, den Assistenten und Spaltenvorschläge für eine unbekannte Datei. Der Rückblick sendet nur die Monatssummen; der Assistent die Zahlen, die eine Frage braucht. Ein lokaler Server (llama.cpp, Ollama, LM Studio) braucht seine OpenAI-kompatible Adresse; reines http funktioniert nur im eigenen Netz.</string>
+    <string name="llm_help">Für drei Dinge: die Monatsrückblick-Zusammenfassung, den Assistenten und Spaltenvorschläge für eine unbekannte Datei. Der Rückblick sendet nur die Monatssummen und die Namen der größten Gewinner und Verlierer; der Assistent die Zahlen, die eine Frage braucht. Ein lokaler Server (llama.cpp, Ollama, LM Studio) braucht seine OpenAI-kompatible Adresse; reines http funktioniert nur im eigenen Netz.</string>
     <string name="llm_off">Aus</string>
     <string name="llm_local">Lokales Modell</string>
     <string name="llm_anthropic">Anthropic</string>
@@ -795,7 +803,9 @@
     <string name="wallets_part_card">Karte</string>
     <string name="wallets_part_cash">Guthaben</string>
     <string name="wallets_cost_and_pnl">Investiert %1$s · %2$s</string>
-    <string name="wallets_cash_note">Euro-Guthaben in der App und beim Broker.</string>
+    <string name="wallets_cash_note">Guthaben in der App und beim Broker.</string>
+    <string name="wallets_no_match">Keine Position passt zu „%1$s“.</string>
+    <string name="allocation_without_negative">Ohne Positionen unter null.</string>
     <string name="wallets_bank_balance">Bankkonten: %1$s</string>
     <plurals name="wallets_unpriced">
         <item quantity="one">Ohne %1$d Position, die noch keinen Preis hat</item>
@@ -1144,6 +1154,8 @@
     <string name="mapping_date_format">Datumsformat (auto oder z. B. %d.%m.%Y)</string>
     <string name="mapping_date_format_invalid">auto oder ein Format wie im Beispiel oben eingeben</string>
     <string name="mapping_header_row">Kopfzeile in Zeile %1$d</string>
+    <string name="mapping_header_up">Kopfzeile eine Zeile nach oben</string>
+    <string name="mapping_header_down">Kopfzeile eine Zeile nach unten</string>
     <string name="mapping_charset">Zeichensatz</string>
     <string name="mapping_section_columns">Spalten</string>
     <string name="mapping_field_date">Datum</string>
@@ -1189,6 +1201,7 @@
     <string name="mapping_section_preview">Vorschau</string>
     <string name="mapping_preview_summary">Zeilen: %1$d · unlesbar: %2$d · ignoriert: %3$d · Werte: %4$d</string>
     <string name="mapping_preview_none">Noch keine Zeile lesbar - ordnen Sie mindestens Datum und Betrag zu.</string>
+    <string name="mapping_profile_incomplete">Bitte zuerst einen Namen und eine Währung eingeben.</string>
     <string name="mapping_error_line">Zeile %1$d: %2$s</string>
     <string name="mapping_reason_date">Datum nicht lesbar</string>
     <string name="mapping_reason_amount">kein Betrag</string>
@@ -1250,6 +1263,9 @@
     <string name="profiles_share">Als Text kopieren</string>
     <string name="profiles_paste">Profil einfügen</string>
     <string name="profiles_paste_invalid">Das ist kein gültiges Profil.</string>
+    <string name="profiles_paste_exists">Dieses Profil haben Sie schon (%1$s). Ersetzen oder das eingefügte zusätzlich anlegen?</string>
+    <string name="profiles_paste_replace">Ersetzen</string>
+    <string name="profiles_paste_add">Zusätzlich</string>
     <string name="profiles_copied">Profil kopiert</string>
     <string name="profiles_duplicate">In meine Profile kopieren</string>
     <string name="profiles_copy_suffix"> (Kopie)</string>
@@ -1416,6 +1432,7 @@
     <string name="assistant_stopping">Wird gestoppt…</string>
     <string name="assistant_stopped">Gestoppt - keine Antwort.</string>
     <string name="assistant_close">Schließen</string>
+    <string name="assistant_again">Erneut versuchen</string>
     <string name="assistant_thinking">Wird nachgeschlagen…</string>
     <string name="assistant_hidden">Antwort verborgen (Privatsphäre-Modus) - zum Anzeigen tippen</string>
     <string name="assistant_limited">Eingeschränkte Antwort: dieses Modell kann nichts nachschlagen, es bekam nur eine Zusammenfassung Ihrer Zahlen.</string>
@@ -1471,6 +1488,9 @@
     <string name="received_gift_hint">Anschaffungskosten und -datum des Schenkenden werden übernommen. Ohne sie zählen die Kosten als 0 €.</string>
     <string name="received_gift_cost">Kosten des Schenkenden (€)</string>
     <string name="received_gift_day">Gekauft am (JJJJ-MM-TT)</string>
+    <string name="received_gift_both">Bitte Kosten und Tag angeben - oder keines von beiden.</string>
+    <string name="received_gift_day_invalid">Ein Tag als JJJJ-MM-TT, nicht nach dem Eingang der Coins.</string>
+    <string name="received_gift_cost_invalid">Bitte einen Betrag eingeben.</string>
     <string name="received_payment">Eine Zahlung (Einkommen)</string>
     <string name="received_payment_hint">Als Einkommen zum Wert bei Eingang versteuert (Einkommensteuer, nicht KESt).</string>
     <string name="received_state_gift">Als Geschenk markiert</string>

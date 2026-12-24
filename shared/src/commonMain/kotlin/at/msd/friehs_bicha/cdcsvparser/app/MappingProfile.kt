@@ -91,6 +91,16 @@ data class MappingProfile(
     }
 
     companion object {
+        /** The core's limit for a profile's name, in UTF-8 bytes. */
+        private const val MAX_NAME_BYTES = 64
+
+        /** [name] cut to what the core takes ("ü" counts twice). */
+        fun clippedName(name: String): String {
+            var out = name.take(MAX_NAME_BYTES)
+            while (out.encodeToByteArray().size > MAX_NAME_BYTES) out = out.dropLast(1)
+            return out
+        }
+
         /** The fields a profile can map, in the order the editor shows them. */
         val FIELDS = listOf(
             "date", "amount", "kind", "asset", "isin", "name", "quantity", "price", "fee", "tax",

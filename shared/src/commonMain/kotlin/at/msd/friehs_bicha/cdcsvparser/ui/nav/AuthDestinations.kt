@@ -13,8 +13,12 @@ import at.msd.friehs_bicha.cdcsvparser.core.CloudAccount
 import at.msd.friehs_bicha.cdcsvparser.core.cloudAccount
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_empty_fields
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_login_credentials
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_login_failed
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_login_offline
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_login_too_many
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_noEmail
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_reset_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_signup_email_empty
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_signup_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_signup_failed_plain
@@ -46,11 +50,24 @@ class AuthViewModel : ViewModel() {
         errorDetail = detail
     }
 
+    fun clearError() {
+        error = null
+        errorDetail = null
+    }
+
     fun signIn(typed: String, password: String) {
         // A keyboard suggestion ends the address with a space Firebase rejects.
         val email = typed.trim()
         if (email.isEmpty() || password.isEmpty()) return fail(Res.string.error_empty_fields)
-        start { account -> account.signIn(email, password) { ok -> if (ok) finish() else fail(Res.string.error_login_failed) } }
+        start { account -> account.signIn(email, password) { result ->
+                when (result) {
+                    CloudAccount.SignIn.OK -> finish()
+                    CloudAccount.SignIn.WRONG_CREDENTIALS -> fail(Res.string.error_login_credentials)
+                    CloudAccount.SignIn.OFFLINE -> fail(Res.string.error_login_offline)
+                    CloudAccount.SignIn.TOO_MANY_TRIES -> fail(Res.string.error_login_too_many)
+                    CloudAccount.SignIn.FAILED -> fail(Res.string.error_login_failed)
+                }
+            } }
     }
 
     fun signUp(typed: String, password: String) {
@@ -104,7 +121,7 @@ fun LoginDestination(
     val scope = rememberCoroutineScope()
     val viewModel: AuthViewModel = viewModel { AuthViewModel() }
     LaunchedEffect(viewModel.done) { if (viewModel.done) onDone() }
-    val loginFailed = stringResource(Res.string.error_login_failed)
+    val resetFailed = stringResource(Res.string.error_reset_failed)
     val resetSent = stringResource(Res.string.password_reset_email_sent)
     LoginScreen(
         onLogin = viewModel::signIn,
@@ -118,13 +135,13 @@ fun LoginDestination(
             if (email.isEmpty()) {
                 viewModel.fail(Res.string.error_noEmail)
             } else {
+                viewModel.clearError()
                 cloudAccount?.sendPasswordReset(email) { ok ->
-                    scope.launch { snackbarHostState.showSnackbar(if (ok) resetSent else loginFailed) }
+                    scope.launch { snackbarHostState.showSnackbar(if (ok) resetSent else resetFailed) }
                 }
             }
         },
         errorMessage = viewModel.errorText(),
-        snackbarHostState = snackbarHostState,
         busy = viewModel.pending,
     )
 }

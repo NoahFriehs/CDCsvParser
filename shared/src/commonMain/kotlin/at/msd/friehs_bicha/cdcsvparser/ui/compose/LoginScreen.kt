@@ -12,25 +12,31 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SecureTextField
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -57,12 +63,12 @@ fun LoginScreen(
     onSignup: () -> Unit,
     onForgotPassword: (email: String) -> Unit,
     errorMessage: String?,
-    snackbarHostState: SnackbarHostState,
     /** The sign-in is on its way. */
     busy: Boolean = false,
 ) {
-    var email by remember { mutableStateOf("") }
-    val password = rememberTextFieldState()
+    var email by rememberSaveable { mutableStateOf("") }
+    // Not the saveable one: it would write the password into the activity's saved state.
+    val password = remember { TextFieldState() }
 
     Column(
         modifier = Modifier
@@ -80,9 +86,6 @@ fun LoginScreen(
                 .padding(top = 64.dp)
                 .size(96.dp),
         )
-        // Explicit scheme role: no Scaffold/Surface on this screen and M3's
-        // MaterialTheme does not provide LocalContentColor (platform black
-        // default would be unreadable in dark mode).
         Text(
             text = stringResource(Res.string.cdcsvparser),
             style = MaterialTheme.typography.headlineMedium,
@@ -96,12 +99,16 @@ fun LoginScreen(
             onValueChange = { email = it },
             label = { Text(stringResource(Res.string.email)) },
             singleLine = true,
+            // Named as an address: its keyboard, no capital or suggestion, and the password manager finds it.
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrectEnabled = false, imeAction = ImeAction.Next),
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(12.dp))
         SecureTextField(
             state = password,
             label = { Text(stringResource(Res.string.password)) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+            onKeyboardAction = { if (!busy) onLogin(email, password.text.toString()) },
             modifier = Modifier.fillMaxWidth(),
         )
 
@@ -111,6 +118,7 @@ fun LoginScreen(
                 text = errorMessage,
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
 
@@ -140,7 +148,7 @@ fun LoginScreen(
                 },
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.clickable(onClickLabel = "signup") { onSignup() },
+                modifier = Modifier.clickable(role = Role.Button) { onSignup() }.a11yTarget(),
             )
             Text(
                 text = buildAnnotatedString {
@@ -150,7 +158,7 @@ fun LoginScreen(
                 },
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.clickable(onClickLabel = "forgot") { onForgotPassword(email) },
+                modifier = Modifier.clickable(role = Role.Button) { onForgotPassword(email) }.a11yTarget(),
             )
         }
 
@@ -166,6 +174,4 @@ fun LoginScreen(
             Text(stringResource(Res.string.use_app_without_login))
         }
     }
-
-    SnackbarHost(snackbarHostState)
 }

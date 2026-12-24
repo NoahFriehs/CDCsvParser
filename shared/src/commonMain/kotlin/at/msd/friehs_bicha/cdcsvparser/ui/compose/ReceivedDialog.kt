@@ -3,8 +3,10 @@ package at.msd.friehs_bicha.cdcsvparser.ui.compose
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -31,8 +33,11 @@ import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.received_gift
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.received_gift_both
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.received_gift_cost
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.received_gift_cost_invalid
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.received_gift_day
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.received_gift_day_invalid
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.received_gift_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.received_open
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.received_own
@@ -45,6 +50,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.received_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_save
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.util.now
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
@@ -87,9 +93,13 @@ internal fun ReceivedSection(
     minute: String,
     amount: Double,
     mark: ReceivedMark?,
+    /** The core answered: until then "no mark" is not known, and a save could drop the stored donor cost. */
+    known: Boolean = true,
     onChanged: () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
+    // The section's scope: a cancelled dialog must not hide that its save landed.
+    val scope = rememberCoroutineScope()
     if (mark != null) {
         Text(
             text = stringResource(if (mark.gift) Res.string.received_state_gift else Res.string.received_state_payment),
@@ -97,11 +107,11 @@ internal fun ReceivedSection(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
         )
     }
-    OutlinedButton(onClick = { open = true }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).a11yTarget()) {
+    OutlinedButton(onClick = { open = true }, enabled = known, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).a11yTarget()) {
         Text(stringResource(Res.string.received_open))
     }
     if (open) {
-        ReceivedDialog(coin, minute, amount, mark, onDismiss = { open = false }, onChanged = {
+        ReceivedDialog(coin, minute, amount, mark, scope, onDismiss = { open = false }, onChanged = {
             open = false
             onChanged()
         })
@@ -114,6 +124,7 @@ private fun ReceivedDialog(
     minute: String,
     amount: Double,
     mark: ReceivedMark?,
+    scope: CoroutineScope,
     onDismiss: () -> Unit,
     onChanged: () -> Unit,
 ) {
@@ -129,10 +140,14 @@ private fun ReceivedDialog(
     var cost by rememberSaveable { mutableStateOf(mark?.basisEur?.let { TypedNumber.editText(it) }.orEmpty()) }
     var day by rememberSaveable { mutableStateOf(mark?.acqDay?.toString().orEmpty()) }
     val errors = remember { ReceivedErrors() }
-    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
     fun write(block: () -> Boolean) {
+        if (saving) return
+        saving = true
         scope.launch {
-            val ok = coreOrBusy { block() } ?: return@launch
+            val ok = coreOrBusy { block() }
+            saving = false
+            if (ok == null) return@launch
             errors.saved(ok)
             if (ok) onChanged()
         }
@@ -141,11 +156,26 @@ private fun ReceivedDialog(
         if (next != sender) errors.edited()
         sender = next
     }
+    // The donor's cost and day go together; both empty = cost 0 (warned on the Tax screen).
+    val basis = cost.takeIf { it.isNotBlank() }?.let(TaxLines::parseAmount)
+    val acq = day.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it.trim()) }.getOrNull() }
+    // The day decides the tax rule: one after the arrival is a typing error.
+    val arrived = runCatching { LocalDate.parse(minute.take(10)) }.getOrNull() ?: LocalDate.now()
+    val costHint = if (!errors.invalid) null else when {
+        cost.isBlank() -> Res.string.received_gift_both
+        basis == null -> Res.string.received_gift_cost_invalid
+        else -> null
+    }
+    val dayHint = if (!errors.invalid) null else when {
+        day.isBlank() -> Res.string.received_gift_both
+        acq == null || acq > arrived -> Res.string.received_gift_day_invalid
+        else -> null
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.received_title)) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 SenderOption(stringResource(Res.string.received_own), sender == Sender.OWN) { select(Sender.OWN) }
                 SenderOption(stringResource(Res.string.received_gift), sender == Sender.GIFT) { select(Sender.GIFT) }
                 if (sender == Sender.GIFT) {
@@ -159,7 +189,8 @@ private fun ReceivedDialog(
                         label = { Text(stringResource(Res.string.received_gift_cost)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
-                        isError = errors.invalid,
+                        isError = costHint != null,
+                        supportingText = costHint?.let { { Text(stringResource(it)) } },
                     )
                     TextField(
                         value = day,
@@ -169,7 +200,8 @@ private fun ReceivedDialog(
                         },
                         label = { Text(stringResource(Res.string.received_gift_day)) },
                         singleLine = true,
-                        isError = errors.invalid,
+                        isError = dayHint != null,
+                        supportingText = dayHint?.let { { Text(stringResource(it)) } },
                     )
                 }
                 SenderOption(stringResource(Res.string.received_payment), sender == Sender.PAYMENT) { select(Sender.PAYMENT) }
@@ -193,18 +225,15 @@ private fun ReceivedDialog(
                     else write { CoreService.sheetDeleteEntry(ReceivedMark.keyOf(coin, minute, amount)) }
                     Sender.PAYMENT -> write { CoreService.sheetUpsert(ReceivedMark(coin, minute, amount, gift = false).line()) }
                     Sender.GIFT -> {
-                        // The donor's cost and day go together; both empty = cost 0 (warned on the Tax screen).
-                        val basis = cost.takeIf { it.isNotBlank() }?.let(TaxLines::parseAmount)
-                        val acq = day.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it.trim()) }.getOrNull() }
                         val bothEmpty = cost.isBlank() && day.isBlank()
-                        if (!bothEmpty && (basis == null || acq == null || acq > LocalDate.now())) {
+                        if (!bothEmpty && (basis == null || acq == null || acq > arrived)) {
                             errors.fieldsInvalid()
                         } else {
                             write { CoreService.sheetUpsert(ReceivedMark(coin, minute, amount, gift = true, basis, acq).line()) }
                         }
                     }
                 }
-            }) { Text(stringResource(Res.string.tax_deemed_save)) }
+            }, enabled = !saving) { Text(stringResource(Res.string.tax_deemed_save)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )

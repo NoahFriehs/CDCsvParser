@@ -166,7 +166,9 @@ fun LlmSettingsSection() {
                 val endpoint = LlmSummary.Endpoint(current, baseUrl, model, apiKey)
                 probing = true
                 scope.launch {
-                    probe = withContext(Dispatchers.IO) { LlmClient.probe(endpoint) }
+                    val answer = withContext(Dispatchers.IO) { LlmClient.probe(endpoint) }
+                    // Changed meanwhile: it says nothing about the present settings.
+                    if (endpoint.provider == provider && endpoint.baseUrl == baseUrl && endpoint.apiKey == apiKey) probe = answer
                     probing = false
                 }
             },

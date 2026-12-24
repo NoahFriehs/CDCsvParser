@@ -24,12 +24,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_back
@@ -57,12 +57,13 @@ import org.jetbrains.compose.resources.stringResource
 fun ExportGuideSheet(start: ExportSource? = null, onDismiss: () -> Unit) {
     var open by remember { mutableStateOf(start) }
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        // Back from a guide returns to the list, as its arrow does.
+        onDismissRequest = { if (open != null && start == null) open = null else onDismiss() },
         sheetState = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)),
     ) {
         Column(
             modifier = Modifier
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(key(open) { rememberScrollState() })
                 .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
         ) {
             val source = open
@@ -144,9 +145,9 @@ fun ExportGuide(source: ExportSource, onBack: (() -> Unit)?) {
         Text(stringResource(source.tips), style = MaterialTheme.typography.bodyMedium)
         source.helpUrl?.let { urlRes ->
             val url = stringResource(urlRes)
-            val uriHandler = LocalUriHandler.current
+            val openLink = rememberLinkOpener()
             Spacer(Modifier.height(8.dp))
-            TextButton(onClick = { uriHandler.openUri(url) }, modifier = Modifier.a11yTarget()) {
+            TextButton(onClick = { openLink(url) }, modifier = Modifier.a11yTarget()) {
                 Text(stringResource(Res.string.guide_help_link))
             }
         }

@@ -250,13 +250,15 @@ private fun receivedSlot(tx: Transaction): (@Composable () -> Unit)? {
     val minute = ReceivedMark.minuteOf(date)
     val amount = tx.amount.toDouble()
     var revision by remember { mutableIntStateOf(0) }
-    val mark by produceState<ReceivedMark?>(null, revision) {
+    var known by remember { mutableStateOf(false) }
+    val mark by produceState<ReceivedMark?>(null, revision, rememberModelPost()) {
         // A busy core keeps the mark on screen; only a read decides it.
         val lines = coreOrBusy { CoreService.sheetLines(ReceivedMark.KIND) } ?: return@produceState
         value = lines.mapNotNull(ReceivedMark::parse)
             .firstOrNull { it.id == ReceivedMark.idOf(tx.currencyType, minute, amount) }
+        known = true
     }
-    return { ReceivedSection(tx.currencyType, minute, amount, mark, onChanged = { revision++ }) }
+    return { ReceivedSection(tx.currencyType, minute, amount, mark, known, onChanged = { revision++ }) }
 }
 
 private fun sortKeyFor(index: Int): WalletSortKey = when (index) {

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -33,6 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
@@ -43,6 +45,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.LlmSummary
 import at.msd.friehs_bicha.cdcsvparser.assistant.AssistantLoop
 import at.msd.friehs_bicha.cdcsvparser.assistant.AssistantViewModel
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_again
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_clear
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_close
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_consent
@@ -112,8 +115,11 @@ fun AssistantScreen(vm: AssistantViewModel = viewModel { AssistantViewModel() },
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (consentHost == null) return@Column
-        if (e == null) {
+        // Without a usable address (no server, no key, no model) there is nobody to ask, nor to agree to.
+        val host = remember(e) { e?.let { LlmSummary.request(it, "", "").getOrNull() }?.let { LlmSummary.hostOf(it.url) } }
+        if (e == null || host == null) {
             EmptyState(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
                 icon = Res.drawable.ic_auto_awesome_24,
                 title = stringResource(Res.string.assistant_empty_title),
                 text = stringResource(Res.string.assistant_no_endpoint),
@@ -122,7 +128,6 @@ fun AssistantScreen(vm: AssistantViewModel = viewModel { AssistantViewModel() },
             )
             return@Column
         }
-        val host = remember(e) { LlmSummary.request(e, "", "").getOrNull()?.let { LlmSummary.hostOf(it.url) } ?: e.baseUrl }
         // Agreed once per endpoint: another host gets the figures only after its own consent.
         if (consentHost != host) {
             ConsentCard(host) {
@@ -144,6 +149,9 @@ fun AssistantScreen(vm: AssistantViewModel = viewModel { AssistantViewModel() },
     }
 }
 
+/** Within this of the end the list follows a growing answer. */
+private const val FOLLOW_SLACK_PX = 48
+
 /** The chat (stateless: the screenshot test renders it). */
 @Composable
 fun AssistantContent(
@@ -161,7 +169,12 @@ fun AssistantContent(
     val scroll = rememberScrollState()
     LaunchedEffect(entries.size, entries.lastOrNull()?.pending) { scroll.animateScrollTo(scroll.maxValue) }
     // The running answer grows at the bottom: keep it in view.
-    LaunchedEffect(live) { if (live != null) scroll.scrollTo(scroll.maxValue) }
+    // ... unless the user scrolled up to read.
+    var follows by remember { mutableStateOf(true) }
+    LaunchedEffect(scroll) {
+        snapshotFlow { scroll.isScrollInProgress }.collect { if (!it) follows = scroll.value >= scroll.maxValue - FOLLOW_SLACK_PX }
+    }
+    LaunchedEffect(live) { if (live != null && follows) scroll.scrollTo(scroll.maxValue) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -186,7 +199,7 @@ fun AssistantContent(
                 Text(stringResource(Res.string.assistant_intro), style = MaterialTheme.typography.bodyMedium)
                 StarterQuestions(enabled = !busy, onAsk = onAsk)
             }
-            entries.forEach { entry -> EntryView(entry, if (entry.pending) live else null) { shown = it } }
+            entries.forEach { entry -> EntryView(entry, if (entry.pending) live else null, onAgain = { onAsk(entry.question) }.takeIf { !busy }) { shown = it } }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
@@ -259,6 +272,8 @@ private fun StarterQuestions(enabled: Boolean, onAsk: (String) -> Unit) {
 private fun EntryView(
     entry: AssistantViewModel.Entry,
     live: AssistantViewModel.Live?,
+    /** Asks a failed question again; null while another one runs. */
+    onAgain: (() -> Unit)?,
     onShowUsed: (AssistantLoop.Used) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -278,7 +293,7 @@ private fun EntryView(
                     is AssistantLoop.Outcome.Answer -> {
                         if (o.limited) Note(stringResource(Res.string.assistant_limited))
                         if (revealed) {
-                            Text(o.text, style = MaterialTheme.typography.bodyMedium)
+                            SelectionContainer { Text(o.text, style = MaterialTheme.typography.bodyMedium) }
                         } else {
                             Text(
                                 stringResource(Res.string.assistant_hidden),
@@ -298,6 +313,9 @@ private fun EntryView(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.error,
                         )
+                        if (onAgain != null) {
+                            TextButton(onClick = onAgain, modifier = Modifier.a11yTarget()) { Text(stringResource(Res.string.assistant_again)) }
+                        }
                     }
                 }
                 val used = entry.outcome?.used ?: live?.used.orEmpty()
@@ -342,7 +360,7 @@ private fun Note(text: String) {
 
 @Composable
 private fun ConsentCard(host: String, onAgree: () -> Unit) {
-    Card(shape = CardCorners, modifier = Modifier.fillMaxWidth()) {
+    Card(shape = CardCorners, modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(Res.string.assistant_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(Res.string.assistant_consent, host), style = MaterialTheme.typography.bodyMedium)

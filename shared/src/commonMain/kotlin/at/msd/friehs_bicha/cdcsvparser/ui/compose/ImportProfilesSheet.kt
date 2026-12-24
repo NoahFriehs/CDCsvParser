@@ -49,7 +49,10 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_edit
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_empty
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_paste
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_paste_add
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_paste_exists
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_paste_invalid
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_paste_replace
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_rename
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_share
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_title
@@ -78,6 +81,7 @@ fun ImportProfilesSheet(onDismiss: () -> Unit) {
     var editError by remember { mutableStateOf<String?>(null) }
     var pasting by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    var pasted by remember { mutableStateOf<MappingProfile?>(null) }
     val copied = stringResource(Res.string.profiles_copied)
     val invalid = stringResource(Res.string.profiles_paste_invalid)
     val notSaved = stringResource(Res.string.mapping_save_failed)
@@ -184,7 +188,7 @@ fun ImportProfilesSheet(onDismiss: () -> Unit) {
             onDismiss = { renaming = null },
             onConfirm = { name ->
                 renaming = null
-                if (name.isNotBlank()) save(profile.copy(name = name.trim().take(64)))
+                if (name.isNotBlank()) save(profile.copy(name = MappingProfile.clippedName(name.trim())))
             },
         )
     }
@@ -196,7 +200,32 @@ fun ImportProfilesSheet(onDismiss: () -> Unit) {
             onConfirm = { text ->
                 pasting = false
                 val profile = MappingProfile.fromLine(text.trim())
-                if (profile == null) message = invalid else save(profile)
+                message = null
+                when {
+                    profile == null -> message = invalid
+                    // Its id names the stored one: saving would replace that without a word.
+                    user.any { it.id == profile.id } -> pasted = profile
+                    else -> save(profile)
+                }
+            },
+        )
+    }
+    pasted?.let { profile ->
+        AlertDialog(
+            onDismissRequest = { pasted = null },
+            title = { Text(stringResource(Res.string.profiles_paste)) },
+            text = { Text(stringResource(Res.string.profiles_paste_exists, user.firstOrNull { it.id == profile.id }?.name.orEmpty())) },
+            confirmButton = {
+                TextButton(onClick = {
+                    pasted = null
+                    save(profile.copy(id = "u${nowMs()}"))
+                }) { Text(stringResource(Res.string.profiles_paste_add)) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    pasted = null
+                    save(profile)
+                }) { Text(stringResource(Res.string.profiles_paste_replace)) }
             },
         )
     }

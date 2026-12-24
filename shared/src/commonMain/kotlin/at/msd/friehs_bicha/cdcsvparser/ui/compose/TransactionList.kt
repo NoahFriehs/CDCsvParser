@@ -1,5 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.unit.Dp
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -37,10 +39,8 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.UNKNOWN_VALUE
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Transactions screens (Compose): the all-transactions list with the
- * search field, the currency chips (single-select) and the type chips
- * (multi-select), plus the transaction detail. All filtering logic stays in
- * TransactionsViewModel; this file only renders and forwards input.
+ * The grouped transaction list every screen with transactions shows: month
+ * headers over their rows. It renders the rows it is given.
  */
 
 /** Grouped item model, same semantics as the old adapter (month headers + rows). */
@@ -73,6 +73,8 @@ fun TransactionList(
     state: LazyListState = rememberLazyListState(),
     /** Month headers; off when the rows are not in date order. */
     byMonth: Boolean = true,
+    /** Room after the last row (a floating button would lie on its amount). */
+    bottomRoom: Dp = 0.dp,
 ) {
     val items = remember(rows, byMonth) {
         if (byMonth) groupTransactionItems(rows) else rows.map { TransactionListItem.RowItem(it) }
@@ -82,6 +84,7 @@ fun TransactionList(
     LazyColumn(
         modifier = modifier,
         state = state,
+        contentPadding = PaddingValues(bottom = bottomRoom),
     ) {
         header?.invoke(this)
         // Month headers stick to the top while their rows scroll under them.

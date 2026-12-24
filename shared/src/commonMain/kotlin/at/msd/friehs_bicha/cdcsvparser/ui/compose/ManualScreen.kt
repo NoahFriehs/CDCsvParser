@@ -1,5 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_loading
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -81,18 +84,20 @@ data class ManualDialogState(val initial: ManualTxLine?)
 @Composable
 fun ManualScreen() {
     val save = rememberSaveOnce()
-    var lines by remember { mutableStateOf<List<String>>(emptyList()) }
+    // null = not read yet (a long import holds the core): no "nothing here".
+    var lines by remember { mutableStateOf<List<String>?>(null) }
     var dialog by remember { mutableStateOf<ManualDialogState?>(null) }
     var coreRejected by remember { mutableStateOf(false) }
+    // Each with its own line: an undo writes it back unchanged.
     val rows = remember(lines) {
-        lines.mapNotNull { ManualTxLine.parse(it) }.sortedByDescending { it.time }
+        lines.orEmpty().mapNotNull { line -> ManualTxLine.parse(line)?.let { it to line } }.sortedByDescending { it.first.time }
     }
 
     suspend fun reload() {
         lines = coreOrBusy { CoreService.manualLines() } ?: lines
     }
 
-    LaunchedEffect(Unit) { reload() }
+    LaunchedEffect(rememberModelPost()) { reload() }
 
     Column(
         modifier = Modifier
@@ -108,21 +113,17 @@ fun ManualScreen() {
             onAdd = { dialog = ManualDialogState(null) },
         )
         if (rows.isEmpty()) {
-            SectionEmpty(stringResource(Res.string.manual_empty))
+            SectionEmpty(stringResource(if (lines == null) Res.string.tax_loading else Res.string.manual_empty))
         }
-        rows.forEach { row ->
+        rows.forEach { (row, raw) ->
             key(row.id) {
-                // The entry's own line: an undo writes it back unchanged.
-                val raw = lines.firstOrNull { ManualTxLine.parse(it)?.id == row.id }
                 ManualEntryRow(
                     row = row,
                     onEdit = { dialog = ManualDialogState(row) },
-                    onUndo = raw?.let { line ->
-                        suspend {
-                            val ok = coreOrBusy { CoreService.manualUpsert(line) }
-                            if (ok == true) reload()
-                            ok
-                        }
+                    onUndo = {
+                        val ok = coreOrBusy { CoreService.manualUpsert(raw) }
+                        if (ok == true) reload()
+                        ok
                     },
                     onDelete = { coreOrBusy { CoreService.manualDelete(row.id) }.also { if (it == true) reload() } },
                 )
@@ -219,7 +220,7 @@ private fun ManualEntryRow(row: ManualTxLine, onEdit: () -> Unit, onDelete: susp
             )
         }
         Text(
-            text = listOfNotNull(row.time.format(ManualTxLine.INPUT_FORMATTER), row.note?.let(Privacy::maskFigures)).joinToString(" · "),
+            text = listOfNotNull(DateFormats.dayTime(row.time), row.note?.let(Privacy::maskFigures)).joinToString(" · "),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

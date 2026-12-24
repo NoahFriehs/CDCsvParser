@@ -90,6 +90,8 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Everything the tab shows for one dimension. */
 data class LookThroughState(
+    /** What [data] is split by: the chips can be a step ahead. */
+    val dimension: Dimension,
     val data: LookThroughLines.Data,
     val funds: Map<String, FundSources.Fund>,
     val splits: Map<Pair<String, Dimension>, List<Pair<String, Double>>>,
@@ -109,7 +111,8 @@ fun LookThroughSection() {
     var revision by remember { mutableIntStateOf(0) }
     var refreshing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) {
+    // Again once a model is there: restored after a background kill the tab opens before the save is loaded.
+    LaunchedEffect(rememberModelPost() != null) {
         refreshing = true
         val changed = withContext(Dispatchers.IO) {
             runCatching { FundHoldings.refresh(CoreService.openSecurities()) }.getOrDefault(false)
@@ -124,7 +127,8 @@ fun LookThroughSection() {
     var editing by remember { mutableStateOf<String?>(null) }
 
     LookThroughContent(
-        state = state,
+        // The old split must not stand under the new title.
+        state = state?.takeIf { it.dimension == dimension },
         dimension = dimension,
         refreshing = refreshing,
         onDimension = { dimension = it },
@@ -407,6 +411,7 @@ private fun loadLookThrough(dimension: Dimension): LookThroughState {
     val fc = FundSources.fcLines(funds.values)
     val data = LookThroughLines.parse(CoreService.query("LOOKTHROUGH;${dimension.name};$fc"))
     return LookThroughState(
+        dimension = dimension,
         data = data,
         funds = funds,
         splits = LookThroughLines.splits(CoreService.sheetLines("FS")),

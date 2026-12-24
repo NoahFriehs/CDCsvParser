@@ -42,6 +42,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_error_line
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_preview_none
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_preview_summary
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_profile_incomplete
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_suggest_real
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_suggest_send
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_suggest_text
@@ -51,10 +52,14 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun PreviewBlock(preview: MappingPreview?) {
+internal fun PreviewBlock(
+    preview: MappingPreview?,
+    /** The name or the currency is missing: the core refuses such a profile whatever is mapped. */
+    incomplete: Boolean = false,
+) {
     if (preview == null || preview.total == 0) {
         Text(
-            stringResource(Res.string.mapping_preview_none),
+            stringResource(if (preview == null && incomplete) Res.string.mapping_profile_incomplete else Res.string.mapping_preview_none),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

@@ -41,7 +41,6 @@ fun LoginScreenPreview() = Themed {
         onSignup = {},
         onForgotPassword = {},
         errorMessage = null,
-        snackbarHostState = remember { SnackbarHostState() },
     )
 }
 
@@ -204,6 +203,7 @@ fun LookThroughContentPreview() = Themed {
     )
     LookThroughContent(
         state = LookThroughState(
+                    dimension = at.msd.friehs_bicha.cdcsvparser.app.LookThroughLines.Dimension.REGION,
             data = data,
             funds = mapOf(
                 "IE0003XJA0J9" to at.msd.friehs_bicha.cdcsvparser.price.FundSources.Fund(

@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -96,8 +98,15 @@ object Motion {
  * revealed area, as before the reveal existed).
  */
 @Composable
-fun SpatialReveal(distance: Dp = 20.dp, content: @Composable () -> Unit) {
-    if (rememberReduceMotion()) {
+fun SpatialReveal(
+    /** Held by a caller whose content leaves the composition (a list item): shown once, it does not spring in again. */
+    revealed: MutableState<Boolean> = remember { mutableStateOf(false) },
+    distance: Dp = 20.dp,
+    content: @Composable () -> Unit,
+) {
+    val settled = remember { revealed.value }
+    LaunchedEffect(Unit) { revealed.value = true }
+    if (settled || rememberReduceMotion()) {
         Column { content() }
         return
     }

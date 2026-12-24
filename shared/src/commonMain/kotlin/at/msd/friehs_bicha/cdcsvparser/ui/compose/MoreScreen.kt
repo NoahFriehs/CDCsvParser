@@ -18,6 +18,10 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -38,6 +42,8 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.load_latest_from_database
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.more_assistant_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.more_cloud_load_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.more_cloud_load_question
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.more_flows_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.more_group_app
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.more_group_data
@@ -50,6 +56,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.more_spending_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.more_tax_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.more_wrapup_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ok
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_title
@@ -62,7 +69,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * The More tab in three groups: Insights (reports over the data), Data
- * (what goes in: imports, hand entries, alerts) and App.
+ * (what goes in: imports, hand entries, the cloud backup) and App.
  */
 @Composable
 fun MoreScreen(
@@ -144,13 +151,23 @@ fun MoreScreen(
             stringResource(Res.string.more_manual_hint),
             onManualClick,
         )
+        var askCloudLoad by remember { mutableStateOf(false) }
         if (isSignedIn) {
             MoreEntry(
                 rememberVectorPainter(Icons.Filled.Refresh),
                 stringResource(Res.string.load_latest_from_database),
-                null,
-                onLoadFromDbClick,
+                stringResource(Res.string.more_cloud_load_hint),
+                { askCloudLoad = true },
             )
+            if (askCloudLoad) {
+                ConfirmDialog(
+                    title = stringResource(Res.string.load_latest_from_database),
+                    text = stringResource(Res.string.more_cloud_load_question),
+                    confirmLabel = stringResource(Res.string.ok),
+                    onConfirm = onLoadFromDbClick,
+                    onDismiss = { askCloudLoad = false },
+                )
+            }
         }
         HorizontalDivider()
         GroupHeader(Res.string.more_group_app)

@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -36,6 +37,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -61,7 +66,9 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_delimiter
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_delimiter_tab
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_domestic
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_edit_intro
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_header_down
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_header_row
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_header_up
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_import
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_intro
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_kind_default
@@ -79,8 +86,10 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_suggest_running
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_supported
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_unverified
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 
 /** The mapping editor's hooks into the core and the model (the host runs them off the main thread). */
@@ -135,6 +144,7 @@ fun MappingDialog(
 ) {
     // The edits outlive a rotation; another profile's leftovers are not taken for this one's.
     var profile by rememberSaveable(stateSaver = profileSaver(initial)) { mutableStateOf(initial) }
+    var dateFormatText by remember { mutableStateOf(profile.dateFormat) }
     var templatesOpen by remember { mutableStateOf(false) }
     var read by remember { mutableStateOf<ReadPreview?>(null) }
     // A preview of other settings or another encoding is none: Import books what it shows.
@@ -151,8 +161,10 @@ fun MappingDialog(
         read = ReadPreview(asked.copy(name = ""), lines, actions.preview(asked))
     }
     val cells = remember(lines, profile.delimiter, profile.headerRows) { MappingGuess.headerCells(lines, profile) }
-    val fileWords = remember(lines, profile.delimiter, profile.headerRows, profile.columns["kind"]) {
-        MappingGuess.kindWords(lines, profile)
+    // Off the main thread: it splits every line of the file.
+    val fileWords by produceState(emptyList<String>(), lines, profile.delimiter, profile.headerRows, profile.columns["kind"]) {
+        val asked = profile
+        value = withContext(Dispatchers.Default) { MappingGuess.kindWords(lines, asked) }
     }
     // The words the profile already maps stay editable without the file.
     val words = (fileWords + profile.kinds.map { it.first }).distinct()
@@ -266,7 +278,7 @@ fun MappingDialog(
                 }
                 TextField(
                     value = profile.name,
-                    onValueChange = { profile = profile.copy(name = it.take(64)) },
+                    onValueChange = { profile = profile.copy(name = MappingProfile.clippedName(it)) },
                     label = { Text(stringResource(Res.string.mapping_name)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -303,25 +315,33 @@ fun MappingDialog(
                         selected = charset,
                         onSelect = onCharset,
                     )
+                    val headerUp = stringResource(Res.string.mapping_header_up)
+                    val headerDown = stringResource(Res.string.mapping_header_down)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             stringResource(Res.string.mapping_header_row, profile.headerRows + 1),
                             style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                         )
                         TextButton(
                             onClick = { profile = profile.copy(headerRows = profile.headerRows - 1) },
                             enabled = profile.headerRows > 0,
+                            modifier = Modifier.semantics { contentDescription = headerUp },
                         ) { Text("−") }
                         TextButton(
                             onClick = { profile = profile.copy(headerRows = profile.headerRows + 1) },
                             enabled = profile.headerRows < minOf(20, lines.size - 1),
+                            modifier = Modifier.semantics { contentDescription = headerDown },
                         ) { Text("+") }
                     }
                 }
                 TextField(
-                    value = profile.dateFormat,
-                    onValueChange = { profile = profile.copy(dateFormat = it.trim().ifEmpty { "auto" }) },
+                    // As typed: a space before the time, and an emptied field while the user types on.
+                    value = dateFormatText.takeIf { it.trim().ifEmpty { "auto" } == profile.dateFormat } ?: profile.dateFormat,
+                    onValueChange = {
+                        dateFormatText = it
+                        profile = profile.copy(dateFormat = it.trim().ifEmpty { "auto" })
+                    },
                     label = { Text(stringResource(Res.string.mapping_date_format)) },
                     isError = !profile.dateFormatOk,
                     supportingText = if (profile.dateFormatOk) null else {
@@ -399,7 +419,7 @@ fun MappingDialog(
 
                 if (!editOnly) {
                     Heading(Res.string.mapping_section_preview)
-                    PreviewBlock(preview)
+                    PreviewBlock(preview, incomplete = profile.name.isBlank() || profile.currency.isBlank())
                 }
                 Spacer(Modifier.height(24.dp))
             }

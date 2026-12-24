@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -23,7 +22,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -31,6 +29,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
@@ -41,10 +40,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.allocation_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.allocation_without_negative
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.filter_clear
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.filter_coin_list
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sort_amount
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sort_amount_asset
@@ -54,7 +62,9 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.sort_percent
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sort_transactions
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_baseline_price
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_estimated_price
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_no_match
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_show_outside
+import at.msd.friehs_bicha.cdcsvparser.ui.display.APPROX_PREFIX
 import at.msd.friehs_bicha.cdcsvparser.ui.display.PartSummary
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow
@@ -64,7 +74,6 @@ import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import org.jetbrains.compose.resources.stringResource
 
-@OptIn(ExperimentalMaterial3Api::class)
 /** From this many positions in a part the search field stands open. */
 private const val SEARCH_FIELD_MIN_ROWS = 8
 
@@ -94,6 +103,10 @@ fun WalletViewScreen(
         allRows.count { it.part == part && !it.isOutside } >= SEARCH_FIELD_MIN_ROWS
     var sortKeyExpanded by remember { mutableStateOf(false) }
     var allocationOpen by remember { mutableStateOf(UiPrefs.allocationExpanded) }
+    fun toggleAllocation() {
+        allocationOpen = !allocationOpen
+        UiPrefs.allocationExpanded = allocationOpen
+    }
     val holdings = part == WalletPart.CRYPTO || part == WalletPart.SECURITIES
 
     val sortValues = listOf(
@@ -108,6 +121,8 @@ fun WalletViewScreen(
     )
 
     val listState = rememberLazyListState()
+    // Held above the list: an item scrolled away forgets it and would spring in again.
+    val revealed = remember { mutableStateOf(false) }
     ScrollToTopOnReselect(TopTab.HOLDINGS, listState)
     Scaffold { padding ->
         LazyColumn(
@@ -121,7 +136,7 @@ fun WalletViewScreen(
                 // Overview -> drill-down: the header block springs in with the
                 // spatial reveal; the list below stays put (static under
                 // reduce motion).
-                SpatialReveal {
+                SpatialReveal(revealed) {
                     if (summaries.size > 1) {
                         Row(
                             modifier = Modifier
@@ -134,7 +149,7 @@ fun WalletViewScreen(
                                 FilterChip(
                                     selected = s.part == part,
                                     onClick = { onPartChanged(s.part) },
-                                    label = { Text(stringResource(partLabel(s.part)) + " · " + s.valueText) },
+                                    label = { Text(stringResource(partLabel(s.part)) + " · " + (if (s.valueEstimated) APPROX_PREFIX else "") + s.valueText) },
                                     modifier = Modifier.a11yTarget(),
                                 )
                             }
@@ -184,6 +199,7 @@ fun WalletViewScreen(
                             ) {
                                 sortValues.forEachIndexed { index, label ->
                                     DropdownMenuItem(
+                                        modifier = Modifier.semantics { selected = index == sortKey },
                                         text = { Text(label) },
                                         leadingIcon = if (index == sortKey) {
                                             { Icon(Icons.Filled.Check, contentDescription = null) }
@@ -200,6 +216,7 @@ fun WalletViewScreen(
                                 // 0 = descending, 1 = ascending (the view model's index).
                                 directions.forEachIndexed { index, label ->
                                     DropdownMenuItem(
+                                        modifier = Modifier.semantics { selected = index == sortDirection },
                                         text = { Text(label) },
                                         leadingIcon = if (index == sortDirection) {
                                             { Icon(Icons.Filled.Check, contentDescription = null) }
@@ -215,6 +232,10 @@ fun WalletViewScreen(
                                 if (hasOutside) {
                                     HorizontalDivider()
                                     DropdownMenuItem(
+                                        modifier = Modifier.semantics {
+                                            role = Role.Checkbox
+                                            toggleableState = ToggleableState(outsideShown)
+                                        },
                                         text = { Text(stringResource(Res.string.wallets_show_outside)) },
                                         leadingIcon = { Checkbox(checked = outsideShown, onCheckedChange = null) },
                                         onClick = {
@@ -233,9 +254,11 @@ fun WalletViewScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 8.dp)
-                            .clickable {
-                                allocationOpen = !allocationOpen
-                                UiPrefs.allocationExpanded = allocationOpen
+                            .semantics {
+                                if (allocationOpen) collapse { toggleAllocation(); true } else expand { toggleAllocation(); true }
+                            }
+                            .clickable(role = Role.Button) {
+                                toggleAllocation()
                             }
                             .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -251,9 +274,15 @@ fun WalletViewScreen(
                         )
                     }
                     if (allocationOpen && holdings) {
-                        AllocationDonut(rows = allRows.filter { it.part == part && !it.isOutside })
+                        val inPart = allRows.filter { it.part == part && !it.isOutside }
+                        AllocationDonut(rows = inPart)
+                        if (inPart.any { it.assetValue < 0.0 }) SectionEmpty(stringResource(Res.string.allocation_without_negative))
                     }
                 }
+            }
+            if (rows.isEmpty() && search.isNotEmpty()) item {
+                SectionEmpty(stringResource(Res.string.wallets_no_match, search))
+                TextButton(onClick = { onSearchChanged("") }, modifier = Modifier.a11yTarget()) { Text(stringResource(Res.string.filter_clear)) }
             }
             items(rows, key = { it.walletId }) { row ->
                 WalletRowView(row) { onWalletClick(row.walletId) }

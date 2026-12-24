@@ -1,5 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_loading
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_hidden
 import androidx.compose.foundation.clickable
@@ -119,7 +122,7 @@ private const val WRAP_UP_MONTHS = 24L
 @Composable
 fun WrapUpScreen(onImport: () -> Unit = {}) {
     val now = remember { YearMonth.now() }
-    var back by remember { mutableIntStateOf(0) }
+    var back by rememberSaveable { mutableIntStateOf(0) }
     val month = now.minusMonths(back.toLong())
     val history = PriceHistoryPass.history.value
 
@@ -127,6 +130,7 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
     if (model.isNullOrEmpty()) {
         // No model at all: an empty state, not a month of zeros.
         EmptyState(
+            modifier = Modifier.verticalScroll(rememberScrollState()),
             icon = Res.drawable.ic_file_open_24,
             title = stringResource(Res.string.wrapup_empty_title),
             text = stringResource(Res.string.wrapup_empty),
@@ -139,7 +143,7 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
         value = MonthRead.next(value, month, coreOrBusy { MonthRead(month, WrapUpLines.parse(CoreService.query("WRAPUP;$month"))) })
     }
     val wrap = wrapRead.of(month)
-    val portfolioRead by produceState<MonthRead<ReturnsMetrics>?>(null, month, history) {
+    val portfolioRead by produceState<MonthRead<ReturnsMetrics>?>(null, month, history, model) {
         val read = coreOrBusy {
             val from = month.onDay(1).minusDays(1)
             // The month's prices come from the shared pass: ask it to reach back that far.
@@ -152,19 +156,32 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
     var hideSmall by remember { mutableStateOf(UiPrefs.wrapUpHideSmall) }
     var moversOptions by remember { mutableStateOf(false) }
     var minPercentText by remember { mutableStateOf(UiPrefs.wrapUpMinPercent) }
-    val minShare = WrapUpLines.parsePercent(minPercentText)
+    // While the field holds no percentage the last valid one filters, and the link names it.
+    val typedShare = WrapUpLines.parsePercent(minPercentText)
+    val minShare = typedShare ?: WrapUpLines.parsePercent(UiPrefs.wrapUpMinPercent)
+    val minShareText = if (typedShare != null) minPercentText else UiPrefs.wrapUpMinPercent
     // Parsed off the main thread: every price publish re-runs it.
-    val allMovers by produceState(Triple(emptyList<WrapUpLines.Mover>(), emptyMap<String, Double>(), emptySet<String>()), month, wrap, history) {
+    val allMovers by produceState(Triple(emptyList<WrapUpLines.Mover>(), emptyMap<String, Double>(), emptySet<String>()), month, wrap, history, model) {
         val walletSeries = Core.chartSeriesFeed.value?.wallet
         value = withContext(Dispatchers.Default) {
             val wallets = walletSeries?.let { parseWalletSeries(it) }.orEmpty()
-            val coins = priceHistoryCodes(wallets.keys + wrap?.moved?.keys.orEmpty()).toSet()
+            // Held at the month's start or end, or moved in it: a coin sold a year ago neither won nor lost.
+            val startDay = month.onDay(1).toEpochDays() - 1
+            val lastDay = minOf(month.lastDay, LocalDate.now()).toEpochDays()
+            val held = wallets.filterValues { days ->
+                listOf(startDay, lastDay).any { at -> (days.lastOrNull { it.date.toEpochDays() <= at }?.balance ?: 0.0) != 0.0 }
+            }.keys
+            val coins = priceHistoryCodes(held + wrap?.moved?.keys.orEmpty()).toSet()
             val closes = history.mapValues { it.value.points }
             val endDay = minOf(month.lastDay, LocalDate.now()).toEpochDays()
             val balances = wallets.mapValues { (_, days) -> days.map { it.date.toEpochDays() to it.balance } }
             val movers = WrapUpLines.movers(month, coins, closes, LocalDate.now(), balances)
             Triple(movers, WrapUpLines.sharesOn(endDay, balances, closes), WrapUpLines.unpricedOn(endDay, balances, closes))
         }
+    }
+    // Searches the trades' texts for the fund's name: off the main thread, once per model.
+    val fundNames by produceState(emptyMap<String, String>(), model) {
+        value = withContext(Dispatchers.Default) { Securities.fundNames(Core.walletsFeed.value.orEmpty()) }
     }
     var openSide by remember { mutableStateOf<MoverSide?>(null) }
     val sides = remember(allMovers, hideSmall, minShare) {
@@ -191,8 +208,9 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
         }
         val w = wrap
         if (w == null) {
+            // There is a model: the month is still being read.
             Text(
-                stringResource(Res.string.wrapup_empty),
+                stringResource(Res.string.tax_loading),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -248,7 +266,6 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
             }
         }
         if (allMovers.first.isNotEmpty()) {
-            val fundNames = remember(sides) { Securities.fundNames(Core.walletsFeed.value.orEmpty()) }
             val shown = MoverSide.entries.filter { it.of(sides).isNotEmpty() }
             shown.forEach { side ->
                 TitledCard(stringResource(side.title)) {
@@ -258,7 +275,7 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
                     ) {
                         side.of(sides).take(CARD_MOVERS).forEach { MoverRow(it, fundNames) }
                     }
-                    if (side == shown.last()) MoversFilterLink(hideSmall, minPercentText) { moversOptions = true }
+                    if (side == shown.last()) MoversFilterLink(hideSmall, minShareText) { moversOptions = true }
                 }
             }
             if (shown.isEmpty()) {
@@ -268,12 +285,12 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    MoversFilterLink(hideSmall, minPercentText) { moversOptions = true }
+                    MoversFilterLink(hideSmall, minShareText) { moversOptions = true }
                 }
             }
             openSide?.let { side ->
                 MoversSheet(side, side.of(sides), fundNames, onDismiss = { openSide = null }) {
-                    MoversFilterLink(hideSmall, minPercentText) { moversOptions = true }
+                    MoversFilterLink(hideSmall, minShareText) { moversOptions = true }
                 }
             }
         }
@@ -305,7 +322,7 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
                                     if (WrapUpLines.parsePercent(it) != null) UiPrefs.wrapUpMinPercent = it
                                 },
                                 label = { Text(stringResource(Res.string.wrapup_min_percent)) },
-                                isError = minShare == null,
+                                isError = typedShare == null,
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 modifier = Modifier.fillMaxWidth(),
@@ -320,7 +337,6 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
         }
         val endpoint = remember { LlmClient.configured() }
         if (endpoint != null) {
-            val fundNames = Securities.fundNames(Core.walletsFeed.value.orEmpty())
             val facts = LlmSummary.Facts(
                 month = label,
                 spentEur = w.spentEur,
@@ -402,7 +418,9 @@ private fun MoverRow(mover: WrapUpLines.Mover, fundNames: Map<String, String>) {
 @Composable
 private fun SummaryCard(month: YearMonth, endpoint: LlmSummary.Endpoint, facts: LlmSummary.Facts) {
     val scope = rememberCoroutineScope()
-    var reply by remember(month) { mutableStateOf<LlmSummary.Reply?>(null) }
+    // Per month: a step to another one and back must not ask (and pay) again.
+    val replies = remember { mutableStateMapOf<YearMonth, LlmSummary.Reply>() }
+    val reply = replies[month]
     var writing by remember(month) { mutableStateOf(false) }
     // The text holds real amounts: in privacy mode it shows on a tap, as in the Assistant.
     var revealed by remember(reply, Privacy.hidden) { mutableStateOf(!Privacy.hidden) }
@@ -442,7 +460,7 @@ private fun SummaryCard(month: YearMonth, endpoint: LlmSummary.Endpoint, facts: 
             onClick = {
                 writing = true
                 scope.launch {
-                    reply = withContext(Dispatchers.IO) {
+                    replies[month] = withContext(Dispatchers.IO) {
                         LlmClient.send(endpoint, LlmSummary.systemPrompt(language), LlmSummary.userPrompt(facts))
                     }
                     writing = false

@@ -14,6 +14,8 @@ class PendingDeletes {
 
     operator fun contains(name: String): Boolean = name in names
 
+    val isEmpty: Boolean get() = names.isEmpty()
+
     /** The file stays: an undo, or an import of it. */
     fun callOff(name: String) {
         names.remove(name)

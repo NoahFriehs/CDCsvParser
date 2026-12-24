@@ -37,6 +37,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.general.HistoryFileUtil
@@ -44,6 +46,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.entry_delete
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.entry_undo
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_combine
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_delete_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_delete_message
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_delete_selected
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_deleted
@@ -71,6 +74,7 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.LocalDate
 import kotlinx.io.files.Path
 import org.jetbrains.compose.resources.pluralStringResource
@@ -140,6 +144,7 @@ fun HistoryDialogContent(
     val snackbar = LocalSnackbarHost.current
     val deletedText = stringResource(Res.string.history_deleted)
     val undoText = stringResource(Res.string.entry_undo)
+    val deleteFailed = stringResource(Res.string.history_delete_failed)
     // The days each file covers, read off the main thread.
     val ranges by produceState(emptyMap<String, Pair<LocalDate, LocalDate>>(), initialFiles) {
         value = withContext(Dispatchers.IO) {
@@ -171,14 +176,27 @@ fun HistoryDialogContent(
         removeFromList(listOf(file))
         val pending = ImportDispatch.pendingDeletes
         pending.add(file.name)
+        // Only its own file: another swiped one has an undo of its own.
+        fun bringBack() {
+            files = before.filter { (it == file || it in files) && it.exists() }
+        }
         MainScope().launch {
-            val result = snackbar?.showSnackbar(deletedText, actionLabel = undoText, duration = SnackbarDuration.Long)
+            // Bounded: with its host gone (a theme change recreates the screen) the snackbar never answers.
+            val result = withTimeoutOrNull(UNDO_LIMIT_MS) {
+                snackbar?.showSnackbar(deletedText, actionLabel = undoText, duration = SnackbarDuration.Long)
+            }
             if (result == SnackbarResult.ActionPerformed) {
                 pending.callOff(file.name)
-                files = before.filter { it.exists() }
-            } else if (pending.due(file.name) && file.delete()) {
-                onDeleted(listOf(file), true)
-                if (files.isEmpty()) onEmpty()
+                bringBack()
+            } else if (pending.due(file.name)) {
+                if (file.delete()) {
+                    removeFromList(listOf(file))
+                    onDeleted(listOf(file), true)
+                } else {
+                    bringBack()
+                    snackbar?.showSnackbar(deleteFailed)
+                }
+                if (files.isEmpty() && pending.isEmpty) onEmpty()
             }
         }
     }
@@ -219,7 +237,7 @@ fun HistoryDialogContent(
     // than 100 files); evaluated against the live list, so
     // in-dialog deletions that shrink it back to the threshold hide the
     // button again.
-    val showPurge = files.size > HistoryFileUtil.PURGE_THRESHOLD
+    val showPurge = files.size > HistoryFileUtil.PURGE_THRESHOLD && purgeCandidates.isNotEmpty()
     Column(modifier = Modifier.fillMaxWidth()) {
         if (selecting) {
             // The contextual bar of the selection.
@@ -316,6 +334,7 @@ fun HistoryDialogContent(
                                 },
                                 onLongClickLabel = stringResource(Res.string.history_select),
                             )
+                            .semantics { if (selecting) selected = isSelected }
                             .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -420,9 +439,12 @@ private fun BoxCenter(background: androidx.compose.ui.graphics.Color, tint: andr
     }
 }
 
+/** Several swipes queue their snackbars, ten seconds each. */
+private const val UNDO_LIMIT_MS = 5 * 60_000L
+
 /** A file size in decimal units ("1.2 MB"). */
 private fun formatSize(bytes: Long): String = when {
-    bytes >= 1_000_000 -> Fmt.fixed(bytes / 1_000_000.0, 1) + " MB"
+    bytes >= 1_000_000 -> Fmt.fixed(bytes / 1_000_000.0, 1, Fmt.languageTag()) + " MB"
     bytes >= 1_000 -> "${(bytes + 500) / 1_000} kB"
     else -> "$bytes B"
 }

@@ -76,6 +76,8 @@ data class PartSummary(
     val costUnknown: Boolean = false,
     /** A wallet's cost rides an estimate: the totals are approximate. */
     val costEstimated: Boolean = false,
+    /** A price in [valueEur] is an estimate. */
+    val valueEstimated: Boolean = false,
     /** Holdings left out of [valueEur]: no price of them is known yet. */
     val unpriced: Int = 0,
     /** The bank accounts' balance next to the card spending; null = none, or the part holds nothing else. */
@@ -119,6 +121,7 @@ fun partSummaries(rows: List<WalletRow>): List<PartSummary> =
         PartSummary(
             part, value, cost, pnl, if (cost > 0.0) pnl / cost * 100.0 else null, inPart.size,
             costEstimated = inPart.any { it.costEstimated },
+            valueEstimated = inPart.any { it.priceEstimated },
             unpriced = unpriced,
         )
     }

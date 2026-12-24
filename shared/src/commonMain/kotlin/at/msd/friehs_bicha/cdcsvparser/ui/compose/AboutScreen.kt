@@ -14,7 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -41,7 +41,7 @@ import org.jetbrains.compose.resources.stringResource
  */
 @Composable
 fun AboutScreen(onMailClick: () -> Unit) {
-    val uriHandler = LocalUriHandler.current
+    val openLink = rememberLinkOpener()
     val githubUrl = stringResource(Res.string.developer_github)
     Column(
         modifier = Modifier
@@ -54,8 +54,7 @@ fun AboutScreen(onMailClick: () -> Unit) {
         Paragraph(stringResource(Res.string.developer_name))
         Link(
             text = githubUrl,
-            onClickLabel = "github",
-            onClick = { uriHandler.openUri(githubUrl) },
+            onClick = { openLink(githubUrl) },
         )
 
         Spacer(Modifier.height(16.dp))
@@ -79,7 +78,6 @@ fun AboutScreen(onMailClick: () -> Unit) {
         Paragraph(stringResource(Res.string.problem_contact_string))
         Link(
             text = stringResource(Res.string.cdcsvparser_gmail),
-            onClickLabel = "mail",
             onClick = onMailClick,
         )
     }
@@ -87,9 +85,6 @@ fun AboutScreen(onMailClick: () -> Unit) {
 
 @Composable
 private fun SectionHeader(text: String) {
-    // Explicit scheme roles: this screen has no Scaffold/Surface, and M3's
-    // MaterialTheme does NOT provide LocalContentColor, so bare Text
-    // defaults to the platform black (unreadable in dark mode).
     Text(
         text = text,
         style = MaterialTheme.typography.titleMedium,
@@ -117,12 +112,12 @@ private fun Address(text: String) {
 }
 
 @Composable
-private fun Link(text: String, onClickLabel: String, onClick: () -> Unit) {
+private fun Link(text: String, onClick: () -> Unit) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodyLarge,
         modifier = Modifier
-            .clickable(onClickLabel = onClickLabel, onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .a11yTarget(),
         color = MaterialTheme.colorScheme.primary,
         textDecoration = TextDecoration.Underline,

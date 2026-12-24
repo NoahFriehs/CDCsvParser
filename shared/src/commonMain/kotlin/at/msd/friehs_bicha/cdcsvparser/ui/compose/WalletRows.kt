@@ -55,7 +55,7 @@ internal fun pnlText(row: WalletRow): String? = if (row.costUnknown) {
     stringResource(Res.string.value_unknown)
 } else {
     row.pnlEur?.let { p ->
-        (if (row.costEstimated) APPROX_PREFIX else "") + formatAmountToString(p, 2, "€", true) + (row.percentText?.let { " · $it" } ?: "")
+        (if (row.costEstimated || row.priceEstimated) APPROX_PREFIX else "") + formatAmountToString(p, 2, "€", true) + (row.percentText?.let { " · $it" } ?: "")
     }
 }
 
@@ -66,9 +66,10 @@ internal fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
     val name = row.title ?: row.name
     val displayName = if (row.isOutside) stringResource(Res.string.wallet_outside_name, name) else name
     val subtitle = when (row.part) {
-        WalletPart.SECURITIES -> stringResource(Res.string.wallet_security_subtitle, row.name, formatAmountToString(row.amountValue, 6, ""))
+        WalletPart.SECURITIES -> stringResource(Res.string.wallet_security_subtitle, row.name, formatAmountToString(row.amountValue, 6, "").trim())
         WalletPart.CARD -> pluralStringResource(Res.plurals.wallet_payments, row.transactionCount, row.transactionCount)
-        else -> row.amountText + " · " +
+        // The bookkeeping entries carry no rows of their own.
+        else -> if (row.isOutside) row.amountText else row.amountText + " · " +
             pluralStringResource(Res.plurals.wallet_transactions, row.transactionCount, row.transactionCount)
     }
     val pnl = pnlText(row)
@@ -169,7 +170,7 @@ internal fun PartSummaryCard(summary: PartSummary, onOpenSpending: () -> Unit) {
     Card(shape = CardCorners, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(partLabel(summary.part)), style = MaterialTheme.typography.labelLarge)
-            Text(summary.valueText, style = MaterialTheme.typography.headlineSmall.tabular())
+            Text((if (summary.valueEstimated) APPROX_PREFIX else "") + summary.valueText, style = MaterialTheme.typography.headlineSmall.tabular())
             if (summary.unpriced > 0) {
                 Text(
                     pluralStringResource(Res.plurals.wallets_unpriced, summary.unpriced, summary.unpriced),
@@ -205,7 +206,7 @@ internal fun PartSummaryCard(summary: PartSummary, onOpenSpending: () -> Unit) {
                     stringResource(
                         Res.string.wallets_cost_and_pnl,
                         (if (summary.costEstimated) APPROX_PREFIX else "") + formatAmountToString(costEur),
-                        (if (summary.costEstimated) APPROX_PREFIX else "") + formatAmountToString(pnlEur, 2, "€", true) +
+                        (if (summary.costEstimated || summary.valueEstimated) APPROX_PREFIX else "") + formatAmountToString(pnlEur, 2, "€", true) +
                             (summary.pnlPercent?.let { " · " + formatAmountToString(it, 2, "%", true) } ?: ""),
                     ),
                     style = MaterialTheme.typography.bodyMedium.tabular(),
