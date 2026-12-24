@@ -56,12 +56,12 @@ internal fun ChartOptionsSheet(
                 spentCumulative = state.spentCumulative,
                 enabled = !model.inWalletMode,
                 onAllClick = state::toggleAll,
-                onSeriesClick = state::clickSeries,
+                onSeriesClick = { state.clickSeries(it, model.offered) },
                 onCumulativeClick = state::toggleCumulative,
             )
             SheetLabel(Res.string.range_custom)
             ChartCustomRangeChip(state.customRange) { state.open(ChartSheet.RANGE) }
-            if (model.selectedSeries == ChartSeries.NET_WORTH && !state.isAll) {
+            if (model.selectedSeries == ChartSeries.NET_WORTH && !state.isAll && !model.inWalletMode) {
                 SheetLabel(Res.string.chart_net_worth_start)
                 PanelChip(
                     selected = state.netWorthFrom != null,

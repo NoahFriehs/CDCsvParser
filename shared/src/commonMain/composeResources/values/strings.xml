@@ -380,6 +380,9 @@
     <string name="overview_spending_more">%1$s more than the month before</string>
     <string name="overview_spending_less">%1$s less than the month before</string>
     <string name="overview_spending_same">Same as the month before</string>
+    <string name="overview_spending_more_partial">%1$s more than by the same day of the month before</string>
+    <string name="overview_spending_less_partial">%1$s less than by the same day of the month before</string>
+    <string name="overview_spending_same_partial">Same as by the same day of the month before</string>
     <string name="overview_spending_top">Most on %1$s</string>
     <string name="networth_returns_twr">Time-weighted return (TWR)</string>
     <string name="networth_returns_irr">Money-weighted return (IRR)</string>

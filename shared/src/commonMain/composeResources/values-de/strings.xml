@@ -371,6 +371,9 @@
     <string name="overview_spending_more">%1$s mehr als im Vormonat</string>
     <string name="overview_spending_less">%1$s weniger als im Vormonat</string>
     <string name="overview_spending_same">Gleich viel wie im Vormonat</string>
+    <string name="overview_spending_more_partial">%1$s mehr als bis zum selben Tag im Vormonat</string>
+    <string name="overview_spending_less_partial">%1$s weniger als bis zum selben Tag im Vormonat</string>
+    <string name="overview_spending_same_partial">Gleich viel wie bis zum selben Tag im Vormonat</string>
     <string name="overview_spending_top">Am meisten für %1$s</string>
     <string name="networth_returns_twr">Zeitgewichtete Rendite (TWR)</string>
     <string name="networth_returns_irr">Geldgewichtete Rendite (IRR)</string>

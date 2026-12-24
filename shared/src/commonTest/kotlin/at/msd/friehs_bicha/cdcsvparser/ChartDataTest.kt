@@ -1633,4 +1633,15 @@ class ChartDataTest {
         val fresh = flattenIntraday(listOf(now - 10 * 3600 to 6.0), daily, null, now, frame)!!
         assertEquals(6.0, fresh.points.last().second, 1e-9)
     }
+
+    @Test
+    fun flattenIntradayHoldsTheLastCloseOnPastDays() {
+        // Closes end on day 40, now is day 43: days 41 and 42 are not worth today's price.
+        val now = 43 * 86_400L + 7_200L
+        val out = flattenIntraday(emptyList(), listOf(39L to 9.0, 40L to 10.0), 20.0, now, IntradayFrame(3600, 3)) ?: error("flatten failed")
+        fun at(day: Long) = out.points.filter { it.first / 86_400L == day }.map { it.second }.distinct()
+        assertEquals(listOf(10.0), at(41))
+        assertEquals(listOf(10.0), at(42))
+        assertEquals(listOf(20.0), at(43))
+    }
 }

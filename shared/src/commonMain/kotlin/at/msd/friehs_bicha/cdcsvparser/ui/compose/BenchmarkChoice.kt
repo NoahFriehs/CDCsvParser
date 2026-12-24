@@ -20,4 +20,9 @@ object BenchmarkChoice {
         state.value = symbol
         UiPrefs.chartBenchmark = symbol
     }
+
+    /** Reads the stored choice again (a wipe deleted it). */
+    fun reload() {
+        state.value = UiPrefs.chartBenchmark
+    }
 }

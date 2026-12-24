@@ -72,6 +72,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.no
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.user_deleted
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.user_needs_to_autheticate
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.yes
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.BenchmarkChoice
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ConfirmDialog
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.KeepNothingDialog
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SettingsPage
@@ -265,6 +266,7 @@ class SettingsViewModel(
         ccSave?.cancel()
         coreOrBusy { CoreService.deleteAllData() } ?: return false
         readPreferences()
+        BenchmarkChoice.reload()
         return true
     }
 

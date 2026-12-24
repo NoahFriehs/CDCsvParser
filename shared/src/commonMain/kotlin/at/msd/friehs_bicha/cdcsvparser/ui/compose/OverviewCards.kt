@@ -24,8 +24,11 @@ import at.msd.friehs_bicha.cdcsvparser.app.SpendingLines
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.allocation_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.overview_spending_less
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.overview_spending_less_partial
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.overview_spending_more
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.overview_spending_more_partial
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.overview_spending_same
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.overview_spending_same_partial
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.overview_spending_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.overview_spending_top
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.performance_title
@@ -178,9 +181,9 @@ fun SpendingSummaryCard(glance: SpendingLines.MonthGlance, onOpen: () -> Unit) {
     val monthName = monthTitle(glance.month, localeTag)
     val delta = glance.deltaEur?.let { d ->
         when {
-            d > 0.005 -> stringResource(Res.string.overview_spending_more, formatAmountToString(d))
-            d < -0.005 -> stringResource(Res.string.overview_spending_less, formatAmountToString(-d))
-            else -> stringResource(Res.string.overview_spending_same)
+            d > 0.005 -> stringResource(if (glance.partial) Res.string.overview_spending_more_partial else Res.string.overview_spending_more, formatAmountToString(d))
+            d < -0.005 -> stringResource(if (glance.partial) Res.string.overview_spending_less_partial else Res.string.overview_spending_less, formatAmountToString(-d))
+            else -> stringResource(if (glance.partial) Res.string.overview_spending_same_partial else Res.string.overview_spending_same)
         }
     }
     val top = glance.topCategory?.let { stringResource(Res.string.overview_spending_top, stringResource(categoryLabelRes(it))) }

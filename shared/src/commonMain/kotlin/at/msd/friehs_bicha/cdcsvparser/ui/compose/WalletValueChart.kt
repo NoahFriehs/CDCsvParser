@@ -14,9 +14,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_series_summary
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.investedStepIndexes
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
+import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.data.CartesianChartModel
 import com.patrykandpatrick.vico.compose.cartesian.data.LineCartesianLayerModel
@@ -27,6 +30,7 @@ import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
 import com.patrykandpatrick.vico.compose.common.Fill
 import com.patrykandpatrick.vico.compose.common.component.rememberShapeComponent
 import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.stringResource
 
 /** The overlays of the wallet chart: the running Invested and the trade days. */
 internal data class WalletChartExtras(
@@ -72,6 +76,7 @@ internal fun WalletValueChart(
             investedStepIndexes(invested).map { i -> i to invested[i] }
         }
     }
+    val currentValues by rememberUpdatedState(values)
     val dots = extras.markers.filter { it in values.indices }
     val range = YRange.of(values + investedSteps.orEmpty().map { it.second }, lines = 4)
 
@@ -99,6 +104,19 @@ internal fun WalletValueChart(
             )
         }
     }
+    // The figures too, as the main chart reads them out.
+    val stats = remember(points, values) {
+        chartSeriesStats(listOf(ChartValueSeries(a11yDescription, points.mapIndexed { i, p -> ChartPoint(p.first.toString(), values[i]) })))
+    }.firstOrNull()
+    val described = if (stats == null) a11yDescription else stringResource(
+        Res.string.chart_series_summary,
+        stats.label,
+        bucketLabel(stats.firstKey, TimeFrame.DAY),
+        bucketLabel(stats.lastKey, TimeFrame.DAY),
+        formatAmountToString(stats.min, 2, DisplayCurrency.symbol),
+        formatAmountToString(stats.max, 2, DisplayCurrency.symbol),
+        formatAmountToString(stats.latest, 2, DisplayCurrency.symbol),
+    )
     // Only the trade dots answer a tap, within DOT_HIT of one.
     val probe = remember { XProbe() }
     val hitPx = with(LocalDensity.current) { DOT_HIT.toPx() }
@@ -134,15 +152,16 @@ internal fun WalletValueChart(
             .then(
                 if (tappable) {
                     Modifier.chartTaps { at ->
-                        val px = at.x
-                        val hit = currentMarkers.minByOrNull { probe.distance(it, px) }
-                            ?.takeIf { probe.distance(it, px) <= hitPx }
+                        // Near the dot itself: a savings plan's dots stand so close that their columns cover the plot.
+                        val near = currentMarkers.filter { it in currentValues.indices }
+                            .map { it to probe.distance(it, currentValues[it], at.x, at.y) }.minByOrNull { it.second }
+                        val hit = near?.takeIf { it.second <= hitPx }?.first
                         hit?.let { currentPoints.getOrNull(it)?.first }?.let { markerTap?.invoke(it) }
                     }
                 } else {
                     Modifier
                 },
             )
-            .clearAndSetSemantics { contentDescription = a11yDescription },
+            .clearAndSetSemantics { contentDescription = described },
     )
 }

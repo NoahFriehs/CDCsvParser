@@ -86,4 +86,22 @@ class ChartPanelStateTest {
         s.close()
         assertNull(s.sheet)
     }
+
+    @Test
+    fun theLastOfferedSeriesStaysOnWhenOthersAreNotOffered() {
+        val s = state()
+        val offered = ChartSeries.entries - ChartSeries.SPENT
+        s.toggleAll()
+        offered.drop(1).forEach { s.clickSeries(it, offered) }
+        s.clickSeries(offered.first(), offered)
+        assertTrue(offered.first() in s.allVisible)
+    }
+
+    @Test
+    fun aCustomRangeDropsTheTouchedPointOfEveryMode() {
+        val s = state()
+        s.overlaySelection = ChartSeries.PL to ChartPoint("2026-01-01", 1.0)
+        s.applyCustomRange(null)
+        assertNull(s.overlaySelection)
+    }
 }

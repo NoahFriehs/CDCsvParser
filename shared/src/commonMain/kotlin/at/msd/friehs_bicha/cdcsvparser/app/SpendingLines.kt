@@ -1,8 +1,10 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
+import at.msd.friehs_bicha.cdcsvparser.util.minusMonths
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
+import kotlinx.datetime.yearMonth
 
 /**
  * The JVM mirror of the core's spending views (`coreQuery`) and of the
@@ -96,16 +98,51 @@ object SpendingLines {
      * the month before (null when that month has no payments) and the
      * category with the most spent (null = nothing spent).
      */
-    data class MonthGlance(val month: YearMonth, val totalEur: Double, val deltaEur: Double?, val topCategory: String?)
+    data class MonthGlance(
+        val month: YearMonth,
+        val totalEur: Double,
+        val deltaEur: Double?,
+        val topCategory: String?,
+        /** The month's data stops before its end: compared with the same days of the month before. */
+        val partial: Boolean = false,
+    )
 
-    fun glance(month: YearMonth, current: List<CategorySpend>, previous: List<CategorySpend>): MonthGlance {
+    /**
+     * The day of [month] its data reaches, when that is not (nearly) its end;
+     * null = a whole month. [days] = the spending days (`SPENDDAYS`).
+     */
+    fun partialUntil(month: YearMonth, days: List<Pair<LocalDate, Double>>, today: LocalDate): Int? {
+        val last = days.filter { it.first.yearMonth == month }.maxOfOrNull { it.first.day } ?: return null
+        val length = month.numberOfDays
+        return if (today.yearMonth > month && last >= length - 3) null else last.takeIf { it < length }
+    }
+
+    /** `DAY;<date>;<eur>` lines. */
+    fun parseDays(lines: List<String>): List<Pair<LocalDate, Double>> = lines.mapNotNull { line ->
+        val f = line.split(';')
+        if (f.size != 3 || f[0] != "DAY") return@mapNotNull null
+        val day = runCatching { LocalDate.parse(f[1]) }.getOrNull() ?: return@mapNotNull null
+        day to (f[2].finite() ?: return@mapNotNull null)
+    }
+
+    fun glance(
+        month: YearMonth,
+        current: List<CategorySpend>,
+        previous: List<CategorySpend>,
+        days: List<Pair<LocalDate, Double>> = emptyList(),
+        today: LocalDate? = null,
+    ): MonthGlance {
         val total = current.sumOf { it.eur }
-        val before = previous.sumOf { it.eur }
+        val until = today?.let { partialUntil(month, days, it) }
+        val monthBefore = month.minusMonths(1)
+        val before = if (until == null) previous.sumOf { it.eur }
+        else days.filter { it.first.yearMonth == monthBefore && it.first.day <= until }.sumOf { it.second }
         return MonthGlance(
             month = month,
             totalEur = total,
             deltaEur = if (previous.any { it.payments > 0 }) total - before else null,
             topCategory = current.filter { it.eur > 0.0 }.maxByOrNull { it.eur }?.category,
+            partial = until != null,
         )
     }
 

@@ -22,6 +22,7 @@ import at.msd.friehs_bicha.cdcsvparser.price.IntradayHistory
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.benchmark_msci_world
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_cumulative_spent_cd
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_interval_auto
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_no_data
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_options
@@ -163,10 +164,20 @@ internal fun ChartPanel(
     // reader and the data table describe exactly what the pixels show. Same
     // data source as the chart render below. Function-level so the dialog
     // (outside the panel column) sees it.
-    val labels = ChartSeries.entries.associateWith { stringResource(it.labelRes) }
-    val a11ySeries: List<ChartValueSeries> = remember(inWalletMode, useOverlay, overlay, points, activeScope, selectedSeries, labels) {
+    val runningTotal = stringResource(Res.string.chart_cumulative_spent_cd)
+    val labels = ChartSeries.entries.associateWith { series ->
+        stringResource(series.labelRes).let { if (series.isFlow && state.spentCumulative) "$it ($runningTotal)" else it }
+    }
+    val benchmarkName = if (benchmark == ChartBenchmark.MSCI_WORLD) stringResource(Res.string.benchmark_msci_world) else benchmark
+    // Offline, and no price history to value the stock series from: nothing to show, nor to read out
+    // (a cached history is still drawable offline).
+    val unvalued = noInternet && visibleStock && history.isEmpty()
+    val a11ySeries: List<ChartValueSeries> = remember(
+        inWalletMode, useOverlay, overlay, points, activeScope, selectedSeries, labels, walletNames, unvalued, model.benchmarkLine, benchmarkName,
+    ) {
         when {
-            activeScope != null -> listOf(ChartValueSeries(activeScope, points))
+            unvalued -> emptyList()
+            activeScope != null -> listOf(ChartValueSeries(Securities.label(activeScope, walletNames), points))
             useOverlay -> {
                 val grid = overlay?.first.orEmpty()
                 overlay?.second.orEmpty().filter { it.values.isNotEmpty() }.map { s ->
@@ -176,7 +187,10 @@ internal fun ChartPanel(
                     )
                 }
             }
-            else -> listOf(ChartValueSeries(labels.getValue(selectedSeries), points))
+            else -> listOf(ChartValueSeries(labels.getValue(selectedSeries), points)) +
+                listOfNotNull(model.benchmarkLine?.takeIf { it.size == points.size }?.let { line ->
+                    ChartValueSeries(benchmarkName, points.mapIndexedNotNull { i, p -> line[i]?.let { ChartPoint(p.key, it) } })
+                })
         }
     }
     val hasChartData = a11ySeries.any { it.points.isNotEmpty() }
@@ -216,7 +230,7 @@ internal fun ChartPanel(
 
     // What the chart shows, in one line under the title: the series, the
     // interval and the comparison - the controls themselves sit in the sheet.
-    val seriesLabel = if (isAll) stringResource(Res.string.series_all) else stringResource(selectedSeries.labelRes)
+    val seriesLabel = if (isAll) stringResource(Res.string.series_all) else labels.getValue(selectedSeries)
     val partLabel = when (model.activePart) {
         ChartPart.ALL -> null
         ChartPart.CRYPTO -> stringResource(Res.string.wallets_part_crypto)
@@ -236,7 +250,8 @@ internal fun ChartPanel(
         },
         state.customRange?.let { stringResource(Res.string.range_active, shortDate(it.first), shortDate(it.second)) },
     ).joinToString(" · ")
-    val chartSummary = (listOfNotNull(partLabel.takeIf { activeScope == null }) + summaryParts).joinToString("; ")
+    val jumpTexts = jumpMarkers.map { (_, pct) -> stringResource(Res.string.chart_salary_jump, (if (pct >= 0) "+" else "") + pct) }
+    val chartSummary = (listOfNotNull(partLabel.takeIf { activeScope == null }) + summaryParts + jumpTexts).joinToString("; ")
 
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -247,10 +262,22 @@ internal fun ChartPanel(
                     style = MaterialTheme.typography.titleSmall,
                 )
                 if (useOverlay) {
-                    ChartSelectionCaption(state.overlaySelection?.first, state.overlaySelection?.second, timeFrame)
+                    // The amount of the drawn point: a price publish moves it while it stays touched.
+                    val touched = state.overlaySelection?.let { (series, point) ->
+                        val values = overlay?.second?.firstOrNull { it.series == series }?.values
+                        val at = overlay?.first?.indexOf(point.key) ?: -1
+                        point.copy(value = values?.getOrNull(at) ?: point.value)
+                    }
+                    ChartSelectionCaption(state.overlaySelection?.first?.let(labels::getValue), touched, timeFrame)
                 } else {
-                    ChartRangeChangeCaption(selectedSeries, rangeChange, spentComparison)
-                    ChartSelectionCaption(null, state.selectedPoint, timeFrame)
+                    // Its height stays while a touched point has no change to state, or the chart would jump.
+                    if (!inWalletMode) {
+                        ChartRangeChangeCaption(
+                            selectedSeries, rangeChange.takeUnless { unvalued }, spentComparison,
+                            comparesSpending = selectedSeries == ChartSeries.SPENT,
+                        )
+                    }
+                    ChartSelectionCaption(null, state.selectedPoint?.let { touched -> points.firstOrNull { it.key == touched.key } ?: touched }, timeFrame)
                 }
             }
             IconButton(onClick = { state.open(ChartSheet.OPTIONS) }) {
@@ -266,9 +293,7 @@ internal fun ChartPanel(
         )
         Spacer(Modifier.height(8.dp))
         when {
-            // Offline, and no price history to value the stock series from:
-            // nothing to show (a cached history is still drawable offline).
-            noInternet && visibleStock && history.isEmpty() ->
+            unvalued ->
                 ChartEmptyState(stringResource(Res.string.no_internet_connection))
 
             (if (useOverlay) overlay?.first.isNullOrEmpty() else points.isEmpty()) ->
@@ -287,7 +312,11 @@ internal fun ChartPanel(
                     a11yDescription = chartSummary,
                     onPointSelected = { state.overlaySelection = it },
                 )
-                if (overlayAligned.any { it.estimated > 0 }) ChartEstimatedNote()
+                // Net worth is dashed before the balance sheet's first record, the others where a price is missing.
+                val dashed = overlayAligned.filter { it.estimated > 0 }.map { it.series }
+                val netWorth = model.netWorthLine.takeIf { ChartSeries.NET_WORTH in dashed }
+                if (netWorth != null && netWorth.withoutSheetCount > 0) ChartEstimatedNote(ChartSeries.NET_WORTH)
+                if (dashed.any { it != ChartSeries.NET_WORTH } || (netWorth?.estimatedCount ?: 0) > 0) ChartEstimatedNote()
             }
 
             else -> {
@@ -302,7 +331,7 @@ internal fun ChartPanel(
                     onPointSelected = { state.selectedPoint = it },
                     benchmark = model.benchmarkLine,
                     benchmarkColor = benchmarkColor,
-                    markers = jumpMarkers.map { (i, pct) -> i to stringResource(Res.string.chart_salary_jump, (if (pct >= 0) "+" else "") + pct) },
+                    markers = jumpMarkers.mapIndexed { n, (i, _) -> i to jumpTexts[n] },
                     markerColor = MaterialTheme.colorScheme.tertiary,
                 )
                 if (benchmarkAllowed && benchmark.isNotEmpty()) {
@@ -355,7 +384,8 @@ internal fun ChartPanel(
         )
         ChartSheet.NET_WORTH_START -> ChartStartDialog(
             today = state.today,
-            minDate = model.firstActivity,
+            // The net worth can start with a bank account, before the first coin.
+            minDate = minOf(model.firstDay, model.netWorthLine?.points?.firstOrNull()?.let { bucketEndDay(it.key) } ?: model.firstDay),
             initial = state.netWorthFrom,
             onDismiss = state::close,
             onApply = state::applyNetWorthFrom,

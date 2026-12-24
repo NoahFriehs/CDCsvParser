@@ -3,15 +3,20 @@ package at.msd.friehs_bicha.cdcsvparser.ui.compose
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Card
@@ -85,12 +90,16 @@ fun OverviewEmptyScreen(
     onNetWorthClick: () -> Unit,
 ) {
     Scaffold { padding ->
+        // Fills the screen, and scrolls where the screen is lower than its content (landscape, split screen).
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = maxHeight)
                 .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
         ) {
+            Column {
             Text(
                 text = stringResource(Res.string.welcome_message),
                 style = MaterialTheme.typography.headlineMedium,
@@ -102,8 +111,8 @@ fun OverviewEmptyScreen(
                 HeroCard(summary, onNetWorthClick)
             }
 
-            Spacer(Modifier.weight(1f))
-
+            }
+            Column {
             var guidesOpen by remember { mutableStateOf(false) }
             if (guidesOpen) ExportGuideSheet(onDismiss = { guidesOpen = false })
             TextButton(
@@ -122,8 +131,8 @@ fun OverviewEmptyScreen(
                     painter = painterResource(Res.drawable.ic_file_open_24),
                     contentDescription = null,
                     modifier = Modifier
-                        .size(20.dp)
-                        .padding(end = 8.dp),
+                        .padding(end = 8.dp)
+                        .size(20.dp),
                 )
                 Text(stringResource(Res.string.upload_file))
             }
@@ -170,6 +179,8 @@ fun OverviewEmptyScreen(
             }
 
             Spacer(Modifier.height(24.dp))
+            }
+        }
         }
     }
 }

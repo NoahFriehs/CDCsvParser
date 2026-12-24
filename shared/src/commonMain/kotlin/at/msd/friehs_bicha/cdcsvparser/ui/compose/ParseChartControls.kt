@@ -326,10 +326,10 @@ internal fun ChartEmptyState(text: String) {
  * series in the "All" overlay; null in single mode.
  */
 @Composable
-internal fun ChartSelectionCaption(series: ChartSeries?, point: ChartPoint?, timeFrame: TimeFrame) {
+internal fun ChartSelectionCaption(series: String?, point: ChartPoint?, timeFrame: TimeFrame) {
     Box(modifier = Modifier.fillMaxWidth().heightIn(min = 20.dp)) {
         if (point == null) return@Box
-        val prefix = series?.let { "${stringResource(it.labelRes)}  ·  " }.orEmpty()
+        val prefix = series?.let { "$it  ·  " }.orEmpty()
         Text(
             text = prefix + formatAmountToString(point.value, 2, DisplayCurrency.symbol) +
                 "  ·  ${bucketLabel(point.key, timeFrame)}",
@@ -345,8 +345,17 @@ internal fun ChartSelectionCaption(series: ChartSeries?, point: ChartPoint?, tim
  * where it means something, the percentage (the value line's return).
  */
 @Composable
-internal fun ChartRangeChangeCaption(series: ChartSeries, change: ChartRangeChange?, spent: SpentComparison? = null) {
-    if (change == null) return
+internal fun ChartRangeChangeCaption(
+    series: ChartSeries,
+    change: ChartRangeChange?,
+    spent: SpentComparison? = null,
+    /** Keeps the comparisons' own line, also while a touched point has none. */
+    comparesSpending: Boolean = false,
+) {
+    if (change == null) {
+        Spacer(Modifier.height(if (comparesSpending) CAPTION_LINE * 2 else CAPTION_LINE))
+        return
+    }
     val amount = formatAmountToString(change.amount, 2, DisplayCurrency.symbol, true)
     val figure = change.fraction?.let { "$amount (${StringHelper.formatTrendPercent(it)})" } ?: amount
     // The first day that counts: the change starts from the close of the day before it.
@@ -356,14 +365,25 @@ internal fun ChartRangeChangeCaption(series: ChartSeries, change: ChartRangeChan
             if (series == ChartSeries.VALUE) Res.string.chart_range_gain else Res.string.chart_range_change,
             figure,
             since,
-        ) + listOfNotNull(
-            spent?.toPrevious?.let { stringResource(Res.string.chart_spent_vs_previous, StringHelper.formatTrendPercent(it)) },
-            spent?.ofIncome?.let { stringResource(Res.string.chart_spent_of_income, Fmt.percent(it, 0)) },
-        ).joinToString("") { " · $it" },
+        ),
         style = MaterialTheme.typography.bodySmall.tabular(),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.heightIn(min = CAPTION_LINE),
+    )
+    if (!comparesSpending) return
+    Text(
+        text = listOfNotNull(
+            spent?.toPrevious?.let { stringResource(Res.string.chart_spent_vs_previous, StringHelper.formatTrendPercent(it)) },
+            spent?.ofIncome?.let { stringResource(Res.string.chart_spent_of_income, Fmt.percent(it, 0)) },
+        ).joinToString(" · "),
+        style = MaterialTheme.typography.bodySmall.tabular(),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.heightIn(min = CAPTION_LINE),
     )
 }
+
+/** One line of the change's caption. */
+private val CAPTION_LINE = 16.dp
 
 /** The note under a chart whose leading buckets are estimated. */
 @Composable

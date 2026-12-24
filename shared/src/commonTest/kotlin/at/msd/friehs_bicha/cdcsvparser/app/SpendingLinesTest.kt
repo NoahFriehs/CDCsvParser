@@ -128,4 +128,18 @@ class SpendingLinesTest {
         assertNull(first.deltaEur)
         assertNull(first.topCategory)
     }
+
+    @Test
+    fun aRunningMonthIsComparedWithTheSameDaysBefore() {
+        val month = YearMonth(2026, 12)
+        val days = SpendingLines.parseDays(listOf("DAY;2026-11-02;40", "DAY;2026-11-03;10", "DAY;2026-11-20;500", "DAY;2026-12-01;30", "DAY;2026-12-03;50", "DAY;x;1"))
+        val now = listOf(SpendingLines.CategorySpend("GROCERIES", 80.0, 2))
+        val before = listOf(SpendingLines.CategorySpend("GROCERIES", 550.0, 3))
+        val g = SpendingLines.glance(month, now, before, days, LocalDate(2026, 12, 5))
+        assertEquals(30.0, g.deltaEur!!, 1e-9)
+        assertTrue(g.partial)
+        // An export that stops on the 3rd is as partial weeks later; a month read to its end is not.
+        assertEquals(3, SpendingLines.partialUntil(month, days, LocalDate(2027, 2, 1)))
+        assertNull(SpendingLines.partialUntil(month, listOf(LocalDate(2026, 12, 29) to 1.0), LocalDate(2027, 1, 2)))
+    }
 }

@@ -156,7 +156,8 @@ fun flattenIntraday(
             lastDaily != null && (end / DAY_SECONDS) <= lastDaily.first ->
                 if ((end / DAY_SECONDS) == today) livePrice ?: lastDaily.second else daily[d].second
             // Neither a close of the day nor a live price: the newer of the two leftovers.
-            else -> livePrice
+            // A past day after the last close is no day of today's price: the close holds, as on the daily chart.
+            else -> livePrice?.takeIf { end / DAY_SECONDS >= today || lastDaily == null }
                 ?: last?.takeIf { lastDaily == null || it.first / DAY_SECONDS > lastDaily.first }?.second
                 ?: lastDaily?.second ?: refined.firstOrNull()?.second ?: return null
         }

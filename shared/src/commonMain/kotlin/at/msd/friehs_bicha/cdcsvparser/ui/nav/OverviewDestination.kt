@@ -430,6 +430,8 @@ fun OverviewDestination(
                 month,
                 CoreService.query("SPEND;$month").mapNotNull { SpendingLines.parseCategory(it) },
                 CoreService.query("SPEND;${month.minusMonths(1)}").mapNotNull { SpendingLines.parseCategory(it) },
+                SpendingLines.parseDays(CoreService.query("SPENDDAYS")),
+                LocalDate.now(),
             ))
         }?.let { spendingGlance = it.single() }
     }

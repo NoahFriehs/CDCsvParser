@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import kotlin.math.hypot
 import kotlin.math.roundToLong
 import kotlin.math.floor
 import com.patrykandpatrick.vico.compose.cartesian.axis.BaseAxis
@@ -163,6 +164,13 @@ internal class XProbe : Decoration {
 
     /** The pixel distance of x index [index] from pixel [px]. */
     fun distance(index: Int, px: Float): Float = abs(start + ((index - minX) / xStep).toFloat() * xSpacing - px)
+
+    /** The pixel distance of the point ([index], [value]) from ([px], [py]). */
+    fun distance(index: Int, value: Double, px: Float, py: Float): Float {
+        if (maxY <= minY) return distance(index, px)
+        val y = bottom - ((value - minY) / (maxY - minY)).toFloat() * (bottom - top)
+        return hypot(distance(index, px), y - py)
+    }
 
     /** The y value at pixel [py]. */
     fun valueAt(py: Float): Double =

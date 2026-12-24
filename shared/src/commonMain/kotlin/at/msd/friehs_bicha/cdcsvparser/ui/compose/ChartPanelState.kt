@@ -106,11 +106,11 @@ internal class ChartPanelState(initialPart: ChartPart, initialFrame: TimeFrame) 
         clearSelection()
     }
 
-    fun clickSeries(series: ChartSeries) {
-        // In All mode the last visible series can not be turned off.
+    fun clickSeries(series: ChartSeries, offered: Collection<ChartSeries> = ChartSeries.entries) {
+        // In All mode the last visible series can not be turned off (one the model does not offer is no other).
         if (isAll) {
             if (series in allVisible) {
-                if (allVisible.size > 1) allVisible = allVisible - series
+                if (allVisible.any { it != series && it in offered }) allVisible = allVisible - series
             } else {
                 allVisible = allVisible + series
             }
@@ -145,7 +145,7 @@ internal class ChartPanelState(initialPart: ChartPart, initialFrame: TimeFrame) 
 
     fun applyCustomRange(applied: Pair<LocalDate, LocalDate>?) {
         customRange = applied
-        selectedPoint = null
+        clearSelection()
         sheet = null
     }
 
@@ -171,6 +171,9 @@ internal fun rememberChartPanelState(): ChartPanelState = remember {
         initialFrame = timeFrameFromStored(UiPrefs.chartInterval),
     )
 }
+
+/** A value and what it was built from. */
+private class ChartStep<K, T>(val from: K, val value: T)
 
 /** One part's daily money spent, tagged with the wallets it was read for; null = the core was busy. */
 internal suspend fun partSpentOf(core: CoreSource, keys: Set<String>): Pair<Set<String>, List<DailyPoint>>? =
@@ -324,17 +327,23 @@ internal fun rememberChartModel(
         TransferCost.dailyFlows(legs, history.mapValues { it.value.points }, currentPrices).map { DailyPoint(it.first, it.second) }
     }
     // What the tile "Invested" counts, so the running total ends at it.
-    val invested by rememberOffMain(aggregateSpent, transferFlow) { investedFlow(aggregateSpent, transferFlow) }
-    val historical by rememberOffMain(aggregateWallets, priceSeriesMap, invested, timeFrame, currentPrices, today) {
-        historicalStockSeries(
-            walletSeries = aggregateWallets,
-            prices = priceSeriesMap,
-            spentPoints = invested,
-            frame = timeFrame,
-            today = today,
-            currentPrices = currentPrices,
+    // Each step names what it was built from: they follow a change of interval or part one after the other.
+    val investedBuilt by rememberOffMain(aggregateSpent, transferFlow) { ChartStep(aggregateSpent, investedFlow(aggregateSpent, transferFlow)) }
+    val invested = investedBuilt.value
+    val historicalBuilt by rememberOffMain(aggregateWallets, priceSeriesMap, investedBuilt, timeFrame, currentPrices, today) {
+        ChartStep(
+            timeFrame to investedBuilt,
+            historicalStockSeries(
+                walletSeries = aggregateWallets,
+                prices = priceSeriesMap,
+                spentPoints = invested,
+                frame = timeFrame,
+                today = today,
+                currentPrices = currentPrices,
+            ),
         )
     }
+    val historical = historicalBuilt.value
     // The INTRADAY frames (6 h / 15 m) are a TIME SPAN that ends at NOW
     // for every export - fresh or stale. An export can be older than the
     // frame window: the core's opening line for the carried position +
@@ -371,8 +380,11 @@ internal fun rememberChartModel(
     // The core sub-daily rows are fetched lazily here - the core replay is
     // in-memory and fast - keyed on the frame and a re-parse.
     // Carries the wallets it was read for: a part's cost without a new coin's would show it as gain.
-    var subDailyRead by remember { mutableStateOf<Pair<Set<String>, Pair<List<String>, List<String>>>?>(null) }
-    val subDaily = subDailyRead?.takeIf { activePart == ChartPart.ALL || it.first == aggregateWallets.keys }?.second
+    var subDailyRead by remember { mutableStateOf<Triple<Set<String>, Int, Pair<List<String>, List<String>>>?>(null) }
+    val subDaily = subDailyRead?.takeIf {
+        // ... and the slot width: 15-minute rows laid on the 6-hour window left most of it at 0.
+        it.second == intradayFrame?.windowSeconds && (activePart == ChartPart.ALL || it.first == aggregateWallets.keys)
+    }?.third
     LaunchedEffect(intradayFrame, walletSeries, fromEpoch, activePart, aggregateWallets.keys) {
         val frame = intradayFrame ?: return@LaunchedEffect
         val cut = fromEpoch ?: return@LaunchedEffect
@@ -385,7 +397,7 @@ internal fun rememberChartModel(
         // stock rows stay windowed (the frame window ends at now by
         // design).
         val spent = subDailySpentOf(core, activePart, aggregateWallets.keys, frame.windowSeconds) ?: return@LaunchedEffect
-        subDailyRead = aggregateWallets.keys to (spent to core.subDailyWalletSeries(frame.windowSeconds, cut))
+        subDailyRead = Triple(aggregateWallets.keys, frame.windowSeconds, spent to core.subDailyWalletSeries(frame.windowSeconds, cut))
     }
     val spentCumulative = state.spentCumulative
     // Every series in the display currency, each bucket at its own day's rate.
@@ -409,9 +421,9 @@ internal fun rememberChartModel(
             )
         }
     }
-    val netWorth by rememberOffMain(historical, netWorthInputs, timeFrame, today) {
+    val netWorthBuilt by rememberOffMain(historicalBuilt, netWorthInputs, timeFrame, today) {
         val inputs = netWorthInputs
-        if (inputs == null || timeFrame.intradayFrame != null) {
+        val line = if (inputs == null || timeFrame.intradayFrame != null) {
             null
         } else {
             netWorthSeries(
@@ -425,13 +437,20 @@ internal fun rememberChartModel(
                 estimatedValue = historical.estimatedCount,
             )
         }
+        ChartStep(historicalBuilt, line)
     }
+    val netWorth = netWorthBuilt.value
+    val lastFrame = remember { arrayOf<Map<ChartSeries, Pair<List<ChartPoint>, Int>>>(emptyMap()) }
     // In EUR: gains and the benchmark are computed here, a rate that moved is neither a gain nor a payment.
     val frameEur by rememberOffMain(
-        invested, spending, historical, subDaily, transferFlow, timeFrame, window, nowTsSec, rangeStart, rangeEnd,
-        spentCumulative, spentKnown, history, intraday, currentPrices, aggregateWallets, netWorth,
-        netWorthInputs, today,
+        investedBuilt, spending, historicalBuilt, subDaily, transferFlow, timeFrame, window, nowTsSec, rangeStart, rangeEnd,
+        spentCumulative, spentKnown, history, intraday, currentPrices, aggregateWallets, netWorthBuilt,
+        netWorthInputs, today, aggregateSpent,
     ) {
+        // Until every step has the new interval and part, the whole old line stays.
+        val settled = investedBuilt.from == aggregateSpent && netWorthBuilt.from === historicalBuilt &&
+            historicalBuilt.from.let { it.first == timeFrame && it.second === investedBuilt }
+        if (!settled) return@rememberOffMain lastFrame[0]
         val sub = subDaily
         // The ledger's sub-daily cost plus the uncosted transfer legs, as on the daily frames.
         val subSpent = sub?.first?.let { withTransferFlow(it, transferFlow) }
@@ -486,15 +505,15 @@ internal fun rememberChartModel(
                 line == null || line.points.isEmpty() -> m
                 else -> m + (ChartSeries.NET_WORTH to limitRange(line.points, line.dashedCount, timeFrame, rangeStart, rangeEnd))
             }
-        }
+        }.also { lastFrame[0] = it }
     }
     val frameSeries by rememberOffMain(frameEur, display) {
         frameEur.mapValues { (_, v) -> v.first.inDisplayCurrency() to v.second }
     }
     val dailySeries by rememberOffMain(
-        historical, aggregateWallets, priceSeriesMap, invested, spending, currentPrices, timeFrame, spentKnown, display, netWorthInputs, today,
+        historicalBuilt, aggregateWallets, priceSeriesMap, invested, spending, currentPrices, timeFrame, spentKnown, display, netWorthInputs, today,
     ) {
-        val stock = if (timeFrame == TimeFrame.DAY) {
+        val stock = if (historicalBuilt.from.first == TimeFrame.DAY) {
             historical
         } else {
             historicalStockSeries(aggregateWallets, priceSeriesMap, invested, TimeFrame.DAY, today, currentPrices)
