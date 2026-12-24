@@ -24,14 +24,15 @@ object ServicePrefs {
     const val KEY_MODEL_KEYSTORE = "keystore"
     const val KEY_MODEL_PASSWORD = "password"
     /** The user-supplied CoinGecko API key ("" = unset: the build-time key or keyless). */
-    var coinGeckoApiKey: String
-        get() = secret(CG_API_KEY)
-        set(value) { setSecret(CG_API_KEY, value) }
+    val coinGeckoApiKey: String get() = secret(CG_API_KEY)
+
+    /** false = not stored: the old key is still the one in force (the same for every key below). */
+    fun storeCoinGeckoApiKey(value: String): Boolean = setSecret(CG_API_KEY, value)
 
     /** The user-supplied CryptoCompare API key ("" = unset: the deep source is then disabled). */
-    var cryptoCompareApiKey: String
-        get() = secret(CC_API_KEY)
-        set(value) { setSecret(CC_API_KEY, value) }
+    val cryptoCompareApiKey: String get() = secret(CC_API_KEY)
+
+    fun storeCryptoCompareApiKey(value: String): Boolean = setSecret(CC_API_KEY, value)
 
     /**
      * The wrap-up summary's model provider; null = the summary is off. Each
@@ -54,12 +55,13 @@ object ServicePrefs {
         set(value) = setLlmText(LLM_MODEL, value)
 
     /** The key for the summary endpoint ("" = none; a local server may need none). */
-    var llmApiKey: String
+    val llmApiKey: String
         get() = SecretStore.get(ofProvider(LLM_API_KEY)).ifEmpty { secret(LLM_API_KEY) }
-        set(value) {
-            if (llmProvider != null) splitSharedLlmValues()
-            setSecret(ofProvider(LLM_API_KEY), value)
-        }
+
+    fun storeLlmApiKey(value: String): Boolean {
+        if (llmProvider != null) splitSharedLlmValues()
+        return setSecret(ofProvider(LLM_API_KEY), value)
+    }
 
     // The shared value of an older install is still the selected provider's: every change below splits it first.
     private fun llmText(key: String): String = (PreferenceStore.str(ofProvider(key)) ?: PreferenceStore.str(key)).orEmpty()

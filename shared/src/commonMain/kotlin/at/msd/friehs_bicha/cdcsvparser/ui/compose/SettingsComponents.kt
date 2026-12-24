@@ -41,6 +41,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.clear_key
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.hide_key
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.key_not_stored
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_clear
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_copy
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_empty
@@ -175,6 +176,8 @@ internal fun ApiKeyField(
     value: String,
     onValueChange: (String) -> Unit,
     onClear: () -> Unit,
+    /** false = the last change could not be stored: the field says so. */
+    stored: Boolean = true,
 ) {
     var visible by remember { mutableStateOf(false) }
     val state = rememberTextFieldState(value)
@@ -214,6 +217,10 @@ internal fun ApiKeyField(
             ) {
                 Text(stringResource(if (visible) Res.string.hide_key else Res.string.show_key))
             }
+        },
+        isError = !stored,
+        supportingText = if (stored) null else {
+            { Text(stringResource(Res.string.key_not_stored)) }
         },
         modifier = Modifier.fillMaxWidth(),
     )

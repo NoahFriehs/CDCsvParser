@@ -96,6 +96,37 @@ class CloudKeySettingsTest {
         assertTrue("Apply must not look done", vm.cloudPasswordApplyEnabled)
     }
 
+    @Test
+    fun `an API key this device could not store is said to be unsaved until a write lands`() {
+        val vm = SettingsViewModel()
+        vm.changeCgKey("cg-old")
+        vm.changeCcKey("cc-old")
+        assertTrue(vm.cgKeyStored && vm.ccKeyStored)
+        diskFull = true
+        vm.changeCgKey("cg-new")
+        assertFalse(vm.cgKeyStored)
+        assertTrue("the other key is untouched", vm.ccKeyStored)
+        vm.changeCcKey("")
+        assertFalse("a key that could not be deleted is still in use", vm.ccKeyStored)
+        assertEquals("cg-old", ServicePrefs.coinGeckoApiKey)
+        assertEquals("cc-old", ServicePrefs.cryptoCompareApiKey)
+        diskFull = false
+        vm.changeCgKey("cg-new2")
+        assertTrue(vm.cgKeyStored)
+        assertEquals("cg-new2", ServicePrefs.coinGeckoApiKey)
+    }
+
+    @Test
+    fun `reading the stored keys again clears the unsaved mark`() {
+        val vm = SettingsViewModel()
+        diskFull = true
+        vm.changeCgKey("cg-new")
+        assertFalse(vm.cgKeyStored)
+        vm.readPreferences()
+        assertTrue(vm.cgKeyStored)
+        assertEquals("", vm.cgKey)
+    }
+
     private class FakeAccount : CloudAccount {
         var lands = true
         override val signedIn = true

@@ -113,6 +113,9 @@ class SettingsViewModel : ViewModel() {
     var signedIn by mutableStateOf(cloudSignedIn()); private set
     var cgKey by mutableStateOf(""); private set
     var ccKey by mutableStateOf(""); private set
+    /** false = the typed key could not be stored: the one before it is still in use. */
+    var cgKeyStored by mutableStateOf(true); private set
+    var ccKeyStored by mutableStateOf(true); private set
     var cloudKeyModelIndex by mutableIntStateOf(0); private set
     var cloudPassword by mutableStateOf(""); private set
     /** The password the cloud document is encrypted under (null = none stored). */
@@ -151,6 +154,8 @@ class SettingsViewModel : ViewModel() {
         deltaBasis30d = UiPrefs.deltaBasis30d
         cgKey = ServicePrefs.coinGeckoApiKey
         ccKey = ServicePrefs.cryptoCompareApiKey
+        cgKeyStored = true
+        ccKeyStored = true
         cloudKeyModelCommitted = if (ServicePrefs.cloudKeyModel == ServicePrefs.KEY_MODEL_PASSWORD) 1 else 0
         cloudKeyModelIndex = cloudKeyModelCommitted
         val stored = ServicePrefs.cloudPassword
@@ -168,8 +173,8 @@ class SettingsViewModel : ViewModel() {
         StartupPrefs.fastStartEnabled = value
     }
     fun changeDeltaBasis30d(value: Boolean) { deltaBasis30d = value; UiPrefs.deltaBasis30d = value }
-    fun changeCgKey(key: String) { cgKey = key; ServicePrefs.coinGeckoApiKey = key }
-    fun changeCcKey(key: String) { ccKey = key; ServicePrefs.cryptoCompareApiKey = key }
+    fun changeCgKey(key: String) { cgKey = key; cgKeyStored = ServicePrefs.storeCoinGeckoApiKey(key) }
+    fun changeCcKey(key: String) { ccKey = key; ccKeyStored = ServicePrefs.storeCryptoCompareApiKey(key) }
 
     /**
      * The device key takes over at once; the password option is a choice
@@ -413,8 +418,10 @@ fun SettingsDestination(
         },
         onCloudBackupNote = { CoreService.saveToCloud() },
         coingeckoKey = viewModel.cgKey,
+        coingeckoKeyStored = viewModel.cgKeyStored,
         onCoinGeckoKeyChange = viewModel::changeCgKey,
         cryptocompareKey = viewModel.ccKey,
+        cryptocompareKeyStored = viewModel.ccKeyStored,
         onCryptoCompareKeyChange = viewModel::changeCcKey,
         cloudKeyModelOptions = listOf(
             stringResource(Res.string.cloud_key_model_device),

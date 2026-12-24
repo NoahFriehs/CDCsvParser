@@ -247,6 +247,7 @@
     <string name="cloud_password_not_stored">The cloud backup is under the new password, but this device could not store it. Please apply it again.</string>
     <string name="cloud_password_missing">This cloud backup is protected with a password. Choose "Password" under Settings › Account, enter it and apply it, then load the backup again.</string>
     <string name="cloud_password_wrong">The stored password does not open this cloud backup. Enter the right one under Settings › Account and apply it, then load the backup again.</string>
+    <string name="key_not_stored">This device could not save the change. The previous key is still in use - please try again.</string>
     <string name="cloud_key_unavailable">The device key is not available right now. Nothing was changed - please try again.</string>
     <string name="cloud_reencrypt_offline">No connection: the cloud backup and its key stay as they are. Please try again when online.</string>
     <string name="cloud_restore_sheet_kept">Restored. The debts, assets and goals on this device were kept - the backup's entries were not applied.</string>

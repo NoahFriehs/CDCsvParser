@@ -148,8 +148,11 @@ fun SettingsScreen(
     cloudBackupNote: StringResource? = null,
     onCloudBackupNote: () -> Unit = {},
     coingeckoKey: String,
+    /** false = the typed key could not be stored. */
+    coingeckoKeyStored: Boolean = true,
     onCoinGeckoKeyChange: (String) -> Unit,
     cryptocompareKey: String,
+    cryptocompareKeyStored: Boolean = true,
     onCryptoCompareKeyChange: (String) -> Unit,
     cloudKeyModelOptions: List<String>,
     cloudKeyModelSelected: Int,
@@ -407,6 +410,7 @@ fun SettingsScreen(
                         value = coingeckoKey,
                         onValueChange = onCoinGeckoKeyChange,
                         onClear = { onCoinGeckoKeyChange("") },
+                        stored = coingeckoKeyStored,
                     )
                     Spacer(Modifier.height(8.dp))
                     ApiKeyField(
@@ -414,6 +418,7 @@ fun SettingsScreen(
                         value = cryptocompareKey,
                         onValueChange = onCryptoCompareKeyChange,
                         onClear = { onCryptoCompareKeyChange("") },
+                        stored = cryptocompareKeyStored,
                     )
                     Spacer(Modifier.height(24.dp))
                     // The two app logs (Kotlin app log + C++ core log), read

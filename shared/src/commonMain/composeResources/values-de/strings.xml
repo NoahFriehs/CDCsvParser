@@ -238,6 +238,7 @@
     <string name="cloud_password_not_stored">Die Cloud-Sicherung steht unter dem neuen Passwort, dieses Gerät konnte es aber nicht speichern. Bitte wenden Sie es erneut an.</string>
     <string name="cloud_password_missing">Diese Cloud-Sicherung ist mit einem Passwort geschützt. Wählen Sie unter Einstellungen › Konto „Passwort“, geben Sie es ein und wenden Sie es an. Laden Sie die Sicherung danach erneut.</string>
     <string name="cloud_password_wrong">Das gespeicherte Passwort öffnet diese Cloud-Sicherung nicht. Geben Sie unter Einstellungen › Konto das richtige ein und wenden Sie es an. Laden Sie die Sicherung danach erneut.</string>
+    <string name="key_not_stored">Dieses Gerät konnte die Änderung nicht speichern. Der bisherige Schlüssel gilt weiter - bitte versuchen Sie es erneut.</string>
     <string name="cloud_key_unavailable">Der Geräteschlüssel ist gerade nicht verfügbar. Es wurde nichts geändert - bitte versuchen Sie es erneut.</string>
     <string name="cloud_reencrypt_offline">Keine Verbindung: Die Cloud-Sicherung und ihr Schlüssel bleiben, wie sie sind. Bitte versuchen Sie es erneut, wenn Sie online sind.</string>
     <string name="cloud_restore_sheet_kept">Wiederhergestellt. Die Schulden, Vermögenswerte und Ziele auf diesem Gerät wurden behalten - die Einträge der Sicherung wurden nicht übernommen.</string>

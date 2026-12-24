@@ -64,6 +64,7 @@ fun LlmSettingsSection() {
     var baseUrl by remember { mutableStateOf(ServicePrefs.llmBaseUrl) }
     var model by remember { mutableStateOf(ServicePrefs.llmModel) }
     var apiKey by remember { mutableStateOf(ServicePrefs.llmApiKey) }
+    var keyStored by remember { mutableStateOf(true) }
     // null = not tested since the last change of provider, address or key.
     var probe by remember { mutableStateOf<LlmProbe.Result?>(null) }
     var probing by remember { mutableStateOf(false) }
@@ -94,6 +95,7 @@ fun LlmSettingsSection() {
                         baseUrl = ServicePrefs.llmBaseUrl
                         model = ServicePrefs.llmModel
                         apiKey = ServicePrefs.llmApiKey
+                        keyStored = true
                     },
                     shape = SegmentedButtonDefaults.itemShape(index, options.size),
                     modifier = Modifier.a11yTarget(),
@@ -154,8 +156,9 @@ fun LlmSettingsSection() {
         ApiKeyField(
             label = stringResource(if (anthropic) Res.string.llm_key else Res.string.llm_key_optional),
             value = apiKey,
-            onValueChange = { apiKey = it; probe = null; ServicePrefs.llmApiKey = it },
-            onClear = { apiKey = ""; probe = null; ServicePrefs.llmApiKey = "" },
+            onValueChange = { apiKey = it; probe = null; keyStored = ServicePrefs.storeLlmApiKey(it) },
+            onClear = { apiKey = ""; probe = null; keyStored = ServicePrefs.storeLlmApiKey("") },
+            stored = keyStored,
         )
         Spacer(Modifier.height(8.dp))
         OutlinedButton(
