@@ -37,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -241,6 +242,10 @@ private fun SwipeEntry(
             }
         }
     }
+    // One callback for the row's whole life: the box runs its dismiss again
+    // whenever it gets a new one while the row still slides back.
+    val currentDelete by rememberUpdatedState(::delete)
+    val onDismiss = remember<(SwipeToDismissBoxValue) -> Unit> { { currentDelete() } }
     SwipeToDismissBox(
         state = state,
         enableDismissFromStartToEnd = false,
@@ -255,7 +260,7 @@ private fun SwipeEntry(
                 Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer)
             }
         },
-        onDismiss = { delete() },
+        onDismiss = onDismiss,
     ) {
         Column(
             modifier = Modifier

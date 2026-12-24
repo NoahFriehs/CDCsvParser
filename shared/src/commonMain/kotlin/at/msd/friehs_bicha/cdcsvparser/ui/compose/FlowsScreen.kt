@@ -608,13 +608,15 @@ private fun OwnAccountsCard(onChanged: () -> Unit) {
     TaxCard(stringResource(Res.string.flows_own)) {
         TaxNote(stringResource(Res.string.flows_own_hint))
         section.rows.forEach { a ->
-            EditableEntry(
-                onEdit = {},
-                onDelete = { scope.launch { section.delete(a) } },
-                onUndo = section.lineOf(a)?.let(section::undoOf),
-            ) {
-                Text(a.label.ifEmpty { a.iban }, style = MaterialTheme.typography.bodyLarge)
-                if (a.label.isNotEmpty()) Text(a.iban, style = MaterialTheme.typography.bodySmall)
+            key(a.id) {
+                EditableEntry(
+                    onEdit = {},
+                    onDelete = { scope.launch { section.delete(a) } },
+                    onUndo = section.lineOf(a)?.let(section::undoOf),
+                ) {
+                    Text(a.label.ifEmpty { a.iban }, style = MaterialTheme.typography.bodyLarge)
+                    if (a.label.isNotEmpty()) Text(a.iban, style = MaterialTheme.typography.bodySmall)
+                }
             }
         }
         TaxNote(stringResource(Res.string.flows_own_add)) { adding = true }

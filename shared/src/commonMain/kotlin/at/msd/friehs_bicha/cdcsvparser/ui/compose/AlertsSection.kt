@@ -20,6 +20,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -145,15 +146,17 @@ fun AlertsSection() {
             SectionEmpty(emptyText)
         } else {
             rows.forEach { row ->
-                val raw = section.lineOf(row)
-                AlertEntryRow(
-                    row = row,
-                    armedText = armedText,
-                    onEdit = { dialog = AlertDialogState(row) },
-                    onUndo = raw?.let(section::undoOf),
-                    onDelete = { scope.launch { section.delete(row) } },
-                )
-                Spacer(Modifier.height(8.dp))
+                key(row.id) {
+                    val raw = section.lineOf(row)
+                    AlertEntryRow(
+                        row = row,
+                        armedText = armedText,
+                        onEdit = { dialog = AlertDialogState(row) },
+                        onUndo = raw?.let(section::undoOf),
+                        onDelete = { scope.launch { section.delete(row) } },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
             }
         }
         runPriceCheckNow?.let { runNow ->

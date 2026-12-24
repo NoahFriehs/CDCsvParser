@@ -19,6 +19,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -68,48 +69,52 @@ fun BankAccountsSection(accounts: List<BankAccount>, onChanged: () -> Unit) {
 
     Column(modifier = Modifier.fillMaxWidth()) {
         accounts.forEach { account ->
-            val anchor = anchors[account.name]
-            if (anchor == null) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { editing = account.name to null }
-                        .padding(vertical = 8.dp),
-                ) {
-                    AccountHeadline(account.name, account.balance)
-                    Detail(
-                        stringResource(
-                            Res.string.bank_basis_flow,
-                            account.firstDay?.let { DateFormats.day(it) } ?: "–",
-                        ),
-                    )
-                }
-            } else {
-                EditableEntry(
-                    onEdit = { editing = account.name to anchor },
-                    onDelete = { scope.launch { section.delete(anchor) } },
-                    onUndo = section.lineOf(anchor)?.let(section::undoOf),
-                ) {
-                    AccountHeadline(account.name, account.balance)
-                    Detail(
-                        stringResource(
-                            Res.string.bank_basis_known,
-                            DateFormats.day(anchor.day),
-                            StringHelper.formatAmountToString(anchor.eur),
-                        ),
-                    )
+            key(account.name) {
+                val anchor = anchors[account.name]
+                if (anchor == null) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { editing = account.name to null }
+                            .padding(vertical = 8.dp),
+                    ) {
+                        AccountHeadline(account.name, account.balance)
+                        Detail(
+                            stringResource(
+                                Res.string.bank_basis_flow,
+                                account.firstDay?.let { DateFormats.day(it) } ?: "–",
+                            ),
+                        )
+                    }
+                } else {
+                    EditableEntry(
+                        onEdit = { editing = account.name to anchor },
+                        onDelete = { scope.launch { section.delete(anchor) } },
+                        onUndo = section.lineOf(anchor)?.let(section::undoOf),
+                    ) {
+                        AccountHeadline(account.name, account.balance)
+                        Detail(
+                            stringResource(
+                                Res.string.bank_basis_known,
+                                DateFormats.day(anchor.day),
+                                StringHelper.formatAmountToString(anchor.eur),
+                            ),
+                        )
+                    }
                 }
             }
         }
         // A balance kept for an account whose rows are gone: counted nowhere, removable.
         section.rows.filter { row -> accounts.none { it.name == row.account } }.forEach { orphan ->
-            EditableEntry(
-                onEdit = { editing = orphan.account to orphan },
-                onDelete = { scope.launch { section.delete(orphan) } },
-                onUndo = section.lineOf(orphan)?.let(section::undoOf),
-            ) {
-                AccountHeadline(orphan.account, null)
-                Detail(stringResource(Res.string.bank_basis_orphan))
+            key(orphan.id) {
+                EditableEntry(
+                    onEdit = { editing = orphan.account to orphan },
+                    onDelete = { scope.launch { section.delete(orphan) } },
+                    onUndo = section.lineOf(orphan)?.let(section::undoOf),
+                ) {
+                    AccountHeadline(orphan.account, null)
+                    Detail(stringResource(Res.string.bank_basis_orphan))
+                }
             }
         }
     }

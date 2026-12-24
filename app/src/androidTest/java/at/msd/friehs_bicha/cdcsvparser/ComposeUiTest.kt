@@ -14,6 +14,7 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import at.msd.friehs_bicha.cdcsvparser.alerting.Notifier
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
+import at.msd.friehs_bicha.cdcsvparser.app.ManualTxLine
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.about_developer
@@ -29,6 +30,8 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_options
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_options_series
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_wallet_total
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.display_currency_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.entry_deleted
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.entry_undo
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_card_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_investable
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_title
@@ -43,6 +46,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.llm_local
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.llm_off
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.llm_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.login
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_import
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_preview_summary
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_title
@@ -584,6 +588,34 @@ class ComposeUiTest {
         tap(waitText(str(Res.string.wrapup_title)))
         // Either the month's cards or the no-data hint - both are the screen.
         waitAny(str(Res.string.wrapup_spending), str(Res.string.wrapup_empty))
+    }
+
+    @Test
+    fun swipingOneManualEntryAwayKeepsTheOthers() {
+        ensureOnOverview()
+        val shops = listOf("UI shop A", "UI shop B", "UI shop C", "UI shop D")
+        val ids = shops.indices.map { "ui-swipe-$it" }
+        fun stored() = CoreService.sheetLines(ManualTxLine.KIND).mapNotNull { ManualTxLine.parse(it)?.id }.filter { it in ids }
+        shops.forEachIndexed { i, shop ->
+            assertTrue(CoreService.manualUpsert("T;${ids[i]};2026-01-0${9 - i}T10:00:00;SPEND;$shop;1;1;-"))
+        }
+        try {
+            tap(waitText(str(Res.string.tab_more)))
+            tap(waitText(str(Res.string.manual_title)))
+            val first = waitFor(By.textContains(shops[0]), "the first entry is not listed").visibleBounds
+            // Away from the edge: a swipe that starts there is the back gesture.
+            val w = device.getDisplayWidth()
+            device.swipe(w * 4 / 5, first.centerY(), w / 10, first.centerY(), 15)
+            waitText(str(Res.string.entry_deleted), timeout = 10_000)
+            // A second row dismissed by the first one's state would follow at once.
+            sleep(2_000)
+            assertEquals(ids.drop(1).toSet(), stored().toSet())
+            tap(waitText(str(Res.string.entry_undo)))
+            waitFor(By.textContains(shops[0]), "the undo did not bring the entry back")
+            assertEquals(ids.toSet(), stored().toSet())
+        } finally {
+            stored().forEach { CoreService.manualDelete(it) }
+        }
     }
 
     @Test

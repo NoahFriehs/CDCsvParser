@@ -22,6 +22,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -97,14 +98,16 @@ fun AssetsSection(onChanged: () -> Unit = {}) {
             SectionEmpty(emptyText)
         } else {
             rows.forEach { row ->
-                val raw = section.lineOf(row)
-                AssetEntryRow(
-                    row = row,
-                    onEdit = { dialog = AssetDialogState(row) },
-                    onUndo = raw?.let(section::undoOf),
-                    onDelete = { scope.launch { section.delete(row) } },
-                )
-                Spacer(Modifier.height(8.dp))
+                key(row.id) {
+                    val raw = section.lineOf(row)
+                    AssetEntryRow(
+                        row = row,
+                        onEdit = { dialog = AssetDialogState(row) },
+                        onUndo = raw?.let(section::undoOf),
+                        onDelete = { scope.launch { section.delete(row) } },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
             }
             // The total (the sum of the declared values) - the
             // non-financial part of the later net-worth snapshot.

@@ -23,6 +23,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -112,26 +113,28 @@ fun ManualScreen() {
             SectionEmpty(stringResource(Res.string.manual_empty))
         }
         rows.forEach { row ->
-            // The entry's own line: an undo writes it back unchanged.
-            val raw = lines.firstOrNull { ManualTxLine.parse(it)?.id == row.id }
-            ManualEntryRow(
-                row = row,
-                onEdit = { dialog = ManualDialogState(row) },
-                onUndo = raw?.let { line ->
-                    suspend {
-                        val ok = coreOrBusy { CoreService.manualUpsert(line) }
-                        if (ok == true) reload()
-                        ok
-                    }
-                },
-                onDelete = {
-                    scope.launch {
-                        val ok = coreOrBusy { CoreService.manualDelete(row.id) } ?: return@launch
-                        if (ok) reload()
-                    }
-                },
-            )
-            HorizontalDivider()
+            key(row.id) {
+                // The entry's own line: an undo writes it back unchanged.
+                val raw = lines.firstOrNull { ManualTxLine.parse(it)?.id == row.id }
+                ManualEntryRow(
+                    row = row,
+                    onEdit = { dialog = ManualDialogState(row) },
+                    onUndo = raw?.let { line ->
+                        suspend {
+                            val ok = coreOrBusy { CoreService.manualUpsert(line) }
+                            if (ok == true) reload()
+                            ok
+                        }
+                    },
+                    onDelete = {
+                        scope.launch {
+                            val ok = coreOrBusy { CoreService.manualDelete(row.id) } ?: return@launch
+                            if (ok) reload()
+                        }
+                    },
+                )
+                HorizontalDivider()
+            }
         }
     }
 
