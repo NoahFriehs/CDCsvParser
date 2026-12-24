@@ -98,10 +98,10 @@
     <string name="core_busy">Die App importiert gerade - bitte versuchen Sie es gleich noch einmal.</string>
     <string name="delete_all_data_help">Entfernt die App-Daten auf diesem Gerät – die importierten Daten und Dateien, die Einstellungen, die Preis-Caches und die Logs. Importieren Sie die Original-CSV-Exporte oder den CSV-Export dieser App erneut, um sie wiederherzustellen.</string>
     <string name="delete_all_data">Alle Daten löschen</string>
-    <string name="delete_all_data_question">Löscht alle importierten Daten und Dateien, alle Einstellungen, die Preis-Caches und die Logs auf diesem Gerät. Die Daten sind nur durch erneuten Import der Original-CSV-Exporte oder des CSV-Exports dieser App wiederherstellbar.</string>
+    <string name="delete_all_data_question">Löscht alle importierten Daten und Dateien, alle Einstellungen, die Preis-Caches und die Logs auf diesem Gerät. Die Daten sind nur durch erneuten Import der Original-CSV-Exporte oder des CSV-Exports dieser App wiederherstellbar (Kontostände und Cashflow brauchen die Bankdateien).</string>
     <string name="all_data_deleted">Alle Daten gelöscht.</string>
     <string name="export_data">Daten exportieren</string>
-    <string name="export_written">CSV-Export in die gewählte Datei geschrieben. Ein Import stellt diesen Stand wieder her.</string>
+    <string name="export_written">CSV-Export in die gewählte Datei geschrieben. Ein Import stellt diesen Stand wieder her; für Kontostände und Cashflow importieren Sie Ihre Bankdateien erneut.</string>
     <string name="export_not_ready">Noch nichts zu exportieren - zuerst Daten importieren.</string>
     <string name="export_failed">Export fehlgeschlagen.</string>
     <string name="type_other">Sonstiges</string>
@@ -152,7 +152,7 @@
     <string name="logoutQuestion">Sind Sie sicher, dass Sie sich abmelden möchten?</string>
     <string name="yes">Ja</string>
     <string name="no">Nein</string>
-    <string name="deleteQuestion">Sind Sie sicher, dass Sie Ihr Konto löschen möchten?</string>
+    <string name="deleteQuestion">Löscht Ihr Konto und dessen Cloud-Sicherung endgültig. Die Daten auf diesem Gerät bleiben.</string>
     <string name="load_latest_from_database">Letzten Stand laden</string>
     <string name="filter_coin_list">Liste filtern</string>
     <string name="sort_amount">Wert €</string>
@@ -161,9 +161,9 @@
     <string name="sort_transactions">Transaktionen</string>
     <string name="sort_asc">Aufsteigend</string>
     <string name="sort_desc">Absteigend</string>
-    <string name="user_needs_to_autheticate">Der Benutzer muss sich neu authentifizieren.</string>
+    <string name="user_needs_to_autheticate">Die Cloud-Sicherung wurde gelöscht, das Konto noch nicht: Melden Sie sich erneut an und löschen Sie es noch einmal.</string>
     <string name="account_delete_offline">Keine Verbindung - der Account wurde nicht gelöscht. Versuche es online erneut.</string>
-    <string name="account_delete_failed">Der Account konnte nicht gelöscht werden. Versuche es später erneut.</string>
+    <string name="account_delete_failed">Das Konto konnte nicht gelöscht werden. Die Cloud-Sicherung ist möglicherweise schon gelöscht. Versuchen Sie es später erneut.</string>
     <string name="user_deleted">Account wurde gelöscht</string>
     <string name="parsing_timeout">Das Analysieren war nicht rechtzeitig fertig</string>
     <string name="import_model_file_unreadable">Nichts importiert: Die Zuordnung Ihrer Datei vom %1$s fehlt. Wählen Sie diese Datei erneut aus, um sie zuzuordnen.</string>
@@ -254,7 +254,7 @@
     <string name="a11y_transaction_row">%1$s am %2$s: %3$s</string>
     <!-- Balance sheet (liabilities) -->
     <string name="liabilities_section">Schulden</string>
-    <string name="liabilities_help">Schulden, die Sie hier erfassen (Kredite, Hypotheken). Der aktuelle Restwert wird für Sie berechnet und bleibt auf diesem Gerät.</string>
+    <string name="liabilities_help">Schulden, die Sie hier erfassen (Kredite, Hypotheken). Der aktuelle Restwert wird für Sie berechnet.</string>
     <string name="liabilities_empty">Noch keine Schulden.</string>
     <string name="liabilities_add">Hinzufügen</string>
     <string name="liabilities_per_month">/ Monat</string>
@@ -1090,7 +1090,7 @@
         <item>Zum Wiederherstellen die Datei wie jeden anderen Export importieren.</item>
     </string-array>
     <string name="guide_own_export_reads">Alles Importierte und von Hand Eingegebene in einer Datei.</string>
-    <string name="guide_own_export_tips">Eine Kopie außerhalb des Handys aufbewahren - sie ist der vollständige Wiederherstellungspunkt, falls die App-Daten verloren gehen.</string>
+    <string name="guide_own_export_tips">Eine Kopie außerhalb des Handys aufbewahren - sie stellt Ihre Daten wieder her, falls die App-Daten verloren gehen. Heben Sie auch Ihre Bankdateien auf: Kontostände und Cashflow brauchen sie.</string>
     <string name="mapping_title">Spalten zuordnen</string>
     <string name="mapping_intro">Die App kennt diese Datei noch nicht. Ordnen Sie zu, welche Spalte was enthält - die Vorschau zeigt, wie die Zeilen gebucht werden. Die Zuordnung wird gespeichert und für Dateien mit derselben Kopfzeile wieder verwendet.</string>
     <string name="mapping_edit_intro">Ändern Sie, welche Spalte was enthält. Die gespeicherte Kopfzeile listet die Spalten; die Änderung gilt ab dem nächsten Import einer Datei mit dieser Kopfzeile.</string>

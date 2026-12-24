@@ -89,6 +89,15 @@ object WidgetStore {
         return deleted
     }
 
+    /** Drops the figures and reads what is left (manual entries) off the caller's thread. */
+    fun resetSoon(context: Context) {
+        val app = context.applicationContext
+        scope.launch {
+            clear(app)
+            runCatching { fromCore(app) }.onFailure { FileLog.w(TAG, "Widget not refreshed: $it") }
+        }
+    }
+
     /** Redraws the placed widgets (a privacy toggle needs no new figures). */
     suspend fun redraw(context: Context) {
         _version.update { it + 1 }

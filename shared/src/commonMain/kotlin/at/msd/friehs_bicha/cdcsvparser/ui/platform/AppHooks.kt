@@ -14,6 +14,9 @@ interface HomeWidgets {
     /** The month's figures may have moved. */
     fun monthChanged()
 
+    /** The model's last file is gone: the figures of it must not stay. */
+    fun modelEmptied()
+
     /** A setting the widgets read when they draw changed. */
     suspend fun redraw()
 

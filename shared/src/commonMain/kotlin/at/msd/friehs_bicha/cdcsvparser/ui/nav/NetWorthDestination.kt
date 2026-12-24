@@ -254,17 +254,17 @@ class NetWorthViewModel(
         }
         // A new post (a taught link moves the flows) or new prices.
         if (series !== bridgesFor?.first || built.pricedLines != bridgesFor?.second) {
-            bridgesFor = series to built.pricedLines
-            refreshBridges(series, built.priced)
+            // Marked only once built: a cancelled or refused build is made up for on the next call.
+            if (refreshBridges(series, built.priced)) bridgesFor = series to built.pricedLines
         }
     }
 
-    /** Rebuilds every period's bridge off the main thread (the priced lines or the post moved). */
-    private suspend fun refreshBridges(series: ChartSeries?, portfolio: ReturnSeriesBuilder.PricedSeries?) {
+    /** Rebuilds every period's bridge off the main thread (the priced lines or the post moved); false = the core is busy. */
+    private suspend fun refreshBridges(series: ChartSeries?, portfolio: ReturnSeriesBuilder.PricedSeries?): Boolean {
         val priced = portfolio?.lines.orEmpty()
-        if (series == null) return
+        if (series == null) return true
         val months = flowMonths?.takeIf { it.first === series }?.second
-            ?: (withContext(io) { orBusy { FlowLines.parse(sheet.flows()).months } } ?: return)
+            ?: (withContext(io) { orBusy { FlowLines.parse(sheet.flows()).months } } ?: return false)
                 .also { flowMonths = series to it }
         bridges = withContext(io) {
             val (bankLines, sheetLines) = series.netWorth
@@ -284,6 +284,7 @@ class NetWorthViewModel(
                 )
             }
         }
+        return true
     }
 }
 

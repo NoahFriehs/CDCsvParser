@@ -68,6 +68,11 @@ class PriceRefreshWorker(context: Context, params: WorkerParameters) :
         // background sync changes its figures.
         stepCatching { MonthWidgetStore.fromCore(applicationContext) }
             .onFailure { FileLog.e(TAG, "Month widget snapshot failed: $it") }
+        // Also without new figures: the time and the "old" mark are worked out while drawing.
+        stepCatching {
+            WidgetStore.redraw(applicationContext)
+            MonthWidgetStore.redraw(applicationContext)
+        }
         // The steps below block: a worker stopped by now must not start them.
         currentCoroutineContext().ensureActive()
         // The fund compositions of the held ETFs: each is due once a month.

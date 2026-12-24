@@ -51,21 +51,22 @@ class StartingActivity : ComponentActivity() {
      * the user is not signed in.
      */
     private fun determineNextActivity(): Intent = Intent(this, MainActivity::class.java)
+        // A host that is still open comes forward as it is, no second one on top of it.
+        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
     private fun fastStart() {
         // Fast start: the last parse is shown directly. The C++ core loads
         // its own persisted state (the core saves it after every parse) and
         // posts it as the first leg.
-        val isLocal = AppStart.localModel()
+        val isLocal = AppStart.localModel() && AppStart.claim()
         if (isLocal) {
             Benchmarker.start()
-            AppStart.markStarted()
             // No settings writes: the C++ core is the only compute path
             // (the core-mode setting is retired).
             core.fastStart()
         }
 
-        val intent = Intent(this, MainActivity::class.java)
+        val intent = determineNextActivity()
 
         if (isLocal) intent.putExtra("fastStart", true)
 

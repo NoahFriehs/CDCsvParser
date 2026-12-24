@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.widget
 
-import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import android.content.Context
 import androidx.glance.appwidget.updateAll
 import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
@@ -8,9 +7,15 @@ import at.msd.friehs_bicha.cdcsvparser.app.SpendingLines
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
+import at.msd.friehs_bicha.cdcsvparser.util.LocalData
+import at.msd.friehs_bicha.cdcsvparser.util.writeAtomic
+import java.io.File
+import java.io.IOException
+import java.time.YearMonth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,11 +24,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.toJavaYearMonth
-import java.io.File
-import java.io.IOException
-import java.time.YearMonth
-import at.msd.friehs_bicha.cdcsvparser.util.writeAtomic
 
 /**
  * The "this month" widget's snapshot file and its writer: the current
@@ -60,7 +62,20 @@ object MonthWidgetStore {
         pending?.cancel()
         pending = scope.launch {
             delay(SETTLE_MS)
-            runCatching { fromCore(app) }.onFailure { FileLog.w(TAG, "Month widget not refreshed: $it") }
+            // The next post cancels the wait only: a read it cut between file and redraw
+            // would leave the old picture, and the next read finds nothing new to write.
+            withContext(NonCancellable) {
+                runCatching { fromCore(app) }.onFailure { FileLog.w(TAG, "Month widget not refreshed: $it") }
+            }
+        }
+    }
+
+    /** Drops the figures and reads what is left (manual entries) off the caller's thread. */
+    fun resetSoon(context: Context) {
+        val app = context.applicationContext
+        scope.launch {
+            clear(app)
+            refreshSoon(app)
         }
     }
 
@@ -74,6 +89,8 @@ object MonthWidgetStore {
         val categories = CoreService.query("SPEND;$month").mapNotNull { SpendingLines.parseCategory(it) }
         val budgets = CoreService.query("BUDGETS;$month").mapNotNull { SpendingLines.parseBudget(it) }
         val flows = FlowLines.parse(CoreService.query("FLOWS")).months.firstOrNull { it.month.toJavaYearMonth() == month }
+        // No model (none yet, wiped, or its save did not load): 0 spent would be a made-up figure.
+        if (categories.isEmpty() && budgets.isEmpty() && flows == null && CoreService.query("MONTHS").isEmpty()) return
         val display = DisplayCurrency.state.value
         val snapshot = MonthSnapshot.of(
             month, categories, budgets, flows, System.currentTimeMillis(), display.code, display.perEur,

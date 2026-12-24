@@ -6,6 +6,8 @@
    home-screen widget's snapshot (rebuilt from the data on the next visit),
    the coin logos (re-fetched)
    and the keystore-encrypted secrets (the key stays on this device).
+   The price caches are fetched again: in the cloud backup they would only
+   use up its size limit, past which nothing of the app is backed up at all.
 -->
 <data-extraction-rules>
     <cloud-backup>
@@ -18,6 +20,13 @@
         <exclude domain="file" path="app_secrets.bin" />
         <exclude domain="file" path="app_secrets.bin.tmp" />
         <exclude domain="file" path="sync_state.json" />
+        <exclude domain="file" path="history_prices.json" />
+        <exclude domain="file" path="history_prices_intraday.json" />
+        <exclude domain="file" path="stock_prices.json" />
+        <exclude domain="file" path="crypto_prices.json" />
+        <exclude domain="file" path="fund_holdings.json" />
+        <exclude domain="file" path="symbol_id_cache.json" />
+        <exclude domain="file" path="cc_deep_ledger.json" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="CDCsvParser.log" />

@@ -315,13 +315,16 @@ fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> U
     val selectedFlow = remember { MutableStateFlow(-1) }
     val walletTransactions by remember { transactionsViewModel.rowsForWallet(selectedFlow) }
         .collectAsStateWithLifecycle(emptyList())
-    var assets by remember { mutableStateOf(WalletAssets()) }
-    var returns by remember { mutableStateOf<Pair<ReturnsMetrics, LocalDate>?>(null) }
+    // Kept per position: another one's figures must not stand under this name while its own are missing.
+    var assets by remember(selected?.walletId) { mutableStateOf(WalletAssets()) }
+    var returns by remember(selected?.currencyType) { mutableStateOf<Pair<ReturnsMetrics, LocalDate>?>(null) }
     // Read here so a publish of the shared pass re-runs the metric.
     val history = PriceHistoryPass.history.value
     LaunchedEffect(selected?.currencyType, history) {
         val currency = selected?.currencyType
-        returns = if (currency == null) null else coreOrBusy { walletReturns(currency, history) } ?: returns
+        if (currency == null) returns = null
+        // Wrapped: "no returns to show" replaces the old ones, a busy core does not.
+        else coreOrBusy { listOf(walletReturns(currency, history)) }?.let { returns = it.single() }
     }
     LaunchedEffect(selected?.walletId, wallets) {
         val id = selected?.walletId ?: return@LaunchedEffect
@@ -360,7 +363,7 @@ fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> U
         selected?.let { positionFacts(it, history[it.currencyType]?.points.orEmpty(), LocalDate.now()) }
     }
     // The running Invested: the wallet's own spent flow + its priced coin movements.
-    var investedFlows by remember { mutableStateOf<List<Pair<LocalDate, Double>>>(emptyList()) }
+    var investedFlows by remember(currency) { mutableStateOf<List<Pair<LocalDate, Double>>>(emptyList()) }
     LaunchedEffect(currency, history) {
         val cur = currency ?: return@LaunchedEffect
         if (selected.part != WalletPart.CRYPTO && selected.part != WalletPart.SECURITIES) {

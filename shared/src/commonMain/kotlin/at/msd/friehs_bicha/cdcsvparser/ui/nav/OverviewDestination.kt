@@ -377,7 +377,7 @@ fun OverviewDestination(
     LaunchedEffect(hero.chartSeries, history, hero.basis, hero.sheetLines, historyLoading) {
         hero.rebuildSummary(history)
     }
-    LaunchedEffect(viewModel.walletSeries, history, historyLoading) { viewModel.priceTransfers(history, historyLoading) }
+    LaunchedEffect(viewModel.walletSeries, viewModel.uncostedSeries, history, historyLoading) { viewModel.priceTransfers(history, historyLoading) }
     // The Performance card: the returns over the live series with the value chart's benchmark.
     val performance: PerformanceViewModel = viewModel { PerformanceViewModel() }
     CollectWhileStarted(Core.chartSeriesFeed, performance.seriesCursor, performance::onChartSeries)
@@ -394,15 +394,16 @@ fun OverviewDestination(
         // Posts come in bursts (a fast start posts twice within ms): the
         // next post cancels this one before it spends three core queries.
         delay(GLANCE_SETTLE_MS)
-        spendingGlance = coreOrBusy {
+        // Wrapped: a model without spending clears the card, a busy core keeps it.
+        coreOrBusy {
             val withData = CoreService.query("MONTHS").mapNotNull { runCatching { YearMonth.parse(it) }.getOrNull() }
-            val month = withData.maxOrNull() ?: return@coreOrBusy null
-            SpendingLines.glance(
+            val month = withData.maxOrNull() ?: return@coreOrBusy listOf(null)
+            listOf(SpendingLines.glance(
                 month,
                 CoreService.query("SPEND;$month").mapNotNull { SpendingLines.parseCategory(it) },
                 CoreService.query("SPEND;${month.minusMonths(1)}").mapNotNull { SpendingLines.parseCategory(it) },
-            )
-        } ?: spendingGlance
+            ))
+        }?.let { spendingGlance = it.single() }
     }
     val newestHistoryFile by ImportDispatch.newestHistoryFile.collectAsState()
     val fxUnconverted by CoreFx.unconverted.collectAsState()

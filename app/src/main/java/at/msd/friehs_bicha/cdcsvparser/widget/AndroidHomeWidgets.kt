@@ -11,6 +11,11 @@ class AndroidHomeWidgets(private val context: Context) : HomeWidgets {
 
     override fun monthChanged() = MonthWidgetStore.refreshSoon(context)
 
+    override fun modelEmptied() {
+        WidgetStore.resetSoon(context)
+        MonthWidgetStore.resetSoon(context)
+    }
+
     override suspend fun redraw() {
         WidgetStore.redraw(context)
         MonthWidgetStore.redraw(context)

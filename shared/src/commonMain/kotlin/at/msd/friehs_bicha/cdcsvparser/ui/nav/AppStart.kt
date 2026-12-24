@@ -1,9 +1,9 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
-import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
+import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
-import kotlin.concurrent.Volatile
+import kotlinx.atomicfu.atomic
 
 /**
  * Starts the core once per process. On Android the launcher activity
@@ -13,7 +13,7 @@ import kotlin.concurrent.Volatile
  */
 object AppStart {
 
-    @Volatile private var started = false
+    private val started = atomic(false)
 
     /** Fast start: "Store data local" + "Enable fast start" on and a saved state present. */
     fun localModel(): Boolean =
@@ -22,15 +22,16 @@ object AppStart {
             StartupPrefs.isDataLocal &&
             StartupPrefs.isAppModelSavedLocal
 
-    /** The launcher ran the fast start itself. */
-    fun markStarted() {
-        started = true
-    }
+    /**
+     * True for the first caller of the process: it starts the core. A later
+     * launch (a notification or widget tap, the icon after Back) finds the
+     * model live; loading it again would parse every file for nothing.
+     */
+    fun claim(): Boolean = started.compareAndSet(expect = false, update = true)
 
     /** The fast start (shown like an import), else the saved model; nothing when already started. */
     fun ensureStarted(core: CoreSource) {
-        if (started) return
-        started = true
+        if (!claim()) return
         if (localModel()) {
             core.fastStart()
             ImportDispatch.restoreStarted()

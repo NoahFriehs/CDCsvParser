@@ -49,7 +49,8 @@ actual fun rememberFileSaver(mimeType: String, onTarget: (SaveTarget?) -> Unit):
         onTarget(
             uri?.let {
                 SaveTarget { bytes ->
-                    app.contentResolver.openOutputStream(it)?.use { out -> out.write(bytes) }
+                    // "wt": plain "w" keeps the tail of a longer file it overwrites.
+                    app.contentResolver.openOutputStream(it, "wt")?.use { out -> out.write(bytes) }
                         ?: throw IOException("no output stream")
                 }
             },

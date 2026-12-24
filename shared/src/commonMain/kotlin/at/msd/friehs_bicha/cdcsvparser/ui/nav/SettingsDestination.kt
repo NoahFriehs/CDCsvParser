@@ -1,11 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_nothing_off_failed
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_nothing_off_done
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_nothing_on_done
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.KeepNothingDialog
-import at.msd.friehs_bicha.cdcsvparser.core.setKeepNothing
-import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -22,6 +16,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import at.msd.friehs_bicha.cdcsvparser.core.CloudAccount
+import at.msd.friehs_bicha.cdcsvparser.core.CloudBackup
 import at.msd.friehs_bicha.cdcsvparser.core.CloudKey
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
@@ -29,23 +24,23 @@ import at.msd.friehs_bicha.cdcsvparser.core.DataWipe
 import at.msd.friehs_bicha.cdcsvparser.core.QuoteStores
 import at.msd.friehs_bicha.cdcsvparser.core.WipeEpoch
 import at.msd.friehs_bicha.cdcsvparser.core.cloudAccount
-import at.msd.friehs_bicha.cdcsvparser.core.CloudBackup
 import at.msd.friehs_bicha.cdcsvparser.core.cloudSignedIn
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.core.deleteAllData
+import at.msd.friehs_bicha.cdcsvparser.core.setKeepNothing
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.logging.LogFilter
 import at.msd.friehs_bicha.cdcsvparser.price.AssetLogos
 import at.msd.friehs_bicha.cdcsvparser.price.CryptoPricesCryptoCompare
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_backup_ask
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_backup_failed
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_backup_waiting
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.account_delete_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.account_delete_offline
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.all_data_deleted
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.caches_already_empty
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.caches_deleted
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_backup_ask
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_backup_failed
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_backup_waiting
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_key_model_device
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_key_model_password
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_password_not_stored
@@ -55,9 +50,12 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.delete_account
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.export_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.export_not_ready
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.export_written
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_nothing_off_done
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_nothing_off_failed
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_nothing_on_done
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_clear
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_clear_question
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_clear_failed
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_clear_question
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_cleared
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_copied
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_copy_failed
@@ -73,6 +71,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.user_deleted
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.user_needs_to_autheticate
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.yes
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ConfirmDialog
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.KeepNothingDialog
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SettingsPage
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SettingsScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.SaveTarget
@@ -81,6 +80,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberClipboard
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberFileSaver
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 import at.msd.friehs_bicha.cdcsvparser.util.ExportFileNaming
+import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
 import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
@@ -348,6 +348,8 @@ fun SettingsDestination(
     page: SettingsPage? = null,
     onOpenPage: (SettingsPage) -> Unit = {},
     onOpenNotifications: () -> Unit = {},
+    /** Outlives this page: a deletion's outcome is told after the sign-out closed it. */
+    shellScope: CoroutineScope = rememberCoroutineScope(),
 ) {
     val copy = rememberClipboard()
     val viewModel: SettingsViewModel = viewModel { SettingsViewModel() }
@@ -491,10 +493,10 @@ fun SettingsDestination(
                         snack(viewModel.clearLog())
                     }
                     SettingsConfirm.LOGOUT -> logout()
-                    SettingsConfirm.DELETE_ACCOUNT -> scope.launch {
+                    SettingsConfirm.DELETE_ACCOUNT -> shellScope.launch {
                         val result = viewModel.deleteAccount() ?: return@launch
-                        snack(result.message, long = true)
                         if (result.signOut) logout()
+                        snackbarHostState.showSnackbar(getString(result.message), duration = SnackbarDuration.Long)
                     }
                 }
             },

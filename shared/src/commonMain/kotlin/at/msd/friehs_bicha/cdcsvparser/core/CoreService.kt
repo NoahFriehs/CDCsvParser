@@ -1,35 +1,36 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
-import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
-import at.msd.friehs_bicha.cdcsvparser.app.MappingPreview
-import at.msd.friehs_bicha.cdcsvparser.app.MappingProfile
 import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.app.ManualTxLine
+import at.msd.friehs_bicha.cdcsvparser.app.MappingPreview
+import at.msd.friehs_bicha.cdcsvparser.app.MappingProfile
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
-import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
+import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
-import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
-import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
-import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
-import kotlinx.io.files.Path
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import at.msd.friehs_bicha.cdcsvparser.util.exists
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.homeWidgets
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
-import kotlinx.atomicfu.atomic
-import at.msd.friehs_bicha.cdcsvparser.util.awaitBlocking
+import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
+import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import at.msd.friehs_bicha.cdcsvparser.util.PlatformThread
+import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
+import at.msd.friehs_bicha.cdcsvparser.util.awaitBlocking
+import at.msd.friehs_bicha.cdcsvparser.util.exists
 import at.msd.friehs_bicha.cdcsvparser.util.serialDispatcher
-import kotlin.time.Duration.Companion.seconds
+import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import kotlin.concurrent.Volatile
-import kotlinx.coroutines.runBlocking
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.atomicfu.atomic
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.io.files.Path
 
 /**
  * The app-scoped host of the C++ core: one instance per process, created
@@ -934,6 +935,7 @@ class CoreService private constructor() {
             instance.replaceClearsCombinedState()
             if (!instance.save(savePath)) FileLog.w(TAG, "Saving the cleared C++ state failed.")
             instance.provideDataToActivity()
+            homeWidgets?.modelEmptied()
         }
 
         /** True when neither [fileName]'s content nor an earlier pick decides its type (core thread). */

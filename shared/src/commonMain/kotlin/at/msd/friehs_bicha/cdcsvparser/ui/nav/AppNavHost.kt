@@ -34,6 +34,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -97,6 +98,7 @@ import org.jetbrains.compose.resources.stringResource
 fun AppNavHost(showLoginFirst: Boolean) {
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
+    val shellScope = rememberCoroutineScope()
     // Not saveable: the pick's processing runs in this composition's scope, so a
     // recreated activity has nothing left that would ever clear a restored flag.
     var progressVisible by remember { mutableStateOf(false) }
@@ -359,6 +361,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                                 snackbarHostState = snackbarHostState,
                                 onLogin = { navController.navigate(LoginRoute) },
                                 onSignedOut = ::backToOverview,
+                                shellScope = shellScope,
                                 onOpenPage = { navController.navigate(SettingsPageRoute(it.name)) },
                                 onOpenNotifications = { navController.navigate(AlertsRoute) },
                             )
@@ -368,6 +371,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                                 snackbarHostState = snackbarHostState,
                                 onLogin = { navController.navigate(LoginRoute) },
                                 onSignedOut = ::backToOverview,
+                                shellScope = shellScope,
                                 page = settingsPageOf(entry.toRoute<SettingsPageRoute>().page),
                             )
                         }
