@@ -91,8 +91,7 @@ internal class LogFileWriter(
                     continue
                 }
                 if (!keep()) continue
-                val timestamp = entry.at.format(dateTimeFormatter)
-                buffer.writeString("$timestamp ${levelName(entry.level)} ${entry.tag}: ${entry.message}\n")
+                buffer.writeString(lineOf(entry))
                 sinceFlush++
                 if (sinceFlush >= 20) {
                     buffer.flush()
@@ -127,6 +126,15 @@ internal class LogFileWriter(
     }
 
     companion object {
+        /** Appends one line and closes the file: for a process about to end, which no queue survives. */
+        fun appendNow(file: Path, entry: LogEntry) {
+            file.parent?.mkdirs()
+            SystemFileSystem.sink(file, append = true).buffered().use { it.writeString(lineOf(entry)) }
+        }
+
+        private fun lineOf(entry: LogEntry) =
+            "${entry.at.format(dateTimeFormatter)} ${levelName(entry.level)} ${entry.tag}: ${entry.message}\n"
+
         private val dateTimeFormatter = LocalDateTime.Format {
             date(LocalDate.Formats.ISO)
             char(' ')

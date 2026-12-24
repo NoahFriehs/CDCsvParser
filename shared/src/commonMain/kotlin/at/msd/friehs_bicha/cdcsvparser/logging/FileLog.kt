@@ -195,6 +195,14 @@ class FileLog {
             logQueue.trySend(LogEntry(LogLevel.ERROR, tag, "Error: $message"))
         }
 
+        /** [e] for an uncaught exception: on disk when it returns, since the process ends right after. */
+        fun crash(tag: String?, message: String) {
+            if (!logIsEnabled) return
+            console.println(LogLevel.ERROR, tag, message)
+            if (!isInitialized || !LocalData.keeps) return
+            LogFileWriter.appendNow(getLogFiles(), LogEntry(LogLevel.ERROR, tag, "Error: $message"))
+        }
+
         /**
          * Send a WARN log message.
          * @param tag Used to identify the source of the log message.

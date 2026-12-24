@@ -109,12 +109,12 @@ class App : Application() {
             try {
                 val out = StringWriter()
                 throwable.printStackTrace(PrintWriter(out))
-                FileLog.e(
+                FileLog.crash(
                     "Crash",
                     "uncaught on '${thread.name}': ${throwable.javaClass.name}: ${throwable.message}\n$out",
                 )
-            } catch (_: Exception) {
-                // Logging must never mask the crash.
+            } catch (_: Throwable) {
+                // Logging must never mask the crash, not even when it is out of memory.
             }
             previous?.uncaughtException(thread, throwable)
         }
