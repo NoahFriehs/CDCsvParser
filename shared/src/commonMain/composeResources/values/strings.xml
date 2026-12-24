@@ -169,7 +169,7 @@
     <string name="deleteQuestion">Deletes your account and its cloud backup for good. The data on this device stays.</string>
     <string name="user_needs_to_autheticate">The cloud backup was deleted, the account not yet: sign in again and delete it once more.</string>
     <string name="filter_coin_list">Filter coin list</string>
-    <string name="sort_amount">Amount €</string>
+    <string name="sort_amount">Value</string>
     <string name="sort_amount_asset">Amount (coins)</string>
     <string name="sort_percent">Percent</string>
     <string name="sort_transactions">Transactions</string>

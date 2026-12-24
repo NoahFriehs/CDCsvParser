@@ -159,7 +159,7 @@
     <string name="deleteQuestion">Löscht Ihr Konto und dessen Cloud-Sicherung endgültig. Die Daten auf diesem Gerät bleiben.</string>
     <string name="load_latest_from_database">Letzten Stand laden</string>
     <string name="filter_coin_list">Liste filtern</string>
-    <string name="sort_amount">Wert €</string>
+    <string name="sort_amount">Wert</string>
     <string name="sort_amount_asset">Menge (Coins)</string>
     <string name="sort_percent">Prozent</string>
     <string name="sort_transactions">Transaktionen</string>
