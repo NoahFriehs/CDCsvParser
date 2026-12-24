@@ -117,7 +117,9 @@ class PriceApiKeyHostTest {
             }
         }
         try {
-            val client = httpClient(OkHttp.create(), timeouts, followRedirects = false)
+            // Generous limits: on a busy machine the first call alone can take seconds, and speed is not the point.
+            val patient = HttpTimeouts(20_000, 20_000, 30_000)
+            val client = httpClient(OkHttp.create(), patient, followRedirects = false)
             val status = runBlocking { client.get("http://127.0.0.1:${server.localPort}/start").status.value }
             assertEquals(302, status)
         } finally {
