@@ -184,4 +184,16 @@ class PreferenceKeysTest {
         assertEquals("x,y", PreferenceStore.cachedString("model_files"))
         assertEquals("f=${AppType.values().last().name}", PreferenceStore.cachedString("file_types"))
     }
+
+    @Test
+    fun aFileKeepsItsProfileUntilItIsDeleted() {
+        PreferenceStore.applyLoaded(emptyMap())
+        val line = "MP;u1;My bank;d=%3B|c.date=Datum|c.amount=Betrag"
+        ImportPrefs.setFileProfile("a.csv", line)
+        ImportPrefs.setFileProfile("b.csv", line)
+        assertEquals(line, ImportPrefs.fileProfile("a.csv"))
+        ImportPrefs.forgetFileProfiles(listOf("a.csv", "never.csv"))
+        assertNull(ImportPrefs.fileProfile("a.csv"))
+        assertEquals(line, ImportPrefs.fileProfile("b.csv"))
+    }
 }

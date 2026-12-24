@@ -27,6 +27,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreFeed
 import at.msd.friehs_bicha.cdcsvparser.core.CoreFx
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.ImportProblem
 import at.msd.friehs_bicha.cdcsvparser.core.ParseData
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
@@ -38,6 +39,9 @@ import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.duplicates_skipped
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_while_parsing
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_file_left_out
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_model_file_unreadable
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_two_own_exports
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_file_missing
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_updated_existing
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.parsing_timeout
@@ -188,7 +192,15 @@ class OverviewViewModel : ViewModel() {
         isParsing = false
         notes?.drop()
         // The feeds keep the last posted model: every tab keeps showing it.
-        events.trySend(OverviewNote(Res.string.error_while_parsing, long = true))
+        val note = when (val problem = core.importProblemAt(count)) {
+            ImportProblem.TwoOwnExports -> OverviewNote(Res.string.import_two_own_exports, long = true)
+            is ImportProblem.UnreadableModelFile ->
+                OverviewNote(Res.string.import_model_file_unreadable, ImportDispatch.displayName(problem.fileName), long = true)
+            is ImportProblem.FileLeftOut ->
+                OverviewNote(Res.string.import_file_left_out, ImportDispatch.displayName(problem.fileName), long = true)
+            null -> OverviewNote(Res.string.error_while_parsing, long = true)
+        }
+        events.trySend(note)
     }
 
     private fun armWatchdog() {

@@ -52,10 +52,18 @@ class CoreService private constructor() {
         scope.launch { handleImport(data, fileName, mode) }
     }
 
-    fun dispatchCombined(fileNames: List<String>, mode: Int) {
+    fun dispatchCombined(fileNames: List<String>, mode: Int, toCloud: Boolean) {
         scope.launch {
             FileLog.i(TAG, "Parsing combined import: ${fileNames.size} file(s), mode $mode")
-            parseCombinedSelection(ArrayList(fileNames), mode)
+            val landed = parseCombinedSelection(ArrayList(fileNames), mode)
+            if (toCloud) uploadAfter(landed, emptiedByUser = false)
+        }
+    }
+
+    fun dispatchFileImport(fileName: String, mode: Int, toCloud: Boolean) {
+        scope.launch {
+            val landed = handleFileImport(fileName, mode)
+            if (toCloud) uploadAfter(landed, emptiedByUser = false)
         }
     }
 
@@ -64,9 +72,20 @@ class CoreService private constructor() {
         scope.launch { sync.load(this@CoreService) }
     }
 
-    fun dispatchSaveToCloud() {
+    fun dispatchSaveToCloud(emptiedByUser: Boolean) {
+        scope.launch { uploadAfter(landed = true, emptiedByUser) }
+    }
+
+    /** The cloud copy follows a change of the model, in the job that made it (core thread). */
+    private suspend fun uploadAfter(landed: Boolean, emptiedByUser: Boolean) {
         val sync = cloudSync ?: return
-        scope.launch { sync.save(this@CoreService) }
+        val hasRows = getModes() > 0
+        val hasSheet = hasRows || OwnExportSheet.lines(csvExport().orEmpty()).isNotEmpty()
+        if (CloudSaveRule.mayUpload(landed, hasRows, hasSheet, emptiedByUser)) {
+            sync.save(this)
+        } else {
+            FileLog.w(TAG, "No cloud save: ${if (landed) "the model is empty" else "the import did not land"}.")
+        }
     }
 
     /**
@@ -298,6 +317,14 @@ class CoreService private constructor() {
             if (!isCoreInitialized) return@onCoreThread false
             instance.ensureLiveCore()
             sheetDelete(kindId)
+        }
+
+        /** Deletes the saved mapping profile [id]; the files imported with it keep reading through it. */
+        fun deleteProfile(id: String): Boolean = onCoreThread {
+            if (!isCoreInitialized) return@onCoreThread false
+            instance.ensureLiveCore()
+            MappedImport.keepForModelFiles(id)
+            sheetDelete("MP$id")
         }
 
         fun sheetLines(kind: String): List<String> = onCoreThread {
@@ -726,6 +753,19 @@ class CoreService private constructor() {
         val cardTransactionsFeed = CoreFeed<ArrayList<Transaction>>()
         val assetMaps = CoreFeed<ArrayList<AssetEntry>>()
         val errorCounter = CoreFeed<Int>()
+
+        /** The newest refused import and the [errorCounter] value it was reported as. */
+        @Volatile private var lastProblem: Pair<Int, ImportProblem>? = null
+
+        /** What the error reported as [count] was, when the screen can say more than "it failed". */
+        fun importProblemAt(count: Int): ImportProblem? = lastProblem?.takeIf { it.first == count }?.second
+
+        /** Reports a refused import with its [problem]. */
+        internal fun importFailed(problem: ImportProblem) {
+            val count = (errorCounter.value ?: 0) + 1
+            lastProblem = count to problem
+            errorCounter.post(count)
+        }
         val priceProvider: AssetValue = AssetValue.getInstance()
 
         val path: String
@@ -780,11 +820,12 @@ class CoreService private constructor() {
 
         /**
          * Imports one history file INTO the model (the other part's files
-         * stay - see [handleFileImport]); [mode] = the fallback type.
+         * stay - see [handleFileImport]); [mode] = the fallback type,
+         * [toCloud] = the cloud copy follows once the import landed.
          */
-        fun importFile(fileName: String, mode: Int) {
+        fun importFile(fileName: String, mode: Int, toCloud: Boolean = false) {
             FileLog.i(TAG, "Core dispatch: file import $fileName")
-            instance.scope.launch { instance.handleFileImport(fileName, mode) }
+            instance.dispatchFileImport(fileName, mode, toCloud)
         }
 
         /** [importFile], waiting for it (a background sync: the process may end right after). */
@@ -821,12 +862,12 @@ class CoreService private constructor() {
          * the union model (init + dedup appends) is built on the cpp-core
          * thread. [mode] is the per-file fallback type.
          */
-        fun importCombined(fileNames: List<String>, mode: Int) {
+        fun importCombined(fileNames: List<String>, mode: Int, toCloud: Boolean = false) {
             check(fileNames.size >= 2) {
                 "importCombined needs at least 2 file names"
             }
             FileLog.i(TAG, "Core dispatch: combined import of ${fileNames.size} files")
-            instance.dispatchCombined(fileNames, mode)
+            instance.dispatchCombined(fileNames, mode, toCloud)
         }
 
         /** Restores the model from the signed-in user's encrypted cloud document. */
@@ -846,11 +887,14 @@ class CoreService private constructor() {
         }
 
 
-        /** Saves the current model to the signed-in user's encrypted cloud document. */
-        fun saveToCloud() {
+        /**
+         * Saves the current model to the signed-in user's encrypted cloud
+         * document; [emptiedByUser] = also a model with nothing left in it.
+         */
+        fun saveToCloud(emptiedByUser: Boolean = false) {
             if (isCoreInitialized) {
                 FileLog.i(TAG, "Core dispatch: cloud save")
-                instance.dispatchSaveToCloud()
+                instance.dispatchSaveToCloud(emptiedByUser)
                 return
             }
             // The C++ core is the only save source: without the native

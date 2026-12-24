@@ -88,4 +88,45 @@ class ImportCompositionTest {
             compose(listOf("cdc.csv", "tr1.csv", "flatex1.csv"), "flatex2.csv"),
         )
     }
+
+    private fun parseOrder(vararg files: String) = ImportComposition.parseOrder(files.toList()) { types[it] }
+
+    @Test
+    fun aCombinedSelectionStartsWithTheOwnExport() {
+        val expected = listOf("backup.csv", "cdc.csv", "curve.csv")
+        assertEquals(expected, parseOrder("cdc.csv", "curve.csv", "backup.csv"))
+        assertEquals(expected, parseOrder("cdc.csv", "backup.csv", "curve.csv"))
+        assertEquals(expected, parseOrder("backup.csv", "cdc.csv", "curve.csv"))
+    }
+
+    @Test
+    fun aSelectionWithoutAnOwnExportKeepsItsOrder() {
+        assertEquals(listOf("kraken.csv", "mystery.csv", "cdc.csv"), parseOrder("kraken.csv", "mystery.csv", "cdc.csv"))
+    }
+
+    @Test
+    fun twoOwnExportsHaveNoCombinedOrder() {
+        assertEquals(null, ImportComposition.parseOrder(listOf("a.csv", "cdc.csv", "b.csv")) {
+            if (it == "cdc.csv") AppType.CdCsvParser else AppType.OwnExport
+        })
+    }
+
+    @Test
+    fun aModelFileNobodyCanReadStopsTheImport() {
+        val model = listOf("cdc.csv", "mystery.csv", "curve.csv")
+        assertEquals("mystery.csv", ImportComposition.unreadable(model, "kraken.csv") { types[it] })
+        // The file itself is being imported again (mapped anew): that is the way out.
+        assertEquals(null, ImportComposition.unreadable(model, "mystery.csv") { types[it] })
+        assertEquals(null, ImportComposition.unreadable(listOf("cdc.csv"), "mystery.csv") { types[it] })
+    }
+
+    @Test
+    fun aModelFileThatFailedOnceStaysInTheModel() {
+        val before = listOf("cdc.csv", "mapped.csv")
+        val files = listOf("cdc.csv", "mapped.csv", "new.csv", "empty.csv")
+        assertEquals(
+            listOf("cdc.csv", "mapped.csv", "new.csv"),
+            ImportComposition.modelAfter(before, files, read = setOf("cdc.csv", "new.csv")),
+        )
+    }
 }

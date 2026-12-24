@@ -189,7 +189,7 @@ fun ImportProfilesSheet(onDismiss: () -> Unit) {
             destructive = true,
             onConfirm = {
                 scope.launch {
-                    coreOrBusy { CoreService.sheetDeleteEntry("MP${profile.id}") } ?: return@launch
+                    coreOrBusy { CoreService.deleteProfile(profile.id) } ?: return@launch
                     version++
                 }
             },

@@ -139,6 +139,7 @@ object ImportDispatch {
      */
     suspend fun filesDeleted(names: Collection<String>) {
         refreshHistory()
+        ImportPrefs.forgetFileProfiles(names)
         coreOrBusy { rebuildWithout(ImportPrefs.modelFiles, names) }
     }
 
@@ -155,7 +156,7 @@ object ImportDispatch {
         when (remaining.size) {
             0 -> {
                 CoreService.clearImported()
-                saveToCloudIfSignedIn()
+                if (cloudSignedIn()) core.saveToCloud(emptiedByUser = true)
             }
             1 -> importHistoryFile(remaining.single())
             else -> importCombined(remaining)
@@ -178,8 +179,7 @@ object ImportDispatch {
         FileLog.d(TAG, "Import dispatched: combined ${selection.size} file(s) (mode $mode)")
         publish(dedupNote = false)
         Benchmarker.start()
-        core.importCombined(selection, mode)
-        if (cloudSync) saveToCloudIfSignedIn()
+        core.importCombined(selection, mode, toCloud = cloudSync && cloudSignedIn())
         return true
     }
 
@@ -266,24 +266,21 @@ object ImportDispatch {
         FileLog.d(TAG, "Import dispatched: ${file.name} (${file.length()} bytes, mode $mode)")
         publish(dedupNote)
         Benchmarker.start()
-        core.importFile(file.name, mode)
-        if (cloudSync) saveToCloudIfSignedIn()
+        core.importFile(file.name, mode, toCloud = cloudSync && cloudSignedIn())
     }
 
     private fun publish(dedupNote: Boolean, restored: Boolean = false) {
         _runs.value = ImportRun(nextSeq.incrementAndGet(), dedupNote, restored)
     }
 
-    /** A signed-in user's cloud copy follows every import (queued after the parse on the cpp-core thread). */
-    private fun saveToCloudIfSignedIn() {
-        if (cloudSignedIn()) core.saveToCloud()
-    }
-
     fun historyFiles(): List<Path> =
         AppDirs.filesDir.listFiles().orEmpty().filter { it.isFile && it.name.endsWith(".csv") }
 
     private fun newestHistoryDisplayName(): String? {
-        val newest = historyFiles().maxByOrNull { it.lastModified() }?.name ?: return null
-        return historyTimeOf(newest)?.let { DateFormats.dayTime(it) } ?: newest.removeSuffix(".csv")
+        return displayName(historyFiles().maxByOrNull { it.lastModified() }?.name ?: return null)
     }
+
+    /** How the history lists [fileName]: its upload time, else the bare name. */
+    fun displayName(fileName: String): String =
+        historyTimeOf(fileName)?.let { DateFormats.dayTime(it) } ?: fileName.removeSuffix(".csv")
 }

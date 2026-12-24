@@ -4,6 +4,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.general.HistoryFileUtil
 import at.msd.friehs_bicha.cdcsvparser.general.ImportNotes
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.COMBINED_SELECTION
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.FILE_PROFILES
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.FILE_TYPES
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.MODEL_FILES
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.PARTIAL_IMPORT_FILES
@@ -46,6 +47,35 @@ object ImportPrefs {
             val type = AppType.safeFromName(entry.substringAfter('=', ""))
             if (name.isEmpty() || type == null) null else name to type
         }.toMap()
+
+    /**
+     * The profile line a mapped file was imported with: its rows are read
+     * from the file again on every rebuild, also after the user deleted the
+     * profile. Null = none kept.
+     */
+    fun fileProfile(fileName: String): String? {
+        PreferenceStore.awaitLoaded()
+        return fileProfiles()[fileName]
+    }
+
+    fun setFileProfile(fileName: String, profileLine: String) {
+        PreferenceStore.awaitLoaded()
+        writeFileProfiles(fileProfiles() + (fileName to profileLine))
+    }
+
+    fun forgetFileProfiles(fileNames: Collection<String>) {
+        PreferenceStore.awaitLoaded()
+        val kept = fileProfiles()
+        if (fileNames.any { it in kept }) writeFileProfiles(kept - fileNames.toSet())
+    }
+
+    private fun writeFileProfiles(profiles: Map<String, String>) =
+        PreferenceStore.write(FILE_PROFILES, profiles.entries.joinToString("\n") { "${it.key}\t${it.value}" })
+
+    private fun fileProfiles(): Map<String, String> =
+        PreferenceStore.cachedString(FILE_PROFILES).orEmpty().lines()
+            .filter { '\t' in it }
+            .associate { it.substringBefore('\t') to it.substringAfter('\t') }
 
     /**
      * The history file names of the persisted combined view (empty = the

@@ -32,6 +32,9 @@ interface CoreSource {
     val lastDuplicateSkips: Long
 
     val errorCounter: CoreFeed<Int>
+
+    /** What the error reported as [count] was, when known. */
+    fun importProblemAt(count: Int): ImportProblem? = null
     val parsedDataFeed: CoreFeed<ParseData>
     val chartSeriesFeed: CoreFeed<ChartSeries>
     val transactionsFeed: CoreFeed<ArrayList<Transaction>>
@@ -70,19 +73,23 @@ interface CoreSource {
     /** Imports one CSV (a private-storage file name, or raw lines). */
     fun importData(data: ArrayList<String>?, mode: Int, fileName: String? = null)
 
-    /** Imports one history file into the model (the other part's files stay). */
-    fun importFile(fileName: String, mode: Int)
+    /**
+     * Imports one history file into the model (the other part's files stay);
+     * [toCloud] = the cloud copy follows once the import landed.
+     */
+    fun importFile(fileName: String, mode: Int, toCloud: Boolean)
 
     /**
      * Dispatches a COMBINED multi-file import (union view) for the given
      * history file names; needs at least 2, runs on the cpp-core thread.
      */
-    fun importCombined(fileNames: List<String>, mode: Int)
+    fun importCombined(fileNames: List<String>, mode: Int, toCloud: Boolean)
 
     fun fastStart()
     fun loadSavedModel()
     fun loadFromCloud()
-    fun saveToCloud()
+    /** [emptiedByUser] = the user removed the last file: the cloud copy may become empty too. */
+    fun saveToCloud(emptiedByUser: Boolean = false)
     fun refreshPricesIfStale()
 }
 
@@ -104,6 +111,8 @@ object Core : CoreSource {
 
     override val errorCounter: CoreFeed<Int>
         get() = CoreService.errorCounter
+
+    override fun importProblemAt(count: Int): ImportProblem? = CoreService.importProblemAt(count)
 
     override val parsedDataFeed: CoreFeed<ParseData>
         get() = CoreService.parsedDataFeed
@@ -160,10 +169,11 @@ object Core : CoreSource {
         fileName: String?,
     ) = CoreService.importData(data, mode, fileName)
 
-    override fun importFile(fileName: String, mode: Int) = CoreService.importFile(fileName, mode)
+    override fun importFile(fileName: String, mode: Int, toCloud: Boolean) =
+        CoreService.importFile(fileName, mode, toCloud)
 
-    override fun importCombined(fileNames: List<String>, mode: Int) =
-        CoreService.importCombined(fileNames.toList(), mode)
+    override fun importCombined(fileNames: List<String>, mode: Int, toCloud: Boolean) =
+        CoreService.importCombined(fileNames.toList(), mode, toCloud)
 
     override fun fastStart() = CoreService.fastStart()
 
@@ -171,7 +181,7 @@ object Core : CoreSource {
 
     override fun loadFromCloud() = CoreService.loadFromCloud()
 
-    override fun saveToCloud() = CoreService.saveToCloud()
+    override fun saveToCloud(emptiedByUser: Boolean) = CoreService.saveToCloud(emptiedByUser)
 
     override fun refreshPricesIfStale() = CoreService.refreshPricesIfStale()
 }

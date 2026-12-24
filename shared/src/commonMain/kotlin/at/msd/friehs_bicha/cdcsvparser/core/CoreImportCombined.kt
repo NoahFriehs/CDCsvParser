@@ -2,6 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.core
 
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.PARSE_BUDGET_MS
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.errorCounter
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.importFailed
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.isCoreInitialized
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.isRunning
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.lastDuplicateSkips
@@ -10,6 +11,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.lastParseUnpro
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.logFilePath
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.savePath
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
+import at.msd.friehs_bicha.cdcsvparser.app.ImportComposition
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
 import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
@@ -20,8 +22,8 @@ import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 private const val TAG = "CoreService"
 
 /**
- * Combined import of a multi-file selection (the union view): file 1
- * goes through the normal init path (REPLACE, the C++ side), files
+ * Combined import of a multi-file selection (the union view), parsed in
+ * [ImportComposition.parseOrder]: file 1 goes through the normal init path (REPLACE, the C++ side), files
  * 2..N are appended to the live core - the core skips and COUNTS
  * rows that are exact-tuple duplicates of rows already present (date,
  * description, amount, currency), so overlapping selections never
@@ -38,52 +40,64 @@ private const val TAG = "CoreService"
  * success the normal post-parse post (prices + feeds) happens
  * exactly ONCE over the union.
  *
- * [fileNames] are file names in [filesDir] (the history entries' stable
+ * [selection] are file names in [filesDir] (the history entries' stable
  * names); [settingsMode] is the AppType ordinal the settings currently
  * carry - the fallback for files without a distinctive header, exactly
- * as for a single import.
+ * as for a single import. False = the live model is the one from before.
  */
-internal fun CoreService.parseCombinedSelection(fileNames: List<String>, settingsMode: Int) {
+internal fun CoreService.parseCombinedSelection(selection: List<String>, settingsMode: Int): Boolean {
     if (!isCoreInitialized) {
-        FileLog.w(TAG, "Combined selection needs the C++ core path; refusing ${fileNames.size} file(s).")
+        FileLog.w(TAG, "Combined selection needs the C++ core path; refusing ${selection.size} file(s).")
         errorCounter.post(errorCounter.value?.plus(1) ?: 1)
-        return
+        return false
     }
-    if (fileNames.size < 2) {
-        FileLog.w(TAG, "Combined selection needs at least 2 files, got ${fileNames.size}.")
-        return
+    if (selection.size < 2) {
+        FileLog.w(TAG, "Combined selection needs at least 2 files, got ${selection.size}.")
+        return false
     }
-    FileLog.i(TAG, "Parsing combined selection: ${fileNames.size} file(s) -> one union model")
+    FileLog.i(TAG, "Parsing combined selection: ${selection.size} file(s) -> one union model")
     val appTypeFromSettings = AppType.safeFromOrdinal(settingsMode)
 
-    val contents = ArrayList<List<String>>(fileNames.size)
-    for (name in fileNames) {
+    val contents = HashMap<String, List<String>>(selection.size)
+    for (name in selection) {
         val data = try {
             FileUtil.getFileContent(Path(AppDirs.filesDir, name))
         } catch (e: IOException) {
             FileLog.e(TAG, "Combined selection: reading $name from storage failed: $e")
             errorCounter.post(errorCounter.value?.plus(1) ?: 1)
-            return
+            return false
         }
-        contents.add(data)
+        contents[name] = data
+    }
+
+    // The saved mapping profiles decide some of the types.
+    keepStoredSheet()
+    val before = ImportPrefs.modelFiles
+    if (refuseUnreadable(before.filter { it in contents }, null) { typeOfFile(it) }) return false
+    val types = selection.associateWith { name ->
+        detectAppType(contents.getValue(name), ImportPrefs.fileType(name) ?: appTypeFromSettings, name)
+    }
+    val fileNames = ImportComposition.parseOrder(selection) { types[it] }
+    if (fileNames == null) {
+        FileLog.w(TAG, "Combined selection: more than one own export, each a whole model; refused.")
+        importFailed(ImportProblem.TwoOwnExports)
+        return false
     }
 
     // File 1: the normal init path (REPLACE semantics).
-    fun fallbackFor(name: String) = ImportPrefs.fileType(name) ?: appTypeFromSettings
-    val firstType = detectAppType(contents[0], fallbackFor(fileNames[0]), fileNames[0])
+    val firstType = types.getValue(fileNames[0])
     val firstMode = CoreModeMapper.toCoreMode(firstType)
     if (firstMode == null) {
         FileLog.e(TAG, "Combined selection: the first file has no supported core mode.")
         errorCounter.post(errorCounter.value?.plus(1) ?: 1)
-        return
+        return false
     }
-    keepStoredSheet()
     CoreFx.handCachedRates()
-    val firstArray = coreInput(firstType, fileNames[0], contents[0])
+    val firstArray = coreInput(firstType, fileNames[0], contents.getValue(fileNames[0]))
     if (!initWithData(firstArray, firstMode, logFilePath, PARSE_BUDGET_MS)) {
         FileLog.w(TAG, "Combined selection: initialization with the first file failed; aborting.")
         errorCounter.post(errorCounter.value?.plus(1) ?: 1)
-        return
+        return false
     }
     if (firstType == AppType.Custom) MappedImport.committed(fileNames[0])
     var totalFailedLines = getFailedLines().coerceAtLeast(0)
@@ -103,14 +117,14 @@ internal fun CoreService.parseCombinedSelection(fileNames: List<String>, setting
 
     // Files 2..N: the dedup append. The TM carries each file's own
     // failed-line count after the call, so accumulate per success.
-    var skippedFiles = 0
+    val skippedFiles = mutableListOf<String>()
     for (i in 1 until fileNames.size) {
-        val data = contents[i]
-        val type = detectAppType(data, fallbackFor(fileNames[i]), fileNames[i])
+        val data = contents.getValue(fileNames[i])
+        val type = types.getValue(fileNames[i])
         val coreMode = CoreModeMapper.toCoreMode(type)
         if (coreMode == null) {
             FileLog.e(TAG, "Combined selection: ${fileNames[i]} has no supported core mode, skipped.")
-            skippedFiles++
+            skippedFiles += fileNames[i]
             continue
         }
         val array = coreInput(type, fileNames[i], data)
@@ -125,7 +139,7 @@ internal fun CoreService.parseCombinedSelection(fileNames: List<String>, setting
             }
         } else {
             FileLog.w(TAG, "Combined selection: ${fileNames[i]} added no rows, skipped.")
-            skippedFiles++
+            skippedFiles += fileNames[i]
         }
     }
 
@@ -134,7 +148,7 @@ internal fun CoreService.parseCombinedSelection(fileNames: List<String>, setting
         FileLog.w(TAG, "Combined selection skipped $totalFailedLines unparsable line(s) altogether.")
     }
     FileLog.i(TAG,
-        "Combined selection done: ${fileNames.size} file(s), $skippedFiles skipped, " +
+        "Combined selection done: ${fileNames.size} file(s), ${skippedFiles.size} skipped, " +
             "$totalFailedLines failed line(s), $duplicateSkips duplicate row(s) skipped.")
 
     // The success state, readable by the UI: the skip count for the
@@ -147,7 +161,7 @@ internal fun CoreService.parseCombinedSelection(fileNames: List<String>, setting
         FileLog.w(TAG, "Combined selection cut by the budget: $totalUnprocessed row(s) unprocessed in total.")
     }
     ImportPrefs.combinedSelection = fileNames
-    ImportPrefs.modelFiles = fileNames.filter { it in parsedFileNames }
+    ImportPrefs.modelFiles = ImportComposition.modelAfter(before, fileNames, parsedFileNames)
     if (cutFileNames.isNotEmpty()) {
         ImportPrefs.recordPartialImport(cutFileNames)
     }
@@ -163,4 +177,6 @@ internal fun CoreService.parseCombinedSelection(fileNames: List<String>, setting
     }
     provideDataToActivity()
     followUpNativeFx()
+    skippedFiles.firstOrNull()?.let { importFailed(ImportProblem.FileLeftOut(it)) }
+    return true
 }

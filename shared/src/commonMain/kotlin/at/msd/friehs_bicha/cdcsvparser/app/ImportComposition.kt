@@ -45,4 +45,27 @@ object ImportComposition {
         }
         return kept.sortedBy { partOfFile(it) != Part.FULL } + newFile
     }
+
+    /**
+     * The first of the [model]'s files an import must not go on without:
+     * neither its content nor a pick nor a mapping says how to read it, so
+     * its rows would silently leave the model. Null = all are readable.
+     */
+    fun unreadable(model: List<String>, importing: String?, typeOfFile: (String) -> AppType?): String? =
+        model.firstOrNull { it != importing && typeOfFile(it) == null }
+
+    /** The files of the model after an import: the ones read, and those of [before] that failed this time. */
+    fun modelAfter(before: List<String>, files: List<String>, read: Set<String>): List<String> =
+        files.filter { it in read || it in before }
+
+    /**
+     * The order a combined selection is parsed in: the app's own export is a
+     * whole model the core only takes as the first file, so it moves to the
+     * front; the rest keeps its order. Null = two own exports, which cannot
+     * share one model.
+     */
+    fun parseOrder(files: List<String>, typeOfFile: (String) -> AppType?): List<String>? {
+        val (wholeModels, others) = files.partition { typeOfFile(it) == AppType.OwnExport }
+        return if (wholeModels.size > 1) null else wholeModels + others
+    }
 }

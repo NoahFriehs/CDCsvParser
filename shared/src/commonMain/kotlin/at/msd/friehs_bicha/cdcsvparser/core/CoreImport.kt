@@ -2,6 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.core
 
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.PARSE_BUDGET_MS
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.errorCounter
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.importFailed
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.isCoreInitialized
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.isRunning
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.lastDuplicateSkips
@@ -38,30 +39,38 @@ fun CoreService.replaceClearsCombinedState() {
  * Imports one history file INTO the model: the files [ImportComposition]
  * keeps stay, so a card export next to a crypto export shows both. [mode] =
  * the fallback type for a file neither its content nor the user decided.
+ * False = refused or failed; the live model is the one from before.
  */
-internal fun CoreService.handleFileImport(fileName: String, mode: Int) {
+internal fun CoreService.handleFileImport(fileName: String, mode: Int): Boolean {
     val dir = AppDirs.filesDir
     val model = ImportPrefs.modelFiles.filter { Path(dir, it).exists() }
-    val files = ImportComposition.compose(model, fileName, { a, b -> typeOfFile(a)?.let { it == typeOfFile(b) } == true }) { name ->
+    val types = (model + fileName).filterNot { it.startsWith(SYNC_FILE_PREFIX) }.associateWith { typeOfFile(it) }
+    if (refuseUnreadable(model, fileName) { types[it] }) return false
+    val files = ImportComposition.compose(model, fileName, { a, b -> types[a]?.let { it == types[b] } == true }) { name ->
         // Synced sources accumulate next to the user's own imports.
         if (name.startsWith(SYNC_FILE_PREFIX)) {
             ImportComposition.Part.BROKER
         } else {
-            typeOfFile(name)?.let { ImportComposition.partOf(it) }
+            types[name]?.let { ImportComposition.partOf(it) }
         }
     }
-    if (files.size >= 2) {
-        FileLog.i(TAG, "Import of $fileName keeps ${files.size - 1} other file(s): combined model")
-        parseCombinedSelection(files, mode)
-    } else {
-        handleImport(null, fileName, mode)
-    }
+    if (files.size < 2) return handleImport(null, fileName, mode)
+    FileLog.i(TAG, "Import of $fileName keeps ${files.size - 1} other file(s): combined model")
+    return parseCombinedSelection(files, mode)
 }
 
-/**
- * Loads the data from Firebase
- */
-fun CoreService.handleImport(lines: ArrayList<String>?, fileName: String?, mode: Int) {
+/** Reports a model file no import can read any more; true = refuse, the live model stays. */
+internal fun refuseUnreadable(model: List<String>, importing: String?, typeOfFile: (String) -> AppType?): Boolean {
+    val lost = ImportComposition.unreadable(
+        model.filterNot { it.startsWith(SYNC_FILE_PREFIX) }, importing, typeOfFile,
+    ) ?: return false
+    FileLog.w(TAG, "The model file $lost has no mapping any more; the import is refused, the model stays.")
+    importFailed(ImportProblem.UnreadableModelFile(lost))
+    return true
+}
+
+/** Replaces the model with one file (or raw [lines]); false = the live model is the one from before. */
+fun CoreService.handleImport(lines: ArrayList<String>?, fileName: String?, mode: Int): Boolean {
     // Large CSVs (e.g. BlockPit exports) are passed by file name (the
     // file always exists in private app storage) and read here.
     val pendingFile = fileName
@@ -73,7 +82,7 @@ fun CoreService.handleImport(lines: ArrayList<String>?, fileName: String?, mode:
             } catch (e: IOException) {
                 FileLog.e(TAG, "Reading $fileName from storage failed: $e")
                 errorCounter.post((errorCounter.value ?: 0) + 1)
-                return
+                return false
             }
         }
 
@@ -81,7 +90,7 @@ fun CoreService.handleImport(lines: ArrayList<String>?, fileName: String?, mode:
 
         else -> {
             FileLog.e(TAG, "Initialization with data failed. Data is null.")
-            return
+            return false
         }
     }
     val appTypeFromSettings = fileName?.let { ImportPrefs.fileType(it) }
@@ -93,12 +102,12 @@ fun CoreService.handleImport(lines: ArrayList<String>?, fileName: String?, mode:
     if (appType == AppType.BlockPit && !isCoreInitialized) {
         FileLog.e(TAG, "BlockPit files can only be parsed with the C++ core.")
         errorCounter.post((errorCounter.value ?: 0) + 1)
-        return
+        return false
     }
     if ((appType == AppType.Kraken || appType == AppType.Bitpanda) && !isCoreInitialized) {
         FileLog.e(TAG, "$appType files can only be parsed with the C++ core.")
         errorCounter.post((errorCounter.value ?: 0) + 1)
-        return
+        return false
     }
     // The standard family is core-enforced: the Kotlin island's escape
     // parse is retired from the live paths, so a standard-family file
@@ -108,7 +117,7 @@ fun CoreService.handleImport(lines: ArrayList<String>?, fileName: String?, mode:
     if ((appType == AppType.CdCsvParser || appType == AppType.Default) && !isCoreInitialized) {
         FileLog.e(TAG, "Standard files can only be parsed with the C++ core.")
         errorCounter.post((errorCounter.value ?: 0) + 1)
-        return
+        return false
     }
     when (isCoreInitialized) {
         true -> {
@@ -116,7 +125,7 @@ fun CoreService.handleImport(lines: ArrayList<String>?, fileName: String?, mode:
             if (coreMode == null) {
                 FileLog.e(TAG, "AppType $appType is not supported by the C++ core.")
                 errorCounter.post((errorCounter.value ?: 0) + 1)
-                return
+                return false
             }
             keepStoredSheet()
             CoreFx.handCachedRates()
@@ -157,7 +166,7 @@ fun CoreService.handleImport(lines: ArrayList<String>?, fileName: String?, mode:
                 // initWithData failed: Transactions is empty") to core.log.
                 FileLog.w(TAG, "Initialization with data failed (${data.size} lines, mode $coreMode, type $appType).")
                 errorCounter.post(errorCounter.value?.plus(1) ?: 1)
-                return
+                return false
             }
             checkAndSetModes()
             // Persist the parsed C++ state for the next fast start
@@ -180,9 +189,10 @@ fun CoreService.handleImport(lines: ArrayList<String>?, fileName: String?, mode:
             // broken install - never an uncaught throw).
             FileLog.e(TAG, "The C++ core is unavailable; the import cannot be parsed.")
             errorCounter.post((errorCounter.value ?: 0) + 1)
+            return false
         }
     }
 
     provideDataToActivity()
-
+    return true
 }

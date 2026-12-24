@@ -40,12 +40,12 @@ class ChartPanelBusyTest {
             if (busy) throw CoreBusyException(TimeoutException()) else listOf("2026-12-01;12.5")
         override fun getAssetMap(walletId: Int): WalletAssets = throw UnsupportedOperationException()
         override fun importData(data: ArrayList<String>?, mode: Int, fileName: String?) = Unit
-        override fun importFile(fileName: String, mode: Int) = Unit
-        override fun importCombined(fileNames: List<String>, mode: Int) = Unit
+        override fun importFile(fileName: String, mode: Int, toCloud: Boolean) = Unit
+        override fun importCombined(fileNames: List<String>, mode: Int, toCloud: Boolean) = Unit
         override fun fastStart() = Unit
         override fun loadSavedModel() = Unit
         override fun loadFromCloud() = Unit
-        override fun saveToCloud() = Unit
+        override fun saveToCloud(emptiedByUser: Boolean) = Unit
         override fun refreshPricesIfStale() = Unit
     }
 

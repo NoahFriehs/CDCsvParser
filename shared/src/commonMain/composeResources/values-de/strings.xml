@@ -166,6 +166,9 @@
     <string name="account_delete_failed">Der Account konnte nicht gelöscht werden. Versuche es später erneut.</string>
     <string name="user_deleted">Account wurde gelöscht</string>
     <string name="parsing_timeout">Das Analysieren war nicht rechtzeitig fertig</string>
+    <string name="import_model_file_unreadable">Nichts importiert: Die Zuordnung Ihrer Datei vom %1$s fehlt. Wählen Sie diese Datei erneut aus, um sie zuzuordnen.</string>
+    <string name="import_file_left_out">Die Datei vom %1$s hat keine Zeilen ergeben und wurde ausgelassen</string>
+    <string name="import_two_own_exports">Bitte nur einen Export dieser App auswählen: Jeder ist eine vollständige Sicherung</string>
     <string name="error_while_parsing">Fehler beim Analysieren</string>
     <string name="error_saving_data">Fehler beim Speichern der Daten</string>
     <string name="password_reset_email_sent">Passwort-Reset-E-Mail gesendet</string>
