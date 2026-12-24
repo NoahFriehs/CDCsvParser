@@ -1,17 +1,15 @@
 package at.msd.friehs_bicha.cdcsvparser.util
 
 import android.content.Context
-import android.widget.Toast
-import at.msd.friehs_bicha.cdcsvparser.App
+import at.msd.friehs_bicha.cdcsvparser.core.CloudKey
 import at.msd.friehs_bicha.cdcsvparser.core.CloudSaveResult
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_loading_data
 import com.google.android.gms.tasks.Task
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.Blob
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
 import javax.crypto.SecretKey
 import kotlinx.coroutines.CompletableDeferred
@@ -37,9 +35,10 @@ class FirebaseUtil(private val context: Context) {
         fun getUserDataFromFirestore(
             uid: String,
             db: FirebaseFirestore,
+            source: Source = Source.DEFAULT,
             callbackMethod: (Result<HashMap<String, Any>>) -> Unit
         ) {
-            db.collection("user").document(uid).get()
+            db.collection("user").document(uid).get(source)
                 .addOnSuccessListener { document ->
                     if (document != null && document.exists()) {
                         callbackMethod(
@@ -55,7 +54,6 @@ class FirebaseUtil(private val context: Context) {
                     }
                 }
                 .addOnFailureListener { exception ->
-                    Toasts.show(App.instance, Res.string.error_loading_data)
                     FileLog.e("FirebaseUtil", "Error getting documents: $exception")
                     callbackMethod(Result.failure(exception))
                 }
@@ -106,9 +104,8 @@ class FirebaseUtil(private val context: Context) {
          * `appSettings` (the compatibility gate, in the clear by design)
          * + the payload ciphertext + the cipher metadata (version, key
          * model, a fresh random salt + the iteration count for the
-         * password model). The key model comes from the settings
-         * preference; [password] overrides the stored one (a password
-         * change writes under the new one before storing it).
+         * password model). [cloudKey] = the stored one, except for a key
+         * change (it writes under the new one before storing it).
          *
          * @throws IllegalStateException when the device has no key for
          * the selected model (e.g. empty password while in password
@@ -117,9 +114,9 @@ class FirebaseUtil(private val context: Context) {
         fun buildEncryptedUserDoc(
             appSettings: HashMap<String, Any>,
             payload: Map<String, Any?>,
-            password: String? = null,
+            cloudKey: CloudKey = CloudKey(ServicePrefs.cloudKeyModel, ServicePrefs.cloudPassword),
         ): HashMap<String, Any> {
-            val keyModel = ServicePrefs.cloudKeyModel
+            val keyModel = cloudKey.model
             val kdfSalt: ByteArray? =
                 if (keyModel == CoreCipher.KEY_MODEL_PASSWORD) CoreCipher.randomKdfSalt() else null
             val kdfIterations: Int? =
@@ -128,7 +125,7 @@ class FirebaseUtil(private val context: Context) {
                 keyModel,
                 kdfSalt,
                 kdfIterations,
-                password ?: ServicePrefs.cloudPassword,
+                cloudKey.password,
             )
                 ?: throw IllegalStateException("no local encryption key for model: $keyModel")
             val doc = HashMap<String, Any>()
@@ -180,7 +177,7 @@ class FirebaseUtil(private val context: Context) {
                 if (error != null) FileLog.e("FirebaseUtil", "Cloud save failed: $error")
                 result.complete(
                     when {
-                        error is FirebaseFirestoreException && error.code in NO_CONNECTION -> CloudSaveResult.OFFLINE
+                        isOffline(error) -> CloudSaveResult.OFFLINE
                         !done.isSuccessful -> CloudSaveResult.FAILED
                         done.result -> CloudSaveResult.WRITTEN
                         else -> CloudSaveResult.NOT_LOADED_HERE
@@ -198,34 +195,18 @@ class FirebaseUtil(private val context: Context) {
         )
 
         /**
-         * Writes the user document with a single `set` (no field merge: an
-         * encrypted payload makes partial documents meaningless) and
-         * reports the result via toast + log. The SDK's byte type is
-         * [Blob]: raw `byte[]` values are rejected by `set` ("Arrays are
-         * not supported"), so the cipher fields (payload + KDF salt)
-         * cross the SDK boundary wrapped.
+         * Deletes the user document in a transaction: it needs the server, so
+         * without a connection it fails and nothing is queued for later.
          */
-        fun writeUserDoc(
-            uid: String,
-            db: FirebaseFirestore,
-            docFields: HashMap<String, Any>,
-            context: Context,
-            successMessage: String,
-            errorMessage: String,
-        ): Task<Void> {
-            val toWrite = toSdkByteDoc(docFields)
-            val task = db.collection("user").document(uid).set(toWrite)
-            task.addOnCompleteListener { completed ->
-                if (completed.isSuccessful) {
-                    Toast.makeText(context, successMessage, Toast.LENGTH_SHORT).show()
-                    FileLog.i("FirebaseUtil", successMessage)
-                } else {
-                    Toast.makeText(context, errorMessage, Toast.LENGTH_SHORT).show()
-                    FileLog.e("FirebaseUtil", "Error: ${completed.exception}")
-                }
+        fun deleteUserDoc(uid: String, db: FirebaseFirestore): Task<Unit> {
+            val doc = db.collection("user").document(uid)
+            return db.runTransaction { t ->
+                if (t.get(doc).exists()) t.delete(doc)
             }
-            return task
         }
+
+        /** True for "the server did not answer". */
+        fun isOffline(error: Throwable?): Boolean = error is FirebaseFirestoreException && error.code in NO_CONNECTION
     }
 }
 

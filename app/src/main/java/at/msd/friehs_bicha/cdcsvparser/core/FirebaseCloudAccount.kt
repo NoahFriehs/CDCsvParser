@@ -2,6 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.core
 
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.CloudMigration
+import at.msd.friehs_bicha.cdcsvparser.util.FirebaseUtil
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
@@ -50,17 +51,16 @@ object FirebaseCloudAccount : CloudAccount {
             return@withContext CloudAccount.Deletion.NOT_SIGNED_IN
         }
         try {
-            // Offline, Firestore acknowledges a delete only once it reached the server.
-            Tasks.await(
-                Firebase.firestore.collection("user").document(user.uid).delete(),
-                DELETE_TIMEOUT_S,
-                TimeUnit.SECONDS,
-            )
+            Tasks.await(FirebaseUtil.deleteUserDoc(user.uid, Firebase.firestore), DELETE_TIMEOUT_S, TimeUnit.SECONDS)
             FileLog.d(TAG, "User deleted from database.")
         } catch (e: TimeoutException) {
             FileLog.w(TAG, "Document delete not acknowledged: offline")
             return@withContext CloudAccount.Deletion.OFFLINE
         } catch (e: Exception) {
+            if (FirebaseUtil.isOffline(e.cause)) {
+                FileLog.w(TAG, "Document not deleted: offline")
+                return@withContext CloudAccount.Deletion.OFFLINE
+            }
             FileLog.e(TAG, "User could not be deleted from database: $e")
             return@withContext CloudAccount.Deletion.FAILED
         }
@@ -79,6 +79,6 @@ object FirebaseCloudAccount : CloudAccount {
         }
     }
 
-    override suspend fun reEncrypt(oldPassword: String, newPassword: String?): Boolean =
-        CloudMigration.reEncryptUnderCurrentSettings(oldPassword, newPassword).passwordLanded
+    override suspend fun reEncrypt(oldPassword: String, key: CloudKey): Boolean =
+        CloudMigration.reEncrypt(oldPassword, key).keyLanded
 }

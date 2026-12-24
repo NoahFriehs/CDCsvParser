@@ -15,12 +15,12 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.savePath
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.walletNames
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_cannot_decrypt
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_cipher_too_new
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_restore_sheet_kept
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_loading_data
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionData
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 import at.msd.friehs_bicha.cdcsvparser.util.AppTypePrefs
+import at.msd.friehs_bicha.cdcsvparser.util.CloudMigration
 import at.msd.friehs_bicha.cdcsvparser.util.CloudPayloadCodec
 import at.msd.friehs_bicha.cdcsvparser.util.CoreCipher
 import at.msd.friehs_bicha.cdcsvparser.util.FirebaseUtil
@@ -117,6 +117,7 @@ internal suspend fun CoreService.loadFromFirebase(): Boolean {
         uid,
         db
     ) { result ->
+        if (result.isFailure) Toasts.show(App.instance, Res.string.error_loading_data)
         userMapDeferred.complete(result.getOrNull())
     }
 
@@ -178,11 +179,7 @@ internal suspend fun CoreService.loadFromMap(userMap: HashMap<String, Any>, epoc
         ) {
             is CoreCipher.DocPayloadResult.Ready -> resolved.payload
             is CoreCipher.DocPayloadResult.Unreadable -> {
-                val text = if (resolved.reason == CoreCipher.UnreadableReason.CIPHER_TOO_NEW) {
-                    getString(Res.string.cloud_cipher_too_new)
-                } else {
-                    getString(Res.string.cloud_cannot_decrypt)
-                }
+                val text = getString(CloudMigration.textOf(resolved.reason))
                 FileLog.e(TAG, "loadFromMap: cloud document unreadable: ${resolved.reason}")
                 Toasts.show(App.instance, text, Toast.LENGTH_LONG)
                 errorCounter.post((errorCounter.value ?: 0) + 1)

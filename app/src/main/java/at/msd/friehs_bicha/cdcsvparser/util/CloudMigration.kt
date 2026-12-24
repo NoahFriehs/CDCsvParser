@@ -2,20 +2,27 @@ package at.msd.friehs_bicha.cdcsvparser.util
 
 import android.widget.Toast
 import at.msd.friehs_bicha.cdcsvparser.App
+import at.msd.friehs_bicha.cdcsvparser.core.CloudBackup
+import at.msd.friehs_bicha.cdcsvparser.core.CloudKey
+import at.msd.friehs_bicha.cdcsvparser.core.CloudSaveResult
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_cannot_decrypt
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_cipher_too_new
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_key_unavailable
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_password_missing
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_password_wrong
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_reencrypt_failed
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_reencrypt_offline
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_reencrypt_success
-import com.google.android.gms.tasks.Tasks
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.TimeoutException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
-import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.StringResource
 
 /**
  * Cloud-document maintenance runs (both are best-effort and NEVER
@@ -33,14 +40,16 @@ import org.jetbrains.compose.resources.getString
  * fallback), and the one-shot flag is set either way so the start-up
  * check does not retry forever.
  *
- * [reEncryptUnderCurrentSettings] - immediately after a key-model
- * switch (the settings already hold the new model) or on a password
- * Apply (the new password is passed in and stored only once the write
- * landed or is queued): fetch-old -> read under the OLD credentials (the
- * document's own key metadata, but the supplied pre-change password
- * for the password model) -> write under the NEW settings, so there is
- * no window in which the document is unreadable to its owner on
- * another device or a fresh install.
+ * [reEncrypt] - on a key change in the settings (the new key is passed in
+ * and stored only once the write landed): fetch-old -> read under the OLD
+ * credentials (the document's own key metadata, but the supplied
+ * pre-change password for the password model) -> write under the NEW key,
+ * so there is no window in which the document is unreadable to its owner
+ * on another device or a fresh install.
+ *
+ * Both read from the server and write in a transaction that takes only
+ * the document they read: a newer one from another device is never
+ * replaced by an older copy, and nothing is queued offline.
  */
 object CloudMigration {
 
@@ -48,9 +57,6 @@ object CloudMigration {
 
     /** Bounded: maintenance must not pin a start-up coroutine forever. */
     private const val FETCH_TIMEOUT_MS = 60_000L
-
-    /** A write not acknowledged by then is queued (offline). */
-    private const val WRITE_TIMEOUT_MS = 30_000L
 
     /** What a maintenance run did (log-first; only the re-encrypt run toasts). */
     enum class Outcome {
@@ -74,16 +80,12 @@ object CloudMigration {
         /** The document could not be fetched (offline, server error) -
          * it may exist under the old credentials. */
         FETCH_FAILED,
-        /** The write is queued (offline): Firestore keeps it and sends
-         * it when the device is back online. */
-        PENDING,
         /** The document is already under the new password (nothing written). */
         ALREADY_UNDER_NEW;
 
-        /** After this outcome the cloud holds no document under the old password. */
-        val passwordLanded: Boolean
-            get() = this == RE_ENCRYPTED || this == PENDING || this == SIGNED_OUT || this == NO_DOCUMENT ||
-                this == ALREADY_UNDER_NEW
+        /** After this outcome the cloud holds no document under another key. */
+        val keyLanded: Boolean
+            get() = this == RE_ENCRYPTED || this == SIGNED_OUT || this == NO_DOCUMENT || this == ALREADY_UNDER_NEW
     }
 
     /**
@@ -94,8 +96,9 @@ object CloudMigration {
      * purpose) - a signed-out start or a failed fetch simply retries
      * on the next launch.
      */
-    suspend fun runFirstLaunchMigration(): Outcome {
-        val context = App.instance
+    suspend fun runFirstLaunchMigration(): Outcome = CloudBackup.exclusive { encryptLegacyDocument() }
+
+    private suspend fun encryptLegacyDocument(): Outcome {
         if (StartupPrefs.cloudMigrationCompleted) {
             return Outcome.ALREADY_DONE
         }
@@ -137,39 +140,28 @@ object CloudMigration {
                     FileLog.e(TAG, "Migration: legacy document without a usable payload (settings/collections malformed); left alone")
                     return Outcome.UNREADABLE
                 }
-                return finishReEncrypt(
-                    user.uid,
-                    appSettings,
-                    payload,
-                    null,
-                    getString(Res.string.cloud_reencrypt_success),
-                    getString(Res.string.cloud_reencrypt_failed),
-                    context,
-                    onWritten = {
-                        StartupPrefs.markCloudMigrationCompleted()
-                        FileLog.i(TAG, "Migration: legacy document re-encrypted under the key model in force")
-                    },
-                    onFailure = {
-                        FileLog.e(TAG, "Migration: re-encrypt failed; retrying on the next start")
-                    },
-                )
+                val key = CloudKey(ServicePrefs.cloudKeyModel, ServicePrefs.cloudPassword)
+                val outcome = write(user.uid, FirebaseUtil.revisionOf(doc), appSettings, payload, key)
+                if (outcome == Outcome.RE_ENCRYPTED) {
+                    StartupPrefs.markCloudMigrationCompleted()
+                    FileLog.i(TAG, "Migration: legacy document re-encrypted under the key model in force")
+                } else {
+                    FileLog.w(TAG, "Migration: not re-encrypted ($outcome); retrying on the next start")
+                }
+                return outcome
             }
         }
     }
 
     /**
-     * The immediate re-encrypt pass (the "no readability window"
-     * ruling): after the settings were ALREADY flipped to the new key
-     * model / password, this reads the current document under the OLD
-     * credentials and writes it under the NEW settings. [oldPassword]
-     * is the password the document was written with (the pre-change
-     * value); it only matters for a document whose own key metadata
-     * says "password". Signed-out / no-document starts are silent no-
-     * ops (nothing exists to update); a document that cannot be read
-     * is surfaced with a toast and left exactly as found.
+     * Reads the current document under the OLD credentials and writes it
+     * under [key], which the settings do not hold yet. [oldPassword] is the
+     * password the document was written with; it only matters for a document
+     * whose own key metadata says "password". Signed out / no document:
+     * nothing exists to update. A document that cannot be read is surfaced
+     * with a toast and left exactly as found.
      */
-    suspend fun reEncryptUnderCurrentSettings(oldPassword: String, newPassword: String? = null): Outcome {
-        val context = App.instance
+    suspend fun reEncrypt(oldPassword: String, key: CloudKey): Outcome {
         val user = FirebaseAuth.getInstance().currentUser
         if (user == null) {
             FileLog.i(TAG, "Re-encrypt: not signed in, nothing on file to update")
@@ -177,7 +169,7 @@ object CloudMigration {
         }
         val fetched = fetchUserDocResult(user.uid)
         if (fetched.isFailure) {
-            toastReEncryptFailure("fetch failed: ${fetched.exceptionOrNull()?.message}")
+            toastReEncryptFailure("fetch failed: ${fetched.exceptionOrNull()?.message}", Res.string.cloud_reencrypt_offline)
             return Outcome.FETCH_FAILED
         }
         val doc = fetched.getOrNull()?.let { FirebaseUtil.toPlainByteDoc(it) }
@@ -185,7 +177,7 @@ object CloudMigration {
             FileLog.i(TAG, "Re-encrypt: no document, nothing to update")
             return Outcome.NO_DOCUMENT
         }
-        val appSettings: HashMap<String, Any>?
+        val appSettings: HashMap<String, Any>
         val payload: Map<String, Any>
         when (CoreCipher.decideDocCipher(doc[CoreCipher.FIELD_CIPHER_VERSION])) {
             CoreCipher.DocCipherDecision.PlaintextLegacy -> {
@@ -203,7 +195,7 @@ object CloudMigration {
             is CoreCipher.DocCipherDecision.CiphertextMalformed -> {
                 // A newer build's document: the restore funnel carries
                 // the "too new" text; a re-encrypt would lose it.
-                toastReEncryptFailure("document is not readable by this version")
+                toastReEncryptFailure("document is not readable by this version", Res.string.cloud_cipher_too_new)
                 return Outcome.UNREADABLE
             }
 
@@ -239,97 +231,66 @@ object CloudMigration {
                     }
 
                     is CoreCipher.DocPayloadResult.Unreadable -> {
-                        if (newPassword != null && readableUnder(doc, newPassword)) {
+                        if (key.model == CoreCipher.KEY_MODEL_PASSWORD && readableUnder(doc, key.password)) {
                             // The typed password is the one the document is
                             // already under (a new install entering it).
                             FileLog.i(TAG, "Re-encrypt: the document is already under the typed password")
                             return Outcome.ALREADY_UNDER_NEW
                         }
-                        toastReEncryptFailure("${resolved.reason.name.lowercase()}")
+                        toastReEncryptFailure(resolved.reason.name.lowercase(), textOf(resolved.reason))
                         return Outcome.UNREADABLE
                     }
                 }
             }
         }
-        return finishReEncrypt(
-            user.uid,
-            appSettings,
-            payload,
-            newPassword,
-            getString(Res.string.cloud_reencrypt_success),
-            getString(Res.string.cloud_reencrypt_failed),
-            context,
-            onWritten = {
-                FileLog.i(TAG, "Re-encrypt: document re-written under the key model in force")
-            },
-            onFailure = {
-                // The task's completion listener already carries the user-
-                // facing error toast - no second one here.
-            },
-        )
+        val outcome = write(user.uid, FirebaseUtil.revisionOf(doc), appSettings, payload, key)
+        when (outcome) {
+            Outcome.RE_ENCRYPTED -> Toasts.show(App.instance, Res.string.cloud_reencrypt_success)
+            Outcome.FETCH_FAILED -> toastReEncryptFailure("offline", Res.string.cloud_reencrypt_offline)
+            else -> toastReEncryptFailure("not written")
+        }
+        return outcome
     }
 
     /**
-     * The shared re-encrypt tail: build the canonical encrypted document
-     * under the CURRENT settings (the key model preference + a fresh
-     * random salt for the password model), write it (single full-
-     * document `set`, SDK byte boundary handled inside) and AWAIT the
-     * write - the caller scopes are serial (one re-encrypt at a time),
-     * so the next run must only start after this one's document is on
-     * file. The outcome is RE_ENCRYPTED only when the write LANDED
-     * (a failure leaves the document as found and hands back the
-     * failure outcome; the write task's own completion listener
-     * carries the user-facing error toast).
+     * Builds the encrypted document under [key] (a fresh random salt for the
+     * password model) and writes it over the one that was read ([revision]).
+     * RE_ENCRYPTED only when the write LANDED.
      */
-    private fun finishReEncrypt(
+    private suspend fun write(
         uid: String,
-        appSettings: HashMap<String, Any>?,
+        revision: String,
+        appSettings: HashMap<String, Any>,
         payload: Map<String, Any>,
-        password: String?,
-        successMessage: String,
-        errorMessage: String,
-        context: App,
-        onWritten: () -> Unit,
-        onFailure: () -> Unit,
+        key: CloudKey,
     ): Outcome {
-        val settings = appSettings
-            ?: return Outcome.UNREADABLE
         val docFields = try {
-            FirebaseUtil.buildEncryptedUserDoc(settings, payload, password)
+            FirebaseUtil.buildEncryptedUserDoc(appSettings, payload, key)
         } catch (e: Exception) {
-            // No local key for the settings' model (e.g. an empty
-            // password while in password mode) - a state the user can
-            // fix and that the next run retries.
-            FileLog.e(TAG, "Re-encrypt: no local key for the key model in force (${e.message})")
-            Toasts.show(context, Res.string.cloud_reencrypt_failed, Toast.LENGTH_LONG)
-            onFailure()
+            FileLog.e(TAG, "Re-encrypt: the document could not be encrypted (${e.message})")
             return Outcome.FAILED
         }
-        return try {
-            Tasks.await(
-                FirebaseUtil.writeUserDoc(
-                    uid,
-                    Firebase.firestore,
-                    docFields,
-                    context,
-                    successMessage,
-                    errorMessage,
-                ),
-                WRITE_TIMEOUT_MS,
-                TimeUnit.MILLISECONDS,
-            )
-            onWritten()
-            Outcome.RE_ENCRYPTED
-        } catch (e: TimeoutException) {
-            // Offline: Firestore keeps the write (also across restarts)
-            // and sends it once online.
-            FileLog.w(TAG, "Re-encrypt: the write is queued until the device is online")
-            Outcome.PENDING
-        } catch (e: Exception) {
-            FileLog.e(TAG, "Re-encrypt: the write failed (${e.message})")
-            onFailure()
-            Outcome.FAILED
+        return when (FirebaseUtil.replaceUserDoc(uid, Firebase.firestore, docFields) { it == revision }) {
+            CloudSaveResult.WRITTEN -> Outcome.RE_ENCRYPTED
+            CloudSaveResult.OFFLINE -> Outcome.FETCH_FAILED
+            CloudSaveResult.NOT_LOADED_HERE -> {
+                FileLog.w(TAG, "Re-encrypt: another device wrote the document in the meantime")
+                Outcome.FAILED
+            }
+            CloudSaveResult.FAILED -> Outcome.FAILED
         }
+    }
+
+    /** What to tell the user about a document this device cannot read. */
+    fun textOf(reason: CoreCipher.UnreadableReason): StringResource = when (reason) {
+        CoreCipher.UnreadableReason.CIPHER_TOO_NEW -> Res.string.cloud_cipher_too_new
+        CoreCipher.UnreadableReason.PASSWORD_MISSING -> Res.string.cloud_password_missing
+        CoreCipher.UnreadableReason.PASSWORD_WRONG -> Res.string.cloud_password_wrong
+        CoreCipher.UnreadableReason.KEY_UNAVAILABLE -> Res.string.cloud_key_unavailable
+        CoreCipher.UnreadableReason.CIPHER_MALFORMED,
+        CoreCipher.UnreadableReason.METADATA_MISSING,
+        CoreCipher.UnreadableReason.DECRYPT_FAILED,
+        CoreCipher.UnreadableReason.PAYLOAD_MALFORMED -> Res.string.cloud_cannot_decrypt
     }
 
     /** True when [doc] is a password document [password] decrypts. */
@@ -344,9 +305,9 @@ object CloudMigration {
             } is CoreCipher.DocPayloadResult.Ready
 
     /** The one toast for the switch run's readable failure states. */
-    private fun toastReEncryptFailure(detail: String) {
+    private fun toastReEncryptFailure(detail: String, text: StringResource = Res.string.cloud_reencrypt_failed) {
         FileLog.e(TAG, "Re-encrypt: document left unchanged ($detail)")
-        Toasts.show(App.instance, Res.string.cloud_reencrypt_failed, Toast.LENGTH_LONG)
+        Toasts.show(App.instance, text, Toast.LENGTH_LONG)
     }
 
     /**
@@ -360,7 +321,7 @@ object CloudMigration {
     /** success(null) = no document; failure = the fetch itself failed. */
     private suspend fun fetchUserDocResult(uid: String): Result<HashMap<String, Any>?> {
         val deferred = CompletableDeferred<Result<HashMap<String, Any>?>>()
-        FirebaseUtil.getUserDataFromFirestore(uid, Firebase.firestore) { result ->
+        FirebaseUtil.getUserDataFromFirestore(uid, Firebase.firestore, Source.SERVER) { result ->
             deferred.complete(
                 result.fold(
                     { Result.success(it) },

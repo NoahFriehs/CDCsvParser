@@ -28,7 +28,9 @@ import platform.Security.SecKeyCreateDecryptedData
 import platform.Security.SecKeyCreateEncryptedData
 import platform.Security.SecKeyCreateRandomKey
 import platform.Security.SecKeyRef
+import platform.Security.errSecInteractionNotAllowed
 import platform.Security.errSecItemNotFound
+import platform.Security.errSecNotAvailable
 import platform.Security.errSecSuccess
 import platform.Security.kSecAttrAccessible
 import platform.Security.kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
@@ -64,8 +66,14 @@ class KeychainSecretCipher(private val key: SecKeyRef) : SecretCipher {
         }
     }
 
-    override fun open(sealed: ByteArray): ByteArray = transform(sealed) { data, error ->
-        SecKeyCreateDecryptedData(key, kSecKeyAlgorithmECIESEncryptionCofactorX963SHA256AESGCM, data, error)
+    override fun open(sealed: ByteArray): ByteArray = try {
+        transform(sealed) { data, error ->
+            SecKeyCreateDecryptedData(key, kSecKeyAlgorithmECIESEncryptionCofactorX963SHA256AESGCM, data, error)
+        }
+    } catch (e: SecurityFailure) {
+        // A locked or unavailable Keychain says nothing about the file.
+        if (e.code in NOT_NOW) throw e
+        throw UnreadableSecretException(e.message.orEmpty(), e)
     }
 
     private fun transform(
@@ -134,9 +142,13 @@ class KeychainSecretCipher(private val key: SecKeyRef) : SecretCipher {
 
         private fun tag(alias: String): NSData = alias.encodeToByteArray().toNSData()
 
-        private fun failure(error: CFErrorRefVar): IllegalStateException {
+        private val NOT_NOW = setOf(errSecInteractionNotAllowed.toLong(), errSecNotAvailable.toLong())
+
+        private class SecurityFailure(val code: Long?, text: String?) : IllegalStateException("Security: $code $text")
+
+        private fun failure(error: CFErrorRefVar): SecurityFailure {
             val cause = error.value?.let { CFBridgingRelease(it) as? NSError }
-            return IllegalStateException("Security: ${cause?.code} ${cause?.localizedDescription}")
+            return SecurityFailure(cause?.code, cause?.localizedDescription)
         }
 
         /** [block] over a CF dictionary: CF values go in as they are, Kotlin and NS ones bridged. */

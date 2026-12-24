@@ -8,7 +8,9 @@ import org.junit.Before
 import org.junit.Test
 import kotlinx.io.files.Path
 import java.security.KeyStoreException
+import java.security.ProviderException
 import java.security.SecureRandom
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -25,6 +27,7 @@ class SecretStoreTest {
     private lateinit var dir: Path
     private val key: SecretKey = KeyGenerator.getInstance("AES").apply { init(256, SecureRandom()) }.generateKey()
     private var keyFails = false
+    private var openFails = false
 
     @Before
     fun setUp() {
@@ -32,7 +35,7 @@ class SecretStoreTest {
         SecretStore.fileProvider = { Path(dir, SecretStore.FILE) }
         SecretStore.cipherProvider = {
             if (keyFails) throw KeyStoreException("keystore not ready")
-            AesGcmCipher(key)
+            AesGcmCipher(key) { openFails }
         }
         SecretStore.dropCache()
     }
@@ -78,6 +81,21 @@ class SecretStoreTest {
         assertFalse(SecretStore.set("llm_key", "k"))
     }
 
+    /** The Keystore hands out the key, then refuses the operation for now (its backend is busy). */
+    @Test
+    fun aBusyKeystoreInsideTheDecryptNeverWipesTheOtherSecrets() {
+        assertTrue(SecretStore.set("cg_key", "abc"))
+        SecretStore.dropCache()
+        openFails = true
+        assertEquals("", SecretStore.get("cg_key"))
+        openFails = false
+        SecretStore.set("llm_key", "k")
+
+        SecretStore.dropCache()
+        assertEquals("abc", SecretStore.get("cg_key"))
+        assertEquals("k", SecretStore.get("llm_key"))
+    }
+
     @Test
     fun anUndecryptableFileIsReplaced() {
         Path(dir, SecretStore.FILE).writeBytes(ByteArray(64) { it.toByte() })
@@ -89,16 +107,21 @@ class SecretStoreTest {
 }
 
 /** AES-GCM under [key], IV first: the app's cipher needs the Android Keystore. */
-private class AesGcmCipher(private val key: SecretKey) : SecretCipher {
+private class AesGcmCipher(private val key: SecretKey, private val busy: () -> Boolean = { false }) : SecretCipher {
     override fun seal(plain: ByteArray): ByteArray {
         val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key) }
         return c.iv + c.doFinal(plain)
     }
 
     override fun open(sealed: ByteArray): ByteArray {
+        if (busy()) throw ProviderException("backend busy")
         val c = Cipher.getInstance("AES/GCM/NoPadding")
         c.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, sealed, 0, IV_BYTES))
-        return c.doFinal(sealed, IV_BYTES, sealed.size - IV_BYTES)
+        return try {
+            c.doFinal(sealed, IV_BYTES, sealed.size - IV_BYTES)
+        } catch (e: AEADBadTagException) {
+            throw UnreadableSecretException("not this key's", e)
+        }
     }
 
     private companion object {

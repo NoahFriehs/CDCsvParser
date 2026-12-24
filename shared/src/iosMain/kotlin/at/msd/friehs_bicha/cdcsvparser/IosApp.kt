@@ -65,7 +65,7 @@ internal object IosApp {
         SecretStore.cipherProvider = { KeychainSecretCipher(KeychainSecretCipher.keychainKey(SecretStore.KEY_ALIAS)) }
         PdfText.extractor = IosPdfText
         isDebugBuild = isDebugBinary()
-        val settings = PreferenceDataStoreFactory.createWithPath { "$files/${PreferenceStore.DATASTORE_FILE}".toPath() }
+        val settings = PreferenceDataStoreFactory.createWithPath(PreferenceStore.onCorruption) { "$files/${PreferenceStore.DATASTORE_FILE}".toPath() }
         wipeHooks = IosWipeHooks(settings)
         PreferenceStore.init(settings, NoLegacyPrefs)
         LocalData.load()

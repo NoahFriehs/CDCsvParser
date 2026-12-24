@@ -28,8 +28,7 @@ object SecretStore {
     /**
      * Where the secrets live and the cipher that seals them: the app sets the
      * platform's cipher at start (tests a JVM one). The provider throws while
-     * the device key is not available; the cipher's [SecretCipher.open] throws
-     * on a file it cannot read.
+     * the device key is not available.
      */
     internal var fileProvider: () -> Path = { Path(AppDirs.filesDir, FILE) }
     var cipherProvider: () -> SecretCipher = { throw IllegalStateException("No secret cipher on this platform") }
@@ -68,17 +67,20 @@ object SecretStore {
         val loaded = if (!f.exists()) {
             mutableMapOf()
         } else {
-            val (cipher, sealed) = try {
-                cipher() to f.readBytes()
+            val plain = try {
+                cipher().open(f.readBytes())
+            } catch (e: UnreadableSecretException) {
+                // Another device's file (the key never leaves the device) or a damaged one.
+                FileLog.w(TAG, "The secrets file is not readable here: ${e.message}")
+                null
             } catch (e: Exception) {
                 FileLog.w(TAG, "The secrets are not readable right now: ${e::class.simpleName}")
                 return null
             }
             try {
-                Json.decodeFromString(serializer, cipher.open(sealed).decodeToString()).toMutableMap()
-            } catch (e: Exception) {
-                // Another device's file (the key never leaves the device) or a damaged one.
-                FileLog.w(TAG, "The secrets file is not readable here: ${e::class.simpleName}")
+                plain?.let { Json.decodeFromString(serializer, it.decodeToString()).toMutableMap() } ?: mutableMapOf()
+            } catch (e: IllegalArgumentException) {
+                FileLog.w(TAG, "The secrets file is damaged: ${e::class.simpleName}")
                 mutableMapOf()
             }
         }
@@ -95,6 +97,13 @@ object SecretStore {
 interface SecretCipher {
     fun seal(plain: ByteArray): ByteArray
 
-    /** Throws when [sealed] is not this key's (another device's file, a damaged one). */
+    /**
+     * Throws [UnreadableSecretException] when [sealed] is not this key's
+     * (another device's file, a damaged one): it is replaced. Any other
+     * exception means "not now" and leaves the file alone.
+     */
     fun open(sealed: ByteArray): ByteArray
 }
+
+/** The sealed bytes can never be opened with this device's key. */
+class UnreadableSecretException(message: String, cause: Throwable? = null) : Exception(message, cause)

@@ -420,9 +420,8 @@ class CoreCipherTest {
             CoreCipher.FIELD_KEY_MODEL to KEY_MODEL_PASSWORD,
             CoreCipher.FIELD_PAYLOAD to ByteArray(64),
         )
-        val noLocalKey = docWithBlob(CoreCipher.encrypt(KEY_A, "x".toByteArray()))
-        for (doc in listOf(noModel, noPayload, passwordWithoutSalt, noLocalKey)) {
-            val result = CoreCipher.resolveDocPayload(doc) { _, _, _ -> null }
+        for (doc in listOf(noModel, noPayload, passwordWithoutSalt)) {
+            val result = CoreCipher.resolveDocPayload(doc) { _, _, _ -> KEY_A }
             val unreadable = result as? DocPayloadResult.Unreadable
                 ?: error("expected Unreadable for $doc, got $result")
             assertEquals(UnreadableReason.METADATA_MISSING, unreadable.reason)
@@ -564,13 +563,48 @@ class CoreCipherTest {
     }
 
     @Test
-    fun aFailingKeyLookupIsAMissingKey() {
+    fun aFailingKeyLookupIsAKeyThatIsNotThereRightNow() {
         val result = CoreCipher.resolveDocPayload(fakeKeystoreDoc()) { _, _, _ ->
             throw java.security.KeyStoreException("keystore not ready")
         }
         assertEquals(
-            UnreadableReason.METADATA_MISSING,
+            UnreadableReason.KEY_UNAVAILABLE,
             (result as? DocPayloadResult.Unreadable)?.reason,
         )
+    }
+
+    /** A Keystore that hands out the key and refuses the operation for now. */
+    private val busyKey = object : SecretKey {
+        override fun getAlgorithm() = "AES"
+        override fun getFormat() = "RAW"
+        override fun getEncoded(): ByteArray = throw java.security.ProviderException("backend busy")
+    }
+
+    @Test
+    fun aBusyKeystoreIsNotAForeignCiphertext() {
+        val thrown = runCatching { CoreCipher.decrypt(busyKey, CoreCipher.encrypt(KEY_A, "x".toByteArray())) }.exceptionOrNull()
+        assertTrue("got $thrown", thrown != null && thrown !is CipherDecryptException)
+    }
+
+    private fun reasonOf(doc: Map<String, Any?>, key: SecretKey?): UnreadableReason? =
+        (CoreCipher.resolveDocPayload(doc) { _, _, _ -> key } as? DocPayloadResult.Unreadable)?.reason
+
+    /** Only a lost device key means "wipe and import again": the other cases have a way back. */
+    @Test
+    fun aMissingOrWrongPasswordAndABusyKeyAreNamedAsSuch() {
+        val salt = CoreCipher.randomKdfSalt()
+        assertEquals(UnreadableReason.PASSWORD_MISSING, reasonOf(passwordDoc(salt, 1), null))
+        assertEquals(UnreadableReason.PASSWORD_WRONG, reasonOf(passwordDoc(salt, 1), KEY_B))
+        assertEquals(UnreadableReason.KEY_UNAVAILABLE, reasonOf(fakeKeystoreDoc(), null))
+        assertEquals(UnreadableReason.KEY_UNAVAILABLE, reasonOf(fakeKeystoreDoc(), busyKey))
+        assertEquals(UnreadableReason.DECRYPT_FAILED, reasonOf(fakeKeystoreDoc(), KEY_B))
+    }
+
+    @Test
+    fun aBusyKeystoreIsNotAnUnreadableSecretsFile() {
+        val sealed = CoreCipher.encrypt(KEY_A, "x".toByteArray())
+        val busy = runCatching { KeystoreSecretCipher(busyKey).open(sealed) }.exceptionOrNull()
+        assertTrue("got $busy", busy != null && busy !is UnreadableSecretException)
+        assertThrows(UnreadableSecretException::class.java) { KeystoreSecretCipher(KEY_B).open(sealed) }
     }
 }

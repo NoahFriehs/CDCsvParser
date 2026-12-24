@@ -1,12 +1,14 @@
 package at.msd.friehs_bicha.cdcsvparser.util
 
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
-import java.security.GeneralSecurityException
+import java.security.InvalidKeyException
 import java.security.KeyStore
 import java.security.SecureRandom
 import java.security.spec.KeySpec
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -175,8 +177,14 @@ object CoreCipher {
     enum class UnreadableReason {
         CIPHER_TOO_NEW,
         CIPHER_MALFORMED,
-        /** Cipher metadata missing/incomplete or no local key for it. */
+        /** Cipher metadata missing/incomplete. */
         METADATA_MISSING,
+        /** The device key cannot be used right now: the next try may work. */
+        KEY_UNAVAILABLE,
+        /** A password document, and this device holds no password. */
+        PASSWORD_MISSING,
+        /** A password document the stored password does not open. */
+        PASSWORD_WRONG,
         /** GCM authentication failed: tampered or foreign ciphertext. */
         DECRYPT_FAILED,
         /** Decrypted bytes are not a well-formed payload document. */
@@ -199,8 +207,8 @@ object CoreCipher {
      * document the restore path should parse.
      *
      * [keyResolver] maps the DOCUMENT'S key metadata to the local key (or
-     * null when the device has no key for it - e.g. a wiped keystore or
-     * no stored password); it is only invoked for a current-version
+     * null when the device has none: no stored password, no usable
+     * keystore); it is only invoked for a current-version
      * ciphertext, never for legacy/too-new documents.
      */
     fun resolveDocPayload(
@@ -238,13 +246,15 @@ object CoreCipher {
             if (kdfSalt != null && kdfSalt.isEmpty() || kdfIterations != null && kdfIterations < 1) {
                 return DocPayloadResult.Unreadable(UnreadableReason.CIPHER_MALFORMED)
             }
-            // A Keystore that is not available right now is "no local key", not a crash.
+            val passwordModel = keyModel == KEY_MODEL_PASSWORD
             val key = try {
                 keyResolver(keyModel, kdfSalt, kdfIterations)
             } catch (e: Exception) {
                 FileLog.e(TAG, "No key for the document: ${e.javaClass.simpleName}")
                 null
-            } ?: return DocPayloadResult.Unreadable(UnreadableReason.METADATA_MISSING)
+            } ?: return DocPayloadResult.Unreadable(
+                if (passwordModel) UnreadableReason.PASSWORD_MISSING else UnreadableReason.KEY_UNAVAILABLE,
+            )
             val blob = bytesOrNull(doc[FIELD_PAYLOAD])
                 ?: return DocPayloadResult.Unreadable(UnreadableReason.METADATA_MISSING)
             val plain = try {
@@ -253,7 +263,12 @@ object CoreCipher {
                 // The cipher layer failed its authentication: the content
                 // is unreadable (tampered, or produced by another key),
                 // and NOTHING of it may leak into a partial load.
-                return DocPayloadResult.Unreadable(UnreadableReason.DECRYPT_FAILED)
+                return DocPayloadResult.Unreadable(
+                    if (passwordModel) UnreadableReason.PASSWORD_WRONG else UnreadableReason.DECRYPT_FAILED,
+                )
+            } catch (e: Exception) {
+                FileLog.e(TAG, "The key is not usable right now: ${e.javaClass.simpleName}")
+                return DocPayloadResult.Unreadable(UnreadableReason.KEY_UNAVAILABLE)
             }
             val payload = try {
                 CloudPayloadCodec.decodePayload(plain)
@@ -311,24 +326,29 @@ object CoreCipher {
 
     /**
      * Reverses [encrypt]. A tampered or foreign ciphertext fails GCM
-     * authentication and surfaces as [CipherDecryptException] - the ONLY
-     * failure state of this function (never a partial / silent result).
+     * authentication and surfaces as [CipherDecryptException] (never a
+     * partial / silent result), like a key that is gone for good. A Keystore
+     * that is busy or not answering throws its own exception: the same
+     * ciphertext may open on the next try.
      */
     fun decrypt(key: SecretKey, blob: ByteArray): ByteArray {
         if (blob.size <= GCM_IV_BYTES + GCM_TAG_BYTES) {
             throw CipherDecryptException("ciphertext shorter than IV + tag")
         }
         val iv = blob.copyOfRange(0, GCM_IV_BYTES)
-        // The init is inside: a key the cipher refuses (wrong size, an
-        // invalidated Keystore key) is as unreadable as a failed tag.
         return try {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_BITS, iv))
             cipher.doFinal(blob.copyOfRange(GCM_IV_BYTES, blob.size))
-        } catch (e: GeneralSecurityException) {
+        } catch (e: AEADBadTagException) {
             throw CipherDecryptException("GCM authentication failed", e)
-        } catch (e: java.security.ProviderException) {
-            throw CipherDecryptException("the key was refused", e)
+        } catch (e: InvalidKeyException) {
+            // The Keystore wraps its own failures of the moment in this type,
+            // with a cause; a plain refusal (wrong size) has none.
+            if (e is KeyPermanentlyInvalidatedException || e.cause == null) {
+                throw CipherDecryptException("the key was refused", e)
+            }
+            throw e
         }
     }
 
@@ -395,7 +415,7 @@ object CoreCipher {
      * The non-exportable AndroidKeyStore AES-256 key (generated once at
      * the fixed alias [KEYSTORE_ALIAS]). Returns null when the platform
      * refuses (e.g. a JVM unit test) - the caller treats that as
-     * "no local key" (the METADATA_MISSING error state).
+     * "no key right now" (the KEY_UNAVAILABLE error state).
      */
     fun getOrCreateKeystoreKey(): SecretKey? {
         keystoreKey?.let { return it }

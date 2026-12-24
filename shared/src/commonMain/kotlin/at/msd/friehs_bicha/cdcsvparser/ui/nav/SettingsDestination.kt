@@ -9,6 +9,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -21,6 +22,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import at.msd.friehs_bicha.cdcsvparser.core.CloudAccount
+import at.msd.friehs_bicha.cdcsvparser.core.CloudKey
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.DataWipe
@@ -46,6 +48,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.caches_already_empty
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.caches_deleted
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_key_model_device
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_key_model_password
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_password_not_stored
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.core_busy
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.deleteQuestion
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.delete_account
@@ -116,8 +119,16 @@ class SettingsViewModel : ViewModel() {
     private var cloudPasswordLastCommitted by mutableStateOf<String?>(null)
     /** A password change is being written to the cloud (Apply waits for it). */
     private var cloudPasswordApplying by mutableStateOf(false)
+    /** The option the cloud document is under; the shown one can be a choice that waits for Apply. */
+    private var cloudKeyModelCommitted by mutableIntStateOf(0)
     val cloudPasswordApplyEnabled: Boolean
-        get() = !cloudPasswordApplying && cloudPasswordLastCommitted != null && cloudPasswordLastCommitted != cloudPassword
+        get() = !cloudPasswordApplying && cloudPassword.isNotEmpty() &&
+            (cloudKeyModelIndex != cloudKeyModelCommitted || cloudPasswordLastCommitted != cloudPassword)
+    /** "Password" is chosen, the backup still runs under the device key. */
+    val cloudPasswordPending: Boolean
+        get() = cloudKeyModelIndex == 1 && cloudKeyModelCommitted == 0
+    /** What a key change has to say; shown once. */
+    var cloudKeyNote by mutableStateOf<StringResource?>(null); private set
 
     var logVisible by mutableStateOf(false); private set
     var logFileIndex by mutableIntStateOf(0); private set
@@ -140,7 +151,8 @@ class SettingsViewModel : ViewModel() {
         deltaBasis30d = UiPrefs.deltaBasis30d
         cgKey = ServicePrefs.coinGeckoApiKey
         ccKey = ServicePrefs.cryptoCompareApiKey
-        cloudKeyModelIndex = if (ServicePrefs.cloudKeyModel == ServicePrefs.KEY_MODEL_PASSWORD) 1 else 0
+        cloudKeyModelCommitted = if (ServicePrefs.cloudKeyModel == ServicePrefs.KEY_MODEL_PASSWORD) 1 else 0
+        cloudKeyModelIndex = cloudKeyModelCommitted
         val stored = ServicePrefs.cloudPassword
         cloudPassword = stored
         cloudPasswordLastCommitted = stored
@@ -159,13 +171,15 @@ class SettingsViewModel : ViewModel() {
     fun changeCgKey(key: String) { cgKey = key; ServicePrefs.coinGeckoApiKey = key }
     fun changeCcKey(key: String) { ccKey = key; ServicePrefs.cryptoCompareApiKey = key }
 
-    /** A key-model switch re-encrypts the cloud document under the new model (old password as the read key). */
+    /**
+     * The device key takes over at once; the password option is a choice
+     * until [applyCloudPassword]: stored without a password, every save
+     * would fail.
+     */
     fun changeCloudKeyModel(index: Int) {
-        if (index == cloudKeyModelIndex) return
-        val oldPassword = ServicePrefs.cloudPassword
+        if (index == cloudKeyModelIndex || cloudPasswordApplying) return
         cloudKeyModelIndex = index
-        ServicePrefs.cloudKeyModel = if (index == 1) ServicePrefs.KEY_MODEL_PASSWORD else ServicePrefs.KEY_MODEL_KEYSTORE
-        cloudReEncryptScope.launch { cloudAccount?.reEncrypt(oldPassword) }
+        if (index == 0 && cloudKeyModelCommitted == 1) changeCloudKey(CloudKey(ServicePrefs.KEY_MODEL_KEYSTORE, ""))
     }
 
     /** The typed password stays in the screen until Apply lands it: the stored one is the document's key. */
@@ -173,24 +187,34 @@ class SettingsViewModel : ViewModel() {
         cloudPassword = password
     }
 
-    /**
-     * Re-encrypts under the typed password (the committed one is the
-     * read key) and stores it only once the cloud holds no document
-     * under the old one; a failed run keeps the old password and Apply.
-     */
     fun applyCloudPassword() {
-        val committed = cloudPasswordLastCommitted ?: return
-        val typed = cloudPassword
-        if (committed == typed || cloudPasswordApplying) return
+        if (cloudPasswordApplyEnabled) changeCloudKey(CloudKey(ServicePrefs.KEY_MODEL_PASSWORD, cloudPassword))
+    }
+
+    /**
+     * Re-encrypts under [key] (the committed password is the read key) and
+     * stores it only once the cloud holds no document under the old one; a
+     * failed run keeps the old key and the way to try again.
+     */
+    private fun changeCloudKey(key: CloudKey) {
         cloudPasswordApplying = true
         cloudReEncryptScope.launch {
-            if (cloudAccount?.reEncrypt(committed, newPassword = typed) == true) {
-                ServicePrefs.cloudPassword = typed
-                cloudPasswordLastCommitted = typed
+            CloudBackup.exclusive {
+                when {
+                    cloudAccount?.reEncrypt(ServicePrefs.cloudPassword, key) != true ->
+                        if (key.model == ServicePrefs.KEY_MODEL_KEYSTORE) cloudKeyModelIndex = cloudKeyModelCommitted
+                    ServicePrefs.storeCloudKey(key) -> {
+                        cloudKeyModelCommitted = cloudKeyModelIndex
+                        if (key.model == ServicePrefs.KEY_MODEL_PASSWORD) cloudPasswordLastCommitted = key.password
+                    }
+                    else -> cloudKeyNote = Res.string.cloud_password_not_stored
+                }
             }
             cloudPasswordApplying = false
         }
     }
+
+    fun cloudKeyNoteShown() { cloudKeyNote = null }
 
     /** Deletes the on-disk price caches + the in-memory cache; true = something was deleted. */
     suspend fun deletePriceCaches(): Boolean = withContext(Dispatchers.IO) {
@@ -346,6 +370,13 @@ fun SettingsDestination(
         onSignedOut()
     }
 
+    LaunchedEffect(viewModel.cloudKeyNote) {
+        viewModel.cloudKeyNote?.let {
+            snack(it, long = true)
+            viewModel.cloudKeyNoteShown()
+        }
+    }
+
     val keepsData by LocalData.states.collectAsState()
     fun export() {
         scope.launch {
@@ -389,6 +420,7 @@ fun SettingsDestination(
         ),
         cloudKeyModelSelected = viewModel.cloudKeyModelIndex,
         onCloudKeyModelSelected = viewModel::changeCloudKeyModel,
+        cloudPasswordPending = viewModel.cloudPasswordPending,
         cloudPassword = viewModel.cloudPassword,
         onCloudPasswordChange = viewModel::changeCloudPassword,
         cloudPasswordApplyEnabled = viewModel.cloudPasswordApplyEnabled,

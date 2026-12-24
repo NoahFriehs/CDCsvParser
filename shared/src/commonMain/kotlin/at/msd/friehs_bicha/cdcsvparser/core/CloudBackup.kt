@@ -5,6 +5,8 @@ import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** What became of one cloud save. */
 enum class CloudSaveResult {
@@ -24,6 +26,15 @@ enum class CloudSaveResult {
  * from elsewhere is never replaced without asking.
  */
 object CloudBackup {
+
+    private val documentLock = Mutex()
+
+    /**
+     * Runs [block] alone: a save reads the stored key and writes the
+     * document, a key change writes the document and stores the key. Mixed,
+     * the document ends under a key the device no longer has.
+     */
+    suspend fun <T> exclusive(block: suspend () -> T): T = documentLock.withLock { block() }
 
     enum class State { CURRENT, WAITING, ASK, FAILED }
 

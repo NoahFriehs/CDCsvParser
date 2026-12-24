@@ -35,7 +35,10 @@ private const val TAG = "CoreService"
  * the IO pool - never on the core thread. Without [replace] a document
  * this device neither loaded nor wrote stays as it is.
  */
-internal suspend fun CoreService.Companion.saveToFireBase(replace: Boolean): CloudSaveResult {
+internal suspend fun CoreService.Companion.saveToFireBase(replace: Boolean): CloudSaveResult =
+    CloudBackup.exclusive { writeModelToFireBase(replace) }
+
+private suspend fun CoreService.Companion.writeModelToFireBase(replace: Boolean): CloudSaveResult {
     val uid = FirebaseAuth.getInstance().currentUser?.uid
     if (uid == null) {
         FileLog.e(TAG, "saveToFireBase: user is null")

@@ -13,5 +13,9 @@ class KeystoreSecretCipher(private val key: SecretKey) : SecretCipher {
 
     override fun seal(plain: ByteArray): ByteArray = CoreCipher.encrypt(key, plain)
 
-    override fun open(sealed: ByteArray): ByteArray = CoreCipher.decrypt(key, sealed)
+    override fun open(sealed: ByteArray): ByteArray = try {
+        CoreCipher.decrypt(key, sealed)
+    } catch (e: CoreCipher.CipherDecryptException) {
+        throw UnreadableSecretException(e.message.orEmpty(), e)
+    }
 }

@@ -4,7 +4,10 @@ import android.content.Context
 import androidx.core.content.edit
 import androidx.datastore.preferences.preferencesDataStore
 
-private val Context.dataStore by preferencesDataStore(name = PreferenceStore.DATASTORE_FILE)
+private val Context.dataStore by preferencesDataStore(
+    name = PreferenceStore.DATASTORE_FILE,
+    corruptionHandler = PreferenceStore.onCorruption,
+)
 
 /** The Android side of [PreferenceStore]: the DataStore file and the pre-DataStore SharedPreferences. */
 object AndroidPreferences {

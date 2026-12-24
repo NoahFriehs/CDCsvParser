@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.util
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -30,6 +31,15 @@ import kotlinx.coroutines.IO
 object PreferenceStore {
     private const val LOAD_TIMEOUT_MS = 500L
     const val DATASTORE_FILE = "settings.preferences_pb"
+
+    /**
+     * Every platform creates its store with this: without it a file that
+     * cannot be parsed fails each read AND each write from then on.
+     */
+    val onCorruption = ReplaceFileCorruptionHandler<Preferences> {
+        FileLog.e(TAG, "The settings file was damaged: starting with fresh settings")
+        emptyPreferences()
+    }
 
     private var dataStore: DataStore<Preferences>? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

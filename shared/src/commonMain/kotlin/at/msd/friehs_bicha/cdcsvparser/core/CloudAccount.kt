@@ -19,11 +19,12 @@ interface CloudAccount {
     suspend fun delete(): Deletion
 
     /**
-     * Rewrites the cloud document under the key settings in force ([newPassword]
-     * = one not stored yet); [oldPassword] reads it. True = the cloud holds no
-     * document under the old password any more.
+     * Rewrites the cloud document under [key] (not stored yet);
+     * [oldPassword] reads it. True = the cloud holds no document under
+     * another key any more, so [key] may be stored. Runs inside
+     * [CloudBackup.exclusive].
      */
-    suspend fun reEncrypt(oldPassword: String, newPassword: String? = null): Boolean
+    suspend fun reEncrypt(oldPassword: String, key: CloudKey): Boolean
 
     enum class Deletion {
         NOT_SIGNED_IN,
@@ -37,6 +38,9 @@ interface CloudAccount {
         DELETED,
     }
 }
+
+/** What the cloud document is encrypted under: [model] = one of the `ServicePrefs.KEY_MODEL_*`, [password] for the password model. */
+class CloudKey(val model: String, val password: String)
 
 /** Set at start; null = no cloud account on this platform (its screens are hidden). */
 @Volatile

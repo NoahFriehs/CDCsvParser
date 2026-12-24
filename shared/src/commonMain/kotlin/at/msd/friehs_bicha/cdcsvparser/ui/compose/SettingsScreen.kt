@@ -48,6 +48,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_backup_behind
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_backup_help
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_backup_section
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_password_apply
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_password_pending
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_password_label
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.delete_account
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.delete_all_data
@@ -153,6 +154,8 @@ fun SettingsScreen(
     cloudKeyModelOptions: List<String>,
     cloudKeyModelSelected: Int,
     onCloudKeyModelSelected: (Int) -> Unit,
+    /** "Password" is chosen but not applied yet. */
+    cloudPasswordPending: Boolean,
     cloudPassword: String,
     onCloudPasswordChange: (String) -> Unit,
     cloudPasswordApplyEnabled: Boolean,
@@ -289,6 +292,13 @@ fun SettingsScreen(
                                 onValueChange = onCloudPasswordChange,
                                 onClear = { onCloudPasswordChange("") },
                             )
+                            if (cloudPasswordPending) {
+                                Text(
+                                    text = stringResource(Res.string.cloud_password_pending),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
                             if (cloudPasswordApplyEnabled) {
                                 TextButton(onClick = onCloudPasswordApply) {
                                     Text(stringResource(Res.string.cloud_password_apply))

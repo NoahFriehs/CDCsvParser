@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.util
 
 import at.msd.friehs_bicha.cdcsvparser.app.LlmSummary
+import at.msd.friehs_bicha.cdcsvparser.core.CloudKey
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.CC_API_KEY
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.CG_API_KEY
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.CLOUD_BACKUP_STATE
@@ -25,12 +26,12 @@ object ServicePrefs {
     /** The user-supplied CoinGecko API key ("" = unset: the build-time key or keyless). */
     var coinGeckoApiKey: String
         get() = secret(CG_API_KEY)
-        set(value) = setSecret(CG_API_KEY, value)
+        set(value) { setSecret(CG_API_KEY, value) }
 
     /** The user-supplied CryptoCompare API key ("" = unset: the deep source is then disabled). */
     var cryptoCompareApiKey: String
         get() = secret(CC_API_KEY)
-        set(value) = setSecret(CC_API_KEY, value)
+        set(value) { setSecret(CC_API_KEY, value) }
 
     /** The wrap-up summary's model provider; null = the summary is off. */
     var llmProvider: LlmSummary.Provider?
@@ -48,7 +49,7 @@ object ServicePrefs {
     /** The key for the summary endpoint ("" = none; a local server may need none). */
     var llmApiKey: String
         get() = secret(LLM_API_KEY)
-        set(value) = setSecret(LLM_API_KEY, value)
+        set(value) { setSecret(LLM_API_KEY, value) }
 
     /**
      * The key model for the cloud documents ("keystore" or "password");
@@ -65,12 +66,18 @@ object ServicePrefs {
 
     /**
      * The cloud password in password mode ("" = unset; setting "" clears
-     * it). Written only from the settings entry, which exists solely in
-     * password mode.
+     * it).
      */
     var cloudPassword: String
         get() = secret(CLOUD_PASSWORD)
-        set(value) = setSecret(CLOUD_PASSWORD, value)
+        set(value) { setSecret(CLOUD_PASSWORD, value) }
+
+    /** The key the cloud document is written under from now on; false = the password could not be stored (nothing changed). */
+    fun storeCloudKey(key: CloudKey): Boolean {
+        if (key.model == KEY_MODEL_PASSWORD && !setSecret(CLOUD_PASSWORD, key.password)) return false
+        cloudKeyModel = key.model
+        return true
+    }
 
     var cloudBackupState: String
         get() = PreferenceStore.str(CLOUD_BACKUP_STATE).orEmpty()
@@ -108,8 +115,11 @@ object ServicePrefs {
         return SecretStore.get(key)
     }
 
-    private fun setSecret(key: String, value: String) {
+    /** false = not stored: the old value is still the one in force. */
+    private fun setSecret(key: String, value: String): Boolean {
         PreferenceStore.awaitLoaded()
-        if (SecretStore.set(key, value) && PreferenceStore.cachedString(key) != null) PreferenceStore.remove(key)
+        if (!SecretStore.set(key, value)) return false
+        if (PreferenceStore.cachedString(key) != null) PreferenceStore.remove(key)
+        return true
     }
 }

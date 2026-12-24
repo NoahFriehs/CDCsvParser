@@ -12,11 +12,10 @@ class CloudPasswordCommitTest {
 
     @Test
     fun `only outcomes without a document under the old password store the new one`() {
-        val landed = CloudMigration.Outcome.entries.filter { it.passwordLanded }.toSet()
+        val landed = CloudMigration.Outcome.entries.filter { it.keyLanded }.toSet()
         assertEquals(
             setOf(
                 CloudMigration.Outcome.RE_ENCRYPTED,
-                CloudMigration.Outcome.PENDING,
                 CloudMigration.Outcome.SIGNED_OUT,
                 CloudMigration.Outcome.NO_DOCUMENT,
                 CloudMigration.Outcome.ALREADY_UNDER_NEW,
