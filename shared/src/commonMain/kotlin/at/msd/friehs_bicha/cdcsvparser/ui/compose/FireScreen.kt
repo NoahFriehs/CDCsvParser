@@ -112,6 +112,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.monthTitle
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.now
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
 import kotlinx.datetime.number
 import org.jetbrains.compose.resources.pluralStringResource
@@ -120,8 +121,9 @@ import org.jetbrains.compose.resources.stringResource
 /** The FIRE month as the user reads it ("January 2037"). */
 private fun monthText(month: YearMonth): String = monthTitle(month)
 
+/** 0.998 is no certainty and no goal reached: rounded it would read "100 %". */
 private fun percentText(fraction: Double): String =
-    Fmt.percent(fraction)
+    Fmt.percent(if (fraction < 1.0) fraction.coerceAtMost(0.99) else fraction)
 
 private fun money(eur: Double): String = StringHelper.formatAmountToString(eur, 0)
 
@@ -180,7 +182,7 @@ private fun FireProgressBar(progress: Double) {
 @Composable
 fun FireScreen(
     fire: FireOverview?,
-    onSave: suspend (FireSettings?) -> Boolean,
+    onSave: suspend (FireSettings?) -> Boolean?,
     residue: UnpricedResidue.Residue = UnpricedResidue.EMPTY,
 ) {
     var editing by remember { mutableStateOf(false) }
@@ -337,7 +339,11 @@ private fun InputsCard(fire: FireOverview, shown: FireOverview.Shown, nominal: B
         ValueRow(stringResource(Res.string.fire_volatility), percentOf(s.volatilityPct))
         ValueRow(
             stringResource(Res.string.fire_age),
-            fire.coast?.let { "${it.age} / ${it.retireAge}" } ?: notSet,
+            // The entered ones: Coast FIRE is missing without a FIRE number, the ages are stored all the same.
+            fire.coast?.let { "${it.age} / ${it.retireAge}" }
+                ?: listOf(s.birthYear?.let { LocalDate.now().year - it }, s.retireAge).takeIf { ages -> ages.any { it != null } }
+                    ?.joinToString(" / ") { it?.toString() ?: "–" }
+                ?: notSet,
         )
         ValueRow(
             stringResource(Res.string.fire_stop),

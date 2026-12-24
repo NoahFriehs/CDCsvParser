@@ -234,6 +234,12 @@ object SpendingLines {
     }
 
     /** `CM;<id>;<merchant>;<category>` - one override per merchant (the core replaces an older one). */
+    /** The ids of the sheet's overrides ([lines], kind `CM`) that name [merchant]. */
+    fun overrideIds(lines: List<String>, merchant: String): List<String> = lines.mapNotNull { line ->
+        val f = LiabilityLine.splitLine(line)
+        f.getOrNull(1)?.takeIf { f.size == 4 && f[0] == KIND_OVERRIDE && f[2].equals(merchant, ignoreCase = true) }
+    }
+
     fun overrideLine(id: String, merchant: String, category: String): String =
         "$KIND_OVERRIDE;$id;${LiabilityLine.escapeField(merchant)};$category"
 

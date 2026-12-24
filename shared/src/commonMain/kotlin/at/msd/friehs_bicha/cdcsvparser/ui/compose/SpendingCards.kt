@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_recurring_overdue
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_reading
 import androidx.compose.foundation.clickable
@@ -57,6 +58,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
 import at.msd.friehs_bicha.cdcsvparser.ui.display.monthTitle
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -275,7 +277,10 @@ internal fun RecurringCard(recurring: List<SpendingLines.Recurring>) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(r.merchant, style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        text = stringResource(Res.string.spending_recurring_next, DateFormats.day(r.next)) + " · " +
+                        text = stringResource(
+                            if (r.next < LocalDate.now()) Res.string.spending_recurring_overdue else Res.string.spending_recurring_next,
+                            DateFormats.day(r.next),
+                        ) + " · " +
                             pluralStringResource(Res.plurals.spending_payments, r.payments, r.payments),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

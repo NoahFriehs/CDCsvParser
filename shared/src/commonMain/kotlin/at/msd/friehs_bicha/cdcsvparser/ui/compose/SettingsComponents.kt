@@ -9,8 +9,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,6 +54,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_show
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_verbose_core
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_verbose_core_help
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.show_key
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.SecureWhileShown
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -180,7 +183,9 @@ internal fun ApiKeyField(
     stored: Boolean = true,
 ) {
     var visible by remember { mutableStateOf(false) }
-    val state = rememberTextFieldState(value)
+    // Not the saveable one: it would write the secret into the activity's saved state.
+    val state = remember { TextFieldState(value) }
+    if (visible) SecureWhileShown()
     val currentValue by rememberUpdatedState(value)
     val currentOnValueChange by rememberUpdatedState(onValueChange)
     // Texts reported out whose echo has not come back yet: an incoming
@@ -269,6 +274,8 @@ internal fun SwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            // The whole row toggles, so the label is the switch's accessible name.
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -284,7 +291,7 @@ internal fun SwitchRow(
         }
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = null,
             enabled = enabled,
         )
     }

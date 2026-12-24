@@ -34,6 +34,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_in_twr
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_insufficient
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_irr
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_irr_explain
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_no_flows
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_no_valuation
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_since
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_twr
@@ -44,6 +45,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_you_twr
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -58,6 +60,9 @@ import org.jetbrains.compose.resources.stringResource
  * own TWR / IRR over the shared window). Everything rendered is
  * core output - the block never computes a figure of its own.
  */
+/** Below it the core gives no return figure. */
+private const val MIN_RETURN_DAYS = 30
+
 @Composable
 internal fun ReturnsBlock(
     returns: ReturnsMetrics,
@@ -77,9 +82,13 @@ internal fun ReturnsBlock(
     val noValuation = pluralStringResource(
         Res.plurals.networth_returns_no_valuation, returns.twrSkipped, returns.twrSkipped,
     )
-    val insuffHint = stringResource(
-        if (returns.valuationGap) Res.string.networth_returns_valuation_gap else Res.string.networth_returns_insufficient,
-    )
+    // A long window without a single payment has a TWR and no IRR: nothing about its length is missing.
+    fun missingHint(m: ReturnsMetrics): StringResource = when {
+        m.valuationGap -> Res.string.networth_returns_valuation_gap
+        m.twrAbsolute != null && m.spanDays >= MIN_RETURN_DAYS -> Res.string.networth_returns_no_flows
+        else -> Res.string.networth_returns_insufficient
+    }
+    val insuffHint = stringResource(missingHint(returns))
     val annSuffix = stringResource(Res.string.networth_returns_annualized)
 
     // One metric line: the absolute figure + the annualized one when the
@@ -179,9 +188,7 @@ internal fun ReturnsBlock(
                 val marked = listOfNotNull(compared, you).filter { it.twrAbsolute == null || it.mwrAbsolute == null }
                 if (marked.isNotEmpty()) {
                     Text(
-                        text = stringResource(
-                            if (marked.any { it.valuationGap }) Res.string.networth_returns_valuation_gap else Res.string.networth_returns_insufficient,
-                        ),
+                        text = stringResource(missingHint(marked.firstOrNull { it.valuationGap } ?: marked.first())),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 4.dp),

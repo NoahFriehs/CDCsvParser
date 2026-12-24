@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import androidx.compose.runtime.produceState
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_categories
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
 import at.msd.friehs_bicha.cdcsvparser.app.of
@@ -196,6 +197,9 @@ fun SpendingScreen(onImport: () -> Unit = {}) {
         )
         is SpendingDialog.Merchant -> CategoryPickerDialog(
             merchant = d.merchant,
+            onAutomatic = overrideIds(d.merchant).takeIf { it.isNotEmpty() }?.let { ids ->
+                { edit(null, ids.map { SpendingLines.KIND_OVERRIDE + it }) }
+            },
             merges = state?.merges.orEmpty().filter { it.group == d.merchant.merchant },
             onDismiss = { dialog = null },
             onPick = { category ->
@@ -214,4 +218,15 @@ fun SpendingScreen(onImport: () -> Unit = {}) {
         )
         null -> Unit
     }
+}
+
+/** The sheet entries that file [merchant] under a category of the user's choice. */
+@Composable
+private fun overrideIds(merchant: SpendingLines.MerchantSpend): List<String> {
+    val ids by produceState(emptyList<String>(), merchant) {
+        if (merchant.overridden) {
+            value = coreOrBusy { SpendingLines.overrideIds(CoreService.sheetLines(SpendingLines.KIND_OVERRIDE), merchant.merchant) }.orEmpty()
+        }
+    }
+    return ids
 }

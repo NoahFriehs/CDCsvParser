@@ -11,6 +11,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
 
 /**
  * One core sheet kind as an editable list section: the lines, their parsed
@@ -29,6 +30,10 @@ class SheetSection<T : Any>(
 ) {
     var lines by mutableStateOf<List<String>>(emptyList())
 
+    /** The core answered once: until then an empty list says nothing about the entries. */
+    var loaded by mutableStateOf(false)
+        private set
+
     /** The core validator refused the dialog's last line: the dialog stays open, flagged. */
     var coreRejected by mutableStateOf(false)
 
@@ -45,7 +50,14 @@ class SheetSection<T : Any>(
     fun lineOf(row: T): String? = lineById[idOf(row)]
 
     suspend fun load() {
-        lines = coreOrBusy { CoreService.sheetLines(kind) } ?: lines
+        lines = coreOrBusy { CoreService.sheetLines(kind) } ?: return
+        loaded = true
+    }
+
+    /** Takes lines the caller read itself. */
+    fun show(read: List<String>) {
+        lines = read
+        loaded = true
     }
 
     private suspend fun reload() {
@@ -77,7 +89,7 @@ class SheetSection<T : Any>(
     }
 }
 
-/** A [SheetSection] of [kind], loaded once when it enters the screen ([load] false = the caller loads). */
+/** A [SheetSection] of [kind], loaded when it enters the screen and after each model post ([load] false = the caller loads). */
 @Composable
 fun <T : Any> rememberSheetSection(
     kind: String,
@@ -89,6 +101,10 @@ fun <T : Any> rememberSheetSection(
 ): SheetSection<T> {
     val currentOnChanged by rememberUpdatedState(onChanged)
     val section = remember(kind) { SheetSection(kind, parse, idOf, postReads) { currentOnChanged() } }
-    if (load) LaunchedEffect(section) { section.load() }
+    // A new model brings its entries, and the first read may have met a busy core.
+    if (load) {
+        val post = rememberModelPost()
+        LaunchedEffect(section, post) { section.load() }
+    }
     return section
 }

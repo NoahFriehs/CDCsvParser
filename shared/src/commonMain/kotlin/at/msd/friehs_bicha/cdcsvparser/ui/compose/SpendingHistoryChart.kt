@@ -59,10 +59,10 @@ internal fun SpendingHistoryChart(
     val range = YRange.of(minY, top, lines = 5)
     val bar = rememberLineComponent(fill = Fill(barColor), thickness = BAR_WIDTH)
     val over = rememberLineComponent(fill = Fill(overColor), thickness = BAR_WIDTH)
-    // Over budget is judged in EUR: the bars and the line use different days' rates.
+    // At the limit is over, like the category row and the 100 % alert; judged in EUR: the bars and the line use different days' rates.
     val columns = remember(months, limitEur, bar, over) {
         object : ColumnCartesianLayer.ColumnProvider {
-            private fun isOver(x: Double) = limitEur != null && (months.getOrNull(x.toInt())?.second ?: 0.0) > limitEur
+            private fun isOver(x: Double) = limitEur != null && (months.getOrNull(x.toInt())?.second ?: 0.0) >= limitEur
 
             override fun getColumn(entry: ColumnCartesianLayerModel.Entry, extraStore: ExtraStore) =
                 if (isOver(entry.x)) over else bar

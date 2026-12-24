@@ -56,7 +56,7 @@ import kotlinx.datetime.YearMonth
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun FireDialog(initial: FireSettings, onDismiss: () -> Unit, onSave: suspend (FireSettings?) -> Boolean) {
+internal fun FireDialog(initial: FireSettings, onDismiss: () -> Unit, onSave: suspend (FireSettings?) -> Boolean?) {
     fun text(v: Double?) = v?.let { TypedNumber.editText(it) } ?: ""
     var expenses by remember { mutableStateOf(text(initial.expensesMonthly)) }
     var savings by remember { mutableStateOf(text(initial.savingsMonthly)) }
@@ -75,7 +75,13 @@ internal fun FireDialog(initial: FireSettings, onDismiss: () -> Unit, onSave: su
     val scope = rememberCoroutineScope()
 
     fun save(settings: FireSettings?) {
-        scope.launch { if (onSave(settings)) onDismiss() else error = true }
+        scope.launch {
+            when (onSave(settings)) {
+                true -> onDismiss()
+                false -> error = true
+                null -> Unit   // a busy core (said in the snackbar): the values are fine, Save again
+            }
+        }
     }
 
     AlertDialog(

@@ -39,6 +39,7 @@
         <!-- Single-activity host; the other screens are nav destinations -->
         <activity
             android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation"
             android:exported="false"
             android:theme="@style/Theme.CDCsvParser.NoActionBar">
             <meta-data

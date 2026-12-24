@@ -200,8 +200,8 @@ class NetWorthViewModel(
         }
     }
 
-    /** Stores the FIRE inputs; null resets them to the defaults. false = rejected. */
-    suspend fun saveFire(settings: FireSettings?): Boolean {
+    /** Stores the FIRE inputs; null resets them to the defaults. false = rejected, null = the core was busy. */
+    suspend fun saveFire(settings: FireSettings?): Boolean? {
         val ok = withContext(io) {
             orBusy {
                 if (settings == null) {
@@ -212,7 +212,7 @@ class NetWorthViewModel(
                     sheet.upsert(settings.toLine())
                 }
             }
-        } ?: return false
+        } ?: return null
         refreshFire()
         return ok
     }

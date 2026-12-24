@@ -32,6 +32,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.BankBalanceLine
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_save_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.bank_basis_flow
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.bank_basis_known
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.bank_basis_orphan
@@ -67,7 +68,11 @@ fun BankAccountsSection(accounts: List<BankAccount>, onChanged: () -> Unit) {
         accounts.forEach { account ->
             key(account.name) {
                 val anchor = anchors[account.name]
-                if (anchor == null) {
+                // An entered balance whose entry is not read yet: its dialog would open empty and overwrite it.
+                val unread = anchor == null && account.anchored
+                if (unread) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) { AccountHeadline(account.name, account.balance) }
+                } else if (anchor == null) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -119,6 +124,7 @@ fun BankAccountsSection(accounts: List<BankAccount>, onChanged: () -> Unit) {
     BankBalanceDialog(
         initial = initial,
         coreRejected = section.coreRejected,
+        onEdited = { section.coreRejected = false },
         onDismiss = {
             editing = null
             section.coreRejected = false
@@ -150,6 +156,8 @@ private fun Detail(text: String) {
 private fun BankBalanceDialog(
     initial: BankBalanceLine?,
     coreRejected: Boolean,
+    /** The input changed: the core's refusal was of the old one. */
+    onEdited: () -> Unit,
     onDismiss: () -> Unit,
     onSave: (LocalDate, Double) -> Unit,
 ) {
@@ -173,6 +181,7 @@ private fun BankBalanceDialog(
                     onValueChange = {
                         amount = it
                         invalid = false
+                        onEdited()
                     },
                     label = { Text(stringResource(Res.string.bank_dialog_amount)) },
                     singleLine = true,
@@ -182,7 +191,7 @@ private fun BankBalanceDialog(
                 )
                 if (invalid || coreRejected) {
                     Text(
-                        stringResource(Res.string.bank_dialog_invalid),
+                        stringResource(if (invalid) Res.string.bank_dialog_invalid else Res.string.assets_save_failed),
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -210,6 +219,7 @@ private fun BankBalanceDialog(
             confirmButton = {
                 TextButton(onClick = {
                     state.selectedDateMillis?.let { day = utcDateOf(it) }
+                    onEdited()
                     picking = false
                 }) { Text(stringResource(Res.string.ok)) }
             },

@@ -58,8 +58,10 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.entry_delete_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.entry_deleted
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.entry_undo
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.entry_undo_failed
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDateTime
 import org.jetbrains.compose.resources.stringResource
 
 /** A list section's head: its title with the add button, the help text below. */
@@ -289,3 +291,6 @@ private fun SwipeEntry(
         )
     }
 }
+
+/** The core's stamp ("2026-03-01T08:15:00") as day and time. */
+internal fun isoStampText(iso: String): String = runCatching { DateFormats.dayTime(LocalDateTime.parse(iso)) }.getOrDefault(iso)

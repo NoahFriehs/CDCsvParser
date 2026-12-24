@@ -43,6 +43,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_no_symbols
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_save
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_save_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
+import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.util.randomId
 import org.jetbrains.compose.resources.stringResource
@@ -60,6 +61,8 @@ import org.jetbrains.compose.resources.stringResource
 internal fun PriceAlertDialog(
     state: AlertDialogState,
     heldSymbols: List<String>,
+    /** ISIN to fund name. */
+    names: Map<String, String>,
     coreRejected: Boolean,
     onCoreRejectedChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
@@ -121,7 +124,7 @@ internal fun PriceAlertDialog(
                     onExpandedChange = { symbolExpanded = it },
                 ) {
                     TextField(
-                        value = symbol,
+                        value = Securities.label(symbol, names),
                         onValueChange = {},
                         readOnly = true,
                         enabled = symbolOptions.isNotEmpty(),
@@ -137,7 +140,7 @@ internal fun PriceAlertDialog(
                     ) {
                         symbolOptions.forEach { option ->
                             DropdownMenuItem(
-                                text = { Text(option) },
+                                text = { Text(Securities.label(option, names)) },
                                 onClick = {
                                     symbol = option
                                     symbolExpanded = false

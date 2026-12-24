@@ -65,6 +65,9 @@ object StringHelper {
     fun formatPrice(eur: Double, respectPrivacy: Boolean = true): String =
         formatAmountToString(eur, priceDecimals(abs(eur)), respectPrivacy = respectPrivacy)
 
+    /** A price the user typed in EUR: it stays in EUR, whatever the display currency is. */
+    fun formatTypedPrice(eur: Double): String = formatAmountToString(eur, priceDecimals(abs(eur)), "EUR", false)
+
     private fun priceDecimals(price: Double): Int =
         if (!price.isFinite() || price >= 1.0 || price < 1e-12) 2
         else (3 - floor(log10(price)).toInt()).coerceIn(2, 12)

@@ -44,6 +44,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.goals_invalid
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.goals_save
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.goals_save_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.goals_section
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.goalMetricLabelRes
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
@@ -118,7 +119,7 @@ private fun GoalEntryRow(
     onDelete: suspend () -> Boolean?,
     onUndo: (suspend () -> Boolean?)?,
 ) {
-    val byDate = row.targetDate?.let { stringResource(Res.string.goals_by_date, it) }
+    val byDate = row.targetDate?.let { stringResource(Res.string.goals_by_date, DateFormats.day(it)) }
     EditableEntry(onEdit = onEdit, onDelete = onDelete, onUndo = onUndo) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -130,7 +131,8 @@ private fun GoalEntryRow(
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = StringHelper.formatAmountToString(row.targetEur),
+                // As typed: the target is in EUR whatever the display currency is.
+                text = StringHelper.formatAmountToString(row.targetEur, 2, "EUR", false),
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.rowValue(),
             )

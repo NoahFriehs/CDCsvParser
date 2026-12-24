@@ -346,6 +346,7 @@
     <string name="networth_bridge_end">End</string>
     <string name="networth_bridge_a11y">Net worth from %1$s to %2$s, step by step</string>
     <string name="networth_bridge_put_in">%1$s moved into investments - a move, not a change in net worth.</string>
+    <string name="networth_bridge_taken_out">%1$s moved out of investments - a move, not a change in net worth.</string>
     <string name="networth_bridge_no_bank">No bank data in this period: income and spending are part of Other.</string>
     <string name="networth_bridge_bank_from">Income and spending from %1$s on (bank data); before that they are part of Other.</string>
     <string name="networth_bridge_no_sheet">Balance sheet left out: it was first recorded after the start.</string>
@@ -413,6 +414,7 @@
         <item quantity="other">%1$d days without a price</item>
     </plurals>
     <string name="networth_returns_insufficient">Return figures need at least 30 days of history.</string>
+    <string name="networth_returns_no_flows">No IRR: nothing was paid in or taken out in this span.</string>
     <string name="networth_returns_valuation_gap">Not enough valued history for return figures: prices are missing for much of the period, or the export is incomplete (negative balances).</string>
     <!-- Main summary: headline + delta chip on the point-in-time tracked series -->
     <string name="summary_delta_basis_day">vs yesterday</string>
@@ -448,7 +450,7 @@
     <string name="networth_goal_no_target">No target amount set</string>
     <!-- Balance sheet (price & goal alerts) -->
     <string name="alerts_section">Price &amp; goal alerts</string>
-    <string name="alerts_help">An alert fires once when a coin you hold crosses its threshold, and once when a goal is reached. Prices are checked in the background, so a notification can come a little after the crossing.</string>
+    <string name="alerts_help">An alert fires once when a coin you hold crosses its threshold, and once when a goal is reached. Prices are checked about every 6 hours: a short spike in between can be missed.</string>
     <string name="alerts_empty">No alerts yet. Every goal gets its goal-achieved alert automatically.</string>
     <string name="alerts_add">Add</string>
     <string name="alerts_dialog_title">Price alert</string>
@@ -610,6 +612,7 @@
     <string name="spending_recurring_empty">No recurring payments found yet - they show after three payments at a steady interval and amount.</string>
     <string name="spending_recurring_total">About %1$s per month in total</string>
     <string name="spending_recurring_next">next on %1$s</string>
+    <string name="spending_recurring_overdue">was expected on %1$s</string>
     <string name="spending_per_week">/ week</string>
     <string name="spending_per_month">/ month</string>
     <string name="spending_per_year">/ year</string>
@@ -618,6 +621,7 @@
     <string name="spending_budget_help">You get a notification when a month reaches 80 % and 100 % of the limit.</string>
     <string name="spending_budget_invalid">Please pick a category and enter an amount above 0.</string>
     <string name="spending_pick_category">File under:</string>
+    <string name="spending_category_automatic">Automatic</string>
     <string name="spending_merge_with">Merge with another merchant…</string>
     <string name="spending_merge_title">Merge %1$s with</string>
     <string name="spending_merge_help">Both names' payments count as one merchant, shown under the newer name.</string>
@@ -874,8 +878,8 @@
     </plurals>
     <string name="fire_footnote">The return is entered before inflation; the model takes the inflation off, so all figures are in today's money unless you switch to future euros. Past spending, saving and the history are grown to today's money too. FIRE number = yearly expenses ÷ withdrawal rate. Withdrawals and pension are before tax. Investable net worth leaves out non-financial assets such as a home. A model, not financial advice.</string>
     <string name="fire_dialog_title">FIRE inputs</string>
-    <string name="fire_field_expenses">Monthly expenses (empty = automatic)</string>
-    <string name="fire_field_savings">Monthly saving (empty = automatic)</string>
+    <string name="fire_field_expenses">Monthly expenses in € (empty = automatic)</string>
+    <string name="fire_field_savings">Monthly saving in € (empty = automatic)</string>
     <string name="fire_field_savings_indexed">Raise the saving with inflation</string>
     <string name="fire_field_swr">Withdrawal rate in %</string>
     <string name="fire_field_return">Return in % (before inflation)</string>
@@ -1347,6 +1351,7 @@
     <string name="income_next_12m">Next 12 months: about %1$s</string>
     <string name="income_projection_note">An estimate: each payment of the last 12 months again a year later, for the shares you hold today.</string>
     <string name="income_per_month">Per month</string>
+    <string name="income_month_detail">Tax %1$s · net %2$s</string>
     <plurals name="income_chart_a11y">
         <item quantity="one">Income before tax per month, %1$d month</item>
         <item quantity="other">Income before tax per month, %1$d months</item>

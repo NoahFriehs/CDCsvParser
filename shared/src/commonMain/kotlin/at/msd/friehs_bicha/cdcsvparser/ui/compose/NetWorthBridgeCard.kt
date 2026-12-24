@@ -36,6 +36,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_bridge_put_in
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_bridge_sheet
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_bridge_spending
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_bridge_start
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_bridge_taken_out
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_bridge_this_month
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_bridge_this_year
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_bridge_title
@@ -51,6 +52,7 @@ import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
 import com.patrykandpatrick.vico.compose.common.Fill
 import com.patrykandpatrick.vico.compose.common.component.LineComponent
 import com.patrykandpatrick.vico.compose.common.data.ExtraStore
+import kotlin.math.abs
 import org.jetbrains.compose.resources.stringResource
 
 /** One bar of the waterfall: a total runs from 0, a step from the running sum before it. */
@@ -130,7 +132,9 @@ internal fun NetWorthBridgeCard(bridges: List<NetWorthBridge.Bridge>) {
             TaxRow(bar.label, (if (!bar.total && eur > 0) "+" else "") + money(eur), warn = !bar.total && eur < 0)
         }
         // Only with bank data is the money put in a move: without it, it arrived from outside (Other).
-        if (b.putInEur != 0.0 && b.incomeEur != null) TaxNote(stringResource(Res.string.networth_bridge_put_in, money(b.putInEur)))
+        if (b.putInEur != 0.0 && b.incomeEur != null) TaxNote(
+            stringResource(if (b.putInEur > 0.0) Res.string.networth_bridge_put_in else Res.string.networth_bridge_taken_out, money(abs(b.putInEur))),
+        )
         val bankFrom = b.bankFrom
         when {
             b.incomeEur == null -> TaxNote(stringResource(Res.string.networth_bridge_no_bank))

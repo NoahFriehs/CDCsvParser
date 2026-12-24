@@ -638,7 +638,9 @@ class CoreService private constructor() {
          */
         fun heldAlertSymbols(): List<String> = onCoreThread {
             if (!isRunning) return@onCoreThread emptyList()
-            instance.heldCurrencies().filter { it != "EUR" }
+            // Held now (the list has every coin that ever had a row), and one the core's alert line takes.
+            val open = coreQuery("OPEN").orEmpty().toSet()
+            instance.heldCurrencies().filter { it != "EUR" && it in open && it.all(Char::isLetterOrDigit) }
         }
 
         /**

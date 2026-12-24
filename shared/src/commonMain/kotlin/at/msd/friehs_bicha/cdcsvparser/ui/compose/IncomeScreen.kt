@@ -42,6 +42,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_empty
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_empty_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_expected
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_last_12m
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_month_detail
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_net_after_tax
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_next_12m
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_next_short
@@ -179,7 +180,7 @@ fun IncomeContent(
             data.months.takeLast(6).reversed().forEach { m ->
                 val label = DateFormats.axisMonth(m.month)
                 TaxRow(
-                    label = label,
+                    label = if (m.taxEur == 0.0) label else label + "\n" + stringResource(Res.string.income_month_detail, amount(m.taxEur), amount(m.netEur)),
                     value = amount(m.grossEur),
                     onClick = data.rows["M:${m.month}"]?.let { ids -> { onOpenRows(label, ids) } },
                 )

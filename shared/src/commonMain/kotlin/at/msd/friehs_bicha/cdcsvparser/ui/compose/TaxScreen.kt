@@ -322,7 +322,7 @@ fun TaxScreen(
             if (missingInYear != null) {
                 TaxNote(
                     pluralStringResource(Res.plurals.tax_incomplete, missingInYear, missingInYear),
-                    onClick = open("NOPRICE", stringResource(Res.string.tax_check)),
+                    onClick = open("NOPRICE:$shown", stringResource(Res.string.tax_check)) ?: open("NOPRICE", stringResource(Res.string.tax_check)),
                 )
             }
             o.leftOut[shown]?.let { n ->

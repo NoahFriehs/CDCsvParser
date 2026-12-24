@@ -38,6 +38,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_budget_help
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_budget_invalid
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_budget_limit
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_budget_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_category_automatic
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_merge_help
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_merge_includes
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_merge_none
@@ -130,6 +131,8 @@ internal fun CategoryPickerDialog(
     merges: List<SpendingLines.Merge>,
     onDismiss: () -> Unit,
     onPick: (String) -> Unit,
+    /** Drops the user's own category; null = there is none to drop. */
+    onAutomatic: (() -> Unit)?,
     onMerge: () -> Unit,
     onUndoMerge: (SpendingLines.Merge) -> Unit,
 ) {
@@ -143,6 +146,13 @@ internal fun CategoryPickerDialog(
             ) {
                 Text(stringResource(Res.string.spending_pick_category), style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(4.dp))
+                if (onAutomatic != null) {
+                    Text(
+                        text = stringResource(Res.string.spending_category_automatic),
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.fillMaxWidth().clickable(onClick = onAutomatic).padding(vertical = 8.dp),
+                    )
+                }
                 SpendingLines.CATEGORIES.forEach { c ->
                     Text(
                         text = stringResource(categoryLabelRes(c)),

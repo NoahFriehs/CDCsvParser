@@ -71,6 +71,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.watchlist_since
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.watchlist_symbol
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.watchlist_title
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.util.minusYears
@@ -95,9 +96,10 @@ fun WatchlistSection() {
     val save = rememberSaveOnce()
     var adding by remember { mutableStateOf(false) }
     var backtest by remember { mutableStateOf<String?>(null) }
+    var removing by remember { mutableStateOf<WatchItemLine?>(null) }
     val history = PriceHistoryPass.history.value
 
-    LaunchedEffect(reloadKey) {
+    LaunchedEffect(reloadKey, rememberModelPost()) {
         items = (coreOrBusy { CoreService.sheetLines(WatchItemLine.KIND) } ?: return@LaunchedEffect)
             .mapNotNull { WatchItemLine.parse(it) }
     }
@@ -115,12 +117,7 @@ fun WatchlistSection() {
                 item = item,
                 history = history,
                 onClick = { backtest = item.symbol },
-                onDelete = {
-                    scope.launch {
-                        coreOrBusy { CoreService.sheetDeleteEntry(WatchItemLine.KIND + item.id) } ?: return@launch
-                        reloadKey++
-                    }
-                },
+                onDelete = { removing = item },
             )
             Spacer(Modifier.height(8.dp))
         }
@@ -130,13 +127,30 @@ fun WatchlistSection() {
         }
     }
 
+    // The day it was added goes with it: asked first.
+    removing?.let { item ->
+        ConfirmDialog(
+            title = null,
+            text = stringResource(Res.string.watchlist_remove, item.symbol) + "?",
+            confirmLabel = stringResource(Res.string.ok),
+            destructive = true,
+            onConfirm = {
+                scope.launch {
+                    coreOrBusy { CoreService.sheetDeleteEntry(WatchItemLine.KIND + item.id) } ?: return@launch
+                    reloadKey++
+                }
+            },
+            onDismiss = { removing = null },
+        )
+    }
     if (adding) {
         val newId = remember { randomId() }
         WatchAddDialog(
             saving = save.saving,
             onDismiss = { adding = false },
             onAdd = { symbol, onRejected ->
-                save {
+                // Already followed: a second row would only start its change at today.
+                if (items.any { it.symbol.equals(symbol, ignoreCase = true) }) adding = false else save {
                     val ok = coreOrBusy {
                         CoreService.sheetUpsert(WatchItemLine.buildLine(newId, symbol, LocalDate.now()))
                     } ?: return@save
@@ -249,7 +263,7 @@ private fun BacktestDialog(
     var day by remember { mutableStateOf(LocalDate.now().minusYears(1)) }
     var picking by remember { mutableStateOf(false) }
     val symbol = ChartBenchmark.normalize(symbolText)
-    val amount = TypedNumber.parse(amountText)
+    val amount = TypedNumber.parse(amountText)?.takeIf { it > 0.0 }
 
     val closes by produceState<List<Pair<Long, Double>>?>(null, symbol, day, history) {
         value = null
@@ -290,7 +304,8 @@ private fun BacktestDialog(
                 }
                 when {
                     symbol == null || amount == null -> Unit
-                    closes == null -> Text(
+                    // A shorter series shows until the pass brings the longer one.
+                    closes == null || result == null && PriceHistoryPass.running.value -> Text(
                         stringResource(Res.string.benchmark_loading, symbol),
                         style = MaterialTheme.typography.bodySmall,
                     )

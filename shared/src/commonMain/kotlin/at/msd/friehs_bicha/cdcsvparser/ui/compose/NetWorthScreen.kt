@@ -68,6 +68,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.sankey_crypto
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sankey_other
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sankey_other_assets
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sankey_shortfall
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.goalMetricLabelRes
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.fillArgs
@@ -319,7 +320,6 @@ private fun GoalRowEntry(row: GoalProgressRow) {
     val reachedLabel = stringResource(Res.string.networth_goal_reached)
     val noTargetLabel = stringResource(Res.string.networth_goal_no_target)
     val metricLabel = stringResource(goalMetricLabelRes(row.metric))
-    val byDate = stringResource(Res.string.goals_by_date)
 
     val stateText = when {
         row.reached -> reachedLabel
@@ -373,7 +373,7 @@ private fun GoalRowEntry(row: GoalProgressRow) {
             )
             row.targetDate?.let {
                 Text(
-                    text = stringResource(Res.string.goals_by_date, it),
+                    text = stringResource(Res.string.goals_by_date, DateFormats.day(it)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.rowValue(),
@@ -385,8 +385,7 @@ private fun GoalRowEntry(row: GoalProgressRow) {
 
 /**
  * One breakdown line: the label on the left, the amount on the right.
- * [onClick] = null makes the line inert (the net row: the headline above
- * is the figure, a second tap would go nowhere).
+ * [onClick] = null makes the line inert.
  */
 @Composable
 private fun SnapshotRow(

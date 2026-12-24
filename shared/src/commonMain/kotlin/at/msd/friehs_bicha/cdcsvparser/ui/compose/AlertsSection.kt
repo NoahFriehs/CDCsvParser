@@ -1,6 +1,12 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import androidx.compose.runtime.produceState
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import at.msd.friehs_bicha.cdcsvparser.core.Core
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_no_symbols
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.needs_kept_data
+import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
 import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -48,6 +54,8 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_section
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberNotificationAccess
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.runPriceCheckNow
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -85,11 +93,15 @@ fun AlertsSection() {
 
     val rows = section.rows
 
-    LaunchedEffect(Unit) {
+    val names by produceState(emptyMap<String, String>(), rememberModelPost()) {
+        value = withContext(Dispatchers.Default) { Securities.fundNames(Core.allWalletsFeed.value.orEmpty()) }
+    }
+    // After each post, too: the first read may have met a busy core, and the worker fires alerts meanwhile.
+    LaunchedEffect(rememberModelPost()) {
         // The sheet reads hop the cpp-core thread (a blocking join):
         // keep them off the UI thread.
         coreOrBusy { CoreService.sheetLines(PriceAlertLine.KIND) to CoreService.heldAlertSymbols() }?.let {
-            section.lines = it.first
+            section.show(it.first)
             heldSymbols = it.second
         }
     }
@@ -107,6 +119,11 @@ fun AlertsSection() {
             pendingAdd = false
             dialog = AlertDialogState(null)
         }
+    }
+    // Back from the system settings the answer can be another one.
+    LifecycleResumeEffect(Unit) {
+        answers++
+        onPauseOrDispose { }
     }
     val notificationsEnabled = remember(notifications, answers) { notifications.enabled() }
 
@@ -142,14 +159,17 @@ fun AlertsSection() {
                 }
             }
         }
+        // Why there is nothing to add (bank or card data only).
+        if (section.loaded && heldSymbols.isEmpty()) SectionEmpty(stringResource(Res.string.alerts_no_symbols))
         if (rows.isEmpty()) {
-            SectionEmpty(emptyText)
+            if (section.loaded && heldSymbols.isNotEmpty()) SectionEmpty(emptyText)
         } else {
             rows.forEach { row ->
                 key(row.id) {
                     val raw = section.lineOf(row)
                     AlertEntryRow(
                         row = row,
+                        names = names,
                         armedText = armedText,
                         onEdit = { dialog = AlertDialogState(row) },
                         onUndo = raw?.let(section::undoOf),
@@ -176,6 +196,7 @@ fun AlertsSection() {
     PriceAlertDialog(
         state = openDialog,
         heldSymbols = heldSymbols,
+        names = names,
         coreRejected = section.coreRejected,
         onCoreRejectedChange = { section.coreRejected = it },
         onDismiss = {
@@ -191,6 +212,8 @@ fun AlertsSection() {
 @Composable
 private fun AlertEntryRow(
     row: PriceAlertLine,
+    /** ISIN to fund name. */
+    names: Map<String, String>,
     armedText: String,
     onEdit: () -> Unit,
     onDelete: suspend () -> Boolean?,
@@ -203,12 +226,12 @@ private fun AlertEntryRow(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = row.symbol,
+                text = Securities.label(row.symbol, names),
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = StringHelper.formatPrice(row.thresholdEur),
+                text = StringHelper.formatTypedPrice(row.thresholdEur),
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.rowValue(),
             )
@@ -218,7 +241,7 @@ private fun AlertEntryRow(
             append(" \u00B7 ")
             val firedIso = row.firedIso
             if (row.fired && firedIso != null) {
-                append(stringResource(Res.string.alerts_fired, firedIso))
+                append(stringResource(Res.string.alerts_fired, isoStampText(firedIso)))
             } else {
                 append(armedText)
             }

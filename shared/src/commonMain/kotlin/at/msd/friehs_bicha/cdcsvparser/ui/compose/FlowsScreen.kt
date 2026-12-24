@@ -133,6 +133,7 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
 import kotlinx.datetime.daysUntil
+import kotlinx.datetime.number
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -286,7 +287,8 @@ private fun periodsOf(data: FlowLines.Data, scale: FlowScale, drillYear: Int?): 
     scale == FlowScale.YEAR && drillYear == null -> data.years.map { y ->
         FlowPeriod(
             y.year.toString(), y.year, y.incomeEur, y.spendEur, y.feesEur, y.cashEur, y.investEur, y.internalEur,
-            y.saveEur, bank = !y.needsBank, partial = !y.needsBank && y.bankMonths < y.months,
+            y.saveEur, bank = !y.needsBank, // Against the calendar: data that starts in May covers 8 of 8 months it knows.
+            partial = !y.needsBank && y.bankMonths < LocalDate.now().let { if (it.year == y.year) it.month.number else 12 },
         )
     }
     else -> (drillYear?.let { FlowLines.monthsOf(data.months, it) } ?: data.months).map { m ->
@@ -441,9 +443,12 @@ private fun RulingChoices(bankKey: String, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     var rejected by remember { mutableStateOf(false) }
     val candidates by produceState<List<FlowLines.Candidate>?>(null, bankKey) {
-        value = coreOrBusy {
-            FlowLines.parseCandidates(CoreService.query("FLOWCAND;" + LiabilityLine.escapeField(bankKey)))
-        } ?: emptyList()
+        // A busy core says nothing about the candidates: asked again until it answers.
+        while (value == null) {
+            value = coreOrBusy {
+                FlowLines.parseCandidates(CoreService.query("FLOWCAND;" + LiabilityLine.escapeField(bankKey)))
+            }
+        }
     }
     fun save(otherKey: String?, kind: FlowLines.Kind) {
         scope.launch {
@@ -625,12 +630,13 @@ private fun OwnAccountsCard(onChanged: () -> Unit) {
     val scope = rememberCoroutineScope()
     val section = rememberSheetSection(FlowLines.OWN_KIND, FlowLines::parseOwnAccount, { it.id }, onChanged = onChanged)
     var adding by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<FlowLines.OwnAccount?>(null) }
     TaxCard(stringResource(Res.string.flows_own)) {
         TaxNote(stringResource(Res.string.flows_own_hint))
         section.rows.forEach { a ->
             key(a.id) {
                 EditableEntry(
-                    onEdit = {},
+                    onEdit = { editing = a },
                     onDelete = { section.delete(a) },
                     onUndo = section.lineOf(a)?.let(section::undoOf),
                 ) {
@@ -641,24 +647,36 @@ private fun OwnAccountsCard(onChanged: () -> Unit) {
         }
         TaxNote(stringResource(Res.string.flows_own_add)) { adding = true }
     }
-    if (!adding) return
+    val initial = editing
+    if (!adding && initial == null) return
+    fun close() {
+        adding = false
+        editing = null
+    }
     OwnAccountDialog(
+        initial = initial,
         coreRejected = section.coreRejected,
         onDismiss = {
-            adding = false
+            close()
             section.coreRejected = false
         },
         onSave = { iban, label ->
-            val line = FlowLines.ownAccountLine("oa-" + iban.hashCode().toUInt().toString(16), iban, label)
-            scope.launch { if (section.upsert(line) == true) adding = false }
+            val line = FlowLines.ownAccountLine(initial?.id ?: ("oa-" + iban.hashCode().toUInt().toString(16)), iban, label)
+            scope.launch { if (section.upsert(line) == true) close() }
         },
     )
 }
 
 @Composable
-private fun OwnAccountDialog(coreRejected: Boolean, onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
-    var iban by remember { mutableStateOf("") }
-    var label by remember { mutableStateOf("") }
+private fun OwnAccountDialog(
+    /** The account to change; null = a new one. */
+    initial: FlowLines.OwnAccount?,
+    coreRejected: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (String, String) -> Unit,
+) {
+    var iban by remember { mutableStateOf(initial?.iban.orEmpty()) }
+    var label by remember { mutableStateOf(initial?.label.orEmpty()) }
     val valid = FlowLines.normalizeIban(iban)
     AlertDialog(
         onDismissRequest = onDismiss,

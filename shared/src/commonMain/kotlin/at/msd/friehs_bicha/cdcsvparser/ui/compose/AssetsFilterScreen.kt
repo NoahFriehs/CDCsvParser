@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_incomplete_history
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -91,8 +92,8 @@ fun AssetsFilterScreen(
     /** The wallet holds rewards (the Rewards figure shows only then). */
     hasRewards: Boolean = true,
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    var range by remember { mutableStateOf(ChartRange.ALL) }
+    // Kept over a visit to one of the trades.
+    var range by rememberSaveable { mutableStateOf(ChartRange.ALL) }
     val shownPoints = remember(valuePoints, range) {
         val start = range.startDate(LocalDate.now())
         if (start == null) valuePoints else valuePoints.filter { it.first >= start }.ifEmpty { valuePoints }
@@ -233,12 +234,15 @@ private fun WalletHeader(
             }
             val holding = wallet.part == WalletPart.CRYPTO || wallet.part == WalletPart.SECURITIES
             if (facts != null && holding) {
+                // A figure from an estimate is one, too.
+                val priceMark = if (wallet.priceEstimated) APPROX_PREFIX else ""
+                val costMark = if (wallet.costEstimated) APPROX_PREFIX else ""
                 Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                    FactBlock(stringResource(Res.string.position_price), facts.priceEur?.let { StringHelper.formatAmountToString(it) }, Modifier.weight(1f))
-                    FactBlock(stringResource(Res.string.position_avg_cost), facts.avgCostEur?.let { StringHelper.formatAmountToString(it) }, Modifier.weight(1f))
+                    FactBlock(stringResource(Res.string.position_price), facts.priceEur?.let { priceMark + StringHelper.formatAmountToString(it) }, Modifier.weight(1f))
+                    FactBlock(stringResource(Res.string.position_avg_cost), facts.avgCostEur?.let { costMark + StringHelper.formatAmountToString(it) }, Modifier.weight(1f))
                     FactBlock(
                         stringResource(Res.string.position_today),
-                        facts.dayChange?.let(StringHelper::formatTrendPercent),
+                        facts.dayChange?.let { priceMark + StringHelper.formatTrendPercent(it) },
                         Modifier.weight(1f),
                         valueColor = facts.dayChange?.let { trendColor(it) },
                     )
@@ -259,7 +263,7 @@ private fun WalletHeader(
                         if (pnl == null) {
                             unknown
                         } else {
-                            approx + StringHelper.formatAmountToString(pnl, 2, "€", true) +
+                            (if (wallet.priceEstimated) APPROX_PREFIX else approx) + StringHelper.formatAmountToString(pnl, 2, "€", true) +
                                 (wallet.percentText?.let { "\n$it" } ?: "")
                         },
                         Modifier.weight(1f),
