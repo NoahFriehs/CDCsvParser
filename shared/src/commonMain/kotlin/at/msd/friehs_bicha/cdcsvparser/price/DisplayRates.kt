@@ -19,7 +19,8 @@ object DisplayRates {
         val before = DisplayCurrency.state.value
         val code = UiPrefs.displayCurrency
         applyCached(code)
-        if (code != "EUR" && StockPriceStore.refreshFxSync(code)) applyCached(code)
+        // The fetch takes a while: the user may have picked another currency meanwhile.
+        if (code != "EUR" && StockPriceStore.refreshFxSync(code) && UiPrefs.displayCurrency == code) applyCached(code)
         // The posted overview / wallet texts were formatted with the old rate.
         if (DisplayCurrency.state.value != before) orBusy { CoreService.repostForDisplay() }
     }

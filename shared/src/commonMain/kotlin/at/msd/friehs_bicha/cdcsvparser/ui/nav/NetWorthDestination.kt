@@ -255,12 +255,13 @@ class NetWorthViewModel(
         // A new post (a taught link moves the flows) or new prices.
         if (series !== bridgesFor?.first || built.pricedLines != bridgesFor?.second) {
             bridgesFor = series to built.pricedLines
-            refreshBridges(series, built.pricedLines)
+            refreshBridges(series, built.priced)
         }
     }
 
     /** Rebuilds every period's bridge off the main thread (the priced lines or the post moved). */
-    private suspend fun refreshBridges(series: ChartSeries?, priced: List<String>) {
+    private suspend fun refreshBridges(series: ChartSeries?, portfolio: ReturnSeriesBuilder.PricedSeries?) {
+        val priced = portfolio?.lines.orEmpty()
         if (series == null) return
         val months = flowMonths?.takeIf { it.first === series }?.second
             ?: (withContext(io) { orBusy { FlowLines.parse(sheet.flows()).months } } ?: return)
@@ -276,14 +277,20 @@ class NetWorthViewModel(
                 bankDays.firstOrNull()?.first,
             ).minOrNull()
             NetWorthBridge.periods(firstDay, today).mapNotNull {
-                NetWorthBridge.build(it, today, priced, bankDays, sheetLines, sheetEmpty, months)
+                NetWorthBridge.build(
+                    it, today, priced, bankDays, sheetLines, sheetEmpty, months,
+                    estimatedUntil = portfolio?.estimatedUntil,
+                    liveOnlyEur = portfolio?.liveOnlyEur ?: 0.0,
+                )
             }
         }
     }
 }
 
 /** The returns block's state + the priced value lines it was computed from. */
-class ReturnsBuild(val state: NetWorthViewModel.ReturnsState?, val pricedLines: List<String>)
+class ReturnsBuild(val state: NetWorthViewModel.ReturnsState?, val priced: ReturnSeriesBuilder.PricedSeries?) {
+    val pricedLines: List<String> get() = priced?.lines.orEmpty()
+}
 
 /**
  * The returns block: the builder prices the core's unpriced per-wallet
@@ -302,7 +309,7 @@ suspend fun buildReturns(
 ): ReturnsBuild? = withContext(io) {
     // All of it off the main thread: the price pass re-runs this every few
     // hundred ms, and a benchmark switch walks every day of the ledger.
-    if (series == null) return@withContext ReturnsBuild(null, emptyList())
+    if (series == null) return@withContext ReturnsBuild(null, null)
     val priced = memo.of(series, history) {
         val currencies = parseWalletSeries(series.wallet).keys.toList()
         if (currencies.isEmpty()) {
@@ -317,7 +324,7 @@ suspend fun buildReturns(
                 costEur = walletCosts(Core.walletsFeed.value.orEmpty()),
             )
         }
-    } ?: return@withContext ReturnsBuild(null, emptyList())
+    } ?: return@withContext ReturnsBuild(null, null)
     // The metric starts where the prices back the value; FIRE keeps the
     // full value history.
     val firstDay = priced.backedFrom
@@ -349,7 +356,7 @@ suspend fun buildReturns(
             NetWorthViewModel.ReturnsState(it, firstDay, if (benchmarkDaily != null) benchmark else "", estimatedBefore, comparison)
         }
     }
-    ReturnsBuild(state, priced.lines)
+    ReturnsBuild(state, priced)
 }
 
 /**

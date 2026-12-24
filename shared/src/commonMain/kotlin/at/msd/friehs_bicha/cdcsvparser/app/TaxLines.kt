@@ -144,7 +144,7 @@ object TaxLines {
         /** Every year with a crypto or a securities figure, newest first. */
         val allYears: List<Int>
             get() = (years.map { it.year } + secYears.map { it.year } + deemedFunds.map { it.year } + otherIncome.keys +
-                leftOut.keys)
+                leftOut.keys + unpairedIn.keys)
                 .distinct().sortedDescending()
     }
 

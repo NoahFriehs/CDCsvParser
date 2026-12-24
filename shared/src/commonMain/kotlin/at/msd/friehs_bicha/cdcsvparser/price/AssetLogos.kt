@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
+import at.msd.friehs_bicha.cdcsvparser.core.WipeEpoch
 import androidx.compose.ui.graphics.ImageBitmap
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
@@ -97,6 +98,7 @@ object AssetLogos {
     /** Fetches the missing / stale logos of [symbols]: at most one markets call per pass. */
     suspend fun refresh(symbols: Collection<String>) = withContext(Dispatchers.IO) {
         lock.withLock {
+            val epoch = WipeEpoch.current()
             val index = readIndex()
             val (namesakes, coins) = symbols.partition { CryptoPricesCryptoCompare.noLivePrice(it) }
             // Drop a namesake's stale file; it is fetched again if the ruling expires.
@@ -117,6 +119,8 @@ object AssetLogos {
             var landed = 0
             for ((symbol, url) in urls) {
                 val png = download(url)?.let { codec.scaledPng(it, SIZE_PX) } ?: continue
+                // Deleted meanwhile: nothing of before the wipe comes back.
+                if (WipeEpoch.current() != epoch) return@withLock
                 runCatching {
                     dir().mkdirs()
                     fileOf(symbol).writeAtomic(png)
@@ -127,7 +131,7 @@ object AssetLogos {
                     landed++
                 }
             }
-            if (landed > 0) {
+            if (landed > 0 && WipeEpoch.current() == epoch) {
                 writeIndex(index)
                 versionState.value++
                 FileLog.d(TAG, "$landed logo(s) cached")

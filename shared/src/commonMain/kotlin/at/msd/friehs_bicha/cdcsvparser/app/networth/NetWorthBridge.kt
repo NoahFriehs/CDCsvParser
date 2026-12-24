@@ -69,8 +69,11 @@ object NetWorthBridge {
      * The bridge of [period]: [priced] = the `R;<day>;<V>;<CF>` lines,
      * [bank] = the bank balance per day, [sheetLines] carry the `SV`
      * records ([sheetEmpty] = no sheet entries: the sheet is a real 0),
-     * [months] = the FLOWS months. null = no portfolio, bank or sheet value
-     * at all.
+     * [months] = the FLOWS months. [estimatedUntil] = the last day whose
+     * prices are back-filled, [liveOnlyEur] = today's value of holdings
+     * without any history: on the last line only, it is no market gain.
+     * null = no portfolio, bank or sheet value at all, or a period that
+     * would rest on estimated prices.
      */
     fun build(
         period: Period,
@@ -80,6 +83,8 @@ object NetWorthBridge {
         sheetLines: List<String>,
         sheetEmpty: Boolean,
         months: List<FlowLines.Month>,
+        estimatedUntil: LocalDate? = null,
+        liveOnlyEur: Double = 0.0,
     ): Bridge? {
         val days = priced.mapNotNull { parseR(it) }.sortedBy { it.day }
         if (days.isEmpty() && bank.isEmpty() && sheetEmpty) return null
@@ -88,7 +93,13 @@ object NetWorthBridge {
         fun valueAt(day: LocalDate) = days.lastOrNull { it.day <= day }?.value ?: 0.0
         fun bankAt(day: LocalDate) = bank.lastOrNull { it.first <= day }?.second ?: 0.0
         val putIn = days.filter { it.day in from..to }.sumOf { it.flow }
-        val market = valueAt(to) - valueAt(before) - putIn
+        if (estimatedUntil != null && estimatedUntil >= before &&
+            (valueAt(before) != 0.0 || days.any { it.day in from..minOf(to, estimatedUntil) && (it.value != 0.0 || it.flow != 0.0) })
+        ) {
+            return null
+        }
+        val unknownBefore = if (days.lastOrNull()?.let { it.day in from..to } == true) liveOnlyEur else 0.0
+        val market = valueAt(to) - valueAt(before) - putIn - unknownBefore
 
         val sheetStart = if (sheetEmpty) 0.0 else NetWorthSnapshot.sheetValueAt(sheetLines, before)
         val sheetEnd = if (sheetEmpty) 0.0 else NetWorthSnapshot.sheetValueAt(sheetLines, to)

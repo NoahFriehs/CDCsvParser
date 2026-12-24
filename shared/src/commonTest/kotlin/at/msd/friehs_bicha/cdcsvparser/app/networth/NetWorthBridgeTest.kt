@@ -113,4 +113,30 @@ class NetWorthBridgeTest {
         assertEquals(LocalDate(2026, 1, 1) to today, NetWorthBridge.range(Period(Kind.THIS_YEAR), today))
         assertEquals(LocalDate(2025, 1, 1) to LocalDate(2025, 12, 31), NetWorthBridge.range(Period(Kind.YEAR, 2025), today))
     }
+
+    /** Bought for 10,000 before the first known close of 60,000: no figure of that year is real. */
+    @Test
+    fun aPeriodOnEstimatedPricesIsLeftOut() {
+        val priced = listOf("R;2024-05-01;60000;60000", "R;2024-12-31;60000;0", "R;2025-06-01;61000;0", "R;2026-03-15;62000;0")
+        fun of(p: Period, until: LocalDate?) =
+            NetWorthBridge.build(p, today, priced, emptyList(), emptyList(), true, emptyList(), estimatedUntil = until)
+        val until = LocalDate(2025, 5, 31)
+        assertNull(of(Period(Kind.YEAR, 2024), until))
+        assertNull(of(Period(Kind.YEAR, 2025), until))
+        assertNotNull(of(Period(Kind.THIS_YEAR), until))
+        assertNotNull(of(Period(Kind.YEAR, 2025), null))
+    }
+
+    /** A coin with a live price and no history appears on the last day only: no gain of the market. */
+    @Test
+    fun aHoldingWithoutHistoryIsNoMarketGain() {
+        val priced = listOf("R;2026-02-28;1000;0", "R;2026-03-15;6078;0")
+        val b = NetWorthBridge.build(
+            Period(Kind.THIS_MONTH), today, priced, emptyList(), emptyList(), true, emptyList(), liveOnlyEur = 4978.0,
+        )!!
+        assertEquals(100.0, b.marketEur, 1e-9)
+        assertEquals(6078.0, b.endEur, 1e-9)
+        assertEquals(4978.0, b.otherEur, 1e-9)
+        assertAddsUp(b)
+    }
 }

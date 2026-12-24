@@ -57,6 +57,13 @@ class PriceHistoryProvider(
         Path(cacheDir(), CACHE_FILE_NAME)
     }
 
+    private var asked = 0
+    private var landed = 0
+    private var throttled = false
+
+    /** The sources did not answer (offline, throttled): worth another pass soon. */
+    val incomplete: Boolean get() = throttled || asked > 0 && landed == 0
+
     /** In-memory copy of the cache file, loaded on demand. */
     private val memo = HashMap<String, DailyPrices>()
 
@@ -292,8 +299,15 @@ class PriceHistoryProvider(
                 // reach it yet, else only the still-moving tail (fetched day ..
                 // today). Settled days before that stay on disk, forever.
                 val fromDay =
-                    if (entry == null || entry.firstDay > windowStart) windowStart else entry.fetchedDay
+                    if (entry == null || entry.firstDay > windowStart) {
+                        windowStart
+                    } else {
+                        // A delisted coin's past can end long before the day it was fetched.
+                        minOf(entry.fetchedDay, entry.points.lastOrNull()?.first ?: entry.fetchedDay)
+                    }
                 val refreshed = fetchAndMerge(symbol, entry, fromDay, today)
+                asked++
+                if (refreshed != null) landed++ else if (prices.isCoinGeckoInCooldown()) throttled = true
                 if (refreshed != null) {
                     publish(symbol, refreshed)
                 } else if (entry != null) {

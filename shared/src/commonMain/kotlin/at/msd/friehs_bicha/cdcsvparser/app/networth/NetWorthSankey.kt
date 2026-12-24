@@ -84,7 +84,7 @@ object NetWorthSankey {
 
     /**
      * @param trackedAssetsEur the core's tracked assets (crypto + the securities held as wallets + the EUR cash)
-     * @param cashEur the EUR cash on the exchange (part of [trackedAssetsEur])
+     * @param cashEur the cash on the exchange and at the bank (part of [trackedAssetsEur]; negative = overdrawn)
      * @param cryptoValues per-coin EUR values, only their proportions count
      * @param stocks (label, EUR value) per security wallet - part of [trackedAssetsEur]
      * @param otherAssets (label, EUR value) per declared non-financial asset
@@ -108,7 +108,7 @@ object NetWorthSankey {
         // securities. Without any coin it is zero: a cent of difference
         // between the core's and the cache's security prices must not
         // become a crypto node.
-        val cryptoTotal = if (coinSum > 0.0) (trackedAssetsEur - cash - stocksTotal).coerceAtLeast(0.0) else 0.0
+        val cryptoTotal = if (coinSum > 0.0) (trackedAssetsEur - cashEur - stocksTotal).coerceAtLeast(0.0) else 0.0
         val coins = if (coinSum > 0.0) {
             cryptoValues.filterValues { it > 0.0 }.map { (sym, v) -> sym to v / coinSum * cryptoTotal }
         } else {
@@ -122,7 +122,8 @@ object NetWorthSankey {
             Group(SankeyKind.OTHER_ASSETS, labels.otherAssets, positive(otherAssets), positive(otherAssets).sumOf { it.second }),
         ).filter { it.total > 0.0 }
         val assetsTotal = groups.sumOf { it.total }
-        val loans = positive(liabilities)
+        // An overdrawn account is inside the core's total, with its sign: a debt, not less of a coin.
+        val loans = positive(liabilities) + positive(listOf(labels.cash to -cashEur))
         val loanTotal = loans.sumOf { it.second }
         if (assetsTotal <= 0.0 && loanTotal <= 0.0) return null
 

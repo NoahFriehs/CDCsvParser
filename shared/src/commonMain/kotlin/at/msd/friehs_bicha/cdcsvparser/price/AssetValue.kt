@@ -403,7 +403,8 @@ class AssetValue private constructor() {
      *
      * @param symbols the symbols to check ("EUR" is never fetched)
      * @param onCompleted invoked on the price-check thread AFTER the
-     * fetch cached new prices, or after a failure that flipped
+     * fetch cached new prices, after a first "no price" answer for a
+     * symbol, or after a failure that flipped
      * [isConnected] or [isRunning]. A failure that changes nothing skips it: the
      * re-post would fetch the same stale symbols again and loop.
      */
@@ -427,6 +428,7 @@ class AssetValue private constructor() {
         priceChecks.launch {
             val flagsBefore = isConnected to isRunning
             var cached = false
+            var news = false
             try {
                 val bulk = priceProvider.getPricesBulk(missing)
                 if (bulk.isEmpty() && !probeAnswers(missing, epoch)) {
@@ -442,6 +444,8 @@ class AssetValue private constructor() {
                     // not an outage (marking it one flipped the screen to
                     // "no internet" on every re-post).
                     FileLog.w("AssetValue", "No price for ${missing.size} symbol(s): ${missing.take(10)}")
+                    // Said once: the cards leave "loading" for "no price"; the same answer again is no news.
+                    news = missing.any { it !in answeredWithoutPrice }
                     answeredWithoutPrice.addAll(missing)
                     isConnected = true
                     isRunning = true
@@ -462,7 +466,7 @@ class AssetValue private constructor() {
             } finally {
                 fetchInFlight = false
             }
-            if (cached || flagsBefore != (isConnected to isRunning)) onCompleted()
+            if (cached || news || flagsBefore != (isConnected to isRunning)) onCompleted()
         }
     }
 

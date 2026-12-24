@@ -52,6 +52,10 @@ object ReturnSeriesBuilder {
         val lines: List<String>,
         val firstDay: LocalDate?,
         val backedFrom: LocalDate? = firstDay,
+        /** The last day whose value rides estimated prices for a share that matters; null = none. */
+        val estimatedUntil: LocalDate? = null,
+        /** The last day's value of the holdings with a live price and no history: on no earlier line. */
+        val liveOnlyEur: Double = 0.0,
     ) {
         /** The lines from [backedFrom] on (empty when nothing is backed). */
         val backedLines: List<String>
@@ -139,6 +143,7 @@ object ReturnSeriesBuilder {
         val lastBonus = HashMap<String, Double>()
         val cursor = HashMap<String, Int>()
         var lastEstimatedDay: LocalDate? = null
+        var estimatedUntil: LocalDate? = null
         var day = firstDate
         while (day <= pinDay) {
             var cf = 0.0
@@ -175,9 +180,9 @@ object ReturnSeriesBuilder {
             }
             val unpricedHeld = materialUnpriced.any { abs(lastBalance[it] ?: 0.0) > 1e-9 } ||
                 day != pinDay && liveOnly.any { abs(lastBalance[it] ?: 0.0) > 1e-9 }
-            if (unpricedHeld || estimatedValue > 0.0 && (value <= 0.0 || estimatedValue >= value * ESTIMATED_SHARE)) {
-                lastEstimatedDay = day
-            }
+            val estimatedDay = estimatedValue > 0.0 && (value <= 0.0 || estimatedValue >= value * ESTIMATED_SHARE)
+            if (estimatedDay) estimatedUntil = day
+            if (unpricedHeld || estimatedDay) lastEstimatedDay = day
             lines.add("R;" + day + ";" + format(value) + ";" + format(cf))
             day = day.plusDays(1)
         }
@@ -186,7 +191,10 @@ object ReturnSeriesBuilder {
             pinDay -> null
             else -> lastEstimatedDay.plusDays(1)
         }
-        return PricedSeries(lines, firstDate, backedFrom)
+        val liveOnlyEur = walletDays.keys
+            .filter { it != "EUR" && priceSeries[it] == null && livePrices[it] != null }
+            .sumOf { (lastBalance[it] ?: 0.0) * (livePrices[it] ?: 0.0) }
+        return PricedSeries(lines, firstDate, backedFrom, estimatedUntil, liveOnlyEur)
     }
 
     /**
@@ -198,7 +206,8 @@ object ReturnSeriesBuilder {
      * Same price rule as [build] (last close at or before the day, the live
      * pin on [today]). Empty for the EUR buffer (fiat has no return), a
      * currency without lines or prices, or fewer than two priced days;
-     * [PricedSeries.firstDay] = the first PRICED day.
+     * [PricedSeries.firstDay] = the first day with a REAL price: the return
+     * of days before the first known close would be that of a made-up one.
      */
     fun buildWallet(
         walletSeries: List<String>,
@@ -216,6 +225,7 @@ object ReturnSeriesBuilder {
         fun priceAt(day: LocalDate): Double? =
             if (day == pinDay) livePrice ?: prices?.priceAt(day.toEpochDays()) else prices?.priceAt(day.toEpochDays())
 
+        val firstClose = prices?.points?.firstOrNull()?.first ?: Long.MAX_VALUE
         val lines = ArrayList<String>()
         var balance = 0.0
         var bonus = 0.0
@@ -232,7 +242,11 @@ object ReturnSeriesBuilder {
                 i++
             }
             val p = priceAt(day)
-            if (p != null) lines.add("R;" + day + ";" + format(balance * p) + ";" + format(cf))
+            // The window opens with the position as it is: what was bought before is no flow of its first day.
+            val opening = lines.isEmpty() && day > firstDate
+            if (p != null && (day == pinDay || day.toEpochDays() >= firstClose)) {
+                lines.add("R;" + day + ";" + format(balance * p) + ";" + format(if (opening) 0.0 else cf))
+            }
             day = day.plusDays(1)
         }
         // One priced day (a live price without history) is no window: the

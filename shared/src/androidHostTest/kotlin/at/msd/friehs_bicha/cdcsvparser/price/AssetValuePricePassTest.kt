@@ -224,4 +224,23 @@ class AssetValuePricePassTest {
         // Without a static price a blocklisted ticker stays an explicit 0.0.
         assertEquals(0.0, prices["XVVS"]!!, 0.0)
     }
+
+    /** The cards wait on "prices loading" until something posts again. */
+    @Test
+    fun `an answer without a price re-posts once`() {
+        // The provider answers (the probe finds BTC), but knows no price for DEAD.
+        provider.result = emptyMap()
+        val probing = object : BaseCryptoPrices() {
+            override fun getPrice(symbol: String): Double? = if (symbol == "BTC") 100_000.0 else null
+            override fun getPricesBulk(symbols: List<String>): Map<String, Double> =
+                if ("BTC" in symbols) mapOf("BTC" to 100_000.0) else emptyMap()
+        }
+        assetValue.priceProvider = probing
+        val posts = AtomicInteger(0)
+        repeat(2) {
+            assetValue.fetchPricesBulkAsync(listOf("DEADCOIN")) { posts.incrementAndGet() }
+            Thread.sleep(400)
+        }
+        assertEquals("one re-post for the news, none for the same answer again", 1, posts.get())
+    }
 }

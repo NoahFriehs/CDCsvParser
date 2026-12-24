@@ -176,4 +176,14 @@ class PriceHistoryPassOrderTest {
         assertEquals(SeriesCacheFile.Entry(20400, listOf(20398L to 61234.5, 20399L to 62000.0)), read["BTC"])
         assertEquals(listOf(20399L to 1.2E-5), read.getValue("SHIB").points)
     }
+
+    /** Fetched three days ago, but its closes end 20 days before that: the gap is asked for, not only the last days. */
+    @Test
+    fun `a series that ended early is continued from its last close`() = runTest {
+        val dir = tmp.newFolder().toKotlinxPath()
+        writeDaily(dir, mapOf("CUDOS" to (today - 3 to (today - 40..today - 23))))
+        val source = RecordingSource(ArrayList())
+        provider(dir, source).ensureAll(symbols = listOf("CUDOS"), days = 30, anchorDay = null)
+        assertEquals(today - 23, source.fromDays["CUDOS"])
+    }
 }

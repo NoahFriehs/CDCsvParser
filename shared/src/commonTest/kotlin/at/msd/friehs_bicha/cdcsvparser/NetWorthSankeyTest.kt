@@ -138,4 +138,14 @@ class NetWorthSankeyTest {
         assertNotNull(NetWorthSankey.bandAt(listOf(band), midX, midY))
         assertNull(NetWorthSankey.bandAt(listOf(band), midX, midY + band.thickness))
     }
+
+    /** Coins 10,000, bank -3,000: the coins keep their size, the overdraft is a debt. */
+    @Test
+    fun anOverdrawnBankIsADebtAndNotASmallerCoin() {
+        val m = build(tracked = 7000.0, cash = -3000.0, crypto = mapOf("BTC" to 10000.0))!!
+        assertEquals(10000.0, m.nodes.single { it.id == "class:CRYPTO" }.value, 1e-9)
+        assertEquals(7000.0, m.nodes.single { it.kind == SankeyKind.NET }.value, 1e-9)
+        assertEquals(3000.0, m.links.single { it.to == "loan:0" }.value, 1e-9)
+        assertEquals("Cash", m.nodes.single { it.id == "loan:0" }.label)
+    }
 }

@@ -222,4 +222,11 @@ class TaxLinesTest {
         val o = TaxLines.parse(listOf("TD;2025-06-03;ETH;1;180;100;80;NEU;D", "TD;2025-06-04;ETH;1;180;100;80;NEU"))
         assertEquals(2, o.disposals.size)
     }
+
+    /** Its only entry is a deposit valued on arrival: without the year's chip that note is nowhere. */
+    @Test
+    fun aYearWithOnlyUnpairedDepositsIsOffered() {
+        val o = TaxLines.parse(listOf("TW;UNPAIREDIN;2021;1"))
+        assertEquals(listOf(2021), o.allYears)
+    }
 }

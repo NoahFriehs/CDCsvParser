@@ -384,4 +384,27 @@ class ReturnSeriesBuilderTest {
         )
         assertEquals(d0, priced.backedFrom)
     }
+
+    /** Bought in 2020 for 10,000; the first known close is 60,000: the return starts there, not at a made-up price. */
+    @Test
+    fun aWalletsReturnStartsAtItsFirstRealClose() {
+        val wallet = listOf("BTC;2026-01-01;1.000000;0.000000", "BTC;2026-01-03;2.000000;0.000000")
+        val first = LocalDate(2026, 1, 5)
+        val history = mapOf("BTC" to listOf(first.toEpochDays() to 100.0))
+        val priced = ReturnSeriesBuilder.buildWallet(wallet, "BTC", history, livePrice = 150.0, today = LocalDate(2026, 1, 7))
+        assertEquals(first, priced.firstDay)
+        assertEquals(
+            listOf("R;2026-01-05;200.000000;0.000000", "R;2026-01-06;200.000000;0.000000", "R;2026-01-07;300.000000;0.000000"),
+            priced.lines,
+        )
+    }
+
+    @Test
+    fun theSeriesNamesItsEstimatedDaysAndItsHoldingsWithoutHistory() {
+        val wallet = listOf("BTC;2026-01-01;1.000000;0.000000", "AMZN;2026-01-01;2.000000;0.000000")
+        val history = mapOf("BTC" to listOf(LocalDate(2026, 1, 3).toEpochDays() to 100.0))
+        val priced = ReturnSeriesBuilder.build(wallet, history, mapOf("BTC" to 100.0, "AMZN" to 50.0), LocalDate(2026, 1, 5))
+        assertEquals(LocalDate(2026, 1, 2), priced.estimatedUntil)
+        assertEquals(100.0, priced.liveOnlyEur, 1e-9)
+    }
 }

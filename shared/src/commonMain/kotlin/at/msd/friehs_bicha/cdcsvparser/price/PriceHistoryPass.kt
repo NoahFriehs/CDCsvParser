@@ -77,6 +77,12 @@ object PriceHistoryPass {
     private var passCompletedAtMs: Long = 0L
     private const val INTRADAY_MAX_AGE_MS = 30 * 60_000L
 
+    /** When a pass whose sources did not answer may run again; 0 = the last one was complete. */
+    @Volatile
+    private var retryAtMs: Long = 0L
+    private const val RETRY_AFTER_MS = 5 * 60_000L
+    private fun retryDue() = retryAtMs != 0L && nowMs() >= retryAtMs
+
     /**
      * Symbols reach [history] / [intraday] in batches at most this often:
      * every publish re-runs the screens' series math on the main thread,
@@ -117,7 +123,7 @@ object PriceHistoryPass {
      * re-run over the longer range. With no request yet it runs alone.
      */
     fun ensureAlso(symbol: String, days: Int) {
-        if (symbol in passSymbols && days <= passDays) return
+        if (symbol in passSymbols && days <= passDays && (job?.isActive == true || !retryDue())) return
         if (passSymbols.isEmpty()) {
             ensureAll(listOf(symbol), days, null, intradaySymbols = emptyList())
             return
@@ -162,7 +168,7 @@ object PriceHistoryPass {
             (anchorDay == null || passAnchorDay == anchorDay.toEpochDays())
         val intradayCurrent = anchorDay == null ||
             nowMs() - passCompletedAtMs < INTRADAY_MAX_AGE_MS
-        if (covers && (live || (passCompletedDay >= PriceHistoryProvider.todayUtcDay() && intradayCurrent))) {
+        if (covers && (live || (passCompletedDay >= PriceHistoryProvider.todayUtcDay() && intradayCurrent && !retryDue()))) {
             FileLog.d(
                 TAG,
                 "Attaching to the ${if (live) "live" else "completed"} history pass " +
@@ -176,8 +182,8 @@ object PriceHistoryPass {
                 "Superseding the live history pass (${passSymbols.size} symbols, ${passDays} d) " +
                     "with a new request (${symbols.size} symbols, ${days} d).",
             )
-            // A superseded pass stops after the symbol in flight (its
-            // per-symbol disk saves keep everything it finished).
+            // A superseded pass stops after the symbol in flight; the new one
+            // waits for its last save.
             job?.cancel()
         }
         if (!symbols.toHashSet().containsAll(passSymbols)) {
@@ -210,18 +216,25 @@ object PriceHistoryPass {
         }
         setProgressNow(0 to symbols.size)
         running.value = true
+        val superseded = job
         job = scope.launch {
+            var incomplete = false
             try {
-                PriceHistoryProvider(prices).ensureAll(
+                // Its cache file must be written before this pass reads it: a
+                // series bought from the limited source is not sold twice.
+                superseded?.join()
+                val provider = PriceHistoryProvider(prices)
+                provider.ensureAll(
                     symbols = fetchSymbols,
                     days = days,
                     anchorDay = anchorDay,
-                    intradaySymbols = (intradaySymbols ?: fetchSymbols)
-                        .filterNot(FiatCash::isFiat),
+                    // Coins only: a security's ISIN would go to the coin search.
+                    intradaySymbols = (intradaySymbols ?: fetchSymbols).filter(fetchSymbols.toHashSet()::contains),
                     onProgress = { done, total -> addProgress(done to total) },
                     onSymbol = { symbol, entry -> addSymbol(symbol, entry) },
                     onIntraday = { symbol, entry -> addIntraday(symbol, entry) },
                 )
+                incomplete = provider.incomplete
             } catch (e: CancellationException) {
                 // Superseded by a newer request: the replacement owns the
                 // counters now.
@@ -236,6 +249,7 @@ object PriceHistoryPass {
             }
             passCompletedDay = PriceHistoryProvider.todayUtcDay()
             passCompletedAtMs = nowMs()
+            retryAtMs = if (incomplete) nowMs() + RETRY_AFTER_MS else 0L
             // The settled state must hold every symbol when running drops.
             flush()
             setProgressNow(symbols.size to symbols.size)

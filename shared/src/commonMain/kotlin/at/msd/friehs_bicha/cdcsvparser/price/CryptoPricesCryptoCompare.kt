@@ -88,7 +88,7 @@ class CryptoPricesCryptoCompare(
 
     override fun getPrice(symbol: String): Double? {
         val quoted = PriceUnits.quotedAs(symbol) ?: symbol
-        val price = fetchCryptoCompare(quoted, cryptoCompareKey()) ?: fetchCoinGecko(quoted) ?: return null
+        val price = ccQuote(quoted, cryptoCompareKey()) ?: fetchCoinGecko(quoted) ?: return null
         return PriceUnits.toHeldUnit(symbol, price)
     }
 
@@ -102,6 +102,9 @@ class CryptoPricesCryptoCompare(
         return out
     }
 
+    /** CryptoCompare's price; null also for a market it does not have: CoinGecko may price the coin. */
+    private fun ccQuote(symbol: String, key: String): Double? = fetchCryptoCompare(symbol, key)?.takeIf(::isUsableQuote)
+
     private fun quotedPricesBulk(symbols: List<String>): Map<String, Double> {
         if (symbols.isEmpty()) return emptyMap()
         // Pass 1: CryptoCompare, one call per symbol, while the circuit is closed.
@@ -109,7 +112,7 @@ class CryptoPricesCryptoCompare(
         val remaining = linkedSetOf<String>()
         val ccKey = cryptoCompareKey()
         for (symbol in symbols) {
-            val ccPrice = fetchCryptoCompare(symbol, ccKey)
+            val ccPrice = ccQuote(symbol, ccKey)
             if (ccPrice == null) remaining.add(symbol) else prices[symbol] = ccPrice
         }
         if (remaining.isEmpty()) return prices
@@ -251,6 +254,10 @@ class CryptoPricesCryptoCompare(
         return null
     }
 
+    /** The history of a searched id is judged like its live price: it can arrive first. */
+    private fun isTheCoin(symbol: String, coinId: String, points: List<Pair<Long, Double>>): Boolean =
+        points.isEmpty() || judged(symbol, coinId, points.last().second) != null
+
     private fun rememberId(symbol: String, id: String) {
         symbolToId[symbol] = id
         saveIdCacheFile()
@@ -362,7 +369,7 @@ class CryptoPricesCryptoCompare(
         return cgCall("History for $symbol (days=$days)", cgApi.marketChart(coinId, "eur", days)) { response ->
             // One point per UTC day: the day's last.
             chartPoints(response.body?.prices) { ts -> (ts / 86_400_000L).toLong() }.toMap().toList()
-        }
+        }?.takeIf { points -> isTheCoin(symbol, coinId, points) }
     }
 
     /**
@@ -387,7 +394,8 @@ class CryptoPricesCryptoCompare(
         val range = cgApi.marketChartRange(coinId, "eur", clampedFrom * DAY_SECONDS, (toDay - 1) * DAY_SECONDS + 86_399L)
         return cgCall("Raw history for $symbol", range) { response ->
             chartPoints(response.body?.prices) { ts -> (ts / 1000L).toLong() }
-        }
+            // Only a window up to now compares with today's reference price.
+        }?.takeIf { points -> toDay < nowMs() / 86_400_000L - 7 || isTheCoin(symbol, coinId, points) }
     }
 
     /**
