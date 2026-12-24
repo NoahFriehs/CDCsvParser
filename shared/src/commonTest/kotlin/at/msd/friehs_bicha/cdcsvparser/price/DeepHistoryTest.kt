@@ -398,8 +398,9 @@ class DeepHistoryTest {
     @Test
     fun `call spacer waits between calls`() {
         val spacer = CallSpacer(60)
-        spacer.space()
+        // Before the first call: a pause of the host in between must not shorten what is measured.
         val start = TimeSource.Monotonic.markNow()
+        spacer.space()
         spacer.space()
         assertTrue(start.elapsedNow() >= 50.milliseconds)
     }
