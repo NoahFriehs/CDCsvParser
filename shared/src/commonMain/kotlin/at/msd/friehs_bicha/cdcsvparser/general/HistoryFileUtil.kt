@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.general
 
+import at.msd.friehs_bicha.cdcsvparser.core.SYNC_FILE_PREFIX
 import kotlinx.io.files.Path
 import kotlinx.datetime.LocalDate
 import at.msd.friehs_bicha.cdcsvparser.util.readBytes
@@ -52,11 +53,12 @@ object HistoryFileUtil {
      * Files strictly older than [now] - [maxAgeMs] (mtime-based: the dedup
      * refresh touches the same clock, so a re-imported upload is protected
      * for another full window). Newest first, like the history list; an
-     * empty result is valid.
+     * empty result is valid. A connected source's file stays: its next sync
+     * would only fetch it again.
      */
     fun purgeCandidates(files: List<Path>, now: Long, maxAgeMs: Long = PURGE_MAX_AGE_MS): List<Path> =
         files
-            .filter { it.lastModified() < now - maxAgeMs }
+            .filter { it.lastModified() < now - maxAgeMs && !it.name.startsWith(SYNC_FILE_PREFIX) }
             .sortedByDescending { it.lastModified() }
 
     /** A day in a data line: ISO "2026-03-15" or dotted "15.03.2026". */

@@ -8,16 +8,19 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SecureTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -25,7 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
@@ -37,6 +39,14 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_address_help_bch
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_address_help_btc
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_address_help_eth
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_all
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_already_connected
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_partial_change
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_partial_unused
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_partial_backfill
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_error_reply
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_error_nonce
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_error_no_key
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_error_kraken_rate
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_error_key
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_error_network
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_error_rate
@@ -58,6 +68,8 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_save
 import at.msd.friehs_bicha.cdcsvparser.sync.ChainApi
 import at.msd.friehs_bicha.cdcsvparser.sync.ChainKeys
 import at.msd.friehs_bicha.cdcsvparser.sync.ChainSync
+import at.msd.friehs_bicha.cdcsvparser.sync.KrakenApi
+import at.msd.friehs_bicha.cdcsvparser.sync.KrakenSync
 import at.msd.friehs_bicha.cdcsvparser.sync.SyncRunner
 import at.msd.friehs_bicha.cdcsvparser.sync.SyncStore
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
@@ -82,17 +94,13 @@ fun ConnectedSourcesSection() {
     val scope = rememberCoroutineScope()
     var revision by remember { mutableIntStateOf(0) }
     var sources by remember { mutableStateOf<List<SyncStore.Source>>(emptyList()) }
-    var syncing by remember { mutableStateOf<String?>(null) }
+    // From the runner: a sync outlives this page, and the worker starts its own.
+    val running by SyncRunner.running.collectAsState()
     var adding by remember { mutableStateOf<SyncStore.Kind?>(null) }
-    LaunchedEffect(revision) { sources = withContext(Dispatchers.IO) { SyncStore.sources() } }
+    LaunchedEffect(revision, running) { sources = withContext(Dispatchers.IO) { SyncStore.sources() } }
 
     fun sync(id: String?) {
-        syncing = id ?: "*"
-        scope.launch {
-            withContext(Dispatchers.IO) { SyncRunner.syncAll(id) }
-            syncing = null
-            revision++
-        }
+        scope.launch(Dispatchers.IO) { SyncRunner.syncAll(id) }
     }
 
     Text(
@@ -104,7 +112,7 @@ fun ConnectedSourcesSection() {
         sources.forEach { s ->
             SourceCard(
                 source = s,
-                syncing = syncing == s.id || syncing == "*",
+                syncing = s.id in running,
                 onSync = { sync(s.id) },
                 onRemove = {
                     scope.launch {
@@ -128,7 +136,7 @@ fun ConnectedSourcesSection() {
                 Text(stringResource(Res.string.sync_add_address))
             }
             if (sources.size > 1) {
-                TextButton(onClick = { sync(null) }, enabled = syncing == null, modifier = Modifier.a11yTarget()) {
+                TextButton(onClick = { sync(null) }, enabled = running.isEmpty(), modifier = Modifier.a11yTarget()) {
                     Text(stringResource(Res.string.sync_all))
                 }
             }
@@ -142,7 +150,8 @@ fun ConnectedSourcesSection() {
             onSave = { key, secret ->
                 adding = null
                 scope.launch {
-                    val id = "kraken"
+                    // A new id each time: a pass of the removed source must not move this one's cursor.
+                    val id = "kraken-" + randomId().take(8)
                     withContext(Dispatchers.IO) {
                         SyncStore.saveKrakenKey(SyncStore.KrakenKey(key.trim(), secret.trim()))
                         SyncStore.add(SyncStore.Source(id, SyncStore.Kind.KRAKEN, "Kraken"))
@@ -153,6 +162,7 @@ fun ConnectedSourcesSection() {
             },
         )
         else -> AddressDialog(
+            isConnected = { kind, address -> sources.any { it.isSame(kind, address) } },
             onDismiss = { adding = null },
             onSave = { kind, label, address ->
                 adding = null
@@ -201,7 +211,13 @@ private fun SourceCard(source: SyncStore.Source, syncing: Boolean, onSync: () ->
             if (partial != null && source.error == null && !syncing) {
                 Text(
                     stringResource(
-                        if (partial == ChainSync.PARTIAL_ADDRESSES) Res.string.sync_partial_addresses else Res.string.sync_partial_listing,
+                        when (partial) {
+                            ChainSync.PARTIAL_ADDRESSES -> Res.string.sync_partial_addresses
+                            ChainSync.PARTIAL_CHANGE -> Res.string.sync_partial_change
+                            ChainSync.PARTIAL_UNUSED -> Res.string.sync_partial_unused
+                            KrakenSync.PARTIAL_BACKFILL -> Res.string.sync_partial_backfill
+                            else -> Res.string.sync_partial_listing
+                        },
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
@@ -233,13 +249,18 @@ private fun errorText(error: String): String = when (error) {
     "key" -> stringResource(Res.string.sync_error_key)
     "network" -> stringResource(Res.string.sync_error_network)
     "rate" -> stringResource(Res.string.sync_error_rate)
+    "reply" -> stringResource(Res.string.sync_error_reply)
+    "nonce" -> stringResource(Res.string.sync_error_nonce)
+    "no key" -> stringResource(Res.string.sync_error_no_key)
+    KrakenApi.RATE -> stringResource(Res.string.sync_error_kraken_rate)
     else -> error
 }
 
 @Composable
 private fun KrakenDialog(onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
     var key by remember { mutableStateOf("") }
-    var secret by remember { mutableStateOf("") }
+    val secretState = remember { TextFieldState() }
+    val secret = secretState.text.toString()
     val valid = key.isNotBlank() && secret.isNotBlank() &&
         runCatching { java.util.Base64.getDecoder().decode(secret.trim()) }.isSuccess
     AlertDialog(
@@ -249,13 +270,8 @@ private fun KrakenDialog(onDismiss: () -> Unit, onSave: (String, String) -> Unit
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(Res.string.sync_kraken_help), style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(value = key, onValueChange = { key = it }, label = { Text(stringResource(Res.string.sync_kraken_key)) }, singleLine = true)
-                OutlinedTextField(
-                    value = secret,
-                    onValueChange = { secret = it },
-                    label = { Text(stringResource(Res.string.sync_kraken_secret)) },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                )
+                // The secure field: a keyboard neither suggests nor learns what is typed.
+                SecureTextField(state = secretState, label = { Text(stringResource(Res.string.sync_kraken_secret)) })
             }
         },
         confirmButton = { TextButton(onClick = { onSave(key, secret) }, enabled = valid) { Text(stringResource(Res.string.tax_deemed_save)) } },
@@ -264,11 +280,12 @@ private fun KrakenDialog(onDismiss: () -> Unit, onSave: (String, String) -> Unit
 }
 
 @Composable
-private fun AddressDialog(onDismiss: () -> Unit, onSave: (SyncStore.Kind, String, String) -> Unit) {
+private fun AddressDialog(isConnected: (SyncStore.Kind, String) -> Boolean, onDismiss: () -> Unit, onSave: (SyncStore.Kind, String, String) -> Unit) {
     var kind by remember { mutableStateOf(SyncStore.Kind.BTC) }
     var label by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("") }
-    val valid = label.isNotBlank() && isValidAddress(kind, address)
+    val known = isValidAddress(kind, address) && isConnected(kind, address)
+    val valid = label.isNotBlank() && isValidAddress(kind, address) && !known
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.sync_add_address)) },
@@ -293,7 +310,8 @@ private fun AddressDialog(onDismiss: () -> Unit, onSave: (SyncStore.Kind, String
                     value = address,
                     onValueChange = { address = it },
                     label = { Text(stringResource(Res.string.sync_address)) },
-                    isError = address.isNotBlank() && !isValidAddress(kind, address),
+                    isError = known || (address.isNotBlank() && !isValidAddress(kind, address)),
+                    supportingText = if (known) ({ Text(stringResource(Res.string.sync_already_connected)) }) else null,
                     singleLine = true,
                 )
             }

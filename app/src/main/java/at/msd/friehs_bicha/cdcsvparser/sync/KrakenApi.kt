@@ -26,6 +26,9 @@ import javax.crypto.spec.SecretKeySpec
 object KrakenApi {
 
     const val BASE = "https://api.kraken.com"
+    /** The error code of a used-up call counter. */
+    const val RATE = "kraken-rate"
+
     const val TRADES_PATH = "/0/private/TradesHistory"
     const val LEDGERS_PATH = "/0/private/Ledgers"
 
@@ -71,6 +74,14 @@ object KrakenApi {
         /** Kraken's error list, e.g. "EAPI:Invalid key", "EAPI:Rate limit exceeded". */
         data class Error(val errors: List<String>) : Reply {
             val rateLimited: Boolean get() = errors.any { it.contains("Rate limit", ignoreCase = true) || it.contains("Throttled") }
+            /** The code the settings row shows translated; an error without one comes as Kraken wrote it. */
+            val code: String
+                get() = when {
+                    badKey -> "key"
+                    rateLimited -> RATE
+                    errors.any { it.contains("Invalid nonce") } -> "nonce"
+                    else -> errors.firstOrNull() ?: "reply"
+                }
             val badKey: Boolean get() = errors.any { it.contains("Invalid key") || it.contains("Invalid signature") || it.contains("Permission denied") }
         }
     }
@@ -94,10 +105,10 @@ object KrakenApi {
 
     private fun parse(text: String, key: String, render: (String, JsonObject) -> Pair<Double, String>?): Reply {
         val root = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull()
-            ?: return Reply.Error(listOf("unreadable reply"))
+            ?: return Reply.Error(listOf("reply"))
         val errors = (root["error"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
         if (errors.isNotEmpty()) return Reply.Error(errors)
-        val result = root["result"] as? JsonObject ?: return Reply.Error(listOf("no result"))
+        val result = root["result"] as? JsonObject ?: return Reply.Error(listOf("reply"))
         val items = result[key] as? JsonObject ?: JsonObject(emptyMap())
         val rows = items.mapNotNull { (id, v) -> (v as? JsonObject)?.let { render(id, it) } }
             .sortedByDescending { it.first }

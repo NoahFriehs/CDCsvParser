@@ -1,0 +1,158 @@
+package at.msd.friehs_bicha.cdcsvparser.sync
+
+import at.msd.friehs_bicha.cdcsvparser.sync.ChainKeys.Script
+import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
+import kotlinx.io.files.Path
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+/** The address sync against explorers that answer from a map. */
+class ChainSyncTest {
+
+    @get:Rule
+    val dir = TemporaryFolder()
+
+    private val transport = ChainSync.transport
+    private val pause = ChainSync.pause
+
+    private val xpub =
+        "xpub6D4BDPcP2GT577Vvch3R8wDkScZWzQzMMUm3PWbmWvVJrZwQY4VUNgqFJPMM3No2dFDFGTsxxpG5uJh7n7epu4trkrX7x7DogT5Uv6fcLW5"
+    private val key = ChainKeys.parseExtended(xpub)
+    private val ethAddress = "0x00000000000000000000000000000000000000aa"
+
+    @Before
+    fun setUp() {
+        AppDirs.init(Path(dir.root.path))
+        ChainSync.pause = {}
+    }
+
+    @After
+    fun tearDown() {
+        ChainSync.transport = transport
+        ChainSync.pause = pause
+    }
+
+    private fun connect(kind: SyncStore.Kind, address: String, label: String = "Ledger", id: String = "s1"): SyncStore.Source {
+        SyncStore.add(SyncStore.Source(id, kind, label, address))
+        return SyncStore.sources().single { it.id == id }
+    }
+
+    private fun rows(source: SyncStore.Source): List<String> =
+        File(dir.root, source.files.first()).takeIf { it.exists() }?.readLines()?.drop(1).orEmpty()
+
+    private fun counts(n: Int) = """{"chain_stats":{"tx_count":$n},"mempool_stats":{"tx_count":0}}"""
+
+    private fun mempoolTx(id: String, time: Long, from: String, to: String, sats: Long) =
+        """{"txid":"$id","status":{"confirmed":true,"block_time":$time},
+           "vin":[{"prevout":{"scriptpubkey_address":"$from","value":$sats}}],
+           "vout":[{"scriptpubkey_address":"$to","value":$sats}]}"""
+
+    @Test
+    fun aKeyWithManyReceiveAddressesStillReadsItsChange() {
+        val change = ChainKeys.address(key, 1, 0)
+        var batches = 0
+        val scan = ChainSync.scan(key) { batch -> if (++batches <= 20) batch.toSet() else emptySet() }
+        assertTrue("change address scanned", change in scan.all)
+        assertFalse(scan.capped)
+    }
+
+    @Test
+    fun anAccountOfSegwitAddressesExportedAsXpubIsFound() {
+        val segwit = ChainKeys.address(key.copy(script = Script.P2WPKH), 0, 0)
+        ChainSync.transport = { url ->
+            when {
+                "/txs/chain" in url -> "[" + mempoolTx("t1", 1_700_000_000, "bc1qother", segwit, 5000) + "]"
+                url.endsWith(segwit) -> counts(1)
+                else -> counts(0)
+            }
+        }
+        val source = connect(SyncStore.Kind.BTC, xpub)
+        assertNull(ChainSync.sync(source).error)
+        assertEquals(1, rows(source).size)
+    }
+
+    @Test
+    fun anUnreadableCountFailsTheSyncInsteadOfEndingTheScan() {
+        ChainSync.transport = { "<html>maintenance</html>" }
+        assertNotNull(ChainSync.sync(connect(SyncStore.Kind.BTC, xpub)).error)
+    }
+
+    @Test
+    fun aDeletedHistoryFileIsReadFromTheStartAgain() {
+        val asked = ArrayList<String>()
+        ChainSync.transport = { url ->
+            asked += url
+            if ("action=txlist&" in url) {
+                """{"message":"OK","result":[{"hash":"h1","from":"0xbb","to":"$ethAddress","timeStamp":"1700000000","value":"5","blockNumber":"900"}]}"""
+            } else {
+                """{"message":"No transactions found","result":[]}"""
+            }
+        }
+        val source = connect(SyncStore.Kind.ETH, ethAddress)
+        ChainSync.sync(source)
+        assertEquals(1, rows(source).size)
+        assertTrue(SyncStore.sources().single().cursor == 900L)
+        File(dir.root, source.files.first()).delete()
+        asked.clear()
+        ChainSync.sync(SyncStore.sources().single())
+        assertTrue(asked.first(), "startblock=0&" in asked.first())
+        assertEquals(1, rows(source).size)
+    }
+
+    @Test
+    fun theSameAddressIsNotConnectedTwice() {
+        connect(SyncStore.Kind.ETH, ethAddress, "Ledger", "s1")
+        SyncStore.add(SyncStore.Source("s2", SyncStore.Kind.ETH, "Cold wallet", ethAddress.uppercase().replace("0X", "0x")))
+        assertEquals(listOf("s1"), SyncStore.sources().map { it.id })
+    }
+
+    /** A restored phone has the rows, not the source: adding the address again must find its file. */
+    @Test
+    fun anAddressAddedAgainContinuesItsOldFile() {
+        val before = connect(SyncStore.Kind.ETH, ethAddress, "Ledger", "s1").files
+        File(dir.root, SyncStore.STATE_FILE).delete()
+        assertEquals(before, connect(SyncStore.Kind.ETH, ethAddress, "Cold wallet", "s2").files)
+    }
+
+    @Test
+    fun aTornLastLineIsNotGluedToTheNextRow() {
+        val file = File(dir.root, "sync-x.csv").apply { writeText("h\n1,a\n2,b") }
+        SyncStore.appendRows("sync-x.csv", "h", listOf("3,c"))
+        assertEquals("3,c", file.readLines().last())
+    }
+
+    @Test
+    fun bitcoinCashKeepsWhatItReadBeforeAFailure() {
+        val own = "qpm2qsznhks23z7629mms6s4cwef74vcwvy22gdx6a"
+        val hashes = (1..15).map { "h$it" }
+        var details = 0
+        ChainSync.transport = { url ->
+            when {
+                "/dashboards/address/" in url ->
+                    """{"data":{"$own":{"address":{"transaction_count":15},"transactions":[${hashes.joinToString(",") { "\"$it\"" }}]}}}"""
+                details++ == 0 -> url.substringAfterLast('/').split(',').joinToString(",", """{"data":{""", "}}") {
+                    """"$it":{"transaction":{"hash":"$it","time":"2026-11-20 22:50:46","block_id":9},"inputs":[],"outputs":[{"recipient":"$own","value":10}]}"""
+                }
+                else -> throw ChainSync.ExplorerException("network")
+            }
+        }
+        val source = connect(SyncStore.Kind.BCH, "BITCOINCASH:" + own.uppercase())
+        assertEquals("network", ChainSync.sync(source).error)
+        assertEquals(10, rows(source).size)
+    }
+
+    @Test
+    fun aQuoteInTheLabelStaysOutOfTheFile() {
+        val tx = ChainApi.UtxoTx("t1", 1_700_000_000, emptyList(), listOf("a" to 5L))
+        assertFalse('"' in ChainApi.renderUtxo(listOf(tx), setOf("a"), "BTC", "\"Cold").single())
+    }
+}

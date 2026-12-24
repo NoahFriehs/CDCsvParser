@@ -47,6 +47,7 @@ object ChainApi {
     /** Confirmed + pending transactions of an address; null = unreadable. */
     fun mempoolTxCount(text: String): Int? = runCatching {
         val o = json.parseToJsonElement(text).jsonObject
+        if (o["chain_stats"] !is JsonObject) return null
         listOf("chain_stats", "mempool_stats").sumOf { (o[it] as? JsonObject)?.long("tx_count")?.toInt() ?: 0 }
     }.getOrNull()
 
@@ -121,17 +122,38 @@ object ChainApi {
 
     /** Bitcoin Cash addresses as Blockchair lists them: cashaddr without the prefix. */
     fun bchKey(address: String): String {
-        val a = address.trim().removePrefix("bitcoincash:")
+        val given = address.trim()
+        val a = if (given.startsWith("bitcoincash:", ignoreCase = true)) given.substringAfter(':') else given
         return if (a.startsWith("1")) ChainKeys.legacyToCashAddr(a) else a.lowercase()
+    }
+
+    /** One spelling per address or extended key, to tell whether two are the same. */
+    fun addressKey(kind: SyncStore.Kind, address: String): String = when (kind) {
+        SyncStore.Kind.KRAKEN -> ""
+        SyncStore.Kind.BTC -> btcKey(address)
+        SyncStore.Kind.ETH -> address.trim().lowercase()
+        SyncStore.Kind.BCH ->
+            if (address.trim().startsWith("xpub")) address.trim() else runCatching { bchKey(address) }.getOrDefault(address.trim())
     }
 
     // ---- UTXO rendering -------------------------------------------------------------
 
-    /** One row per transaction that moved coins in or out of [own]; satoshis -> coins. */
-    fun renderUtxo(txs: Collection<UtxoTx>, own: Set<String>, asset: String, label: String): List<String> =
+    /**
+     * One row per transaction that moved coins in or out of [own]; satoshis -> coins.
+     * [changeUnknown] = [own] lacks change addresses: a send whose outputs
+     * are not all known is left out, or its change would count as paid away.
+     */
+    fun renderUtxo(
+        txs: Collection<UtxoTx>,
+        own: Set<String>,
+        asset: String,
+        label: String,
+        changeUnknown: Boolean = false,
+    ): List<String> =
         txs.distinctBy { it.txid }.mapNotNull { tx ->
             val received = tx.outputs.filter { it.first in own }.sumOf { it.second }
             val sent = tx.inputs.filter { it.first in own }.sumOf { it.second }
+            if (changeUnknown && sent > 0 && tx.outputs.any { it.first !in own }) return@mapNotNull null
             val net = received - sent
             if (net == 0L || tx.time == null) return@mapNotNull null
             val note = if (net < 0) "$label send incl. fee" else "$label receive"
@@ -257,7 +279,7 @@ object ChainApi {
     }
 
     private fun row(time: Long, direction: String, asset: String, quantity: BigDecimal, id: String, note: String): String =
-        listOf(TIME.format(Instant.ofEpochSecond(time)), direction, asset, quantity.stripTrailingZeros().toPlainString(), id, note.replace(',', ' '))
+        listOf(TIME.format(Instant.ofEpochSecond(time)), direction, asset, quantity.stripTrailingZeros().toPlainString(), id, note.replace(',', ' ').replace("\"", ""))
             .joinToString(",")
 
     private fun JsonObject.str(k: String): String? = (this[k] as? JsonPrimitive)?.contentOrNull

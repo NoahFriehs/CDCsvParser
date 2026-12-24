@@ -1418,8 +1418,16 @@
     <string name="sync_remove_question">Remove %1$s? Its synced rows leave the app with it (re-open your files in History to rebuild).</string>
     <string name="sync_running">Syncing…</string>
     <string name="sync_never">Not synced yet</string>
-    <string name="sync_partial_addresses">Stopped after 400 addresses: coins on later addresses of this key are not read.</string>
+    <string name="sync_partial_addresses">Stopped after 1000 addresses: coins on later addresses of this key are not read.</string>
     <string name="sync_partial_listing">An address lists more than 1000 transactions: older ones are not read.</string>
+    <string name="sync_already_connected">This address is already connected.</string>
+    <string name="sync_partial_change">This key uses more than 1000 change addresses: payments sent from it are left out, so the balance shown is too high.</string>
+    <string name="sync_partial_unused">No address of this key was ever used. Check that it is the key of the right account.</string>
+    <string name="sync_partial_backfill">Older rows are still missing: the next sync continues with them.</string>
+    <string name="sync_error_reply">the service gave no usable answer, the next sync retries</string>
+    <string name="sync_error_nonce">Kraken refused the call: check the clock of this device, and use this key in no other app</string>
+    <string name="sync_error_no_key">the Kraken key cannot be read - remove the source and connect it again</string>
+    <string name="sync_error_kraken_rate">Kraken's call limit is used up, the next sync retries</string>
     <plurals name="sync_status">
         <item quantity="one">Synced %1$s, %2$d new</item>
         <item quantity="other">Synced %1$s, %2$d new</item>

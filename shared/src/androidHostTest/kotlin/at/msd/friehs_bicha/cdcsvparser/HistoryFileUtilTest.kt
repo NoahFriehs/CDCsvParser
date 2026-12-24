@@ -126,6 +126,13 @@ class HistoryFileUtilTest {
         assertEquals(listOf<Path>(justOutside), out)
     }
 
+    /** A connected source owns its file: it goes with the source, not by age. */
+    @Test
+    fun purgeLeavesTheFilesOfConnectedSources() {
+        val synced = mk("sync-eth-1.csv", "x", now - 60 * 24 * 60 * 60 * 1000L)
+        assertTrue(HistoryFileUtil.purgeCandidates(listOf(synced), now).isEmpty())
+    }
+
     // ---------- normalizeCombinedSelection ----------
 
     @Test

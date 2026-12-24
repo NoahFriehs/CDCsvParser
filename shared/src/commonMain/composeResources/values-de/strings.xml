@@ -1408,8 +1408,16 @@
     <string name="sync_remove_question">%1$s entfernen? Die synchronisierten Zeilen verlassen damit die App (öffnen Sie Ihre Dateien im Verlauf neu, um neu aufzubauen).</string>
     <string name="sync_running">Wird synchronisiert…</string>
     <string name="sync_never">Noch nicht synchronisiert</string>
-    <string name="sync_partial_addresses">Nach 400 Adressen beendet: Coins auf späteren Adressen dieses Schlüssels werden nicht gelesen.</string>
+    <string name="sync_partial_addresses">Nach 1000 Adressen beendet: Coins auf späteren Adressen dieses Schlüssels werden nicht gelesen.</string>
     <string name="sync_partial_listing">Eine Adresse hat mehr als 1000 Transaktionen: ältere werden nicht gelesen.</string>
+    <string name="sync_already_connected">Diese Adresse ist bereits verbunden.</string>
+    <string name="sync_partial_change">Dieser Schlüssel nutzt mehr als 1000 Wechselgeld-Adressen: damit gesendete Zahlungen fehlen, der angezeigte Bestand ist also zu hoch.</string>
+    <string name="sync_partial_unused">Keine Adresse dieses Schlüssels wurde je benutzt. Prüfen Sie, ob es der Schlüssel des richtigen Kontos ist.</string>
+    <string name="sync_partial_backfill">Ältere Zeilen fehlen noch: die nächste Synchronisierung macht dort weiter.</string>
+    <string name="sync_error_reply">der Dienst gab keine brauchbare Antwort, die nächste Synchronisierung versucht es erneut</string>
+    <string name="sync_error_nonce">Kraken hat den Aufruf abgelehnt: prüfen Sie die Uhr dieses Geräts und nutzen Sie den Schlüssel in keiner anderen App</string>
+    <string name="sync_error_no_key">der Kraken-Schlüssel ist nicht lesbar - entfernen Sie die Quelle und verbinden Sie sie neu</string>
+    <string name="sync_error_kraken_rate">das Aufruflimit von Kraken ist aufgebraucht, die nächste Synchronisierung versucht es erneut</string>
     <plurals name="sync_status">
         <item quantity="one">Synchronisiert %1$s, %2$d neu</item>
         <item quantity="other">Synchronisiert %1$s, %2$d neu</item>

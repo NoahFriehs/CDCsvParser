@@ -8,6 +8,10 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreModeMapper
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import java.io.IOException
 
 /**
@@ -19,15 +23,36 @@ import java.io.IOException
 object SyncRunner {
     private const val TAG = "SyncRunner"
 
+    private val _running = MutableStateFlow<List<String>>(emptyList())
+
+    /** The ids of the sources a sync runs or waits for, whoever started it (an id twice = two syncs). */
+    val running: StateFlow<List<String>> = _running.asStateFlow()
+
     /** Syncs [only] (an id) or every source; returns the rows added. */
-    @Synchronized
     fun syncAll(only: String? = null): Int {
         // Its rows live in stored files: nothing to add them to.
         if (!LocalData.keeps) return 0
+        val ids = SyncStore.sources().map { it.id }.filter { only == null || it == only }
+        _running.update { it + ids }
+        val left = ids.toMutableList()
+        fun done(id: String) {
+            if (left.remove(id)) _running.update { it - id }
+        }
+        return try {
+            syncEach(ids, ::done)
+        } finally {
+            ids.forEach(::done)
+        }
+    }
+
+    @Synchronized
+    private fun syncEach(ids: List<String>, done: (String) -> Unit): Int {
         var total = 0
-        for (source in SyncStore.sources().filter { only == null || it.id == only }) {
+        for (id in ids) {
+            // Read now: a sync before this one moved its cursor, or it is gone.
+            val source = SyncStore.sources().firstOrNull { it.id == id } ?: continue
             val result = runCatching { syncOne(source) }
-                .getOrElse { Outcome(0, emptyList(), if (it is IOException) "network" else it.javaClass.simpleName) }
+                .getOrElse { Outcome(0, if (it is IOException) "network" else it.javaClass.simpleName) }
             if (SyncStore.sources().none { it.id == source.id }) {
                 // Removed while it synced (the worker's pass): what it wrote must not come back.
                 SyncStore.deleteFiles(source)
@@ -36,29 +61,32 @@ object SyncRunner {
             SyncStore.update(source.id) {
                 it.copy(lastSyncMs = System.currentTimeMillis(), lastAdded = result.added, error = result.error, partial = result.partial)
             }
-            for (file in result.changedFiles) {
+            for (file in SyncStore.sources().firstOrNull { it.id == id }?.toImport.orEmpty()) {
                 val type = typeOf(source.kind)
                 ImportPrefs.setFileType(file, type)
                 val mode = importModeOf(source.kind) ?: continue
-                // A busy core (a long import) must not fail the whole sync. The file is
-                // stored and the cursor moved on, so the import is queued behind the
-                // long one: no later sync would bring it back.
-                orBusy { CoreService.importFileBlocking(file, mode) } ?: run {
+                // A busy core (a long import) must not fail the whole sync: the import is
+                // queued behind the long one. The file stays marked until an import is
+                // known to have read it, so a process that ends first loses nothing.
+                val imported = orBusy { CoreService.importFileBlocking(file, mode) }
+                if (imported == true) SyncStore.update(id) { it.copy(toImport = it.toImport - file) }
+                if (imported == null) {
                     FileLog.w(TAG, "Sync: core busy, $file import queued")
                     CoreService.importFile(file, mode)
                 }
             }
             total += result.added
+            done(id)
         }
         if (total > 0) FileLog.i(TAG, "Sync: $total new row(s)")
         return total
     }
 
-    private data class Outcome(val added: Int, val changedFiles: List<String>, val error: String?, val partial: String? = null)
+    private data class Outcome(val added: Int, val error: String?, val partial: String? = null)
 
     private fun syncOne(source: SyncStore.Source): Outcome = when (source.kind) {
-        SyncStore.Kind.KRAKEN -> KrakenSync.sync(source).let { Outcome(it.added, it.changedFiles, it.error) }
-        else -> ChainSync.sync(source).let { Outcome(it.added, it.changedFiles, it.error, it.partial) }
+        SyncStore.Kind.KRAKEN -> KrakenSync.sync(source).let { Outcome(it.added, it.error, it.partial) }
+        else -> ChainSync.sync(source).let { Outcome(it.added, it.error, it.partial) }
     }
 
     /**
