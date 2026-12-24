@@ -31,16 +31,11 @@ android {
     // The module under test: the app.
     targetProjectPath ':app'
 
-    // Variant notes: the nonMinifiedRelease test variant is the lane's
-    // APK for BOTH profile generation (run manually against the app
-    // DEBUG build with run-as seeding - the device budget has no root
-    // and a tested-release app data dir is unreachable; see the module
-    // doc) and the measured startup benchmark (against the minified
-    // release APK installed manually - see the module docs). The companion
-    // benchmarkRelease variant cannot build for this app: it embeds the
-    // app (needed for the journey tests) into a test APK that AGP
-    // forces R8 on (the tested app is obfuscated), and R8 full mode
-    // rejects the duplicated R classes.
+    // The nonMinifiedRelease test variant is the lane's APK for BOTH the
+    // profile generation (run by hand against the app DEBUG build with
+    // run-as seeding: a tested release app's data is unreachable without
+    // root) and the measured startup benchmark (against the minified
+    // release APK installed by hand).
 }
 
 dependencies {

@@ -44,7 +44,7 @@ instrument() {
   # finish() always reports Activity.RESULT_OK as the process code), so
   # the JUnit4 summary is the gate: success prints "OK (N test[s])",
   # a failure prints "FAILURES" + the failing methods.
-  if grep -q "FAILURES" "$log" || ! grep -q "^OK (" "$log"; then
+  if grep -q "FAILURES" "$log" || ! grep -qE "^OK \([1-9]" "$log"; then
     echo "leg '$1' FAILED - tail of $log:" >&2
     tail -n 40 "$log" >&2
     return 1

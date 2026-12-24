@@ -22,7 +22,7 @@
 
 # Keep native method owners so R8/ProGuard cannot rename classes that are
 # referenced from C++ by mangled JNI symbol (Java_at_msd_friehs_1bicha_...).
--keepclasseswithmembers class at.msd.friehs_bicha.cdcsvparser.core.CoreService {
+-keepclasseswithmembers class at.msd.friehs_bicha.cdcsvparser.core.JniCoreNative {
     native <methods>;
 }
 

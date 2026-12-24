@@ -6,7 +6,6 @@ plugins {
     // 1.5.0 is the current stable line and pairs with
     // androidx.benchmark:benchmark-macro-junit4:1.5.0.
     id 'androidx.baselineprofile' version '1.5.0' apply false
-    // KSP >= 2.3 is version-decoupled from the Kotlin compiler (AGP 9 ready)
     id 'org.jetbrains.kotlin.plugin.serialization' version '2.4.21' apply false
     id 'org.jetbrains.kotlin.plugin.compose' version '2.4.21' apply false
     // The KMP :shared module (Android + iOS targets). AGP's KMP library

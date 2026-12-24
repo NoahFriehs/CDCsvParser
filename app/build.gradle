@@ -35,6 +35,10 @@ def hasReleaseSigning = releaseKsFile != '' && new File(releaseKsFile).exists()
 
 android {
     namespace 'at.msd.friehs_bicha.cdcsvparser'
+    // The screens and the logic live in :shared, which has no lint run of its own.
+    lint {
+        checkDependencies true
+    }
     // 37.1: Compose 1.13 (BOM 2026.11.01) requires compile API 37.1.
     compileSdk {
         version = release(37) {
