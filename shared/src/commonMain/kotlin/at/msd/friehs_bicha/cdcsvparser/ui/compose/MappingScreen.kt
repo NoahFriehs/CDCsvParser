@@ -30,6 +30,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -93,6 +95,18 @@ class MappingActions(
     val templates: List<MappingProfile> = emptyList(),
 )
 
+/** An edited profile as saved state. The name travels on its own: a profile line without one does not read back. */
+internal fun draftOf(profile: MappingProfile): List<String> = listOf(profile.copy(name = "-").toLine(), profile.name)
+
+/** The draft put back; [initial] when it is another profile's or does not read (a null here would crash the editor). */
+internal fun draftBack(draft: List<String>, initial: MappingProfile): MappingProfile =
+    MappingProfile.fromLine(draft[0], draft = true)?.takeIf { it.id == initial.id }?.copy(name = draft[1]) ?: initial
+
+private fun profileSaver(initial: MappingProfile) = listSaver<MappingProfile, String>(
+    save = { draftOf(it) },
+    restore = { draftBack(it, initial) },
+)
+
 /** A preview with the settings (without the name) and the lines it was read from. */
 private class ReadPreview(val profile: MappingProfile, val lines: List<String>, val preview: MappingPreview?)
 
@@ -119,7 +133,8 @@ fun MappingDialog(
     /** Why the last Save did not land; the edits stay. */
     saveError: String? = null,
 ) {
-    var profile by remember { mutableStateOf(initial) }
+    // The edits outlive a rotation; another profile's leftovers are not taken for this one's.
+    var profile by rememberSaveable(stateSaver = profileSaver(initial)) { mutableStateOf(initial) }
     var templatesOpen by remember { mutableStateOf(false) }
     var read by remember { mutableStateOf<ReadPreview?>(null) }
     // A preview of other settings or another encoding is none: Import books what it shows.

@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.app.LlmClient
@@ -25,7 +26,6 @@ import at.msd.friehs_bicha.cdcsvparser.util.TEXT_CHARSETS
 import at.msd.friehs_bicha.cdcsvparser.util.UTF8
 import at.msd.friehs_bicha.cdcsvparser.util.decodeText
 import at.msd.friehs_bicha.cdcsvparser.util.detectCharset
-import at.msd.friehs_bicha.cdcsvparser.util.nowMs
 import at.msd.friehs_bicha.cdcsvparser.util.readBytes
 import at.msd.friehs_bicha.cdcsvparser.util.writeAtomic
 import kotlinx.coroutines.Dispatchers
@@ -46,6 +46,8 @@ import org.jetbrains.compose.resources.stringResource
 fun MappingHost(
     file: Path,
     dedupNote: Boolean,
+    /** The id of the profile being built; the same one after a rotation. */
+    draftId: String,
     onDispatched: () -> Unit,
     onSupportedExport: () -> Unit,
     onDismiss: () -> Unit,
@@ -55,10 +57,10 @@ fun MappingHost(
         value = withContext(Dispatchers.IO) { runCatching { file.readBytes() }.getOrNull() ?: ByteArray(0) }
     }
     val raw = bytes ?: return
-    var charset by remember(raw) { mutableStateOf(detectCharset(raw)) }
+    var charset by rememberSaveable(draftId) { mutableStateOf(detectCharset(raw)) }
     val lines = remember(raw, charset) { decodeText(raw, charset).removePrefix("\uFEFF").lines().dropLastWhile { it.isBlank() } }
     val defaultName = stringResource(Res.string.mapping_default_name)
-    val initial = remember(raw) { MappingGuess.guess(lines, "u${nowMs()}", defaultName) }
+    val initial = remember(raw) { MappingGuess.guess(lines, draftId, defaultName) }
     val endpoint = remember { LlmClient.configured() }
     val templates by produceState(emptyList<MappingProfile>()) {
         value = coreOrBusy { CoreService.builtinProfiles() + CoreService.userProfiles() }.orEmpty()

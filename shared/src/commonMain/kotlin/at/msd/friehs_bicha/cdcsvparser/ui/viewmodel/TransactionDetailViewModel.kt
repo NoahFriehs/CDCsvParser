@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
+import at.msd.friehs_bicha.cdcsvparser.transactions.RowKeys
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -37,7 +38,8 @@ class TransactionDetailViewModel(
         ) { crypto, card ->
             val all: List<Transaction> =
                 crypto + card
-            all.firstOrNull { it.transactionId == transactionId }
+            val id = RowKeys.posted.resolve(listOf(transactionId), all).single()
+            all.firstOrNull { it.transactionId == id }
                 ?.let { TransactionDetailState.Found(it) }
                 ?: TransactionDetailState.Missing
         }

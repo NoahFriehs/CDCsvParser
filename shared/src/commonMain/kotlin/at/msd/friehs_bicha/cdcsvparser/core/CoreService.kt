@@ -8,6 +8,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.MappingProfile
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
+import at.msd.friehs_bicha.cdcsvparser.transactions.RowKeys
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.homeWidgets
@@ -78,6 +79,84 @@ class CoreService private constructor() {
             val landed = handleFileImport(fileName, mode)
             if (toCloud) uploadAfter(landed, emptiedByUser = false)
         }
+    }
+
+    /**
+     * Imports picked files one after the other, posted once at the end: a
+     * post per file would show the first one's figures as the result.
+     * [pickedType] = the type the user chose for them; it is remembered
+     * only for a file it could read, or the next pick is never asked again.
+     */
+    fun dispatchPicked(fileNames: List<String>, mode: Int, toCloud: Boolean, pickedType: AppType?) {
+        launchUnlessWiped {
+            val landed = postOnce {
+                fileNames.map { name ->
+                    val typeBefore = ImportPrefs.fileType(name)
+                    if (pickedType != null) ImportPrefs.setFileType(name, pickedType)
+                    val landed = handleFileImport(name, mode)
+                    if (pickedType != null && !(landed && name in ImportPrefs.modelFiles)) {
+                        if (typeBefore == null) ImportPrefs.forgetFileType(name) else ImportPrefs.setFileType(name, typeBefore)
+                        MappedImport.unstage(name)
+                    }
+                    landed
+                }
+            }
+            if (toCloud) uploadAfter(landed.any { it }, emptiedByUser = false)
+        }
+    }
+
+    /**
+     * Rebuilds the model without the files [removed]; its files are read when
+     * the job runs, after the imports queued before it. [onRebuild] = files
+     * are left and are read again now.
+     */
+    fun dispatchRemoveFiles(removed: Set<String>, mode: Int, toCloud: Boolean, onRebuild: () -> Unit) {
+        launchUnlessWiped {
+            val model = ImportPrefs.modelFiles
+            if (model.none { it in removed }) return@launchUnlessWiped
+            val remaining = model.filter { it !in removed && Path(AppDirs.filesDir, it).exists() }
+            FileLog.i(TAG, "Model rebuild without ${removed.size} removed file(s): ${remaining.size} left")
+            if (remaining.isEmpty()) {
+                clearImported()
+                if (toCloud) uploadAfter(landed = true, emptiedByUser = true)
+                return@launchUnlessWiped
+            }
+            onRebuild()
+            val landed = if (remaining.size == 1) {
+                // The import adds to the recorded files, and a removed source's
+                // file may still be on disk.
+                ImportPrefs.modelFiles = remaining
+                handleFileImport(remaining.single(), mode)
+            } else {
+                parseCombinedSelection(remaining, mode)
+            }
+            if (toCloud) uploadAfter(landed, emptiedByUser = false)
+        }
+    }
+
+    /** True inside [postOnce]; core thread only. */
+    internal var postsHeld = false
+        private set
+    private var postOwed = false
+
+    /** Runs [block] with the model's posts held back and sends one at the end, if any was due (core thread). */
+    private fun <T> postOnce(block: () -> T): T {
+        postsHeld = true
+        try {
+            return block()
+        } finally {
+            postsHeld = false
+            if (postOwed) {
+                postOwed = false
+                provideDataToActivity()
+            }
+        }
+    }
+
+    /** True = [postOnce] sends the post later. */
+    internal fun holdsPost(): Boolean {
+        if (postsHeld) postOwed = true
+        return postsHeld
     }
 
     /** An upload that found no connection earlier, after the start put the model back. */
@@ -627,6 +706,7 @@ class CoreService private constructor() {
                 // state, which clearAll keeps it through: it
                 // is emptied on its own, also without an import.
                 if (isCoreInitialized) sheetClear()
+                RowKeys.posted.forget()
                 if (isCoreInitialized && isRunning) {
                     instance.clearAll()
                     // The mode flags mirror the core's
@@ -908,6 +988,16 @@ class CoreService private constructor() {
             FileLog.i(TAG, "Core dispatch: file import $fileName")
             instance.dispatchFileImport(fileName, mode, toCloud)
         }
+
+        /** Imports files the user picked, as one import (see [dispatchPicked]). */
+        internal fun importPicked(fileNames: List<String>, mode: Int, toCloud: Boolean, pickedType: AppType? = null) {
+            FileLog.i(TAG, "Core dispatch: ${fileNames.size} picked file(s)")
+            instance.dispatchPicked(fileNames, mode, toCloud, pickedType)
+        }
+
+        /** Takes [removed] out of the model (see [dispatchRemoveFiles]). */
+        internal fun removeFiles(removed: Set<String>, mode: Int, toCloud: Boolean, onRebuild: () -> Unit) =
+            instance.dispatchRemoveFiles(removed, mode, toCloud, onRebuild)
 
         /** [importFile], waiting for it (a background sync: the process may end right after). */
         fun importFileBlocking(fileName: String, mode: Int): Boolean {

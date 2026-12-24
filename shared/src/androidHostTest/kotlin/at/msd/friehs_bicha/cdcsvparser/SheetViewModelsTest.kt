@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser
 
+import at.msd.friehs_bicha.cdcsvparser.core.ChartSeries
 import at.msd.friehs_bicha.cdcsvparser.core.SheetSource
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.HeroViewModel
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.NetWorthViewModel
@@ -83,5 +84,25 @@ class SheetViewModelsTest {
         assertEquals(2, sheet.snapshotReads)
         vm.rebuildSummary(emptyMap())
         assertNull("no chart series yet: no hero delta", vm.summary)
+    }
+
+    @Test
+    fun heroShowsTheNetWorthOfAModelWithoutWallets() = runTest(dispatcher) {
+        val bankOnly = ChartSeries(emptyList(), emptyList(), emptyList())
+        val vm = HeroViewModel(
+            sheet = FakeSheet(snapshot = listOf("NW;1500;0;0;1500")),
+            io = dispatcher, signedIn = { false }, widgetSink = { _, _ -> }, monthSink = {},
+        )
+        vm.onChartSeries(bankOnly)
+        vm.rebuildSummary(emptyMap())
+        assertEquals(1500.0, vm.summary!!.headlineEur, 1e-9)
+
+        val empty = HeroViewModel(
+            sheet = FakeSheet(snapshot = listOf("NW;0;0;0;0")),
+            io = dispatcher, signedIn = { false }, widgetSink = { _, _ -> }, monthSink = {},
+        )
+        empty.onChartSeries(bankOnly)
+        empty.rebuildSummary(emptyMap())
+        assertNull("nothing owned, nothing owed: no 0 EUR card", empty.summary)
     }
 }

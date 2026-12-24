@@ -32,6 +32,10 @@
         <item quantity="one">This deletes %1$d imported file older than 30 days. It is removed from this device and cannot be restored. If it is in use, its transactions leave your figures too.</item>
         <item quantity="other">This deletes %1$d imported files older than 30 days. They are removed from this device and cannot be restored. The transactions of files in use leave your figures too.</item>
     </plurals>
+    <plurals name="import_unreadable_count">
+        <item quantity="one">%1$d file could not be read.</item>
+        <item quantity="other">%1$d files could not be read.</item>
+    </plurals>
     <plurals name="import_unrecognized_count">
         <item quantity="one">%1$d file was not recognized - import it on its own to map its columns.</item>
         <item quantity="other">%1$d files were not recognized - import them one at a time to map their columns.</item>

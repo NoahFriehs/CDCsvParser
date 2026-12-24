@@ -157,11 +157,13 @@ class OverviewViewModel : ViewModel() {
 
     private fun onRunStarted(run: ImportRun) {
         FileLog.d(TAG, "Import run ${run.seq} started (dedup ${run.dedupNote})")
-        initialErrors = core.errorCounter.value ?: 0
+        initialErrors = run.errorsBefore
         noInternet = false
         notes = RunNotes(run)
         isParsing = true
         armWatchdog()
+        // It may have failed before this screen took it over.
+        core.errorCounter.value?.let(::onErrorCount)
     }
 
     val dataCursor = CoreFeed.Cursor()
@@ -188,6 +190,7 @@ class OverviewViewModel : ViewModel() {
 
     fun onErrorCount(count: Int) {
         if (count <= initialErrors) return
+        initialErrors = count
         watchdog?.cancel()
         FileLog.w(TAG, "errorCounter changed: $count")
         isParsing = false

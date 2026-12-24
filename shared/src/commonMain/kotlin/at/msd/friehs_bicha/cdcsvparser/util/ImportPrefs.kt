@@ -41,6 +41,11 @@ object ImportPrefs {
         PreferenceStore.write(FILE_TYPES, value)
     }
 
+    fun forgetFileType(fileName: String) {
+        PreferenceStore.awaitLoaded()
+        PreferenceStore.write(FILE_TYPES, (fileTypes() - fileName).entries.joinToString(",") { "${it.key}=${it.value.name}" })
+    }
+
     private fun fileTypes(): Map<String, AppType> =
         PreferenceStore.cachedString(FILE_TYPES).orEmpty().split(',').mapNotNull { entry ->
             val name = entry.substringBefore('=', "")

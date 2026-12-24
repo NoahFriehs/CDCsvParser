@@ -32,6 +32,7 @@ import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
+import at.msd.friehs_bicha.cdcsvparser.transactions.RowKeys
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionType
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.AboutScreen
@@ -187,7 +188,11 @@ fun DrillRowsDestination(ids: Set<Int>, onTransactionClick: (Int) -> Unit) {
     val viewModel: TransactionsViewModel = viewModel { TransactionsViewModel() }
     val rows by viewModel.rows.collectAsStateWithLifecycle()
     val shown by produceState(emptyList<TransactionRow>(), rows, ids) {
-        value = withContext(Dispatchers.Default) { rows.filter { it.id in ids } }
+        value = withContext(Dispatchers.Default) {
+            val current = Core.transactionsFeed.value.orEmpty() + Core.cardTransactionsFeed.value.orEmpty()
+            val shownIds = RowKeys.posted.resolve(ids, current)
+            rows.filter { it.id in shownIds }
+        }
     }
     TransactionList(rows = shown, onRowClick = onTransactionClick, modifier = Modifier.fillMaxSize())
 }

@@ -448,23 +448,14 @@ fun NetWorthDestination(
     onFireClick: () -> Unit,
 ) {
     val viewModel: NetWorthViewModel = viewModel { NetWorthViewModel() }
-    CollectWhileStarted(Core.chartSeriesFeed, viewModel.seriesCursor, viewModel::onChartSeries)
     LifecycleResumeEffect(viewModel) {
         viewModel.onResume()
         onPauseOrDispose { }
     }
-    // Reading the shared pass state here re-runs the rebuild as the pass
-    // publishes symbols - the same observation rhythm as the chart panel.
-    val history = PriceHistoryPass.history.value
-    val series = viewModel.chartSeries
+    FeedReturns(viewModel)
     // New stock quotes move the core's net worth and the stocks chart.
     val stockVersion by StockPriceStore.version.collectAsState()
     LaunchedEffect(stockVersion) { viewModel.refreshSnapshot() }
-    // The priced value lines feed the FIRE tracker (the returns themselves live on the Overview).
-    val historyLoading = PriceHistoryPass.running.value
-    LaunchedEffect(series, history, historyLoading) {
-        viewModel.rebuildReturns(series, history, loading = historyLoading)
-    }
     NetWorthScreen(
         snapshot = viewModel.snapshot,
         goalRows = viewModel.goalRows,
@@ -479,9 +470,28 @@ fun NetWorthDestination(
     )
 }
 
+/**
+ * The priced value lines behind the FIRE tracker (the returns themselves live
+ * on the Overview). Both screens feed them: Android can restore the app on
+ * the FIRE screen, and leaving Net worth ends its effect.
+ */
+@Composable
+private fun FeedReturns(viewModel: NetWorthViewModel) {
+    CollectWhileStarted(Core.chartSeriesFeed, viewModel.seriesCursor, viewModel::onChartSeries)
+    // Reading the shared pass state here re-runs the rebuild as the pass
+    // publishes symbols - the same observation rhythm as the chart panel.
+    val history = PriceHistoryPass.history.value
+    val historyLoading = PriceHistoryPass.running.value
+    val series = viewModel.chartSeries
+    LaunchedEffect(series, history, historyLoading) {
+        viewModel.rebuildReturns(series, history, loading = historyLoading)
+    }
+}
+
 /** The FIRE screen over the Net worth screen's view model (its returns series feeds the tracker). */
 @Composable
 fun FireDestination(viewModel: NetWorthViewModel) {
+    FeedReturns(viewModel)
     LifecycleResumeEffect(viewModel) {
         viewModel.refreshFire()
         onPauseOrDispose { }

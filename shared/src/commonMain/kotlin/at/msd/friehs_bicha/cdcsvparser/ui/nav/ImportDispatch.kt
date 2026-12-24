@@ -5,7 +5,6 @@ import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.core.cloudSignedIn
-import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.general.HistoryFileUtil
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
@@ -57,6 +56,8 @@ data class ImportRun(
     val dedupNote: Boolean = false,
     /** The start put the model back (from the save and its files): nothing the user imported, so nothing to report. */
     val restored: Boolean = false,
+    /** The error count before its work was dispatched: a higher one is this run's error. */
+    val errorsBefore: Int = 0,
 )
 
 /**
@@ -131,40 +132,27 @@ object ImportDispatch {
     fun claim(run: ImportRun): Boolean = claims.claim(run)
 
     /** The fast start reloads the saved model without a dispatch: the overview waits for it like an import. */
-    fun restoreStarted() = publish(dedupNote = false, restored = true)
+    fun restoreStarted() = publish(dedupNote = false, restored = true, errorsBefore = AppStart.errorsBefore)
 
     /**
      * The user deleted history files: their rows leave the model with them,
      * whichever way the app starts next.
      */
-    suspend fun filesDeleted(names: Collection<String>) {
+    fun filesDeleted(names: Collection<String>) {
         refreshHistory()
         ImportPrefs.forgetFileProfiles(names)
-        coreOrBusy { rebuildWithout(ImportPrefs.modelFiles, names) }
+        rebuildWithout(names)
     }
 
     /**
      * Rebuilds the model from its remaining files after [removed] were
      * deleted (a deleted file's rows stay in the saved model otherwise).
-     * [model] = the model's files before the deletion. Blocking: call on IO.
+     * Queued: an import that still runs decides first what the model holds.
      */
-    fun rebuildWithout(model: List<String>, removed: Collection<String>) {
-        if (model.none { it in removed }) return
-        val existing = historyFiles().mapTo(HashSet()) { it.name }
-        val remaining = model.filter { it !in removed && it in existing }
-        FileLog.i(TAG, "Model rebuild without ${removed.size} removed file(s): ${remaining.size} left")
-        when (remaining.size) {
-            0 -> {
-                CoreService.clearImported()
-                if (cloudSignedIn()) core.saveToCloud(emptiedByUser = true)
-            }
-            1 -> {
-                // The import adds to the recorded files, and a removed source's
-                // file may still be on disk.
-                ImportPrefs.modelFiles = remaining
-                importHistoryFile(remaining.single())
-            }
-            else -> importCombined(remaining)
+    fun rebuildWithout(removed: Collection<String>) {
+        CoreService.removeFiles(removed.toSet(), AppTypePrefs.selectedType.ordinal, toCloud = cloudSignedIn()) {
+            publish(dedupNote = false)
+            Benchmarker.start()
         }
     }
 
@@ -255,8 +243,16 @@ object ImportDispatch {
 
     /** Imports a stored pick, with [type] when the user had to choose it. */
     fun importStored(file: Path, dedupNote: Boolean, type: AppType? = null) {
-        if (type != null) ImportPrefs.setFileType(file.name, type)
-        dispatchImport(file, dedupNote = dedupNote, cloudSync = true)
+        dispatchImport(file, dedupNote = dedupNote, cloudSync = true, pickedType = type)
+    }
+
+    /** Imports several stored picks (file, dedup note), all of a known type: one run, one post. */
+    fun importStoredAll(picks: List<Pair<Path, Boolean>>) {
+        val names = picks.map { it.first.name }
+        FileLog.d(TAG, "Import dispatched: ${names.size} picked file(s)")
+        publish(dedupNote = picks.any { it.second })
+        Benchmarker.start()
+        CoreService.importPicked(names, AppTypePrefs.selectedType.ordinal, toCloud = cloudSignedIn())
     }
 
     fun loadFromCloud() {
@@ -274,16 +270,18 @@ object ImportDispatch {
         _newestHistoryFile.value = newestHistoryDisplayName()
     }
 
-    private fun dispatchImport(file: Path, dedupNote: Boolean, cloudSync: Boolean) {
+    private fun dispatchImport(file: Path, dedupNote: Boolean, cloudSync: Boolean, pickedType: AppType? = null) {
         val mode = AppTypePrefs.selectedType.ordinal
         FileLog.d(TAG, "Import dispatched: ${file.name} (${file.length()} bytes, mode $mode)")
         publish(dedupNote)
         Benchmarker.start()
-        core.importFile(file.name, mode, toCloud = cloudSync && cloudSignedIn())
+        val toCloud = cloudSync && cloudSignedIn()
+        if (pickedType == null) core.importFile(file.name, mode, toCloud)
+        else CoreService.importPicked(listOf(file.name), mode, toCloud, pickedType)
     }
 
-    private fun publish(dedupNote: Boolean, restored: Boolean = false) {
-        _runs.value = ImportRun(nextSeq.incrementAndGet(), dedupNote, restored)
+    private fun publish(dedupNote: Boolean, restored: Boolean = false, errorsBefore: Int = core.errorCounter.value ?: 0) {
+        _runs.value = ImportRun(nextSeq.incrementAndGet(), dedupNote, restored, errorsBefore)
     }
 
     /** Files swiped away whose undo still runs. */

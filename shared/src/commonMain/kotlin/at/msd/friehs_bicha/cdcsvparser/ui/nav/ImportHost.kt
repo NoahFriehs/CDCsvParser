@@ -15,6 +15,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,12 +24,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
-import at.msd.friehs_bicha.cdcsvparser.core.CoreBusy
-import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_while_parsing
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.guides_picker_link
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_deleted
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_file_missing
@@ -41,16 +40,13 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_curve
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_help
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_kraken
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_unreadable_count
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_unrecognized_count
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ExportGuideSheet
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportGuides
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportSource
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberFilePicker
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlinx.io.files.Path
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.stringResource
 
@@ -81,12 +77,8 @@ fun ImportHost(
     content: @Composable (ImportActions) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    /** A picked file whose type neither its content nor an earlier pick decides. */
-    var typeQuestion by remember { mutableStateOf<Pair<Path, Boolean>?>(null) }
-    /** The same, shown the mapping editor first (an unknown file is most likely a new format). */
-    var mapping by remember { mutableStateOf<Pair<Path, Boolean>?>(null) }
+    val pick: PickViewModel = viewModel { PickViewModel() }
     val fileMissing = stringResource(Res.string.history_file_missing)
-    val parseError = stringResource(Res.string.error_while_parsing)
     val historyDeleted = stringResource(Res.string.history_deleted)
     fun snack(message: String, long: Boolean = false) {
         scope.launch {
@@ -96,53 +88,18 @@ fun ImportHost(
 
     // Several files at once: one trade confirmation per order (flatex) adds up.
     val pickFiles = rememberFilePicker { files ->
-        if (files.isEmpty()) {
-            showProgress(false)
-            return@rememberFilePicker
-        }
-        scope.launch {
-            var failed: String? = null
-            // Reading a PDF's text and the type check (it joins the core
-            // thread, busy during an import) run off the main thread.
-            val picked = withContext(Dispatchers.IO) {
-                files.mapNotNull { file ->
-                    val outcome = checkPick(
-                        store = { ImportDispatch.storePicked(file) },
-                        undecided = ImportDispatch::typeUndecided,
-                        discard = ImportDispatch::discardPick,
-                    )
-                    when (outcome) {
-                        is PickOutcome.Stored -> Triple(outcome.file, outcome.dedup, outcome.undecided)
-                        PickOutcome.Busy -> {
-                            CoreBusy.report()
-                            null
-                        }
-                        is PickOutcome.Failed -> {
-                            FileLog.e("ImportHost", "Error handling selected file: ${outcome.message}")
-                            failed = outcome.message ?: parseError
-                            null
-                        }
-                    }
-                }
-            }
-            showProgress(false)
-            failed?.let { snack(it, long = true) }
-            val single = picked.singleOrNull()
-            if (files.size == 1 && single != null && single.third) {
-                mapping = single.first to single.second
-                return@launch
-            }
-            // An unknown file needs the mapping editor, which maps one file at a time.
-            val unknown = picked.filter { it.third }
-            unknown.forEach { (file, dedup) -> ImportDispatch.discardPick(file, dedup) }
-            if (unknown.isNotEmpty()) {
-                snack(getPluralString(Res.plurals.import_unrecognized_count, unknown.size, unknown.size), long = true)
-            }
-            val known = picked.filterNot { it.third }
-            known.forEach { (file, dedup) -> ImportDispatch.importStored(file, dedup) }
-            if (known.isNotEmpty()) onDispatched()
+        pick.picked(files)
+        showProgress(false)
+    }
+    pick.result?.let { result ->
+        LaunchedEffect(result) {
+            if (result.failed > 0) snack(getPluralString(Res.plurals.import_unreadable_count, result.failed, result.failed), long = true)
+            if (result.unknown > 0) snack(getPluralString(Res.plurals.import_unrecognized_count, result.unknown, result.unknown), long = true)
+            pick.consumed()
+            if (result.started) onDispatched()
         }
     }
+    if (pick.reading) ProgressDialog()
 
     content(
         ImportActions(
@@ -159,45 +116,35 @@ fun ImportHost(
             },
             onHistoryDeleted = { names ->
                 snack(historyDeleted)
-                scope.launch { ImportDispatch.filesDeleted(names) }
+                ImportDispatch.filesDeleted(names)
             },
             onHistoryPurged = { names ->
                 scope.launch { snack(getPluralString(Res.plurals.history_purged_count, names.size, names.size)) }
-                scope.launch { ImportDispatch.filesDeleted(names) }
+                ImportDispatch.filesDeleted(names)
             },
         ),
     )
 
-    mapping?.let { (file, dedup) ->
-        MappingHost(
-            file = file,
-            dedupNote = dedup,
-            onDispatched = {
-                mapping = null
+    val question = pick.question ?: return
+    if (question.askType) {
+        ImportTypeDialog(
+            onDismiss = pick::cancel,
+            onPick = { type ->
+                pick.pickType(type)
                 onDispatched()
-            },
-            onSupportedExport = {
-                typeQuestion = file to dedup
-                mapping = null
-            },
-            onDismiss = {
-                mapping = null
-                ImportDispatch.discardPick(file, dedup)
             },
         )
-    }
-
-    typeQuestion?.let { (file, dedup) ->
-        ImportTypeDialog(
-            onDismiss = {
-                typeQuestion = null
-                ImportDispatch.discardPick(file, dedup)
-            },
-            onPick = { type ->
-                typeQuestion = null
-                ImportDispatch.importStored(file, dedup, type)
+    } else {
+        MappingHost(
+            file = question.file,
+            dedupNote = question.dedup,
+            draftId = question.draftId,
+            onDispatched = {
+                pick.answered()
                 onDispatched()
             },
+            onSupportedExport = pick::askType,
+            onDismiss = pick::cancel,
         )
     }
 }

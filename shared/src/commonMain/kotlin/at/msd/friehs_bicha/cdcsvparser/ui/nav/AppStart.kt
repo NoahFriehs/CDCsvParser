@@ -1,8 +1,10 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
+import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
+import kotlin.concurrent.Volatile
 import kotlinx.atomicfu.atomic
 
 /**
@@ -27,14 +29,28 @@ object AppStart {
      * launch (a notification or widget tap, the icon after Back) finds the
      * model live; loading it again would parse every file for nothing.
      */
-    fun claim(): Boolean = started.compareAndSet(expect = false, update = true)
+    fun claim(): Boolean {
+        val errors = Core.errorCounter.value ?: 0
+        if (!started.compareAndSet(expect = false, update = true)) return false
+        errorsBefore = errors
+        return true
+    }
+
+    /** The error count when the start was claimed: it can fail before a screen is there to see it. */
+    @Volatile
+    internal var errorsBefore = 0
+        private set
+
+    internal fun resetForTest() {
+        started.value = false
+    }
 
     /** The fast start (shown like an import), else the saved model; nothing when already started. */
     fun ensureStarted(core: CoreSource) {
         if (!claim()) return
         if (localModel()) {
-            core.fastStart()
             ImportDispatch.restoreStarted()
+            core.fastStart()
         } else {
             core.loadSavedModel()
         }

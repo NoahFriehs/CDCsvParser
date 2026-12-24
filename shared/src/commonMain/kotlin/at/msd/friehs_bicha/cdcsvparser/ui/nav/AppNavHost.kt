@@ -29,6 +29,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -44,6 +45,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -114,9 +117,13 @@ fun AppNavHost(showLoginFirst: Boolean) {
     // Destinations outside the tab graphs (the transaction detail) keep the
     // tab they were opened from.
     var lastTab by rememberSaveable { mutableStateOf(TopTab.OVERVIEW) }
-    val destinationTab = tabOf(destination)
-    LaunchedEffect(destinationTab) { if (destinationTab != null) lastTab = destinationTab }
-    val currentTab = destinationTab ?: lastTab
+    LaunchedEffect(backStackEntry) {
+        val entry = backStackEntry ?: return@LaunchedEffect
+        // Such an entry remembers its tab: coming back to it from a link into
+        // another tab must not leave that one selected.
+        lastTab = openedFrom(entry) ?: lastTab.also { tab -> stateOf(entry)?.set(OPENED_FROM, tab.name) }
+    }
+    val currentTab = backStackEntry?.let(::openedFrom) ?: lastTab
     val isTabRoot = TopTab.entries.any { routeClass == it.root::class }
     val canGoUp = !isTabRoot && navController.previousBackStackEntry != null && backStackEntry != null
 
@@ -154,28 +161,20 @@ fun AppNavHost(showLoginFirst: Boolean) {
         navController.popBackStack(OverviewRoute, inclusive = false)
     }
 
+    val tabStack = remember(navController) { NavTabStack(navController) }
+
+    fun shownTab(): TopTab = navController.currentBackStackEntry?.let(::openedFrom) ?: lastTab
+
     fun selectTab(tab: TopTab) {
-        val from = tabOf(navController.currentDestination) ?: lastTab
-        if (tab == from) {
-            navController.popBackStack(tab.root, inclusive = false)
-            TabReselect.fire(tab)
-            return
-        }
-        if (from != TopTab.OVERVIEW) {
-            navController.popBackStack(from.graph, inclusive = true, saveState = true)
-        }
-        if (tab != TopTab.OVERVIEW) {
-            navController.navigate(tab.graph) {
-                launchSingleTop = true
-                restoreState = true
-            }
-        }
+        val from = shownTab()
+        TabSwitch.select(tabStack, tab, from)
+        if (tab == from) TabReselect.fire(tab)
     }
 
     /** The Holdings tab's root on [section] (the stack's drill-downs closed). */
     fun showHoldings(section: HoldingsSection) {
         holdingsRequest = section
-        selectTab(TopTab.HOLDINGS)
+        TabSwitch.openRoot(tabStack, TopTab.HOLDINGS, shownTab())
     }
 
     /** After an import started: the overview's root, where the run shows. */
@@ -404,6 +403,8 @@ fun AppNavHost(showLoginFirst: Boolean) {
                         }
                         composable<FlowsRoute> {
                             SecureWhileShown()
+                            // A tap while the figures still load must not open the sheet on the next visit.
+                            DisposableEffect(Unit) { onDispose { flowSankeyRequest = false } }
                             FlowsScreen(
                                 onImport = imports.pickFile,
                                 sankeyRequest = flowSankeyRequest,
@@ -452,6 +453,39 @@ fun AppNavHost(showLoginFirst: Boolean) {
     if (progressVisible) ProgressDialog()
 }
 
+/** Saved with an entry outside the tab graphs: the tab it was opened from. */
+private const val OPENED_FROM = "openedFrom"
+
+/** The tab [entry] belongs to; null = outside the tab graphs and not shown before. */
+private fun openedFrom(entry: NavBackStackEntry): TopTab? = tabOf(entry.destination)
+    ?: stateOf(entry)?.get<String>(OPENED_FROM)?.let { name -> TopTab.entries.firstOrNull { it.name == name } }
+
+/** The saved state of [entry]; null once it is closed (a composition can still hold it for a frame), where the access throws. */
+private fun stateOf(entry: NavBackStackEntry) = runCatching { entry.savedStateHandle }.getOrNull()
+
+private class NavTabStack(private val nav: NavController) : TabStack {
+    private fun onStack(route: Any) = runCatching { nav.getBackStackEntry(route) }.isSuccess
+
+    override fun has(tab: TopTab) = onStack(tab.graph)
+
+    override fun hasRoot(tab: TopTab) = onStack(tab.root)
+
+    override fun popToRoot(tab: TopTab) =
+        // Already there: the pop would answer false.
+        nav.currentDestination?.hasRoute(tab.root::class) == true || nav.popBackStack(tab.root, inclusive = false)
+
+    override fun popTab(tab: TopTab, save: Boolean) {
+        nav.popBackStack(tab.graph, inclusive = true, saveState = save)
+    }
+
+    override fun open(tab: TopTab, restore: Boolean) {
+        nav.navigate(tab.graph) {
+            launchSingleTop = true
+            restoreState = restore
+        }
+    }
+}
+
 /** The tab whose graph holds [destination]; null outside the tab graphs. */
 private fun tabOf(destination: NavDestination?): TopTab? {
     val hierarchy = destination?.hierarchy ?: return null
@@ -460,7 +494,7 @@ private fun tabOf(destination: NavDestination?): TopTab? {
 
 /** The blocking "Please wait" dialog while the file picker / import dispatch runs. */
 @Composable
-private fun ProgressDialog() {
+internal fun ProgressDialog() {
     Dialog(
         onDismissRequest = {},
         properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),

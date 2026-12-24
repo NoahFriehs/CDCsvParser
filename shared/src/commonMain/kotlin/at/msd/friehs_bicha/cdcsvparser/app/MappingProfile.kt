@@ -99,7 +99,8 @@ data class MappingProfile(
 
         private val ID = Regex("[A-Za-z0-9-]{1,64}")
 
-        fun fromLine(line: String): MappingProfile? {
+        /** [draft] = still being edited: the date column may be missing. */
+        fun fromLine(line: String, draft: Boolean = false): MappingProfile? {
             val parts = line.split(';', limit = 4)
             if (parts.size != 4 || parts[0] != "MP" || !ID.matches(parts[1])) return null
             val name = decode(parts[2])
@@ -135,7 +136,7 @@ data class MappingProfile(
                     else -> p.also { extra[key] = value }
                 }
             }
-            if ("date" !in columns) return null
+            if (!draft && "date" !in columns) return null
             return p.copy(columns = columns, kinds = kinds, extra = extra)
         }
 

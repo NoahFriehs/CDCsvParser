@@ -2,6 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.core
 
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.core.CoreCodec.Companion.RS
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.AppStart
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ImportDispatch
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
@@ -24,6 +25,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import kotlin.concurrent.thread
 
 /** Start, import and wipe over a scripted core: which rows and entries are left at the end. */
 class CoreModelFlowTest {
@@ -211,10 +214,84 @@ class CoreModelFlowTest {
         file("sync-kraken-1.csv", "h", "k1")
         ImportPrefs.modelFiles = listOf("a.csv", "sync-kraken-1.csv")
         CoreService.isRunning = true
-        ImportDispatch.rebuildWithout(ImportPrefs.modelFiles, listOf("sync-kraken-1.csv"))
+        ImportDispatch.rebuildWithout(listOf("sync-kraken-1.csv"))
         settle()
         assertEquals(listOf("a1"), core.rows)
         assertEquals(listOf("a.csv"), ImportPrefs.modelFiles)
+    }
+
+    @Test
+    fun deletingAFileKeepsTheImportThatStillRuns() {
+        file("a.csv", "h", "a1")
+        file("b.csv", OWN, "b1")
+        ImportPrefs.modelFiles = listOf("a.csv")
+        CoreService.isRunning = true
+        val busy = CountDownLatch(1)
+        CoreService.submitToCore { busy.await() }
+        CoreService.importFile("b.csv", 0)
+        File(tmp.root, "a.csv").delete()
+        val deletion = thread { ImportDispatch.rebuildWithout(listOf("a.csv")) }
+        Thread.sleep(200)
+        busy.countDown()
+        deletion.join()
+        settle()
+        assertEquals(listOf("b1"), core.rows)
+        assertEquals(listOf("b.csv"), ImportPrefs.modelFiles)
+    }
+
+    @Test
+    fun aTypeThatDidNotFitIsAskedAgain() {
+        file("x.csv", "h", "BAD")
+        ImportDispatch.importStored(Path(AppDirs.filesDir, "x.csv"), dedupNote = false, type = AppType.Kraken)
+        settle()
+        assertEquals(null, ImportPrefs.fileType("x.csv"))
+    }
+
+    @Test
+    fun aTypeThatFitIsRemembered() {
+        file("x.csv", "h", "x1")
+        ImportDispatch.importStored(Path(AppDirs.filesDir, "x.csv"), dedupNote = false, type = AppType.Kraken)
+        settle()
+        assertEquals(AppType.Kraken, ImportPrefs.fileType("x.csv"))
+    }
+
+    @Test
+    fun severalPickedFilesAreOneImport() {
+        val picks = listOf("a", "b", "c").map {
+            file("$it.csv", "h", "${it}1")
+            Path(AppDirs.filesDir, "$it.csv") to (it == "a")
+        }
+        val before = ImportDispatch.runs.value?.seq ?: 0
+        ImportDispatch.importStoredAll(picks)
+        settle()
+        val run = ImportDispatch.runs.value!!
+        assertEquals(before + 1, run.seq)
+        assertTrue("one of them was a re-upload", run.dedupNote)
+        assertEquals("one post for all files", 1, core.verbs.count { it == CoreCodec.GET_WALLETS })
+        assertEquals(setOf("a.csv", "b.csv", "c.csv"), ImportPrefs.modelFiles.toSet())
+    }
+
+    @Test
+    fun oneUnreadableFileOfSeveralLeavesTheOthersIn() {
+        file("a.csv", "h", "BAD")
+        file("b.csv", "h", "b1")
+        file("c.csv", "h", "c1")
+        ImportDispatch.importStoredAll(listOf("a", "b", "c").map { Path(AppDirs.filesDir, "$it.csv") to false })
+        settle()
+        assertEquals(setOf("b1", "c1"), core.rows.toSet())
+        assertEquals(setOf("b.csv", "c.csv"), ImportPrefs.modelFiles.toSet())
+    }
+
+    @Test
+    fun aStartThatFailedBeforeTheScreenOpenedIsStillItsError() {
+        AppStart.resetForTest()
+        val before = CoreService.errorCounter.value ?: 0
+        assertTrue(AppStart.claim())
+        // No save and no file: nothing to show.
+        start()
+        assertEquals(before + 1, CoreService.errorCounter.value)
+        ImportDispatch.restoreStarted()
+        assertEquals(before, ImportDispatch.runs.value!!.errorsBefore)
     }
 
     @Test

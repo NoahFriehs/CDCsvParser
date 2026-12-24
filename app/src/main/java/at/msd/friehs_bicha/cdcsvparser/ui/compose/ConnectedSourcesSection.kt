@@ -62,7 +62,6 @@ import at.msd.friehs_bicha.cdcsvparser.sync.SyncRunner
 import at.msd.friehs_bicha.cdcsvparser.sync.SyncStore
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ImportDispatch
-import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.randomId
 import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
@@ -111,7 +110,7 @@ fun ConnectedSourcesSection() {
                     scope.launch {
                         coreOrBusy {
                             // The rebuild first: a busy core leaves the source whole to remove again.
-                            ImportDispatch.rebuildWithout(ImportPrefs.modelFiles, s.files)
+                            ImportDispatch.rebuildWithout(s.files)
                             SyncStore.remove(s.id)
                         }
                         revision++

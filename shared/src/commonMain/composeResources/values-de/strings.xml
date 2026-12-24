@@ -32,6 +32,10 @@
         <item quantity="one">Dies löscht %1$d importierte Datei älter als 30 Tage. Sie wird von diesem Gerät entfernt und kann nicht wiederhergestellt werden. Ist sie in Verwendung, fallen auch ihre Transaktionen aus Ihren Zahlen.</item>
         <item quantity="other">Dies löscht %1$d importierte Dateien älter als 30 Tage. Sie werden von diesem Gerät entfernt und können nicht wiederhergestellt werden. Die Transaktionen der Dateien in Verwendung fallen aus Ihren Zahlen.</item>
     </plurals>
+    <plurals name="import_unreadable_count">
+        <item quantity="one">%1$d Datei konnte nicht gelesen werden.</item>
+        <item quantity="other">%1$d Dateien konnten nicht gelesen werden.</item>
+    </plurals>
     <plurals name="import_unrecognized_count">
         <item quantity="one">%1$d Datei wurde nicht erkannt - einzeln importieren, um ihre Spalten zuzuordnen.</item>
         <item quantity="other">%1$d Dateien wurden nicht erkannt - einzeln importieren, um ihre Spalten zuzuordnen.</item>

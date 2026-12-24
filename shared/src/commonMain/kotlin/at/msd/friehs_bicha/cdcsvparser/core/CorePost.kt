@@ -28,6 +28,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.walletsFeed
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
+import at.msd.friehs_bicha.cdcsvparser.transactions.RowKeys
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionData
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
@@ -65,6 +66,7 @@ private fun nullRead(what: String) = FileLog.w(TAG, "The core's $what read retur
  * the guarded refusal, the same surface as the parse guards.
  */
 fun CoreService.provideDataToActivity() {
+    if (holdsPost()) return
     if (isCoreInitialized) {
         provideDataToActivityFromCppCore()
     } else {
@@ -258,6 +260,7 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
             FileLog.e(TAG, "Exception: $e")
         }
     }
+    RowKeys.posted.note(transactions_)
     transactionsFeed.post(transactions_)
     cardTransactions.forEach {
         val txData =
@@ -270,6 +273,7 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
             FileLog.e(TAG, "Exception: $e")
         }
     }
+    RowKeys.posted.note(cardTransactions_)
     cardTransactionsFeed.post(cardTransactions_)
 
 

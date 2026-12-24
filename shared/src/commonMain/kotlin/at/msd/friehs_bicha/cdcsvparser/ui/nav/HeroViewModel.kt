@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import at.msd.friehs_bicha.cdcsvparser.app.DeltaBasis
+import at.msd.friehs_bicha.cdcsvparser.app.NetWorthSnapshot
 import at.msd.friehs_bicha.cdcsvparser.app.SummaryDelta
 import at.msd.friehs_bicha.cdcsvparser.core.ChartSeries
 import at.msd.friehs_bicha.cdcsvparser.core.Core
@@ -99,10 +100,10 @@ class HeroViewModel(
         basis = if (UiPrefs.deltaBasis30d) DeltaBasis.THIRTY_DAYS else DeltaBasis.DAY
     }
 
-    private fun attachSummaryHistoryPass(series: ChartSeries) {
+    private fun attachSummaryHistoryPass(series: ChartSeries) = viewModelScope.launch(io) {
         val walletDays = parseWalletSeries(series.wallet)
         val currencies = walletDays.keys.toList()
-        if (currencies.isEmpty()) return
+        if (currencies.isEmpty()) return@launch
         val startDay = walletDays.values.flatten().minOf { it.date }
         val rangeDays = ((LocalDate.now().toEpochDays() - startDay.toEpochDays()).coerceAtLeast(0) + 1).toInt()
         PriceHistoryPass.ensureAll(currencies, rangeDays, null)
@@ -121,7 +122,11 @@ class HeroViewModel(
         // Off the main thread: the price pass re-runs this every few hundred ms.
         val inputs = withContext(io) {
             val currencies = parseWalletSeries(series.wallet).keys.toList()
-            if (currencies.isEmpty()) return@withContext null
+            // Bank accounts and the balance sheet are net worth without any wallet;
+            // with nothing at all there is no figure to show.
+            val snapshot = sheetLines.firstNotNullOfOrNull { NetWorthSnapshot.parse(it) }
+            val nothing = snapshot == null || (snapshot.netWorthEur == 0.0 && snapshot.liabilitiesEur == 0.0)
+            if (currencies.isEmpty() && nothing) return@withContext null
             val points = history.mapValues { it.value.points }
             val livePrices = HeldPrices.fromCache(currencies)
             val built = SummaryDelta.deltaChipSnapshot(

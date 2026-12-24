@@ -31,6 +31,12 @@ object MappedImport {
         pending[fileName] = profile
     }
 
+    /** The import with the staged profile failed: the file is unknown again. */
+    fun unstage(fileName: String) {
+        pending.remove(fileName)
+        readWith.remove(fileName)
+    }
+
     /** The saved user profile [head] matches, or null (core thread). */
     fun matchingUserProfile(head: List<String>): MappingProfile? =
         CoreService.userProfiles().firstOrNull { CoreService.mappingPreview(head, it)?.matches == true }
