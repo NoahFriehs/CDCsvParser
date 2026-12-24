@@ -53,8 +53,25 @@ class KeyedHttp(engine: HttpClientEngine, timeouts: HttpTimeouts, private val cg
 
     private val client = httpClient(engine, timeouts, followRedirects = false)
 
-    /** The final status + body of a GET of [url] with [headers]. */
-    fun get(url: Url, headers: Map<String, String> = emptyMap()): Pair<Int, String> = runBlocking {
+    /**
+     * The final status + body of a GET of [url] with [headers]. A failure
+     * names the host and path only: callers log it, and the client's own
+     * messages (and causes) carry the whole URL or header with the key.
+     */
+    fun get(url: Url, headers: Map<String, String> = emptyMap()): Pair<Int, String> =
+        try {
+            follow(url, headers)
+        } catch (e: IOException) {
+            throw withoutKey(e, url)
+        } catch (e: IllegalArgumentException) {
+            // A key with a character no header takes.
+            throw withoutKey(e, url)
+        }
+
+    private fun withoutKey(e: Exception, url: Url) =
+        IOException("${e::class.simpleName} at ${url.host}${url.encodedPath}")
+
+    private fun follow(url: Url, headers: Map<String, String>): Pair<Int, String> = runBlocking {
         var target = url
         repeat(MAX_HOPS + 1) {
             val keyed = PriceApi.keyedForHost(target, cgKey())
@@ -65,7 +82,7 @@ class KeyedHttp(engine: HttpClientEngine, timeouts: HttpTimeouts, private val cg
             val next = redirectTarget(response, keyed.url) ?: return@runBlocking response.status.value to response.bodyAsText()
             target = next
         }
-        throw IOException("Too many redirects: $url")
+        throw TooManyRedirects()
     }
 
     private fun redirectTarget(response: HttpResponse, from: Url): Url? {
@@ -73,6 +90,8 @@ class KeyedHttp(engine: HttpClientEngine, timeouts: HttpTimeouts, private val cg
         val location = response.headers[HttpHeaders.Location] ?: return null
         return URLBuilder(from).takeFrom(location).build()
     }
+
+    private class TooManyRedirects : IOException("too many redirects")
 
     private companion object {
         // OkHttp's follow-up limit, which this replaces.

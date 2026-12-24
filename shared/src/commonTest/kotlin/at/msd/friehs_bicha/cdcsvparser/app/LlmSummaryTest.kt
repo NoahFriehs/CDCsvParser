@@ -195,4 +195,12 @@ class LlmSummaryTest {
             LlmSummary.parse(Provider.LOCAL, 200, """{"choices":[{"message":{"content":"<think>x</think>"}}]}"""),
         )
     }
+
+    @Test
+    fun aKeyWithACharacterNoHeaderTakesIsRefusedWithoutNamingIt() {
+        for (bad in listOf("sk-SECRET\u2013x", "\u200Bsk-SECRET", "sk SECRET")) {
+            val target = LlmSummary.target(LlmSummary.Endpoint(LlmSummary.Provider.ANTHROPIC, "https://api.anthropic.com", "m", bad))
+            assertEquals("bad key", target.exceptionOrNull()?.message)
+        }
+    }
 }

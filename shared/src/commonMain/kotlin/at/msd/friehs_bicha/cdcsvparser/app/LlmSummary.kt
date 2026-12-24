@@ -159,6 +159,8 @@ object LlmSummary {
         if (endpoint.provider == Provider.ANTHROPIC && key.isEmpty()) {
             return Result.failure(IllegalArgumentException("no key"))
         }
+        // The client would refuse it with a message that quotes the whole key.
+        if (key.any { it !in '!'..'~' }) return Result.failure(IllegalArgumentException("bad key"))
         return Result.success(Target(url, host, model, key))
     }
 

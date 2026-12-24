@@ -124,4 +124,39 @@ class PriceApiKeyHostTest {
             server.close()
         }
     }
+
+    private fun failureOf(call: () -> Unit): Throwable = runCatching(call).exceptionOrNull() ?: error("the call did not fail")
+
+    /** The message, the causes and the stack: everything a log line can print. */
+    private fun printed(e: Throwable) = e.toString() + e.stackTraceToString()
+
+    @Test
+    fun aTimedOutCallNamesTheHostButNotTheKey() {
+        // Accepts the connection and never answers.
+        val server = ServerSocket(0, 5, InetAddress.getLoopbackAddress())
+        try {
+            val short = HttpTimeouts(300, 300, 600)
+            val client = KeyedHttp(OkHttp.create(), short) { "" }
+            val e = failureOf { client.get(Url("http://user:SECRET@127.0.0.1:${server.localPort}/slow?token=SECRET")) }
+            assertEquals(true, e is kotlinx.io.IOException)
+            assertEquals(printed(e), false, "SECRET" in printed(e))
+            assertEquals(printed(e), true, "127.0.0.1/slow" in printed(e))
+        } finally {
+            server.close()
+        }
+    }
+
+    @Test
+    fun aRedirectLoopDoesNotPrintTheKey() {
+        val rec = Recorder { HttpStatusCode.Found to "/again" }
+        val e = failureOf { KeyedHttp(rec.engine, timeouts) { "" }.get(Url("https://min-api.cryptocompare.com/a?api_key=SECRET")) }
+        assertEquals(printed(e), false, "SECRET" in printed(e))
+    }
+
+    @Test
+    fun aKeyThatIsNoHeaderValueFailsLikeALostConnection() {
+        val e = failureOf { KeyedHttp(OkHttp.create(), timeouts) { "SECRET\u2013" }.get(Url("https://api.coingecko.com/api/v3/ping")) }
+        assertEquals(true, e is kotlinx.io.IOException)
+        assertEquals(printed(e), false, "SECRET" in printed(e))
+    }
 }
