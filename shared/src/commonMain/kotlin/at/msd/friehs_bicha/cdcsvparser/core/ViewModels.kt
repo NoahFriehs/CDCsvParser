@@ -216,6 +216,12 @@ data class OfflinePriceNote(
     val oldestAgeMinutes: Int? = null,
     /** At least one held symbol had no cache entry and was filled from the static baseline table. */
     val usesStaticBaseline: Boolean = false,
+    /** The connection flag says offline; false = single coins lack a current price while the others have one. */
+    val offline: Boolean = true,
+    /** The coins on a price from the cache or a past close, by name. */
+    val oldSymbols: List<String> = emptyList(),
+    /** The coins on the static baseline table, by name. */
+    val staticSymbols: List<String> = emptyList(),
 )
 
 /**

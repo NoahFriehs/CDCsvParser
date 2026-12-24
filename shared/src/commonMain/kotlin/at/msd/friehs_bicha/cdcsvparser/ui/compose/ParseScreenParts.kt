@@ -15,10 +15,13 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.core.OfflinePriceNote
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.filter_picked_more
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.offline_cached_prices_hours
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.offline_cached_prices_minutes
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.offline_static_baseline_prices
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.old_prices_note
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.priceAttribution
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.static_prices_note
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -53,11 +56,11 @@ fun OfflinePriceNoteText(note: OfflinePriceNote, modifier: Modifier = Modifier) 
             // The note names the era of the cached data: hours once the
             // oldest entry is at least an hour old, minutes below that.
             Text(
-                text = stringResource(
-                    if (minutes >= 60) Res.string.offline_cached_prices_hours
-                    else Res.string.offline_cached_prices_minutes,
-                    if (minutes >= 60) minutes / 60 else minutes,
-                ),
+                text = when {
+                    !note.offline -> stringResource(Res.string.old_prices_note, symbolList(note.oldSymbols), minutes / 60)
+                    minutes >= 60 -> stringResource(Res.string.offline_cached_prices_hours, minutes / 60)
+                    else -> stringResource(Res.string.offline_cached_prices_minutes, minutes)
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -65,10 +68,21 @@ fun OfflinePriceNoteText(note: OfflinePriceNote, modifier: Modifier = Modifier) 
         if (note.usesStaticBaseline) {
             if (note.oldestAgeMinutes != null) Spacer(Modifier.height(2.dp))
             Text(
-                text = stringResource(Res.string.offline_static_baseline_prices),
+                text = if (note.offline) stringResource(Res.string.offline_static_baseline_prices)
+                else stringResource(Res.string.static_prices_note, symbolList(note.staticSymbols)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
 }
+
+/** The first few [symbols], the rest as a count ("BTC, ETH, SOL, ADA, XRP +12"). */
+@Composable
+private fun symbolList(symbols: List<String>): String {
+    val shown = symbols.take(NAMED_SYMBOLS).joinToString(", ")
+    return if (symbols.size <= NAMED_SYMBOLS) shown
+    else stringResource(Res.string.filter_picked_more, shown, symbols.size - NAMED_SYMBOLS)
+}
+
+private const val NAMED_SYMBOLS = 5

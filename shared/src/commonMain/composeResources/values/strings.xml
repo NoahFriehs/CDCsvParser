@@ -162,6 +162,8 @@
     <string name="wallet_estimated_price">estimated (onvista)</string>
     <string name="offline_cached_prices_hours">Offline – last cached prices in use (oldest ≈ %1$d h)</string>
     <string name="offline_cached_prices_minutes">Offline – last cached prices in use (oldest ≈ %1$d min)</string>
+    <string name="old_prices_note">No price from the last 24 h for %1$s: valued at older prices (oldest ≈ %2$d h)</string>
+    <string name="static_prices_note">No current price for %1$s: valued at the built-in baseline price</string>
     <string name="offline_static_baseline_prices">Static baseline prices in use (no cached price available for some symbols)</string>
     <string name="logoutQuestion">Are you sure you want to log out?</string>
     <string name="yes">Yes</string>

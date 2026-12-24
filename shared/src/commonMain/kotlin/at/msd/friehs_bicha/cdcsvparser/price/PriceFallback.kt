@@ -1,5 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
+/** A daily close: [price] at the end of the UTC [day] (days since 1970). */
+internal data class RecentClose(val price: Double, val day: Long)
+
 /**
  * The pinned price fallback hierarchy (pure, so the JVM tests can pin
  * the order without the price thread / main-thread / provider machinery):

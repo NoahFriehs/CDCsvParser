@@ -22,7 +22,7 @@ class PriceCachePersistenceTest {
         assertEquals(0.0, restored.getStale("ZED")!!, 0.0)
         // An hour old stays an hour old: stale, so the next pass refreshes it.
         assertFalse(restored.testCache("BTC"))
-        assertEquals(old.toEpochMilliseconds(), restored.creationTimesFor(listOf("BTC")).single().toEpochMilliseconds())
+        assertEquals(old.toEpochMilliseconds(), restored.createdAt("BTC")!!.toEpochMilliseconds())
     }
 
     @Test

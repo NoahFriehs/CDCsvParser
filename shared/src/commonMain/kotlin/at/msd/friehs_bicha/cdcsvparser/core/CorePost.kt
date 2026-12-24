@@ -117,11 +117,15 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     // not save) pushes its cached quotes.
     val cachePrices = QuoteStores.pushAll(this)
 
-    // Offline valuation note: while the connection flag says offline,
-    // which era the numbers below carry - last cached prices (any age)
-    // and/or the static baseline table. Online or fresh-only: the
-    // helper returns null and the screen shows no note.
-    val offlinePriceNote = priceProvider.offlinePriceNote(currencies)
+    // A closed position is worth 0 at any price: it needs none. A sale of
+    // the whole position can leave a float residue, hence the tolerance.
+    val open = wallets_.filter { kotlin.math.abs(it.amount) > 1e-9 }.map { it.currencyType }.toSet()
+
+    // Which open coins are not valued at a current price; null = the screen
+    // shows no note. Securities and cash have their own price sources.
+    val offlinePriceNote = priceProvider.offlinePriceNote(
+        currencies.filter { it in open && walletPartOf(it, false) == WalletPart.CRYPTO },
+    )
 
     // Partial-import note: the per-parse cut state read on this thread
     // after the import. It survives the price re-posts of the SAME
@@ -163,10 +167,6 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     val cash = cashOnExchange(wallets_)
     val cashText = cash.eur.takeIf { it >= 0.005 }?.let { StringHelper.formatAmountToString(it) }
     val cashNoRate = cash.unrated.map { (code, amount) -> StringHelper.formatAmountToString(amount, 2, code) }
-
-    // A closed position is worth 0 at any price: it needs none. A sale of
-    // the whole position can leave a float residue, hence the tolerance.
-    val open = wallets_.filter { kotlin.math.abs(it.amount) > 1e-9 }.map { it.currencyType }.toSet()
 
     val parseData = if (hasCryptoTx) {
         // A symbol is "known" when the cache holds ANY entry for it

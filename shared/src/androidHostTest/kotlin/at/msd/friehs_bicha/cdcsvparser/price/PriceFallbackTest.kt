@@ -44,6 +44,12 @@ class PriceFallbackTest {
         override fun isRateLimited(): Boolean = rateLimited
     }
 
+    private fun closeOf(price: Double, daysAgo: Int) =
+        RecentClose(price, PriceHistoryProvider.todayUtcDay() - daysAgo)
+
+    private fun assertEquals(expected: Int, actual: Int, within: Int) =
+        assertTrue("$actual is not $expected +- $within", actual in expected - within..expected + within)
+
     private val assetValue = AssetValue.getInstance()
     private val provider = FakeProvider()
 
@@ -140,9 +146,44 @@ class PriceFallbackTest {
     // -- the offline note -------------------------------------------------
 
     @Test
-    fun `the note is absent while online`() {
+    fun `online, a price of today needs no note`() {
         assetValue.cache.addPrice("ZZR", 1.0, Clock.System.now() - (90 * 60).seconds)
-        assertNull(assetValue.offlinePriceNote(listOf("ZZR", "XLT")))
+        assetValue.recentCloseLookup = { symbol -> if (symbol == "XLT") closeOf(30.0, daysAgo = 1) else null }
+        assertNull(assetValue.offlinePriceNote(listOf("EUR", "ZZR", "XLT", "NOPE")))
+    }
+
+    @Test
+    fun `online, a coin the source left out is named with its old or built-in price`() {
+        assetValue.cache.addPrice("BTC", 50_000.0)
+        assetValue.cache.addPrice("ZZR", 1.0, Clock.System.now() - (50 * 60 * 60).seconds)
+        val note = assetValue.offlinePriceNote(listOf("BTC", "ZZR", "XLT"))!!
+        assertFalse(note.offline)
+        assertEquals(listOf("ZZR"), note.oldSymbols)
+        assertEquals(listOf("XLT"), note.staticSymbols)
+        assertEquals(50 * 60, note.oldestAgeMinutes!!, 2)
+    }
+
+    @Test
+    fun `a close the valuation prefers sets the age, not the older cache entry`() {
+        assetValue.cache.addPrice("XLT", 50.0, Clock.System.now() - (20 * 86_400).seconds)
+        assetValue.recentCloseLookup = { closeOf(30.0, daysAgo = 1) }
+        assertNull(assetValue.offlinePriceNote(listOf("XLT")))
+        // The close of three days ago is more than a day old, but not twenty.
+        assetValue.recentCloseLookup = { closeOf(30.0, daysAgo = 3) }
+        val note = assetValue.offlinePriceNote(listOf("XLT"))!!
+        assertEquals(listOf("XLT"), note.oldSymbols)
+        assertTrue(note.oldestAgeMinutes in 2 * 1440..3 * 1440)
+        assertFalse(note.usesStaticBaseline)
+    }
+
+    @Test
+    fun `offline, a coin on a recent close is not said to use the built-in price`() {
+        assetValue.isConnected = false
+        assetValue.recentCloseLookup = { closeOf(30.0, daysAgo = 1) }
+        val note = assetValue.offlinePriceNote(listOf("XLT"))!!
+        assertTrue(note.offline)
+        assertFalse(note.usesStaticBaseline)
+        assertTrue(note.oldestAgeMinutes in 0..1440)
     }
 
     @Test
@@ -220,7 +261,7 @@ class PriceFallbackTest {
     fun aRecentHistoryCloseBeatsTheStaticTableAndAnOldCacheEntry() {
         // The live sources are rate-limited: the static table (a snapshot)
         // must not price a coin whose real close of yesterday is known.
-        assetValue.recentCloseLookup = { symbol -> if (symbol == "XLT") 30.0 else null }
+        assetValue.recentCloseLookup = { symbol -> if (symbol == "XLT") closeOf(30.0, daysAgo = 1) else null }
         assertEquals(30.0, assetValue.getPricesFromCache(listOf("XLT"))["XLT"]!!, 0.0)
         // A cache entry from last week loses to it, one from this hour wins.
         assetValue.cache.addPrice("XLT", 50.0, Clock.System.now() - (7 * 86_400).seconds)
@@ -239,7 +280,7 @@ class PriceFallbackTest {
             assetValue.refreshSync(listOf("XLT"))
             assertEquals(42.0, assetValue.getPrice("XLT")!!, 0.0)
             // A real close beats the built-in price.
-            assetValue.recentCloseLookup = { 40.0 }
+            assetValue.recentCloseLookup = { closeOf(40.0, daysAgo = 1) }
             assetValue.refreshSync(listOf("XLT"))
             AssetValue.clearPriceCache()
             assetValue.refreshSync(listOf("XLT"))

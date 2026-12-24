@@ -98,11 +98,11 @@ class AssetValue private constructor() {
      * The history pass's close of the last days for a symbol (test seam):
      * real market data, newer than the static table's snapshot.
      */
-    internal var recentCloseLookup: (String) -> Double? = { symbol ->
+    internal var recentCloseLookup: (String) -> RecentClose? = { symbol ->
         val today = PriceHistoryProvider.todayUtcDay()
         PriceHistoryPass.history.value[symbol]?.points?.lastOrNull()
             ?.takeIf { (day, close) -> day >= today - RECENT_CLOSE_DAYS && close.isFinite() && close > 0.0 }
-            ?.second
+            ?.let { (day, close) -> RecentClose(close, day) }
     }
 
     /**
@@ -115,7 +115,7 @@ class AssetValue private constructor() {
         val stale = cache.getStale(symbol)?.let { withNoLiveStatic(symbol, it) }
         val young = cache.createdAt(symbol)?.let { Clock.System.now() - YOUNG_CACHE_MS.milliseconds < it } == true
         if (stale != null && young) return stale
-        return priceFallback(null, recentCloseLookup(symbol) ?: stale, staticPrice(symbol))
+        return priceFallback(null, recentCloseLookup(symbol)?.price ?: stale, staticPrice(symbol))
     }
 
     var staticLookup: (String) -> Double =
@@ -142,7 +142,7 @@ class AssetValue private constructor() {
             price != 0.0 -> price
             CryptoPricesCryptoCompare.noLivePrice(symbol) -> staticPrice(symbol)
             // The search does not know it: a real close first, then the table.
-            CryptoPricesCryptoCompare.isSearchMiss(symbol) -> recentCloseLookup(symbol) ?: staticPrice(symbol)
+            CryptoPricesCryptoCompare.isSearchMiss(symbol) -> recentCloseLookup(symbol)?.price ?: staticPrice(symbol)
             else -> price
         }.coerceAtLeast(0.0)
 
@@ -218,7 +218,8 @@ class AssetValue private constructor() {
         private const val RECENT_CLOSE_DAYS = 3L
 
         /** A cache entry younger than this beats the history close. */
-        private const val YOUNG_CACHE_MS = 24 * 60 * 60 * 1000L
+        private const val DAY_MS = 24 * 60 * 60 * 1000L
+        private const val YOUNG_CACHE_MS = DAY_MS
 
         @JvmStatic
         fun getInstance(): AssetValue {
@@ -360,30 +361,44 @@ class AssetValue private constructor() {
     }
 
     /**
-     * The offline valuation note for [symbols] (the held currencies):
-     * null when the connection flag says online, or when no degraded
-     * price is in use. A cache entry of ANY age counts as "in use" (that
-     * is the point of the stale layer); a symbol with no cache entry at
-     * all counts as static-filled when the baseline table knows it with
-     * a > 0.0 price. Call it from the post-parse paths (the cpp-core
-     * thread): the static memo's miss path is a BLOCKING hop to that
-     * thread (the JNI rule), so an off-thread call would block the
-     * caller for up to the 30-second hop timeout.
+     * Which of [symbols] (the open coins) are not valued at a current price,
+     * by the level [degradedPrice] really uses; null = nothing to say. Offline
+     * every price that is not fresh counts, online only one older than a day:
+     * a single coin the source left out must not look live. A coin on the
+     * table by design ([isBaselinePriced]) has a note of its own while online.
+     * Call it from the post-parse paths (the cpp-core thread): the static
+     * lookup reads the core.
      */
     fun offlinePriceNote(symbols: List<String>): OfflinePriceNote? {
-        if (isConnected) return null
-        val held = symbols.filter { it != "EUR" }
-        // Every held price fresh: the numbers are current, whatever the flag says.
-        if (held.all { cache.testCache(it) }) return null
-        val cacheUsed = held.filter { cache.getStale(it) != null }
-        val staticUsed = held.filter { cache.getStale(it) == null && staticPrice(it) > 0.0 }
-        if (cacheUsed.isEmpty() && staticUsed.isEmpty()) return null
-        val oldestMs = cache.creationTimesFor(cacheUsed).minOrNull()
-            ?.let { nowMs() - it.toEpochMilliseconds() }
+        val offline = !isConnected
+        val limitMs = if (offline) 0L else YOUNG_CACHE_MS
+        val old = LinkedHashMap<String, Long>()
+        val static = ArrayList<String>()
+        for (symbol in symbols.distinct()) {
+            if (symbol == "EUR" || cache.testCache(symbol) || !offline && isBaselinePriced(symbol)) continue
+            val ageMs = degradedAgeMs(symbol)
+            when {
+                ageMs != null -> if (ageMs >= limitMs) old[symbol] = ageMs
+                staticPrice(symbol) > 0.0 -> static += symbol
+            }
+        }
+        if (old.isEmpty() && static.isEmpty()) return null
         return OfflinePriceNote(
-            oldestAgeMinutes = oldestMs?.let { (it / 60_000L).toInt() },
-            usesStaticBaseline = staticUsed.isNotEmpty(),
+            oldestAgeMinutes = old.values.maxOrNull()?.let { (it / 60_000L).toInt() },
+            usesStaticBaseline = static.isNotEmpty(),
+            offline = offline,
+            oldSymbols = old.keys.toList(),
+            staticSymbols = static,
         )
+    }
+
+    /** The age of the price [degradedPrice] takes for [symbol]; null = the static table's, or none. */
+    private fun degradedAgeMs(symbol: String): Long? {
+        val cacheAge = cache.createdAt(symbol)?.let { (Clock.System.now() - it).inWholeMilliseconds }
+        if (cacheAge != null && cacheAge < YOUNG_CACHE_MS) return cacheAge
+        // A close is the price at the end of its day; today's is the running one.
+        val closeAge = recentCloseLookup(symbol)?.let { (nowMs() - (it.day + 1) * DAY_MS).coerceAtLeast(0L) }
+        return closeAge ?: cacheAge
     }
 
     /** One bulk fetch at a time; overlapping fires are no-ops. */
