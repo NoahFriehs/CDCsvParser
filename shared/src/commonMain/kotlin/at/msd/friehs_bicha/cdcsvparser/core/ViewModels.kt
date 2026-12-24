@@ -204,17 +204,14 @@ fun priceCardState(anyKnown: Boolean, connected: Boolean, rateLimited: Boolean):
 }
 
 /**
- * The two-stage offline valuation note (transport for [ParseData]; the
- * screen renders the non-null parts as note row(s)). Present only while
- * [com.at.msd.friehs_bicha.cdcsvparser.price.AssetValue.isConnected] is
- * false AND degraded prices are actually in use (a cache entry of any
- * age and/or the static baseline table) - fresh-only valuations stay
- * note-free.
+ * Open coins not valued at a current price (transport for [ParseData]; the
+ * screen renders the non-null parts as note rows). Offline any price that is
+ * not fresh counts, online one older than a day or from the static table.
  */
 data class OfflinePriceNote(
-    /** Minutes since the oldest cache entry in use; null when no cache entry was used at all (everything from the static table). */
+    /** The age of the oldest cached price or past close in use; null = none (everything from the static table). */
     val oldestAgeMinutes: Int? = null,
-    /** At least one held symbol had no cache entry and was filled from the static baseline table. */
+    /** At least one coin is valued from the static baseline table. */
     val usesStaticBaseline: Boolean = false,
     /** The connection flag says offline; false = single coins lack a current price while the others have one. */
     val offline: Boolean = true,
