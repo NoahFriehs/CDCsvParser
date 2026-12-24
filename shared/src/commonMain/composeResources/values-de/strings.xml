@@ -1202,8 +1202,11 @@
     <string name="e1kv_kz_898">Investmentfonds: Ausschüttungen, ohne KESt-Abzug (27,5 %)</string>
     <string name="e1kv_kz_936">Investmentfonds: ausschüttungsgleiche Erträge, mit KESt-Abzug (27,5 %)</string>
     <string name="e1kv_kz_937">Investmentfonds: ausschüttungsgleiche Erträge, ohne KESt-Abzug (27,5 %)</string>
+    <string name="e1kv_kz_171">Kryptowährungen: laufende Einkünfte, z. B. Lending-Zinsen, mit KESt-Abzug (27,5 %)</string>
     <string name="e1kv_kz_172">Kryptowährungen: laufende Einkünfte, z. B. Lending-Zinsen, ohne KESt-Abzug (27,5 %)</string>
+    <string name="e1kv_kz_173">Kryptowährungen: Überschüsse aus realisierten Wertsteigerungen, mit KESt-Abzug (27,5 %)</string>
     <string name="e1kv_kz_174">Kryptowährungen: Überschüsse aus realisierten Wertsteigerungen, ohne KESt-Abzug (27,5 %)</string>
+    <string name="e1kv_kz_175">Kryptowährungen: Verluste, mit KESt-Abzug</string>
     <string name="e1kv_kz_176">Kryptowährungen: Verluste, ohne KESt-Abzug</string>
     <string name="e1kv_kz_860">Zinsen aus Geldeinlagen bei Kreditinstituten, mit KESt-Abzug (25 %)</string>
     <string name="e1kv_kz_861">Zinsen aus Geldeinlagen bei Kreditinstituten, ohne KESt-Abzug (25 %)</string>
@@ -1219,6 +1222,10 @@
     <string name="e1kv_note_incomplete">Einige Kurse dieses Jahres fehlen: Die Beträge sind unvollständig.</string>
     <string name="e1kv_note_deemed">Für einen zum Jahresende gehaltenen Fonds fehlen die ausschüttungsgleichen Erträge (Reiter Übersicht).</string>
     <string name="e1kv_note_netsale">Einige Verkäufe zeigen den Gewinn eventuell nach Steuer (Kontoauszug): bitte prüfen.</string>
+    <plurals name="e1kv_note_notaxrow">
+        <item quantity="one">%1$d Gewinn fiel bei Bitpanda an, das die KESt einbehält, aber die Datei nennt die Steuer nicht: Sie fehlt in KZ 899. Entnehmen Sie sie dem Steuerreport von Bitpanda oder importieren Sie den eigenen Export von Bitpanda.</item>
+        <item quantity="other">%1$d Gewinne fielen bei Bitpanda an, das die KESt einbehält, aber die Datei nennt die Steuer nicht: Sie fehlt in KZ 899. Entnehmen Sie sie dem Steuerreport von Bitpanda oder importieren Sie den eigenen Export von Bitpanda.</item>
+    </plurals>
     <plurals name="e1kv_note_leftout">
         <item quantity="one">%1$d Verkauf oder Geschenk einer Bitpanda-Aktie, eines ETF oder Metalls fehlt in diesen Beträgen: Welche Steuerregel gilt, ist nicht geklärt. Bitte mit dem Steuerreport von Bitpanda oder einer Beratung prüfen.</item>
         <item quantity="other">%1$d Verkäufe oder Geschenke von Bitpanda-Aktien, ETFs oder Metallen fehlen in diesen Beträgen: Welche Steuerregel gilt, ist nicht geklärt. Bitte mit dem Steuerreport von Bitpanda oder einer Beratung prüfen.</item>

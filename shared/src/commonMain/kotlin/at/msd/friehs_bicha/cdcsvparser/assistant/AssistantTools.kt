@@ -186,7 +186,7 @@ object AssistantTools {
         val picked = all.filter { l ->
             val f = l.split(';')
             when (f[0]) {
-                "TY", "TS", "TK", "TDF", "TDE", "TDC" -> f.getOrNull(1) == y
+                "TY", "TX", "TS", "TK", "TDF", "TDE", "TDC" -> f.getOrNull(1) == y
                 // A warning about another year must not read as one about this year.
                 "TW" -> when (f.getOrNull(1)) {
                     in YEAR_WARNINGS -> f.getOrNull(2) == y
@@ -235,6 +235,7 @@ object AssistantTools {
         "WSP;spent;payments;spentPreviousMonth  WCR;invested;rewardsEur;rewards  WMV;currency;balanceChange  (other lines: categories, budgets)"
     private const val TAX_LEGEND =
         "TY;year;gainsNeu;lossesNeu;taxFreeAlt;net;estimate;disposals;rewards (crypto)  " +
+            "TX;year;gains;losses;income;withheld;gainsWithoutTaxRow (the part of TY with KESt withheld)  " +
             "TS;year;gains;losses;dividends;interest;net;kest;withheld;WITHHELD|OWED;disposals;deemed (securities)  " +
             "TW;code;subject;value (warnings)"
     private const val INCOME_LEGEND =

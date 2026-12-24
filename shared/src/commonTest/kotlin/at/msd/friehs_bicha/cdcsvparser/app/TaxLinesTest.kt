@@ -216,4 +216,10 @@ class TaxLinesTest {
         assertEquals(mapOf(2023 to 2), o.leftOut)
         assertEquals(listOf(4, 9), o.rows["LEFTOUT:2023"])
     }
+
+    @Test
+    fun aSaleAtAWithholdingProviderIsRead() {
+        val o = TaxLines.parse(listOf("TD;2025-06-03;ETH;1;180;100;80;NEU;D", "TD;2025-06-04;ETH;1;180;100;80;NEU"))
+        assertEquals(2, o.disposals.size)
+    }
 }

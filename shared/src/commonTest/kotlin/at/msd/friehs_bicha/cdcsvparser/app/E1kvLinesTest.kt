@@ -88,4 +88,19 @@ class E1kvLinesTest {
         )
         assertTrue("crypto_sale;801;2021-01-15;BTC;1;30000;8000;22000;" in csv.trim().lines())
     }
+
+    @Test
+    fun aSaleAtAWithholdingProviderKeepsItsKennzahlInTheRows() {
+        val o = TaxLines.parse(
+            listOf("TD;2025-06-03;ETH;1;180;100;80;NEU;D", "TD;2025-06-04;ETH;1;50;100;-50;NEU;D", "TD;2025-06-05;ETH;1;180;100;80;NEU"),
+        )
+        val csv = E1kvLines.rowsCsv(E1kvLines.Year(2025, emptyList(), emptyList()), o.disposals, emptyList())
+        assertEquals(listOf("173", "175", "174"), csv.lines().filter { it.startsWith("crypto_sale") }.map { it.split(';')[1] })
+    }
+
+    @Test
+    fun theFormOrderPutsTheWithheldCryptoColumnFirst() {
+        val year = E1kvLines.parse(listOf("KZ;2025;899;5;-", "KZ;2025;174;1;-", "KZ;2025;173;2;-", "KZ;2025;172;3;-", "KZ;2025;171;4;-")).getValue(2025)
+        assertEquals(listOf(171, 172, 173, 174, 899), year.kz.map { it.code })
+    }
 }

@@ -1212,9 +1212,12 @@
     <string name="e1kv_kz_898">Fund distributions, without KESt (27.5 %)</string>
     <string name="e1kv_kz_936">Deemed distributions of funds, KESt withheld (27.5 %)</string>
     <string name="e1kv_kz_937">Deemed distributions of funds, without KESt (27.5 %)</string>
-    <string name="e1kv_kz_172">Crypto: current income, e.g. lending interest (27.5 %)</string>
-    <string name="e1kv_kz_174">Crypto: gains from disposals (27.5 %)</string>
-    <string name="e1kv_kz_176">Crypto: losses from disposals</string>
+    <string name="e1kv_kz_171">Crypto: current income, e.g. lending interest, KESt withheld (27.5 %)</string>
+    <string name="e1kv_kz_172">Crypto: current income, e.g. lending interest, without KESt (27.5 %)</string>
+    <string name="e1kv_kz_173">Crypto: gains from disposals, KESt withheld (27.5 %)</string>
+    <string name="e1kv_kz_174">Crypto: gains from disposals, without KESt (27.5 %)</string>
+    <string name="e1kv_kz_175">Crypto: losses from disposals, KESt withheld</string>
+    <string name="e1kv_kz_176">Crypto: losses from disposals, without KESt</string>
     <string name="e1kv_kz_860">Interest on deposits at banks, KESt withheld (25 %)</string>
     <string name="e1kv_kz_861">Interest on deposits at banks, without KESt (25 %)</string>
     <string name="e1kv_kz_899">KESt withheld on the income above</string>
@@ -1229,6 +1232,10 @@
     <string name="e1kv_note_incomplete">Some prices of this year are missing: the amounts are incomplete.</string>
     <string name="e1kv_note_deemed">A fund held at the end of this year has no deemed distribution entered (Overview tab).</string>
     <string name="e1kv_note_netsale">Some sales may show a gain after tax (statement rows): check them.</string>
+    <plurals name="e1kv_note_notaxrow">
+        <item quantity="one">%1$d gain was made at Bitpanda, which withholds the KESt, but the file does not name the tax: KZ 899 lacks it. Take it from Bitpanda's tax report or import Bitpanda's own export.</item>
+        <item quantity="other">%1$d gains were made at Bitpanda, which withholds the KESt, but the file does not name the tax: KZ 899 lacks it. Take it from Bitpanda's tax report or import Bitpanda's own export.</item>
+    </plurals>
     <plurals name="e1kv_note_leftout">
         <item quantity="one">%1$d sale or gift of a Bitpanda share, ETF or metal is missing from these amounts: which tax rule applies is not settled. Check it with Bitpanda's tax report or an advisor.</item>
         <item quantity="other">%1$d sales or gifts of Bitpanda shares, ETFs or metals are missing from these amounts: which tax rule applies is not settled. Check them with Bitpanda's tax report or an advisor.</item>

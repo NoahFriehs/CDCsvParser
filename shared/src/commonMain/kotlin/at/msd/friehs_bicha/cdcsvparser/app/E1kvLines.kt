@@ -17,7 +17,7 @@ object E1kvLines {
     data class Year(val year: Int, val kz: List<Kz>, val notes: List<Note>)
 
     /** The form order of the Kennzahlen this app fills. */
-    val ORDER = listOf(862, 863, 981, 994, 891, 892, 897, 898, 936, 937, 172, 174, 176, 860, 861, 899, 998, E1_SPECULATION)
+    val ORDER = listOf(862, 863, 981, 994, 891, 892, 897, 898, 936, 937, 171, 172, 173, 174, 175, 176, 860, 861, 899, 998, E1_SPECULATION)
 
     /** The E1's speculation-income Kennzahl (2021 / 2022, point 20.2): its own block, not on the E1kv. */
     const val E1_SPECULATION = 801
@@ -120,8 +120,8 @@ object E1kvLines {
             val code = when {
                 d.alt -> ""
                 d.spec -> E1_SPECULATION.toString()
-                d.gainEur >= 0 -> "174"
-                else -> "176"
+                d.gainEur >= 0 -> if (d.withheld) "173" else "174"
+                else -> if (d.withheld) "175" else "176"
             }
             append("crypto_sale;$code;${d.date};${d.coin};${plain(d.qty)};${plain(d.proceedsEur)};${plain(d.basisEur)};${plain(d.gainEur)};\n")
         }

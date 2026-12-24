@@ -40,6 +40,8 @@ object TaxLines {
         val alt: Boolean,
         /** Held at most a year and sold before 1.3.2022: speculation income. */
         val spec: Boolean = false,
+        /** Sold at a provider that withholds the KESt (E1kv "mit KESt-Abzug"). */
+        val withheld: Boolean = false,
     )
 
     /** The securities side of a year (KESt 27.5 %, interest 25 %). */
@@ -219,11 +221,11 @@ object TaxLines {
                     val n = f.subList(2, 6).map { it.toDoubleOrNull() }
                     if (year != null && n.all { it != null }) combined[year] = Combined(year, n[0]!!, n[1]!!, n[2]!!, n[3]!!)
                 }
-                "TD" -> if (f.size == 8) {
+                "TD" -> if (f.size == 8 || f.size == 9 && f[8] == "D") {
                     val date = runCatching { LocalDate.parse(f[1]) }.getOrNull()
                     val n = f.subList(3, 7).map { it.toDoubleOrNull() }
                     if (date != null && n.all { it != null } && f[7] in setOf("ALT", "NEU", "SPEC")) {
-                        disposals.add(Disposal(date, f[2], n[0]!!, n[1]!!, n[2]!!, n[3]!!, f[7] == "ALT", f[7] == "SPEC"))
+                        disposals.add(Disposal(date, f[2], n[0]!!, n[1]!!, n[2]!!, n[3]!!, f[7] == "ALT", f[7] == "SPEC", f.size == 9))
                     }
                 }
                 "TS" -> if (f.size == 12) {

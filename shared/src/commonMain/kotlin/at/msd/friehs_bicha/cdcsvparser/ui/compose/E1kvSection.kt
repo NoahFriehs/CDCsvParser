@@ -26,8 +26,11 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_export_csv
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_export_pdf
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_171
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_172
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_173
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_174
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_175
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_176
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_801
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_860
@@ -55,6 +58,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_leftout
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_netsale
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_noform
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_oldreward
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_notaxrow
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_opt2022
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_opt2022_on
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_spec
@@ -208,8 +212,11 @@ fun kzLabel(code: Int): StringResource = when (code) {
     898 -> Res.string.e1kv_kz_898
     936 -> Res.string.e1kv_kz_936
     937 -> Res.string.e1kv_kz_937
+    171 -> Res.string.e1kv_kz_171
     172 -> Res.string.e1kv_kz_172
+    173 -> Res.string.e1kv_kz_173
     174 -> Res.string.e1kv_kz_174
+    175 -> Res.string.e1kv_kz_175
     176 -> Res.string.e1kv_kz_176
     860 -> Res.string.e1kv_kz_860
     861 -> Res.string.e1kv_kz_861
@@ -236,6 +243,7 @@ fun noteText(note: E1kvLines.Note): String? = when (note.code) {
     "DEEMED" -> stringResource(Res.string.e1kv_note_deemed)
     "NETSALE" -> stringResource(Res.string.e1kv_note_netsale)
     "LEFTOUT" -> note.arg?.toIntOrNull()?.let { pluralStringResource(Res.plurals.e1kv_note_leftout, it, it) }
+    "NOTAXROW" -> note.arg?.toIntOrNull()?.let { pluralStringResource(Res.plurals.e1kv_note_notaxrow, it, it) }
     "SPEC" -> stringResource(Res.string.e1kv_note_spec)
     "SPEC_FREI" -> stringResource(Res.string.e1kv_note_spec_frei, noteAmount(note.arg))
     "SPEC_LOSS" -> stringResource(Res.string.e1kv_note_spec_loss, noteAmount(note.arg))
