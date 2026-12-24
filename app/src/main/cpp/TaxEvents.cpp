@@ -4,7 +4,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <map>
 #include <regex>
+#include <tuple>
 
 #include "FlatexNote.h"
 #include "TradeRepublic.h"
@@ -31,6 +34,14 @@ std::string nativeCurrencyOf(const TransactionData &d) {
     if (RowHash::isManual(d.transactionHash)) return "EUR";
     const std::string code = leadingNotesCurrency(d.notes);
     return code.empty() ? "EUR" : code;
+}
+
+//! The amount in [cur] a row held before its import converted it
+//! ("EUR (USD -109.5)" -> 109.5); 0 = not converted from [cur].
+double convertedFrom(const std::string &notes, const std::string &cur) {
+    const std::string head = "EUR (" + cur + " ";
+    if (cur.empty() || notes.rfind(head, 0) != 0) return 0.0;
+    return std::fabs(std::strtod(notes.c_str() + head.size(), nullptr));
 }
 
 //! The Trade Republic cash row kind ("Trade Republic Ertrag" -> "Ertrag").
@@ -117,12 +128,21 @@ std::vector<Event> eventsOf(const BaseTransaction &tx) {
                 if (amount < 0) return {make(Kind::SecSell, coin, -amount, native + fee, nativeCur)};
                 return {};
             case crypto_viban_exchange: {
-                Event x = make(Kind::SecSell, coin, std::fabs(amount), (to == "EUR" ? toAmount : native) + fee,
-                               to == "EUR" ? "EUR" : nativeCur);
+                const bool mapped = RowHash::isMapped(d.transactionHash);
+                double sold = to == "EUR" ? toAmount : native;
+                if (mapped && to != "EUR") {
+                    // The to-side stays in the file's currency; the native may
+                    // be converted ("EUR (USD -109.5)"): its rate is the row's.
+                    const double before = convertedFrom(d.notes, to);
+                    if (to == nativeCur) sold = toAmount;
+                    else if (before > 0) sold = toAmount * native / before;
+                }
+                const std::string cur = to == "EUR" ? "EUR" : nativeCur;
+                Event x = make(Kind::SecSell, coin, std::fabs(amount), sold + fee, cur);
                 x.statementSale = d.transactionHash.rfind(TrStatement::kStatementTag, 0) == 0;
-                // A flatex sale: its proceeds before the KESt (to-side), the cash after it (native).
-                if (FlatexNote::isFlatexHash(d.transactionHash) && to == "EUR" && toAmount - native > 0.005) {
-                    Event tax = make(Kind::TaxPaid, "EUR", 0, toAmount - native, "EUR");
+                // A flatex or mapped sale: its proceeds before the KESt (to-side), the cash after it (native).
+                if ((mapped || FlatexNote::isFlatexHash(d.transactionHash)) && sold - native > 0.005) {
+                    Event tax = make(Kind::TaxPaid, "EUR", 0, sold - native, cur);
                     tax.brokerTaxRow = true;
                     return {x, tax};
                 }
@@ -333,11 +353,36 @@ std::vector<Event> allEvents(const std::vector<BaseTransaction> &rows) {
     for (const auto &tx: rows) {
         for (auto &e: eventsOf(tx)) events.push_back(std::move(e));
     }
-    // Chronological; within one minute the out legs of a swap come first.
-    std::stable_sort(events.begin(), events.end(), [](const Event &a, const Event &b) {
-        if (a.minute != b.minute) return a.minute < b.minute;
-        return (a.kind == Kind::SwapIn) < (b.kind == Kind::SwapIn);
-    });
+    // Chronological by the second, not by the file (an export may be newest
+    // first). A swap written as two rows shares its minute only: its in leg
+    // waits for the minute's last out leg.
+    std::map<int, int> legs;   // row id -> out (1) and in (2) legs
+    std::map<long long, int> lastOut;
+    for (const auto &e: events) {
+        if (e.kind == Kind::SwapOut) legs[e.id] |= 1;
+        if (e.kind == Kind::SwapIn) legs[e.id] |= 2;
+    }
+    const auto separate = [&](const Event &e) {
+        const auto it = legs.find(e.id);
+        return (e.kind == Kind::SwapIn || e.kind == Kind::SwapOut) && it != legs.end() && it->second != 3;
+    };
+    for (const auto &e: events)
+        if (e.kind == Kind::SwapOut && separate(e))
+            lastOut[e.minute] = std::max(lastOut[e.minute], e.date.tm_sec);
+    std::vector<std::pair<std::tuple<long long, int, int>, size_t>> order;
+    order.reserve(events.size());
+    for (size_t i = 0; i < events.size(); ++i) {
+        const Event &e = events[i];
+        const bool waits = e.kind == Kind::SwapIn && separate(e);
+        const auto out = lastOut.find(e.minute);
+        const int second = waits && out != lastOut.end() ? std::max(e.date.tm_sec, out->second) : e.date.tm_sec;
+        order.push_back({{e.minute, second, waits ? 1 : 0}, i});
+    }
+    std::sort(order.begin(), order.end());   // the index keeps equal times in file order
+    std::vector<Event> sorted;
+    sorted.reserve(events.size());
+    for (const auto &[time, i]: order) sorted.push_back(std::move(events[i]));
+    events = std::move(sorted);
     pairMoves(events);
     return events;
 }
