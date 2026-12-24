@@ -226,10 +226,16 @@ internal abstract class PersistenceRestartSupport(private val wipesAtStart: Bool
             (before.bounds[1] + before.bounds[3]) / 2,
         )
         device.waitForIdle()
-        sleep(300)   // the state recomposition settles before re-reading
-        val after = switchFor(label) ?: throw AssertionError(
-            "switch of '$label' vanished after the click - screen had: ${visibleTexts()}",
-        )
+        // The accessibility tree can lag behind the screen: read again until it shows the flip.
+        val deadline = System.currentTimeMillis() + SWITCH_FLIP_TIMEOUT_MS
+        var after = switchFor(label)
+        while (after?.checked != !before.checked && System.currentTimeMillis() < deadline) {
+            sleep(200)
+            after = switchFor(label)
+        }
+        if (after == null) {
+            throw AssertionError("switch of '$label' vanished after the click - screen had: ${visibleTexts()}")
+        }
         assertEquals(
             "switch '$label' did not flip (was ${before.checked}, wanted ${!before.checked})",
             !before.checked,
@@ -456,6 +462,7 @@ internal abstract class PersistenceRestartSupport(private val wipesAtStart: Bool
                 "persist deposit;persist-2;Manual;CITest\n"
 
         /** Fast-start marker set after a non-empty post (Kotlin app log). */
+        const val SWITCH_FLIP_TIMEOUT_MS = 5_000L
         const val FAST_START_MARKER = "Fast-start state marked"
         /** C++ fast start found + loaded the persisted state blob (core log). */
         const val CORE_STATE_LOAD_MARKER = "Saved data found, loading..."

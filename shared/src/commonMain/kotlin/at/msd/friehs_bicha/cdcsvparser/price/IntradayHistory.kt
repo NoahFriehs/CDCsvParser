@@ -314,6 +314,10 @@ class IntradayHistory(
         /** Process-wide: the last refetch attempt per symbol. */
         private val lastFetchMs = ConcurrentMap<String, Long>()
 
+        /** Kraken stamps a candle with its start; its close is the price at the end (the running one's: now). */
+        internal fun atCandleEnd(points: List<Pair<Long, Double>>, intervalMs: Long, nowSec: Long): List<Pair<Long, Double>> =
+            points.map { (start, close) -> maxOf(start, minOf(start + intervalMs / 1000, nowSec)) to close }
+
         /**
          * Pure (JVM-tested): a cached refinement serves the intraday frames
          * while its newest candle ([lastPointSec]) is under
@@ -321,10 +325,6 @@ class IntradayHistory(
          * ([lastFetchMs], null = none this process) is under
          * [REFETCH_THROTTLE_MS] old.
          */
-        /** Kraken stamps a candle with its start; its close is the price at the end (the running one's: now). */
-        internal fun atCandleEnd(points: List<Pair<Long, Double>>, intervalMs: Long, nowSec: Long): List<Pair<Long, Double>> =
-            points.map { (start, close) -> maxOf(start, minOf(start + intervalMs / 1000, nowSec)) to close }
-
         internal fun isFresh(lastPointSec: Long, lastFetchMs: Long?, nowMs: Long): Boolean =
             nowMs / 1000 - lastPointSec < MAX_CANDLE_AGE_SEC ||
                 (lastFetchMs != null && nowMs - lastFetchMs < REFETCH_THROTTLE_MS)
