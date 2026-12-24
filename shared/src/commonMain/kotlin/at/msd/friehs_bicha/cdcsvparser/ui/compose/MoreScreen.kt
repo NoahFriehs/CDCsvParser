@@ -31,6 +31,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_auto_awesome_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_folder_open_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_payments_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_receipt_24
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_savings_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_settings_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_swap_horiz_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_title
@@ -44,9 +45,11 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.more_group_insights
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.more_history_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.more_income_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.more_manual_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.more_networth_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.more_spending_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.more_tax_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.more_wrapup_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_title
@@ -64,6 +67,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun MoreScreen(
     isSignedIn: Boolean,
+    onNetWorthClick: () -> Unit,
     onHistoryClick: () -> Unit,
     onLoadFromDbClick: () -> Unit,
     onManualClick: () -> Unit,
@@ -84,6 +88,12 @@ fun MoreScreen(
             .verticalScroll(scrollState),
     ) {
         GroupHeader(Res.string.more_group_insights)
+        MoreEntry(
+            painterResource(Res.drawable.ic_savings_24),
+            stringResource(Res.string.networth_title),
+            stringResource(Res.string.more_networth_hint),
+            onNetWorthClick,
+        )
         MoreEntry(
             rememberVectorPainter(Icons.Filled.ShoppingCart),
             stringResource(Res.string.spending_title),

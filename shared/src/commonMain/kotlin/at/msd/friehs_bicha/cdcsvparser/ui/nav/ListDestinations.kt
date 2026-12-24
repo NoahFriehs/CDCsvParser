@@ -123,6 +123,7 @@ fun AlertsDestination() {
 
 @Composable
 fun MoreDestination(
+    onNetWorth: () -> Unit,
     onHistory: () -> Unit,
     onLoadFromDb: () -> Unit,
     onManual: () -> Unit,
@@ -142,6 +143,7 @@ fun MoreDestination(
     }
     MoreScreen(
         isSignedIn = isSignedIn,
+        onNetWorthClick = onNetWorth,
         onHistoryClick = onHistory,
         onLoadFromDbClick = onLoadFromDb,
         onManualClick = onManual,

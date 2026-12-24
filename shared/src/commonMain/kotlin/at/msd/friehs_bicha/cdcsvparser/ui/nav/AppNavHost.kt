@@ -294,21 +294,6 @@ fun AppNavHost(showLoginFirst: Boolean) {
                                 onSpending = { navController.navigate(SpendingRoute) },
                             )
                         }
-                        composable<NetWorthRoute> {
-                            SecureWhileShown()
-                            NetWorthDestination(
-                                onTrackedAssetsClick = { showHoldings(HoldingsSection.WALLETS) },
-                                    onFireClick = { navController.navigate(FireRoute) },
-                            )
-                        }
-                        composable<FireRoute> { entry ->
-                            // The Net worth entry below owns the view model (and its returns series).
-                            val owner = remember(entry) {
-                                runCatching { navController.getBackStackEntry<NetWorthRoute>() }.getOrDefault(entry)
-                            }
-                            SecureWhileShown()
-                            FireDestination(viewModel(owner) { NetWorthViewModel() })
-                        }
                     }
                     navigation<HoldingsTab>(startDestination = HoldingsRoute) {
                         composable<HoldingsRoute> {
@@ -339,6 +324,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                     navigation<MoreTab>(startDestination = MoreRoute) {
                         composable<MoreRoute> {
                             MoreDestination(
+                                onNetWorth = { navController.navigate(NetWorthRoute) },
                                 onHistory = imports.openHistory,
                                 onLoadFromDb = {
                                     ImportDispatch.loadFromCloud()
@@ -416,6 +402,22 @@ fun AppNavHost(showLoginFirst: Boolean) {
                             AssistantScreen(onOpenAiSettings = { navController.navigate(SettingsPageRoute(SettingsPage.AI.name)) })
                         }
                         composable<AboutRoute> { AboutDestination() }
+                    }
+                    // Shared by the Overview and More stacks.
+                    composable<NetWorthRoute> {
+                        SecureWhileShown()
+                        NetWorthDestination(
+                            onTrackedAssetsClick = { showHoldings(HoldingsSection.WALLETS) },
+                            onFireClick = { navController.navigate(FireRoute) },
+                        )
+                    }
+                    composable<FireRoute> { entry ->
+                        // The Net worth entry below owns the view model (and its returns series).
+                        val owner = remember(entry) {
+                            runCatching { navController.getBackStackEntry<NetWorthRoute>() }.getOrDefault(entry)
+                        }
+                        SecureWhileShown()
+                        FireDestination(viewModel(owner) { NetWorthViewModel() })
                     }
                     // Shared by the Overview (empty state) and More stacks.
                     composable<HistoryRoute> { HistoryScreen(imports) }

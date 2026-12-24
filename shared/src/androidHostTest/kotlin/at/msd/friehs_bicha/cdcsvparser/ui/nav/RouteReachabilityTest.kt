@@ -101,6 +101,27 @@ class RouteReachabilityTest {
     }
 
     @Test
+    fun netWorthOpensWithoutAHeadlineAndKeepsItsTab() {
+        // The Overview's card needs a figure: with only a card export there is none.
+        assertTrue(("MoreRoute" to "NetWorthRoute") in edges())
+        // Inside a tab's graph the screen would select that tab, wherever it was opened.
+        var graph: String? = null
+        val graphOf = HashMap<String, String?>()
+        for (line in File(navDir, "AppNavHost.kt").readLines()) {
+            val indent = line.length - line.trimStart().length
+            Regex("""navigation<(\w+)>""").find(line)?.let { graph = it.groupValues[1]; graphIndent = indent }
+            if (graph != null && line.trim() == "}" && indent == graphIndent) graph = null
+            Regex("""composable<(\w+)>""").find(line)?.let { graphOf[it.groupValues[1]] = graph }
+        }
+        assertEquals("MoreTab", graphOf["TaxRoute"])
+        assertTrue("NetWorthRoute" in graphOf && "FireRoute" in graphOf)
+        assertEquals(null, graphOf["NetWorthRoute"])
+        assertEquals(null, graphOf["FireRoute"])
+    }
+
+    private var graphIndent = 0
+
+    @Test
     fun navigationStaysInTheHost() {
         // A navigate call elsewhere would be invisible to the reachability check.
         val outside = sourceRoots.onEach { assertTrue("$it", it.isDirectory) }.flatMap { it.walkTopDown() }

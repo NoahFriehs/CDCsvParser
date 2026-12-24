@@ -58,6 +58,7 @@ fun SignUpScreenErrorPreview() = Themed {
 fun MoreScreenPreview() = Themed {
     MoreScreen(
         isSignedIn = false,
+        onNetWorthClick = {},
         onHistoryClick = {},
         onLoadFromDbClick = {},
         onManualClick = {},
