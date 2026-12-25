@@ -2,12 +2,12 @@ package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -110,7 +110,6 @@ fun AssistantScreen(vm: AssistantViewModel = viewModel { AssistantViewModel() },
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .imePadding()
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -137,20 +136,26 @@ fun AssistantScreen(vm: AssistantViewModel = viewModel { AssistantViewModel() },
             return@Column
         }
         val live by vm.live.collectAsState()
-        AssistantContent(
-            entries = vm.entries,
-            busy = vm.busy,
-            host = host,
-            onAsk = { q -> vm.ask(e, q, language) },
-            onClear = vm::clear,
-            live = live,
-            onStop = vm::stop,
-        )
+        BoxWithConstraints {
+            AssistantContent(
+                entries = vm.entries,
+                busy = vm.busy,
+                host = host,
+                onAsk = { q -> vm.ask(e, q, language) },
+                onClear = vm::clear,
+                live = live,
+                onStop = vm::stop,
+                showCaption = maxHeight >= CAPTION_MIN_HEIGHT,
+            )
+        }
     }
 }
 
 /** Within this of the end the list follows a growing answer. */
 private const val FOLLOW_SLACK_PX = 48
+
+/** Below this height (landscape with the keyboard open) the caption row makes room for the field. */
+private val CAPTION_MIN_HEIGHT = 200.dp
 
 /** The chat (stateless: the screenshot test renders it). */
 @Composable
@@ -163,6 +168,8 @@ fun AssistantContent(
     /** The running answer (null = none runs). */
     live: AssistantViewModel.Live? = null,
     onStop: () -> Unit = {},
+    /** The row naming the answering host, with "Clear chat". */
+    showCaption: Boolean = true,
 ) {
     var input by rememberSaveable { mutableStateOf("") }
     var shown by remember { mutableStateOf<AssistantLoop.Used?>(null) }
@@ -176,7 +183,7 @@ fun AssistantContent(
     }
     LaunchedEffect(live) { if (live != null && follows) scroll.scrollTo(scroll.maxValue) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        if (showCaption) Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 stringResource(Res.string.assistant_sent_to, host),
                 style = MaterialTheme.typography.bodySmall,

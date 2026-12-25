@@ -1,9 +1,12 @@
 package at.msd.friehs_bicha.cdcsvparser
 
 import android.content.ContentValues
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.MediaStore
+import android.view.accessibility.AccessibilityWindowInfo
 import androidx.core.app.NotificationManagerCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -14,12 +17,14 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import at.msd.friehs_bicha.cdcsvparser.alerting.Notifier
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
+import at.msd.friehs_bicha.cdcsvparser.app.LlmSummary
 import at.msd.friehs_bicha.cdcsvparser.app.ManualTxLine
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.about_developer
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.about_us
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_section
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.backtest_amount
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.backtest_open
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.backtest_title
@@ -91,6 +96,8 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_spending
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_title
 import at.msd.friehs_bicha.cdcsvparser.ui.activity.StartingActivity
 import at.msd.friehs_bicha.cdcsvparser.util.AppTypePrefs
+import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
+import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import java.io.File
 import java.util.regex.Pattern
 import kotlinx.coroutines.runBlocking
@@ -656,6 +663,62 @@ class ComposeUiTest {
         tap(waitForScrolling(By.text(str(Res.string.llm_title)), "expected the AI category"))
         listOf(Res.string.llm_off, Res.string.llm_local, Res.string.llm_anthropic).forEach {
             waitForScrolling(By.text(str(it)), "expected the summary option '${str(it)}'")
+        }
+    }
+
+    /** The keyboard's window on the screen, null while it is closed. */
+    private fun keyboardBounds(): Rect? = InstrumentationRegistry.getInstrumentation().uiAutomation.windows
+        .firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+        ?.let { window -> Rect().also(window::getBoundsInScreen) }
+        ?.takeIf { it.height() > 0 }
+
+    private fun waitForKeyboard(): Rect? {
+        val end = SystemClock.uptimeMillis() + 10_000
+        while (SystemClock.uptimeMillis() < end) {
+            keyboardBounds()?.let { return it }
+            sleep(200)
+        }
+        return null
+    }
+
+    /** The [field] and the screen's title are on the screen, clear of the keyboard. */
+    private fun assertAboveKeyboard(field: BySelector, turned: String) {
+        assumeTrue("no on-screen keyboard in $turned", waitForKeyboard() != null)
+        // The keyboard slides in: judge where things came to rest.
+        sleep(1_000)
+        val keyboard = keyboardBounds()!!
+        val shown = waitFor(field, "the field is gone in $turned").visibleBounds
+        assertTrue("$turned: field $shown, keyboard $keyboard", shown.height() > 0 && shown.bottom <= keyboard.top)
+        val title = waitText(str(Res.string.assistant_title)).visibleBounds
+        assertTrue("$turned: title $title is off the screen", title.height() > 0 && title.top >= 0)
+    }
+
+    @Test
+    fun assistantFieldStaysAboveTheKeyboardInBothOrientations() {
+        val provider = ServicePrefs.llmProvider
+        // The address and the model are kept per provider: read the local one's.
+        ServicePrefs.llmProvider = LlmSummary.Provider.LOCAL
+        val (url, model) = ServicePrefs.llmBaseUrl to ServicePrefs.llmModel
+        val consent = UiPrefs.assistantConsentHost.orEmpty()
+        val field = By.clazz("android.widget.EditText")
+        try {
+            ServicePrefs.llmBaseUrl = "http://10.0.2.2:9/v1"
+            ServicePrefs.llmModel = "none"
+            UiPrefs.setAssistantConsentHost("10.0.2.2")
+            ensureOnOverview()
+            tap(waitText(str(Res.string.tab_more)))
+            tap(waitForScrolling(By.text(str(Res.string.assistant_title)), "Assistant row not on More"))
+            tap(waitFor(field, "no question field"))
+            assertAboveKeyboard(field, "portrait")
+            device.setOrientationLandscape()
+            sleep(2_000)
+            assertAboveKeyboard(field, "landscape")
+        } finally {
+            device.setOrientationNatural()
+            UiPrefs.setAssistantConsentHost(consent)
+            ServicePrefs.llmBaseUrl = url
+            ServicePrefs.llmModel = model
+            ServicePrefs.llmProvider = provider
         }
     }
 

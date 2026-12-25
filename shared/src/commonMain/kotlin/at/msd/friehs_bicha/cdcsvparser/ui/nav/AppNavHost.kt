@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -276,7 +278,8 @@ fun AppNavHost(showLoginFirst: Boolean) {
                 NavHost(
                     navController = navController,
                     startDestination = OverviewTab,
-                    modifier = Modifier.padding(padding),
+                    // Every screen ends above the keyboard; the bottom bar it covers is not counted twice.
+                    modifier = Modifier.padding(padding).consumeWindowInsets(padding).imePadding(),
                     enterTransition = { enter },
                     exitTransition = { ExitTransition.None },
                     popEnterTransition = { enter },
