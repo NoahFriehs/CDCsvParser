@@ -118,6 +118,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_uncovered
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_unpaired_in
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_unpaired_label
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_withheld
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.SaveTarget
@@ -416,7 +417,7 @@ fun TaxScreen(
                             TaxRow(
                                 stringResource(
                                     Res.string.tax_sale_label,
-                                    d.date.toString(),
+                                    DateFormats.day(d.date),
                                     StringHelper.formatAmountToString(d.qty, 8, d.coin),
                                     stringResource(saleTaxLabel(E1kvLines.saleTax(d))),
                                 ),
@@ -479,7 +480,7 @@ fun TaxScreen(
                             TaxRow(
                                 stringResource(
                                     Res.string.tax_sec_sale_label,
-                                    d.date.toString(),
+                                    DateFormats.day(d.date),
                                     StringHelper.formatAmountToString(d.qty, 4, d.isin),
                                 ),
                                 eur(d.gainEur),

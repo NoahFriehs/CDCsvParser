@@ -51,7 +51,7 @@ internal suspend fun e1kvReport(year: Int, data: E1kvLines.Year?, o: TaxLines.Ov
     fun paragraph(text: String) = E1kvLines.wrap(text, 95).forEach { lines += E1kvLines.ReportLine.Text(it) }
     lines += E1kvLines.ReportLine.Heading(getString(Res.string.e1kv_pdf_title, year))
     paragraph(getString(Res.string.e1kv_hint))
-    lines += E1kvLines.ReportLine.Text(getString(Res.string.e1kv_pdf_created, LocalDate.now().toString()))
+    lines += E1kvLines.ReportLine.Text(getString(Res.string.e1kv_pdf_created, DateFormats.day(LocalDate.now())))
     val (e1Rows, kvRows) = data?.kz.orEmpty().partition { it.code == E1kvLines.E1_SPECULATION }
     kvRows.forEach { kz ->
         lines += E1kvLines.ReportLine.Row("KZ ${kz.code}  " + getString(kzLabel(kz.code)), E1kvLines.formAmount(kz.amountEur))
@@ -77,22 +77,24 @@ internal suspend fun e1kvReport(year: Int, data: E1kvLines.Year?, o: TaxLines.Ov
         val taxed = E1kvLines.SaleTax.entries.associateWith { getString(saleTaxLabel(it)) }
         crypto.forEach { d ->
             lines += E1kvLines.ReportLine.Row(
-                "${d.date}  ${d.coin} ${StringHelper.formatAmountToString(d.qty, 8, "", false, respectPrivacy = false).trim()}" +
-                    "  (${E1kvLines.formAmount(d.proceedsEur)} - ${E1kvLines.formAmount(d.basisEur)})" +
+                saleText(d.date, d.coin, StringHelper.formatAmountToString(d.qty, 8, "", false, respectPrivacy = false).trim(), d.proceedsEur, d.basisEur) +
                     "  ${taxed[E1kvLines.saleTax(d)]}",
                 E1kvLines.formAmount(d.gainEur),
             )
         }
         securities.forEach { d ->
             lines += E1kvLines.ReportLine.Row(
-                "${d.date}  ${d.isin} ${StringHelper.formatAmountToString(d.qty, 4, "", false, respectPrivacy = false).trim()}" +
-                    "  (${E1kvLines.formAmount(d.proceedsEur)} - ${E1kvLines.formAmount(d.basisEur)})",
+                saleText(d.date, d.isin, StringHelper.formatAmountToString(d.qty, 4, "", false, respectPrivacy = false).trim(), d.proceedsEur, d.basisEur),
                 E1kvLines.formAmount(d.gainEur),
             )
         }
     }
     return lines
 }
+
+/** A printed sale: day, what, how much, (proceeds - basis). [localeTag] null = the device locale. */
+internal fun saleText(date: LocalDate, asset: String, qty: String, proceedsEur: Double, basisEur: Double, localeTag: String? = null): String =
+    "${DateFormats.day(date, localeTag)}  $asset $qty  (${E1kvLines.formAmount(proceedsEur)} - ${E1kvLines.formAmount(basisEur)})"
 
 /** How a coin sale is taxed, as the sales lists and the PDF say it. */
 internal fun saleTaxLabel(tax: E1kvLines.SaleTax): StringResource = when (tax) {
