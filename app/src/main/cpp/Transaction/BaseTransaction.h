@@ -110,6 +110,8 @@ public:
     //! (kept in the lists; the row applies no balance/spend/bonus delta)
     [[nodiscard]] bool isExcludedFromTotals() const;
 
+    void setExcludedFromTotals(bool excluded) { excludedFromTotals = excluded; }
+
     //! Return the transaction data
     TransactionData getTransactionData() const;
 
@@ -130,6 +132,8 @@ public:
 
     //! Set the currency type
     void setCurrencyType(const std::string &currencyType_);
+
+    void setToCurrencyType(const std::string &toCurrencyType_);
 
     //! The free-text notes (a CDC row: its native currency; a Curve row:
     //! its category)

@@ -91,6 +91,10 @@ public:
 
     void registerAppendKeys(bool isCard, const std::vector<BaseTransaction> &txs);
 
+    //! Bitpanda cash set aside for an order that ended unfilled: the row out
+    //! and its return stop counting, in [fresh] and, [withBooked], among the booked rows.
+    void pairSetAsideCash(std::vector<BaseTransaction> &fresh, bool withBooked);
+
     //! BlockPit next to an exchange export: the exchange rows BlockPit
     //! already holds (see the definition). Returns the rows dropped.
     size_t dropBlockPitOverlaps(std::vector<BaseTransaction> &fresh, bool freshIsBlockPit);
@@ -267,6 +271,10 @@ public:
     //! The cost swaps and coin migrations carried into each wallet, one
     //! "SI;<wallet id>;<eur>" line per wallet with any.
     std::vector<std::string> getSwappedIn() const;
+
+    //! Shares booked as a gift that may be a 2:1 split (no price near them
+    //! told which): one "SU;<row id>;<asset>;<day>" line per row.
+    std::vector<std::string> getUnclearSplits() const;
 
     //!
     //! Money spent (the same inner-wallet accounting as getDailySeries)
