@@ -71,6 +71,7 @@ object PreferenceHelper {
     const val FILE_TYPES = "file_types"
     // The mapping profile each mapped model file was read with.
     const val FILE_PROFILES = "file_profiles"
+    const val OPEN_PICK = "open_pick"
     // The "partially imported" history marker: file names whose IMPORT
     // PARSE was cut by the hard parse budget (JSON array of names; see
     // ImportNotes). Additive per-file signal - deleting a file just

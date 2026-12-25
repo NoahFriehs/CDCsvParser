@@ -26,6 +26,12 @@ data class PickQuestion(
     val draftId: String = "u${nowMs()}",
 )
 
+/** Where the open question outlives the process: Android may end it while the dialog waits. */
+interface OpenPick {
+    fun load(): PickQuestion?
+    fun save(question: PickQuestion?)
+}
+
 /** What a pick came to: files that could not be read, files of an unknown type, and whether an import started. */
 data class PickResult(val failed: Int, val unknown: Int, val started: Boolean)
 
@@ -40,6 +46,7 @@ class PickViewModel(
     private val undecided: (Path) -> Boolean = ImportDispatch::typeUndecided,
     private val discard: (Path, Boolean) -> Unit = ImportDispatch::discardPick,
     private val importAll: (List<Pair<Path, Boolean>>) -> Unit = ImportDispatch::importStoredAll,
+    private val open: OpenPick = StoredOpenPick,
 ) : ViewModel() {
 
     /** The picked files are read and checked. */
@@ -51,6 +58,24 @@ class PickViewModel(
     /** Shown once, then [consumed]. */
     var result by mutableStateOf<PickResult?>(null)
         private set
+
+    init {
+        viewModelScope.launch {
+            val left = withContext(io) {
+                val stored = open.load() ?: return@withContext null
+                // Busy or unreadable: asking once more loses nothing.
+                val ask = runCatching { undecided(stored.file) }.getOrDefault(true)
+                stored.takeIf { ask }.also { if (it == null) open.save(null) }
+            }
+            // A new pick made meanwhile goes first.
+            if (left != null && question == null && !reading) question = left
+        }
+    }
+
+    private fun ask(next: PickQuestion?) {
+        question = next
+        open.save(next)
+    }
 
     fun picked(files: List<PickedFile>) {
         if (files.isEmpty()) return
@@ -78,7 +103,7 @@ class PickViewModel(
             reading = false
             val single = stored.singleOrNull()
             if (files.size == 1 && single != null && single.undecided) {
-                question = PickQuestion(single.file, single.dedup)
+                ask(PickQuestion(single.file, single.dedup))
                 return@launch
             }
             ImportDispatch.forgetOriginal()
@@ -96,23 +121,23 @@ class PickViewModel(
 
     /** The user says the file is one of the known exports. */
     fun askType() {
-        question = question?.copy(askType = true)
+        ask(question?.copy(askType = true))
     }
 
     fun answered() {
-        question = null
+        ask(null)
         ImportDispatch.forgetOriginal()
     }
 
     fun cancel() {
         question?.let { discard(it.file, it.dedup) }
-        question = null
+        ask(null)
         ImportDispatch.forgetOriginal()
     }
 
     fun pickType(type: AppType) {
         question?.let { ImportDispatch.importStored(it.file, it.dedup, type) }
-        question = null
+        ask(null)
         ImportDispatch.forgetOriginal()
     }
 }

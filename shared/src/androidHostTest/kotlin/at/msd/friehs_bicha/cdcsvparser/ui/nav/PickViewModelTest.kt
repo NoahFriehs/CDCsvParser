@@ -33,12 +33,21 @@ class PickViewModelTest {
     /** A picked file whose bytes are its name; "bad" cannot be read, "new…" is of an unknown type. */
     private fun file(name: String) = PickedFile { if (name == "bad") error("no stream") else name.encodeToByteArray() }
 
+    private var kept: PickQuestion? = null
+    private val open = object : OpenPick {
+        override fun load() = kept
+        override fun save(question: PickQuestion?) {
+            kept = question
+        }
+    }
+
     private fun viewModel() = PickViewModel(
         io = dispatcher,
         store = { Path(it.readBytes().decodeToString()) to false },
         undecided = { it.name.startsWith("new") },
         discard = { path, _ -> discarded += path.name },
         importAll = { picks -> imported += picks.map { it.first.name } },
+        open = open,
     )
 
     @Test
@@ -67,5 +76,41 @@ class PickViewModelTest {
         vm.cancel()
         assertEquals(listOf("new1"), discarded)
         assertNull(vm.question)
+    }
+
+    @Test
+    fun anOpenQuestionIsAskedAgainByTheNextProcess() = runTest(dispatcher) {
+        val first = viewModel()
+        first.picked(listOf(file("new1")))
+        advanceUntilIdle()
+        first.askType()
+        val asked = first.question
+        val second = viewModel()
+        advanceUntilIdle()
+        assertEquals(asked, second.question)
+        second.cancel()
+        assertEquals(listOf("new1"), discarded)
+        val third = viewModel()
+        advanceUntilIdle()
+        assertNull(third.question)
+    }
+
+    @Test
+    fun aQuestionTheContentDecidesByNowIsNotAskedAgain() = runTest(dispatcher) {
+        kept = PickQuestion(Path("a"), dedup = false)
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertNull(vm.question)
+        assertNull(kept)
+        assertTrue(discarded.isEmpty())
+    }
+
+    @Test
+    fun theStoredQuestionReadsBack() {
+        val q = PickQuestion(Path("2026-12-25-20-00-00.csv"), dedup = true, askType = true, draftId = "u1")
+        val back = StoredOpenPick.decode(StoredOpenPick.encode(q), Path("files"))!!
+        assertEquals(q.file.name, back.file.name)
+        assertEquals(q.copy(file = back.file), back)
+        assertNull(StoredOpenPick.decode("x", Path("files")))
     }
 }

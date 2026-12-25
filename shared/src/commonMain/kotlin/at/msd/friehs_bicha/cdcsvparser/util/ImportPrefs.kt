@@ -7,10 +7,19 @@ import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.COMBINED_SELECTION
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.FILE_PROFILES
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.FILE_TYPES
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.MODEL_FILES
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.OPEN_PICK
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.PARTIAL_IMPORT_FILES
 
 /** What the live model was built from: its history files, their types, the combined view, the cut imports. */
 object ImportPrefs {
+    /** The picked file whose type is still being asked (see StoredOpenPick); null = no open question. */
+    var openPick: String?
+        get() {
+            PreferenceStore.awaitLoaded()
+            return PreferenceStore.cachedString(OPEN_PICK)?.takeIf { it.isNotEmpty() }
+        }
+        set(value) = PreferenceStore.write(OPEN_PICK, value.orEmpty())
+
     /**
      * The history files the live model was built from (one for a plain
      * import, several for a combined one; empty = not from history files,

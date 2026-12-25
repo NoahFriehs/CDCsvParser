@@ -205,6 +205,7 @@ object PreferenceStore {
         PreferenceHelper.COMBINED_SELECTION,
         PreferenceHelper.FILE_TYPES,
         PreferenceHelper.FILE_PROFILES,
+        PreferenceHelper.OPEN_PICK,
         PreferenceHelper.PARTIAL_IMPORT_FILES,
         PreferenceHelper.IS_APPMODEL_SAVED_LOCAL,
     )
