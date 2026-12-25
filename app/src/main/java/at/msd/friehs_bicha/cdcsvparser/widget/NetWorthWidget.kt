@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -75,10 +76,12 @@ class NetWorthWidget : GlanceAppWidget() {
         provideContent {
             // A live session only recomposes on update: reload on every store change.
             val version by WidgetStore.version.collectAsState()
-            var shown by remember { mutableStateOf(first) }
-            LaunchedEffect(version) { shown = load(context) }
+            // The version rides along: equal figures must still redraw (language, time, "old" mark).
+            var shown by remember { mutableStateOf(version to first) }
+            LaunchedEffect(version) { shown = version to load(context) }
             GlanceTheme(colors = WidgetColors) {
-                WidgetContent(shown.first, shown.second)
+                val (drawn, data) = shown
+                key(drawn) { WidgetContent(data.first, data.second) }
             }
         }
     }

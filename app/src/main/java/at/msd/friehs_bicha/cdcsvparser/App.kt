@@ -5,6 +5,8 @@ import at.msd.friehs_bicha.cdcsvparser.util.PreferenceStore
 import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import android.app.Application
 import android.content.Context
+import android.content.res.Configuration
+import android.os.LocaleList
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.FirebaseCloudAccount
 import at.msd.friehs_bicha.cdcsvparser.core.cloudAccount
@@ -46,11 +48,15 @@ import at.msd.friehs_bicha.cdcsvparser.util.SecretStore
  */
 class App : Application() {
 
-    /** Fire-and-forget cloud maintenance (never core-touching). */
+    /** Fire-and-forget cloud maintenance and widget redraws (never core-touching). */
     private val cloudScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** The languages the widgets were last drawn for. */
+    private var drawnLocales: LocaleList? = null
 
     override fun onCreate() {
         super.onCreate()
+        drawnLocales = resources.configuration.locales
         // First, so an early-startup failure still leaves a line behind.
         installCrashHook()
         initAppInstances()
@@ -64,6 +70,18 @@ class App : Application() {
         cloudScope.launch { if (!LocalData.keeps) CoreService.clearStoredData() }
         // The display currency's rate (amounts show in EUR until it is known).
         cloudScope.launch { DisplayRates.loadAndRefresh() }
+    }
+
+    /**
+     * The app's own language setting sends no broadcast to the widget
+     * receivers (only the system language does): redraw them here.
+     */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val locales = newConfig.locales
+        if (locales == drawnLocales) return
+        drawnLocales = locales
+        cloudScope.launch { homeWidgets?.redraw() }
     }
 
     /**
