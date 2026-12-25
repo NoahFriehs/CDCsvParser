@@ -1,7 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
 import at.msd.friehs_bicha.cdcsvparser.core.cloudSignedIn
-import at.msd.friehs_bicha.cdcsvparser.core.orBusy
+import at.msd.friehs_bicha.cdcsvparser.core.untilCoreAnswers
 import at.msd.friehs_bicha.cdcsvparser.price.DisplayRates
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import androidx.compose.runtime.getValue
@@ -67,6 +67,7 @@ class HeroViewModel(
     val seriesCursor = CoreFeed.Cursor()
 
     private var widgetJob: Job? = null
+    private var linesJob: Job? = null
 
     init {
         refreshSheetLines()
@@ -75,11 +76,12 @@ class HeroViewModel(
     /**
      * Re-reads the snapshot lines. The read joins the
      * cpp-core thread, which an import keeps busy for seconds: never on
-     * the main thread.
+     * the main thread. The newest call replaces one still waiting.
      */
     fun refreshSheetLines() {
-        viewModelScope.launch {
-            sheetLines = withContext(io) { orBusy { sheet.netWorthSnapshot() } } ?: sheetLines
+        linesJob?.cancel()
+        linesJob = viewModelScope.launch {
+            sheetLines = withContext(io) { untilCoreAnswers { sheet.netWorthSnapshot() } }
         }
     }
 

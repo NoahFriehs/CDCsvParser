@@ -1,12 +1,14 @@
 package at.msd.friehs_bicha.cdcsvparser
 
 import at.msd.friehs_bicha.cdcsvparser.core.ChartSeries
+import at.msd.friehs_bicha.cdcsvparser.core.CoreBusyException
 import at.msd.friehs_bicha.cdcsvparser.core.SheetSource
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.HeroViewModel
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.NetWorthViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -25,11 +27,20 @@ class SheetViewModelsTest {
     private val dispatcher = UnconfinedTestDispatcher()
 
     private class FakeSheet(
-        val snapshot: List<String> = emptyList(),
+        var snapshot: List<String> = emptyList(),
         val lines: Map<String, List<String>> = emptyMap(),
     ) : SheetSource {
         var snapshotReads = 0
-        override fun netWorthSnapshot(): List<String> = snapshot.also { snapshotReads++ }
+        /** So many of the next snapshot reads find the core busy. */
+        var busyReads = 0
+        override fun netWorthSnapshot(): List<String> {
+            snapshotReads++
+            if (busyReads > 0) {
+                busyReads--
+                throw CoreBusyException(IllegalStateException("test"))
+            }
+            return snapshot
+        }
         override fun sheetLines(kind: String): List<String> = lines[kind].orEmpty()
         override fun returnMetrics(series: List<String>): List<String> = emptyList()
     }
@@ -104,5 +115,30 @@ class SheetViewModelsTest {
         empty.onChartSeries(bankOnly)
         empty.rebuildSummary(emptyMap())
         assertNull("nothing owned, nothing owed: no 0 EUR card", empty.summary)
+    }
+
+    @Test
+    fun heroReadsAgainWhenTheCoreWasBusyAfterAPost() = runTest(dispatcher) {
+        val sheet = FakeSheet(snapshot = listOf("NW;10;0;0;10"))
+        val vm = HeroViewModel(
+            sheet = sheet, io = dispatcher, signedIn = { false }, widgetSink = { _, _ -> }, monthSink = {},
+        )
+        sheet.snapshot = listOf("NW;20;0;0;20")
+        sheet.busyReads = 2
+        vm.onChartSeries(ChartSeries(emptyList(), emptyList()))
+        advanceUntilIdle()
+        assertEquals(listOf("NW;20;0;0;20"), vm.sheetLines)
+        assertEquals("the first read, two busy ones, the answer", 4, sheet.snapshotReads)
+    }
+
+    @Test
+    fun netWorthReadsAgainWhenTheCoreWasBusy() = runTest(dispatcher) {
+        val sheet = FakeSheet(snapshot = listOf("NW;10;0;0;10"))
+        val vm = NetWorthViewModel(sheet = sheet, io = dispatcher, wallets = { emptyList() })
+        sheet.snapshot = listOf("NW;20;0;0;20")
+        sheet.busyReads = 2
+        vm.refreshSnapshot()
+        advanceUntilIdle()
+        assertEquals(20.0, vm.snapshot!!.netWorthEur, 1e-9)
     }
 }

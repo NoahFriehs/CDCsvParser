@@ -11,6 +11,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import at.msd.friehs_bicha.cdcsvparser.core.orBusy
+import at.msd.friehs_bicha.cdcsvparser.core.untilCoreAnswers
 import at.msd.friehs_bicha.cdcsvparser.app.BankSummary
 import at.msd.friehs_bicha.cdcsvparser.app.FireOverview
 import at.msd.friehs_bicha.cdcsvparser.app.FireSettings
@@ -52,6 +53,7 @@ import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -121,6 +123,8 @@ class NetWorthViewModel(
 
     val seriesCursor = CoreFeed.Cursor()
 
+    private var snapshotJob: Job? = null
+
     init {
         refreshSnapshot()
     }
@@ -142,10 +146,12 @@ class NetWorthViewModel(
      * The snapshot lines off the core, parsed thin; goals joined with the
      * GP lines. The reads join the cpp-core thread
      * (busy for seconds during an import): IO, never the main thread.
+     * The newest call replaces one still waiting.
      */
     fun refreshSnapshot() {
-        viewModelScope.launch {
-            orBusy { readSnapshot() }
+        snapshotJob?.cancel()
+        snapshotJob = viewModelScope.launch {
+            untilCoreAnswers { readSnapshot() }
         }
     }
 
