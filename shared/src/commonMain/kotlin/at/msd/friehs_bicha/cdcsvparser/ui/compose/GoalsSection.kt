@@ -120,7 +120,7 @@ private fun GoalEntryRow(
     onUndo: (suspend () -> Boolean?)?,
 ) {
     val byDate = row.targetDate?.let { stringResource(Res.string.goals_by_date, DateFormats.day(it)) }
-    EditableEntry(onEdit = onEdit, onDelete = onDelete, onUndo = onUndo) {
+    EditableEntry(name = row.label, onEdit = onEdit, onDelete = onDelete, onUndo = onUndo) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,

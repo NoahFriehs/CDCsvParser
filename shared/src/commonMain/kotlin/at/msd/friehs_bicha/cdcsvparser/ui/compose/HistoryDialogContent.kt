@@ -44,12 +44,12 @@ import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.general.HistoryFileUtil
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.entry_delete
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.entry_deleted
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.entry_undo
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_combine
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_delete_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_delete_message
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_delete_selected
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_deleted
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_imported_at
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_in_use
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_not_in_use
@@ -133,7 +133,9 @@ fun HistoryDialogContent(
     /** Called when the last file was deleted, so the shell can dismiss. */
     onEmpty: () -> Unit,
 ) {
-    var files by remember { mutableStateOf(initialFiles) }
+    // Every file the list opened with: an undo rebuilds from it, since the shown list already lacks an earlier swipe.
+    val allFiles = remember { initialFiles }
+    var files by remember { mutableStateOf(allFiles) }
     var toConfirmDelete by remember { mutableStateOf<List<Path>>(emptyList()) }
     var purgeToConfirm by remember { mutableStateOf(false) }
     var selectedNames by remember { mutableStateOf(initialSelected) }
@@ -142,7 +144,6 @@ fun HistoryDialogContent(
 
     val scope = rememberCoroutineScope()
     val snackbar = LocalSnackbarHost.current
-    val deletedText = stringResource(Res.string.history_deleted)
     val undoText = stringResource(Res.string.entry_undo)
     val deleteFailed = stringResource(Res.string.history_delete_failed)
     // The days each file covers, read off the main thread.
@@ -152,6 +153,11 @@ fun HistoryDialogContent(
                 runCatching { file.useLines { HistoryFileUtil.dateRange(it) } }.getOrNull()?.let { file.name to it }
             }.toMap()
         }
+    }
+
+    // Titles two files share, the swiped-away ones included: their undo notes may still queue.
+    val sharedTitles = remember(initialFiles, providers, ranges) {
+        initialFiles.groupingBy { rowTitle(providers[it.name], ranges[it.name], it.name) }.eachCount().filterValues { it > 1 }.keys
     }
 
     fun removeFromList(gone: Collection<Path>) {
@@ -171,14 +177,13 @@ fun HistoryDialogContent(
     // A swipe with an undo: the row leaves at once, the file only when the
     // snackbar times out. Not the screen's scope: leaving the screen would
     // cancel it and the swiped file would be neither deleted nor restored.
-    fun deleteWithUndo(file: Path) {
-        val before = files
+    fun deleteWithUndo(file: Path, deletedText: String) {
         removeFromList(listOf(file))
         val pending = ImportDispatch.pendingDeletes
         pending.add(file.name)
         // Only its own file: another swiped one has an undo of its own.
         fun bringBack() {
-            files = before.filter { (it == file || it in files) && it.exists() }
+            files = withRestored(allFiles, files, file).filter { it.exists() }
         }
         MainScope().launch {
             // Bounded: with its host gone (a theme change recreates the screen) the snackbar never answers.
@@ -290,6 +295,7 @@ fun HistoryDialogContent(
             val isSelected = file.name in selectedNames
             val state = rememberDismissState()
             val title = rowTitle(providers[file.name], ranges[file.name], file.name)
+            val deletedText = stringResource(Res.string.entry_deleted, undoName(title, title in sharedTitles, file.name))
             StaggeredListAppear(index, settleStartedAt) {
                 SwipeToDismissBox(
                     state = state,
@@ -304,7 +310,7 @@ fun HistoryDialogContent(
                     modifier = Modifier.fillMaxWidth(),
                     onDismiss = {
                         scope.launch { state.reset() }
-                        if (undoDeletes && snackbar != null) deleteWithUndo(file) else toConfirmDelete = listOf(file)
+                        if (undoDeletes && snackbar != null) deleteWithUndo(file, deletedText) else toConfirmDelete = listOf(file)
                     },
                 ) {
                     Row(
@@ -421,6 +427,13 @@ private fun rowTitle(
     }
     return listOfNotNull(provider, days).joinToString(" · ").ifEmpty { importedAt(fileName) }
 }
+
+/** The list after an undo of [file], in the order of [all] (the full list, not the one at the swipe): it and what is still [shown], nothing else that was swiped away. */
+internal fun <T> withRestored(all: List<T>, shown: List<T>, file: T): List<T> = all.filter { it == file || it in shown }
+
+/** A swiped file in its undo note: the row's title, with the import time where another row reads the same. */
+internal fun undoName(title: String, sameTitle: Boolean, fileName: String): String =
+    if (sameTitle && title != importedAt(fileName)) "$title (${importedAt(fileName)})" else title
 
 /** When the file was imported (its name is the import time). */
 private fun importedAt(fileName: String): String =

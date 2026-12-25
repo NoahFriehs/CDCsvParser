@@ -150,7 +150,7 @@ private fun AssetEntryRow(
     onUndo: (suspend () -> Boolean?)?,
 ) {
     val categoryLabel = stringResource(categoryLabelRes(row.category))
-    EditableEntry(onEdit = onEdit, onDelete = onDelete, onUndo = onUndo) {
+    EditableEntry(name = row.label, onEdit = onEdit, onDelete = onDelete, onUndo = onUndo) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,

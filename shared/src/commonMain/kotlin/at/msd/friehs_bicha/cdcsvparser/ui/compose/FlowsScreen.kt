@@ -637,6 +637,7 @@ private fun OwnAccountsCard(onChanged: () -> Unit) {
         section.rows.forEach { a ->
             key(a.id) {
                 EditableEntry(
+                    name = a.label.ifEmpty { a.iban },
                     onEdit = { editing = a },
                     onDelete = { section.delete(a) },
                     onUndo = section.lineOf(a)?.let(section::undoOf),

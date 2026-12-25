@@ -134,7 +134,7 @@ private fun LiabilityEntryRow(
     onDelete: suspend () -> Boolean?,
     onUndo: (suspend () -> Boolean?)?,
 ) {
-    EditableEntry(onEdit = onEdit, onDelete = onDelete, onUndo = onUndo) {
+    EditableEntry(name = row.label, onEdit = onEdit, onDelete = onDelete, onUndo = onUndo) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,

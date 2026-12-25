@@ -1035,7 +1035,7 @@
     <string name="entry_delete_title">Delete this entry?</string>
     <string name="entry_delete_failed">The entry could not be deleted</string>
     <string name="spending_reading">Reading the figures …</string>
-    <string name="entry_deleted">Entry deleted</string>
+    <string name="entry_deleted">%1$s deleted</string>
     <string name="entry_undo">Undo</string>
     <string name="entry_undo_failed">Undo failed: the entry was not restored.</string>
     <string name="wrapup_filter_on">Hiding positions below %1$s %</string>

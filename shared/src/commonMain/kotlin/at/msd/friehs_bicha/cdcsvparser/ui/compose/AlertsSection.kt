@@ -220,18 +220,21 @@ private fun AlertEntryRow(
     onUndo: (suspend () -> Boolean?)?,
 ) {
     val directionText = stringResource(alertDirectionLabelRes(row.direction))
-    EditableEntry(onEdit = onEdit, onDelete = onDelete, onUndo = onUndo) {
+    val symbolText = Securities.label(row.symbol, names)
+    val priceText = StringHelper.formatTypedPrice(row.thresholdEur)
+    // With the price: one symbol can have several alerts.
+    EditableEntry(name = "$symbolText · $priceText", onEdit = onEdit, onDelete = onDelete, onUndo = onUndo) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = Securities.label(row.symbol, names),
+                text = symbolText,
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = StringHelper.formatTypedPrice(row.thresholdEur),
+                text = priceText,
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.rowValue(),
             )

@@ -203,13 +203,14 @@ private fun ManualEntryRow(row: ManualTxLine, onEdit: () -> Unit, onDelete: susp
     } else {
         StringHelper.formatAmountToString(row.amount, 8, row.symbol)
     }
-    EditableEntry(onEdit = onEdit, onDelete = onDelete, onUndo = onUndo) {
+    val title = "${rowLabel(row)} · $what"
+    EditableEntry(name = title, onEdit = onEdit, onDelete = onDelete, onUndo = onUndo) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = "${rowLabel(row)} · $what",
+                text = title,
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.weight(1f),
             )

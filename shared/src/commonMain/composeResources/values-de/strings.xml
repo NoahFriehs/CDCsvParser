@@ -1025,7 +1025,7 @@
     <string name="entry_delete_title">Diesen Eintrag löschen?</string>
     <string name="entry_delete_failed">Der Eintrag konnte nicht gelöscht werden</string>
     <string name="spending_reading">Zahlen werden gelesen …</string>
-    <string name="entry_deleted">Eintrag gelöscht</string>
+    <string name="entry_deleted">%1$s gelöscht</string>
     <string name="entry_undo">Rückgängig</string>
     <string name="entry_undo_failed">Rückgängig machen fehlgeschlagen: Der Eintrag wurde nicht wiederhergestellt.</string>
     <string name="wrapup_filter_on">Positionen unter %1$s % ausgeblendet</string>

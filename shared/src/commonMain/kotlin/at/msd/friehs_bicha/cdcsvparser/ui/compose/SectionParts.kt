@@ -117,16 +117,19 @@ internal suspend fun SnackbarHostState.showNow(text: String) {
  * once and the snackbar offers the undo (a screen reader gets a Delete
  * action instead of the gesture); without it the bin deletes it after a
  * confirm (the entries are hand-made; nothing else holds them).
+ * [name] = the entry in the undo note: after two quick swipes the notes
+ * queue, and each must say which entry its undo brings back.
  */
 @Composable
 fun EditableEntry(
+    name: String,
     onEdit: () -> Unit,
     onDelete: suspend () -> Boolean?,
     onUndo: (suspend () -> Boolean?)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (onUndo != null) {
-        SwipeEntry(onEdit, onDelete, onUndo, content)
+        SwipeEntry(name, onEdit, onDelete, onUndo, content)
         return
     }
     var confirm by remember { mutableStateOf(false) }
@@ -220,6 +223,7 @@ fun rememberDismissState(): SwipeToDismissBoxState {
 
 @Composable
 private fun SwipeEntry(
+    name: String,
     onEdit: () -> Unit,
     onDelete: suspend () -> Boolean?,
     onUndo: suspend () -> Boolean?,
@@ -227,7 +231,7 @@ private fun SwipeEntry(
 ) {
     val snackbar = LocalSnackbarHost.current
     val scope = rememberCoroutineScope()
-    val deleted = stringResource(Res.string.entry_deleted)
+    val deleted = stringResource(Res.string.entry_deleted, name)
     val undo = stringResource(Res.string.entry_undo)
     val deleteLabel = stringResource(Res.string.entry_delete)
     val busy = stringResource(Res.string.core_busy)

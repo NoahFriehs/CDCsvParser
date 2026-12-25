@@ -89,6 +89,7 @@ fun BankAccountsSection(accounts: List<BankAccount>, onChanged: () -> Unit) {
                     }
                 } else {
                     EditableEntry(
+                        name = account.name,
                         onEdit = { editing = account.name to anchor },
                         onDelete = { section.delete(anchor) },
                         onUndo = section.lineOf(anchor)?.let(section::undoOf),
@@ -109,6 +110,7 @@ fun BankAccountsSection(accounts: List<BankAccount>, onChanged: () -> Unit) {
         section.rows.filter { row -> accounts.none { it.name == row.account } }.forEach { orphan ->
             key(orphan.id) {
                 EditableEntry(
+                    name = orphan.account,
                     onEdit = { editing = orphan.account to orphan },
                     onDelete = { section.delete(orphan) },
                     onUndo = section.lineOf(orphan)?.let(section::undoOf),

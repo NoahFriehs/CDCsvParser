@@ -52,6 +52,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.llm_off
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.llm_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.login
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_type_spend
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_import
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_preview_summary
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_title
@@ -613,7 +614,9 @@ class ComposeUiTest {
             // Away from the edge: a swipe that starts there is the back gesture.
             val w = device.getDisplayWidth()
             device.swipe(w * 4 / 5, first.centerY(), w / 10, first.centerY(), 15)
-            waitText(str(Res.string.entry_deleted), timeout = 10_000)
+            // The note names the entry its undo brings back.
+            val entry = "${str(Res.string.manual_type_spend)} · ${shops[0]}"
+            waitText(runBlocking { getString(Res.string.entry_deleted, entry) }, timeout = 10_000)
             // A second row dismissed by the first one's state would follow at once.
             sleep(2_000)
             assertEquals(ids.drop(1).toSet(), stored().toSet())
