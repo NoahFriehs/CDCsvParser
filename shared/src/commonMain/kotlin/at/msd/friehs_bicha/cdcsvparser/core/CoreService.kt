@@ -853,7 +853,8 @@ class CoreService private constructor() {
          *
          * @throws CoreBusyException when the core thread did not answer
          *   in 30 s (a long import holds it); a block that had not
-         *   started yet is dropped. Screen callers go through [coreOrBusy].
+         *   started yet is dropped. Screens read through [coreAnswer] and
+         *   write through [coreOrBusy].
          */
         fun <T> onCoreThread(block: () -> T): T = onCoreThread(CORE_BUSY_TIMEOUT, block)
 

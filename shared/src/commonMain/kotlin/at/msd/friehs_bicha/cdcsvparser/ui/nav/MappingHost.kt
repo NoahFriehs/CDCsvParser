@@ -17,7 +17,6 @@ import at.msd.friehs_bicha.cdcsvparser.app.MappingSuggest
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.MappedImport
 import at.msd.friehs_bicha.cdcsvparser.core.coreAnswer
-import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_default_name
@@ -72,7 +71,7 @@ fun MappingHost(
     }
     val actions = remember(lines, endpoint, templates) {
         MappingActions(
-            preview = { profile -> coreOrBusy { CoreService.mappingPreview(lines, profile) } },
+            preview = { profile -> coreAnswer { CoreService.mappingPreview(lines, profile) } },
             suggest = endpoint?.let { e ->
                 { system, user ->
                     withContext(Dispatchers.IO) {
