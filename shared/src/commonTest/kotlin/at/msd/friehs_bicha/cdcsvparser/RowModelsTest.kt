@@ -582,6 +582,16 @@ class RowModelsTest {
         assertEquals(-5.0, moved, 1e-9)
     }
 
+    /** A coin that came by a swap and was sold: the cost it brought along is the base. */
+    @Test
+    fun theCostASwapBroughtIsPartOfTheBase() {
+        val swapped = Wallet(0, "ETH", 0.0, moneySpent = -50.0, swappedInEur = 100.0)
+        assertEquals(50.0, walletRow(swapped).percentProfit!!, 1e-9)
+        val both = Wallet(0, "ETH", 0.0, moneySpent = -50.0, swappedInEur = 100.0)
+        both.transactions.add(tx("buy", 1.0, "ETH", 400.0, TransactionType.crypto_purchase))
+        assertEquals(10.0, walletRow(both).percentProfit!!, 1e-9)
+    }
+
     @Test
     fun aBuyFromTheFiatAccountIsABuy() {
         val wallet = Wallet(0, "CRO", 0.0, moneySpent = -90.0)

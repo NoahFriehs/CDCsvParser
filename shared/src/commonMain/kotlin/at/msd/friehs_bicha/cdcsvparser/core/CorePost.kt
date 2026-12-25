@@ -90,10 +90,14 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
         FileLog.w(TAG, "No core model to post (the wallet read returned null).")
         return
     }
+    val swappedIn = CoreService.query("SWAPIN").associate { line ->
+        val f = line.split(';')
+        f[1].toInt() to f[2].toDouble()
+    }
     val wallets_ = ArrayList<Wallet>()
     wallets.forEach {
         val data = WalletXmlSerializer().deserializeFromXml(it)
-        wallets_.add(Wallet.fromData(data))
+        wallets_.add(Wallet.fromData(data, swappedInEur = swappedIn[data.walletId] ?: 0.0))
     }
     // Incomplete history: token wallets with a negative FINAL
     // balance - the partial-export signal (the early rows, e.g. the

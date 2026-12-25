@@ -108,7 +108,7 @@ fun walletRow(wallet: Wallet, transfer: TransferCost.Cost? = null): WalletRow {
     // A sold-out position: its result against what its buys cost - against
     // the 0 value it would always read -100 %.
     val closed = holding && !wallet.isOutsideWallet && abs(wallet.amount.toDouble()) < 1e-9
-    val boughtEur = if (closed) grossBuyCostEur(wallet) + (moved?.inEur ?: 0.0) else 0.0
+    val boughtEur = if (closed) grossBuyCostEur(wallet) + wallet.swappedInEur + (moved?.inEur ?: 0.0) else 0.0
     val trend = when {
         percentProfit > 100 -> ProfitTrend.POSITIVE
         percentProfit == 100.0 || percentProfit == 0.0 -> ProfitTrend.NEUTRAL

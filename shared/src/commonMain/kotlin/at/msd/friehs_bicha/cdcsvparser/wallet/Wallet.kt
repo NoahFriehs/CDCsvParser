@@ -17,6 +17,8 @@ class Wallet(
     val isCard: Boolean = false,
     /** The shown name: a card wallet's category, else the currency. */
     val typeString: String = currencyType,
+    /** The cost swaps and coin migrations carried in, EUR. */
+    val swappedInEur: Double = 0.0,
 ) {
 
     /**
@@ -28,7 +30,7 @@ class Wallet(
     companion object {
 
         /** A wallet from the core's XML. */
-        fun fromData(data: WalletData, isCard: Boolean = false): Wallet = Wallet(
+        fun fromData(data: WalletData, isCard: Boolean = false, swappedInEur: Double = 0.0): Wallet = Wallet(
             walletId = data.walletId,
             currencyType = data.currencyType,
             amount = data.balance,
@@ -36,6 +38,7 @@ class Wallet(
             moneySpent = data.moneySpent,
             isOutsideWallet = data.isOutsideWallet,
             isCard = isCard,
+            swappedInEur = swappedInEur,
         )
     }
 }
