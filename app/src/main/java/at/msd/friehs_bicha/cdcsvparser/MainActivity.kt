@@ -1,8 +1,10 @@
 package at.msd.friehs_bicha.cdcsvparser
 
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowCompat
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.CdcsvTheme
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DisplayLocale
@@ -54,5 +56,17 @@ class MainActivity : AppCompatActivity() {
             }
         }
         EdgeToEdge.enable(this, findViewById(android.R.id.content))
+    }
+
+    /**
+     * A switch between light and dark keeps the activity (an open dialog and
+     * its input stay). Compose follows by itself; what the theme gave the
+     * window once is set again here.
+     */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        window.setBackgroundDrawableResource(R.color.background)
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars =
+            resources.getBoolean(R.bool.window_light_status_bar)
     }
 }
