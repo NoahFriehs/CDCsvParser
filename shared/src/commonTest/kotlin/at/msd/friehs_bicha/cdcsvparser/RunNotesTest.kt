@@ -2,6 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser
 
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ImportRun
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.RunNotes
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.unclearSplit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -37,5 +38,12 @@ class RunNotesTest {
         assertEquals(0, notes.onPost(failedLines = 0, duplicateSkips = 0L))
         assertFalse(notes.waiting)
         assertEquals(0, notes.onPost(failedLines = 9, duplicateSkips = 9L))
+    }
+
+    @Test
+    fun aSplitQuestionNamesTheAssetAndItsDay() {
+        assertEquals("AMZN (${at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats.day(kotlinx.datetime.LocalDate(2024, 2, 1))})", unclearSplit("SU;7;AMZN;2024-02-01"))
+        assertEquals(null, unclearSplit("SI;7;1.0"))
+        assertEquals(null, unclearSplit("SU;7;AMZN;never"))
     }
 }

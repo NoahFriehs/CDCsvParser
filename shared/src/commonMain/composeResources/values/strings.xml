@@ -50,6 +50,7 @@
     <string name="history_partial_imported">Partially imported</string>
     <string name="combined_view_badge">Combined view · %1$d files</string>
     <string name="duplicates_skipped">Duplicate rows skipped: %1$d</string>
+    <string name="import_split_unclear">Booked as a gift, but it may be a 2:1 split: %1$s</string>
     <string name="series_spent">Spent</string>
     <string name="series_portfolio_value">Portfolio value</string>
     <string name="series_bonus">Rewards</string>

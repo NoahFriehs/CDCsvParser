@@ -42,6 +42,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_while_parsing
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_file_left_out
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_file_not_read_again
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_model_file_unreadable
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_split_unclear
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_two_own_exports
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_file_missing
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_updated_existing
@@ -257,6 +258,13 @@ class OverviewViewModel : ViewModel() {
                 val (reUpload, duplicates) = run.take()
                 if (reUpload) events.send(OverviewNote(Res.string.history_updated_existing))
                 if (duplicates > 0L) events.send(OverviewNote(Res.string.duplicates_skipped, duplicates, long = true))
+            }
+        }
+        if (!run.splitsAsked) {
+            run.splitsAsked = true
+            viewModelScope.launch {
+                val assets = coreAnswer { CoreService.query("SPLITCHECK") }.mapNotNull(::unclearSplit).distinct()
+                if (assets.isNotEmpty()) events.send(OverviewNote(Res.string.import_split_unclear, assets.joinToString(), long = true))
             }
         }
     }

@@ -50,6 +50,7 @@
     <string name="history_partial_imported">Teilweise importiert</string>
     <string name="combined_view_badge">Kombinierte Ansicht · %1$d Dateien</string>
     <string name="duplicates_skipped">Doppelte Zeilen übersprungen: %1$d</string>
+    <string name="import_split_unclear">Als Geschenk verbucht, könnte aber ein 2:1-Split sein: %1$s</string>
     <string name="series_spent">Ausgaben</string>
     <string name="series_portfolio_value">Depotwert</string>
     <string name="series_bonus">Belohnungen</string>

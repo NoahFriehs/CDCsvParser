@@ -70,6 +70,9 @@ data class ImportRun(
  */
 class RunNotes(private val run: ImportRun) {
     private var open = !run.restored
+
+    /** The question for shares that may be a split was sent; a restore asks none. */
+    var splitsAsked = run.restored
     private var firstPost = true
     private var duplicates = 0L
 
@@ -95,6 +98,14 @@ class RunNotes(private val run: ImportRun) {
     fun drop() {
         open = false
     }
+}
+
+/** "AMZN (2024-02-01)" of a core "SU;<row>;<asset>;<day>" line, the day in the app's format. */
+internal fun unclearSplit(line: String): String? {
+    val f = line.split(';')
+    if (f.size != 4 || f[0] != "SU") return null
+    val day = runCatching { LocalDate.parse(f[3]) }.getOrNull() ?: return null
+    return "${f[2]} (${DateFormats.day(day)})"
 }
 
 /** Hands each run to exactly one consumer; a run older than a claimed one is stale. */
