@@ -36,9 +36,9 @@ interface OpenPick {
 data class PickResult(val failed: Int, val unknown: Int, val started: Boolean)
 
 /**
- * A pick from the file picker to its import. In a view model: a rotation or
- * a switch to dark mode in between recreates the activity, and the files
- * were stored but never imported, or the open question was gone.
+ * A pick from the file picker to its import. In a view model: a
+ * language switch in between recreates the activity, and the files were
+ * stored but never imported, or the open question was gone.
  */
 class PickViewModel(
     private val io: CoroutineDispatcher = Dispatchers.IO,
