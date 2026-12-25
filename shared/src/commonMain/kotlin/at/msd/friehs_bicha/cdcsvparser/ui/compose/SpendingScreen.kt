@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.app.SpendingLines
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.coreAnswer
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_save_failed
@@ -85,7 +86,7 @@ fun SpendingScreen(onImport: () -> Unit = {}) {
     var hasCardData by remember { mutableStateOf<Boolean?>(null) }
 
     LaunchedEffect(model) {
-        val withData = (coreOrBusy { CoreService.query("MONTHS") } ?: return@LaunchedEffect)
+        val withData = coreAnswer { CoreService.query("MONTHS") }
             .mapNotNull { runCatching { YearMonth.parse(it) }.getOrNull() }
         val (all, open) = SpendingLines.months(withData, YearMonth.now())
         // A later post keeps the picked month.
@@ -95,7 +96,7 @@ fun SpendingScreen(onImport: () -> Unit = {}) {
         hasCardData = withData.isNotEmpty()
     }
     LaunchedEffect(month, reloadKey, model) {
-        val fresh = coreOrBusy {
+        val fresh = coreAnswer {
             val ym = month.toString()
             SpendingState(
                 categories = CoreService.query("SPEND;$ym").mapNotNull { SpendingLines.parseCategory(it) },
@@ -106,13 +107,12 @@ fun SpendingScreen(onImport: () -> Unit = {}) {
                 allMerchants = CoreService.query("MERCHANTS;ALL").mapNotNull { SpendingLines.parseMerchant(it)?.merchant },
             )
         }
-        read = MonthRead.next(read, month, fresh?.let { MonthRead(month, it) })
+        read = MonthRead(month, fresh)
     }
 
     LaunchedEffect(historyCategory, reloadKey, model) {
         val category = historyCategory
-        val fresh = coreOrBusy { SpendingLines.parseHistory(CoreService.query("HISTORY;" + (category ?: "ALL"))) }
-        if (fresh != null) historyRead = category to fresh
+        historyRead = category to coreAnswer { SpendingLines.parseHistory(CoreService.query("HISTORY;" + (category ?: "ALL"))) }
     }
 
     val snackbar = LocalSnackbarHost.current
@@ -225,7 +225,7 @@ fun SpendingScreen(onImport: () -> Unit = {}) {
 private fun overrideIds(merchant: SpendingLines.MerchantSpend): List<String> {
     val ids by produceState(emptyList<String>(), merchant) {
         if (merchant.overridden) {
-            value = coreOrBusy { SpendingLines.overrideIds(CoreService.sheetLines(SpendingLines.KIND_OVERRIDE), merchant.merchant) }.orEmpty()
+            value = coreAnswer { SpendingLines.overrideIds(CoreService.sheetLines(SpendingLines.KIND_OVERRIDE), merchant.merchant) }
         }
     }
     return ids

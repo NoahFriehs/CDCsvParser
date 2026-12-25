@@ -30,7 +30,7 @@ inline fun <T> orBusy(block: () -> T): T? =
         null
     }
 
-/** [orBusy] off the main thread. Screens keep their old state on null. */
+/** [orBusy] off the main thread, for what the user can tap again (a save, a delete). */
 suspend fun <T> coreOrBusy(block: suspend () -> T): T? = withContext(Dispatchers.IO) { orBusy { block() } }
 
 /**
@@ -50,5 +50,8 @@ suspend fun <T> untilCoreAnswers(block: suspend () -> T): T {
         delay(BUSY_RETRY_MS)
     }
 }
+
+/** [untilCoreAnswers] off the main thread: what an effect reads through, as it runs once per key. */
+suspend fun <T> coreAnswer(block: suspend () -> T): T = withContext(Dispatchers.IO) { untilCoreAnswers(block) }
 
 private const val BUSY_RETRY_MS = 1_000L

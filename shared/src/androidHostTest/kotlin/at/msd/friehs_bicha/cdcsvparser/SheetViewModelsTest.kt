@@ -5,6 +5,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreBusyException
 import at.msd.friehs_bicha.cdcsvparser.core.SheetSource
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.HeroViewModel
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.NetWorthViewModel
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.buildReturns
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -15,6 +16,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -42,7 +44,19 @@ class SheetViewModelsTest {
             return snapshot
         }
         override fun sheetLines(kind: String): List<String> = lines[kind].orEmpty()
-        override fun returnMetrics(series: List<String>): List<String> = emptyList()
+        var metricReads = 0
+        var fireReads = 0
+        var flowReads = 0
+        /** So many of the next reads of these three find the core busy. */
+        var busyFigures = 0
+        override fun returnMetrics(series: List<String>): List<String> = figure { metricReads++ }
+        override fun fire(series: List<String>): List<String> = figure { fireReads++ }
+        override fun flows(): List<String> = figure { flowReads++ }
+        private fun figure(count: () -> Unit): List<String> {
+            count()
+            if (busyFigures-- > 0) throw CoreBusyException(IllegalStateException("test"))
+            return emptyList()
+        }
     }
 
     @Before
@@ -140,5 +154,35 @@ class SheetViewModelsTest {
         vm.refreshSnapshot()
         advanceUntilIdle()
         assertEquals(20.0, vm.snapshot!!.netWorthEur, 1e-9)
+    }
+
+    @Test
+    fun fireIsAskedAgainWhenTheCoreWasBusy() = runTest(dispatcher) {
+        val sheet = FakeSheet()
+        val vm = NetWorthViewModel(sheet = sheet, io = dispatcher, wallets = { emptyList() })
+        val before = sheet.fireReads
+        sheet.busyFigures = 2
+        vm.refreshFire()
+        advanceUntilIdle()
+        assertEquals("two busy ones, the answer", before + 3, sheet.fireReads)
+    }
+
+    @Test
+    fun bridgesAreBuiltWhenTheCoreWasBusy() = runTest(dispatcher) {
+        val sheet = FakeSheet()
+        val vm = NetWorthViewModel(sheet = sheet, io = dispatcher, wallets = { emptyList() })
+        sheet.busyFigures = 2
+        vm.rebuildReturns(ChartSeries(emptyList(), emptyList()), emptyMap())
+        assertEquals("two busy ones, the answer", 3, sheet.flowReads)
+        assertNotNull(vm.bridges)
+    }
+
+    @Test
+    fun returnsAreAskedAgainWhenTheCoreWasBusy() = runTest(dispatcher) {
+        val sheet = FakeSheet()
+        sheet.busyFigures = 2
+        val cash = ChartSeries(emptyList(), listOf("EUR;2026-12-01;100;0", "EUR;2026-12-02;150;0"))
+        assertNotNull(buildReturns(cash, emptyMap(), "", sheet, dispatcher))
+        assertEquals("two busy ones, the answer", 3, sheet.metricReads)
     }
 }

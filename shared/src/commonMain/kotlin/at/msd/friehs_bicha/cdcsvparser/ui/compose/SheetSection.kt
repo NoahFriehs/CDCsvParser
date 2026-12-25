@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.coreAnswer
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
 
@@ -26,6 +27,7 @@ class SheetSection<T : Any>(
     private val parse: (String) -> T?,
     private val idOf: (T) -> String,
     private val postReads: Boolean = false,
+    private val read: () -> List<String> = { CoreService.sheetLines(kind) },
     private val onChanged: () -> Unit,
 ) {
     var lines by mutableStateOf<List<String>>(emptyList())
@@ -50,7 +52,7 @@ class SheetSection<T : Any>(
     fun lineOf(row: T): String? = lineById[idOf(row)]
 
     suspend fun load() {
-        lines = coreOrBusy { CoreService.sheetLines(kind) } ?: return
+        lines = coreAnswer { read() }
         loaded = true
     }
 
@@ -101,7 +103,7 @@ fun <T : Any> rememberSheetSection(
 ): SheetSection<T> {
     val currentOnChanged by rememberUpdatedState(onChanged)
     val section = remember(kind) { SheetSection(kind, parse, idOf, postReads) { currentOnChanged() } }
-    // A new model brings its entries, and the first read may have met a busy core.
+    // A new model brings its entries.
     if (load) {
         val post = rememberModelPost()
         LaunchedEffect(section, post) { section.load() }

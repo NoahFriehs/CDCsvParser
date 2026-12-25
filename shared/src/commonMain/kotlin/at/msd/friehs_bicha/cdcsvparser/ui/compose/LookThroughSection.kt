@@ -32,6 +32,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.LookThroughLines
 import at.msd.friehs_bicha.cdcsvparser.app.LookThroughLines.Dimension
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.coreAnswer
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.price.FundHoldings
 import at.msd.friehs_bicha.cdcsvparser.price.FundSources
@@ -122,7 +123,7 @@ fun LookThroughSection() {
     }
     val model = rememberModelPost()
     val state by produceState<LookThroughState?>(null, dimension, revision, model) {
-        value = coreOrBusy { loadLookThrough(dimension) } ?: value
+        value = coreAnswer { loadLookThrough(dimension) }
     }
     var editing by remember { mutableStateOf<String?>(null) }
 

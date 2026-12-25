@@ -28,7 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
-import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
+import at.msd.friehs_bicha.cdcsvparser.core.coreAnswer
 import at.msd.friehs_bicha.cdcsvparser.general.HistoryFileUtil
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
@@ -183,9 +183,9 @@ fun HistoryScreen(imports: ImportActions) {
 @Composable
 private fun rememberProviders(files: List<Path>): Map<String, String> {
     val labels by produceState(emptyMap<String, String>(), files) {
-        value = coreOrBusy {
+        value = coreAnswer {
             files.mapNotNull { file -> providerLabel(CoreService.fileType(file.name))?.let { file.name to it } }
-        }?.associate { (name, label) -> name to getString(label) } ?: value
+        }.associate { (name, label) -> name to getString(label) }
     }
     return labels
 }

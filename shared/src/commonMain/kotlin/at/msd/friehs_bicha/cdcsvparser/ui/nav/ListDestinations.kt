@@ -27,7 +27,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.WalletAssets
-import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
+import at.msd.friehs_bicha.cdcsvparser.core.coreAnswer
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
@@ -252,8 +252,7 @@ private fun receivedSlot(tx: Transaction): (@Composable () -> Unit)? {
     var revision by remember { mutableIntStateOf(0) }
     var known by remember { mutableStateOf(false) }
     val mark by produceState<ReceivedMark?>(null, revision, rememberModelPost()) {
-        // A busy core keeps the mark on screen; only a read decides it.
-        val lines = coreOrBusy { CoreService.sheetLines(ReceivedMark.KIND) } ?: return@produceState
+        val lines = coreAnswer { CoreService.sheetLines(ReceivedMark.KIND) }
         value = lines.mapNotNull(ReceivedMark::parse)
             .firstOrNull { it.id == ReceivedMark.idOf(tx.currencyType, minute, amount) }
         known = true
@@ -359,15 +358,13 @@ fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> U
     val history = PriceHistoryPass.history.value
     LaunchedEffect(selected?.currencyType, history, walletSeries) {
         val currency = selected?.currencyType
-        if (currency == null) returns = null
-        // Wrapped: "no returns to show" replaces the old ones, a busy core does not.
-        else coreOrBusy { listOf(walletReturns(currency, history)) }?.let { returns = it.single() }
+        returns = if (currency == null) null else coreAnswer { walletReturns(currency, history) }
     }
     LaunchedEffect(selected?.walletId, wallets) {
         val id = selected?.walletId ?: return@LaunchedEffect
         selectedFlow.value = id
         // The read joins the cpp-core thread (busy during an import): off the main thread.
-        assets = coreOrBusy { Core.onCoreThread { Core.getAssetMap(id) } } ?: assets
+        assets = coreAnswer { Core.onCoreThread { Core.getAssetMap(id) } }
         FileLog.d("AssetsFilter", "showing aggregates for wallet $id (${selected.name})")
     }
     // The wallet's value per day: its ledger quantity at that day's close
@@ -406,7 +403,7 @@ fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> U
             investedFlows = emptyList()
             return@LaunchedEffect
         }
-        val spent = coreOrBusy { Core.spentOf(listOf(cur), 0) } ?: return@LaunchedEffect
+        val spent = coreAnswer { Core.spentOf(listOf(cur), 0) }
         val uncosted = Core.chartSeriesFeed.value?.uncosted.orEmpty()
         investedFlows = withContext(Dispatchers.Default) {
             val legs = TransferCost.parse(uncosted).filter { it.currency == cur }

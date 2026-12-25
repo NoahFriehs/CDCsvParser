@@ -29,7 +29,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreFx
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.ImportProblem
 import at.msd.friehs_bicha.cdcsvparser.core.ParseData
-import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
+import at.msd.friehs_bicha.cdcsvparser.core.coreAnswer
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.AssetLogos
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
@@ -422,18 +422,18 @@ fun OverviewDestination(
         // Posts come in bursts (a fast start posts twice within ms): the
         // next post cancels this one before it spends three core queries.
         delay(GLANCE_SETTLE_MS)
-        // Wrapped: a model without spending clears the card, a busy core keeps it.
-        coreOrBusy {
+        // A model without spending clears the card.
+        spendingGlance = coreAnswer {
             val withData = CoreService.query("MONTHS").mapNotNull { runCatching { YearMonth.parse(it) }.getOrNull() }
-            val month = withData.maxOrNull() ?: return@coreOrBusy listOf(null)
-            listOf(SpendingLines.glance(
+            val month = withData.maxOrNull() ?: return@coreAnswer null
+            SpendingLines.glance(
                 month,
                 CoreService.query("SPEND;$month").mapNotNull { SpendingLines.parseCategory(it) },
                 CoreService.query("SPEND;${month.minusMonths(1)}").mapNotNull { SpendingLines.parseCategory(it) },
                 SpendingLines.parseDays(CoreService.query("SPENDDAYS")),
                 LocalDate.now(),
-            ))
-        }?.let { spendingGlance = it.single() }
+            )
+        }
     }
     val newestHistoryFile by ImportDispatch.newestHistoryFile.collectAsState()
     val fxUnconverted by CoreFx.unconverted.collectAsState()

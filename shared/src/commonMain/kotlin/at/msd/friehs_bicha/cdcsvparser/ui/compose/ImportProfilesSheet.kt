@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.app.MappingGuess
 import at.msd.friehs_bicha.cdcsvparser.app.MappingProfile
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.coreAnswer
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
@@ -88,10 +89,9 @@ fun ImportProfilesSheet(onDismiss: () -> Unit) {
     val busy = stringResource(Res.string.core_busy)
     val copySuffix = stringResource(Res.string.profiles_copy_suffix)
     LaunchedEffect(version) {
-        coreOrBusy { CoreService.userProfiles() to CoreService.builtinProfiles() }?.let {
-            user = it.first
-            builtins = it.second
-        }
+        val (own, builtin) = coreAnswer { CoreService.userProfiles() to CoreService.builtinProfiles() }
+        user = own
+        builtins = builtin
     }
     fun save(profile: MappingProfile, after: () -> Unit = {}) {
         scope.launch {

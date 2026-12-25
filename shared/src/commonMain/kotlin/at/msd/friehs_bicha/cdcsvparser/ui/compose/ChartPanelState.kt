@@ -15,7 +15,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.NetWorthSnapshot
 import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
-import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
+import at.msd.friehs_bicha.cdcsvparser.core.coreAnswer
 import at.msd.friehs_bicha.cdcsvparser.price.IntradayHistory
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
@@ -175,13 +175,13 @@ internal fun rememberChartPanelState(): ChartPanelState = remember {
 /** A value and what it was built from. */
 private class ChartStep<K, T>(val from: K, val value: T)
 
-/** One part's daily money spent, tagged with the wallets it was read for; null = the core was busy. */
-internal suspend fun partSpentOf(core: CoreSource, keys: Set<String>): Pair<Set<String>, List<DailyPoint>>? =
-    coreOrBusy { keys to parsePartSpent(core.spentOf(keys, 0)) }
+/** One part's daily money spent, tagged with the wallets it was read for. */
+internal suspend fun partSpentOf(core: CoreSource, keys: Set<String>): Pair<Set<String>, List<DailyPoint>> =
+    coreAnswer { keys to parsePartSpent(core.spentOf(keys, 0)) }
 
-/** The sub-daily spent rows over the full ledger: every wallet, or only one part's; null = the core was busy. */
-internal suspend fun subDailySpentOf(core: CoreSource, part: ChartPart, keys: Set<String>, windowSeconds: Int): List<String>? =
-    coreOrBusy {
+/** The sub-daily spent rows over the full ledger: every wallet, or only one part's. */
+internal suspend fun subDailySpentOf(core: CoreSource, part: ChartPart, keys: Set<String>, windowSeconds: Int): List<String> =
+    coreAnswer {
         if (part == ChartPart.ALL) core.subDailySpentSeries(windowSeconds, 0L) else core.spentOf(keys, windowSeconds)
     }
 
@@ -263,10 +263,10 @@ internal fun rememberChartModel(
     val seriesData by rememberOffMain(dailySeries) { parseDailySeries(dailySeries) }
     // Keyed on the bank rows: a price re-post leaves them, an import moves them.
     val salaryJumps by produceState(emptyList<FlowLines.Jump>(), netWorthSeries.first) {
-        value = coreOrBusy { core.salaryJumps() } ?: value
+        value = coreAnswer { core.salaryJumps() }
     }
     val flowMonths by produceState(emptyList<FlowLines.Month>(), netWorthSeries.first, state.selectedSeries == ChartSeries.SPENT) {
-        if (state.selectedSeries == ChartSeries.SPENT) value = coreOrBusy { core.flowMonths() } ?: value
+        if (state.selectedSeries == ChartSeries.SPENT) value = coreAnswer { core.flowMonths() }
     }
     val spending by rememberOffMain(spendingDays, today) { denseSpending(parseSpendDays(spendingDays), today) }
     val walletData by rememberOffMain(walletSeries) { parseWalletSeries(walletSeries) }
@@ -289,7 +289,7 @@ internal fun rememberChartModel(
     // previous part's answer is still held, and its spent must not be
     // drawn against the new part's value (P/L would mix the two).
     val partSpentDaily by produceState<Pair<Set<String>, List<DailyPoint>>?>(null, activePart, aggregateWallets.keys, dailySeries) {
-        value = if (activePart == ChartPart.ALL) null else partSpentOf(core, aggregateWallets.keys) ?: value
+        value = if (activePart == ChartPart.ALL) null else partSpentOf(core, aggregateWallets.keys)
     }
     val partSpent = partSpentDaily?.takeIf { it.first == aggregateWallets.keys }?.second
     val spentKnown = activePart == ChartPart.ALL || partSpent != null
@@ -396,7 +396,7 @@ internal fun rememberChartModel(
         // SPENT flow line is windowed in Kotlin ([windowedSpentFlow]). The
         // stock rows stay windowed (the frame window ends at now by
         // design).
-        val spent = subDailySpentOf(core, activePart, aggregateWallets.keys, frame.windowSeconds) ?: return@LaunchedEffect
+        val spent = subDailySpentOf(core, activePart, aggregateWallets.keys, frame.windowSeconds)
         subDailyRead = Triple(aggregateWallets.keys, frame.windowSeconds, spent to core.subDailyWalletSeries(frame.windowSeconds, cut))
     }
     val spentCumulative = state.spentCumulative

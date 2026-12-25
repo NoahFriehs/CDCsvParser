@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
 import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.coreAnswer
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
@@ -158,7 +159,7 @@ fun FlowsScreen(onImport: () -> Unit = {}, sankeyRequest: Boolean = false, onSan
     val model = rememberModelPost()
     var refresh by remember { mutableIntStateOf(0) }
     val data by produceState<FlowLines.Data?>(null, model, refresh) {
-        value = coreOrBusy { FlowLines.parse(CoreService.query("FLOWS")) } ?: value
+        value = coreAnswer { FlowLines.parse(CoreService.query("FLOWS")) }
     }
     Column(
         modifier = Modifier
@@ -445,10 +446,8 @@ private fun RulingChoices(bankKey: String, onDone: () -> Unit) {
     var rejected by remember { mutableStateOf(false) }
     val candidates by produceState<List<FlowLines.Candidate>?>(null, bankKey) {
         // A busy core says nothing about the candidates: asked again until it answers.
-        while (value == null) {
-            value = coreOrBusy {
-                FlowLines.parseCandidates(CoreService.query("FLOWCAND;" + LiabilityLine.escapeField(bankKey)))
-            }
+        value = coreAnswer {
+            FlowLines.parseCandidates(CoreService.query("FLOWCAND;" + LiabilityLine.escapeField(bankKey)))
         }
     }
     fun save(otherKey: String?, kind: FlowLines.Kind) {

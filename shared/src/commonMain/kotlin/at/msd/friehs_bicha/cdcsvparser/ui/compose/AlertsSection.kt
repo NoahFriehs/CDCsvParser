@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.app.AlertDirection
 import at.msd.friehs_bicha.cdcsvparser.app.PriceAlertLine
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
-import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
+import at.msd.friehs_bicha.cdcsvparser.core.coreAnswer
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.alert_direction_above
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.alert_direction_below
@@ -96,14 +96,13 @@ fun AlertsSection() {
     val names by produceState(emptyMap<String, String>(), rememberModelPost()) {
         value = withContext(Dispatchers.Default) { Securities.fundNames(Core.allWalletsFeed.value.orEmpty()) }
     }
-    // After each post, too: the first read may have met a busy core, and the worker fires alerts meanwhile.
+    // After each post, too: the worker fires alerts meanwhile.
     LaunchedEffect(rememberModelPost()) {
         // The sheet reads hop the cpp-core thread (a blocking join):
         // keep them off the UI thread.
-        coreOrBusy { CoreService.sheetLines(PriceAlertLine.KIND) to CoreService.heldAlertSymbols() }?.let {
-            section.show(it.first)
-            heldSymbols = it.second
-        }
+        val (lines, held) = coreAnswer { CoreService.sheetLines(PriceAlertLine.KIND) to CoreService.heldAlertSymbols() }
+        section.show(lines)
+        heldSymbols = held
     }
 
     // The POST_NOTIFICATIONS request (API 33+): fired contextually on the

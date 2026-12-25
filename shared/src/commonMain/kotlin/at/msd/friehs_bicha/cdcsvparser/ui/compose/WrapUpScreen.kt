@@ -50,7 +50,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.of
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
-import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
+import at.msd.friehs_bicha.cdcsvparser.core.coreAnswer
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_file_open_24
@@ -140,17 +140,16 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
         return
     }
     val wrapRead by produceState<MonthRead<WrapUpLines.Month>?>(null, month, model) {
-        value = MonthRead.next(value, month, coreOrBusy { MonthRead(month, WrapUpLines.parse(CoreService.query("WRAPUP;$month"))) })
+        value = coreAnswer { MonthRead(month, WrapUpLines.parse(CoreService.query("WRAPUP;$month"))) }
     }
     val wrap = wrapRead.of(month)
     val portfolioRead by produceState<MonthRead<ReturnsMetrics>?>(null, month, history, model) {
-        val read = coreOrBusy {
+        value = coreAnswer {
             val from = month.onDay(1).minusDays(1)
             // The month's prices come from the shared pass: ask it to reach back that far.
             joinPassFrom(from, history)
             MonthRead(month, portfolioWindowMetrics(from, month.lastDay, history, requireFull = true))
         }
-        value = MonthRead.next(value, month, read)
     }
     val portfolio = portfolioRead.of(month)
     var hideSmall by remember { mutableStateOf(UiPrefs.wrapUpHideSmall) }

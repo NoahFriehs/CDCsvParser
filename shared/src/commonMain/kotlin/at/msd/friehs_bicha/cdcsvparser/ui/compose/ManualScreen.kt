@@ -35,6 +35,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.app.ManualTxLine
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.coreAnswer
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_add
@@ -94,7 +95,7 @@ fun ManualScreen() {
     }
 
     suspend fun reload() {
-        lines = coreOrBusy { CoreService.manualLines() } ?: lines
+        lines = coreAnswer { CoreService.manualLines() }
     }
 
     LaunchedEffect(rememberModelPost()) { reload() }

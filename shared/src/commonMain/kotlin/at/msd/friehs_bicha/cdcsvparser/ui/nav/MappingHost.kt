@@ -16,6 +16,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.MappingProfile
 import at.msd.friehs_bicha.cdcsvparser.app.MappingSuggest
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.MappedImport
+import at.msd.friehs_bicha.cdcsvparser.core.coreAnswer
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
@@ -67,7 +68,7 @@ fun MappingHost(
     val initial = remember(raw) { MappingGuess.guess(lines, draftId, defaultName) }
     val endpoint = remember { LlmClient.configured() }
     val templates by produceState(emptyList<MappingProfile>()) {
-        value = coreOrBusy { CoreService.builtinProfiles() + CoreService.userProfiles() }.orEmpty()
+        value = coreAnswer { CoreService.builtinProfiles() + CoreService.userProfiles() }
     }
     val actions = remember(lines, endpoint, templates) {
         MappingActions(

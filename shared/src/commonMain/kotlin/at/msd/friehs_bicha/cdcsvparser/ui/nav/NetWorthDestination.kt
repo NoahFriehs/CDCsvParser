@@ -124,6 +124,7 @@ class NetWorthViewModel(
     val seriesCursor = CoreFeed.Cursor()
 
     private var snapshotJob: Job? = null
+    private var fireJob: Job? = null
 
     init {
         refreshSnapshot()
@@ -198,11 +199,12 @@ class NetWorthViewModel(
         refreshFire()
     }
 
-    /** Re-reads the FIRE lines (prices, spending or the series moved). */
+    /** Re-reads the FIRE lines (prices, spending or the series moved); the newest call replaces one still waiting. */
     fun refreshFire() {
-        viewModelScope.launch {
+        fireJob?.cancel()
+        fireJob = viewModelScope.launch {
             val series = fireSeries
-            fire = withContext(io) { orBusy { FireOverview.parse(sheet.fire(series)) } } ?: fire
+            fire = withContext(io) { untilCoreAnswers { FireOverview.parse(sheet.fire(series)) } }
         }
     }
 
@@ -251,7 +253,7 @@ class NetWorthViewModel(
     ) {
         val wait = throttle.waitMs(loading, fireSeries.isNotEmpty())
         if (wait > 0) delay(wait)
-        val built = buildReturns(series, history, benchmark, sheet, io) ?: return
+        val built = buildReturns(series, history, benchmark, sheet, io)
         throttle.built()
         returns = built.state
         if (built.pricedLines != fireSeries) {
@@ -260,17 +262,18 @@ class NetWorthViewModel(
         }
         // A new post (a taught link moves the flows) or new prices.
         if (series !== bridgesFor?.first || built.pricedLines != bridgesFor?.second) {
-            // Marked only once built: a cancelled or refused build is made up for on the next call.
-            if (refreshBridges(series, built.priced)) bridgesFor = series to built.pricedLines
+            refreshBridges(series, built.priced)
+            // Marked only once built: a cancelled build is made up for on the next call.
+            bridgesFor = series to built.pricedLines
         }
     }
 
-    /** Rebuilds every period's bridge off the main thread (the priced lines or the post moved); false = the core is busy. */
-    private suspend fun refreshBridges(series: ChartSeries?, portfolio: ReturnSeriesBuilder.PricedSeries?): Boolean {
+    /** Rebuilds every period's bridge off the main thread (the priced lines or the post moved). */
+    private suspend fun refreshBridges(series: ChartSeries?, portfolio: ReturnSeriesBuilder.PricedSeries?) {
         val priced = portfolio?.lines.orEmpty()
-        if (series == null) return true
+        if (series == null) return
         val months = flowMonths?.takeIf { it.first === series }?.second
-            ?: (withContext(io) { orBusy { FlowLines.parse(sheet.flows()).months } } ?: return false)
+            ?: withContext(io) { untilCoreAnswers { FlowLines.parse(sheet.flows()).months } }
                 .also { flowMonths = series to it }
         bridges = withContext(io) {
             val (bankLines, sheetLines) = series.netWorth
@@ -290,7 +293,6 @@ class NetWorthViewModel(
                 )
             }
         }
-        return true
     }
 }
 
@@ -304,7 +306,7 @@ class ReturnsBuild(val state: NetWorthViewModel.ReturnsState?, val priced: Retur
  * series with the pass's published cache (no network), the core computes
  * the metric lines on the cpp-core thread. With a [benchmark] (the value
  * chart's pick) the lines carry its closes, and the core adds the same
- * money's returns in it. null = the core is busy (the shown returns stay).
+ * money's returns in it. A busy core is asked again (the shown returns stay).
  */
 suspend fun buildReturns(
     series: ChartSeries?,
@@ -313,7 +315,7 @@ suspend fun buildReturns(
     sheet: SheetSource,
     io: CoroutineDispatcher,
     memo: PricedMemo = PricedMemo(),
-): ReturnsBuild? = withContext(io) {
+): ReturnsBuild = withContext(io) {
     // All of it off the main thread: the price pass re-runs this every few
     // hundred ms, and a benchmark switch walks every day of the ledger.
     if (series == null) return@withContext ReturnsBuild(null, null)
@@ -348,14 +350,14 @@ suspend fun buildReturns(
     val metricLines = if (firstDay == null || lines.isEmpty()) {
         null
     } else {
-        orBusy { sheet.returnMetrics(lines) } ?: return@withContext null
+        untilCoreAnswers { sheet.returnMetrics(lines) }
     }
     val metrics = metricLines?.let { ReturnsMetrics.fromLines(it) }
     // A benchmark younger than the window compares over the shared part (a second core run).
     val comparison = if (benchmarkDaily == null || metrics == null) {
         null
     } else {
-        BenchmarkComparison.of(lines, metrics) { orBusy { sheet.returnMetrics(it) } }
+        BenchmarkComparison.of(lines, metrics) { untilCoreAnswers { sheet.returnMetrics(it) } }
     }
     val state = firstDay?.let {
         metrics?.let {
@@ -418,10 +420,8 @@ class PerformanceViewModel(
     ) {
         val wait = throttle.waitMs(loading, returns != null)
         if (wait > 0) delay(wait)
-        buildReturns(chartSeries, history, benchmark, sheet, io, memo)?.let {
-            returns = it.state
-            throttle.built()
-        }
+        returns = buildReturns(chartSeries, history, benchmark, sheet, io, memo).state
+        throttle.built()
     }
 }
 

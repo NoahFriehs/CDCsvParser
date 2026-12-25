@@ -26,7 +26,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.TaxPriceLine
 import at.msd.friehs_bicha.cdcsvparser.app.fxRatesFor
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
-import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
+import at.msd.friehs_bicha.cdcsvparser.core.coreAnswer
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.empty_how_to_get
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.empty_import_broker
@@ -80,7 +80,7 @@ fun IncomeScreen(
     val model = rememberModelPost()
     // One load for both, so the empty state never shows before the salaries are in.
     val loaded by produceState<Pair<IncomeLines.Data, FlowLines.Salaries>?>(null, model) {
-        value = coreOrBusy { loadIncome() to FlowLines.parse(CoreService.query("FLOWS")).salariesByAge } ?: value
+        value = coreAnswer { loadIncome() to FlowLines.parse(CoreService.query("FLOWS")).salariesByAge }
     }
     val data = loaded?.first
     val names = remember(data) { Securities.fundNames(Core.walletsFeed.value.orEmpty()) }

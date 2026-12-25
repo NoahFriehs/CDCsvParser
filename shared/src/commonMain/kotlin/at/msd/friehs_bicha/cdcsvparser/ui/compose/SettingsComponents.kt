@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.coreAnswer
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.clear_key
@@ -245,7 +246,7 @@ internal fun ApiKeyField(
 internal fun VerboseCoreLogSwitch() {
     val scope = rememberCoroutineScope()
     var level by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(Unit) { level = coreOrBusy { CoreService.coreLogLevel() } }
+    LaunchedEffect(Unit) { level = coreAnswer { CoreService.coreLogLevel() } }
     SwitchRow(
         label = stringResource(Res.string.log_verbose_core),
         supporting = stringResource(Res.string.log_verbose_core_help),

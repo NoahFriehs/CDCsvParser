@@ -43,6 +43,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.Backtest
 import at.msd.friehs_bicha.cdcsvparser.app.WatchItemLine
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.coreAnswer
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
@@ -100,7 +101,7 @@ fun WatchlistSection() {
     val history = PriceHistoryPass.history.value
 
     LaunchedEffect(reloadKey, rememberModelPost()) {
-        items = (coreOrBusy { CoreService.sheetLines(WatchItemLine.KIND) } ?: return@LaunchedEffect)
+        items = coreAnswer { CoreService.sheetLines(WatchItemLine.KIND) }
             .mapNotNull { WatchItemLine.parse(it) }
     }
 
@@ -276,7 +277,7 @@ private fun BacktestDialog(
     }
     val portfolio by produceState<ReturnsMetrics?>(null, day, history) {
         // Null when its prices start later: another stretch of time is no comparison.
-        value = coreOrBusy { portfolioWindowMetrics(day, null, history, requireFull = true) }
+        value = coreAnswer { portfolioWindowMetrics(day, null, history, requireFull = true) }
     }
     val result = closes?.let { c -> amount?.let { Backtest.run(it, day, c) } }
 

@@ -41,6 +41,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.TaxLines
 import at.msd.friehs_bicha.cdcsvparser.app.TaxPriceLine
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.coreAnswer
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
@@ -150,7 +151,7 @@ fun TaxScreen(
     var revision by remember { mutableIntStateOf(0) }
     val model = rememberModelPost()
     val taxData by produceState<TaxData?>(null, history, revision, model) {
-        value = coreOrBusy { computeOverview(history.mapValues { it.value.points }) } ?: value
+        value = coreAnswer { computeOverview(history.mapValues { it.value.points }) }
     }
     val overview = taxData?.overview
     // Saveable: Back from a figure's rows returns to the year it was opened on.
