@@ -51,6 +51,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_section
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_total
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
+import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.util.now
@@ -139,7 +140,7 @@ private fun AssetEntryRow(
         val detail = buildString {
             append(categoryLabel)
             append(" \u00B7 ").append(DateFormats.dayTime(row.updated))
-            row.note?.let { append(" \u00B7 ").append(it) }
+            row.note?.let { append(" \u00B7 ").append(Privacy.maskFigures(it)) }
         }
         Text(
             text = detail,

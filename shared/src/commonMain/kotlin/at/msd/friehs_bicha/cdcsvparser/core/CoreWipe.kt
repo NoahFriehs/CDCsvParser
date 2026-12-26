@@ -39,8 +39,9 @@ suspend fun CoreService.Companion.deleteAllData(): DataWipe.Result = withContext
     // Not cancellable: the user may leave the settings page, and half a
     // wipe would bring the data back on the next start.
     // First: a fetch already on the network drops its answer instead
-    // of writing the caches deleted below back, and so does a queued import.
-    WipeEpoch.bumpData()
+    // of writing the caches deleted below back. The data itself counts as
+    // wiped once the core step runs: a wipe refused as busy drops no import.
+    WipeEpoch.bump()
     var coreStateCleared = false
     val failed = mutableSetOf<DataWipe.Step>()
     for (step in DataWipe.STEPS) try {

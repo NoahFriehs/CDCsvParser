@@ -27,12 +27,12 @@ object TypedNumber {
 
     /**
      * [value] as an edit field's text that [parse] reads back to the same
-     * number: plain digits (10 significant), a comma decimal in a German
+     * number: plain digits (15 significant, as the core keeps an entry), a comma decimal in a German
      * locale ("2,125", where "2.125" would read as 2125). "" = not finite.
      */
     fun editText(value: Double, dotGroups: Boolean = dotsGroup()): String {
         if (!value.isFinite()) return ""
-        val plain = Decimal.trimmed(Fmt.significant(value, 10))
+        val plain = Decimal.trimmed(Fmt.significant(value, 15))
         return if (dotGroups) plain.replace('.', ',') else plain
     }
 

@@ -62,7 +62,7 @@ internal suspend fun e1kvReport(year: Int, data: E1kvLines.Year?, o: TaxLines.Ov
         lines += E1kvLines.ReportLine.Row("KZ ${kz.code}  " + getString(kzLabel(kz.code)), E1kvLines.formAmount(kz.amountEur))
     }
     data?.notes.orEmpty().forEach { note ->
-        noteText(note, { res, args -> getString(res, *args) }, { res, n -> getPluralString(res, n, n) })?.let(::paragraph)
+        noteText(note, masked = false, { res, args -> getString(res, *args) }, { res, n -> getPluralString(res, n, n) })?.let(::paragraph)
     }
     val checks = TaxLines.filingChecks(o, year)
     if (checks.isNotEmpty()) {

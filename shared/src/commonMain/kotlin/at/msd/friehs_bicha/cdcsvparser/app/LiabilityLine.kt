@@ -138,9 +138,9 @@ data class LiabilityLine(
          * that C strips, so they come off again here (not inside an
          * exponent part).
          */
-        fun formatDecimal(value: Double): String {
+        fun formatDecimal(value: Double, digits: Int = 10): String {
             val v = if (value.isFinite() && value >= 0.0) value else 0.0
-            val s = Fmt.significant(v, 10)
+            val s = Fmt.significant(v, digits)
             // Plain digits also for tiny amounts (the core line reads either, people read these).
             if (s.contains('e') || s.contains('E')) return Decimal.trimmed(s)
             return if ('.' in s) s.trimEnd('0').trimEnd('.') else s

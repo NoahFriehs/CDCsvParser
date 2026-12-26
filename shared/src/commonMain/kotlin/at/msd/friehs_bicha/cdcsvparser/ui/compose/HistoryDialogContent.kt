@@ -171,7 +171,7 @@ fun HistoryDialogContent(
         val deleted = targets.filter { it.delete() }
         removeFromList(deleted)
         if (deleted.isNotEmpty()) onDeleted(deleted, false)
-        if (files.isEmpty()) onEmpty()
+        if (files.isEmpty() && ImportDispatch.pendingDeletes.isEmpty) onEmpty()
     }
 
     // A swipe with an undo: the row leaves at once, the file only when the
@@ -229,7 +229,7 @@ fun HistoryDialogContent(
                 val deleted = onPurge(purgeCandidates)
                 if (deleted.isNotEmpty()) {
                     removeFromList(deleted)
-                    if (files.isEmpty()) onEmpty()
+                    if (files.isEmpty() && ImportDispatch.pendingDeletes.isEmpty) onEmpty()
                 }
             },
             onDismiss = { purgeToConfirm = false },

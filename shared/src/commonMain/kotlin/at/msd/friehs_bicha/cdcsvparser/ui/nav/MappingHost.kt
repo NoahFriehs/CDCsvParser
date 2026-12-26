@@ -64,7 +64,11 @@ fun MappingHost(
     val raw = bytes ?: return
     // The stored file is the pick read this way.
     val stored = remember(raw) { detectCharset(raw) }
-    var charset by rememberSaveable(draftId) { mutableStateOf(stored) }
+    val original = remember(raw) { ImportDispatch.originalOf(file.name) != null }
+    // With the choice: whether it was made for the picked bytes, which a killed process no longer has.
+    var chosen by rememberSaveable(draftId) { mutableStateOf<String?>(null) }
+    var chosenForOriginal by rememberSaveable(draftId) { mutableStateOf(original) }
+    val charset = startCharset(chosen, chosenForOriginal, original, stored)
     val lines = remember(raw, charset) { decodeText(raw, charset).removePrefix("\uFEFF").lines().dropLastWhile { it.isBlank() } }
     val defaultName = stringResource(Res.string.mapping_default_name)
     val initial = remember(raw) { MappingGuess.guess(lines, draftId, defaultName) }
@@ -95,7 +99,10 @@ fun MappingHost(
         initial = initial,
         charsets = TEXT_CHARSETS,
         charset = charset,
-        onCharset = { charset = it },
+        onCharset = {
+            chosen = it
+            chosenForOriginal = original
+        },
         actions = actions,
         onImport = { profile: MappingProfile ->
             scope.launch {
@@ -119,3 +126,11 @@ fun MappingHost(
         onDismiss = onDismiss,
     )
 }
+
+/**
+ * The encoding the editor reads the file in: the user's [chosen] one, else the
+ * file's own ([stored]). [chosenForOriginal] / [original] = the choice was made
+ * for, and the bytes now are, the picked file and not its stored copy.
+ */
+internal fun startCharset(chosen: String?, chosenForOriginal: Boolean, original: Boolean, stored: String): String =
+    chosen?.takeIf { !chosenForOriginal || original } ?: stored

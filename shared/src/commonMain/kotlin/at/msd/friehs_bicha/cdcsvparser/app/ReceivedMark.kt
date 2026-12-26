@@ -2,6 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.app
 
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
+import kotlin.math.abs
 
 /**
  * The user's mark on an incoming transfer someone else sent (sheet kind
@@ -37,6 +38,14 @@ data class ReceivedMark(
 
         /** The delete key of the mark on that row. */
         fun keyOf(coin: String, minute: String, amount: Double): String = KIND + idOf(coin, minute, amount)
+
+        /** Two texts of one amount differ by a unit of the sixth decimal at most (the core matches as loosely). */
+        private const val AMOUNT_TOLERANCE = 1.1e-6
+
+        /** The mark on that row among [marks]. */
+        fun on(marks: List<ReceivedMark>, coin: String, minute: String, amount: Double): ReceivedMark? =
+            marks.filter { it.coin == coin && it.minute == minute && abs(it.amount - amount) <= AMOUNT_TOLERANCE }
+                .minByOrNull { abs(it.amount - amount) }
 
         fun parse(line: String): ReceivedMark? {
             val f = line.split(';')

@@ -45,13 +45,15 @@ class CoreModelFlowTest {
         var held = emptyList<String>()
         var failedLines = 0
         val verbs = mutableListOf<String>()
+        var onInit: () -> Unit = {}
         private var live = false
 
         override fun staticPrice(symbol: String) = 0.0
 
         private fun restore() {
-            rows = if (saveReadable) savedRows else emptyList()
-            sheet = savedSheet
+            val stored = File(saveDir(), "state").exists()
+            rows = if (saveReadable && stored) savedRows else emptyList()
+            sheet = if (stored) savedSheet else emptyList()
         }
 
         override fun call(verb: String, payload: ByteArray): ByteArray? {
@@ -59,6 +61,7 @@ class CoreModelFlowTest {
             val fields = payload.decodeToString().split(RS)
             return when (verb) {
                 CoreCodec.INIT -> {
+                    onInit()
                     val known = live
                     live = true
                     if (!known && fields[1].isNotEmpty()) restore()
@@ -80,6 +83,7 @@ class CoreModelFlowTest {
                 }
                 CoreCodec.LOAD -> "OK".also { restore() }
                 CoreCodec.SAVE -> {
+                    if (!LocalData.keeps) return flag(true).encodeToByteArray()
                     savedRows = rows
                     savedSheet = sheet
                     saveDir().mkdirs()
@@ -327,6 +331,67 @@ class CoreModelFlowTest {
         }
         settle()
         assertFalse(CoreCodec.INIT_WITH_DATA in core.verbs)
+    }
+
+    /** The rebuild a running start queues at its end must not bring the deleted data back. */
+    @Test
+    fun aWipeDuringTheFirstStepOfAStartIsTheLastWord() {
+        file("a.csv", "h", "a1")
+        file("b.csv", "h", "b1")
+        ImportPrefs.modelFiles = listOf("a.csv", "b.csv")
+        saved(listOf("a1", "b1"))
+        val epoch = WipeEpoch.current()
+        var wipe: Thread? = null
+        core.onInit = {
+            core.onInit = {}
+            wipe = thread { runBlocking { CoreService.deleteAllData() } }
+            while (WipeEpoch.current() == epoch) Thread.sleep(5)
+        }
+        service.dispatchFastStart()
+        settle()
+        wipe!!.join(20_000)
+        settle()
+        assertFalse(CoreCodec.INIT_WITH_DATA in core.verbs)
+        assertEquals(emptyList<String>(), core.rows)
+        assertFalse(File(tmp.root, "save/state").exists())
+    }
+
+    @Test
+    fun anOpenAppWhoseSavedRowsAreDamagedRebuildsThemToo() {
+        file("a.csv", "h", "a1")
+        ImportPrefs.modelFiles = listOf("a.csv")
+        saved(listOf("a1"), sheet = listOf("L;loan"), readable = false)
+        service.dispatchSavedModel()
+        settle()
+        assertEquals(listOf("a1"), core.rows)
+        assertEquals(listOf("L;loan"), core.sheet)
+    }
+
+    @Test
+    fun aStartThatCanShowNothingSaysSo() {
+        file("a.csv", "h", "BAD")
+        ImportPrefs.modelFiles = listOf("a.csv")
+        saved(listOf("a1"), readable = false)
+        val errors = CoreService.errorCounter.value ?: 0
+        start()
+        assertEquals(errors + 1, CoreService.errorCounter.value ?: 0)
+    }
+
+    /** Nothing is stored in this mode: the session's rows are the only copy. */
+    @Test
+    fun aFailedSecondReadKeepsTheRowsOfASessionThatStoresNothing() {
+        LocalData.set(false)
+        fun session(name: String, text: String) = Path(AppDirs.filesDir, name).writeText(text)
+        session("a.csv", "h\na1\n")
+        session("b.csv", "h\nb1\n")
+        CoreService.onCoreThread { service.parseCombinedSelection(listOf("a.csv", "b.csv"), 0) }
+        CoreService.sheetUpsert("L;loan")
+        assertEquals(listOf("a1", "b1"), core.rows)
+        session("b.csv", "h\nBAD\n")
+        CoreService.onCoreThread { service.parseCombinedSelection(listOf("a.csv", "b.csv"), 0, savedModel = true) }
+        settle()
+        assertTrue("a1" in core.rows)
+        assertEquals(listOf("L;loan"), core.sheet)
     }
 
     @Test

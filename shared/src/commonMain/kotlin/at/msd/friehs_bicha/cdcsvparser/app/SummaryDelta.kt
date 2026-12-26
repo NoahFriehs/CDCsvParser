@@ -203,7 +203,12 @@ data class SummaryDelta(
                 headlineEur = headline,
                 isNetWorth = !sheetEmpty,
                 deltaEur = deltaEur,
-                deltaPercent = if (sheetEmpty) deltaPercent else netWorthPercent(headline, deltaEur, sheetChange),
+                deltaPercent = when {
+                    !sheetEmpty -> netWorthPercent(headline, deltaEur, sheetChange)
+                    // Bank money is in the headline, not in the wallets the change was read from.
+                    deltaEur != null && deltaPercent != null -> netWorthPercent(headline, deltaEur, 0.0) ?: deltaPercent
+                    else -> deltaPercent
+                },
                 basis = basis,
             )
         }

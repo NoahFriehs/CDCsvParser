@@ -36,7 +36,8 @@ class CoreToolSource : AssistantTools.ToolSource {
     override fun netWorthLine(): String? = CoreService.netWorthSnapshot().firstOrNull { it.startsWith("NW;") }
 
     override fun wallets(): List<AssistantTools.WalletRow> {
-        val wallets = Core.walletsFeed.value.orEmpty()
+        // The feed also holds the bookkeeping entries of coins moved in or out.
+        val wallets = Core.walletsFeed.value.orEmpty().filterNot { it.isOutsideWallet }
         val prices = HeldPrices.fromCache(wallets.map { it.currencyType })
         val names = Securities.fundNames(wallets)
         return wallets.map { w ->

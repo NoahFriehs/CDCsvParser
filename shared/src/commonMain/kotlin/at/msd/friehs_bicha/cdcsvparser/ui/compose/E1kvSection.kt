@@ -222,18 +222,19 @@ fun kzLabel(code: Int): StringResource = when (code) {
     else -> Res.string.e1kv_kz_998
 }
 
-/** A note's EUR argument ("3000.00") in the display locale, unmasked like the PDF it also feeds. */
-internal fun noteAmount(arg: String?): String =
-    arg?.toDoubleOrNull()?.let { StringHelper.formatAmountToString(it, 2, "", respectPrivacy = false).trim() } ?: arg.orEmpty()
+/** A note's EUR argument ("3000.00") in the display locale; [masked] = the screen's, which follows the privacy mode (the PDF does not). */
+internal fun noteAmount(arg: String?, masked: Boolean): String =
+    arg?.toDoubleOrNull()?.let { StringHelper.formatAmountToString(it, 2, "", respectPrivacy = masked).trim() } ?: arg.orEmpty()
 
 /** The note's text; null for a code this build does not explain. */
 @Composable
 fun noteText(note: E1kvLines.Note): String? =
-    noteText(note, { res, args -> stringResource(res, *args) }, { res, n -> pluralStringResource(res, n, n) })
+    noteText(note, masked = true, { res, args -> stringResource(res, *args) }, { res, n -> pluralStringResource(res, n, n) })
 
 /** [noteText] outside the composition (the PDF): the caller's own way to read a text. */
 internal inline fun noteText(
     note: E1kvLines.Note,
+    masked: Boolean,
     string: (StringResource, Array<Any>) -> String,
     plural: (PluralStringResource, Int) -> String,
 ): String? = when (note.code) {
@@ -241,9 +242,9 @@ internal inline fun noteText(
     "NOFORM" -> string(Res.string.e1kv_note_noform, arrayOf(note.arg.orEmpty()))
     "WITHHELD" -> string(Res.string.e1kv_note_withheld, emptyArray())
     "FOREIGN_WHT" -> string(Res.string.e1kv_note_foreign_wht, emptyArray())
-    "WHT_CAPPED" -> string(Res.string.e1kv_note_wht_capped, arrayOf(noteAmount(note.arg)))
+    "WHT_CAPPED" -> string(Res.string.e1kv_note_wht_capped, arrayOf(noteAmount(note.arg, masked)))
     "CRYPTO_INCOME" -> string(Res.string.e1kv_note_crypto_income, emptyArray())
-    "FREIGRENZE" -> string(Res.string.e1kv_note_freigrenze, arrayOf(noteAmount(note.arg)))
+    "FREIGRENZE" -> string(Res.string.e1kv_note_freigrenze, arrayOf(noteAmount(note.arg, masked)))
     "INCOMPLETE" -> string(Res.string.e1kv_note_incomplete, emptyArray())
     "DEEMED" -> string(Res.string.e1kv_note_deemed, emptyArray())
     "NETSALE" -> string(Res.string.e1kv_note_netsale, emptyArray())
@@ -251,8 +252,8 @@ internal inline fun noteText(
     "UNCOVERED" -> note.arg?.toIntOrNull()?.let { plural(Res.plurals.e1kv_note_uncovered, it) }
     "NOTAXROW" -> note.arg?.toIntOrNull()?.let { plural(Res.plurals.e1kv_note_notaxrow, it) }
     "SPEC" -> string(Res.string.e1kv_note_spec, emptyArray())
-    "SPEC_FREI" -> string(Res.string.e1kv_note_spec_frei, arrayOf(noteAmount(note.arg)))
-    "SPEC_LOSS" -> string(Res.string.e1kv_note_spec_loss, arrayOf(noteAmount(note.arg)))
+    "SPEC_FREI" -> string(Res.string.e1kv_note_spec_frei, arrayOf(noteAmount(note.arg, masked)))
+    "SPEC_LOSS" -> string(Res.string.e1kv_note_spec_loss, arrayOf(noteAmount(note.arg, masked)))
     "OPT2022" -> note.arg?.toIntOrNull()?.let { plural(Res.plurals.e1kv_note_opt2022, it) }
     "OPT2022ON" -> note.arg?.toIntOrNull()?.let { plural(Res.plurals.e1kv_note_opt2022_on, it) }
     "OLDREWARD" -> note.arg?.toIntOrNull()?.let { plural(Res.plurals.e1kv_note_oldreward, it) }

@@ -100,4 +100,4 @@ internal fun priceHistoryCodes(currencies: Collection<String>): List<String> =
 
 /** Money spent per currency (EUR), summed over its wallets: the cost share of an unpriced holding. */
 internal fun walletCosts(wallets: List<Wallet>): Map<String, Double> =
-    wallets.groupBy { it.currencyType }.mapValues { (_, ws) -> ws.sumOf { it.moneySpent.toDouble() } }
+    wallets.filterNot { it.isOutsideWallet }.groupBy { it.currencyType }.mapValues { (_, ws) -> ws.sumOf { it.moneySpent.toDouble() } }

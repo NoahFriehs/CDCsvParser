@@ -28,6 +28,7 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -117,13 +118,16 @@ fun WatchlistSection() {
         )
         if (items.isEmpty()) SectionEmpty(stringResource(Res.string.watchlist_empty))
         items.forEach { item ->
-            WatchRow(
-                item = item,
-                history = history,
-                onClick = { backtest = item.symbol },
-                onDelete = { removing = item },
-            )
-            Spacer(Modifier.height(8.dp))
+            // The row keeps its closes: after a removal the next one must not take them over.
+            key(item.id) {
+                WatchRow(
+                    item = item,
+                    history = history,
+                    onClick = { backtest = item.symbol },
+                    onDelete = { removing = item },
+                )
+                Spacer(Modifier.height(8.dp))
+            }
         }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = { backtest = "" }, modifier = Modifier.a11yTarget()) {

@@ -12,6 +12,8 @@ import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.AppTypePrefs
 import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
 import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
+import at.msd.friehs_bicha.cdcsvparser.util.LocalData
+import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.launch
 import kotlinx.io.files.Path
 import kotlinx.io.IOException
@@ -120,10 +122,15 @@ internal fun CoreService.handleStartService() {
 
 /** A rebuild that lost rows gives way to the save it started from (core thread). */
 internal fun CoreService.backToSavedModel() {
-    FileLog.w(TAG, "The rebuild read less than the saved model holds; the saved one stays.")
-    load(savePath)
-    lastParseBudgetCut = false
-    lastParseUnprocessedRows = 0
+    if (LocalData.keeps) {
+        FileLog.w(TAG, "The rebuild read less than the saved model holds; the saved one stays.")
+        load(savePath)
+        lastParseBudgetCut = false
+        lastParseUnprocessedRows = 0
+    } else {
+        // Nothing is stored: a load would empty the only copy, entries included.
+        FileLog.w(TAG, "The rebuild read less than before and no save holds the rest; what was read stays.")
+    }
     checkAndSetModes()
     provideDataToActivity()
 }
@@ -151,11 +158,16 @@ internal fun CoreService.latestImportedCsv(): Path? =
  * the file) stays out.
  */
 internal fun CoreService.rebuildCppStateFrom(csvFile: Path, savedModel: Boolean = true) {
+    // Without a readable save nothing is on screen: the failure is the answer.
+    fun failed() {
+        if (!savedModel) errorCounter.post((errorCounter.value ?: 0) + 1)
+    }
     launchUnlessWiped {
         val data = try {
             FileUtil.getFileContent(csvFile)
         } catch (e: IOException) {
             FileLog.e(TAG, "Fast-start rebuild: reading ${csvFile.name} failed: $e")
+            failed()
             return@launchUnlessWiped
         }
         // Same header resolution as a single import: a distinctive header
@@ -169,6 +181,7 @@ internal fun CoreService.rebuildCppStateFrom(csvFile: Path, savedModel: Boolean 
         val coreMode = CoreModeMapper.toCoreMode(appType)
         if (coreMode == null) {
             FileLog.w(TAG, "Fast-start rebuild: $appType unsupported by the C++ core, keeping the local values.")
+            failed()
             return@launchUnlessWiped
         }
         CoreFx.handCachedRates()
@@ -200,6 +213,26 @@ internal fun CoreService.rebuildCppStateFrom(csvFile: Path, savedModel: Boolean 
             followUpNativeFx()
         } else {
             FileLog.w(TAG, "Fast start (C++): background rebuild failed, keeping the posted leg-1 values.")
+            failed()
         }
     }
+}
+
+private val damagedRebuildQueued = atomic(false)
+
+/**
+ * The saved rows cannot be read and the start did not rebuild (fast start
+ * off): they come back from the model's files. Asked for by every reader until
+ * the model is live, queued once. No recorded file = nothing was imported.
+ */
+internal fun CoreService.rebuildDamagedSave() {
+    val files = ImportPrefs.modelFiles.filter { Path(AppDirs.filesDir, it).exists() }
+    if (files.isEmpty() || !damagedRebuildQueued.compareAndSet(false, true)) return
+    FileLog.w(TAG, "No readable saved rows; rebuilding them from the model's files.")
+    if (files.size == 1) {
+        rebuildCppStateFrom(Path(AppDirs.filesDir, files[0]), savedModel = false)
+    } else {
+        launchUnlessWiped { parseCombinedSelection(files, AppTypePrefs.selectedType.ordinal) }
+    }
+    scope.launch { damagedRebuildQueued.value = false }
 }

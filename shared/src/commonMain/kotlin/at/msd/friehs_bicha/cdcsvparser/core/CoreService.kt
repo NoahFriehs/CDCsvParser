@@ -232,6 +232,8 @@ class CoreService private constructor() {
                 if (getModes() == 0) return
                 provideDataToActivity()
                 resumeNativeFx()
+            } else {
+                rebuildDamagedSave()
             }
         } else {
             init(logFilePath, "")
@@ -518,6 +520,9 @@ class CoreService private constructor() {
          * the emptied state re-posted. false = no live core to clear.
          */
         internal fun clearCoreState(): Boolean = onCoreThread {
+                // Here, not when the wipe was asked for: whatever is queued
+                // by now, also by a start that still ran, is from before it.
+                WipeEpoch.bumpData()
                 // The user's sheet (liabilities, goals, alerts,
                 // manual rows, ...) lives beside the import
                 // state, which clearAll keeps it through: it

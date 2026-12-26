@@ -185,7 +185,7 @@ object ImportDispatch {
         if (selection.size < 2) return false
         val mode = AppTypePrefs.selectedType.ordinal
         FileLog.d(TAG, "Import dispatched: combined ${selection.size} file(s) (mode $mode)")
-        publish(dedupNote = false)
+        publish(dedupNote = false, importNumber = CoreService.nextImport)
         Benchmarker.start()
         core.importCombined(selection, mode, toCloud = cloudSync && cloudSignedIn())
         return true

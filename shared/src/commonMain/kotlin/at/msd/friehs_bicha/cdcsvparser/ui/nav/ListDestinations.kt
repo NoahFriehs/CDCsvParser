@@ -63,6 +63,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.rowKindLabel
 import at.msd.friehs_bicha.cdcsvparser.ui.display.rowSourceOf
 import at.msd.friehs_bicha.cdcsvparser.ui.display.shownTransactionHash
 import at.msd.friehs_bicha.cdcsvparser.ui.display.titleCaseKind
+import at.msd.friehs_bicha.cdcsvparser.ui.display.pageAmount
 import at.msd.friehs_bicha.cdcsvparser.ui.display.toSideLabel
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.walletDailyValues
@@ -228,11 +229,11 @@ fun TransactionDetailDestination(transactionId: Int, onGone: () -> Unit, onEditM
         type = kindLabel?.let { stringResource(it) } ?: titleCaseKind(rawType),
         date = tx.date?.let(::formatTransactionDate).orEmpty(),
         description = Privacy.maskFigures(tx.description),
-        amount = StringHelper.formatAmountToString(tx.amount, 6, assetLabel(tx)),
+        amount = StringHelper.formatAmountToString(pageAmount(tx), 6, assetLabel(tx)),
         toAmount = tx.toAmount?.takeIf { it != 0.0 }?.let { to ->
             tx.toCurrency?.takeIf { it != "" }?.let { StringHelper.formatAmountToString(to, 6, it) }
         },
-        toLabel = stringResource(toSideLabel(tx.amount)),
+        toLabel = stringResource(toSideLabel(pageAmount(tx))),
         txHash = shownTransactionHash(tx.transHash, tx.isCard),
         currency = tx.currencyType,
         valueEur = priced?.firstOrNull()?.nativeAmount?.takeIf { it != UNKNOWN_VALUE },
@@ -255,10 +256,10 @@ private fun receivedSlot(tx: Transaction): (@Composable () -> Unit)? {
     val mark by produceState<ReceivedMark?>(null, revision, rememberModelPost()) {
         val lines = coreAnswer { CoreService.sheetLines(ReceivedMark.KIND) }
         value = lines.mapNotNull(ReceivedMark::parse)
-            .firstOrNull { it.id == ReceivedMark.idOf(tx.currencyType, minute, amount) }
+            .let { ReceivedMark.on(it, tx.currencyType, minute, amount) }
         known = true
     }
-    return { ReceivedSection(tx.currencyType, minute, amount, mark, known, onChanged = { revision++ }) }
+    return { ReceivedSection(tx.currencyType, minute, mark?.amount ?: amount, mark, known, onChanged = { revision++ }) }
 }
 
 private fun sortKeyFor(index: Int): WalletSortKey = when (index) {
@@ -352,13 +353,14 @@ fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> U
         .collectAsStateWithLifecycle(emptyList())
     // Kept per position: another one's figures must not stand under this name while its own are missing.
     var assets by remember(selected?.walletId) { mutableStateOf(WalletAssets()) }
-    var returns by remember(selected?.currencyType) { mutableStateOf<Pair<ReturnsMetrics, LocalDate>?>(null) }
+    var returns by remember(selected?.walletId) { mutableStateOf<Pair<ReturnsMetrics, LocalDate>?>(null) }
     // A new model post re-runs the figures too: its rows are in the value line already.
     val walletSeries = Core.chartSeriesFeed.value?.wallet
     // Read here so a publish of the shared pass re-runs the metric.
     val history = PriceHistoryPass.history.value
-    LaunchedEffect(selected?.currencyType, history, walletSeries) {
-        val currency = selected?.currencyType
+    LaunchedEffect(selected?.walletId, history, walletSeries) {
+        // A bookkeeping entry has no return: the series holds the coins inside the app.
+        val currency = selected?.takeIf { !it.isOutside }?.currencyType
         returns = if (currency == null) null else coreAnswer { walletReturns(currency, history) }
     }
     LaunchedEffect(selected?.walletId, wallets) {

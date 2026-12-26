@@ -238,8 +238,8 @@ private fun WalletHeader(
                 val priceMark = if (wallet.priceEstimated) APPROX_PREFIX else ""
                 val costMark = if (wallet.costEstimated) APPROX_PREFIX else ""
                 Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                    FactBlock(stringResource(Res.string.position_price), facts.priceEur?.let { priceMark + StringHelper.formatAmountToString(it) }, Modifier.weight(1f))
-                    FactBlock(stringResource(Res.string.position_avg_cost), facts.avgCostEur?.let { costMark + StringHelper.formatAmountToString(it) }, Modifier.weight(1f))
+                    FactBlock(stringResource(Res.string.position_price), facts.priceEur?.let { priceMark + StringHelper.formatPrice(it) }, Modifier.weight(1f))
+                    FactBlock(stringResource(Res.string.position_avg_cost), facts.avgCostEur?.let { costMark + StringHelper.formatPrice(it) }, Modifier.weight(1f))
                     FactBlock(
                         stringResource(Res.string.position_today),
                         facts.dayChange?.let { priceMark + StringHelper.formatTrendPercent(it) },

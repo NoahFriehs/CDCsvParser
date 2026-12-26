@@ -36,6 +36,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_supercharger_dep
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_supercharger_reward_to_app_credited
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_supercharger_withdrawal
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_viban_purchase
+import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionType
 import org.jetbrains.compose.resources.StringResource
 
@@ -119,6 +120,9 @@ fun rowKindLabel(
  * row whose own amount arrived ([amount] > 0: a purchase, a swap) paid with
  * it, a row whose own amount left (a sale) received it.
  */
+/** The amount a row's own page names: the one its list row shows. */
+fun pageAmount(tx: Transaction): Double = tx.shownAmount
+
 fun toSideLabel(amount: Double): StringResource =
     if (amount > 0.0) Res.string.given_amount else Res.string.to_amount
 

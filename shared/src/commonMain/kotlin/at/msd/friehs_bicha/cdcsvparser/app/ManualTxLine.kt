@@ -147,14 +147,17 @@ data class ManualTxLine(
             return buildLine(ManualTxLine(id, at, type, sym, qty, eurValue, n.ifEmpty { null }))
         }
 
+        /** What the core keeps of an entry: every digit a double holds for sure. */
+        private const val ENTRY_DIGITS = 15
+
         fun buildLine(t: ManualTxLine): String = buildString {
             append(KIND).append(';')
             append(t.id).append(';')
             append(CORE_WALL_CLOCK.format(t.time)).append(';')
             append(t.type.token).append(';')
             append(LiabilityLine.escapeField(t.symbol)).append(';')
-            append(LiabilityLine.formatDecimal(t.amount)).append(';')
-            append(LiabilityLine.formatDecimal(t.eur)).append(';')
+            append(LiabilityLine.formatDecimal(t.amount, ENTRY_DIGITS)).append(';')
+            append(LiabilityLine.formatDecimal(t.eur, ENTRY_DIGITS)).append(';')
             append(t.note?.let { LiabilityLine.escapeField(it) } ?: "-")
         }
 
