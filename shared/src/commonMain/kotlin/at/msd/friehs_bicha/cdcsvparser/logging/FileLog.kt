@@ -5,14 +5,17 @@ import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 import at.msd.friehs_bicha.cdcsvparser.util.LogPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.serialDispatcher
 import at.msd.friehs_bicha.cdcsvparser.util.writeText
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.IOException
 import kotlinx.io.files.Path
 import kotlin.concurrent.Volatile
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * This class is used to log to a file.
@@ -46,6 +49,7 @@ class FileLog {
 
         // Bounded, oldest out: the lines wait here while the file cannot be opened.
         private val logQueue = Channel<LogEntry>(MAX_QUEUED_LINES, BufferOverflow.DROP_OLDEST)
+        private val emptying = Channel<CompletableDeferred<Boolean>>(Channel.UNLIMITED)
         private var writer: Job? = null
         private val writerScope = CoroutineScope(serialDispatcher("filelog-writer"))
 
@@ -93,7 +97,7 @@ class FileLog {
         private fun startWriterThread() {
             if (writer?.isActive == true) return
             writer = writerScope.launch {
-                LogFileWriter(logQueue, console, { logFileEpoch }, keep = { LocalData.keeps }, file = { getLogFiles() }).run()
+                LogFileWriter(logQueue, console, { logFileEpoch }, keep = { LocalData.keeps }, emptying = emptying, file = { getLogFiles() }).run()
             }
         }
 
@@ -110,9 +114,16 @@ class FileLog {
             if (LogFileWriter.prepare(getLogFiles(), console)) logFileEpoch++
         }
 
-        /** Empties the app log; false = it could not be written. */
-        fun clearLog(): Boolean {
-            return emptyFile(getLogFiles())
+        /**
+         * Empties the app log; false = it could not be written. The writer
+         * does it: lines it still holds would land in the emptied file.
+         */
+        suspend fun clearLog(): Boolean {
+            if (writer?.isActive != true) return emptyFile(getLogFiles())
+            val request = CompletableDeferred<Boolean>()
+            emptying.trySend(request)
+            // No answer while the writer waits for a file it cannot open; the request stays and goes first then.
+            return withTimeoutOrNull(2.seconds) { request.await() } ?: emptyFile(getLogFiles())
         }
 
         /** Empties the log file [path]; false = it could not be written (a full disk, a missing directory). */

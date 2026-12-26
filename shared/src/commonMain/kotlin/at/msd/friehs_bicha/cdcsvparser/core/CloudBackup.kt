@@ -18,6 +18,9 @@ enum class CloudSaveResult {
     /** No connection: nothing was written, the next start or import tries again. */
     OFFLINE,
     FAILED,
+
+    /** All data was deleted while the save waited or ran: it says nothing about the backup any more. */
+    WIPED,
 }
 
 /**
@@ -35,6 +38,18 @@ object CloudBackup {
      * the document ends under a key the device no longer has.
      */
     suspend fun <T> exclusive(block: suspend () -> T): T = documentLock.withLock { block() }
+
+    /** [exclusive] for a save asked for at [epoch] (a [WipeEpoch] of all data); null = the data was deleted meanwhile, nothing ran. */
+    suspend fun <T : Any> exclusiveUnlessWiped(epoch: Long, block: suspend () -> T): T? =
+        exclusive { if (WipeEpoch.currentData() == epoch) block() else null }
+
+    /** The state after the model changed here without an upload. */
+    fun afterLocalChange(state: State): State = if (state == State.CURRENT) State.WAITING else state
+
+    /** Rows were added without an upload (a sync): the next start or import brings them to the cloud. */
+    fun changedHere() {
+        state = afterLocalChange(state)
+    }
 
     enum class State { CURRENT, WAITING, ASK, FAILED }
 
@@ -74,11 +89,12 @@ object CloudBackup {
         model.takeIf { files -> files.none { typeOfFile(it) == AppType.OwnExport } }
 
     fun saved(result: CloudSaveResult, canAdd: Boolean) {
+        if (result == CloudSaveResult.WIPED) return
         state = when (result) {
             CloudSaveResult.WRITTEN -> State.CURRENT
             CloudSaveResult.NOT_LOADED_HERE -> State.ASK
             CloudSaveResult.OFFLINE -> State.WAITING
-            CloudSaveResult.FAILED -> State.FAILED
+            CloudSaveResult.FAILED, CloudSaveResult.WIPED -> State.FAILED
         }
         _question.value = if (state == State.ASK) Question(canAdd) else null
     }

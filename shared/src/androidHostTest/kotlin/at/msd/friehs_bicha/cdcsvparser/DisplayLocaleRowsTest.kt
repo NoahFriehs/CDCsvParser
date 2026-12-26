@@ -130,4 +130,21 @@ class DisplayLocaleRowsTest {
         assertEquals("1.011,59 €", rows.value.single().nativeAmount)
         job.cancel()
     }
+
+    /** Back from a trade composes the page anew: its first frame needs the rows, or the scroll position is lost. */
+    @Test
+    fun thePositionPageHasItsRowsAtOnceWhenItComesBack() = runTest(dispatcher) {
+        val core = FakeCore()
+        val deposit = Transaction(
+            transactionId = 1, description = "Deposit", walletId = 7, date = LocalDateTime(1970, 1, 1, 0, 0), currencyType = "EUR",
+            amount = 1.0, nativeAmount = 1.0, transactionType = null,
+        )
+        core.transactionsFeed.post(arrayListOf(deposit))
+        core.cardTransactionsFeed.post(arrayListOf())
+        val vm = TransactionsViewModel(core = core, compute = dispatcher)
+        vm.selectWallet(7)
+        val firstVisit = backgroundScope.launch { vm.walletRows.collect {} }
+        firstVisit.cancel()
+        assertEquals(1, vm.walletRows.value.size)
+    }
 }

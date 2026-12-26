@@ -5,7 +5,9 @@ import at.msd.friehs_bicha.cdcsvparser.core.orBusy
 import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.core.CoreModeMapper
+import at.msd.friehs_bicha.cdcsvparser.core.CloudBackup
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.cloudSignedIn
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -74,6 +76,7 @@ object SyncRunner {
                     FileLog.w(TAG, "Sync: core busy, $file import queued")
                     CoreService.importFile(file, mode)
                 }
+                if (imported != false && cloudSignedIn()) CloudBackup.changedHere()
             }
             total += result.added
             done(id)

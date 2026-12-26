@@ -284,13 +284,13 @@ object ImportDispatch {
     }
 
     fun loadFromCloud() {
-        publish(dedupNote = false)
+        publish(dedupNote = false, importNumber = CoreService.nextImport)
         core.loadFromCloud()
     }
 
     /** Loads the cloud backup and adds this device's files to it. */
     fun loadCloudAndAdd() {
-        publish(dedupNote = false)
+        publish(dedupNote = false, importNumber = CoreService.nextImport)
         CoreService.loadCloudAndAdd(AppTypePrefs.selectedType.ordinal)
     }
 

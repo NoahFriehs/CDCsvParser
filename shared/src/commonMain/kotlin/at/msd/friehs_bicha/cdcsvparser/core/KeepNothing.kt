@@ -8,13 +8,9 @@ import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.io.IOException
 import kotlinx.io.files.Path
-
-/** The log writer holds a line for at most a second before it flushes. */
-private const val LOG_FLUSH_MS = 1_500L
 
 /**
  * Switches "Keep no data on this device". On: what is stored goes, the live
@@ -71,7 +67,6 @@ suspend fun CoreService.Companion.clearStoredData(): Boolean = withContext(NonCa
     val widgetsGone = wipeHooks?.clearWidgets() ?: true
     wipeHooks?.forgetSyncProgress()
     runCatching { wipeHooks?.clearCloudCache() }.onFailure { FileLog.w("KeepNothing", "The cloud cache was not cleared: $it") }
-    delay(LOG_FLUSH_MS)
     val logsEmpty = emptyLogs()
     // After the logs were emptied: the line has to outlive them.
     if (!savesGone) FileLog.w("KeepNothing", "A save could not be deleted.")

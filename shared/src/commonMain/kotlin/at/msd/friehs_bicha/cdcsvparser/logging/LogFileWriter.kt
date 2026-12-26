@@ -5,7 +5,9 @@ import at.msd.friehs_bicha.cdcsvparser.util.mkdirs
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import at.msd.friehs_bicha.cdcsvparser.util.writeText
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.selects.onTimeout
@@ -43,6 +45,8 @@ internal class LogFileWriter(
     private val retryDelay: Duration = 5.seconds,
     /** False = the line goes nowhere but the console (the user keeps no data). */
     private val keep: () -> Boolean = { true },
+    /** Asks for an empty file; answered with whether it could be written. */
+    private val emptying: ReceiveChannel<CompletableDeferred<Boolean>> = Channel(),
     private val file: () -> Path,
 ) {
 
@@ -79,9 +83,26 @@ internal class LogFileWriter(
             try {
                 // A select, not withTimeout around receive: a timeout racing
                 // the receive could drop the line it just took.
+                var request: CompletableDeferred<Boolean>? = null
                 val entry = select {
+                    emptying.onReceive {
+                        request = it
+                        null
+                    }
                     entries.onReceive { it }
                     onTimeout(1.seconds) { null }
+                }
+                request?.let {
+                    // What was logged before goes too: written later, it would stand in the emptied file.
+                    while (entries.tryReceive().isSuccess) Unit
+                    try {
+                        buffer.flush()
+                    } catch (_: Exception) {
+                        // The file is emptied anyway.
+                    }
+                    sinceFlush = 0
+                    it.complete(truncate(file()))
+                    continue
                 }
                 if (entry == null) {
                     if (sinceFlush > 0) {
@@ -115,6 +136,14 @@ internal class LogFileWriter(
         } catch (_: Exception) {
             // ignore
         }
+    }
+
+    private fun truncate(path: Path): Boolean = try {
+        path.writeText("")
+        true
+    } catch (e: Exception) {
+        report("Clearing ${path.name} failed: ${e.message}")
+        false
     }
 
     private fun report(message: String) {

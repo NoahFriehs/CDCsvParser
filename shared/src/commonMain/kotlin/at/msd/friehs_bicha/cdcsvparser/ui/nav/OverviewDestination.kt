@@ -158,6 +158,7 @@ class OverviewViewModel : ViewModel() {
                 if (run != null && ImportDispatch.claim(run)) onRunStarted(run)
             }
         }
+        viewModelScope.launch { core.endedWithoutPost.collect(::onEndedWithoutPost) }
     }
 
     private fun onRunStarted(run: ImportRun) {
@@ -170,6 +171,16 @@ class OverviewViewModel : ViewModel() {
         armWatchdog()
         // It may have failed before this screen took it over.
         core.errorCounter.value?.let(::onErrorCount)
+        onEndedWithoutPost(core.endedWithoutPost.value)
+    }
+
+    /** The run changed nothing (its reason was a message of its own): the screen shows the model from before. */
+    private fun onEndedWithoutPost(number: Long) {
+        if (number == 0L || number != runNumber || !isParsing) return
+        FileLog.i(TAG, "Import run ended without a change")
+        watchdog?.cancel()
+        isParsing = false
+        notes?.drop()
     }
 
     val dataCursor = CoreFeed.Cursor()

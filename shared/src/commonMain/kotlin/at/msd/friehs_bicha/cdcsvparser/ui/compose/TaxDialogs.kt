@@ -38,10 +38,12 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_remove
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_save
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_price_field
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_price_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_price_invalid
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_price_title
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** One fund's deemed distribution for a year: save, or remove an entered one. */
@@ -88,14 +90,7 @@ internal fun DeemedDialog(
                         modifier = Modifier.padding(top = 8.dp),
                     )
                 }
-                if (invalid || failed) {
-                    Text(
-                        stringResource(if (invalid) Res.string.tax_deemed_invalid else Res.string.tax_deemed_failed),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                }
+                AmountError(invalid, failed)
             }
         },
         confirmButton = {
@@ -128,11 +123,12 @@ internal fun DeemedDialog(
 internal fun ForeignTaxDialog(year: Int, current: Double?, onDismiss: () -> Unit, onChanged: () -> Unit) {
     var text by remember { mutableStateOf(current?.let { E1kvLines.formAmount(it) }.orEmpty()) }
     var invalid by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     fun write(block: () -> Boolean) {
         scope.launch {
             val ok = coreOrBusy { block() } ?: return@launch
-            if (ok) onChanged() else invalid = true
+            if (ok) onChanged() else failed = true
         }
     }
     AlertDialog(
@@ -146,12 +142,14 @@ internal fun ForeignTaxDialog(year: Int, current: Double?, onDismiss: () -> Unit
                     onValueChange = {
                         text = it
                         invalid = false
+                        failed = false
                     },
                     label = { Text(stringResource(Res.string.tax_deemed_amount)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
-                    isError = invalid,
+                    isError = invalid || failed,
                 )
+                AmountError(invalid, failed)
             }
         },
         confirmButton = {
@@ -186,11 +184,12 @@ internal fun TaxPriceDialog(
 ) {
     var text by remember { mutableStateOf(current?.let { TypedNumber.editText(it) }.orEmpty()) }
     var invalid by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     fun write(block: () -> Boolean) {
         scope.launch {
             val ok = coreOrBusy { block() } ?: return@launch
-            if (ok) onChanged() else invalid = true
+            if (ok) onChanged() else failed = true
         }
     }
     AlertDialog(
@@ -204,12 +203,14 @@ internal fun TaxPriceDialog(
                     onValueChange = {
                         text = it
                         invalid = false
+                        failed = false
                     },
                     label = { Text(stringResource(Res.string.tax_price_field)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
-                    isError = invalid,
+                    isError = invalid || failed,
                 )
+                AmountError(invalid, failed, Res.string.tax_price_invalid)
             }
         },
         confirmButton = {
@@ -229,5 +230,17 @@ internal fun TaxPriceDialog(
                 TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
             }
         },
+    )
+}
+
+/** Why the typed amount was not saved: it is no amount, or the core refused it. */
+@Composable
+private fun AmountError(invalid: Boolean, failed: Boolean, invalidText: StringResource = Res.string.tax_deemed_invalid) {
+    if (!invalid && !failed) return
+    Text(
+        stringResource(if (invalid) invalidText else Res.string.tax_deemed_failed),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.padding(top = 8.dp),
     )
 }

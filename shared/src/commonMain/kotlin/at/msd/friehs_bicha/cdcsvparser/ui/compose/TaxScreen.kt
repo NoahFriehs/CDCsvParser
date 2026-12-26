@@ -37,6 +37,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.sheetDeleteEntry
 import at.msd.friehs_bicha.cdcsvparser.core.sheetUpsert
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_save_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_export_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_exported
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_receipt_24
@@ -53,6 +54,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.platform.SaveTarget
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberFileSaver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -73,11 +75,15 @@ fun TaxScreen(
 ) {
     // Re-run when the shared price pass publishes the coins it was asked for,
     // or an entered deemed distribution changed.
-    val history = PriceHistoryPass.history.value
     var revision by remember { mutableIntStateOf(0) }
     val model = rememberModelPost()
-    val taxData by produceState<TaxData?>(null, history, revision, model) {
-        value = coreAnswer { computeOverview(history.mapValues { it.value.points }) }
+    val taxData by produceState<TaxData?>(null, revision, model) {
+        // Conflated, not a key: a price publish every few hundred ms would cancel a longer calculation again and again.
+        snapshotFlow { PriceHistoryPass.history.value }.conflate().collect { history ->
+            value = coreAnswer { computeOverview(history.mapValues { it.value.points }) }
+            // The end of the pass goes at once.
+            withTimeoutOrNull(REBUILD_INTERVAL_MS) { snapshotFlow { PriceHistoryPass.running.value }.first { !it } }
+        }
     }
     val overview = taxData?.overview
     // Saveable: Back from a figure's rows returns to the year it was opened on.
@@ -91,6 +97,7 @@ fun TaxScreen(
     val exported = stringResource(Res.string.e1kv_exported)
     val exportFailed = stringResource(Res.string.e1kv_export_failed)
     // Only the year is kept: the system's save dialog can outlive this activity (a rotation, a kill behind it).
+    val notSaved = stringResource(Res.string.assets_save_failed)
     var exportYear by rememberSaveable { mutableStateOf<Int?>(null) }
     fun note(text: String) {
         scope.launch { snackbar?.showNow(text) }
@@ -193,10 +200,11 @@ fun TaxScreen(
                     },
                     onOption2022 = { on ->
                         scope.launch {
-                            coreOrBusy {
+                            val ok = coreOrBusy {
                                 if (on) CoreService.sheetUpsert(E1kvLines.OPTION_2022_LINE)
                                 else CoreService.sheetDeleteEntry(E1kvLines.OPTION_2022_KEY)
                             } ?: return@launch
+                            if (!ok) note(notSaved)
                             revision++
                         }
                     },
@@ -222,10 +230,11 @@ fun TaxScreen(
                 neuFirstYears = taxData?.neuFirstYears.orEmpty(),
                 onNeuFirst = { on ->
                     scope.launch {
-                        coreOrBusy {
+                        val ok = coreOrBusy {
                             if (on) CoreService.sheetUpsert(TaxLines.neuFirstLine(shown))
                             else CoreService.sheetDeleteEntry(TaxLines.neuFirstKey(shown))
                         } ?: return@launch
+                        if (!ok) note(notSaved)
                         revision++
                     }
                 },
@@ -273,6 +282,9 @@ fun TaxScreen(
         )
     }
 }
+
+/** While prices load the figures are calculated at most this often. */
+private const val REBUILD_INTERVAL_MS = 5_000L
 
 /** How long an export waits for the figures after the app was restored behind the save dialog. */
 private const val EXPORT_WAIT_MS = 60_000L

@@ -160,7 +160,11 @@ fun LookThroughSection() {
             },
             onRemove = { dim ->
                 scope.launch {
-                    coreOrBusy { CoreService.sheetDeleteEntry("FS" + LookThroughLines.splitId(isin, dim)) } ?: return@launch
+                    val ok = coreOrBusy { CoreService.sheetDeleteEntry("FS" + LookThroughLines.splitId(isin, dim)) } ?: return@launch
+                    if (!ok) {
+                        snackbar?.showSnackbar(saveFailed)
+                        return@launch
+                    }
                     editing = null
                     revision++
                 }

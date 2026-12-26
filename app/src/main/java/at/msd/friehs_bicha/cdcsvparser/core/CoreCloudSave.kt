@@ -33,12 +33,14 @@ private const val TAG = "CoreService"
  * the cipher metadata (version / key model / KDF salt). The
  * mapping + the encryption (incl. the password-model KDF) run on
  * the IO pool - never on the core thread. Without [replace] a document
- * this device neither loaded nor wrote stays as it is.
+ * this device neither loaded nor wrote stays as it is. [epoch] = the
+ * [WipeEpoch] of all data when the save was asked for: the model of a save
+ * that waited through a wipe is empty and must not replace the backup.
  */
-internal suspend fun CoreService.Companion.saveToFireBase(replace: Boolean): CloudSaveResult =
-    CloudBackup.exclusive { writeModelToFireBase(replace) }
+internal suspend fun CoreService.Companion.saveToFireBase(replace: Boolean, epoch: Long): CloudSaveResult =
+    CloudBackup.exclusiveUnlessWiped(epoch) { writeModelToFireBase(replace, epoch) } ?: CloudSaveResult.WIPED
 
-private suspend fun CoreService.Companion.writeModelToFireBase(replace: Boolean): CloudSaveResult {
+private suspend fun CoreService.Companion.writeModelToFireBase(replace: Boolean, epoch: Long): CloudSaveResult {
     val uid = FirebaseAuth.getInstance().currentUser?.uid
     if (uid == null) {
         FileLog.e(TAG, "saveToFireBase: user is null")
@@ -71,6 +73,8 @@ private suspend fun CoreService.Companion.writeModelToFireBase(replace: Boolean)
         val result = FirebaseUtil.replaceUserDoc(uid, Firebase.firestore, docFields) { revision ->
             replace || CloudBackup.mayReplace(revision, known)
         }
+        // The wipe forgot the revisions: storing this one would let the empty model replace the backup.
+        if (WipeEpoch.currentData() != epoch) return CloudSaveResult.WIPED
         when (result) {
             CloudSaveResult.WRITTEN -> {
                 ServicePrefs.setCloudRevision(uid, appSettings.revision)
@@ -78,7 +82,7 @@ private suspend fun CoreService.Companion.writeModelToFireBase(replace: Boolean)
             }
             CloudSaveResult.OFFLINE -> Toasts.show(App.instance, Res.string.cloud_save_waiting)
             CloudSaveResult.FAILED -> Toasts.show(App.instance, Res.string.error_saving_data)
-            CloudSaveResult.NOT_LOADED_HERE -> Unit
+            CloudSaveResult.NOT_LOADED_HERE, CloudSaveResult.WIPED -> Unit
         }
         return result
     } catch (e: CancellationException) {

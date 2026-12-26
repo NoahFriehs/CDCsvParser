@@ -55,6 +55,9 @@ class PickViewModel(
     var question by mutableStateOf<PickQuestion?>(null)
         private set
 
+    /** The question kept from before a kill, while another one or a read goes first. */
+    private var waiting: PickQuestion? = null
+
     /** Shown once, then [consumed]. */
     var result by mutableStateOf<PickResult?>(null)
         private set
@@ -65,16 +68,22 @@ class PickViewModel(
                 val stored = open.load() ?: return@withContext null
                 // Busy or unreadable: asking once more loses nothing.
                 val ask = runCatching { undecided(stored.file) }.getOrDefault(true)
-                stored.takeIf { ask }.also { if (it == null) open.save(null) }
+                stored to ask
+            } ?: return@launch
+            val (stored, ask) = left
+            when {
+                // A new pick made meanwhile goes first.
+                ask && (question != null || reading) -> waiting = stored
+                ask -> question = stored
+                question == null -> open.save(null)
             }
-            // A new pick made meanwhile goes first.
-            if (left != null && question == null && !reading) question = left
         }
     }
 
+    /** Shows [next], else the question that waited. */
     private fun ask(next: PickQuestion?) {
-        question = next
-        open.save(next)
+        question = next ?: waiting.also { waiting = null }
+        open.save(question)
     }
 
     fun picked(files: List<PickedFile>) {
@@ -112,6 +121,7 @@ class PickViewModel(
             unknown.forEach { discard(it.file, it.dedup) }
             if (known.isNotEmpty()) importAll(known.map { it.file to it.dedup })
             result = PickResult(failed, unknown.size, started = known.isNotEmpty())
+            if (waiting != null) ask(null)
         }
     }
 

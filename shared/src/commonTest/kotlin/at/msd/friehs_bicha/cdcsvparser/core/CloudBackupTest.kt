@@ -1,6 +1,11 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -19,6 +24,26 @@ class CloudBackupTest {
         assertEquals(false, CloudBackup.mayReplace("other", known = listOf("r1")))
         assertEquals(false, CloudBackup.mayReplace("other", known = emptyList()))
         assertEquals(false, CloudBackup.mayReplace("", known = emptyList()))
+    }
+
+    @Test
+    fun aSaveThatWaitedThroughAWipeDoesNotRun() = runBlocking {
+        val otherSave = CompletableDeferred<Unit>()
+        launch(start = CoroutineStart.UNDISPATCHED) { CloudBackup.exclusive { otherSave.await() } }
+        val epoch = WipeEpoch.currentData()
+        val waiting = async(start = CoroutineStart.UNDISPATCHED) { CloudBackup.exclusiveUnlessWiped(epoch) { "uploaded" } }
+        WipeEpoch.bumpData()
+        otherSave.complete(Unit)
+        assertEquals(null, waiting.await())
+        assertEquals("uploaded", CloudBackup.exclusiveUnlessWiped(WipeEpoch.currentData()) { "uploaded" })
+    }
+
+    @Test
+    fun rowsAddedWithoutAnUploadLeaveTheBackupWaiting() {
+        assertEquals(CloudBackup.State.WAITING, CloudBackup.afterLocalChange(CloudBackup.State.CURRENT))
+        // An open question or a failure says more than "waiting".
+        assertEquals(CloudBackup.State.ASK, CloudBackup.afterLocalChange(CloudBackup.State.ASK))
+        assertEquals(CloudBackup.State.FAILED, CloudBackup.afterLocalChange(CloudBackup.State.FAILED))
     }
 
     @Test

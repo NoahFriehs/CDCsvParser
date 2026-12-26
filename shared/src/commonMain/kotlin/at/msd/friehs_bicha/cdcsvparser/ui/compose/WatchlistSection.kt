@@ -54,6 +54,7 @@ import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_add
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_save
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_save_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.backtest_amount
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.backtest_bought_at
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.backtest_date
@@ -102,6 +103,8 @@ fun WatchlistSection() {
     val items = loaded.orEmpty()
     var reloadKey by remember { mutableIntStateOf(0) }
     val save = rememberSaveOnce()
+    val snackbar = LocalSnackbarHost.current
+    val notSaved = stringResource(Res.string.assets_save_failed)
     var adding by remember { mutableStateOf(false) }
     var backtest by remember { mutableStateOf<String?>(null) }
     var removing by remember { mutableStateOf<WatchItemLine?>(null) }
@@ -147,8 +150,9 @@ fun WatchlistSection() {
             destructive = true,
             onConfirm = {
                 scope.launch {
-                    coreOrBusy { CoreService.sheetDeleteEntry(WatchItemLine.KIND + item.id) } ?: return@launch
+                    val ok = coreOrBusy { CoreService.sheetDeleteEntry(WatchItemLine.KIND + item.id) } ?: return@launch
                     reloadKey++
+                    if (!ok) snackbar?.showNow(notSaved)
                 }
             },
             onDismiss = { removing = null },

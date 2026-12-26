@@ -244,7 +244,8 @@ fun ImportProfilesSheet(onDismiss: () -> Unit) {
             destructive = true,
             onConfirm = {
                 scope.launch {
-                    coreOrBusy { CoreService.deleteProfile(profile.id) } ?: return@launch
+                    val ok = coreOrBusy { CoreService.deleteProfile(profile.id) } ?: return@launch
+                    message = if (ok) null else notSaved
                     version++
                 }
             },

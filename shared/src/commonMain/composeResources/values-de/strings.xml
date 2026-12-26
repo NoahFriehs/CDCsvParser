@@ -772,6 +772,7 @@
     <string name="tax_price_field">EUR je Einheit</string>
     <string name="tax_deemed_amount">Betrag (EUR)</string>
     <string name="tax_deemed_invalid">Einen Betrag von 0 oder mehr eingeben.</string>
+    <string name="tax_price_invalid">Einen Preis über 0 eingeben.</string>
     <string name="tax_deemed_failed">Der Betrag konnte nicht gespeichert werden.</string>
     <string name="tax_deemed_save">Speichern</string>
     <string name="tax_deemed_remove">Entfernen</string>

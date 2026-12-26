@@ -14,7 +14,6 @@ import at.msd.friehs_bicha.cdcsvparser.util.exists
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.minutes
-import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -43,11 +42,26 @@ class CoreService private constructor() {
 
     /** An import of the user's: counted when queued and when it runs, so its posts are told from an older one's. */
     private fun launchImport(block: suspend CoroutineScope.() -> Unit) {
-        importsQueued.incrementAndGet()
+        val number = imports.queue()
         val epoch = WipeEpoch.currentData()
         scope.launch {
-            importsStarted.incrementAndGet()
-            if (WipeEpoch.currentData() == epoch) block() else FileLog.i(TAG, "All data was deleted; queued import dropped.")
+            imports.begin(number)
+            if (WipeEpoch.currentData() == epoch) return@launch block()
+            FileLog.i(TAG, "All data was deleted; queued import dropped.")
+            imports.endWithoutPost(number)
+        }
+    }
+
+    /**
+     * A cloud load, counted like an import: [load] calls its argument once the
+     * backup arrived, until then a post still shows the model from before.
+     * A load that changed nothing and reported no error ends its run here.
+     */
+    private fun launchCloudLoad(load: suspend (onArrived: () -> Unit) -> Boolean) {
+        val number = imports.queue()
+        scope.launch {
+            val errors = errorCounter.value
+            if (!load { imports.begin(number) } && errorCounter.value == errors) imports.endWithoutPost(number)
         }
     }
 
@@ -182,18 +196,18 @@ class CoreService private constructor() {
 
     /** The other answer: the backup becomes the base and this device's files are added to it. */
     fun dispatchLoadCloudAndAdd(mode: Int) {
-        val sync = cloudSync ?: return
-        scope.launch {
-            val files = CloudBackup.filesToAdd(ImportPrefs.modelFiles) { typeOfFile(it) } ?: return@launch
-            if (!sync.load(this@CoreService)) return@launch
+        launchCloudLoad { onArrived ->
+            val sync = cloudSync ?: return@launchCloudLoad false
+            val files = CloudBackup.filesToAdd(ImportPrefs.modelFiles) { typeOfFile(it) } ?: return@launchCloudLoad false
+            if (!sync.load(this@CoreService, onArrived)) return@launchCloudLoad false
             val landed = files.filterNot { it in ImportPrefs.modelFiles }.map { handleFileImport(it, mode) }
             if (landed.any { it }) uploadAfter(landed = true, emptiedByUser = false)
+            true
         }
     }
 
     fun dispatchLoadFromCloud() {
-        val sync = cloudSync ?: return
-        scope.launch { sync.load(this@CoreService) }
+        launchCloudLoad { onArrived -> cloudSync?.load(this@CoreService, onArrived) ?: false }
     }
 
     fun dispatchSaveToCloud(emptiedByUser: Boolean) {
@@ -613,13 +627,12 @@ class CoreService private constructor() {
 
         val parsedDataFeed = CoreFeed<ParseData>()
 
-        private val importsQueued = atomic(0L)
-        private val importsStarted = atomic(0L)
+        internal val imports = ImportCount()
 
         /** The number the next queued import gets: its posts come once [startedImports] reached it. */
-        val nextImport: Long get() = importsQueued.value + 1
+        val nextImport: Long get() = imports.next
 
-        val startedImports: Long get() = importsStarted.value
+        val startedImports: Long get() = imports.started
         val chartSeriesFeed = CoreFeed<ChartSeries>()
         val walletsFeed = CoreFeed<ArrayList<Wallet>>()
         val outsideWalletsFeed = CoreFeed<ArrayList<Wallet>>()
@@ -678,6 +691,9 @@ class CoreService private constructor() {
             instance.dispatchFastStart()
             instance.dispatchWaitingCloudSave()
         }
+
+        /** Uploads the model when an earlier change is not in the cloud copy yet. */
+        fun uploadWaiting() = instance.dispatchWaitingCloudSave()
 
         /** Loads and posts the saved model when no core is live (no CSV re-parse). */
         fun loadSavedModel() {

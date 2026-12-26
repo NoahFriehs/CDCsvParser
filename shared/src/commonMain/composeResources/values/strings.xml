@@ -781,6 +781,7 @@
     <string name="tax_price_field">EUR per unit</string>
     <string name="tax_deemed_amount">Amount (EUR)</string>
     <string name="tax_deemed_invalid">Enter an amount of 0 or more.</string>
+    <string name="tax_price_invalid">Enter a price above 0.</string>
     <string name="tax_deemed_failed">The amount could not be saved.</string>
     <string name="tax_deemed_save">Save</string>
     <string name="tax_deemed_remove">Remove</string>

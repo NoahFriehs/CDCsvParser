@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 import at.msd.friehs_bicha.cdcsvparser.App
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.needs_kept_data
 import at.msd.friehs_bicha.cdcsvparser.util.Toasts
@@ -112,6 +113,7 @@ fun ConnectedSourcesSection() {
                 if (it is CancellationException) throw it
                 FileLog.e("ConnectedSources", "Sync failed: $it")
             }
+            CoreService.uploadWaiting()
         }
     }
 

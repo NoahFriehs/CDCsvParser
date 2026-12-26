@@ -134,8 +134,11 @@ internal fun deleteFilesIn(dir: Path, match: (Path) -> Boolean = { true }): Bool
  * Emptied, not deleted: both writers append to the open path, so a
  * truncated file keeps working.
  */
-internal fun CoreService.Companion.emptyLogs(): Boolean =
-    listOf(FileLog.getLogFiles(), Path(logFilePath)).filter { it.exists() }.map { FileLog.emptyFile(it) }.all { it }
+internal suspend fun CoreService.Companion.emptyLogs(): Boolean {
+    val appLog = !FileLog.getLogFiles().exists() || FileLog.clearLog()
+    val coreLog = Path(logFilePath).let { !it.exists() || FileLog.emptyFile(it) }
+    return appLog && coreLog
+}
 
 /** Deletes the price caches on disk; how many there were. The month's count of paid calls stays: it is no user data. */
 internal fun deletePriceCacheFiles(): Int {

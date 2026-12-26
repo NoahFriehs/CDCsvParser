@@ -59,6 +59,7 @@ private const val TAG = "CoreService"
  * Saves the data to Firebase
  */
 internal suspend fun CoreService.handleSaveDataToFirebase(replace: Boolean): CloudSaveResult {
+    val epoch = WipeEpoch.currentData()
     if (FirebaseAuth.getInstance().currentUser == null) {
         FileLog.e(TAG, "User is null")
         return CloudSaveResult.FAILED
@@ -78,17 +79,17 @@ internal suspend fun CoreService.handleSaveDataToFirebase(replace: Boolean): Clo
         return CloudSaveResult.FAILED
     }
 
-    return CoreService.saveToFireBase(replace)
+    return CoreService.saveToFireBase(replace, epoch)
 }
 
 /**
  * Loads the data from Firebase
  */
-internal suspend fun CoreService.handleLoadFromCloud(): Boolean {
+internal suspend fun CoreService.handleLoadFromCloud(onArrived: () -> Unit): Boolean {
     // A failed load leaves the live model as it was: its file list and
     // combined selection still describe it.
     restoredFromExport = false
-    if (!loadFromFirebase()) return false
+    if (!loadFromFirebase(onArrived)) return false
     CloudBackup.loaded()
     // A document with the app's export was imported as a model file (the
     // import set the file record and saved); one without restored rows only.
@@ -107,7 +108,7 @@ internal suspend fun CoreService.handleLoadFromCloud(): Boolean {
  * Runs the (JNI-touching) loadFromMap on the cpp-core thread by
  * suspending here instead of hopping to the Firestore callback thread.
  */
-internal suspend fun CoreService.loadFromFirebase(): Boolean {
+internal suspend fun CoreService.loadFromFirebase(onArrived: () -> Unit): Boolean {
     val uid = FirebaseAuth.getInstance().currentUser?.uid
     if (uid == null) {
         FileLog.e(TAG, "loadFromFirebase: user is null")
@@ -144,7 +145,7 @@ internal suspend fun CoreService.loadFromFirebase(): Boolean {
     }
     // The SDK byte fields (the cipher payload + salt) cross into the
     // cipher layer as plain byte arrays.
-    if (!loadFromMap(FirebaseUtil.toPlainByteDoc(userMap), epoch)) return false
+    if (!loadFromMap(FirebaseUtil.toPlainByteDoc(userMap), epoch, onArrived)) return false
     ServicePrefs.setCloudRevision(uid, FirebaseUtil.revisionOf(userMap))
     FileLog.i("FirebaseUtil", "User data loaded successfully")
     return true
@@ -153,8 +154,9 @@ internal suspend fun CoreService.loadFromFirebase(): Boolean {
 /**
  * Loads the data from the fetched user document (the HashMap); [epoch] =
  * the [WipeEpoch] when the load was asked for: a wipe since then drops it.
+ * [onArrived] is called before the model changes.
  */
-internal suspend fun CoreService.loadFromMap(userMap: HashMap<String, Any>, epoch: Long): Boolean {
+internal suspend fun CoreService.loadFromMap(userMap: HashMap<String, Any>, epoch: Long, onArrived: () -> Unit): Boolean {
     userMap.let {
         val appSettingsMap = it.mapAt("appSettings")
         if (appSettingsMap == null) {
@@ -195,6 +197,7 @@ internal suspend fun CoreService.loadFromMap(userMap: HashMap<String, Any>, epoc
             FileLog.i(TAG, "All data was deleted while the backup loaded; it is not restored.")
             return false
         }
+        onArrived()
         (effective[CloudPayloadCodec.OWN_EXPORT] as? String)?.takeIf { e -> e.isNotBlank() }?.let { export ->
             return restoreFromExport(export)
         }
@@ -323,7 +326,7 @@ internal fun writeCloudExport(file: Path, export: String) {
 
 /** The Firebase [CloudSync]. */
 object FirebaseCloudSync : CloudSync {
-    override suspend fun load(service: CoreService) = service.handleLoadFromCloud()
+    override suspend fun load(service: CoreService, onArrived: () -> Unit) = service.handleLoadFromCloud(onArrived)
 
     override suspend fun save(service: CoreService, replace: Boolean) = service.handleSaveDataToFirebase(replace)
 }

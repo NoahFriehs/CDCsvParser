@@ -34,7 +34,6 @@ import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
-import at.msd.friehs_bicha.cdcsvparser.transactions.RowKeys
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionType
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.AboutScreen
@@ -52,7 +51,6 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.WalletViewScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parsePartSpent
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
 import at.msd.friehs_bicha.cdcsvparser.ui.display.RowSource
-import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.UNKNOWN_VALUE
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletSortKey
@@ -75,7 +73,6 @@ import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.pricedRows
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
@@ -191,14 +188,8 @@ fun DrillRowsDestination(ids: Set<Int>, onTransactionClick: (Int) -> Unit) {
         return
     }
     val viewModel: TransactionsViewModel = viewModel { TransactionsViewModel() }
-    val rows by viewModel.rows.collectAsStateWithLifecycle()
-    val shown by produceState(emptyList<TransactionRow>(), rows, ids) {
-        value = withContext(Dispatchers.Default) {
-            val current = Core.transactionsFeed.value.orEmpty() + Core.cardTransactionsFeed.value.orEmpty()
-            val shownIds = RowKeys.posted.resolve(ids, current)
-            rows.filter { it.id in shownIds }
-        }
-    }
+    LaunchedEffect(viewModel, ids) { viewModel.selectRows(ids) }
+    val shown by viewModel.drillRows.collectAsStateWithLifecycle()
     TransactionList(rows = shown, onRowClick = onTransactionClick, modifier = Modifier.fillMaxSize())
 }
 
@@ -348,9 +339,7 @@ fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> U
     }
     val selected = wallets.firstOrNull { it.walletId == selectedId }
         ?: wallets.firstOrNull().takeIf { selectedId == NO_WALLET }
-    val selectedFlow = remember { MutableStateFlow(-1) }
-    val walletTransactions by remember { transactionsViewModel.rowsForWallet(selectedFlow) }
-        .collectAsStateWithLifecycle(emptyList())
+    val walletTransactions by transactionsViewModel.walletRows.collectAsStateWithLifecycle()
     // Kept per position: another one's figures must not stand under this name while its own are missing.
     var assets by remember(selected?.walletId) { mutableStateOf(WalletAssets()) }
     var returns by remember(selected?.walletId) { mutableStateOf<Pair<ReturnsMetrics, LocalDate>?>(null) }
@@ -365,7 +354,7 @@ fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> U
     }
     LaunchedEffect(selected?.walletId, wallets) {
         val id = selected?.walletId ?: return@LaunchedEffect
-        selectedFlow.value = id
+        transactionsViewModel.selectWallet(id)
         // The read joins the cpp-core thread (busy during an import): off the main thread.
         assets = coreAnswer { Core.onCoreThread { Core.getAssetMap(id) } }
         FileLog.d("AssetsFilter", "showing aggregates for wallet $id (${selected.name})")

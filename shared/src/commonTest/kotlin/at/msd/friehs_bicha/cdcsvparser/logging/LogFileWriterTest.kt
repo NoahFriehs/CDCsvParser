@@ -6,6 +6,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.exists
 import at.msd.friehs_bicha.cdcsvparser.util.mkdirs
 import at.msd.friehs_bicha.cdcsvparser.util.readText
 import at.msd.friehs_bicha.cdcsvparser.util.writeText
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
@@ -64,6 +65,33 @@ class LogFileWriterTest {
         val death = withWriter(entries) { waitFor { file.exists() && "one" in file.readText() } }
         assertEquals(null, death)
         assertTrue(file.readText().endsWith(" WARN Tag: one\n"), file.readText())
+    }
+
+    /** The user deletes everything while lines still wait in the writer and in the queue. */
+    @Test
+    fun linesFromBeforeAnEmptyingAreNotWrittenAfterIt() {
+        logDir.mkdirs()
+        val entries = Channel<LogEntry>(Channel.UNLIMITED)
+        val emptying = Channel<CompletableDeferred<Boolean>>(Channel.UNLIMITED)
+        val emptied = runBlocking {
+            val writer = async(Dispatchers.Default) {
+                LogFileWriter(entries, consoleLog, { 0 }, emptying = emptying) { file }.run()
+            }
+            entries.send(LogEntry(LogLevel.INFO, "Tag", "before"))
+            // Taken by the writer, not flushed yet.
+            waitFor { entries.isEmpty }
+            val request = CompletableDeferred<Boolean>()
+            entries.send(LogEntry(LogLevel.INFO, "Tag", "queued before"))
+            emptying.send(request)
+            val answer = withTimeoutOrNull(5.seconds) { request.await() }
+            entries.send(LogEntry(LogLevel.INFO, "Tag", "after"))
+            waitFor { "after" in file.readText() }
+            writer.cancelAndJoin()
+            answer
+        }
+        assertEquals(true, emptied)
+        assertFalse("before" in file.readText(), file.readText())
+        assertTrue("after" in file.readText(), file.readText())
     }
 
     @Test

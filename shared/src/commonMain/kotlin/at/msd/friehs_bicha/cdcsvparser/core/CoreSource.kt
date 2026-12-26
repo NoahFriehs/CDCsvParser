@@ -1,5 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
@@ -38,6 +40,9 @@ interface CoreSource {
 
     /** The imports whose work began (see [ImportRun][at.msd.friehs_bicha.cdcsvparser.ui.nav.ImportRun]). */
     val startedImports: Long get() = Long.MAX_VALUE
+
+    /** The last import that ended without a post and without an error (see [ImportCount.endedWithoutPost]). */
+    val endedWithoutPost: StateFlow<Long> get() = MutableStateFlow(0L)
     val parsedDataFeed: CoreFeed<ParseData>
     val chartSeriesFeed: CoreFeed<ChartSeries>
     val transactionsFeed: CoreFeed<ArrayList<Transaction>>
@@ -118,6 +123,8 @@ object Core : CoreSource {
     override fun importProblemAt(count: Int): ImportProblem? = CoreService.importProblemAt(count)
 
     override val startedImports: Long get() = CoreService.startedImports
+
+    override val endedWithoutPost: StateFlow<Long> get() = CoreService.imports.endedWithoutPost
 
     override val parsedDataFeed: CoreFeed<ParseData>
         get() = CoreService.parsedDataFeed

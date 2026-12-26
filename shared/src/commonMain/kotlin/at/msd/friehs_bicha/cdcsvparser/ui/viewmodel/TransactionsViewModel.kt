@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
+import at.msd.friehs_bicha.cdcsvparser.transactions.RowKeys
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ActivityFilter
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ChipOrder
@@ -111,6 +112,32 @@ class TransactionsViewModel(
         activityFilter.value = filter.copy(query = activityFilter.value.query)
     }
 
+    private val selectedWallet = MutableStateFlow(NO_SELECTION)
+
+    /** The wallet [walletRows] shows. */
+    fun selectWallet(walletId: Int) {
+        selectedWallet.value = walletId
+    }
+
+    /** One flow for the page's lifetime: a page that comes back has its rows in the first frame and keeps its scroll position. */
+    val walletRows: StateFlow<List<TransactionRow>> = rowsForWallet(selectedWallet)
+
+    private val drillIds = MutableStateFlow<Set<Int>>(emptySet())
+
+    /** The rows [drillRows] shows, by the ids they had when the figure was read. */
+    fun selectRows(ids: Set<Int>) {
+        drillIds.value = ids
+    }
+
+    val drillRows: StateFlow<List<TransactionRow>> =
+        combine(rows, drillIds) { list, ids ->
+            val current = core.transactionsFeed.value.orEmpty() + core.cardTransactionsFeed.value.orEmpty()
+            val shownIds = RowKeys.posted.resolve(ids, current)
+            list.filter { it.id in shownIds }
+        }
+            .flowOn(compute)
+            .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
     /** Rows of the transaction list for whatever wallet the [selectedWalletId] flow points to. */
     fun rowsForWallet(selectedWalletId: Flow<Int>): StateFlow<List<TransactionRow>> =
         pricedRows(
@@ -122,4 +149,8 @@ class TransactionsViewModel(
         )
             .flowOn(compute)
             .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    private companion object {
+        const val NO_SELECTION = -1
+    }
 }

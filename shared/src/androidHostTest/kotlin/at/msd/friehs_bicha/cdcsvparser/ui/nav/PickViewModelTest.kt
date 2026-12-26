@@ -95,6 +95,33 @@ class PickViewModelTest {
         assertNull(third.question)
     }
 
+    /** The type check of the kept question waits for the core while the user already picks the next file. */
+    @Test
+    fun aQuestionKeptFromBeforeIsAskedAfterTheNewOne() = runTest(dispatcher) {
+        kept = PickQuestion(Path("newA"), dedup = false)
+        val vm = viewModel()
+        vm.picked(listOf(file("newB")))
+        advanceUntilIdle()
+        assertEquals("newB", vm.question!!.file.name)
+        vm.cancel()
+        assertEquals("newA", vm.question!!.file.name)
+        assertEquals("newA", kept!!.file.name)
+        vm.cancel()
+        assertNull(vm.question)
+        assertNull(kept)
+        assertEquals(listOf("newB", "newA"), discarded)
+    }
+
+    @Test
+    fun aQuestionKeptFromBeforeIsAskedAfterAKnownFile() = runTest(dispatcher) {
+        kept = PickQuestion(Path("newA"), dedup = false)
+        val vm = viewModel()
+        vm.picked(listOf(file("a")))
+        advanceUntilIdle()
+        assertEquals(listOf(listOf("a")), imported)
+        assertEquals("newA", vm.question!!.file.name)
+    }
+
     @Test
     fun aQuestionTheContentDecidesByNowIsNotAskedAgain() = runTest(dispatcher) {
         kept = PickQuestion(Path("a"), dedup = false)
