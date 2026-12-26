@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser
 
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_crypto_viban_exchange
 import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
@@ -12,6 +11,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_coin_swap
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_crypto_deposit
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_crypto_purchase
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_crypto_sale
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_crypto_viban_exchange
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_savings_plan
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_security_buy
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_security_sell
@@ -23,6 +23,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.ProfitTrend
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionIcon
 import at.msd.friehs_bicha.cdcsvparser.ui.display.UNKNOWN_VALUE
+import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletSortKey
 import at.msd.friehs_bicha.cdcsvparser.ui.display.avatarLabel
@@ -30,6 +31,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.cashOnExchange
 import at.msd.friehs_bicha.cdcsvparser.ui.display.donutSlices
 import at.msd.friehs_bicha.cdcsvparser.ui.display.formatTransactionDate
 import at.msd.friehs_bicha.cdcsvparser.ui.display.partSummaries
+import at.msd.friehs_bicha.cdcsvparser.ui.display.positionShares
 import at.msd.friehs_bicha.cdcsvparser.ui.display.priceRows
 import at.msd.friehs_bicha.cdcsvparser.ui.display.rowKindLabel
 import at.msd.friehs_bicha.cdcsvparser.ui.display.shownTransactionHash
@@ -41,14 +43,13 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionRows
 import at.msd.friehs_bicha.cdcsvparser.ui.display.walletRow
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
-import kotlinx.datetime.LocalDateTime
 import kotlin.test.BeforeTest
 import kotlin.test.Test
-import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.datetime.LocalDateTime
 
 class RowModelsTest {
 
@@ -632,6 +633,21 @@ class RowModelsTest {
         val curve = Wallet(0, "EUR", 100.0, isCard = true, typeString = "Shop").apply { transactions.add(cardRow("curve", 100.0)) }
         val card = Wallet(1, "EUR", -100.0, isCard = true, typeString = "Shop").apply { transactions.add(cardRow("card", -100.0)) }
         assertEquals(listOf(-100.0, -100.0), listOf(curve, card).map { walletRow(it).assetValue })
+    }
+
+    @Test
+    fun thePositionSharesAreTheDonutsSlicesBiggestFirst() {
+        val rows = listOf(
+            walletRow(Wallet(1, "EUR", 100.0)),
+            walletRow(Wallet(2, "BTC", 0.0)).copy(assetValue = 25.0),
+            walletRow(Wallet(3, "ETH", 0.0)).copy(assetValue = 75.0),
+            walletRow(Wallet(4, "DOGE", 0.0)).copy(assetValue = 50.0, isOutside = true),
+            walletRow(giro(3000.0)),
+        )
+        val shares = positionShares(rows)
+        assertEquals(listOf(3, 2), shares.map { it.walletId })
+        assertEquals(listOf(75.0, 25.0), shares.map { it.percent })
+        assertTrue(positionShares(emptyList()).isEmpty())
     }
 
     private fun giro(eur: Double) =

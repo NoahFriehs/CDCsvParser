@@ -2,6 +2,10 @@ package at.msd.friehs_bicha.cdcsvparser.ui.display
 
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_bank_reads
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_bank_steps
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_bank_tips
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_bank_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_bitpanda_help_url
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_bitpanda_reads
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_bitpanda_steps
@@ -132,6 +136,11 @@ enum class ExportSource(
         Res.string.guide_flatex_pdf_reads, Res.string.guide_flatex_pdf_tips, null,
         YearMonth(2026, 12), verified = false,
     ),
+    BankCsv(
+        Res.string.guide_bank_title, Res.string.guide_kind_csv, Res.array.guide_bank_steps,
+        Res.string.guide_bank_reads, Res.string.guide_bank_tips, null,
+        YearMonth(2026, 12),
+    ),
     OtherCsv(
         Res.string.guide_other_title, Res.string.guide_kind_csv, Res.array.guide_other_steps,
         Res.string.guide_other_reads, Res.string.guide_other_tips, null,
@@ -163,7 +172,7 @@ object ExportGuides {
         AppType.OwnExport -> listOf(ExportSource.OwnExport)
         AppType.Flatex -> listOf(ExportSource.FlatexPdf)
         // A mapped file: the generic mapping, and the built-in profiles it covers.
-        AppType.Custom -> listOf(ExportSource.OtherCsv)
+        AppType.Custom -> listOf(ExportSource.OtherCsv, ExportSource.BankCsv)
         AppType.Default -> emptyList()
     }
 }

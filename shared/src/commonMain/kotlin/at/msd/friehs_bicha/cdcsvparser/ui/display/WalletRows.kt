@@ -179,6 +179,16 @@ internal fun grossBuyCostEur(wallet: Wallet): Double =
 fun donutSlices(rows: List<WalletRow>): List<WalletRow> =
     rows.filter { !it.isOutside && it.assetValue > 0 && !it.isFiatBuffer && !it.isCard }
 
+/** One position's share of the donut's total. */
+data class PositionShare(val walletId: Int, val name: String, val eur: Double, val percent: Double)
+
+/** The donut's slices as a list, biggest first; the shares add up to 100 %. */
+fun positionShares(rows: List<WalletRow>): List<PositionShare> {
+    val slices = donutSlices(rows).sortedByDescending { it.assetValue }
+    val total = slices.sumOf { it.assetValue }
+    return slices.map { PositionShare(it.walletId, it.title?.let(Securities::shortName) ?: it.name, it.assetValue, it.assetValue / total * 100.0) }
+}
+
 enum class WalletSortKey { AMOUNT, ASSET_VALUE, PERCENT, TRANSACTIONS }
 
 fun sortWalletRows(

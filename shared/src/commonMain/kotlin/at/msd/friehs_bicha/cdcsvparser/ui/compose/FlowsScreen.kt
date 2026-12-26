@@ -51,6 +51,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.sheetDeleteEntry
 import at.msd.friehs_bicha.cdcsvparser.core.sheetUpsert
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.empty_how_to_get
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_back_years
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_cash
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_chart_a11y
@@ -127,6 +128,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.ok
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_other
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_loading
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
+import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportSource
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberNotificationAccess
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
@@ -202,12 +204,16 @@ fun FlowsContent(
     }
     sankey?.let { (period, partial) -> FlowSankeySheet(data, period, partial, onDismiss = { sankey = null }) }
     if (data.isEmpty) {
+        var guide by remember { mutableStateOf(false) }
+        if (guide) ExportGuideSheet(start = ExportSource.BankCsv, onDismiss = { guide = false })
         EmptyState(
             icon = Res.drawable.ic_payments_24,
             title = stringResource(Res.string.flows_empty_title),
             text = stringResource(Res.string.flows_empty),
             action = stringResource(Res.string.flows_import_bank),
             onAction = onImport,
+            link = stringResource(Res.string.empty_how_to_get),
+            onLink = { guide = true },
         )
         return
     }

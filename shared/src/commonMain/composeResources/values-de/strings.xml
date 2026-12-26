@@ -1001,7 +1001,7 @@
     <string name="tx_kind_savings_plan">Sparplan</string>
     <string name="provider_trade_republic">Trade Republic</string>
     <string name="provider_own_export">CDCsvParser-Export</string>
-    <string name="history_supported">Unterstützt: Crypto.com App und Karte (CSV), Trade Republic (Kontoauszug-PDF, Transaktions-CSV), flatex (Wertpapierabrechnung-PDF), Kraken, BlockPit, Bitpanda, Curve (CSV), der eigene Export dieser App und jede andere CSV, sobald ihre Spalten zugeordnet sind.</string>
+    <string name="history_supported">Unterstützt: Crypto.com App und Karte (CSV), Trade Republic (Kontoauszug-PDF, Transaktions-CSV), flatex (Wertpapierabrechnung-PDF), Kraken, BlockPit, Bitpanda, Curve (CSV), Kontoauszüge Ihrer Bank (CSV), der eigene Export dieser App und jede andere CSV, sobald ihre Spalten zugeordnet sind.</string>
     <string name="keep_data_local">Mit den letzten Daten starten</string>
     <string name="keep_data_local_hint">Zeigt Ihre letzten Daten sofort und prüft Preisalarme auch bei geschlossener App</string>
     <string name="keep_nothing">Keine Daten auf diesem Gerät behalten</string>
@@ -1252,6 +1252,15 @@
     </string-array>
     <string name="guide_flatex_pdf_reads">Je Auftrag: ISIN, Stückzahl, Kurs, Gebühren und der bezahlte oder erhaltene Endbetrag. Das flatex-Verrechnungskonto wird nicht gelesen: ein Kauf zählt als eingezahltes Geld.</string>
     <string name="guide_flatex_pdf_tips">Kaufabrechnungen wurden mit einem echten PDF geprüft; Verkaufsabrechnungen werden gleich gelesen, aber noch nicht geprüft - vergleichen Sie das Ergebnis mit Ihrem Depot. Dividenden werden noch nicht gelesen.</string>
+    <string name="guide_bank_title">Bankkonto (Kontoauszug als CSV)</string>
+    <string-array name="guide_bank_steps">
+        <item>Im Online-Banking das Konto öffnen und die Umsätze als CSV exportieren, für einen möglichst langen Zeitraum.</item>
+        <item>Hier: Datei importieren und sie wählen. Ein Auszug der Steiermärkischen Sparkasse wird sofort gelesen; jede andere Bank öffnet Spalten zuordnen.</item>
+        <item>Beim Zuordnen Bankkonto als Ziel wählen und angeben, welche Spalte Datum, Betrag und Partner enthält.</item>
+        <item>Importieren: Die Zuordnung wird gespeichert, der nächste Auszug mit derselben Kopfzeile wird direkt importiert.</item>
+    </string-array>
+    <string name="guide_bank_reads">Einkommen, Ausgaben, Überweisungen und Lastschriften: für Ausgaben, Geldfluss, Kontostand und Nettovermögen.</string>
+    <string name="guide_bank_tips">Importieren Sie die Auszüge aller Ihrer Konten: Eine Überweisung zwischen zweien davon zählt dann als Umbuchung Ihres eigenen Geldes, nicht als Ausgabe.</string>
     <string name="guide_other_title">Jede andere CSV</string>
     <string-array name="guide_other_steps">
         <item>Die Umsätze bei Bank, Broker oder Börse als CSV exportieren.</item>
@@ -1399,7 +1408,7 @@
     <string name="lookthrough_dim_region">Regionen</string>
     <string name="lookthrough_dim_country">Länder</string>
     <string name="lookthrough_dim_sector">Sektoren</string>
-    <string name="lookthrough_dim_holding">Größte Positionen</string>
+    <string name="lookthrough_dim_holding">Einzelwerte</string>
     <string name="lookthrough_refreshing">Die Bestände der Fonds werden aktualisiert…</string>
     <string name="lookthrough_empty">Noch nichts im Bestand, das sich aufschlüsseln lässt.</string>
     <plurals name="lookthrough_more">

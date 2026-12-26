@@ -28,6 +28,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import at.msd.friehs_bicha.cdcsvparser.app.LookThroughLines
 import at.msd.friehs_bicha.cdcsvparser.app.LookThroughLines.Dimension
 import at.msd.friehs_bicha.cdcsvparser.core.Core
@@ -43,6 +45,7 @@ import at.msd.friehs_bicha.cdcsvparser.price.FundSources
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_save_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.holdings_tab_wallets
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_cash
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_crypto
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_dim_country
@@ -76,12 +79,16 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_split_invali
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_split_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_unknown
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_unpriced
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.no_allocation_data
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_remove
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_save
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_loading
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
+import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow
+import at.msd.friehs_bicha.cdcsvparser.ui.display.positionShares
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
+import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.WalletsViewModel
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import kotlinx.coroutines.Dispatchers
@@ -105,14 +112,15 @@ data class LookThroughState(
 )
 
 /**
- * Holdings → Look-through: what the portfolio holds through its funds, by
- * region, country, sector or top holdings. The core spreads each position
+ * Holdings → Allocation: the positions by their share, and what the portfolio
+ * holds through its funds, by region, country, sector or single holding. The core spreads each position
  * over its fund's composition (from the issuer, or the user's own split);
  * the issuers' files are refreshed here when due.
  */
 @Composable
 fun LookThroughSection() {
-    var dimension by rememberSaveable { mutableStateOf(Dimension.REGION) }
+    // null = by position: the one split that says something without any fund.
+    var dimension by rememberSaveable { mutableStateOf<Dimension?>(null) }
     var revision by remember { mutableIntStateOf(0) }
     var refreshing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -127,8 +135,10 @@ fun LookThroughSection() {
     }
     val model = rememberModelPost()
     val state by produceState<LookThroughState?>(null, dimension, revision, model) {
-        value = coreAnswer { loadLookThrough(dimension) }
+        val picked = dimension
+        value = if (picked == null) null else coreAnswer { loadLookThrough(picked) }
     }
+    val rows by viewModel { WalletsViewModel() }.allRows.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<String?>(null) }
 
     LookThroughContent(
@@ -138,6 +148,7 @@ fun LookThroughSection() {
         refreshing = refreshing,
         onDimension = { dimension = it },
         onEditSplit = { editing = it },
+        rows = rows,
     )
     val snackbar = LocalSnackbarHost.current
     val saveFailed = stringResource(Res.string.assets_save_failed)
@@ -178,13 +189,21 @@ fun LookThroughSection() {
 @Composable
 fun LookThroughContent(
     state: LookThroughState?,
-    dimension: Dimension,
+    /** null = by position ([rows]). */
+    dimension: Dimension?,
     refreshing: Boolean,
-    onDimension: (Dimension) -> Unit,
+    onDimension: (Dimension?) -> Unit,
     onEditSplit: (isin: String) -> Unit,
+    rows: List<WalletRow> = emptyList(),
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = dimension == null,
+                onClick = { onDimension(null) },
+                label = { Text(stringResource(Res.string.holdings_tab_wallets)) },
+                modifier = Modifier.a11yTarget(),
+            )
             Dimension.entries.forEach { d ->
                 FilterChip(
                     selected = d == dimension,
@@ -193,6 +212,10 @@ fun LookThroughContent(
                     modifier = Modifier.a11yTarget(),
                 )
             }
+        }
+        if (dimension == null) {
+            PositionShares(rows)
+            return@Column
         }
         if (refreshing) {
             Text(stringResource(Res.string.lookthrough_refreshing), style = MaterialTheme.typography.bodySmall)
@@ -203,11 +226,7 @@ fun LookThroughContent(
             return@Column
         }
         if (s.data.unpriced.isNotEmpty()) {
-            Text(
-                stringResource(Res.string.lookthrough_unpriced, s.data.unpriced.joinToString(", ")),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-            )
+            UnpricedNote(s.data.unpriced)
         }
         if (s.data.totalEur <= 0.0) {
             SectionEmpty(stringResource(Res.string.lookthrough_empty))
@@ -216,7 +235,7 @@ fun LookThroughContent(
         val shown = s.data.slices.take(MAX_SLICES)
         TaxCard(stringResource(dimensionLabel(dimension))) {
             shown.forEach { slice ->
-                SliceRow(sliceLabel(slice.key, dimension, s), slice)
+                ShareRow(sliceLabel(slice.key, dimension, s), slice.percent, slice.eur)
             }
             val rest = s.data.slices.size - shown.size
             if (rest > 0) {
@@ -243,23 +262,46 @@ fun LookThroughContent(
 
 private const val MAX_SLICES = 20
 
+/** Every held position by its share of the whole, like the Overview's donut. */
 @Composable
-private fun SliceRow(label: String, slice: LookThroughLines.Slice) {
+private fun PositionShares(rows: List<WalletRow>) {
+    val shares = remember(rows) { positionShares(rows) }
+    val unpriced = remember(rows) { rows.filter { it.unpriced && !it.isOutside }.map { it.title?.let(Securities::shortName) ?: it.name } }
+    if (unpriced.isNotEmpty()) UnpricedNote(unpriced)
+    if (shares.isEmpty()) {
+        SectionEmpty(stringResource(Res.string.no_allocation_data))
+        return
+    }
+    TaxCard(stringResource(Res.string.holdings_tab_wallets)) {
+        Stepped(shares, Unit) { ShareRow(it.name, it.percent, it.eur) }
+    }
+}
+
+/** What the split leaves out; a price that is still missing is no error. */
+@Composable
+private fun UnpricedNote(names: List<String>) = Text(
+    stringResource(Res.string.lookthrough_unpriced, names.joinToString(", ")),
+    style = MaterialTheme.typography.bodySmall,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+)
+
+@Composable
+private fun ShareRow(label: String, percent: Double, eur: Double) {
     // A per-app locale switch recreates the activity: captured once is truthful.
     val localeTag = remember { Fmt.languageTag() }
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             Text(
-                Fmt.fixed(slice.percent, 1, localeTag) + " %" + "  " +
-                    StringHelper.formatAmountToString(slice.eur),
+                Fmt.fixed(percent, 1, localeTag) + " %" + "  " +
+                    StringHelper.formatAmountToString(eur),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.rowValue(),
             )
         }
         Spacer(Modifier.height(4.dp))
         LinearProgressIndicator(
-            progress = { (slice.percent / 100.0).toFloat().coerceIn(0f, 1f) },
+            progress = { (percent / 100.0).toFloat().coerceIn(0f, 1f) },
             modifier = Modifier.fillMaxWidth(),
             drawStopIndicator = {},
         )

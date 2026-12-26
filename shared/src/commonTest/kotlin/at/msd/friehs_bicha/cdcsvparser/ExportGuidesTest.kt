@@ -43,6 +43,12 @@ class ExportGuidesTest {
     }
 
     @Test
+    fun aBankStatementHasItsOwnGuide() {
+        assertTrue(ExportSource.BankCsv in ExportGuides.shown)
+        assertEquals(ExportSource.OtherCsv, ExportGuides.forType(AppType.Custom).first())
+    }
+
+    @Test
     fun flatexReadsItsTradeConfirmations() {
         assertEquals(listOf(ExportSource.FlatexPdf), ExportGuides.forType(AppType.Flatex))
     }
