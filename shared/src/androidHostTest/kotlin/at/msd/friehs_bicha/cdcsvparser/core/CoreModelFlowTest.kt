@@ -273,6 +273,29 @@ class CoreModelFlowTest {
     }
 
     @Test
+    fun anOwnExportPickedAfterAnotherFileKeepsItsRows() {
+        file("a.csv", "h", "a1")
+        file("own.csv", OWN, "r1")
+        ImportDispatch.importStoredAll(listOf("a", "own").map { Path(AppDirs.filesDir, "$it.csv") to false })
+        settle()
+        assertEquals(listOf("r1", "a1"), core.rows)
+        assertEquals(listOf("own.csv", "a.csv"), ImportPrefs.modelFiles)
+    }
+
+    @Test
+    fun twoOwnExportsPickedTogetherLeaveTheModelAlone() {
+        file("a.csv", "h", "a1")
+        CoreService.onCoreThread { service.handleImport(null, "a.csv", AppType.CdCsvParser.ordinal) }
+        file("own1.csv", OWN, "r1")
+        file("own2.csv", OWN, "r2")
+        ImportDispatch.importStoredAll(listOf("own1", "own2").map { Path(AppDirs.filesDir, "$it.csv") to false })
+        settle()
+        assertEquals(listOf("a1"), core.rows)
+        val errors = CoreService.errorCounter.value ?: 0
+        assertEquals(ImportProblem.TwoOwnExports, CoreService.importProblemAt(errors))
+    }
+
+    @Test
     fun oneUnreadableFileOfSeveralLeavesTheOthersIn() {
         file("a.csv", "h", "BAD")
         file("b.csv", "h", "b1")

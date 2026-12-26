@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
+import at.msd.friehs_bicha.cdcsvparser.app.ImportComposition
 import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.app.ManualTxLine
 import at.msd.friehs_bicha.cdcsvparser.app.MappingPreview
@@ -98,14 +99,22 @@ class CoreService private constructor() {
 
     /**
      * Imports picked files one after the other, posted once at the end: a
-     * post per file would show the first one's figures as the result.
+     * post per file would show the first one's figures as the result. The
+     * app's own export goes first, wherever the picker put it: it replaces
+     * the model, so after another file it would drop that one's rows.
      * [pickedType] = the type the user chose for them; it is remembered
      * only for a file it could read, or the next pick is never asked again.
      */
     fun dispatchPicked(fileNames: List<String>, mode: Int, toCloud: Boolean, pickedType: AppType?) {
         launchImport {
+            val ordered = ImportComposition.parseOrder(fileNames) { typeOfFile(it) }
+            if (ordered == null) {
+                FileLog.w(TAG, "Picked files: more than one own export, each a whole model; refused.")
+                importFailed(ImportProblem.TwoOwnExports)
+                return@launchImport
+            }
             val landed = postOnce {
-                fileNames.map { name ->
+                ordered.map { name ->
                     val typeBefore = ImportPrefs.fileType(name)
                     if (pickedType != null) ImportPrefs.setFileType(name, pickedType)
                     val landed = handleFileImport(name, mode)
