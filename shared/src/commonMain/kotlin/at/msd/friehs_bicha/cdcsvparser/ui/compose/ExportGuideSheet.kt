@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +44,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.guides_title
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportGuides
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportSource
 import at.msd.friehs_bicha.cdcsvparser.ui.display.monthTitle
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
@@ -56,10 +58,21 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun ExportGuideSheet(start: ExportSource? = null, onDismiss: () -> Unit) {
     var open by remember { mutableStateOf(start) }
+    val scope = rememberCoroutineScope()
+    val sheet = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
     ModalBottomSheet(
-        // Back from a guide returns to the list, as its arrow does.
-        onDismissRequest = { if (open != null && start == null) open = null else onDismiss() },
-        sheetState = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)),
+        onDismissRequest = {
+            if (open != null && start == null) {
+                // Back from a guide returns to the list, as its arrow does. The
+                // sheet has hidden itself by now: unless shown again it stays
+                // over the page, invisible, and takes the taps.
+                open = null
+                scope.launch { sheet.show() }
+            } else {
+                onDismiss()
+            }
+        },
+        sheetState = sheet,
     ) {
         Column(
             modifier = Modifier

@@ -46,6 +46,8 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.entry_undo
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_card_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_investable
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_steps
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.guides_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.holdings_tab_look_through
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.holdings_tab_wallets
@@ -784,6 +786,26 @@ class ComposeUiTest {
         openFromMore(Res.string.settings)
         tap(waitText(str(Res.string.settings_page_notifications)))
         waitText(str(Res.string.alerts_section))
+    }
+
+    /** The sheet hides itself on Back: left like that it is invisible and swallows the next taps. */
+    @Test
+    fun backFromAGuideShowsTheGuideListAgain() {
+        ensureOnOverview()
+        openFromMore(Res.string.history)
+        tap(waitText(str(Res.string.guides_title)))
+        tap(waitText("BlockPit"))
+        waitText(str(Res.string.guide_steps))
+        // A back press while the sheet still opens would be a different case.
+        sleep(800)
+        device.pressBack()
+        // A source further down the list: the page behind the sheet has no such text.
+        waitText("Kraken", 10_000)
+        sleep(800)
+        device.pressBack()
+        assertTrue("the sheet stayed", device.wait(Until.gone(By.text("Kraken")), 10_000))
+        tap(waitText(str(Res.string.tab_holdings)))
+        waitText(str(Res.string.holdings_tab_watchlist), 10_000)
     }
 
     @Test
