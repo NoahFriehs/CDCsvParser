@@ -126,6 +126,21 @@ class ChainApiTest {
         assertTrue(ChainApi.HEADER.startsWith("chain_time,direction"))
     }
 
+    /** The decimals come from the token's contract, and anybody can send a token. */
+    @Test
+    fun aTokenWithImpossibleDecimalsCostsOnlyItsOwnRow() {
+        val me = "0x00000000000000000000000000000000000000aa"
+        fun transfer(hash: String, decimals: String) =
+            """{"hash":"$hash","timeStamp":"1709900000","from":"0x00000000000000000000000000000000000000cc","to":"$me","value":"1000","tokenSymbol":"SPAM","tokenDecimal":"$decimals","logIndex":"1","contractAddress":"0x1234567890abcdef1234567890abcdef12345678"}"""
+        val rows = ChainApi.blockscoutRows(
+            listOf(
+                transfer("0x1", "2147483647"), transfer("0x2", "1000000"), transfer("0x3", "78"),
+                transfer("0x4", "-1"), transfer("0x5", "77"), transfer("0x6", "3"), transfer("0x7", "0"),
+            ).joinToString(",", """{"message":"OK","result":[""", "]}"),
+        )!!
+        assertEquals(listOf("0x5:SPAM:1", "0x6:SPAM:1", "0x7:SPAM:1"), ChainApi.renderTokens(rows, me).map(ChainApi::idOf))
+    }
+
     @Test
     fun upperCaseBech32IsAcceptedAndStoredAsTheExplorerListsIt() {
         val lower = "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu"

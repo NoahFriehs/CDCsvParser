@@ -28,6 +28,13 @@ object ChainApi {
     private val TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneOffset.UTC)
     private val json = Json { ignoreUnknownKeys = true }
 
+    /**
+     * An amount has at most 78 digits (uint256). The decimals are whatever
+     * the token's contract says, and each one is a written digit: a hostile
+     * airdrop with millions of them would end the whole sync.
+     */
+    private val TOKEN_DECIMALS = 0..77
+
     /** A UTXO transaction: inputs / outputs as (address, satoshis). */
     data class UtxoTx(
         val txid: String,
@@ -266,7 +273,7 @@ object ChainApi {
         val time = r.str("timeStamp")?.toLongOrNull() ?: return@mapNotNull null
         val symbol = r.str("tokenSymbol")?.replace(Regex("[^A-Za-z0-9.]"), "")?.ifEmpty { null } ?: return@mapNotNull null
         val contract = r.str("contractAddress")?.lowercase() ?: return@mapNotNull null
-        val decimals = r.str("tokenDecimal")?.toIntOrNull() ?: return@mapNotNull null
+        val decimals = r.str("tokenDecimal")?.toIntOrNull()?.takeIf { it in TOKEN_DECIMALS } ?: return@mapNotNull null
         val raw = r.str("value")?.toBigIntegerOrNull() ?: return@mapNotNull null
         val direction = when {
             from == own && to == own -> return@mapNotNull null
