@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       skip_tests:
-        description: Package only (Swift or Info.plist changes)
+        description: Package only (tests already green on this code)
         type: boolean
         default: false
 
@@ -19,7 +19,8 @@ permissions:
 jobs:
   ios:
     runs-on: macos-15
-    timeout-minutes: 30
+    # The release link optimises the whole app at once: over 18 min on this runner.
+    timeout-minutes: 60
     env:
       DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
       # Linking the release framework needs more than the project's 2 GB.
@@ -34,8 +35,9 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
-      - name: Cache Kotlin/Native toolchain
-        uses: actions/cache@v6
+      - name: Restore the Kotlin/Native toolchain
+        id: konan
+        uses: actions/cache/restore@v6
         with:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ hashFiles('**/*.gradle.kts', '**/*.gradle', 'gradle.properties') }}
@@ -71,6 +73,15 @@ jobs:
             shared/build/test-results/iosSimulatorArm64Test/
           retention-days: 7
           if-no-files-found: ignore
+
+      # Before the long link, so a run that dies there still leaves the cache.
+      # Only after the tests: a package-only run lacks the simulator half.
+      - name: Save the Kotlin/Native toolchain
+        if: ${{ !inputs.skip_tests && steps.konan.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.konan
+          key: ${{ steps.konan.outputs.cache-primary-key }}
 
       - name: Build the unsigned app
         run: |
