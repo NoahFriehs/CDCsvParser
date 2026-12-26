@@ -33,11 +33,15 @@ mkdir -p "$LANE_DIR"
 
 instrument() {
   # $1 = leg name (the log file), $2 = the class filter
-  # (Class or Class#method); empty = every class of the test APK.
+  # (Class or Class#method); empty = every class of the test APK,
+  # $3 = the app language the test must find itself in (optional).
   local log="$LANE_DIR/$1.log"
   local args=(adb -s "$SERIAL" shell am instrument -r -w)
   if [ -n "${2:-}" ]; then
     args+=(-e class "$2")
+  fi
+  if [ -n "${3:-}" ]; then
+    args+=(-e lang "$3")
   fi
   "${args[@]}" "$TEST_PKG/$RUNNER" >"$log" 2>&1 || true
   # AndroidJUnitRunner's final line is "INSTRUMENTATION_CODE: -1" (its
@@ -58,17 +62,29 @@ fail() {
   adb -s "$SERIAL" logcat -d -v time -t 4000 >&2 || true
 }
 
+# Clean app data plus the app language $1: the state every plain-suite
+# pass starts from (an earlier pass leaves its import profile behind).
+fresh_app() {
+  adb -s "$SERIAL" shell am force-stop "$PKG"
+  adb -s "$SERIAL" shell pm clear "$PKG" >/dev/null
+  adb -s "$SERIAL" shell cmd locale set-app-locales "$PKG" --locales "$1"
+}
+
 # 0: build both APKs once, start from a clean install.
 ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
 adb -s "$SERIAL" uninstall "$PKG" >/dev/null 2>&1 || true
 adb -s "$SERIAL" uninstall "$TEST_PKG" >/dev/null 2>&1 || true
 adb -s "$SERIAL" install "$APP_APK"
 adb -s "$SERIAL" install "$TEST_APK"
-adb -s "$SERIAL" shell am force-stop "$PKG"
 
-# 1: the plain suite (two invocations: the persistence legs must never
-#    run as part of it - the lane orchestrates their kills).
-instrument plain-compose "$PKG.ComposeUiTest" || { fail "plain suite (ComposeUiTest)"; exit 1; }
+# 1: the plain suite (the persistence legs must never run as part of it -
+#    the lane orchestrates their kills). The UI tests run in both app
+#    languages: longer German texts move rows and wrap differently.
+#    German last: the legs after it and the installed app stay in it.
+for lang in en de; do
+  fresh_app "$lang"
+  instrument "plain-compose-$lang" "$PKG.ComposeUiTest" "$lang" || { fail "plain suite (ComposeUiTest, $lang)"; exit 1; }
+done
 instrument plain-context "$PKG.AppContextCheck" || { fail "plain suite (AppContextCheck)"; exit 1; }
 instrument plain-cipher "$PKG.KeystoreCipherCheck" || { fail "plain suite (KeystoreCipherCheck)"; exit 1; }
 instrument plain-xml "$PKG.RowXmlParityCheck" || { fail "plain suite (RowXmlParityCheck)"; exit 1; }
@@ -92,4 +108,4 @@ instrument persist-setup-sheet "$PKG.PersistenceRestartSetupTest#importFixtureAn
 adb -s "$SERIAL" shell am force-stop "$PKG"
 instrument persist-assert-sheet "$PKG.PersistenceRestartAssertTest#liabilitySurvivesAnImportAfterRestart" || { fail "persistence assertion (sheet)"; exit 1; }
 
-echo "UI lane green: plain suite + persistence across a full process restart (three legs)"
+echo "UI lane green: plain suite (UI tests in English and German) + persistence across a full process restart (three legs)"

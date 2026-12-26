@@ -100,6 +100,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.AppTypePrefs
 import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import java.io.File
+import java.util.Locale
 import java.util.regex.Pattern
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
@@ -192,6 +193,18 @@ class ComposeUiTest {
         AppTypePrefs.selectedType = AppType.BlockPit
 
         scenario = ActivityScenario.launch(StartingActivity::class.java)
+        InstrumentationRegistry.getArguments().getString("lang")?.let { awaitAppLanguage(it) }
+    }
+
+    /**
+     * The lane names the language it set: a leg must not pass in another one.
+     * Checked after the launch - without an activity the process falls back
+     * to the system language.
+     */
+    private fun awaitAppLanguage(expected: String) {
+        val deadline = System.currentTimeMillis() + 10_000
+        while (Locale.getDefault().language != expected && System.currentTimeMillis() < deadline) sleep(100)
+        assertEquals("app language", expected, Locale.getDefault().language)
     }
 
     @After
@@ -413,10 +426,36 @@ class ComposeUiTest {
         waitText(str(Res.string.tab_more))
     }
 
-    /** Opens a row of the More list; it runs past the fold on a short screen, so scroll for the row. */
+    /**
+     * Opens a row of the More list; it runs past the fold on a short screen,
+     * so scroll for the row. A tap on a still-flinging list only stops the
+     * fling: let it settle, find the row again and tap once more if the
+     * list is still up.
+     */
     private fun openFromMore(row: StringResource) {
         tap(waitText(str(Res.string.tab_more)))
-        tap(waitForScrolling(By.text(str(row)), "'${str(row)}' row not on More"))
+        val label = By.text(str(row))
+        val missing = "'${str(row)}' row not on More"
+        waitForScrolling(label, missing)
+        repeat(3) {
+            device.waitForIdle()
+            sleep(600)
+            tap(waitForScrolling(label, missing))
+            if (leftMoreList()) return
+        }
+        throw AssertionError("'${str(row)}' did not open - screen had: ${visibleTexts()}")
+    }
+
+    /** The More list shows its label twice (app-bar title and bottom bar), a page opened from it does not. */
+    private fun leftMoreList(): Boolean {
+        val deadline = System.currentTimeMillis() + 5_000
+        while (System.currentTimeMillis() < deadline) {
+            // A stale tree would send the next tap onto the opened page.
+            clearA11yCache()
+            if (device.findObjects(By.text(str(Res.string.tab_more))).size < 2) return true
+            sleep(200)
+        }
+        return false
     }
 
     /** More -> History: the upload history dialog, reachable whatever the overview shows. */

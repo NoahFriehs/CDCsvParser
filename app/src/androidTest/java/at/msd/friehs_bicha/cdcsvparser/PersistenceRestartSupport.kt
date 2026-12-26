@@ -185,26 +185,8 @@ internal abstract class PersistenceRestartSupport(private val wipesAtStart: Bool
 
     /** Settings > Data & backup via the More tab from the current screen; waits for the fast-start row. */
     protected fun openSettings() {
-        tap(waitText(str(Res.string.tab_more)))
-        // The More list runs past the fold on a phone: swipe up until Settings shows.
-        var row = device.wait(Until.findObject(By.text(str(Res.string.settings))), 3_000)
-        repeat(4) {
-            if (row != null) return@repeat
-            val w = device.getDisplayWidth()
-            val h = device.getDisplayHeight()
-            device.swipe(w / 2, (h * 0.7).toInt(), w / 2, (h * 0.3).toInt(), 12)
-            row = device.wait(Until.findObject(By.text(str(Res.string.settings))), 2_000)
-        }
-        // A tap on a still-flinging list only stops the fling: let it
-        // settle, re-find the row and tap again if the page did not open.
-        device.waitForIdle()
-        sleep(600)
-        val page = str(Res.string.settings_page_data)
-        tap(waitText(str(Res.string.settings)))
-        if (device.wait(Until.findObject(By.text(page)), 5_000) == null) {
-            device.findObject(By.text(str(Res.string.settings)))?.let { tap(it) }
-        }
-        tap(waitText(page))
+        openFromMore(Res.string.settings)
+        tap(waitText(str(Res.string.settings_page_data)))
         waitText(str(Res.string.keep_data_local))
     }
 
@@ -409,10 +391,36 @@ internal abstract class PersistenceRestartSupport(private val wipesAtStart: Bool
         waitText(str(Res.string.tab_more))
     }
 
-    /** Opens a row of the More list; it runs past the fold on a short screen, so scroll for the row. */
+    /**
+     * Opens a row of the More list; it runs past the fold on a short screen,
+     * so scroll for the row. A tap on a still-flinging list only stops the
+     * fling: let it settle, find the row again and tap once more if the
+     * list is still up.
+     */
     protected fun openFromMore(row: StringResource) {
         tap(waitText(str(Res.string.tab_more)))
-        tap(waitForScrolling(By.text(str(row)), "'${str(row)}' row not on More"))
+        val label = By.text(str(row))
+        val missing = "'${str(row)}' row not on More"
+        waitForScrolling(label, missing)
+        repeat(3) {
+            device.waitForIdle()
+            sleep(600)
+            tap(waitForScrolling(label, missing))
+            if (leftMoreList()) return
+        }
+        throw AssertionError("'${str(row)}' did not open - screen had: ${visibleTexts()}")
+    }
+
+    /** The More list shows its label twice (app-bar title and bottom bar), a page opened from it does not. */
+    private fun leftMoreList(): Boolean {
+        val deadline = System.currentTimeMillis() + 5_000
+        while (System.currentTimeMillis() < deadline) {
+            // A stale tree would send the next tap onto the opened page.
+            clearA11yCache()
+            if (device.findObjects(By.text(str(Res.string.tab_more))).size < 2) return true
+            sleep(200)
+        }
+        return false
     }
 
     /** More -> History: the upload history dialog, reachable whatever the overview shows. */
