@@ -12,9 +12,17 @@ object E1kvLines {
 
     data class Kz(val year: Int, val code: Int, val amountEur: Double, val ref: String?)
 
-    data class Note(val year: Int, val code: String, val arg: String?)
+    data class Note(val year: Int, val code: String, val arg: String?) {
+        /** An amount is incomplete, may be wrong or rests on an unsettled rule; a code nobody classified counts as one. */
+        val isWarning: Boolean get() = code !in INFORMATION
+    }
 
     data class Year(val year: Int, val kz: List<Kz>, val notes: List<Note>)
+
+    /** The notes that only explain a settled figure. */
+    private val INFORMATION = setOf(
+        "NOFORM", "WITHHELD", "WHT_CAPPED", "CRYPTO_INCOME", "FREIGRENZE", "SPEC", "SPEC_FREI", "SPEC_LOSS", "OPT2022", "OPT2022ON",
+    )
 
     /** The form order of the Kennzahlen this app fills. */
     val ORDER = listOf(862, 863, 981, 994, 891, 892, 897, 898, 936, 937, 171, 172, 173, 174, 175, 176, 860, 861, 899, 998, E1_SPECULATION)
@@ -45,7 +53,7 @@ object E1kvLines {
             Year(
                 year = y,
                 kz = kz.filter { it.year == y }.sortedBy { ORDER.indexOf(it.code).let { i -> if (i < 0) Int.MAX_VALUE else i } },
-                notes = notes.filter { it.year == y },
+                notes = notes.filter { it.year == y }.sortedByDescending { it.isWarning },
             )
         }
     }

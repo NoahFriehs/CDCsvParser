@@ -27,9 +27,32 @@ class E1kvLinesTest {
         assertEquals(listOf(863, 994, 174, 998), years.getValue(2024).kz.map { it.code })
         assertNull(years.getValue(2024).kz.first { it.code == 998 }.ref)
         assertEquals("SSELL:2024", years.getValue(2024).kz.first { it.code == 994 }.ref)
-        assertEquals(E1kvLines.Note(2024, "WHT_CAPPED", "20.00"), years.getValue(2024).notes.first())
-        assertNull(years.getValue(2024).notes[1].arg)
+        assertEquals(
+            listOf(E1kvLines.Note(2024, "FOREIGN_WHT", null), E1kvLines.Note(2024, "WHT_CAPPED", "20.00")),
+            years.getValue(2024).notes,
+        )
         assertTrue(years.getValue(2021).kz.isEmpty())
+    }
+
+    @Test
+    fun onlyNotesAboutDoubtfulAmountsAreWarnings() {
+        val warnings = listOf(
+            "FORM", "FOREIGN_WHT", "INCOMPLETE", "DEEMED", "NETSALE", "LEFTOUT", "UNCOVERED", "NOTAXROW", "OLDREWARD",
+        )
+        val information = listOf(
+            "NOFORM", "WITHHELD", "WHT_CAPPED", "CRYPTO_INCOME", "FREIGRENZE", "SPEC", "SPEC_FREI", "SPEC_LOSS", "OPT2022", "OPT2022ON",
+        )
+        fun warns(code: String) = E1kvLines.Note(2024, code, null).isWarning
+        assertEquals(warnings, (warnings + information).filter(::warns))
+        assertTrue(warns("A_NEW_CODE"))
+    }
+
+    @Test
+    fun warningsComeFirstInTheOrderOfTheCore() {
+        val notes = E1kvLines.parse(
+            listOf("WITHHELD", "UNCOVERED", "CRYPTO_INCOME", "INCOMPLETE").map { "KN;2024;$it;-" },
+        ).getValue(2024).notes
+        assertEquals(listOf("UNCOVERED", "INCOMPLETE", "WITHHELD", "CRYPTO_INCOME"), notes.map { it.code })
     }
 
     @Test

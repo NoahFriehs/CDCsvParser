@@ -156,6 +156,7 @@ fun E1kvSectionPreview() = Themed {
                 "KZ;2025;994;28.60;SSELL:2025",
                 "KZ;2025;898;12.50;DIV:2025",
                 "KZ;2025;861;2.00;INT:2025",
+                "KN;2025;CRYPTO_INCOME;-",
                 "KN;2025;FOREIGN_WHT;-",
             ),
         )[2025],

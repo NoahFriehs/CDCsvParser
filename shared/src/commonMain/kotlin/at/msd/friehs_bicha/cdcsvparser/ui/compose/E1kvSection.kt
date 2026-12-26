@@ -158,7 +158,11 @@ fun E1kvSection(
             }
             data?.notes.orEmpty().forEach { note ->
                 noteText(note)?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (note.isWarning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
             option2022?.let { on -> TaxSwitch(stringResource(Res.string.e1kv_option_2022), on, onOption2022) }
