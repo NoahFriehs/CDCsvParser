@@ -133,8 +133,9 @@ fun AssetsFilterScreen(
                         )
                     }
                 }
-                if (valuePoints.size >= 2) {
-                    item {
+                // Always added, empty until loaded: Back restores the list by index, so none may come in above the rows later.
+                item {
+                    if (valuePoints.size >= 2) {
                         WalletValueChart(
                             points = shownPoints,
                             lineColor = MaterialTheme.colorScheme.primary,
@@ -149,8 +150,8 @@ fun AssetsFilterScreen(
                         ChartRangeRow(range = range, customRange = null, onPresetClick = { range = it })
                     }
                 }
-                returns?.let { (metrics, firstDay) ->
-                    item { ReturnsLine(metrics, firstDay) }
+                item {
+                    returns?.let { (metrics, firstDay) -> ReturnsLine(metrics, firstDay) }
                 }
                 selectedWallet?.let { wallet ->
                     item {
