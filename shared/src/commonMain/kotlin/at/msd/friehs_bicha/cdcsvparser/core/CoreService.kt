@@ -2,37 +2,21 @@ package at.msd.friehs_bicha.cdcsvparser.core
 
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.app.ImportComposition
-import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
-import at.msd.friehs_bicha.cdcsvparser.app.ManualTxLine
-import at.msd.friehs_bicha.cdcsvparser.app.MappingPreview
-import at.msd.friehs_bicha.cdcsvparser.app.MappingProfile
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
-import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.transactions.RowKeys
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
-import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.homeWidgets
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.LocalData
-import at.msd.friehs_bicha.cdcsvparser.util.PlatformThread
-import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
-import at.msd.friehs_bicha.cdcsvparser.util.awaitBlocking
 import at.msd.friehs_bicha.cdcsvparser.util.exists
-import at.msd.friehs_bicha.cdcsvparser.util.serialDispatcher
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import kotlin.concurrent.Volatile
-import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.atomicfu.atomic
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.io.files.Path
 
@@ -44,7 +28,7 @@ import kotlinx.io.files.Path
  */
 class CoreService private constructor() {
 
-    internal val scope = coreScope(coreDispatcher) { e ->
+    internal val scope = coreScope(CoreThread.dispatcher) { e ->
         FileLog.e(TAG, "Core job failed: ${e::class.qualifiedName}: ${e.message}")
         errorCounter.post((errorCounter.value ?: 0) + 1)
     }
@@ -235,7 +219,7 @@ class CoreService private constructor() {
      * state is loaded (its sheet holds the entries), else an empty core is
      * installed for the first entry to build on. Core thread.
      */
-    private fun ensureLiveCore() {
+    internal fun ensureLiveCore() {
         if (isRunning) return
         if (Path(savePath, "state").exists()) {
             if (init(logFilePath, savePath)) {
@@ -255,12 +239,12 @@ class CoreService private constructor() {
     }
 
     /** The core saves an entry itself once it knows the save directory; before any import it has none. */
-    private fun storeFirstEntry() {
+    internal fun storeFirstEntry() {
         if (!Path(savePath, "state").exists() && !save(savePath)) FileLog.w(TAG, "Saving the first entry failed.")
     }
 
     /** After a manual entry changed the ledger: modes, store, post (core thread). */
-    private fun afterManualChange() {
+    internal fun afterManualChange() {
         // The first entry of a manual-only user makes the ledger live.
         if (getModes() > 0) isRunning = true
         checkAndSetModes()
@@ -292,7 +276,6 @@ class CoreService private constructor() {
             }
         }
     }
-
 
     /**
      * The held symbols (the core's currency list, INCLUDING the internal
@@ -372,11 +355,9 @@ class CoreService private constructor() {
     fun getTotalBonusByWID(walletID: Int): Double = codec.walletBonus(walletID)
     fun getMoneySpentByWID(walletId: Int): Double = codec.walletSpent(walletId)
 
-
     companion object {
 
         private const val TAG = "CoreService"
-        private const val CORE_THREAD_NAME = "cpp-core"
 
         // Hard wall-clock budget for one full parse in the C++ core: comfortably
         // above a real parse (the 2444-line BlockPit export takes well under a
@@ -405,7 +386,7 @@ class CoreService private constructor() {
          * the cpp-core thread.
          */
         suspend fun subDailySpentSeries(windowSeconds: Int, fromEpoch: Long): List<String> =
-            withContext(coreDispatcher) {
+            withContext(CoreThread.dispatcher) {
                 if (!isRunning) return@withContext emptyList()
                 codec.subDailySpentSeries(windowSeconds, fromEpoch) ?: emptyList()
             }
@@ -429,7 +410,7 @@ class CoreService private constructor() {
          * Runs on the cpp-core thread.
          */
         suspend fun subDailyWalletSeries(windowSeconds: Int, fromEpoch: Long): List<String> =
-            withContext(coreDispatcher) {
+            withContext(CoreThread.dispatcher) {
                 if (!isRunning) return@withContext emptyList()
                 codec.subDailyWalletSeries(windowSeconds, fromEpoch) ?: emptyList()
             }
@@ -447,72 +428,8 @@ class CoreService private constructor() {
         fun staticBaselinePrice(symbol: String): Double =
             if (isCoreInitialized) codec.staticPrice(symbol) else 0.0
 
-        /**
-         * The user-owned balance sheet (liabilities): user-maintained
-         * entries whose current balance the CORE computes (closed-form
-         * amortization) and which the CORE persists in its own save
-         * (the additive v5 section - the app has no separate store for
-         * it). The serde line is the contract (see the core's
-         * BalanceSheet.h); [LiabilityLine] builds and parses it on the
-         * JVM. The core triggers its own (atomic) save on a mutation
-         * when a save dir is known, so an entry survives the next cold
-         * start without any extra save here. Runs on the cpp-core
-         * thread; a rejected line is reported as false (the sheet stays
-         * untouched).
-         */
-        // The sheet calls load the stored core first when it is not live yet
-        // (a launch that showed the persisted snapshot only): otherwise the
-        // core has no sheet and every edit is refused.
-        fun sheetUpsert(line: String): Boolean = onCoreThread {
-            if (!isCoreInitialized) return@onCoreThread false
-            instance.ensureLiveCore()
-            sheetSet(line).also { if (it) instance.storeFirstEntry() }
-        }
-
-        /** [sheetUpsert] into the core an import just built: no stored state is loaded over it. */
-        internal fun sheetUpsertBuilt(line: String): Boolean = onCoreThread { sheetSet(line) }
-
-        fun sheetDeleteEntry(kindId: String): Boolean = onCoreThread {
-            if (!isCoreInitialized) return@onCoreThread false
-            instance.ensureLiveCore()
-            sheetDelete(kindId)
-        }
-
-        /** Deletes the saved mapping profile [id]; the files imported with it keep reading through it. */
-        fun deleteProfile(id: String): Boolean = onCoreThread {
-            if (!isCoreInitialized) return@onCoreThread false
-            instance.ensureLiveCore()
-            MappedImport.keepForModelFiles(id)
-            sheetDelete("MP$id")
-        }
-
-        fun sheetLines(kind: String): List<String> = onCoreThread {
-            if (!isCoreInitialized) return@onCoreThread emptyList()
-            instance.ensureLiveCore()
-            sheetList(kind) ?: emptyList()
-        }
-
-        /**
-         * Adds or replaces a manual transaction ([ManualTxLine]). The core
-         * re-mirrors the entry into its ledger, so the whole model is
-         * stored and re-posted afterwards like after an import. false = the
-         * core rejected the line (nothing changed).
-         */
-        fun manualUpsert(line: String): Boolean = onCoreThread {
-            if (!isCoreInitialized) return@onCoreThread false
-            instance.ensureLiveCore()
-            sheetSet(line).also { if (it) instance.afterManualChange() }
-        }
-
         /** Which export a history file is (its header, else the user's pick); null = unknown. */
         fun fileType(fileName: String): AppType? = onCoreThread { instance.typeOfFile(fileName) }
-
-        /** Deletes the manual transaction [id]; see [manualUpsert]. */
-        fun manualDelete(id: String): Boolean = onCoreThread {
-            if (!isCoreInitialized) return@onCoreThread false
-            instance.ensureLiveCore()
-            sheetDelete(ManualTxLine.KIND + id).also { if (it) instance.afterManualChange() }
-        }
 
         /**
          * A computed read view of the core ("SPEND;2026-11", "RECURRING",
@@ -523,10 +440,8 @@ class CoreService private constructor() {
         fun query(q: String): List<String> = onCoreThread {
             if (!isCoreInitialized) return@onCoreThread emptyList()
             instance.ensureLiveCore()
-            coreQuery(q) ?: emptyList()
+            codec.query(q) ?: emptyList()
         }
-
-        private fun coreQuery(query: String): List<String>? = codec.query(query)
 
         /**
          * The core log's level for this process (2 = VERBOSE .. 6 = ERROR,
@@ -534,7 +449,7 @@ class CoreService private constructor() {
          */
         fun coreLogLevel(level: Int? = null): Int? = onCoreThread {
             if (!isCoreInitialized) return@onCoreThread null
-            coreQuery(if (level == null) "LOGLEVEL" else "LOGLEVEL;$level")?.firstOrNull()?.toIntOrNull()
+            codec.query(if (level == null) "LOGLEVEL" else "LOGLEVEL;$level")?.firstOrNull()?.toIntOrNull()
         }
 
         /**
@@ -544,85 +459,21 @@ class CoreService private constructor() {
          */
         internal fun setFxRates(lines: List<String>): Int = onCoreThread {
             if (!isCoreInitialized) return@onCoreThread 0
-            coreQuery("FXSET;" + lines.joinToString("|"))?.firstOrNull()?.toIntOrNull() ?: 0
+            codec.query("FXSET;" + lines.joinToString("|"))?.firstOrNull()?.toIntOrNull() ?: 0
         }
 
         /** Native currency → CDC rows the live model still holds unconverted (no rate). */
         internal fun fxNeeds(): Map<String, Int> = onCoreThread {
             if (!isCoreInitialized || !isRunning) return@onCoreThread emptyMap()
-            coreQuery("FXNEEDS")?.mapNotNull { line ->
+            codec.query("FXNEEDS")?.mapNotNull { line ->
                 val parts = line.split(';')
                 parts.getOrNull(1)?.toIntOrNull()?.let { parts[0] to it }
             }?.toMap() ?: emptyMap()
         }
 
-        /** The manual transaction lines (the stored core is loaded first when not live). */
-        fun manualLines(): List<String> = onCoreThread {
-            if (!isCoreInitialized) return@onCoreThread emptyList()
-            instance.ensureLiveCore()
-            sheetList(ManualTxLine.KIND) ?: emptyList()
-        }
-
-        /**
-         * The net-worth snapshot line(s) of the core's balance sheet (the
-         * read-only contract the net-worth screen shows; [NetWorthSnapshot]
-         * parses the NW line on the JVM). The values are CORE-computed -
-         * the core's own current EUR wallet value (the internal EUR cash
-         * buffer INCLUDED), the declared asset sum and the current
-         * liability balances - so the display cannot drift from the core.
-         * Runs on the cpp-core thread; EMPTY when no live core (the
-         * not-ready window, the screen hides its card then).
-         */
-        fun netWorthSnapshot(): List<String> = onCoreThread {
-            if (!isCoreInitialized) return@onCoreThread emptyList()
-            sheetSnapshot() ?: emptyList()
-        }
-
         /** The per-wallet daily series of the live core (empty without one); joins the cpp-core thread. */
         fun walletSeries(): List<String> = onCoreThread {
             if (isRunning) codec.dailyWalletSeries() ?: emptyList() else emptyList()
-        }
-
-        /** The securities still held (a position sold to 0 needs no quote); joins the cpp-core thread. */
-        fun openSecurities(): List<String> =
-            runCatching { query("OPEN") }
-                .onFailure { FileLog.w(TAG, "OPEN query failed, no securities refreshed: $it") }
-                .getOrDefault(emptyList()).filter(Securities::isIsin)
-
-        /**
-         * The stock price pass: refreshes the holdings' quotes (blocking
-         * network - call off the main and cpp-core threads) and pushes the
-         * cached prices into the core. Returns true when a price changed.
-         */
-        fun refreshStockPricesSync(): Boolean = QuoteStores.refreshAll(listOf(StockQuotes))
-
-        /**
-         * Pushes one store's cached quotes into the core (the cpp-core
-         * thread). Only a live model takes prices: a background pass may
-         * run with the library loaded and no model.
-         */
-        internal fun pushQuotes(store: QuoteStore) {
-            onCoreThread {
-                if (isRunning) store.pushToCore(instance)
-            }
-        }
-
-        private val stockPassRunning = atomic(false)
-        private val stockScope = coreScope(Dispatchers.IO) { e ->
-            FileLog.e(TAG, "Stock price pass failed: ${e::class.qualifiedName}: ${e.message}")
-        }
-
-        /** Runs [refreshStockPricesSync] in the background, at most one at a time. */
-        fun launchStockPricePass() {
-            if (!stockPassRunning.compareAndSet(false, true)) return
-            stockScope.launch {
-                try {
-                    refreshStockPricesSync()
-                    repostIfQuotesMoved()
-                } finally {
-                    stockPassRunning.value = false
-                }
-            }
         }
 
         /**
@@ -635,61 +486,8 @@ class CoreService private constructor() {
          */
         fun csvExport(): String? = onCoreThread {
             if (!isCoreInitialized) return@onCoreThread null
-            exportCsv()
+            codec.exportCsv()
         }
-
-        /**
-         * The held symbols a price alert may target: the core's
-         * currency list minus the internal "EUR" cash buffer (an alert
-         * on the cash buffer is meaningless - its price is pinned to
-         * 1.0). Runs on the cpp-core thread; empty when the core is
-         * not live.
-         */
-        fun heldAlertSymbols(): List<String> = onCoreThread {
-            if (!isRunning) return@onCoreThread emptyList()
-            // Held now (the list has every coin that ever had a row), and one the core's alert line takes.
-            val open = coreQuery("OPEN").orEmpty().toSet()
-            instance.heldCurrencies().filter { it != "EUR" && it in open && it.all(Char::isLetterOrDigit) }
-        }
-
-        /**
-         * The core's alert pass (the latched crossing state machine,
-         * core-owned): pushes this process's current cache prices into
-         * the core (the same order contract as the in-app price pass),
-         * then lets the core evaluate the sheet's price alerts (the
-         * core's current prices - the same hierarchy the valuation
-         * uses) and the goal-achieved state against the goal progress.
-         * Returns the FIRED lines the core built (`FIRED;PRICE;...` /
-         * `FIRED;GOAL;...`) for
-         * [at.msd.friehs_bicha.cdcsvparser.alerting.Notifier] to
-         * deliver; the state, the thresholds and the math never cross
-         * the ABI.
-         *
-         * Call it ONLY after a price pass that produced fresh values:
-         * a no-op pass (e.g. a 429 blackout tick) must not call it -
-         * the alerts then wait for the next real pass (documented).
-         * Empty when the core is not live or nothing fired. Runs on the
-         * cpp-core thread.
-         */
-        /**
-         * The held symbols for a background price pass. With no model in
-         * this process (the app was closed: the worker started it), the
-         * core is loaded from its save files first — only when the user
-         * opted into an on-device model ("Store data local"). Empty when
-         * nothing is or can be loaded. Runs on the cpp-core thread.
-         */
-        fun symbolsForBackgroundPass(): List<String> = onCoreThread {
-            if (!isRunning) {
-                if (!isCoreInitialized || !StartupPrefs.isDataLocal) {
-                    return@onCoreThread emptyList()
-                }
-                if (!instance.loadFromSaveForBackground()) return@onCoreThread emptyList()
-            }
-            instance.heldCurrencies().filter { it != "EUR" }
-        }
-
-        /** True when the live model holds something a price pass must price first. */
-        fun holdsPriced(): Boolean = symbolsForBackgroundPass().isNotEmpty() || openSecurities().isNotEmpty()
 
         /** Re-posts the live state after a sheet entry the post reads changed (a bank balance). */
         fun repost() = onCoreThread {
@@ -699,13 +497,6 @@ class CoreService private constructor() {
         /** Re-posts the live state so the pre-formatted amounts follow a new display currency. */
         fun repostForDisplay() = onCoreThread {
             if (isRunning) instance.provideDataToActivity()
-        }
-
-        fun alertPass(): List<String> = onCoreThread {
-            if (!isRunning) return@onCoreThread emptyList()
-            // Budgets and raises need no price: a bank or card model holds nothing.
-            QuoteStores.pushAll(instance)
-            alertCheck() ?: emptyList()
         }
 
         /**
@@ -718,7 +509,7 @@ class CoreService private constructor() {
          * no line of [series] is valid. Runs on the cpp-core thread.
          */
         fun returnMetrics(series: List<String>): List<String> = onCoreThread {
-            val result = computeReturns(series.joinToString("\n")) ?: ""
+            val result = codec.computeReturns(series.joinToString("\n")) ?: ""
             if (result.isEmpty()) emptyList() else result.split("\n")
         }
 
@@ -731,7 +522,7 @@ class CoreService private constructor() {
                 // manual rows, ...) lives beside the import
                 // state, which clearAll keeps it through: it
                 // is emptied on its own, also without an import.
-                if (isCoreInitialized) sheetClear()
+                if (isCoreInitialized) codec.sheetClear()
                 RowKeys.posted.forget()
                 if (isCoreInitialized && isRunning) {
                     instance.clearAll()
@@ -762,7 +553,6 @@ class CoreService private constructor() {
                 }
         }
 
-
         /** What the last parse said of its file: nothing of it holds for an emptied model. */
         private fun forgetLastParse() {
             lastFailedLines = 0
@@ -770,73 +560,6 @@ class CoreService private constructor() {
             lastParseUnprocessedRows = 0
             lastDuplicateSkips = 0L
             CoreFx.publish(emptyMap())
-        }
-
-        private fun sheetSet(line: String): Boolean = codec.sheetSet(line)
-
-        private fun sheetDelete(kindId: String): Boolean = codec.sheetDelete(kindId)
-
-        private fun sheetClear() = codec.sheetClear()
-
-        private fun sheetList(kind: String): List<String>? = codec.sheetList(kind)
-
-        private fun sheetSnapshot(): List<String>? = codec.sheetSnapshot()
-
-        private fun exportCsv(): String? = codec.exportCsv()
-
-        private fun alertCheck(): List<String>? = codec.alertCheck()
-
-        private fun computeReturns(series: String): String? = codec.computeReturns(series)
-
-        private fun previewMapped(lines: List<String>, profile: String): List<String>? =
-            codec.previewMapped(lines, profile)
-
-        private fun mappedBuiltins(): List<String>? = codec.mappedBuiltins()
-
-        /** [lines] read through [profile] as the core would import them; null = the core rejected the profile. */
-        fun mappingPreview(lines: List<String>, profile: MappingProfile): MappingPreview? = onCoreThread {
-            if (!isCoreInitialized) return@onCoreThread null
-            MappingPreview.parse(previewMapped(lines, profile.toLine()).orEmpty())
-        }
-
-        /** The core's built-in mapping profiles. */
-        fun builtinProfiles(): List<MappingProfile> = onCoreThread {
-            if (!isCoreInitialized) return@onCoreThread emptyList()
-            mappedBuiltins()?.mapNotNull { MappingProfile.fromLine(it) }.orEmpty()
-        }
-
-        /** The user's saved mapping profiles (the core's sheet). */
-        fun userProfiles(): List<MappingProfile> =
-            if (isCoreInitialized) sheetLines("MP").mapNotNull { MappingProfile.fromLine(it) } else emptyList()
-
-        /**
-         * All core work - and in particular every JNI call into the C++
-         * core - runs on this single "cpp-core" thread. The C++
-         * TransactionManager is not thread-safe, so the whole JNI surface
-         * must stay on one thread; heavy Kotlin-core work (parsing, DB
-         * saves) uses it as well.
-         *
-         * APP-LIFETIME INVARIANT: created once per process and NEVER
-         * closed. The C++ state lives for the process lifetime on this
-         * thread; a mid-process close would silently wedge every later
-         * import (jobs queue on a dead dispatcher, never run, no error,
-         * no log). The thread is a daemon, so it costs nothing at
-         * process exit.
-         */
-        internal val coreDispatcher: CoroutineDispatcher = serialDispatcher(CORE_THREAD_NAME)
-
-        // Compared by identity, not by name: coroutine debug mode renames a
-        // thread while it runs a coroutine ("cpp-core @coroutine#7").
-        private val coreThread: Any = runBlocking(coreDispatcher) { PlatformThread.current() }
-
-        /** Fire-and-forget core work (a re-post); a failure is logged, never thrown. */
-        private val coreJobs = coreScope(coreDispatcher) { e ->
-            FileLog.e(TAG, "Core task failed: ${e::class.qualifiedName}: ${e.message}")
-        }
-
-        /** Queues [block] on the core thread without waiting for it. */
-        internal fun submitToCore(block: () -> Unit) {
-            coreJobs.launch { block() }
         }
 
         // Lines skipped by the C++ core in the last import (mirrors the
@@ -856,29 +579,11 @@ class CoreService private constructor() {
         // resets it to 0, the manager is new after each init).
         @Volatile internal var lastDuplicateSkips: Long = 0L
 
-        /**
-         * Runs [block] on the core thread, blocking the caller until it
-         * returns. Passes through when already on the core thread.
-         *
-         * @throws CoreBusyException when the core thread did not answer
-         *   in 30 s (a long import holds it); a block that had not
-         *   started yet is dropped. Screens read through [coreAnswer] and
-         *   write through [coreOrBusy].
-         */
-        fun <T> onCoreThread(block: () -> T): T = onCoreThread(CORE_BUSY_TIMEOUT, block)
+        /** Runs [block] on the core thread and waits for it, see [CoreThread.run]. */
+        fun <T> onCoreThread(block: () -> T): T = CoreThread.run(block = block)
 
-        /** [onCoreThread] with a caller's own limit: it covers the wait and the run. */
-        private fun <T> onCoreThread(limit: Duration, block: () -> T): T {
-            if (PlatformThread.current() === coreThread) return block()
-            return awaitBlocking(
-                coreJobs,
-                limit,
-                onTimeout = { CoreBusyException(IllegalStateException("no answer in $limit")) },
-                block = block,
-            )
-        }
-
-        private val CORE_BUSY_TIMEOUT = 30.seconds
+        /** Queues [block] on the core thread without waiting for it. */
+        internal fun submitToCore(block: () -> Unit) = CoreThread.submit(block)
 
         /** A background import parses the whole model: given up after 30 s it would run on and be queued a second time. */
         private val IMPORT_TIMEOUT = 9.minutes
@@ -894,45 +599,6 @@ class CoreService private constructor() {
         /** The stock quote generation the last core post was priced with (-1 = nothing posted yet). */
         @Volatile internal var postedQuotesGeneration = -1L
 
-        /** Re-posts when the stock quotes or rates moved since the last post: the cards read them only there. */
-        internal fun repostIfQuotesMoved() {
-            if (!quotesMoved()) return
-            submitToCore {
-                if (!isRunning || !quotesMoved()) return@submitToCore
-                FileLog.d(TAG, "Stock quotes moved since the last post; re-posting.")
-                instance.provideDataToActivityFromCppCore()
-                StockPriceStore.publish()
-            }
-        }
-
-        private fun quotesMoved(): Boolean =
-            postedQuotesGeneration >= 0 && StockPriceStore.contentGeneration != postedQuotesGeneration
-
-        /**
-         * Re-runs the core price pass (re-price + re-post) on a screen
-         * resume when the shown figures are outdated: the cache is past
-         * its 5-minute TTL (the pass fetches fresh values), or it already
-         * holds newer values than the last post (the background worker
-         * refreshes the cache but never posts — without this the
-         * core-pinned figures would wait for a re-parse or restart).
-         * The provider-side cooldowns make the fetch a fast-fail, not a storm.
-         */
-        fun refreshPricesIfStale() {
-            val assetValues = AssetValue.getInstance()
-            val repost = PriceRepost.shouldRepost(
-                coreLive = isRunning,
-                hasFreshPrices = assetValues.hasFreshPrices(),
-                cacheGeneration = assetValues.priceGeneration(),
-                postedGeneration = postedPriceGeneration,
-                quotesGeneration = StockPriceStore.contentGeneration,
-                postedQuotesGeneration = postedQuotesGeneration,
-            )
-            // The stock quotes have their own TTL inside the store.
-            launchStockPricePass()
-            if (!repost) return
-            FileLog.d(TAG, "Shown prices outdated; re-running the price pass.")
-            submitToCore { instance.provideDataToActivityFromCppCore() }
-        }
         @Volatile var isInitialized = false
 
         @Volatile var isRunning = false
@@ -972,10 +638,12 @@ class CoreService private constructor() {
             lastProblem = count to problem
             errorCounter.post(count)
         }
+
         val priceProvider: AssetValue = AssetValue.getInstance()
 
         val path: String
             get() = AppDirs.filesDir.toString()
+
         /**
          * Directory of the persisted C++ state (fast start).
          * Trailing slash required: the core writes `<dirPath> +
@@ -1049,8 +717,8 @@ class CoreService private constructor() {
         /** [importFile], waiting for it (a background sync: the process may end right after). */
         fun importFileBlocking(fileName: String, mode: Int): Boolean {
             val epoch = WipeEpoch.currentData()
-            return onCoreThread(IMPORT_TIMEOUT) {
-                if (WipeEpoch.currentData() != epoch) return@onCoreThread false
+            return CoreThread.run(IMPORT_TIMEOUT) {
+                if (WipeEpoch.currentData() != epoch) return@run false
                 FileLog.i(TAG, "Core dispatch: file import $fileName (sync)")
                 instance.handleFileImport(fileName, mode)
             }
@@ -1119,7 +787,6 @@ class CoreService private constructor() {
             return assetMaps.value?.find { it.walletId == walletId }?.assets
                 ?: WalletAssets()
         }
-
 
         /**
          * Saves the current model to the signed-in user's encrypted cloud

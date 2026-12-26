@@ -14,6 +14,7 @@ import at.msd.friehs_bicha.cdcsvparser.BuildConfig
 import at.msd.friehs_bicha.cdcsvparser.alerting.Alerts
 import at.msd.friehs_bicha.cdcsvparser.core.BackgroundPass
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.openSecurities
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.FundHoldings
 import at.msd.friehs_bicha.cdcsvparser.sync.SyncRunner

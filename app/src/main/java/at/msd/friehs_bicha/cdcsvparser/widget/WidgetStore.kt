@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.widget
 
+import at.msd.friehs_bicha.cdcsvparser.core.netWorthSnapshot
 import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import android.content.Context
 import androidx.glance.appwidget.updateAll

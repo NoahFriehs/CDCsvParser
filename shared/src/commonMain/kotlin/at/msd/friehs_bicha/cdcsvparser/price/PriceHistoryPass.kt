@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
+import at.msd.friehs_bicha.cdcsvparser.core.repostIfQuotesMoved
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf

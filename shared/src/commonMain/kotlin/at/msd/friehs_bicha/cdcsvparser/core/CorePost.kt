@@ -46,12 +46,10 @@ import at.msd.friehs_bicha.cdcsvparser.wallet.isRowOf
 import kotlin.concurrent.Volatile
 import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-
 
 private const val TAG = "CoreService"
 
@@ -75,38 +73,20 @@ fun CoreService.provideDataToActivity() {
     }
 }
 
-@OptIn(DelicateCoroutinesApi::class)
+/**
+ * Posts the core's state, feed by feed; every part reads the same settled
+ * core. Runs on the cpp-core thread. The cards go out first, the wallets
+ * once their transactions are attached.
+ */
 internal fun CoreService.provideDataToActivityFromCppCore() {
     calculateWalletBalances()
 
-    // Wallets up front (before the card post below): the
-    // incomplete-history note needs them with FINAL balances, and
-    // the feed posts further down reuse this very list
-    // (transactions attach there), so this is the ONLY core round
-    // trip for wallets per post.
     // null = the core holds no model (nothing loaded or parsed yet): post
     // nothing, the screens keep their empty state instead of a 0 € model.
-    val wallets = getWalletsAsString() ?: run {
+    val wallets = readWallets() ?: run {
         FileLog.w(TAG, "No core model to post (the wallet read returned null).")
         return
     }
-    val swappedIn = CoreService.query("SWAPIN").associate { line ->
-        val f = line.split(';')
-        f[1].toInt() to f[2].toDouble()
-    }
-    val wallets_ = ArrayList<Wallet>()
-    wallets.forEach {
-        val data = WalletXmlSerializer().deserializeFromXml(it)
-        wallets_.add(Wallet.fromData(data, swappedInEur = swappedIn[data.walletId] ?: 0.0))
-    }
-    // Incomplete history: token wallets with a negative FINAL
-    // balance - the partial-export signal (the early rows, e.g. the
-    // first purchase, are missing). The detector excludes the
-    // never-flagged families itself (card / fiat / outside);
-    // empty list = the parse-screen note row stays off, which a
-    // complete export always is for token wallets.
-    val incompleteHistory = incompleteHistoryNotes(wallets_)
-
     val currencies = getCurrencies()?.toList() ?: emptyList<String>().also { nullRead("currencies") }
     // Price pass, phase 1: a pure cache read - NO network on the
     // cpp-core thread (a cold 163-symbol cache used to block this
@@ -123,215 +103,41 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
 
     // A closed position is worth 0 at any price: it needs none. A sale of
     // the whole position can leave a float residue, hence the tolerance.
-    val open = wallets_.filter { kotlin.math.abs(it.amount) > 1e-9 }.map { it.currencyType }.toSet()
+    val open = wallets.filter { kotlin.math.abs(it.amount) > 1e-9 }.map { it.currencyType }.toSet()
 
-    // Which open coins are not valued at a current price; null = the screen
-    // shows no note. Securities and cash have their own price sources.
-    val offlinePriceNote = priceProvider.offlinePriceNote(
-        currencies.filter { it in open && walletPartOf(it, false) == WalletPart.CRYPTO },
-    )
-
-    // Partial-import note: the per-parse cut state read on this thread
-    // after the import. It survives the price re-posts of the SAME
-    // import and resets with the next one (the core resets it at the
-    // start of every parse), so a completed import posts no note.
-    val parseBudgetNote = if (lastParseBudgetCut) {
-        ParseBudgetNote(
-            unprocessedRows = lastParseUnprocessedRows,
-            budgetSeconds = (PARSE_BUDGET_MS / 1000).toInt(),
-        )
-    } else null
-
-    var totalMoneySpent = getTotalMoneySpent()
-    val totalMoneySpentString =
-        StringHelper.formatAmountToString(totalMoneySpent)
-    // Mixed model (both scopes live at once): the 2x2 money-spent
-    // card disambiguates scope with a chip. The card-scope and
-    // bank totals ride the SAME post as the wallet
-    // scope; null in every single-scope model, which is what hides
-    // the chip. Spend is a ledger fact - no price involved, so all
-    // three price states below carry identical scope texts.
-    // A bank account's rows ride the card ledger but are no card scope:
-    // the core reports them apart (their classified spend, outflow-signed like the
-    // card figure, and the account balance).
-    val bank = if (hasCardTx) {
-        BankSummary.parse(CoreService.query("BANK")) ?: BankSummary.EMPTY.also { nullRead("bank") }
-    } else BankSummary.EMPTY
-    val hasBank = bank.accounts.isNotEmpty()
-    val hasCard = hasCardTx && (!hasBank || bank.cardRows > 0)
-    val cardSpent = if (hasCard) getTotalMoneySpentCard() else null
-    val bankSpent = if (hasBank) -bank.spent else null
-    val cardMoneySpentText = cardSpent?.let { StringHelper.formatAmountToString(it) }
-    val bankMoneySpentText = bankSpent?.let { StringHelper.formatAmountToString(it) }
-    val bankBalanceText = if (hasBank) StringHelper.formatAmountToString(bank.balance) else null
-    // Set in the offline branch below: there the 5 s retry loop owns
-    // the recovery, so the phase-2 fetch must not stack on top of it.
-    var offlinePlaceholder = false
-    // Cash is a ledger fact (EUR at 1.0): every price state shows it.
-    val cash = cashOnExchange(wallets_)
-    val cashText = cash.eur.takeIf { it >= 0.005 }?.let { StringHelper.formatAmountToString(it) }
-    val cashNoRate = cash.unrated.map { (code, amount) -> StringHelper.formatAmountToString(amount, 2, code) }
-
+    val totalMoneySpent = getTotalMoneySpent()
+    val spend = readSpendFigures()
+    // Set while the 5 s retry loop owns the recovery: the phase-2 fetch must not stack on top of it.
+    var waitsForProvider = false
     val parseData = if (hasCryptoTx) {
-        // A symbol is "known" when the cache holds ANY entry for it
-        // (fresh, stale, or a 0.0 "no value" answer); EUR is pinned.
-        // Stale beats "no internet": a previous provider failure never
-        // blanks a cached model.
-        val held = currencies.filter { it != "EUR" && it in open }
-        val unpriced = held.filterNot { cachePrices.containsKey(it) }.distinct().sorted()
-        // Held coins without a live price by design, valued at the baseline price.
-        val baseline = held.filter { (cachePrices[it] ?: 0.0) > 0.0 && priceProvider.isBaselinePriced(it) }
-            .distinct().sorted()
-        val state = priceCardState(
-            // A symbol the provider answered for without a price is settled
-            // too: otherwise a ledger of only such coins waits forever.
-            anyKnown = held.isEmpty() || unpriced.size < held.distinct().size ||
-                unpriced.any { it in priceProvider.answeredWithoutPrice },
-            connected = priceProvider.isConnected,
-            rateLimited = priceProvider.isRateLimited(),
-        )
-        val placeholder = when (state) {
-            PriceCardState.PRICED -> null
-            PriceCardState.LOADING -> "prices loading"
-            PriceCardState.BUSY -> WalletAssets.PRICES_BUSY
-            PriceCardState.OFFLINE -> WalletAssets.NO_INTERNET
-        }
-        if (state == PriceCardState.OFFLINE || state == PriceCardState.BUSY) {
-            // The phase-2 fetch is skipped below: this loop owns the recovery.
-            offlinePlaceholder = true
-            startPriceRetryLoop(scope)
-        }
-        val amountOfAsset = if (placeholder == null) getValueOfAssets() else 0.0
-        ParseData.standard(
-            moneySpentText = totalMoneySpentString,
-            assetsText = placeholder ?: StringHelper.formatAmountToString(amountOfAsset),
-            rewardsText = placeholder ?: StringHelper.formatAmountToString(getTotalBonus()),
-            profitLossText = placeholder ?: StringHelper.formatAmountToString(amountOfAsset - totalMoneySpent),
-            offlinePriceNote = offlinePriceNote,
-            parseBudgetNote = parseBudgetNote,
-            incompleteHistory = incompleteHistory,
-            cardMoneySpent = cardMoneySpentText,
-            cashText = cashText,
-            cashNoRate = cashNoRate,
-            unpricedSymbols = if (placeholder == null) unpriced else emptyList(),
-            baselineSymbols = if (placeholder == null) baseline else emptyList(),
-            moneySpentEur = totalMoneySpent,
-            assetsEur = if (placeholder == null) amountOfAsset else null,
-            bankMoneySpent = bankMoneySpentText,
-            bankBalance = bankBalanceText,
-            bankAnchored = bank.anchored,
-        )
+        val cards = cryptoCards(wallets, currencies, open, cachePrices, totalMoneySpent, spend)
+        waitsForProvider = cards.waitsForProvider
+        cards.data
     } else {
         // Files without crypto (card / bank scope): only "money spent"
         // exists, the attribution footer is hidden (ParseData.card).
-        totalMoneySpent = cardSpent ?: 0.0
-        ParseData.card(cardMoneySpentText ?: bankMoneySpentText, parseBudgetNote).copy(
-            cardMoneySpent = cardMoneySpentText,
-            bankMoneySpent = bankMoneySpentText,
-            bankBalance = bankBalanceText,
-            bankAnchored = bank.anchored,
+        ParseData.card(spend.cardText ?: spend.bankText, budgetNoteOfLastParse()).copy(
+            cardMoneySpent = spend.cardText,
+            bankMoneySpent = spend.bankText,
+            bankBalance = spend.bankBalanceText,
+            bankAnchored = spend.bank.anchored,
         )
     }
     parsedDataFeed.post(parseData)
+    postChartRows(spend.hasBank)
 
-    // The chart rows ride the SAME post as the cards: the parse
-    // screen observes them instead of a one-shot side query, so a
-    // recreated screen can never miss data the cards already got.
-    // This function always runs on the cpp-core thread with the core
-    // settled (parse completion, phase-2 price re-post, stale-price
-    // refresh), so the rows are always fresh.
-    val dailyRows: List<String> = getDailySeries()?.toList() ?: emptyList()
-    val walletRows: List<String> = getDailyWalletSeries()?.toList() ?: emptyList()
-    val uncostedRows: List<String> = getUncostedLegs()?.toList() ?: emptyList<String>().also { nullRead("uncosted legs") }
-    FileLog.i(TAG, "chart series post: ${dailyRows.size} daily, ${walletRows.size} wallet rows, ${uncostedRows.size} uncosted legs")
-    val bankRows = if (hasBank) CoreService.query("BANKSERIES") else emptyList()
-    val spendingRows = if (hasCardTx) CoreService.query("SPENDDAYS") else emptyList()
-    chartSeriesFeed.post(ChartSeries(dailyRows, walletRows, uncostedRows, bankRows to CoreService.netWorthSnapshot(), spendingRows))
+    val transactionRows = getTransactionsAsString() ?: emptyArray<String>().also { nullRead("transactions") }
+    val cardTransactionRows = getCardTransactionsAsStrings() ?: emptyArray<String>().also { nullRead("card transactions") }
+    val transactions = readTransactions(transactionRows, isCard = false)
+    transactionsFeed.post(transactions)
+    val cardTransactions = readTransactions(cardTransactionRows, isCard = true)
+    cardTransactionsFeed.post(cardTransactions)
 
-    //get transactions from core and post them
-    val transactions = getTransactionsAsString() ?: emptyArray<String>().also { nullRead("transactions") }
-    val cardTransactions = getCardTransactionsAsStrings() ?: emptyArray<String>().also { nullRead("card transactions") }
-    val transactions_ = ArrayList<Transaction>()
-    val cardTransactions_ = ArrayList<Transaction>()
-    transactions.forEach {
-        val txData =
-            TransactionData()
-        val dataString = it.replace("\n\t", "")
-        try {
-            txData.fromXml(dataString)
-            transactions_.add(Transaction.fromData(txData))
-        } catch (e: Exception) {
-            FileLog.e(TAG, "Exception: $e")
-        }
-    }
-    RowKeys.posted.note(transactions_)
-    transactionsFeed.post(transactions_)
-    cardTransactions.forEach {
-        val txData =
-            TransactionData()
-        val dataString = it.replace("\n\t", "")
-        try {
-            txData.fromXml(dataString)
-            cardTransactions_.add(Transaction.fromData(txData, isCard = true))
-        } catch (e: Exception) {
-            FileLog.e(TAG, "Exception: $e")
-        }
-    }
-    RowKeys.posted.note(cardTransactions_)
-    cardTransactionsFeed.post(cardTransactions_)
-
-
-    // Standard wallets were fetched at the top of this function
-    // (the note needs them before the card post); only the card
-    // wallets come in here, and the transactions attach to the
-    // SAME wallet objects as before.
-    val cardWallets = getCardWalletsAsStrings() ?: emptyArray<String>().also { nullRead("card wallets") }
-    val cardWallets_ = ArrayList<Wallet>()
-    // The candidates by id and by coin: a scan of every wallet per row would grow with both.
-    val byId = wallets_.associateBy { it.walletId }
-    val byCurrency = wallets_.groupBy { it.currencyType }
-    transactions_.forEach { tx ->
-        (listOfNotNull(byId[tx.walletId]) + byCurrency[tx.currencyType].orEmpty() + byCurrency[tx.toCurrency].orEmpty())
-            .distinct().filter { isRowOf(tx, it) }.forEach { it.transactions.add(tx) }
-    }
-    cardWallets.forEach {
-        val data = WalletXmlSerializer().deserializeFromXml(it)
-        cardWallets_.add(Wallet.fromData(data, isCard = true))
-    }
-    cardTransactions_.forEach { tx ->
-        cardWallets_.find { it.walletId == tx.walletId }?.transactions?.add(tx)
-    }
-
-    walletsFeed.post(wallets_)
-    outsideWalletsFeed.post(wallets_.filter { it.isOutsideWallet } as ArrayList<Wallet>)
-    cardWalletsFeed.post(cardWallets_)
-    val allWalets = mutableListOf<Wallet>()
-    allWalets.addAll(wallets_)
-    allWalets.addAll(cardWallets_)
-    allWalletsFeed.post(allWalets.toCollection(ArrayList()))
-
-    val walletNames_ = Array<String?>(wallets_.size + cardWallets_.size) { _ -> null }
-    val indexAll = wallets_.size
-    wallets_.forEachIndexed { index, wallet ->
-        walletNames_[index] = wallet.typeString
-    }
-    cardWallets_.forEachIndexed { index, wallet ->
-        walletNames_[index + indexAll] = wallet.typeString
-    }
-    walletNames.post(walletNames_)
-    val assetMaps_ = ArrayList<AssetEntry>()
-    wallets_.forEach {
-        // The core keeps no balance for an outside wallet: its figures would read as 0 €.
-        assetMaps_.add(AssetEntry(it.walletId, if (it.isOutsideWallet) WalletAssets() else getAssetMap(it.walletId, it.currencyType)))
-    }
-    cardWallets_.forEach {
-        assetMaps_.add(AssetEntry(it.walletId, getCardAssetMap(it.walletId)))
-    }
-    assetMaps.post(assetMaps_)
+    postWallets(wallets, transactions, cardTransactions)
 
     // The fast-start marker: there is a parsed state to start from.
     // An empty post (e.g. an empty parse result) never sets it.
-    if (transactions_.isNotEmpty() || cardTransactions_.isNotEmpty()) {
+    if (transactions.isNotEmpty() || cardTransactions.isNotEmpty()) {
         StartupPrefs.isAppModelSavedLocal = true
         FileLog.d(TAG, "Fast-start state marked")
     }
@@ -339,15 +145,196 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     // Price pass, phase 2: fetch what the cache is missing on the
     // price-check thread (network never on the cpp-core thread) and
     // re-run this function for the re-post. A warm pass fetches
-    // nothing (no callback, no re-run); the offline branch keeps its
-    // own 5 s retry loop and skips this.
-    if (hasCryptoTx && !offlinePlaceholder) {
+    // nothing (no callback, no re-run).
+    if (hasCryptoTx && !waitsForProvider) {
         // Securities are priced by the stock quotes below, never by the coin providers.
         priceProvider.fetchPricesBulkAsync(currencies.filterNot(Securities::isIsin)) {
             submitToCore { provideDataToActivityFromCppCore() }
         }
         fetchMissingSecurityQuotes(currencies.filter { Securities.isIsin(it) && it in open })
     }
+}
+
+/** The standard wallets with their final balances, the only core round trip for them per post; null = no model. */
+private fun CoreService.readWallets(): ArrayList<Wallet>? {
+    val rows = getWalletsAsString() ?: return null
+    val swappedIn = CoreService.query("SWAPIN").associate { line ->
+        val f = line.split(';')
+        f[1].toInt() to f[2].toDouble()
+    }
+    return rows.mapTo(ArrayList()) {
+        val data = WalletXmlSerializer().deserializeFromXml(it)
+        Wallet.fromData(data, swappedInEur = swappedIn[data.walletId] ?: 0.0)
+    }
+}
+
+/**
+ * Partial-import note: the per-parse cut state read on this thread after
+ * the import. It survives the price re-posts of the SAME import and resets
+ * with the next one (the core resets it at the start of every parse), so a
+ * completed import posts no note.
+ */
+private fun budgetNoteOfLastParse(): ParseBudgetNote? = if (lastParseBudgetCut) {
+    ParseBudgetNote(
+        unprocessedRows = lastParseUnprocessedRows,
+        budgetSeconds = (PARSE_BUDGET_MS / 1000).toInt(),
+    )
+} else null
+
+/** The card and bank scopes' money spent; a null text = the model has no such scope, which hides its chip. */
+private class SpendFigures(val bank: BankSummary, cardSpent: Double?) {
+    val hasBank = bank.accounts.isNotEmpty()
+    val cardText = cardSpent?.let { StringHelper.formatAmountToString(it) }
+    val bankText = if (hasBank) StringHelper.formatAmountToString(-bank.spent) else null
+    val bankBalanceText = if (hasBank) StringHelper.formatAmountToString(bank.balance) else null
+}
+
+/**
+ * Spend is a ledger fact - no price involved, so every price state carries
+ * identical texts. A bank account's rows ride the card ledger but are no
+ * card scope: the core reports them apart (their classified spend,
+ * outflow-signed like the card figure, and the account balance).
+ */
+private fun CoreService.readSpendFigures(): SpendFigures {
+    val bank = if (hasCardTx) {
+        BankSummary.parse(CoreService.query("BANK")) ?: BankSummary.EMPTY.also { nullRead("bank") }
+    } else BankSummary.EMPTY
+    val hasCard = hasCardTx && (bank.accounts.isEmpty() || bank.cardRows > 0)
+    return SpendFigures(bank, if (hasCard) getTotalMoneySpentCard() else null)
+}
+
+/** The crypto cards; [waitsForProvider] = they show a placeholder and the retry loop runs. */
+private class CryptoCards(val data: ParseData, val waitsForProvider: Boolean)
+
+private fun CoreService.cryptoCards(
+    wallets: List<Wallet>,
+    currencies: List<String>,
+    open: Set<String>,
+    cachePrices: Map<String, Double>,
+    totalMoneySpent: Double,
+    spend: SpendFigures,
+): CryptoCards {
+    // Which open coins are not valued at a current price; null = the screen
+    // shows no note. Securities and cash have their own price sources.
+    val offlinePriceNote = priceProvider.offlinePriceNote(
+        currencies.filter { it in open && walletPartOf(it, false) == WalletPart.CRYPTO },
+    )
+    // Cash is a ledger fact (EUR at 1.0): every price state shows it.
+    val cash = cashOnExchange(wallets)
+    val cashText = cash.eur.takeIf { it >= 0.005 }?.let { StringHelper.formatAmountToString(it) }
+    val cashNoRate = cash.unrated.map { (code, amount) -> StringHelper.formatAmountToString(amount, 2, code) }
+    // A symbol is "known" when the cache holds ANY entry for it
+    // (fresh, stale, or a 0.0 "no value" answer); EUR is pinned.
+    // Stale beats "no internet": a previous provider failure never
+    // blanks a cached model.
+    val held = currencies.filter { it != "EUR" && it in open }
+    val unpriced = held.filterNot { cachePrices.containsKey(it) }.distinct().sorted()
+    // Held coins without a live price by design, valued at the baseline price.
+    val baseline = held.filter { (cachePrices[it] ?: 0.0) > 0.0 && priceProvider.isBaselinePriced(it) }
+        .distinct().sorted()
+    val state = priceCardState(
+        // A symbol the provider answered for without a price is settled
+        // too: otherwise a ledger of only such coins waits forever.
+        anyKnown = held.isEmpty() || unpriced.size < held.distinct().size ||
+            unpriced.any { it in priceProvider.answeredWithoutPrice },
+        connected = priceProvider.isConnected,
+        rateLimited = priceProvider.isRateLimited(),
+    )
+    val placeholder = when (state) {
+        PriceCardState.PRICED -> null
+        PriceCardState.LOADING -> "prices loading"
+        PriceCardState.BUSY -> WalletAssets.PRICES_BUSY
+        PriceCardState.OFFLINE -> WalletAssets.NO_INTERNET
+    }
+    if (state == PriceCardState.OFFLINE || state == PriceCardState.BUSY) {
+        // The phase-2 fetch is skipped then: this loop owns the recovery.
+        startPriceRetryLoop(scope)
+    }
+    val amountOfAsset = if (placeholder == null) getValueOfAssets() else 0.0
+    val data = ParseData.standard(
+        moneySpentText = StringHelper.formatAmountToString(totalMoneySpent),
+        assetsText = placeholder ?: StringHelper.formatAmountToString(amountOfAsset),
+        rewardsText = placeholder ?: StringHelper.formatAmountToString(getTotalBonus()),
+        profitLossText = placeholder ?: StringHelper.formatAmountToString(amountOfAsset - totalMoneySpent),
+        offlinePriceNote = offlinePriceNote,
+        parseBudgetNote = budgetNoteOfLastParse(),
+        incompleteHistory = incompleteHistoryNotes(wallets),
+        cardMoneySpent = spend.cardText,
+        cashText = cashText,
+        cashNoRate = cashNoRate,
+        unpricedSymbols = if (placeholder == null) unpriced else emptyList(),
+        baselineSymbols = if (placeholder == null) baseline else emptyList(),
+        moneySpentEur = totalMoneySpent,
+        assetsEur = if (placeholder == null) amountOfAsset else null,
+        bankMoneySpent = spend.bankText,
+        bankBalance = spend.bankBalanceText,
+        bankAnchored = spend.bank.anchored,
+    )
+    return CryptoCards(data, waitsForProvider = state == PriceCardState.OFFLINE || state == PriceCardState.BUSY)
+}
+
+/**
+ * The chart rows ride the SAME post as the cards: the parse screen observes
+ * them instead of a one-shot side query, so a recreated screen can never
+ * miss data the cards already got.
+ */
+private fun postChartRows(hasBank: Boolean) {
+    val dailyRows: List<String> = getDailySeries()?.toList() ?: emptyList()
+    val walletRows: List<String> = getDailyWalletSeries()?.toList() ?: emptyList()
+    val uncostedRows: List<String> = getUncostedLegs()?.toList() ?: emptyList<String>().also { nullRead("uncosted legs") }
+    FileLog.i(TAG, "chart series post: ${dailyRows.size} daily, ${walletRows.size} wallet rows, ${uncostedRows.size} uncosted legs")
+    val bankRows = if (hasBank) CoreService.query("BANKSERIES") else emptyList()
+    val spendingRows = if (hasCardTx) CoreService.query("SPENDDAYS") else emptyList()
+    chartSeriesFeed.post(ChartSeries(dailyRows, walletRows, uncostedRows, bankRows to CoreService.netWorthSnapshot(), spendingRows))
+}
+
+/** The core's row XML as transactions; a row that does not read is logged and left out. */
+private fun readTransactions(rows: Array<String>, isCard: Boolean): ArrayList<Transaction> {
+    val read = ArrayList<Transaction>()
+    rows.forEach {
+        val data = TransactionData()
+        try {
+            data.fromXml(it.replace("\n\t", ""))
+            read.add(Transaction.fromData(data, isCard = isCard))
+        } catch (e: Exception) {
+            FileLog.e(TAG, "Exception: $e")
+        }
+    }
+    RowKeys.posted.note(read)
+    return read
+}
+
+/** Attaches the transactions to their wallets and posts every wallet feed. */
+private fun CoreService.postWallets(
+    wallets: ArrayList<Wallet>,
+    transactions: List<Transaction>,
+    cardTransactions: List<Transaction>,
+) {
+    val cardRows = getCardWalletsAsStrings() ?: emptyArray<String>().also { nullRead("card wallets") }
+    // The candidates by id and by coin: a scan of every wallet per row would grow with both.
+    val byId = wallets.associateBy { it.walletId }
+    val byCurrency = wallets.groupBy { it.currencyType }
+    transactions.forEach { tx ->
+        (listOfNotNull(byId[tx.walletId]) + byCurrency[tx.currencyType].orEmpty() + byCurrency[tx.toCurrency].orEmpty())
+            .distinct().filter { isRowOf(tx, it) }.forEach { it.transactions.add(tx) }
+    }
+    val cardWallets = cardRows.mapTo(ArrayList()) { Wallet.fromData(WalletXmlSerializer().deserializeFromXml(it), isCard = true) }
+    cardTransactions.forEach { tx ->
+        cardWallets.find { it.walletId == tx.walletId }?.transactions?.add(tx)
+    }
+
+    walletsFeed.post(wallets)
+    outsideWalletsFeed.post(wallets.filterTo(ArrayList()) { it.isOutsideWallet })
+    cardWalletsFeed.post(cardWallets)
+    val all = ArrayList(wallets + cardWallets)
+    allWalletsFeed.post(all)
+    walletNames.post(Array(all.size) { all[it].typeString })
+    // The core keeps no balance for an outside wallet: its figures would read as 0 €.
+    assetMaps.post(
+        wallets.mapTo(ArrayList()) {
+            AssetEntry(it.walletId, if (it.isOutsideWallet) WalletAssets() else getAssetMap(it.walletId, it.currencyType))
+        }.apply { cardWallets.forEach { add(AssetEntry(it.walletId, getCardAssetMap(it.walletId))) } },
+    )
 }
 
 private val securityQuotesInFlight = atomic(false)

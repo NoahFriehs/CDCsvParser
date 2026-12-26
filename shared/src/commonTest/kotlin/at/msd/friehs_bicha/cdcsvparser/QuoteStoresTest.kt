@@ -3,6 +3,7 @@ package at.msd.friehs_bicha.cdcsvparser
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.QuoteStore
 import at.msd.friehs_bicha.cdcsvparser.core.QuoteStores
+import at.msd.friehs_bicha.cdcsvparser.core.pushQuotes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
