@@ -308,7 +308,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                         }
                         composable<AlertsRoute> {
                             SecureWhileShown()
-                            AlertsDestination()
+                            AlertsDestination(onOpenData = { navController.navigate(SettingsPageRoute(SettingsPage.DATA.name)) })
                         }
                         composable<ManualRoute> {
                             SecureWhileShown()

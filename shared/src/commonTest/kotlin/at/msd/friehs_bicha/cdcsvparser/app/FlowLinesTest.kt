@@ -49,6 +49,8 @@ class FlowLinesTest {
         assertEquals(FlowLines.Kind.INVEST, d.destinations[0].kind)
         assertEquals("tr", d.destinations[0].name)
         assertEquals(LocalDate(2025, 3, 11), d.destinations[0].lastDay)
+        // The employer pays in: listed as a source, not as a place the money goes.
+        assertEquals(listOf("Employer GmbH"), d.sources.map { it.name })
 
         val exact = d.links[0]
         assertEquals("mp:stmk:WITHDRAWAL:B02|2025-01-05|-50000", exact.bankKey)

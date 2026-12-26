@@ -152,6 +152,9 @@ object FlowLines {
         val foreign: Int,
         val noBank: Boolean,
     ) {
+        /** Who pays money in. The other destinations are where it goes. */
+        val sources: List<Destination> get() = destinations.filter { it.kind == Kind.INCOME }
+
         val isEmpty: Boolean get() = months.isEmpty()
         /** The months folded per year (computed once, off the screen's main thread by the first reader). */
         val years: List<Year> by lazy { years(months) }

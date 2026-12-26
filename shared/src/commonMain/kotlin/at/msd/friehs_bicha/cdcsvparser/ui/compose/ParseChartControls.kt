@@ -356,7 +356,7 @@ internal fun ChartRangeChangeCaption(
         return
     }
     val amount = formatAmountToString(change.amount, 2, DisplayCurrency.symbol, true)
-    val figure = change.fraction?.let { "$amount (${StringHelper.formatTrendPercent(it)})" } ?: amount
+    val figure = changeFigure(series, amount, change.fraction)
     // The first day that counts: the change starts from the close of the day before it.
     val since = bucketEndDay(change.fromKey)?.let { bucketLabel(it.plusDays(1).toString(), TimeFrame.DAY) } ?: change.fromKey
     Text(

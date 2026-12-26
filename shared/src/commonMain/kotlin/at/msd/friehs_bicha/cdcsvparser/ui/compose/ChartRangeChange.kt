@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
+import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.minusDays
 import kotlinx.datetime.LocalDate
 
@@ -118,6 +119,16 @@ data class ChartRangeChange(val amount: Double, val fraction: Double?, val fromK
             return if (average > 0.0) rewards / average else null
         }
     }
+}
+
+/**
+ * The change as text. The value's and the profit's percentage is the
+ * time-weighted return and says so: it weighs every period alike, the
+ * amount weighs the later, larger holdings more, so their signs can differ.
+ */
+internal fun changeFigure(series: ChartSeries, amount: String, fraction: Double?): String {
+    val percent = fraction?.let(StringHelper::formatTrendPercent) ?: return amount
+    return if (series == ChartSeries.VALUE || series == ChartSeries.PL) "$amount · TWR $percent" else "$amount ($percent)"
 }
 
 /**

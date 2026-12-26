@@ -1,15 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.Icons
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Icon
-import at.msd.friehs_bicha.cdcsvparser.core.sheetDeleteEntry
-import at.msd.friehs_bicha.cdcsvparser.core.sheetUpsert
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_newer_period
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_older_period
-import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,8 +14,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
@@ -52,6 +47,8 @@ import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreAnswer
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
+import at.msd.friehs_bicha.cdcsvparser.core.sheetDeleteEntry
+import at.msd.friehs_bicha.cdcsvparser.core.sheetUpsert
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_back_years
@@ -92,7 +89,9 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_link_undo
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_links
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_months
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_needs_bank
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_newer_period
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_no_bank_note
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_older_period
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_open_year
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_own
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_own_add
@@ -111,6 +110,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_sankey_all
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_sankey_show
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_save
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_show_all
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_sources
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_spend
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_sub_detail
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_sub_raised
@@ -129,6 +129,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_loading
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberNotificationAccess
+import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.now
@@ -253,6 +254,7 @@ fun FlowsContent(
                 }
             }
         }
+        SourcesCard(data)
         DestinationsCard(data)
         UnmatchedCard(data, onChanged)
         LinksCard(data, onChanged)
@@ -378,27 +380,39 @@ private fun PeriodFigures(p: FlowPeriod, onShowFlow: () -> Unit) {
 @Composable
 private fun sourceLabel(tag: String): String = sourceText(tag) { stringResource(it) }
 
+/** Who pays money in, all bank data. */
+@Composable
+private fun SourcesCard(data: FlowLines.Data) {
+    if (data.sources.isEmpty()) return
+    TaxCard(stringResource(Res.string.flows_sources)) { PartnerList(data.sources) }
+}
+
+/** Where the money goes that is no spending: investments and own accounts. */
 @Composable
 private fun DestinationsCard(data: FlowLines.Data) {
-    if (data.destinations.isEmpty()) return
+    val groups = listOf(FlowLines.Kind.INVEST, FlowLines.Kind.INTERNAL)
+        .map { kind -> kind to data.destinations.filter { it.kind == kind } }
+        .filter { it.second.isNotEmpty() }
+    if (groups.isEmpty()) return
     TaxCard(stringResource(Res.string.flows_destinations)) {
-        for (kind in listOf(FlowLines.Kind.INVEST, FlowLines.Kind.INTERNAL, FlowLines.Kind.INCOME)) {
-            val list = data.destinations.filter { it.kind == kind }
-            if (list.isEmpty()) continue
-            key(kind) {
-                Text(stringResource(kindLabel(kind)), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
-                var all by remember { mutableStateOf(false) }
-                (if (all) list else list.take(LIST_PREVIEW)).forEach { dest ->
-                    val detail = pluralStringResource(
-                        Res.plurals.flows_dest_detail, dest.rows, dest.rows,
-                        DateFormats.day(dest.firstDay), DateFormats.day(dest.lastDay),
-                    )
-                    TaxRow("${sourceLabel(dest.name)}\n$detail", money(dest.eur))
-                }
-                if (!all && list.size > LIST_PREVIEW) TaxNote(stringResource(Res.string.flows_show_all, list.size)) { all = true }
-            }
+        for ((kind, list) in groups) key(kind) {
+            Text(stringResource(kindLabel(kind)), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+            PartnerList(list)
         }
     }
+}
+
+@Composable
+private fun PartnerList(list: List<FlowLines.Destination>) {
+    var all by remember { mutableStateOf(false) }
+    (if (all) list else list.take(LIST_PREVIEW)).forEach { dest ->
+        val detail = pluralStringResource(
+            Res.plurals.flows_dest_detail, dest.rows, dest.rows,
+            DateFormats.day(dest.firstDay), DateFormats.day(dest.lastDay),
+        )
+        TaxRow("${sourceLabel(dest.name)}\n$detail", money(dest.eur))
+    }
+    if (!all && list.size > LIST_PREVIEW) TaxNote(stringResource(Res.string.flows_show_all, list.size)) { all = true }
 }
 
 private fun kindLabel(kind: FlowLines.Kind): StringResource = when (kind) {

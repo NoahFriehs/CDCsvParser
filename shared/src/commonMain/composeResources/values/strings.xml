@@ -460,6 +460,7 @@
     <!-- Balance sheet (price & goal alerts) -->
     <string name="alerts_section">Price &amp; goal alerts</string>
     <string name="alerts_help">An alert fires once when a coin you hold crosses its threshold, and once when a goal is reached. Prices are checked about every 6 hours: a short spike in between can be missed.</string>
+    <string name="alerts_help_open_only">An alert fires once when a coin you hold crosses its threshold, and once when a goal is reached. They are checked only while the app is open. For checks while it is closed, switch on “Open with my last data”.</string>
     <string name="alerts_empty">No alerts yet. Every goal gets its goal-achieved alert automatically.</string>
     <string name="alerts_add">Add</string>
     <string name="alerts_dialog_title">Price alert</string>
@@ -688,7 +689,7 @@
     <string name="import_type_kraken">Kraken</string>
     <string name="import_type_blockpit">BlockPit</string>
     <string name="import_type_bitpanda">Bitpanda</string>
-    <string name="wallet_returns_line">TWR %1$s · IRR %2$s</string>
+    <string name="wallet_returns_line">TWR %1$s\nIRR %2$s</string>
     <string name="log_copy_failed">Copying failed - on Xiaomi phones allow clipboard access for this app in the privacy settings.</string>
     <plurals name="spending_per_days">
         <item quantity="one">/ %1$d day</item>
@@ -1531,6 +1532,7 @@
     <string name="cancel">Cancel</string>
     <!-- Cash flows (More › Cash flow) -->
     <string name="flows_title">Cash flow</string>
+    <string name="flows_sources">Where it comes from</string>
     <string name="more_flows_hint">Where your money comes from and where it goes</string>
     <string name="flows_empty_title">No bank account yet</string>
     <string name="flows_empty">Import your bank account statement to see income, spending, investing and saving per month.</string>

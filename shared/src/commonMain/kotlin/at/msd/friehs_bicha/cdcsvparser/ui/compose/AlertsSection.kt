@@ -1,15 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import androidx.compose.runtime.produceState
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import at.msd.friehs_bicha.cdcsvparser.core.Core
-import at.msd.friehs_bicha.cdcsvparser.core.heldAlertSymbols
-import at.msd.friehs_bicha.cdcsvparser.core.sheetLines
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_no_symbols
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.needs_kept_data
-import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
-import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
-import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,14 +21,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import at.msd.friehs_bicha.cdcsvparser.app.AlertDirection
 import at.msd.friehs_bicha.cdcsvparser.app.PriceAlertLine
+import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreAnswer
+import at.msd.friehs_bicha.cdcsvparser.core.heldAlertSymbols
+import at.msd.friehs_bicha.cdcsvparser.core.sheetLines
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.alert_direction_above
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.alert_direction_below
@@ -47,12 +42,20 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_armed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_empty
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_fired
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_help
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_help_open_only
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_no_symbols
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_permission_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_permission_open_settings
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_run_now_debug
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_section
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.needs_kept_data
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings_page_data
+import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberNotificationAccess
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.runPriceCheckNow
+import at.msd.friehs_bicha.cdcsvparser.util.LocalData
+import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -74,12 +77,18 @@ data class AlertDialogState(val initial: PriceAlertLine?)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AlertsSection() {
+fun AlertsSection(
+    /** Opens the settings page that decides whether alerts are checked while the app is closed. */
+    onOpenData: () -> Unit = {},
+) {
 
     // Hoisted before any coroutine lambda (stringResource is
     // composable-only).
     val title = stringResource(Res.string.alerts_section)
-    val help = stringResource(if (LocalData.keeps) Res.string.alerts_help else Res.string.needs_kept_data)
+    // Moves with each answer and each return to the page: another page can have changed what holds here.
+    var answers by remember { mutableIntStateOf(0) }
+    val closedChecks = remember(answers) { LocalData.keeps && StartupPrefs.isDataLocal }
+    val help = stringResource(alertsHelp(LocalData.keeps, closedChecks))
     val addLabel = stringResource(Res.string.alerts_add)
     val emptyText = stringResource(Res.string.alerts_empty)
     val permissionHint = stringResource(Res.string.alerts_permission_hint)
@@ -111,7 +120,6 @@ fun AlertsSection() {
     // a missed notification while blocked). Below 33 the permission does
     // not exist (always treated as granted).
     var pendingAdd by remember { mutableStateOf(false) }
-    var answers by remember { mutableIntStateOf(0) }
     val notifications = rememberNotificationAccess {
         answers++
         if (pendingAdd) {
@@ -139,6 +147,9 @@ fun AlertsSection() {
             onAdd = { requestAdd() },
             addEnabled = heldSymbols.isNotEmpty() || (dialog != null),
         )
+        if (!closedChecks) {
+            TextButton(onClick = onOpenData, modifier = Modifier.a11yTarget()) { Text(stringResource(Res.string.settings_page_data)) }
+        }
         if (!notificationsEnabled) {
             // The delivery is blocked: the alerts are still checked, the
             // notifications wait for the grant. A banner with its fix.
@@ -208,6 +219,16 @@ fun AlertsSection() {
     )
 }
 
+/**
+ * What the page promises: checks around the clock need a model a closed app
+ * can load ([closedChecks]); an app that keeps no data at all has none.
+ */
+internal fun alertsHelp(keepsData: Boolean, closedChecks: Boolean): StringResource = when {
+    !keepsData -> Res.string.needs_kept_data
+    closedChecks -> Res.string.alerts_help
+    else -> Res.string.alerts_help_open_only
+}
+
 @Composable
 private fun AlertEntryRow(
     row: PriceAlertLine,
@@ -254,13 +275,13 @@ private fun alertDirectionLabelRes(direction: AlertDirection): StringResource =
 
 /** More -> Alerts: the section on its own scrolling page. */
 @Composable
-fun AlertsScreen() {
+fun AlertsScreen(onOpenData: () -> Unit = {}) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
     ) {
-        AlertsSection()
+        AlertsSection(onOpenData)
     }
 }

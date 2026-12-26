@@ -63,6 +63,15 @@ import org.jetbrains.compose.resources.stringResource
 /** Below it the core gives no return figure. */
 private const val MIN_RETURN_DAYS = 30
 
+/**
+ * A return over its whole span, with the yearly rate ([suffix]) when the
+ * core numbered it; null = the core gave no figure.
+ */
+internal fun returnText(absolute: Double?, annualized: Double?, suffix: String): String? {
+    val total = StringHelper.formatTrendPercent(absolute ?: return null)
+    return if (annualized == null) total else "$total (${StringHelper.formatTrendPercent(annualized)} $suffix)"
+}
+
 @Composable
 internal fun ReturnsBlock(
     returns: ReturnsMetrics,
@@ -91,15 +100,7 @@ internal fun ReturnsBlock(
     val insuffHint = stringResource(missingHint(returns))
     val annSuffix = stringResource(Res.string.networth_returns_annualized)
 
-    // One metric line: the absolute figure + the annualized one when the
-    // core numbered it (the "-" marker / INSUFFICIENT both parse to a
-    // null annualized); a null ABSOLUTE = the metric is marked and the
-    // hint below takes over.
-    fun metricText(absolute: Double?, annualized: Double?): String? {
-        val abs = absolute ?: return null
-        if (annualized == null) return StringHelper.formatTrendPercent(abs)
-        return StringHelper.formatTrendPercent(abs) + " (" + StringHelper.formatTrendPercent(annualized) + " " + annSuffix + ")"
-    }
+    fun metricText(absolute: Double?, annualized: Double?): String? = returnText(absolute, annualized, annSuffix)
 
     val estimatedNote = stringResource(Res.string.networth_returns_estimated_before)
     val caption = since + (if (returns.twrSkipped > 0) " · $noValuation" else "") +

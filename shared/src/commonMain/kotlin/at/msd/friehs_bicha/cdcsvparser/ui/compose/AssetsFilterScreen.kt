@@ -1,7 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import androidx.compose.runtime.saveable.rememberSaveable
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_incomplete_history
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +34,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.all_transactions_regarding
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.choose_asset
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.invested_label
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_annualized
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_since
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.no_internet_connection
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.position_avg_cost
@@ -46,9 +46,10 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.prices_loading
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.profit_loss
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.rewards_earned
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.value_unknown
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_transactions
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_incomplete_history
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_returns_line
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_security_subtitle
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_transactions
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_value_chart_a11y
 import at.msd.friehs_bicha.cdcsvparser.ui.display.APPROX_PREFIX
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
@@ -309,14 +310,14 @@ private fun ChartLegendLine() {
     )
 }
 
-/** The wallet's TWR and IRR in one compact line (the net-worth screen explains them). */
+/** The wallet's TWR and IRR, total and per year (the net-worth screen explains them). */
 @Composable
 private fun ReturnsLine(metrics: ReturnsMetrics, firstDay: LocalDate) {
-    fun percent(v: Double?): String =
-        v?.let(StringHelper::formatTrendPercent) ?: "–"
+    val perYear = stringResource(Res.string.networth_returns_annualized)
+    fun percent(total: Double?, yearly: Double?): String = returnText(total, yearly, perYear) ?: UNKNOWN_VALUE
     Column(modifier = Modifier.padding(top = 4.dp)) {
         Text(
-            text = stringResource(Res.string.wallet_returns_line, percent(metrics.twrAbsolute), percent(metrics.mwrAbsolute)),
+            text = stringResource(Res.string.wallet_returns_line, percent(metrics.twrAbsolute, metrics.twrAnnualized), percent(metrics.mwrAbsolute, metrics.mwrAnnualized)),
             style = MaterialTheme.typography.bodyLarge,
         )
         Text(

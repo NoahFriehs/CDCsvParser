@@ -117,8 +117,8 @@ fun HoldingsDestination(
 }
 
 @Composable
-fun AlertsDestination() {
-    AlertsScreen()
+fun AlertsDestination(onOpenData: () -> Unit = {}) {
+    AlertsScreen(onOpenData)
 }
 
 @Composable
