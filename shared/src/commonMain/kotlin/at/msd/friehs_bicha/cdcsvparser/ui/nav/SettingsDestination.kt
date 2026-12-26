@@ -43,6 +43,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.caches_already_empty
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.caches_deleted
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_backup_ask
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_backup_failed
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_backup_too_large
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_backup_waiting
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_key_model_device
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_key_model_password
@@ -443,6 +444,7 @@ fun SettingsDestination(
             CloudBackup.State.WAITING -> Res.string.cloud_backup_waiting
             CloudBackup.State.ASK -> Res.string.cloud_backup_ask
             CloudBackup.State.FAILED -> Res.string.cloud_backup_failed
+            CloudBackup.State.TOO_LARGE -> Res.string.cloud_backup_too_large
         },
         onCloudBackupNote = { CoreService.saveToCloud() },
         coingeckoKey = viewModel.cgKey,

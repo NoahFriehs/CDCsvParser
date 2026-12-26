@@ -47,6 +47,14 @@ class CloudBackupTest {
     }
 
     @Test
+    fun aBackupThatDoesNotFitSaysSo() {
+        assertEquals(CloudBackup.State.TOO_LARGE, CloudBackup.stateAfter(CloudSaveResult.TOO_LARGE))
+        assertEquals(CloudBackup.State.TOO_LARGE, CloudBackup.afterLocalChange(CloudBackup.State.TOO_LARGE))
+        assertEquals(CloudBackup.State.CURRENT, CloudBackup.stateAfter(CloudSaveResult.WRITTEN))
+        assertEquals(null, CloudBackup.stateAfter(CloudSaveResult.WIPED))
+    }
+
+    @Test
     fun filesJoinALoadedBackupUnlessOneIsAWholeModel() {
         val types = mapOf("a.csv" to AppType.Kraken, "b.csv" to AppType.CurveCard, "own.csv" to AppType.OwnExport)
         assertEquals(listOf("a.csv", "b.csv"), CloudBackup.filesToAdd(listOf("a.csv", "b.csv")) { types[it] })

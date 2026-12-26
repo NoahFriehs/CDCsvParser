@@ -54,6 +54,13 @@ object CoreCipher : DeviceKeys {
     // this build cannot read; see DocCipherDecision.CiphertextTooNew).
     const val CIPHER_VERSION = 1
 
+    /**
+     * [CIPHER_VERSION] with the payload compressed before the encryption.
+     * Written only when the plain one does not fit a document: a build from
+     * before it cannot read it.
+     */
+    const val CIPHER_VERSION_GZIP = 2
+
     const val KEY_MODEL_KEYSTORE = ServicePrefs.KEY_MODEL_KEYSTORE
     const val KEY_MODEL_PASSWORD = ServicePrefs.KEY_MODEL_PASSWORD
     val KEY_MODELS = setOf(KEY_MODEL_KEYSTORE, KEY_MODEL_PASSWORD)
@@ -96,7 +103,7 @@ object CoreCipher : DeviceKeys {
         /** No cipher metadata: a legacy plaintext document (the migration signal). */
         data object PlaintextLegacy : DocCipherDecision()
 
-        /** The cipher version this build implements: decrypt it. */
+        /** A cipher version this build implements: decrypt it. */
         data object CiphertextCurrent : DocCipherDecision()
 
         /** A later build's format: report "too new", never attempt a decrypt. */
@@ -114,8 +121,8 @@ object CoreCipher : DeviceKeys {
     fun decideDocCipher(raw: Any?): DocCipherDecision = when (raw) {
         null -> DocCipherDecision.PlaintextLegacy
         is Number -> when (val version = raw.toInt()) {
-            CIPHER_VERSION -> DocCipherDecision.CiphertextCurrent
-            else -> if (version > CIPHER_VERSION) {
+            CIPHER_VERSION, CIPHER_VERSION_GZIP -> DocCipherDecision.CiphertextCurrent
+            else -> if (version > CIPHER_VERSION_GZIP) {
                 DocCipherDecision.CiphertextTooNew(version)
             } else {
                 DocCipherDecision.CiphertextMalformed
@@ -271,7 +278,8 @@ object CoreCipher : DeviceKeys {
                 return DocPayloadResult.Unreadable(UnreadableReason.KEY_UNAVAILABLE)
             }
             val payload = try {
-                CloudPayloadCodec.decodePayload(plain)
+                val compressed = (doc[FIELD_CIPHER_VERSION] as Number).toInt() == CIPHER_VERSION_GZIP
+                CloudPayloadCodec.decodePayload(if (compressed) CloudPayloadCodec.decompress(plain) else plain)
             } catch (e: CloudPayloadCodec.PayloadCodecException) {
                 return DocPayloadResult.Unreadable(UnreadableReason.PAYLOAD_MALFORMED)
             }
@@ -361,6 +369,9 @@ object CoreCipher : DeviceKeys {
      * (the five collections). The password model stores a FRESH random
      * salt per write; the keystore model stores none (the key is
      * device-bound and the document is self-describing).
+     *
+     * @throws CloudPayloadCodec.PayloadTooLargeException when it does not fit
+     * one document, not even compressed.
      */
     fun buildEncryptedDocFields(
         payload: Map<String, Any?>,
@@ -374,8 +385,14 @@ object CoreCipher : DeviceKeys {
             "password model and KDF metadata must both be present or both absent"
         }
         val fields = HashMap<String, Any>()
-        fields[FIELD_PAYLOAD] = encrypt(key, CloudPayloadCodec.encodePayload(payload))
-        fields[FIELD_CIPHER_VERSION] = CIPHER_VERSION
+        val plain = CloudPayloadCodec.encodePayload(payload)
+        val fits = plain.size <= CloudPayloadCodec.LIMIT_BYTES
+        val content = if (fits) plain else CloudPayloadCodec.compress(plain)
+        if (content.size > CloudPayloadCodec.LIMIT_BYTES) {
+            throw CloudPayloadCodec.PayloadTooLargeException("payload of ${plain.size} bytes, ${content.size} compressed")
+        }
+        fields[FIELD_PAYLOAD] = encrypt(key, content)
+        fields[FIELD_CIPHER_VERSION] = if (fits) CIPHER_VERSION else CIPHER_VERSION_GZIP
         fields[FIELD_KEY_MODEL] = keyModel
         if (kdfSalt != null) {
             fields[FIELD_KDF_SALT] = kdfSalt

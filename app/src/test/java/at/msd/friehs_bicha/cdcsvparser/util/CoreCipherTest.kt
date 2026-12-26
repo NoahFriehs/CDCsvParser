@@ -296,10 +296,10 @@ class CoreCipherTest {
         val tooNew: Map<String, Any?> = docWithBlob(CoreCipher.encrypt(KEY_A, "x".toByteArray()))
             .let { base ->
                 val copy = HashMap<String, Any?>(base)
-                copy[CoreCipher.FIELD_CIPHER_VERSION] = 2
+                copy[CoreCipher.FIELD_CIPHER_VERSION] = 3
                 copy
             }
-        assertEquals(DocCipherDecision.CiphertextTooNew(2), CoreCipher.decideDocCipher(2))
+        assertEquals(DocCipherDecision.CiphertextTooNew(3), CoreCipher.decideDocCipher(3))
         assertEquals(MigrationAction.UNREADABLE, CoreCipher.migrationAction(tooNew))
         var resolverCalled = false
         val result = CoreCipher.resolveDocPayload(tooNew) { _, _, _ ->

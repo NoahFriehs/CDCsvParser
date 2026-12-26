@@ -11,6 +11,10 @@ import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
 
 /**
  * The cloud document payload codec (pure): the firestore-shaped map of the
@@ -25,6 +29,15 @@ object CloudPayloadCodec {
      * versions read the collections and skip it.
      */
     const val OWN_EXPORT = "ownExport"
+
+    /** A Firestore document holds at most 1 MiB; the encrypted payload stays below this. */
+    const val LIMIT_BYTES = 900_000
+
+    /** What a compressed payload may unpack to: a damaged document must not fill the memory. */
+    private const val UNPACKED_LIMIT_BYTES = 32_000_000
+
+    /** The payload does not fit one document, not even compressed. */
+    class PayloadTooLargeException(message: String) : Exception(message)
 
     /** The payload bytes are not a well-formed payload document. */
     class PayloadCodecException(message: String, cause: Throwable? = null) :
@@ -54,6 +67,31 @@ object CloudPayloadCodec {
             (payload[OWN_EXPORT] as? String)?.let { put(OWN_EXPORT, it) }
         }
         return root.toString().toByteArray(Charsets.UTF_8)
+    }
+
+    /** [plain] compressed; the export text shrinks to about a quarter. */
+    fun compress(plain: ByteArray): ByteArray {
+        if (plain.size > UNPACKED_LIMIT_BYTES) throw PayloadTooLargeException("payload of ${plain.size} bytes")
+        return ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(plain) } }.toByteArray()
+    }
+
+    /** Reverses [compress]. */
+    fun decompress(packed: ByteArray): ByteArray {
+        val out = ByteArrayOutputStream(packed.size * 4)
+        try {
+            GZIPInputStream(packed.inputStream()).use { input ->
+                val chunk = ByteArray(64 * 1024)
+                while (true) {
+                    val read = input.read(chunk)
+                    if (read < 0) break
+                    if (out.size() + read > UNPACKED_LIMIT_BYTES) throw PayloadCodecException("payload unpacks to too much")
+                    out.write(chunk, 0, read)
+                }
+            }
+        } catch (e: IOException) {
+            throw PayloadCodecException("payload is not compressed data", e)
+        }
+        return out.toByteArray()
     }
 
     /** Reverses [encodePayload] into the firestore-shaped map (Java collections). */

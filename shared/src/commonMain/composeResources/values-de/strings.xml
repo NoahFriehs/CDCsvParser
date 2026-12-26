@@ -1647,4 +1647,5 @@
     <string name="cloud_backup_waiting">Zuletzt keine Verbindung. Die App versucht es beim nächsten Start oder Import erneut; tippen Sie, um es jetzt zu versuchen.</string>
     <string name="cloud_backup_ask">In der Cloud liegt eine Sicherung von einem anderen Gerät. Tippen Sie, um zu entscheiden, was damit geschieht.</string>
     <string name="cloud_backup_failed">Das letzte Speichern hat nicht geklappt. Tippen Sie, um es erneut zu versuchen.</string>
+    <string name="cloud_backup_too_large">Ihre Daten sind zu groß für eine Cloud-Sicherung. Die Sicherung in der Cloud bleibt, wie sie war.</string>
 </resources>

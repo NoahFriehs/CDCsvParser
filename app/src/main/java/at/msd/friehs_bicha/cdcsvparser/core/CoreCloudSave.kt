@@ -1,9 +1,11 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
+import android.widget.Toast
 import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.app.AppSettings
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_backup_too_large
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_save_waiting
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.data_saved_successfully
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_saving_data
@@ -82,20 +84,21 @@ private suspend fun CoreService.Companion.writeModelToFireBase(replace: Boolean,
             }
             CloudSaveResult.OFFLINE -> Toasts.show(App.instance, Res.string.cloud_save_waiting)
             CloudSaveResult.FAILED -> Toasts.show(App.instance, Res.string.error_saving_data)
-            CloudSaveResult.NOT_LOADED_HERE, CloudSaveResult.WIPED -> Unit
+            CloudSaveResult.NOT_LOADED_HERE, CloudSaveResult.TOO_LARGE, CloudSaveResult.WIPED -> Unit
         }
         return result
     } catch (e: CancellationException) {
         throw e
+    } catch (e: CloudPayloadCodec.PayloadTooLargeException) {
+        FileLog.e(TAG, "saveToFireBase: too large for one document: ${e.message}")
+        Toasts.show(App.instance, Res.string.cloud_backup_too_large, Toast.LENGTH_LONG)
+        return CloudSaveResult.TOO_LARGE
     } catch (e: Exception) {
         FileLog.e(TAG, "saveToFireBase: failed to build the encrypted document: ${e.message}")
         Toasts.show(App.instance, Res.string.error_saving_data)
         return CloudSaveResult.FAILED
     }
 }
-
-/** A Firestore document holds at most 1 MiB; the encrypted payload stays below this. */
-private const val PAYLOAD_LIMIT_BYTES = 900_000
 
 /**
  * [collections] + the app's own export: a restore rebuilds the full model
@@ -105,7 +108,7 @@ private const val PAYLOAD_LIMIT_BYTES = 900_000
 internal fun withOwnExport(collections: HashMap<String, Any>, ownExport: String?): HashMap<String, Any> {
     if (ownExport.isNullOrEmpty()) return collections
     val full = HashMap(collections).apply { this[CloudPayloadCodec.OWN_EXPORT] = ownExport }
-    if (CloudPayloadCodec.encodePayload(full).size <= PAYLOAD_LIMIT_BYTES) return full
+    if (CloudPayloadCodec.encodePayload(full).size <= CloudPayloadCodec.LIMIT_BYTES) return full
     FileLog.w(TAG, "Cloud save: the document carries the export only (the collections would not fit)")
     return HashMap<String, Any>().apply {
         CoreCipher.PAYLOAD_COLLECTIONS.forEach { this[it] = java.util.ArrayList<Any>() }

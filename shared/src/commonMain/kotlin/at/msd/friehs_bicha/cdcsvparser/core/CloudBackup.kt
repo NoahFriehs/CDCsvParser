@@ -19,6 +19,9 @@ enum class CloudSaveResult {
     OFFLINE,
     FAILED,
 
+    /** The model does not fit one cloud document: the old backup stays, and trying again changes nothing. */
+    TOO_LARGE,
+
     /** All data was deleted while the save waited or ran: it says nothing about the backup any more. */
     WIPED,
 }
@@ -51,7 +54,7 @@ object CloudBackup {
         state = afterLocalChange(state)
     }
 
-    enum class State { CURRENT, WAITING, ASK, FAILED }
+    enum class State { CURRENT, WAITING, ASK, FAILED, TOO_LARGE }
 
     /** The open question; [canAdd] = the local files can be added to the loaded backup. */
     data class Question(val canAdd: Boolean)
@@ -88,14 +91,18 @@ object CloudBackup {
     fun filesToAdd(model: List<String>, typeOfFile: (String) -> AppType?): List<String>? =
         model.takeIf { files -> files.none { typeOfFile(it) == AppType.OwnExport } }
 
+    /** The state after a save; null = it says nothing about the backup. */
+    fun stateAfter(result: CloudSaveResult): State? = when (result) {
+        CloudSaveResult.WRITTEN -> State.CURRENT
+        CloudSaveResult.NOT_LOADED_HERE -> State.ASK
+        CloudSaveResult.OFFLINE -> State.WAITING
+        CloudSaveResult.FAILED -> State.FAILED
+        CloudSaveResult.TOO_LARGE -> State.TOO_LARGE
+        CloudSaveResult.WIPED -> null
+    }
+
     fun saved(result: CloudSaveResult, canAdd: Boolean) {
-        if (result == CloudSaveResult.WIPED) return
-        state = when (result) {
-            CloudSaveResult.WRITTEN -> State.CURRENT
-            CloudSaveResult.NOT_LOADED_HERE -> State.ASK
-            CloudSaveResult.OFFLINE -> State.WAITING
-            CloudSaveResult.FAILED, CloudSaveResult.WIPED -> State.FAILED
-        }
+        state = stateAfter(result) ?: return
         _question.value = if (state == State.ASK) Question(canAdd) else null
     }
 

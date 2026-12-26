@@ -276,7 +276,7 @@ object CloudMigration {
                 FileLog.w(TAG, "Re-encrypt: another device wrote the document in the meantime")
                 Outcome.FAILED
             }
-            CloudSaveResult.FAILED, CloudSaveResult.WIPED -> Outcome.FAILED
+            CloudSaveResult.FAILED, CloudSaveResult.TOO_LARGE, CloudSaveResult.WIPED -> Outcome.FAILED
         }
     }
 
