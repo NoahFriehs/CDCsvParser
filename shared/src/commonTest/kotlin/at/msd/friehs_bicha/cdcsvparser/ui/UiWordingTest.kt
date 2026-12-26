@@ -7,6 +7,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.needs_kept_data
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ChartSeries
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.alertsHelp
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.changeFigure
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.resultRange
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.returnText
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import kotlin.test.Test
@@ -37,6 +38,14 @@ class UiWordingTest {
         assertEquals("$total ($yearly p. a.)", returnText(0.8786, 0.118, "p. a."))
         assertEquals(total, returnText(0.8786, null, "p. a."))
         assertNull(returnText(null, 0.118, "p. a."))
+    }
+
+    @Test
+    fun onlyTheResultIsColoured() {
+        val line = "Investiert 10,00 € · 10,00 €"
+        assertEquals("10,00 €", line.substring(resultRange(line, "10,00 €")!!))
+        assertEquals(21, resultRange(line, "10,00 €")!!.first)
+        assertNull(resultRange(line, "x"))
     }
 
     @Test

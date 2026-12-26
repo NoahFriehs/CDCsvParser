@@ -34,6 +34,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_in_twr
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_insufficient
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_irr
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_irr_explain
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_loading
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_no_flows
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_no_valuation
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_returns_since
@@ -81,6 +82,8 @@ internal fun ReturnsBlock(
     estimatedBefore: Boolean = false,
     selectedBenchmark: String = "",
     onBenchmarkPick: (String) -> Unit = {},
+    /** The price history still loads: a missing figure may yet come, and the window is not final. */
+    loading: Boolean = false,
 ) {
     var customBenchmark by remember { mutableStateOf(false) }
     val twrLabel = stringResource(Res.string.networth_returns_twr)
@@ -97,7 +100,8 @@ internal fun ReturnsBlock(
         m.twrAbsolute != null && m.spanDays >= MIN_RETURN_DAYS -> Res.string.networth_returns_no_flows
         else -> Res.string.networth_returns_insufficient
     }
-    val insuffHint = stringResource(missingHint(returns))
+    val waiting = loading && (returns.twrAbsolute == null || returns.mwrAbsolute == null)
+    val insuffHint = stringResource(if (waiting) Res.string.networth_returns_loading else missingHint(returns))
     val annSuffix = stringResource(Res.string.networth_returns_annualized)
 
     fun metricText(absolute: Double?, annualized: Double?): String? = returnText(absolute, annualized, annSuffix)
@@ -196,7 +200,7 @@ internal fun ReturnsBlock(
                     )
                 }
             }
-            Text(
+            if (!waiting) Text(
                 text = caption,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

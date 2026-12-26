@@ -521,6 +521,7 @@ fun OverviewDestination(
                     returns = returns,
                     selectedBenchmark = benchmark,
                     onBenchmarkPick = BenchmarkChoice::set,
+                    loading = PriceHistoryPass.running.value,
                 )
             }
             if (top.isNotEmpty()) {

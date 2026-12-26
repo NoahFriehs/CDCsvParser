@@ -102,6 +102,7 @@ fun E1kvSection(
     val copy = rememberClipboard()
     Card(
         shape = CardCorners,
+        colors = sectionCardColors(),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

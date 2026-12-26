@@ -1,7 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import androidx.compose.ui.platform.LocalUriHandler
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.entry_delete_failed
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +18,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardColors
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -45,6 +44,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -55,6 +55,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.core_busy
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.entry_delete
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.entry_delete_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.entry_delete_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.entry_deleted
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.entry_undo
@@ -182,10 +183,14 @@ fun EditableEntry(
     }
 }
 
+/** The one surface of a section's card, so neighbours do not differ by accident. */
+@Composable
+internal fun sectionCardColors(): CardColors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+
 /** A full-width card with an optional title over its [content] rows, [spacing] apart. */
 @Composable
 fun TitledCard(title: String?, spacing: Dp = 6.dp, content: @Composable () -> Unit) {
-    Card(shape = CardCorners, modifier = Modifier.fillMaxWidth()) {
+    Card(shape = CardCorners, colors = sectionCardColors(), modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(spacing)) {
             title?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
             content()

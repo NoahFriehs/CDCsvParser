@@ -156,6 +156,12 @@ object SpendingLines {
         )
     }
 
+    /** The categories to list: those with spending or a budget ([limited]), the largest first. */
+    fun listed(spent: List<CategorySpend>, limited: Set<String>): List<String> {
+        val eur = spent.associate { it.category to it.eur }
+        return CATEGORIES.filter { it in eur || it in limited }.sortedByDescending { eur[it] ?: 0.0 }
+    }
+
     fun parseCategory(line: String): CategorySpend? {
         val f = LiabilityLine.splitLine(line)
         if (f.size != 4 || f[0] != "CAT" || f[1] !in CATEGORIES) return null

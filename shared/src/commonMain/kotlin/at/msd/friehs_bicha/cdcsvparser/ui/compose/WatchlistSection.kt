@@ -197,7 +197,7 @@ private fun WatchRow(
     val change = closes?.let { Backtest.changeSince(item.added, it) }
     // A series that starts after the item was added is measured from its first close: say so.
     val since = closes?.let { Backtest.changeFrom(item.added, it) } ?: item.added
-    Card(shape = CardCorners, modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    Card(shape = CardCorners, colors = sectionCardColors(), modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(
             modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,

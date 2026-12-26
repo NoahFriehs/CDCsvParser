@@ -97,6 +97,8 @@ fun PerformanceSection(
     returns: NetWorthViewModel.ReturnsState,
     selectedBenchmark: String,
     onBenchmarkPick: (String) -> Unit,
+    /** The price history still loads. */
+    loading: Boolean = false,
 ) {
     Text(
         text = stringResource(Res.string.performance_title),
@@ -111,6 +113,7 @@ fun PerformanceSection(
         estimatedBefore = returns.estimatedBefore,
         selectedBenchmark = selectedBenchmark,
         onBenchmarkPick = onBenchmarkPick,
+        loading = loading,
     )
 }
 

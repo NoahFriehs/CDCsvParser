@@ -99,7 +99,7 @@
     <string name="hide_key">Hide key</string>
     <string name="clear_key">Clear</string>
     <string name="delete_price_caches">Delete price caches</string>
-    <string name="delete_price_caches_question">Deletes the downloaded price history and the symbol cache. The next parse re-downloads the history; the CSV imports are not touched.</string>
+    <string name="delete_price_caches_question">Deletes the downloaded price history and the symbol list. It is downloaded again the next time your data opens; your imported files stay.</string>
     <string name="caches_deleted">Price caches deleted.</string>
     <string name="caches_already_empty">No price caches to delete.</string>
     <string name="core_busy">The app is busy importing - try again in a moment.</string>
@@ -423,6 +423,7 @@
         <item quantity="other">%1$d days without a price</item>
     </plurals>
     <string name="networth_returns_insufficient">Return figures need at least 30 days of history.</string>
+    <string name="networth_returns_loading">The price history is still loading.</string>
     <string name="networth_returns_no_flows">No IRR: nothing was paid in or taken out in this span.</string>
     <string name="networth_returns_valuation_gap">Not enough valued history for return figures: prices are missing for much of the period, or the export is incomplete (negative balances).</string>
     <!-- Main summary: headline + delta chip on the point-in-time tracked series -->
@@ -953,12 +954,11 @@
     <string name="secure_screens_hint">No screenshots of screens with amounts, blank in recent apps; the home-screen widget is not covered</string>
     <string name="value_unknown" translatable="false">–</string>
     <string name="invested_label">Invested</string>
-    <string name="wallets_cash_negative_note">Not counted in net worth: the export shows this money leaving, but not where it came from.</string>
+    <string name="wallets_cash_negative_note">Cash below zero in the app or at the broker is not counted: the export shows this money leaving, but not where it came from.</string>
     <string name="liabilities_total">Total owed</string>
     <string name="chart_options">Options</string>
     <string name="chart_salary_jump">Salary %1$s %</string>
     <string name="chart_options_series">Series</string>
-    <string name="chart_options_interval">Interval</string>
     <string name="chart_options_wallets">Wallets</string>
     <string name="chart_vs">vs %1$s</string>
     <string name="chart_interval_auto">%1$s · auto</string>
@@ -1617,7 +1617,7 @@
     <string name="flows_teach_kind">Mark as</string>
     <string name="flows_teach_link">Or link it to a broker deposit</string>
     <string name="flows_teach_none">No broker deposit within 14 days.</string>
-    <string name="flows_rejected">The core refused this change.</string>
+    <string name="flows_rejected">The change was not accepted.</string>
     <string name="flows_links">Linked transfers</string>
     <string name="flows_link_title">Linked transfer</string>
     <string name="flows_link_reject">Not linked</string>

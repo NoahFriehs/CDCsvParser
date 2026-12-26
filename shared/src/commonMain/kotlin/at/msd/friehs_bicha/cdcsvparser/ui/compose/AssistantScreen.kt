@@ -293,7 +293,7 @@ private fun EntryView(
         // In privacy mode an answer stays hidden until tapped.
         // Follows the privacy switch: turning it on hides revealed answers again.
         var revealed by remember(entry, Privacy.hidden) { mutableStateOf(!Privacy.hidden) }
-        Card(shape = CardCorners, modifier = Modifier.fillMaxWidth()) {
+        Card(shape = CardCorners, colors = sectionCardColors(), modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 when (val o = entry.outcome) {
                     null -> RunningAnswer(live, hidden = !revealed)
@@ -367,7 +367,7 @@ private fun Note(text: String) {
 
 @Composable
 private fun ConsentCard(host: String, onAgree: () -> Unit) {
-    Card(shape = CardCorners, modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+    Card(shape = CardCorners, colors = sectionCardColors(), modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(Res.string.assistant_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(Res.string.assistant_consent, host), style = MaterialTheme.typography.bodyMedium)

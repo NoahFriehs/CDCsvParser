@@ -1,9 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_net_worth_start_range
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_net_worth_start
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -18,11 +17,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.benchmark_label
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_net_worth_start
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_net_worth_start_range
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_options
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_options_interval
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_options_series
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_options_wallets
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.range_custom
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -59,7 +59,8 @@ internal fun ChartOptionsSheet(
                 onSeriesClick = { state.clickSeries(it, model.offered) },
                 onCumulativeClick = state::toggleCumulative,
             )
-            SheetLabel(Res.string.range_custom)
+            // These two chips name themselves.
+            Spacer(Modifier.height(16.dp))
             ChartCustomRangeChip(state.customRange) { state.open(ChartSheet.RANGE) }
             if (model.selectedSeries == ChartSeries.NET_WORTH && !state.isAll && !model.inWalletMode) {
                 SheetLabel(Res.string.chart_net_worth_start)
@@ -69,7 +70,7 @@ internal fun ChartOptionsSheet(
                     label = state.netWorthFrom?.let { DateFormats.shortDay(it) } ?: stringResource(Res.string.chart_net_worth_start_range),
                 )
             }
-            SheetLabel(Res.string.chart_options_interval)
+            Spacer(Modifier.height(16.dp))
             ChartIntervalRow(
                 timeFrame = state.savedFrame,
                 showValuesButton = hasChartData,

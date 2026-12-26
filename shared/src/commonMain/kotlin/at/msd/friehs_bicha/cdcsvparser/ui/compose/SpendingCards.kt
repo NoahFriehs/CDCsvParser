@@ -1,12 +1,14 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -87,6 +89,9 @@ internal fun MonthSelector(
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.weight(1f),
         )
+        IconButton(onClick = onNewer, enabled = canGoNewer && !allMonths) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(Res.string.spending_newer_month))
+        }
         if (onAllMonths != null) {
             FilterChip(
                 selected = allMonths,
@@ -94,9 +99,6 @@ internal fun MonthSelector(
                 label = { Text(stringResource(Res.string.spending_history_all)) },
                 modifier = Modifier.a11yTarget(),
             )
-        }
-        IconButton(onClick = onNewer, enabled = canGoNewer && !allMonths) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(Res.string.spending_newer_month))
         }
     }
 }
@@ -111,8 +113,7 @@ internal fun CategoriesCard(
 ) {
     val limits = state.budgets.associateBy { it.category }
     val spent = state.categories.associateBy { it.category }
-    // Categories with spending or a budget, in the core's vocabulary order.
-    val shown = SpendingLines.CATEGORIES.filter { it in spent || it in limits }
+    val shown = SpendingLines.listed(state.categories, limits.keys)
     TitledCard(stringResource(Res.string.spending_categories), spacing = 8.dp) {
         if (shown.isEmpty()) {
             Text(
@@ -190,7 +191,11 @@ private fun CategoryRow(category: String, eur: Double, budget: SpendingLines.Bud
 @Composable
 internal fun HistoryCard(history: SpendingLines.SpendHistory?, category: String?, onSelect: (String?) -> Unit) {
     TitledCard(stringResource(Res.string.spending_history), spacing = 8.dp) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // One row: wrapped, the many categories push the chart off the screen.
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             FilterChip(
                 selected = category == null,
                 onClick = { onSelect(null) },

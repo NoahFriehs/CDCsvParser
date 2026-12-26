@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.Card
@@ -28,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
 import at.msd.friehs_bicha.cdcsvparser.core.WalletAssets
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
@@ -184,7 +186,7 @@ private fun WalletHeader(
     onWalletSelected: (Int) -> Unit,
 ) {
     var switcherOpen by remember { mutableStateOf(false) }
-    Card(shape = CardCorners, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+    Card(shape = CardCorners, colors = sectionCardColors(), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AssetAvatar(
@@ -332,20 +334,21 @@ private fun ReturnsLine(metrics: ReturnsMetrics, firstDay: LocalDate) {
 
 @Composable
 private fun ValueBlock(label: String, value: String?, modifier: Modifier = Modifier, valueColor: Color? = null) {
-    Column(
-        modifier = modifier.padding(vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    // Left like the facts above, in the same three columns.
+    Column(modifier = modifier.padding(top = 6.dp, bottom = 6.dp, end = 8.dp)) {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (value != null) {
             Text(
-                text = value,
-                style = MaterialTheme.typography.titleLarge,
+                // An amount and its currency stay on one line; a long one gets smaller instead.
+                text = value.replace(' ', '\u00A0'),
+                style = MaterialTheme.typography.titleMedium.tabular(),
                 fontWeight = FontWeight.Bold,
+                maxLines = value.count { it == '\n' } + 1,
+                autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 16.sp),
                 color = valueColor ?: MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(top = 2.dp),
             )

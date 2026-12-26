@@ -34,7 +34,7 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun TaxCard(title: String, content: @Composable () -> Unit) {
-    Card(shape = CardCorners, modifier = Modifier.fillMaxWidth()) {
+    Card(shape = CardCorners, colors = sectionCardColors(), modifier = Modifier.fillMaxWidth()) {
         // The rows carry the touch-target height themselves: no extra gap.
         Column(modifier = Modifier.padding(16.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 4.dp))
@@ -105,7 +105,7 @@ internal fun estimate(v: Double, missing: Int?): String = if (missing != null) "
 /** The year's choice to sell Neu lots before Alt ones (default: oldest first). */
 @Composable
 internal fun NeuFirstChoice(on: Boolean, onChange: (Boolean) -> Unit) {
-    Card(shape = CardCorners, modifier = Modifier.fillMaxWidth()) {
+    Card(shape = CardCorners, colors = sectionCardColors(), modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             TaxSwitch(stringResource(Res.string.tax_neu_first), on, onChange)
             TaxNote(stringResource(Res.string.tax_neu_first_hint))

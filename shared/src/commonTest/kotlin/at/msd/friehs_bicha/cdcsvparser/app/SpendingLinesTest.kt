@@ -10,6 +10,18 @@ import kotlin.test.assertTrue
 class SpendingLinesTest {
 
     @Test
+    fun theCategoriesStandByTheirAmount() {
+        val spent = listOf(
+            SpendingLines.CategorySpend("SHOPPING", 6.18, 1),
+            SpendingLines.CategorySpend("INSURANCE", 13.8, 1),
+            SpendingLines.CategorySpend("OTHER", 1117.94, 5),
+        )
+        // A budget without a payment yet stands last.
+        assertEquals(listOf("OTHER", "INSURANCE", "SHOPPING", "DINING"), SpendingLines.listed(spent, setOf("DINING", "OTHER")))
+        assertEquals(emptyList(), SpendingLines.listed(emptyList(), emptySet()))
+    }
+
+    @Test
     fun aMerchantsRowsAreAskedForByItsShownName() {
         assertEquals("MERCHANTROWS;A;;B", SpendingLines.merchantRowsQuery("A;B"))
         assertEquals(listOf(4, 17), SpendingLines.parseMerchantRows(listOf("MROW;4", "MROW;x", "MER;1", "MROW;17")))

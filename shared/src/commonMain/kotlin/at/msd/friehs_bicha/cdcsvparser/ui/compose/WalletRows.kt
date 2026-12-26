@@ -17,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
@@ -163,10 +165,14 @@ internal fun partLabel(part: WalletPart): StringResource = when (part) {
     WalletPart.CASH -> Res.string.wallets_part_cash
 }
 
+/** Where [result] stands in [line]; the last place, as the cost before it can read the same. */
+internal fun resultRange(line: String, result: String): IntRange? =
+    line.lastIndexOf(result).takeIf { it >= 0 && result.isNotEmpty() }?.let { it until it + result.length }
+
 /** The part's totals: value, and cost + profit where they mean something. */
 @Composable
 internal fun PartSummaryCard(summary: PartSummary) {
-    Card(shape = CardCorners, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+    Card(shape = CardCorners, colors = sectionCardColors(), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(partLabel(summary.part)), style = MaterialTheme.typography.labelLarge)
             Text((if (summary.valueEstimated) APPROX_PREFIX else "") + summary.valueText, style = MaterialTheme.typography.headlineSmall.tabular())
@@ -195,15 +201,19 @@ internal fun PartSummaryCard(summary: PartSummary) {
             val costEur = summary.costEur
             val pnlEur = summary.pnlEur
             if (costEur != null && pnlEur != null) {
+                val cost = (if (summary.costEstimated) APPROX_PREFIX else "") + formatAmountToString(costEur)
+                val pnl = (if (summary.costEstimated || summary.valueEstimated) APPROX_PREFIX else "") + formatAmountToString(pnlEur, 2, "€", true) +
+                    (summary.pnlPercent?.let { " · " + formatAmountToString(it, 2, "%", true) } ?: "")
+                val line = stringResource(Res.string.wallets_cost_and_pnl, cost, pnl)
+                // Only the result carries its colour: what was invested is neither good nor bad.
+                val result = resultRange(line, pnl)
+                val pnlColor = trendColor(pnlEur)
                 Text(
-                    stringResource(
-                        Res.string.wallets_cost_and_pnl,
-                        (if (summary.costEstimated) APPROX_PREFIX else "") + formatAmountToString(costEur),
-                        (if (summary.costEstimated || summary.valueEstimated) APPROX_PREFIX else "") + formatAmountToString(pnlEur, 2, "€", true) +
-                            (summary.pnlPercent?.let { " · " + formatAmountToString(it, 2, "%", true) } ?: ""),
-                    ),
+                    buildAnnotatedString {
+                        append(line)
+                        if (result != null) addStyle(SpanStyle(color = pnlColor), result.first, result.last + 1)
+                    },
                     style = MaterialTheme.typography.bodyMedium.tabular(),
-                    color = trendColor(pnlEur),
                 )
             }
             if (summary.part == WalletPart.CASH) {

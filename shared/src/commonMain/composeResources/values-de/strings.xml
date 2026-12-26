@@ -73,8 +73,8 @@
     </plurals>
     <string name="chart_intraday_note_window">Zeitraum %1$s – %2$s · Daten bis %3$s</string>
     <string name="chart_no_data">Keine Daten für diese Auswahl.</string>
-    <string name="chart_history_loading">Preisverlauf: %1$d von %2$d …</string>
-    <string name="chart_history_estimated_note">Gestrichelter Abschnitt: geschätzt – keine Preisquelle hat die früheren Tage dieser Münze beantwortet.</string>
+    <string name="chart_history_loading">Kursverlauf: %1$d von %2$d …</string>
+    <string name="chart_history_estimated_note">Gestrichelter Abschnitt: geschätzt – keine Kursquelle hat die früheren Tage dieser Münze beantwortet.</string>
     <string name="chart_wallet_total">Gesamt</string>
     <string name="range_all">Max</string>
     <string name="range_one_week">1 W</string>
@@ -89,26 +89,26 @@
     <string name="range_active">%1$s – %2$s</string>
     <string name="range_apply">Anwenden</string>
     <string name="ok">OK</string>
-    <string name="api_keys_section">Preis-API-Keys</string>
-    <string name="api_keys_help">Optional. Wird nur an die Preis-APIs (CoinGecko / CryptoCompare) gesendet. Leer lassen für den schlüssellosen Standard.</string>
+    <string name="api_keys_section">Schlüssel der Kursdienste</string>
+    <string name="api_keys_help">Optional. Wird nur an die Kursdienste (CoinGecko / CryptoCompare) gesendet. Leer lassen, um sie ohne Schlüssel zu nutzen.</string>
     <string name="cg_key_label">CoinGecko-API-Schlüssel</string>
     <string name="cc_key_label">CryptoCompare-API-Schlüssel</string>
     <string name="show_key">Anzeigen</string>
     <string name="hide_key">Verbergen</string>
     <string name="clear_key">Leeren</string>
-    <string name="delete_price_caches">Preis-Caches löschen</string>
-    <string name="delete_price_caches_question">Löscht den heruntergeladenen Preisverlauf und den Symbol-Cache. Der nächste Parse lädt den Verlauf neu; die CSV-Importe bleiben erhalten.</string>
-    <string name="caches_deleted">Preis-Caches gelöscht.</string>
-    <string name="caches_already_empty">Keine zu löschenden Preis-Caches.</string>
+    <string name="delete_price_caches">Gespeicherte Kurse löschen</string>
+    <string name="delete_price_caches_question">Löscht den heruntergeladenen Kursverlauf und die Symbolliste. Beim nächsten Öffnen der Daten wird er neu geladen; Ihre importierten Dateien bleiben erhalten.</string>
+    <string name="caches_deleted">Gespeicherte Kurse gelöscht.</string>
+    <string name="caches_already_empty">Keine gespeicherten Kurse vorhanden.</string>
     <string name="core_busy">Die App importiert gerade - bitte versuchen Sie es gleich noch einmal.</string>
-    <string name="delete_all_data_help">Entfernt die App-Daten auf diesem Gerät – die importierten Daten und Dateien, die Einstellungen, die Preis-Caches und die Logs. Importieren Sie die Original-CSV-Exporte oder den CSV-Export dieser App erneut, um sie wiederherzustellen.</string>
+    <string name="delete_all_data_help">Entfernt die App-Daten auf diesem Gerät – die importierten Daten und Dateien, die Einstellungen, die gespeicherten Kurse und die Protokolle. Importieren Sie die Original-CSV-Exporte oder den CSV-Export dieser App erneut, um sie wiederherzustellen.</string>
     <string name="delete_all_data">Alle Daten löschen</string>
-    <string name="delete_all_data_question">Löscht alle importierten Daten und Dateien, alle Einstellungen, die Preis-Caches und die Logs auf diesem Gerät. Um die Daten zurückzuholen, importieren Sie die Original-CSV-Exporte oder den CSV-Export dieser App erneut (Kontostände und Cashflow brauchen die Bankdateien).</string>
+    <string name="delete_all_data_question">Löscht alle importierten Daten und Dateien, alle Einstellungen, die gespeicherten Kurse und die Protokolle auf diesem Gerät. Um die Daten zurückzuholen, importieren Sie die Original-CSV-Exporte oder den CSV-Export dieser App erneut (Kontostände und Geldfluss brauchen die Bankdateien).</string>
     <string name="delete_all_data_cloud">Ihre Cloud-Sicherung bleibt bestehen. Konto löschen entfernt sie.</string>
     <string name="all_data_deleted">Alle Daten gelöscht.</string>
     <string name="all_data_left">Einige Daten konnten nicht gelöscht werden. Starten Sie die App neu und löschen Sie alle Daten noch einmal.</string>
     <string name="export_data">Daten exportieren</string>
-    <string name="export_written">CSV-Export in die gewählte Datei geschrieben. Ein Import stellt diesen Stand wieder her; für Kontostände und Cashflow importieren Sie Ihre Bankdateien erneut.</string>
+    <string name="export_written">CSV-Export in die gewählte Datei geschrieben. Ein Import stellt diesen Stand wieder her; für Kontostände und Geldfluss importieren Sie Ihre Bankdateien erneut.</string>
     <string name="export_not_ready">Noch nichts zu exportieren - zuerst Daten importieren.</string>
     <string name="export_failed">Export fehlgeschlagen.</string>
     <string name="type_other">Sonstiges</string>
@@ -148,21 +148,21 @@
     <string name="problem_contact_string">Wenn Sie einen Fehler gefunden haben oder auf ein Problem gestoßen sind, kontaktieren Sie uns bitte unter:</string>
     <string name="support_string">Wenn Sie die Entwicklung unterstützen möchten, verwenden Sie bitte die unten angegebenen BTC- oder ETH-Adressen.</string>
     <string name="no_internet_connection">Keine Internetverbindung</string>
-    <string name="prices_busy">Preisdienst ausgelastet, neuer Versuch läuft…</string>
+    <string name="prices_busy">Kursdienst ausgelastet, neuer Versuch läuft…</string>
     <plurals name="fx_unconverted_note">
         <item quantity="one">%1$d importierte Zeile in %2$s wird unumgerechnet gezeigt: noch kein EUR-Wechselkurs. Sie wird umgerechnet, sobald ein Kurs geladen werden kann (braucht eine Verbindung).</item>
         <item quantity="other">%1$d importierte Zeilen in %2$s werden unumgerechnet gezeigt: noch kein EUR-Wechselkurs. Sie werden umgerechnet, sobald ein Kurs geladen werden kann (braucht eine Verbindung).</item>
     </plurals>
-    <string name="unpriced_symbols_note">Noch kein Preis für %1$s: mit dem Basispreis bewertet, wo es einen gibt, sonst nicht mitgezählt.</string>
-    <string name="baseline_symbols_note">Kein Live-Preis für %1$s (das Kürzel gehört auch einer anderen Münze): mit dem Basispreis bewertet.</string>
+    <string name="unpriced_symbols_note">Noch kein Kurs für %1$s: mit dem Basispreis bewertet, wo es einen gibt, sonst nicht mitgezählt.</string>
+    <string name="baseline_symbols_note">Kein aktueller Kurs für %1$s (das Kürzel gehört auch einer anderen Münze): mit dem Basispreis bewertet.</string>
     <string name="wallet_baseline_price">Basispreis</string>
     <string name="wallet_estimated_price">geschätzt (onvista)</string>
-    <string name="prices_loading">Preise werden geladen…</string>
-    <string name="offline_cached_prices_hours">Offline – zuletzt gecachte Preise in Verwendung (älteste ≈ %1$d Std.)</string>
-    <string name="offline_cached_prices_minutes">Offline – zuletzt gecachte Preise in Verwendung (älteste ≈ %1$d Min.)</string>
-    <string name="old_prices_note">Kein Preis der letzten 24 Std. für %1$s: mit älteren Preisen bewertet (älteste ≈ %2$d Std.)</string>
-    <string name="static_prices_note">Kein aktueller Preis für %1$s: mit dem hinterlegten Basispreis bewertet</string>
-    <string name="offline_static_baseline_prices">Statische Basispreise in Verwendung (für einige Symbole liegt kein gecachter Preis vor)</string>
+    <string name="prices_loading">Kurse werden geladen…</string>
+    <string name="offline_cached_prices_hours">Offline – zuletzt gespeicherte Kurse in Verwendung (älteste ≈ %1$d Std.)</string>
+    <string name="offline_cached_prices_minutes">Offline – zuletzt gespeicherte Kurse in Verwendung (älteste ≈ %1$d Min.)</string>
+    <string name="old_prices_note">Kein Kurs der letzten 24 Std. für %1$s: mit älteren Kursen bewertet (älteste ≈ %2$d Std.)</string>
+    <string name="static_prices_note">Kein aktueller Kurs für %1$s: mit dem hinterlegten Basispreis bewertet</string>
+    <string name="offline_static_baseline_prices">Statische Basispreise in Verwendung (für einige Symbole ist kein Kurs gespeichert)</string>
     <string name="logoutQuestion">Sind Sie sicher, dass Sie sich abmelden möchten?</string>
     <string name="yes">Ja</string>
     <string name="no">Nein</string>
@@ -178,9 +178,9 @@
     <string name="sort_asc">Aufsteigend</string>
     <string name="sort_desc">Absteigend</string>
     <string name="user_needs_to_autheticate">Die Cloud-Sicherung wurde gelöscht, das Konto noch nicht: Melden Sie sich erneut an und löschen Sie es noch einmal.</string>
-    <string name="account_delete_offline">Keine Verbindung - der Account wurde nicht gelöscht. Versuchen Sie es online erneut.</string>
+    <string name="account_delete_offline">Keine Verbindung - das Konto wurde nicht gelöscht. Versuchen Sie es online erneut.</string>
     <string name="account_delete_failed">Das Konto konnte nicht gelöscht werden. Die Cloud-Sicherung ist möglicherweise schon gelöscht. Versuchen Sie es später erneut.</string>
-    <string name="user_deleted">Account wurde gelöscht</string>
+    <string name="user_deleted">Konto wurde gelöscht</string>
     <string name="parsing_timeout">Das Analysieren war nicht rechtzeitig fertig</string>
     <string name="import_model_file_unreadable">Nichts importiert: Die Zuordnung Ihrer Datei vom %1$s fehlt. Wählen Sie diese Datei erneut aus, um sie zuzuordnen.</string>
     <string name="import_file_left_out">Die Datei vom %1$s hat keine Zeilen ergeben und wurde ausgelassen</string>
@@ -225,7 +225,7 @@
     <string name="source_mapped">Zugeordnete Datei</string>
     <string name="source_bank">Bankkonto</string>
     <string name="source_other">Andere Quelle</string>
-    <string name="allocation_title">Portfolio-Allokation</string>
+    <string name="allocation_title">Aufteilung</string>
     <string name="no_allocation_data">Noch keine Werte zum Darstellen</string>
     <string name="log_section">Protokoll</string>
     <string name="log_help">Die eigenen Protokolle der App (Kotlin-App-Log + C++-Kern-Log): hier filtern, ansehen und kopieren — ohne adb.</string>
@@ -252,11 +252,11 @@
     <string name="transaction_type_generic">Transaktion</string>
     <string name="data_saved_successfully">Daten erfolgreich gespeichert</string>
     <string name="error_loading_data">Fehler beim Laden der Daten</string>
-    <string name="cloud_backup_section">Cloud-Backup</string>
+    <string name="cloud_backup_section">Cloud-Sicherung</string>
     <string name="cloud_backup_help">Ihre Cloud-Dokumente werden auf diesem Gerät vor dem Upload verschlüsselt. Gerätegebunden: Nur dieses Gerät kann sie lesen - ein neues oder zurückgesetztes nicht. Passwort: Jedes Gerät mit Ihrem Passwort kann sie lesen.</string>
     <string name="cloud_key_model_device">Gerätegebunden</string>
     <string name="cloud_key_model_password">Passwort</string>
-    <string name="cloud_password_label">Passwort für das Cloud-Backup</string>
+    <string name="cloud_password_label">Passwort für die Cloud-Sicherung</string>
     <string name="cloud_password_apply">Auf die Cloud-Sicherung anwenden</string>
     <string name="cloud_cannot_decrypt">Die Cloud-Sicherung kann mit dem Schlüssel dieses Geräts nicht gelesen werden (der Schlüssel wurde ggf. zurückgesetzt oder geändert). Löschen Sie die App-Daten und importieren Sie Ihre CSV-Dateien erneut.</string>
     <string name="cloud_password_pending">Noch nicht aktiv: Geben Sie ein Passwort ein und wenden Sie es an. Bis dahin bleibt die Sicherung unter dem Geräteschlüssel.</string>
@@ -408,12 +408,13 @@
         <item quantity="one">seit %1$s · %2$d Tag</item>
         <item quantity="other">seit %1$s · %2$d Tagen</item>
     </plurals>
-    <string name="networth_returns_estimated_before">Frühere Preise sind geschätzt (damals keine Preisgeschichte) und nicht mitgerechnet.</string>
+    <string name="networth_returns_estimated_before">Frühere Kurse sind geschätzt (damals kein Kursverlauf) und nicht mitgerechnet.</string>
     <plurals name="networth_returns_no_valuation">
         <item quantity="one">%1$d Tag ohne Kurs</item>
         <item quantity="other">%1$d Tage ohne Kurs</item>
     </plurals>
     <string name="networth_returns_insufficient">Für Rendite-Zahlen sind mindestens 30 Tage Historie nötig.</string>
+    <string name="networth_returns_loading">Der Kursverlauf wird noch geladen.</string>
     <string name="networth_returns_no_flows">Kein IRR: In diesem Zeitraum wurde nichts eingezahlt oder entnommen.</string>
     <string name="networth_returns_valuation_gap">Zu wenig bewertete Historie für Renditezahlen: Für einen Großteil des Zeitraums fehlen Kurse oder der Export ist unvollständig (negative Bestände).</string>
     <!-- Übersicht: Headline + Delta-Chip auf der Zeitpunkt-Reihe der erfassten Assets -->
@@ -422,7 +423,7 @@
     <string name="summary_delta_basis_30d_title">30-Tage-Veränderung</string>
     <string name="summary_delta_basis_30d_hint">In der Übersicht statt 24 Stunden</string>
     <string name="summary_hint_networth">Schulden erfassen für das Nettovermögen</string>
-    <string name="summary_prices_missing">Es fehlen noch Preise: dieser Betrag ist unvollständig.</string>
+    <string name="summary_prices_missing">Es fehlen noch Kurse: Dieser Betrag ist unvollständig.</string>
     <string name="summary_delta_up_a11y">gestiegen um %1$s Prozent, %2$s %3$s</string>
     <string name="summary_delta_up_abs_a11y">gestiegen um %1$s %2$s</string>
     <string name="summary_delta_down_a11y">gesunken um %1$s Prozent, %2$s %3$s</string>
@@ -449,24 +450,24 @@
     <string name="networth_goal_to_go">Noch %1$s</string>
     <string name="networth_goal_no_target">Kein Zielbetrag festgelegt</string>
     <!-- Balance sheet (Preis- und Zielalarme) -->
-    <string name="alerts_section">Preis- &amp; Zielalarme</string>
+    <string name="alerts_section">Kurs- &amp; Zielalarme</string>
     <string name="alerts_help">Ein Alarm löst einmal aus, wenn ein gehaltener Coin seinen Schwellenwert überquert, und einmal, wenn ein Ziel erreicht wird. Kurse werden etwa alle 6 Stunden geprüft: Ein kurzer Ausschlag dazwischen kann unbemerkt bleiben.</string>
     <string name="alerts_help_open_only">Ein Alarm löst einmal aus, wenn ein gehaltener Coin seinen Schwellenwert überquert, und einmal, wenn ein Ziel erreicht wird. Geprüft wird nur, solange die App offen ist. Für Prüfungen bei geschlossener App schalten Sie „Mit den letzten Daten starten“ ein.</string>
     <string name="alerts_empty">Noch keine Alarme. Jedes Ziel bekommt seinen Ziel-Erreichungs-Alarm automatisch.</string>
     <string name="alerts_add">Hinzufügen</string>
-    <string name="alerts_dialog_title">Preisalarm</string>
+    <string name="alerts_dialog_title">Kursalarm</string>
     <string name="alerts_field_symbol">Symbol</string>
     <string name="alerts_field_direction">Richtung</string>
     <string name="alerts_field_threshold">Schwellenwert (€)</string>
     <string name="alerts_save">Speichern</string>
     <string name="alerts_invalid">Bitte prüfen Sie die Eingaben: eine Zahl mit mindestens einer Ziffer.</string>
     <string name="alerts_save_failed">Speichern fehlgeschlagen: Der Alarm wurde nicht angenommen. Es wurde nichts gespeichert.</string>
-    <string name="alerts_no_symbols">Noch keine Symbole verfügbar: Zuerst Daten importieren (ein Alarm braucht einen aktuellen Preis).</string>
+    <string name="alerts_no_symbols">Noch keine Symbole verfügbar: Zuerst Daten importieren (ein Alarm braucht einen aktuellen Kurs).</string>
     <string name="alerts_armed">scharf</string>
     <string name="alerts_fired">ausgelöst um %1$s</string>
     <string name="alert_direction_above">über</string>
     <string name="alert_direction_below">unter</string>
-    <string name="alert_price_title">Preisalarm: %1$s</string>
+    <string name="alert_price_title">Kursalarm: %1$s</string>
     <string name="alert_price_body">%1$s liegt jetzt bei %2$s (%3$s %4$s)</string>
     <string name="alert_goal_title">Ziel erreicht</string>
     <string name="alert_goal_body">%1$s erreicht bei %2$s (Ziel %3$s)</string>
@@ -477,8 +478,8 @@
     <string name="alert_raise_body">Lastschrift vom %3$s: %2$s statt %1$s.</string>
     <string name="alerts_permission_hint">Benachrichtigungen sind blockiert. Erlauben Sie sie in den Systemeinstellungen, um Alarme zu erhalten - die Alarme werden weiterhin geprüft.</string>
     <string name="alerts_permission_open_settings">Systemeinstellungen öffnen</string>
-    <string name="alerts_run_now_debug">Preis- &amp; Alarmprüfung jetzt ausführen (Debug)</string>
-    <string name="stocks_no_price">noch kein Preis</string>
+    <string name="alerts_run_now_debug">Kurs- &amp; Alarmprüfung jetzt ausführen (Debug)</string>
+    <string name="stocks_no_price">noch kein Kurs</string>
     <string name="networth_row_stocks">Aktien &amp; ETFs</string>
     <string name="wallet_outside_name">%1$s (extern)</string>
     <string name="liability_dialog_title">Schuld</string>
@@ -822,8 +823,8 @@
     <string name="wallets_no_match">Keine Position passt zu „%1$s“.</string>
     <string name="allocation_without_negative">Ohne Positionen unter null.</string>
     <plurals name="wallets_unpriced">
-        <item quantity="one">Ohne %1$d Position, die noch keinen Preis hat</item>
-        <item quantity="other">Ohne %1$d Positionen, die noch keinen Preis haben</item>
+        <item quantity="one">Ohne %1$d Position, die noch keinen Kurs hat</item>
+        <item quantity="other">Ohne %1$d Positionen, die noch keinen Kurs haben</item>
     </plurals>
     <string name="wallets_open_spending">Ausgaben öffnen</string>
     <string name="wallets_show_outside">Transfer-Buchhaltung anzeigen (ausgehende Coins)</string>
@@ -943,12 +944,11 @@
     <string name="secure_screens_title">Bildschirmschutz</string>
     <string name="secure_screens_hint">Keine Screenshots von Seiten mit Beträgen, leer in den letzten Apps; gilt nicht für das Startbildschirm-Widget</string>
     <string name="invested_label">Investiert</string>
-    <string name="wallets_cash_negative_note">Zählt nicht zum Vermögen: Der Export zeigt das Geld abfließen, aber nicht, woher es kam.</string>
+    <string name="wallets_cash_negative_note">Guthaben unter null in der App oder beim Broker zählt nicht mit: Der Export zeigt das Geld abfließen, aber nicht, woher es kam.</string>
     <string name="liabilities_total">Schulden gesamt</string>
     <string name="chart_options">Optionen</string>
     <string name="chart_salary_jump">Gehalt %1$s %</string>
     <string name="chart_options_series">Reihen</string>
-    <string name="chart_options_interval">Intervall</string>
     <string name="chart_options_wallets">Wallets</string>
     <string name="chart_vs">vs. %1$s</string>
     <string name="chart_interval_auto">%1$s · automatisch</string>
@@ -1003,7 +1003,7 @@
     <string name="provider_own_export">CDCsvParser-Export</string>
     <string name="history_supported">Unterstützt: Crypto.com App und Karte (CSV), Trade Republic (Kontoauszug-PDF, Transaktions-CSV), flatex (Wertpapierabrechnung-PDF), Kraken, BlockPit, Bitpanda, Curve (CSV), Kontoauszüge Ihrer Bank (CSV), der eigene Export dieser App und jede andere CSV, sobald ihre Spalten zugeordnet sind.</string>
     <string name="keep_data_local">Mit den letzten Daten starten</string>
-    <string name="keep_data_local_hint">Zeigt Ihre letzten Daten sofort und prüft Preisalarme auch bei geschlossener App</string>
+    <string name="keep_data_local_hint">Zeigt Ihre letzten Daten sofort und prüft Kursalarme auch bei geschlossener App</string>
     <string name="keep_nothing">Keine Daten auf diesem Gerät behalten</string>
     <string name="keep_nothing_hint">Ihre Daten sind weg, sobald die App geschlossen wird, auch wenn Android sie im Hintergrund beendet. Widgets, verbundene Quellen und Alarme bei geschlossener App pausieren.</string>
     <string name="keep_nothing_blocks_start">Nicht möglich, solange keine Daten auf diesem Gerät behalten werden</string>
@@ -1030,7 +1030,7 @@
     <string name="settings_summary_keep_off">Startet ohne die letzten Daten</string>
     <string name="settings_summary_sources">Kraken und Wallet-Adressen</string>
     <string name="settings_summary_ai">Monatsrückblick, Assistent, Spaltenvorschläge</string>
-    <string name="settings_summary_advanced">Preis-API-Schlüssel, Logs</string>
+    <string name="settings_summary_advanced">Schlüssel der Kursdienste, Protokoll</string>
     <string name="settings_signed_in">Angemeldet: Ihre Daten können in der Cloud gesichert werden.</string>
     <string name="settings_sign_in_hint">Optional. Melden Sie sich an, um Ihre Daten in der Cloud zu sichern. Um sie auf einem anderen Gerät wiederherzustellen, schützen Sie die Sicherung mit einem Passwort.</string>
     <string name="settings_display_privacy">Anzeige und Privatsphäre</string>
@@ -1145,7 +1145,7 @@
         <item>Zum Wiederherstellen die Datei wie jeden anderen Export importieren.</item>
     </string-array>
     <string name="guide_own_export_reads">Alles Importierte und von Hand Eingegebene in einer Datei.</string>
-    <string name="guide_own_export_tips">Eine Kopie außerhalb des Handys aufbewahren - sie stellt Ihre Daten wieder her, falls die App-Daten verloren gehen. Heben Sie auch Ihre Bankdateien auf: Kontostände und Cashflow brauchen sie.</string>
+    <string name="guide_own_export_tips">Eine Kopie außerhalb des Handys aufbewahren - sie stellt Ihre Daten wieder her, falls die App-Daten verloren gehen. Heben Sie auch Ihre Bankdateien auf: Kontostände und Geldfluss brauchen sie.</string>
     <string name="mapping_title">Spalten zuordnen</string>
     <string name="mapping_intro">Die App kennt diese Datei noch nicht. Ordnen Sie zu, welche Spalte was enthält - die Vorschau zeigt, wie die Zeilen gebucht werden. Die Zuordnung wird gespeichert und für Dateien mit derselben Kopfzeile wieder verwendet.</string>
     <string name="mapping_edit_intro">Ändern Sie, welche Spalte was enthält. Die gespeicherte Kopfzeile listet die Spalten; die Änderung gilt ab dem nächsten Import einer Datei mit dieser Kopfzeile.</string>
@@ -1271,7 +1271,7 @@
     <string name="guide_other_reads">Was Sie zuordnen: Käufe, Verkäufe, Ein- und Auszahlungen, Dividenden, Zinsen, Gebühren, Steuern, Kartenzahlungen, Prämien und Transfers.</string>
     <string name="guide_other_tips">Mit einem in den Einstellungen eingerichteten KI-Modell füllt Mit KI vorschlagen die Zuordnung aus; Ziffern werden vor dem Senden verwürfelt, außer Sie schalten das ab.</string>
     <string name="profiles_title">Importprofile</string>
-    <string name="profiles_hint">Gespeicherte Spaltenzuordnungen für CSV-Dateien ohne eigenen Parser</string>
+    <string name="profiles_hint">Gespeicherte Spaltenzuordnungen für CSV-Dateien, die die App nicht von selbst erkennt</string>
     <string name="profiles_empty">Noch keine Profile. Der Import einer unbekannten CSV legt eines an.</string>
     <string name="profiles_builtin">Eingebaut</string>
     <string name="profiles_unverified">nicht an einer echten Datei geprüft</string>
@@ -1420,7 +1420,7 @@
     <string name="lookthrough_source_manual">Ihre Aufteilung</string>
     <string name="lookthrough_source_issuer">%1$s, %2$s</string>
     <string name="lookthrough_source_stale">Aktualisierung fehlgeschlagen, letzter guter Stand</string>
-    <string name="lookthrough_unpriced">Nicht enthalten (noch kein Preis): %1$s</string>
+    <string name="lookthrough_unpriced">Nicht enthalten (noch kein Kurs): %1$s</string>
     <string name="lookthrough_scaled">Gewichte auf 100 % skaliert (veröffentlicht %1$s)</string>
     <string name="lookthrough_source_swap">Swap-basiert: die Liste des Anbieters ist nicht der Index - Aufteilung festlegen</string>
     <string name="lookthrough_source_broken">Anbieter nicht erreichbar - Aufteilung festlegen</string>
@@ -1607,7 +1607,7 @@
     <string name="flows_teach_kind">Markieren als</string>
     <string name="flows_teach_link">Oder mit einer Broker-Einzahlung verknüpfen</string>
     <string name="flows_teach_none">Keine Broker-Einzahlung innerhalb von 14 Tagen.</string>
-    <string name="flows_rejected">Der Kern hat diese Änderung abgelehnt.</string>
+    <string name="flows_rejected">Die Änderung wurde nicht angenommen.</string>
     <string name="flows_links">Verknüpfte Überweisungen</string>
     <string name="flows_link_title">Verknüpfte Überweisung</string>
     <string name="flows_link_reject">Nicht verknüpft</string>

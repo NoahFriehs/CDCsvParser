@@ -330,8 +330,7 @@ private fun DeltaChip(summary: SummaryDelta) {
     } else {
         buildList {
             add(arrow)
-            if (pctText != null) add("$pctText %")
-            add(amountText)
+            add(listOfNotNull(pctText?.let { "$it %" }, amountText).joinToString(" · "))
             add(basisLabel)
         }.joinToString(" ")
     }
