@@ -5,12 +5,41 @@ import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnSeriesBuilder
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
 import at.msd.friehs_bicha.cdcsvparser.core.Core
+import at.msd.friehs_bicha.cdcsvparser.core.ChartSeries
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.CoreSheet
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import kotlinx.datetime.LocalDate
+
+/**
+ * The posted [series] as priced return lines: value and payments per day, the
+ * payments as the EUR really paid. null without a holding. [spentOf] asks the
+ * core for the money spent on a set of currencies.
+ */
+internal suspend fun pricedPortfolio(
+    series: ChartSeries,
+    history: Map<String, PriceHistoryProvider.DailyPrices>,
+    spentOf: suspend (List<String>) -> List<String>,
+): ReturnSeriesBuilder.PricedSeries? {
+    val currencies = parseWalletSeries(series.wallet).keys.toList()
+    if (currencies.isEmpty()) return null
+    val closes = history.mapValues { it.value.points }
+    // The same source the core's price push uses, so the last value equals the tracked-assets figure.
+    val live = HeldPrices.fromCache(currencies)
+    val payable = ReturnSeriesBuilder.paidCurrencies(currencies, closes)
+    val spent = if (payable.isEmpty()) emptyList() else spentOf(payable)
+    return ReturnSeriesBuilder.build(
+        walletSeries = series.wallet,
+        history = closes,
+        livePrices = live,
+        today = LocalDate.now(),
+        costEur = walletCosts(Core.walletsFeed.value.orEmpty()),
+        paid = ReturnSeriesBuilder.paidPerDay(spent, series.uncosted, payable, closes, live),
+    )
+}
 
 /**
  * The portfolio's return metrics over [from]..[to] (null = today): the
@@ -27,15 +56,7 @@ internal suspend fun portfolioWindowMetrics(
     requireFull: Boolean = false,
 ): ReturnsMetrics? {
     val series = Core.chartSeriesFeed.value ?: return null
-    val currencies = parseWalletSeries(series.wallet).keys.toList()
-    if (currencies.isEmpty()) return null
-    val priced = ReturnSeriesBuilder.build(
-        walletSeries = series.wallet,
-        history = history.mapValues { it.value.points },
-        livePrices = HeldPrices.fromCache(currencies),
-        today = LocalDate.now(),
-        costEur = walletCosts(Core.walletsFeed.value.orEmpty()),
-    )
+    val priced = pricedPortfolio(series, history, CoreSheet::spentOf) ?: return null
     // Never before the backed window: earlier days ride estimated prices.
     val backed = priced.backedFrom ?: return null
     val first = windowStart(from, backed, requireFull)?.toString() ?: return null

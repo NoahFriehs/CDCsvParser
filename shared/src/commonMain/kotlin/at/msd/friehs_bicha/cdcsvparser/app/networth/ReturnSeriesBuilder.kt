@@ -1,6 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.app.networth
 
+import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.PriceSeries
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.parsePartSpent
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.plusDays
@@ -23,15 +25,17 @@ import kotlinx.datetime.LocalDate
  * the bonus balance, which the tracked figure excludes, is excluded
  * here, too).
  *
- * CF_t is the day's net EXTERNAL EUR inflow: each wallet's balance delta
- * minus its reward (bonus) delta at the flow-day price (fiat exact, the
- * buffer at face). The running balance includes the rewards, so a reward
+ * CF_t is the day's net EXTERNAL EUR inflow: the cash wallets' balance
+ * deltas plus the EUR really paid for coins and securities, so what a
+ * purchase cost above the day's close (spread, fee) is a loss, as in the
+ * value chart. Without the paid figures, and for a holding without a price
+ * history, it is the balance delta minus the reward (bonus) delta at the
+ * flow-day price. The running balance includes the rewards, so a reward
  * raises V without a flow - it is return, not money put in. A purchase paid
  * from the buffer nets to ~0 (the fiat leg plus the token leg), one paid
  * with money the export never deposited (the buffer clamped at 0) is an
  * inflow of the coins' value, a sale into the buffer nets to ~0. The
- * core's "spent" figure is NOT a separate flow: it is the cost of the
- * same purchase rows whose balance change is already counted here.
+ * two never add up for one holding: they are the same purchase rows.
  *
  * Pure (no network, no core access): the price history arrives as passed
  * in (the deep-history chain cache), exactly like the chart values with.
@@ -65,6 +69,29 @@ object ReturnSeriesBuilder {
             }
     }
 
+    /** The holdings whose payments [build] takes as paid: all with a price history. Cash is its own flow. */
+    fun paidCurrencies(currencies: Collection<String>, history: Map<String, List<Pair<Long, Double>>>): List<String> =
+        currencies.filter { !FiatCash.isFiat(it) && !history[it].isNullOrEmpty() }
+
+    /**
+     * What was paid into [currencies] per day: the core's money spent
+     * ([spentRows], "YYYY-MM-DD;eur", net of sales) plus the coins moved
+     * without a cost ([uncosted], see [TransferCost]). The value chart's
+     * title counts the same.
+     */
+    fun paidPerDay(
+        spentRows: List<String>,
+        uncosted: List<String>,
+        currencies: Collection<String>,
+        history: Map<String, List<Pair<Long, Double>>>,
+        todayPrices: Map<String, Double>,
+    ): Map<LocalDate, Double> {
+        val wanted = currencies.toSet()
+        val legs = TransferCost.parse(uncosted).filter { it.currency in wanted }
+        val flows = parsePartSpent(spentRows).map { it.date to it.value } + TransferCost.dailyFlows(legs, history, todayPrices)
+        return flows.filter { it.second.isFinite() }.groupingBy { it.first }.fold(0.0) { sum, flow -> sum + flow.second }
+    }
+
     /** The share of the value that may ride estimated prices on a backed day. */
     const val ESTIMATED_SHARE = 0.01
 
@@ -81,6 +108,8 @@ object ReturnSeriesBuilder {
      *        with no price at all is invisible in the value, so a day
      *        holding one that carries over [ESTIMATED_SHARE] of the cost
      *        is not backed either; priceless dust never blocks the window
+     * @param paid the EUR paid into the holdings of [paidCurrencies] per day
+     *        ([paidPerDay]); null = every movement counts at its day's close
      */
     fun build(
         walletSeries: List<String>,
@@ -88,6 +117,7 @@ object ReturnSeriesBuilder {
         livePrices: Map<String, Double>,
         today: LocalDate,
         costEur: Map<String, Double> = emptyMap(),
+        paid: Map<LocalDate, Double>? = null,
     ): PricedSeries {
         val walletDays = parseWalletSeries(walletSeries)
         val dates = walletDays.values.flatten().map { it.date }
@@ -141,12 +171,13 @@ object ReturnSeriesBuilder {
         // the cursor into its ascending day list.
         val lastBalance = HashMap<String, Double>()
         val lastBonus = HashMap<String, Double>()
+        val asPaid = if (paid == null) emptySet() else paidCurrencies(walletDays.keys, history).toSet()
         val cursor = HashMap<String, Int>()
         var lastEstimatedDay: LocalDate? = null
         var estimatedUntil: LocalDate? = null
         var day = firstDate
         while (day <= pinDay) {
-            var cf = 0.0
+            var cf = paid?.get(day) ?: 0.0
             for ((cur, days) in walletDays) {
                 var i = cursor[cur] ?: 0
                 while (i < days.size && days[i].date <= day) {
@@ -162,8 +193,10 @@ object ReturnSeriesBuilder {
                     val balance = if (cur == "EUR") max(0.0, days[i].balance) else days[i].balance
                     val bonus = days[i].bonus
                     val inflow = (balance - (lastBalance[cur] ?: 0.0)) - (bonus - (lastBonus[cur] ?: 0.0))
-                    priceAt(cur, days[i].date)?.let { p ->
-                        if (inflow != 0.0) cf += inflow * p
+                    if (cur !in asPaid) {
+                        priceAt(cur, days[i].date)?.let { p ->
+                            if (inflow != 0.0) cf += inflow * p
+                        }
                     }
                     lastBalance[cur] = balance
                     lastBonus[cur] = bonus
@@ -203,6 +236,8 @@ object ReturnSeriesBuilder {
      * not a reward, at the flow-day price - a buy or a transfer in is
      * money put in, a sale or a transfer out money taken out, while a
      * reward grows the value without a flow (it IS the wallet's return).
+     * Not the EUR paid: a swap hands on the coins' average cost, which in one
+     * wallet would read as a gain or loss of the swap's day.
      * Same price rule as [build] (last close at or before the day, the live
      * pin on [today]). Empty for the EUR buffer (fiat has no return), a
      * currency without lines or prices, or fewer than two priced days;

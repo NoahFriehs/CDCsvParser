@@ -407,4 +407,49 @@ class ReturnSeriesBuilderTest {
         assertEquals(LocalDate(2026, 1, 2), priced.estimatedUntil)
         assertEquals(100.0, priced.liveOnlyEur, 1e-9)
     }
+
+    @Test
+    fun aPurchaseCountsTheEurPaid() {
+        // 1 BTC at 100, one more for 120 at a close of 100: the 20 are a loss of that day.
+        val history = mapOf("BTC" to listOf(d0.toEpochDays() to 100.0))
+        val series = listOf("BTC;$d0;1.0;0.0", "BTC;$d1;2.0;0.0")
+        val paid = ReturnSeriesBuilder.paidPerDay(listOf("$d0;100.0", "$d1;120.0"), emptyList(), listOf("BTC"), history, emptyMap())
+        val priced = ReturnSeriesBuilder.build(series, history, emptyMap(), d1, paid = paid)
+        assertEquals(
+            listOf("R;$d0;100.000000;100.000000", "R;$d1;200.000000;120.000000"),
+            priced.lines,
+        )
+    }
+
+    @Test
+    fun aPurchaseFromTheCashIsNoPaymentButItsSpreadALoss() {
+        val history = mapOf("BTC" to listOf(d0.toEpochDays() to 100.0))
+        val series = listOf("EUR;$d0;500.0;0.0", "BTC;$d1;1.0;0.0", "EUR;$d1;390.0;0.0")
+        val paid = ReturnSeriesBuilder.paidPerDay(listOf("$d1;110.0"), emptyList(), listOf("BTC"), history, emptyMap())
+        val priced = ReturnSeriesBuilder.build(series, history, emptyMap(), d1, paid = paid)
+        assertEquals(
+            listOf("R;$d0;500.000000;500.000000", "R;$d1;490.000000;0.000000"),
+            priced.lines,
+        )
+    }
+
+    @Test
+    fun aHoldingWithoutHistoryStaysAtItsClose() {
+        // Priced today only: its payment is neither in the value before nor in the money paid.
+        val history = mapOf("BTC" to listOf(d0.toEpochDays() to 100.0))
+        assertEquals(listOf("BTC"), ReturnSeriesBuilder.paidCurrencies(listOf("BTC", "EUR", "USD", "NEW"), history))
+        val series = listOf("BTC;$d0;1.0;0.0", "NEW;$d1;3.0;0.0")
+        val priced = ReturnSeriesBuilder.build(series, history, mapOf("NEW" to 5.0), d1, paid = mapOf(d0 to 90.0))
+        assertEquals(
+            listOf("R;$d0;100.000000;90.000000", "R;$d1;115.000000;15.000000"),
+            priced.lines,
+        )
+    }
+
+    @Test
+    fun coinsMovedInWithoutACostCountAtTheirClose() {
+        val history = mapOf("BTC" to listOf(d0.toEpochDays() to 100.0))
+        val paid = ReturnSeriesBuilder.paidPerDay(listOf("$d0;50.0"), listOf("BTC;$d0;2.0;30.0", "ETH;$d0;9.0;9.0"), listOf("BTC"), history, emptyMap())
+        assertEquals(mapOf(d0 to 280.0), paid)
+    }
 }

@@ -39,11 +39,11 @@ import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.pricedPortfolio
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.FireScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.NetWorthScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.benchmarkPrices
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.walletCosts
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.cashOnExchange
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
@@ -320,19 +320,7 @@ suspend fun buildReturns(
     // hundred ms, and a benchmark switch walks every day of the ledger.
     if (series == null) return@withContext ReturnsBuild(null, null)
     val priced = memo.of(series, history) {
-        val currencies = parseWalletSeries(series.wallet).keys.toList()
-        if (currencies.isEmpty()) {
-            null
-        } else {
-            ReturnSeriesBuilder.build(
-                walletSeries = series.wallet,
-                history = history.mapValues { it.value.points },
-                // The same source the core's price push uses, so the last V equals the tracked-assets figure.
-                livePrices = HeldPrices.fromCache(currencies),
-                today = LocalDate.now(),
-                costEur = walletCosts(Core.walletsFeed.value.orEmpty()),
-            )
-        }
+        pricedPortfolio(series, history) { currencies -> untilCoreAnswers { sheet.spentOf(currencies) } }
     } ?: return@withContext ReturnsBuild(null, null)
     // The metric starts where the prices back the value; FIRE keeps the
     // full value history.
@@ -376,7 +364,7 @@ class PricedMemo {
     private var key: Triple<Any, Any, LocalDate>? = null
     private var value: ReturnSeriesBuilder.PricedSeries? = null
 
-    fun of(series: Any, history: Any, build: () -> ReturnSeriesBuilder.PricedSeries?): ReturnSeriesBuilder.PricedSeries? {
+    suspend fun of(series: Any, history: Any, build: suspend () -> ReturnSeriesBuilder.PricedSeries?): ReturnSeriesBuilder.PricedSeries? {
         val wanted = Triple(series, history, LocalDate.now())
         val held = key
         if (held == null || held.first !== series || held.second !== history || held.third != wanted.third) {

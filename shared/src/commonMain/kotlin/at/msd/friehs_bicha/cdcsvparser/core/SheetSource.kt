@@ -27,6 +27,9 @@ interface SheetSource {
     /** The cash flows (the core's FLOWS query). */
     fun flows(): List<String> = emptyList()
 
+    /** The money spent on [currencies] per day ("YYYY-MM-DD;eur", net of sales). */
+    fun spentOf(currencies: Collection<String>): List<String> = emptyList()
+
     /** Adds or replaces one sheet line; false = the core rejected it. */
     fun upsert(line: String): Boolean = false
 
@@ -47,6 +50,8 @@ object CoreSheet : SheetSource {
     override fun bank(): List<String> = CoreService.query("BANK")
 
     override fun flows(): List<String> = CoreService.query("FLOWS")
+
+    override fun spentOf(currencies: Collection<String>): List<String> = CoreService.query("SPENTBY;" + currencies.joinToString("|"))
 
     override fun upsert(line: String): Boolean = CoreService.sheetUpsert(line)
 
