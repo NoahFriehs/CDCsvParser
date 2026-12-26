@@ -135,7 +135,7 @@ class CoreCipherTest {
     @Test
     fun keystoreModelRoundTripsThroughTheDoc() {
         val doc = fakeKeystoreDoc()
-        val ready = CoreCipher.resolveDocPayload(doc, keystoreResolver) as? DocPayloadResult.Ready
+        val ready = CoreCipher.resolveDocPayload(doc, keyResolver = keystoreResolver) as? DocPayloadResult.Ready
             ?: error("expected Ready, got $doc resolution")
         assertFalse(ready.wasPlaintext)
         // The clear settings pass through; the ciphertext fields do not.
@@ -205,7 +205,7 @@ class CoreCipherTest {
         assertThrows(CipherDecryptException::class.java) { CoreCipher.decrypt(KEY_A, tagTampered) }
         assertThrows(CipherDecryptException::class.java) { CoreCipher.decrypt(KEY_A, bodyTampered) }
         // Through the doc layer: an explicit error state, no partial load.
-        val result = CoreCipher.resolveDocPayload(docWithBlob(tagTampered), keystoreResolver)
+        val result = CoreCipher.resolveDocPayload(docWithBlob(tagTampered), keyResolver = keystoreResolver)
         val unreadable = result as? DocPayloadResult.Unreadable
             ?: error("expected Unreadable, got $result")
         assertEquals(UnreadableReason.DECRYPT_FAILED, unreadable.reason)
@@ -217,7 +217,7 @@ class CoreCipherTest {
         assertThrows(CipherDecryptException::class.java) { CoreCipher.decrypt(KEY_B, blob) }
         val result = CoreCipher.resolveDocPayload(
             docWithBlob(blob),
-            { model, _, _ -> if (model == KEY_MODEL_KEYSTORE) KEY_B else null },
+            keyResolver = { model, _, _ -> if (model == KEY_MODEL_KEYSTORE) KEY_B else null },
         )
         val unreadable = result as? DocPayloadResult.Unreadable
             ?: error("expected Unreadable, got $result")
@@ -282,7 +282,7 @@ class CoreCipherTest {
             "wallets" to ArrayList<Any>(),
         )
         assertEquals(DocCipherDecision.PlaintextLegacy, CoreCipher.decideDocCipher(null))
-        val result = CoreCipher.resolveDocPayload(legacy, keystoreResolver)
+        val result = CoreCipher.resolveDocPayload(legacy, keyResolver = keystoreResolver)
         val ready = result as? DocPayloadResult.Ready
             ?: error("expected Ready, got $result")
         assertTrue(ready.wasPlaintext)
@@ -318,7 +318,7 @@ class CoreCipherTest {
         assertEquals(DocCipherDecision.CiphertextMalformed, CoreCipher.decideDocCipher(0))
         val doc: Map<String, Any?> = hashMapOf(CoreCipher.FIELD_CIPHER_VERSION to "1")
         assertEquals(MigrationAction.UNREADABLE, CoreCipher.migrationAction(doc))
-        val result = CoreCipher.resolveDocPayload(doc, keystoreResolver)
+        val result = CoreCipher.resolveDocPayload(doc, keyResolver = keystoreResolver)
         val unreadable = result as? DocPayloadResult.Unreadable
             ?: error("expected Unreadable, got $result")
         assertEquals(UnreadableReason.CIPHER_MALFORMED, unreadable.reason)
@@ -435,7 +435,7 @@ class CoreCipherTest {
         val garbage = CoreCipher.encrypt(KEY_A, byteArrayOf(1, 2, 3, 4, 5))
         assertEquals(
             UnreadableReason.PAYLOAD_MALFORMED,
-            (CoreCipher.resolveDocPayload(docWithBlob(garbage), keystoreResolver)
+            (CoreCipher.resolveDocPayload(docWithBlob(garbage), keyResolver = keystoreResolver)
                 as DocPayloadResult.Unreadable).reason,
         )
         // Well-formed JSON that still is not the five-collection shape.
@@ -443,7 +443,7 @@ class CoreCipherTest {
         assertEquals(
             UnreadableReason.PAYLOAD_MALFORMED,
             (CoreCipher.resolveDocPayload(docWithBlob(CoreCipher.encrypt(KEY_A, partialJson)),
-                keystoreResolver) as DocPayloadResult.Unreadable).reason,
+                keyResolver = keystoreResolver) as DocPayloadResult.Unreadable).reason,
         )
     }
 
@@ -541,13 +541,39 @@ class CoreCipherTest {
 
     @Test
     fun zeroKdfIterationsAreRefusedNotThrown() {
-        val result = CoreCipher.resolveDocPayload(passwordDoc(CoreCipher.randomKdfSalt(), 0), passwordResolver)
+        val result = CoreCipher.resolveDocPayload(passwordDoc(CoreCipher.randomKdfSalt(), 0), keyResolver = passwordResolver)
         assertTrue("got $result", result is DocPayloadResult.Unreadable)
+    }
+
+    /** The count is a running time: the document must not choose hours of it. */
+    @Test
+    fun anAbsurdIterationCountIsRefusedBeforeAnyKeyIsDerived() {
+        // The last one is 1 when cut to an Int.
+        for (count in listOf<Number>(20_000_000, Int.MAX_VALUE, 4_294_967_297L)) {
+            var asked = false
+            val doc = HashMap(passwordDoc(CoreCipher.randomKdfSalt(), 1)).apply { put(CoreCipher.FIELD_KDF_ITERATIONS, count) }
+            val result = CoreCipher.resolveDocPayload(doc) { _, _, _ ->
+                asked = true
+                KEY_B
+            }
+            assertEquals("$count", UnreadableReason.CIPHER_MALFORMED, (result as? DocPayloadResult.Unreadable)?.reason)
+            assertFalse("$count", asked)
+        }
+    }
+
+    @Test
+    fun aPlaintextDocumentIsRefusedOnceTheAccountsWasEncrypted() {
+        val planted: Map<String, Any?> = hashMapOf("appSettings" to settingsFixture(), "wallets" to ArrayList<Any>())
+        val result = CoreCipher.resolveDocPayload(planted, encryptedBefore = true, keyResolver = keystoreResolver)
+        assertEquals(UnreadableReason.NOT_ENCRYPTED, (result as? DocPayloadResult.Unreadable)?.reason)
+        // An encrypted one still opens.
+        val own = CoreCipher.resolveDocPayload(fakeKeystoreDoc(), encryptedBefore = true, keyResolver = keystoreResolver)
+        assertTrue("got $own", own is DocPayloadResult.Ready)
     }
 
     @Test
     fun anEmptyKdfSaltIsRefusedNotThrown() {
-        val result = CoreCipher.resolveDocPayload(passwordDoc(ByteArray(0), CoreCipher.KDF_ITERATIONS), passwordResolver)
+        val result = CoreCipher.resolveDocPayload(passwordDoc(ByteArray(0), CoreCipher.KDF_ITERATIONS), keyResolver = passwordResolver)
         assertTrue("got $result", result is DocPayloadResult.Unreadable)
     }
 

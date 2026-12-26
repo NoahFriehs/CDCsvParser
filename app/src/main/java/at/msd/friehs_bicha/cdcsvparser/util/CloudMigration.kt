@@ -10,6 +10,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_cannot_decrypt
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_cipher_too_new
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_key_unavailable
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_not_encrypted
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_password_missing
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_password_wrong
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_reencrypt_failed
@@ -180,6 +181,11 @@ object CloudMigration {
         val payload: Map<String, Any>
         when (CoreCipher.decideDocCipher(doc[CoreCipher.FIELD_CIPHER_VERSION])) {
             CoreCipher.DocCipherDecision.PlaintextLegacy -> {
+                if (StartupPrefs.cloudMigrationDoneFor(user.uid)) {
+                    // Encrypting it here would make a planted document look like the user's own.
+                    toastReEncryptFailure("plaintext document on an encrypted account", textOf(CoreCipher.UnreadableReason.NOT_ENCRYPTED))
+                    return Outcome.UNREADABLE
+                }
                 val settings = doc.mapAt("appSettings")
                 val legacy = CoreCipher.legacyPayloadFromDoc(doc)
                 if (settings == null || legacy == null) {
@@ -244,7 +250,10 @@ object CloudMigration {
         }
         val outcome = write(user.uid, FirebaseUtil.revisionOf(doc), appSettings, payload, key)
         when (outcome) {
-            Outcome.RE_ENCRYPTED -> Toasts.show(App.instance, Res.string.cloud_reencrypt_success)
+            Outcome.RE_ENCRYPTED -> {
+                StartupPrefs.markCloudMigrationDone(user.uid)
+                Toasts.show(App.instance, Res.string.cloud_reencrypt_success)
+            }
             Outcome.FETCH_FAILED -> toastReEncryptFailure("offline", Res.string.cloud_reencrypt_offline)
             else -> toastReEncryptFailure("not written")
         }
@@ -283,6 +292,7 @@ object CloudMigration {
     /** What to tell the user about a document this device cannot read. */
     fun textOf(reason: CoreCipher.UnreadableReason): StringResource = when (reason) {
         CoreCipher.UnreadableReason.CIPHER_TOO_NEW -> Res.string.cloud_cipher_too_new
+        CoreCipher.UnreadableReason.NOT_ENCRYPTED -> Res.string.cloud_not_encrypted
         CoreCipher.UnreadableReason.PASSWORD_MISSING -> Res.string.cloud_password_missing
         CoreCipher.UnreadableReason.PASSWORD_WRONG -> Res.string.cloud_password_wrong
         CoreCipher.UnreadableReason.KEY_UNAVAILABLE -> Res.string.cloud_key_unavailable

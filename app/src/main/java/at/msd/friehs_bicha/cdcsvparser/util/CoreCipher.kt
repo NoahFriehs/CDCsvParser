@@ -82,6 +82,9 @@ object CoreCipher : DeviceKeys {
     /** For HMAC-SHA256 (each document names its own count, so older ones still open). */
     const val KDF_ITERATIONS = 600_000
 
+    /** The most a document may ask for: the count is a running time, and whoever writes the document picks it. */
+    const val MAX_KDF_ITERATIONS = 10_000_000
+
     const val GCM_IV_BYTES = 12
     const val GCM_TAG_BITS = 128
     private val GCM_TAG_BYTES = GCM_TAG_BITS / 8
@@ -184,6 +187,8 @@ object CoreCipher : DeviceKeys {
     enum class UnreadableReason {
         CIPHER_TOO_NEW,
         CIPHER_MALFORMED,
+        /** A plaintext document on an account whose document was encrypted before: not written by this app. */
+        NOT_ENCRYPTED,
         /** Cipher metadata missing/incomplete. */
         METADATA_MISSING,
         /** The device key cannot be used right now: the next try may work. */
@@ -217,13 +222,22 @@ object CoreCipher : DeviceKeys {
      * null when the device has none: no stored password, no usable
      * keystore); it is only invoked for a current-version
      * ciphertext, never for legacy/too-new documents.
+     *
+     * [encryptedBefore] = this device has seen the account's document
+     * encrypted: a plaintext one is no legacy document then, but one that
+     * somebody else put there.
      */
     fun resolveDocPayload(
         doc: Map<String, Any?>,
+        encryptedBefore: Boolean = false,
         keyResolver: (keyModel: String, kdfSalt: ByteArray?, kdfIterations: Int?) -> SecretKey?,
     ): DocPayloadResult = when (val decision = decideDocCipher(doc[FIELD_CIPHER_VERSION])) {
         DocCipherDecision.PlaintextLegacy ->
-            DocPayloadResult.Ready(java.util.HashMap(doc), wasPlaintext = true)
+            if (encryptedBefore) {
+                DocPayloadResult.Unreadable(UnreadableReason.NOT_ENCRYPTED)
+            } else {
+                DocPayloadResult.Ready(java.util.HashMap(doc), wasPlaintext = true)
+            }
 
         is DocCipherDecision.CiphertextTooNew ->
             DocPayloadResult.Unreadable(UnreadableReason.CIPHER_TOO_NEW)
@@ -244,13 +258,16 @@ object CoreCipher : DeviceKeys {
                 null
             }
             val kdfIterations = if (keyModel == KEY_MODEL_PASSWORD) {
-                (doc[FIELD_KDF_ITERATIONS] as? Number)?.toInt()
+                val count = (doc[FIELD_KDF_ITERATIONS] as? Number)?.toLong()
                     ?: return DocPayloadResult.Unreadable(UnreadableReason.METADATA_MISSING)
+                // Checked as the Long it is stored as: cut to an Int a huge one can look small.
+                if (count !in 1..MAX_KDF_ITERATIONS) return DocPayloadResult.Unreadable(UnreadableReason.CIPHER_MALFORMED)
+                count.toInt()
             } else {
                 null
             }
             // KDF metadata no write of this app produces: the KDF itself refuses it.
-            if (kdfSalt != null && kdfSalt.isEmpty() || kdfIterations != null && kdfIterations < 1) {
+            if (kdfSalt != null && kdfSalt.isEmpty()) {
                 return DocPayloadResult.Unreadable(UnreadableReason.CIPHER_MALFORMED)
             }
             val passwordModel = keyModel == KEY_MODEL_PASSWORD

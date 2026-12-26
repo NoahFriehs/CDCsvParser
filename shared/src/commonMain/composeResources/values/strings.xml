@@ -278,6 +278,7 @@
     <string name="cloud_restore_empty">The cloud backup holds no transactions. Your data on this device stays as it is.</string>
     <string name="cloud_restore_sheet_kept">Restored. The debts, assets and goals on this device were kept - the backup's entries were not applied.</string>
     <string name="cloud_cipher_too_new">This cloud backup was saved by a newer version of the app and cannot be read by this version.</string>
+    <string name="cloud_not_encrypted">This cloud backup is not encrypted, although the backup of this account already was. It was not loaded, and your data on this device stays as it is. Save to the cloud again to replace it.</string>
     <string name="cloud_reencrypt_success">Cloud backup re-encrypted under the new key</string>
     <string name="cloud_reencrypt_failed">The cloud backup could not be re-encrypted: the current backup cannot be read, or no key exists for the selected key model. The backup was left unchanged.</string>
     <!-- Non-graphical chart data path (accessibility) -->

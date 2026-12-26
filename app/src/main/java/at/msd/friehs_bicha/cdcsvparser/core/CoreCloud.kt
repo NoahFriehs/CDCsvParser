@@ -27,6 +27,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.CoreCipher
 import at.msd.friehs_bicha.cdcsvparser.util.FirebaseUtil
 import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
+import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ImportDispatch
 import at.msd.friehs_bicha.cdcsvparser.util.Toasts
 import at.msd.friehs_bicha.cdcsvparser.util.delete
@@ -117,6 +118,8 @@ internal suspend fun CoreService.loadFromFirebase(onArrived: () -> Unit): Boolea
     }
     val db = Firebase.firestore
     val epoch = WipeEpoch.currentData()
+    // Asked before the fetch: the migration at the start may encrypt the document while it is on its way.
+    val encryptedBefore = StartupPrefs.cloudMigrationDoneFor(uid)
 
     val userMapDeferred = CompletableDeferred<HashMap<String, Any>?>()
     FirebaseUtil.getUserDataFromFirestore(
@@ -145,8 +148,9 @@ internal suspend fun CoreService.loadFromFirebase(onArrived: () -> Unit): Boolea
     }
     // The SDK byte fields (the cipher payload + salt) cross into the
     // cipher layer as plain byte arrays.
-    if (!loadFromMap(FirebaseUtil.toPlainByteDoc(userMap), epoch, onArrived)) return false
+    if (!loadFromMap(FirebaseUtil.toPlainByteDoc(userMap), epoch, encryptedBefore, onArrived)) return false
     ServicePrefs.setCloudRevision(uid, FirebaseUtil.revisionOf(userMap))
+    if (CoreCipher.migrationAction(userMap) == CoreCipher.MigrationAction.NONE) StartupPrefs.markCloudMigrationDone(uid)
     FileLog.i("FirebaseUtil", "User data loaded successfully")
     return true
 }
@@ -154,9 +158,15 @@ internal suspend fun CoreService.loadFromFirebase(onArrived: () -> Unit): Boolea
 /**
  * Loads the data from the fetched user document (the HashMap); [epoch] =
  * the [WipeEpoch] when the load was asked for: a wipe since then drops it.
- * [onArrived] is called before the model changes.
+ * [encryptedBefore]: see [CoreCipher.resolveDocPayload]. [onArrived] is
+ * called before the model changes.
  */
-internal suspend fun CoreService.loadFromMap(userMap: HashMap<String, Any>, epoch: Long, onArrived: () -> Unit): Boolean {
+internal suspend fun CoreService.loadFromMap(
+    userMap: HashMap<String, Any>,
+    epoch: Long,
+    encryptedBefore: Boolean,
+    onArrived: () -> Unit,
+): Boolean {
     userMap.let {
         val appSettingsMap = it.mapAt("appSettings")
         if (appSettingsMap == null) {
@@ -175,11 +185,11 @@ internal suspend fun CoreService.loadFromMap(userMap: HashMap<String, Any>, epoc
         // the current cipher version is decrypted on the IO pool
         // (KDF/GCM must not run on the core thread); a document
         // WITHOUT cipher metadata is a legacy plaintext document and
-        // reads through exactly as before. Anything unreadable is an
+        // reads through as it is, unless the account was encrypted before. Anything unreadable is an
         // explicit error state - never a partial load.
         val effective: Map<String, Any> = when (
             val resolved = withContext(Dispatchers.IO) {
-                CoreCipher.resolveDocPayload(it) { keyModel, salt, iterations ->
+                CoreCipher.resolveDocPayload(it, encryptedBefore) { keyModel, salt, iterations ->
                     FirebaseUtil.keyForDocMetadata(keyModel, salt, iterations)
                 }
             }

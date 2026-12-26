@@ -71,10 +71,11 @@ object StartupPrefs {
         }
 
     /**
-     * Whether the one-shot post-update cloud migration already ran for the
-     * account [uid]. Set only after the cloud document was seen and handled (signed-out
+     * Whether the cloud document of the account [uid] is known to be
+     * encrypted: the one-shot migration saw and handled it (signed-out
      * starts and failed fetches keep it unset, so the check retries on the
-     * next launch).
+     * next launch), or this device wrote or loaded it that way. A plaintext
+     * document is refused from then on.
      */
     fun cloudMigrationDoneFor(uid: String): Boolean = uid in migratedAccounts()
 

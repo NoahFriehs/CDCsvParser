@@ -14,6 +14,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.CloudPayloadCodec
 import at.msd.friehs_bicha.cdcsvparser.util.CoreCipher
 import at.msd.friehs_bicha.cdcsvparser.util.FirebaseUtil
 import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
+import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.Toasts
 import at.msd.friehs_bicha.cdcsvparser.util.buildCollectionsMap
 import at.msd.friehs_bicha.cdcsvparser.util.randomId
@@ -80,6 +81,7 @@ private suspend fun CoreService.Companion.writeModelToFireBase(replace: Boolean,
         when (result) {
             CloudSaveResult.WRITTEN -> {
                 ServicePrefs.setCloudRevision(uid, appSettings.revision)
+                StartupPrefs.markCloudMigrationDone(uid)
                 Toasts.show(App.instance, Res.string.data_saved_successfully)
             }
             CloudSaveResult.OFFLINE -> Toasts.show(App.instance, Res.string.cloud_save_waiting)
