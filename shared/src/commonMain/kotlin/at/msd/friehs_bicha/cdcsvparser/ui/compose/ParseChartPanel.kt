@@ -13,7 +13,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
 import at.msd.friehs_bicha.cdcsvparser.core.Core
@@ -121,25 +120,8 @@ internal fun ChartPanel(
         points, daily, model.frameEur, changeStart, touchedKey, selectedSeries, useOverlay, inWalletMode, timeFrame,
         state.netWorthFrom,
     ) {
-        val endKey = touchedKey ?: points.lastOrNull()?.key
-        if (useOverlay || inWalletMode || endKey == null) {
-            null
-        } else {
-            fun line(series: ChartSeries): Pair<List<ChartPoint>, Int>? = daily[series]?.let { days ->
-                val slot = if (timeFrame.intradayFrame == null || series.isFlow) null
-                else (if (series.changeInEur) model.frameEur else model.frameSeries)[series]?.first?.firstOrNull { it.key == endKey }
-                changeLine(days, changeStart, endKey, zeroBefore = series != ChartSeries.NET_WORTH, slot = slot)
-            }
-            line(selectedSeries)?.let { (days, estimated) ->
-                ChartRangeChange.of(
-                    selectedSeries, days, estimated, line(ChartSeries.PL)?.first, spentCumulative = false,
-                    value = line(ChartSeries.VALUE)?.first, netWorthFrom = state.netWorthFrom,
-                )?.let { change ->
-                    if (!selectedSeries.changeInEur) change
-                    else change.copy(amount = listOf(ChartPoint(endKey, change.amount)).inDisplayCurrency().single().value)
-                }
-            }
-        }
+        if (useOverlay || inWalletMode) null
+        else rangeChangeOf(selectedSeries, points, model, changeStart, touchedKey, timeFrame, state.netWorthFrom)
     }
     val spentComparison by rememberOffMain(rangeChange, touchedKey, points, selectedSeries, model.spending, model.flowMonths) {
         val since = rangeChange?.fromKey
@@ -175,23 +157,8 @@ internal fun ChartPanel(
     val a11ySeries: List<ChartValueSeries> = remember(
         inWalletMode, useOverlay, overlay, points, activeScope, selectedSeries, labels, walletNames, unvalued, model.benchmarkLine, benchmarkName,
     ) {
-        when {
-            unvalued -> emptyList()
-            activeScope != null -> listOf(ChartValueSeries(Securities.label(activeScope, walletNames), points))
-            useOverlay -> {
-                val grid = overlay?.first.orEmpty()
-                overlay?.second.orEmpty().filter { it.values.isNotEmpty() }.map { s ->
-                    ChartValueSeries(
-                        label = labels.getValue(s.series),
-                        points = s.values.mapIndexed { i, v -> ChartPoint(grid.getOrNull(i) ?: "", v) },
-                    )
-                }
-            }
-            else -> listOf(ChartValueSeries(labels.getValue(selectedSeries), points)) +
-                listOfNotNull(model.benchmarkLine?.takeIf { it.size == points.size }?.let { line ->
-                    ChartValueSeries(benchmarkName, points.mapIndexedNotNull { i, p -> line[i]?.let { ChartPoint(p.key, it) } })
-                })
-        }
+        if (unvalued) emptyList()
+        else drawnSeries(points, overlay, activeScope, useOverlay, selectedSeries, labels, walletNames, model.benchmarkLine, benchmarkName)
     }
     val hasChartData = a11ySeries.any { it.points.isNotEmpty() }
     val seriesStats = remember(a11ySeries) { chartSeriesStats(a11ySeries) }
@@ -216,17 +183,7 @@ internal fun ChartPanel(
     val benchmarkColor = MaterialTheme.colorScheme.tertiary
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val gridColor = MaterialTheme.colorScheme.outlineVariant
-    // One clearly distinct color per series for the overlay
-    // (brand primary/secondary/tertiary + a green for P/L, a blue for the money put in).
-    val seriesColors: Map<ChartSeries, Color> = linkedMapOf(
-        ChartSeries.VALUE to MaterialTheme.colorScheme.primary,
-        ChartSeries.SPENT to MaterialTheme.colorScheme.secondary,
-        ChartSeries.INVESTED to chartInvestedColor(),
-        ChartSeries.PL to chartPlColor(),
-        ChartSeries.BONUS to MaterialTheme.colorScheme.tertiary,
-        ChartSeries.NET_WORTH to chartSliceColors()[5],   // mauve: 3:1 on both grounds
-    )
-
+    val seriesColors = seriesColors()
 
     // What the chart shows, in one line under the title: the series, the
     // interval and the comparison - the controls themselves sit in the sheet.
@@ -359,42 +316,13 @@ internal fun ChartPanel(
         )
     }
 
-    when (state.sheet) {
-        ChartSheet.OPTIONS -> ChartOptionsSheet(
-            state = state,
-            model = model,
-            walletNames = walletNames,
-            hasChartData = hasChartData,
-            onWalletScopeChanged = onWalletScopeChanged,
-        )
-        ChartSheet.BENCHMARK -> BenchmarkDialog(
-            initial = benchmark.takeIf { it !in ChartBenchmark.PRESETS }.orEmpty(),
-            onDismiss = state::close,
-            onApply = { symbol ->
-                BenchmarkChoice.set(symbol)
-                state.close()
-            },
-        )
-        ChartSheet.RANGE -> ChartRangeDialog(
-            today = state.today,
-            minDate = model.firstDay,
-            initial = state.customRange,
-            onDismiss = state::close,
-            onApply = state::applyCustomRange,
-        )
-        ChartSheet.NET_WORTH_START -> ChartStartDialog(
-            today = state.today,
-            // The net worth can start with a bank account, before the first coin.
-            minDate = minOf(model.firstDay, model.netWorthLine?.points?.firstOrNull()?.let { bucketEndDay(it.key) } ?: model.firstDay),
-            initial = state.netWorthFrom,
-            onDismiss = state::close,
-            onApply = state::applyNetWorthFrom,
-        )
-        ChartSheet.VALUES -> ChartValuesDialog(
-            series = a11ySeries,
-            timeFrame = timeFrame,
-            onDismiss = state::close,
-        )
-        null -> Unit
-    }
+    ChartSheets(
+        state = state,
+        model = model,
+        walletNames = walletNames,
+        benchmark = benchmark,
+        values = a11ySeries,
+        hasChartData = hasChartData,
+        onWalletScopeChanged = onWalletScopeChanged,
+    )
 }

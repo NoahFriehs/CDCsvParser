@@ -144,7 +144,6 @@ fun MappingDialog(
 ) {
     // The edits outlive a rotation; another profile's leftovers are not taken for this one's.
     var profile by rememberSaveable(stateSaver = profileSaver(initial)) { mutableStateOf(initial) }
-    var dateFormatText by remember { mutableStateOf(profile.dateFormat) }
     var templatesOpen by remember { mutableStateOf(false) }
     var read by remember { mutableStateOf<ReadPreview?>(null) }
     // A preview of other settings or another encoding is none: Import books what it shows.
@@ -291,131 +290,11 @@ fun MappingDialog(
                     onSelect = { profile = profile.withTarget(it) },
                 )
 
-                Heading(Res.string.mapping_section_format)
-                // The saved header line is all there is without the file: another separator or
-                // line would only stop the profile from matching its files.
-                if (!editOnly) {
-                    ChipRow(
-                        label = Res.string.mapping_delimiter,
-                        options = listOf(';' to ";", ',' to ",", '\t' to stringResource(Res.string.mapping_delimiter_tab), '|' to "|"),
-                        selected = profile.delimiter,
-                        onSelect = { profile = profile.copy(delimiter = it) },
-                    )
-                }
-                ChipRow(
-                    label = Res.string.mapping_decimal,
-                    options = listOf(null to stringResource(Res.string.mapping_auto), ',' to ",", '.' to "."),
-                    selected = profile.decimal,
-                    onSelect = { profile = profile.copy(decimal = it) },
-                )
-                if (!editOnly) {
-                    ChipRow(
-                        label = Res.string.mapping_charset,
-                        options = charsets.map { it to it },
-                        selected = charset,
-                        onSelect = onCharset,
-                    )
-                    val headerUp = stringResource(Res.string.mapping_header_up)
-                    val headerDown = stringResource(Res.string.mapping_header_down)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            stringResource(Res.string.mapping_header_row, profile.headerRows + 1),
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-                        )
-                        TextButton(
-                            onClick = { profile = profile.copy(headerRows = profile.headerRows - 1) },
-                            enabled = profile.headerRows > 0,
-                            modifier = Modifier.semantics { contentDescription = headerUp },
-                        ) { Text("−") }
-                        TextButton(
-                            onClick = { profile = profile.copy(headerRows = profile.headerRows + 1) },
-                            enabled = profile.headerRows < minOf(20, lines.size - 1),
-                            modifier = Modifier.semantics { contentDescription = headerDown },
-                        ) { Text("+") }
-                    }
-                }
-                TextField(
-                    // As typed: a space before the time, and an emptied field while the user types on.
-                    value = dateFormatText.takeIf { it.trim().ifEmpty { "auto" } == profile.dateFormat } ?: profile.dateFormat,
-                    onValueChange = {
-                        dateFormatText = it
-                        profile = profile.copy(dateFormat = it.trim().ifEmpty { "auto" })
-                    },
-                    label = { Text(stringResource(Res.string.mapping_date_format)) },
-                    isError = !profile.dateFormatOk,
-                    supportingText = if (profile.dateFormatOk) null else {
-                        { Text(stringResource(Res.string.mapping_date_format_invalid)) }
-                    },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
-                Heading(Res.string.mapping_section_columns)
-                MappingProfile.FIELDS.forEach { field ->
-                    Picker(
-                        label = stringResource(fieldLabel(field)),
-                        options = listOf<String?>(null) + cells,
-                        selected = profile.columns[field],
-                        text = { it ?: "–" },
-                        onSelect = { cell ->
-                            profile = profile.copy(
-                                columns = if (cell == null) profile.columns - field else profile.columns + (field to cell),
-                            )
-                        },
-                    )
-                }
-
-                Heading(Res.string.mapping_section_amounts)
-                ChoiceChips(
-                    options = SignMode.entries.map { it to signLabel(it) },
-                    selected = profile.sign,
-                    onSelect = { profile = profile.copy(sign = it) },
-                )
-                SwitchRow(
-                    label = stringResource(Res.string.mapping_domestic),
-                    checked = profile.domestic,
-                    enabled = true,
-                    onCheckedChange = { profile = profile.copy(domestic = it) },
-                )
-                if (profile.target != MappingTarget.CARD) {
-                    SwitchRow(
-                        label = stringResource(Res.string.mapping_book_cash),
-                        checked = profile.bookCash,
-                        enabled = true,
-                        onCheckedChange = { profile = profile.copy(bookCash = it) },
-                    )
-                }
-                TextField(
-                    value = profile.currency,
-                    onValueChange = { profile = profile.copy(currency = it.uppercase().take(10)) },
-                    label = { Text(stringResource(Res.string.mapping_currency)) },
-                    isError = !profile.currencyOk,
-                    supportingText = if (profile.currencyOk) null else {
-                        { Text(stringResource(Res.string.mapping_currency_missing)) }
-                    },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
-                Heading(Res.string.mapping_section_kinds)
-                Picker(
-                    label = stringResource(Res.string.mapping_kind_default),
-                    options = RowKind.entries.toList(),
-                    selected = profile.defaultKind,
-                    text = { stringResource(kindLabel(it)) },
-                    onSelect = { profile = profile.copy(defaultKind = it) },
-                )
-                words.forEach { word ->
-                    val current = MappingGuess.shownKind(profile, word)
-                    Picker(
-                        label = word,
-                        options = RowKind.entries.toList(),
-                        selected = current,
-                        text = { stringResource(kindLabel(it)) },
-                        onSelect = { kind -> profile = MappingGuess.withKind(profile, word, kind) },
-                    )
-                }
+                val edit: ((MappingProfile) -> MappingProfile) -> Unit = { change -> profile = change(profile) }
+                FormatSection(profile, edit, editOnly, charsets, charset, onCharset, lastHeaderRow = lines.size - 1)
+                ColumnsSection(profile, edit, cells)
+                AmountsSection(profile, edit)
+                KindsSection(profile, edit, words)
 
                 if (!editOnly) {
                     Heading(Res.string.mapping_section_preview)
@@ -424,5 +303,163 @@ fun MappingDialog(
                 Spacer(Modifier.height(24.dp))
             }
         }
+    }
+}
+
+/** The file format: separator, decimal sign, encoding, header line, date format. [edit] changes the latest profile. */
+@Composable
+private fun FormatSection(
+    profile: MappingProfile,
+    edit: ((MappingProfile) -> MappingProfile) -> Unit,
+    editOnly: Boolean,
+    charsets: List<String>,
+    charset: String,
+    onCharset: (String) -> Unit,
+    lastHeaderRow: Int,
+) {
+    var dateFormatText by remember { mutableStateOf(profile.dateFormat) }
+    Heading(Res.string.mapping_section_format)
+    // The saved header line is all there is without the file: another separator or
+    // line would only stop the profile from matching its files.
+    if (!editOnly) {
+        ChipRow(
+            label = Res.string.mapping_delimiter,
+            options = listOf(';' to ";", ',' to ",", '\t' to stringResource(Res.string.mapping_delimiter_tab), '|' to "|"),
+            selected = profile.delimiter,
+            onSelect = { edit { p -> p.copy(delimiter = it) } },
+        )
+    }
+    ChipRow(
+        label = Res.string.mapping_decimal,
+        options = listOf(null to stringResource(Res.string.mapping_auto), ',' to ",", '.' to "."),
+        selected = profile.decimal,
+        onSelect = { edit { p -> p.copy(decimal = it) } },
+    )
+    if (!editOnly) {
+        ChipRow(
+            label = Res.string.mapping_charset,
+            options = charsets.map { it to it },
+            selected = charset,
+            onSelect = onCharset,
+        )
+        val headerUp = stringResource(Res.string.mapping_header_up)
+        val headerDown = stringResource(Res.string.mapping_header_down)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(Res.string.mapping_header_row, profile.headerRows + 1),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            TextButton(
+                onClick = { edit { p -> p.copy(headerRows = p.headerRows - 1) } },
+                enabled = profile.headerRows > 0,
+                modifier = Modifier.semantics { contentDescription = headerUp },
+            ) { Text("−") }
+            TextButton(
+                onClick = { edit { p -> p.copy(headerRows = p.headerRows + 1) } },
+                enabled = profile.headerRows < minOf(20, lastHeaderRow),
+                modifier = Modifier.semantics { contentDescription = headerDown },
+            ) { Text("+") }
+        }
+    }
+    TextField(
+        // As typed: a space before the time, and an emptied field while the user types on.
+        value = dateFormatText.takeIf { it.trim().ifEmpty { "auto" } == profile.dateFormat } ?: profile.dateFormat,
+        onValueChange = {
+            dateFormatText = it
+            edit { p -> p.copy(dateFormat = it.trim().ifEmpty { "auto" }) }
+        },
+        label = { Text(stringResource(Res.string.mapping_date_format)) },
+        isError = !profile.dateFormatOk,
+        supportingText = if (profile.dateFormatOk) null else {
+            { Text(stringResource(Res.string.mapping_date_format_invalid)) }
+        },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+/** Which column holds which field. */
+@Composable
+private fun ColumnsSection(
+    profile: MappingProfile,
+    edit: ((MappingProfile) -> MappingProfile) -> Unit,
+    cells: List<String>,
+) {
+    Heading(Res.string.mapping_section_columns)
+    MappingProfile.FIELDS.forEach { field ->
+        Picker(
+            label = stringResource(fieldLabel(field)),
+            options = listOf<String?>(null) + cells,
+            selected = profile.columns[field],
+            text = { it ?: "–" },
+            onSelect = { cell ->
+                edit { p -> p.copy(columns = if (cell == null) p.columns - field else p.columns + (field to cell)) }
+            },
+        )
+    }
+}
+
+/** The amounts' sign, what is booked beside them and their currency. */
+@Composable
+private fun AmountsSection(profile: MappingProfile, edit: ((MappingProfile) -> MappingProfile) -> Unit) {
+    Heading(Res.string.mapping_section_amounts)
+    ChoiceChips(
+        options = SignMode.entries.map { it to signLabel(it) },
+        selected = profile.sign,
+        onSelect = { edit { p -> p.copy(sign = it) } },
+    )
+    SwitchRow(
+        label = stringResource(Res.string.mapping_domestic),
+        checked = profile.domestic,
+        enabled = true,
+        onCheckedChange = { edit { p -> p.copy(domestic = it) } },
+    )
+    if (profile.target != MappingTarget.CARD) {
+        SwitchRow(
+            label = stringResource(Res.string.mapping_book_cash),
+            checked = profile.bookCash,
+            enabled = true,
+            onCheckedChange = { edit { p -> p.copy(bookCash = it) } },
+        )
+    }
+    TextField(
+        value = profile.currency,
+        onValueChange = { edit { p -> p.copy(currency = it.uppercase().take(10)) } },
+        label = { Text(stringResource(Res.string.mapping_currency)) },
+        isError = !profile.currencyOk,
+        supportingText = if (profile.currencyOk) null else {
+            { Text(stringResource(Res.string.mapping_currency_missing)) }
+        },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+/** What each kind word of the file stands for. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun KindsSection(
+    profile: MappingProfile,
+    edit: ((MappingProfile) -> MappingProfile) -> Unit,
+    words: List<String>,
+) {
+    Heading(Res.string.mapping_section_kinds)
+    Picker(
+        label = stringResource(Res.string.mapping_kind_default),
+        options = RowKind.entries.toList(),
+        selected = profile.defaultKind,
+        text = { stringResource(kindLabel(it)) },
+        onSelect = { edit { p -> p.copy(defaultKind = it) } },
+    )
+    words.forEach { word ->
+        val current = MappingGuess.shownKind(profile, word)
+        Picker(
+            label = word,
+            options = RowKind.entries.toList(),
+            selected = current,
+            text = { stringResource(kindLabel(it)) },
+            onSelect = { kind -> edit { p -> MappingGuess.withKind(p, word, kind) } },
+        )
     }
 }

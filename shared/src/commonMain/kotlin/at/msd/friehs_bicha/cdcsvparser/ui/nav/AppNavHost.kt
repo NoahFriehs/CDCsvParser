@@ -7,26 +7,17 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
@@ -63,12 +54,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreBusy
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.core_busy
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_sankey_action
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_account_tree_24
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_file_open_24
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.navigate_up
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.please_wait
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.upload_file
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.AssistantScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.CloudQuestionDialog
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.FlowsScreen
@@ -83,7 +69,6 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.TaxScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.WrapUpScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.SecureWhileShown
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberReduceMotion
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -209,76 +194,26 @@ fun AppNavHost(showLoginFirst: Boolean) {
                 barState.contentOffset = 0f
             }
             val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(barState)
-            val barTitle: @Composable () -> Unit = {
-                // A position names itself (the coin or the fund), a settings page its category.
-                val settingsPage = backStackEntry?.takeIf { routeClass == SettingsPageRoute::class }
-                    ?.let { entry -> settingsPageOf(entry.toRoute<SettingsPageRoute>().page) }
-                val override = positionTitle.takeIf { routeClass == AssetsFilterRoute::class }
-                    ?: settingsPage?.let { stringResource(it.title) }
-                    ?: backStackEntry?.takeIf { routeClass == DrillRowsRoute::class }?.toRoute<DrillRowsRoute>()?.label
-                Text(override ?: stringResource(NavChrome.titleFor(routeClass)), maxLines = 1)
-            }
-            val barNavigation: @Composable () -> Unit = {
-                if (canGoUp) {
-                    IconButton(onClick = { navController.navigateUp() }) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(Res.string.navigate_up),
-                        )
-                    }
-                }
-            }
-            val barActions: @Composable RowScope.() -> Unit = {
-                if (NavChrome.showsPrivacyToggle(routeClass)) PrivacyToggle()
-                if (routeClass == OverviewRoute::class) {
-                    IconButton(onClick = imports.pickFile) {
-                        Icon(painterResource(Res.drawable.ic_file_open_24), contentDescription = stringResource(Res.string.upload_file))
-                    }
-                }
-                if (routeClass == FlowsRoute::class) {
-                    IconButton(onClick = { flowSankeyRequest = true }) {
-                        Icon(
-                            painterResource(Res.drawable.ic_account_tree_24),
-                            contentDescription = stringResource(Res.string.flows_sankey_action),
-                        )
-                    }
-                }
-            }
             Scaffold(
                 modifier = if (largeTitle) Modifier.nestedScroll(scrollBehavior.nestedScrollConnection) else Modifier,
                 // The activity root already pads for the system bars.
                 contentWindowInsets = WindowInsets(0),
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 topBar = {
-                    if (largeTitle) {
-                        LargeTopAppBar(
-                            title = barTitle,
-                            navigationIcon = barNavigation,
-                            actions = barActions,
-                            windowInsets = WindowInsets(0),
-                            scrollBehavior = scrollBehavior,
-                        )
-                    } else {
-                        TopAppBar(
-                            windowInsets = WindowInsets(0),
-                            title = barTitle,
-                            navigationIcon = barNavigation,
-                            actions = barActions,
-                        )
-                    }
+                    AppTopBar(
+                        routeClass = routeClass,
+                        entry = backStackEntry,
+                        positionTitle = positionTitle,
+                        largeTitle = largeTitle,
+                        scrollBehavior = scrollBehavior,
+                        onUp = if (canGoUp) ({ navController.navigateUp() }) else null,
+                        onPickFile = imports.pickFile,
+                        onSankey = { flowSankeyRequest = true },
+                    )
                 },
                 bottomBar = {
                     if (NavChrome.showsBottomBar(routeClass)) {
-                        NavigationBar(windowInsets = WindowInsets(0)) {
-                            TopTab.entries.forEach { tab ->
-                                NavigationBarItem(
-                                    selected = tab == currentTab,
-                                    onClick = { selectTab(tab) },
-                                    icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-                                    label = { Text(stringResource(tab.label)) },
-                                )
-                            }
-                        }
+                        AppBottomBar(currentTab, onSelect = ::selectTab)
                     }
                 },
             ) { padding ->

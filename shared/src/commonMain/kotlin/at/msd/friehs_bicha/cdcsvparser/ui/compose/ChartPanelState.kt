@@ -10,8 +10,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import at.msd.friehs_bicha.cdcsvparser.app.BankSummary
-import at.msd.friehs_bicha.cdcsvparser.app.NetWorthSnapshot
 import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
@@ -23,8 +21,6 @@ import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import at.msd.friehs_bicha.cdcsvparser.util.nowMs
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 
 /** The panel's one open overlay: the options sheet or one of its dialogs. */
@@ -412,13 +408,7 @@ internal fun rememberChartModel(
         if (activePart != ChartPart.ALL) {
             null
         } else {
-            val snapshot = inputs.second.firstNotNullOfOrNull { NetWorthSnapshot.parse(it) }
-            NetWorthInputs(
-                eurCash = walletData["EUR"].orEmpty(),
-                bank = BankSummary.parseSeries(inputs.first),
-                sheetLines = inputs.second,
-                sheetEmpty = snapshot == null || (snapshot.nonFinancialEur == 0.0 && snapshot.liabilitiesEur == 0.0),
-            )
+            netWorthInputsOf(walletData, inputs)
         }
     }
     val netWorthBuilt by rememberOffMain(historicalBuilt, netWorthInputs, timeFrame, today) {
@@ -426,16 +416,7 @@ internal fun rememberChartModel(
         val line = if (inputs == null || timeFrame.intradayFrame != null) {
             null
         } else {
-            netWorthSeries(
-                value = historical.value,
-                eurCash = inputs.eurCash,
-                bank = inputs.bank,
-                sheetLines = inputs.sheetLines,
-                sheetEmpty = inputs.sheetEmpty,
-                frame = timeFrame,
-                today = today,
-                estimatedValue = historical.estimatedCount,
-            )
+            inputs.line(historical, timeFrame, today)
         }
         ChartStep(historicalBuilt, line)
     }
@@ -451,61 +432,27 @@ internal fun rememberChartModel(
         val settled = investedBuilt.from == aggregateSpent && netWorthBuilt.from === historicalBuilt &&
             historicalBuilt.from.let { it.first == timeFrame && it.second === investedBuilt }
         if (!settled) return@rememberOffMain lastFrame[0]
-        val sub = subDaily
-        // The ledger's sub-daily cost plus the uncosted transfer legs, as on the daily frames.
-        val subSpent = sub?.first?.let { withTransferFlow(it, transferFlow) }
-        val frame = timeFrame.intradayFrame
-        val intradayStock = if (frame == null || sub == null || subSpent == null || window == null) {
-            null
-        } else {
-            intradaySeries(
-                subSpentRows = subSpent,
-                // The daily twin's wallets: the chosen part, never the EUR
-                // buffer line.
-                subWalletRows = sub.second.filter { it.substringBefore(';') in aggregateWallets },
-                intraday = intraday.mapValues { it.value.points },
-                daily = history.mapValues { it.value.points },
-                livePrices = currentPrices,
-                nowTsSec = nowTsSec,
-                frame = frame,
-                windowStart = window.first,
-                windowEnd = window.last,
-            )
-        }
-        aggregateFrameSeries(
+        chartLinesOf(
             timeFrame = timeFrame,
-            aggregateInvested = denseSpending(invested, today),
+            invested = invested,
             historical = historical,
-            intradayStock = intradayStock,
-            subSpentRows = subSpent,
-            window = window,
+            subDaily = subDaily,
+            transferFlow = transferFlow,
+            aggregateWallets = aggregateWallets,
+            intraday = intraday,
+            history = history,
+            currentPrices = currentPrices,
             nowTsSec = nowTsSec,
+            window = window,
             rangeStart = rangeStart,
             rangeEnd = rangeEnd,
             spentCumulative = spentCumulative,
             spentKnown = spentKnown,
-        ).let { m ->
-            if (spending.isEmpty() || frame != null) m
-            else m + (ChartSeries.SPENT to (spendingLine(spending, timeFrame, spentCumulative, rangeStart, rangeEnd) to 0))
-        }.let { m ->
-            val inputs = netWorthInputs
-            val line = netWorth
-            when {
-                intradayStock != null && inputs != null -> {
-                    val slots = intradayNetWorthSeries(
-                        value = intradayStock.value,
-                        eurCash = inputs.eurCash,
-                        bank = inputs.bank,
-                        sheetLines = inputs.sheetLines,
-                        sheetEmpty = inputs.sheetEmpty,
-                        estimatedValue = intradayStock.estimatedCount,
-                    )
-                    if (slots.points.isEmpty()) m else m + (ChartSeries.NET_WORTH to (slots.points to slots.dashedCount))
-                }
-                line == null || line.points.isEmpty() -> m
-                else -> m + (ChartSeries.NET_WORTH to limitRange(line.points, line.dashedCount, timeFrame, rangeStart, rangeEnd))
-            }
-        }.also { lastFrame[0] = it }
+            spending = spending,
+            netWorthInputs = netWorthInputs,
+            netWorth = netWorth,
+            today = today,
+        ).also { lastFrame[0] = it }
     }
     val frameSeries by rememberOffMain(frameEur, display) {
         frameEur.mapValues { (_, v) -> v.first.inDisplayCurrency() to v.second }
@@ -518,33 +465,7 @@ internal fun rememberChartModel(
         } else {
             historicalStockSeries(aggregateWallets, priceSeriesMap, invested, TimeFrame.DAY, today, currentPrices)
         }
-        val lines = aggregateFrameSeries(
-            timeFrame = TimeFrame.DAY,
-            aggregateInvested = denseSpending(invested, today),
-            historical = stock,
-            intradayStock = null,
-            subSpentRows = null,
-            window = null,
-            nowTsSec = 0L,
-            rangeStart = null,
-            rangeEnd = null,
-            spentCumulative = false,
-            spentKnown = spentKnown,
-        ).toMutableMap()
-        if (spending.isNotEmpty()) lines[ChartSeries.SPENT] = spendingLine(spending, TimeFrame.DAY, false, null, null) to 0
-        netWorthInputs?.let { inputs ->
-            val line = netWorthSeries(
-                value = stock.value,
-                eurCash = inputs.eurCash,
-                bank = inputs.bank,
-                sheetLines = inputs.sheetLines,
-                sheetEmpty = inputs.sheetEmpty,
-                frame = TimeFrame.DAY,
-                today = today,
-                estimatedValue = stock.estimatedCount,
-            )
-            lines[ChartSeries.NET_WORTH] = line.points to line.estimatedCount
-        }
+        val lines = dayLinesOf(stock, invested, spending, spentKnown, netWorthInputs, today)
         lines.mapValues { (s, v) -> (if (s.changeInEur) v.first else v.first.inDisplayCurrency()) to v.second }
     }
     val isAll = state.isAll
@@ -582,41 +503,8 @@ internal fun rememberChartModel(
             )?.let { it.first.inDisplayCurrency() to it.second }
         }
     }
-    // ---- Benchmark (the VALUE line on the daily frames only) ----
-    val benchmark = BenchmarkChoice.symbol
     val benchmarkAllowed = activeScope == null && !isAll && selectedSeries == ChartSeries.VALUE && intradayFrame == null
-    val benchmarkDays = (today.toEpochDays() - firstActivity.toEpochDays() + 1).toInt().coerceAtLeast(1)
-    // Keyed on the benchmark's own series, not the whole map: every pass
-    // publish replaces the map, and a stock ticker (never in the pass)
-    // would be re-resolved on each one.
-    // Named after its symbol: while the next one loads, the old closes must not stand under the new name.
-    val benchmarkRead by produceState<Pair<String, List<Pair<Long, Double>>?>?>(null, benchmark, history[benchmark], benchmarkAllowed) {
-        value = if (benchmark.isEmpty() || !benchmarkAllowed) null else benchmark to benchmarkPrices(benchmark, history, benchmarkDays)
-    }
-    val benchmarkDaily = benchmarkRead?.takeIf { it.first == benchmark }?.second
-    // No closes: a coin can still arrive with the running pass, a ticker has had its answer.
-    val benchmarkLoading = benchmarkDaily == null &&
-        (benchmarkRead?.first != benchmark || !ChartBenchmark.looksLikeStock(benchmark) && PriceHistoryPass.running.value)
-    val (valuePoints, valueEstimated) = frameEur[ChartSeries.VALUE] ?: (emptyList<ChartPoint>() to 0)
-    val profitPoints = frameEur[ChartSeries.PL]?.first.orEmpty()
-    // The line and the benchmark's own change; off the main thread: a day grid over years is thousands of buckets.
-    val benchmarkDrawn by produceState<Pair<List<Double?>, Double?>?>(null, valuePoints, profitPoints, benchmarkDaily, timeFrame, benchmarkAllowed, display) {
-        val daily = benchmarkDaily
-        value = if (!benchmarkAllowed || daily == null) {
-            null
-        } else {
-            withContext(Dispatchers.Default) {
-                val line = ChartBenchmark.line(valuePoints, daily, timeFrame, profitPoints, valueEstimated)
-                // Drawn next to the portfolio: each bucket at its own day's rate, like that line.
-                val shown = line.mapIndexed { i, eur ->
-                    eur?.let { listOf(ChartPoint(valuePoints[i].key, it)).inDisplayCurrency().single().value }
-                }
-                shown to ChartBenchmark.change(line, valuePoints, daily, timeFrame)
-            }
-        }
-    }
-    // The views index it by point: a line of the previous range must not meet the new points.
-    val benchmarkLine = benchmarkDrawn?.first?.takeIf { it.size == valuePoints.size }
+    val benchmark = rememberBenchmark(benchmarkAllowed, history, firstActivity, today, frameEur, timeFrame, display)
     return ChartModel(
         walletData = walletData,
         partChoice = partChoice,
@@ -637,9 +525,9 @@ internal fun rememberChartModel(
         walletLine = walletLine,
         dailySeries = dailySeries,
         benchmarkAllowed = benchmarkAllowed,
-        benchmarkLine = benchmarkLine,
-        benchmarkChange = benchmarkDrawn?.second,
-        benchmarkLoading = benchmarkLoading,
+        benchmarkLine = benchmark.line,
+        benchmarkChange = benchmark.change,
+        benchmarkLoading = benchmark.loading,
         frameEur = frameEur,
         netWorthLine = netWorth,
         salaryJumps = salaryJumps,

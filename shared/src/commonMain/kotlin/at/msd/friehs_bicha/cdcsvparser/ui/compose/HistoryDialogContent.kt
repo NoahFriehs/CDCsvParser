@@ -245,38 +245,15 @@ fun HistoryDialogContent(
     val showPurge = files.size > HistoryFileUtil.PURGE_THRESHOLD && purgeCandidates.isNotEmpty()
     Column(modifier = Modifier.fillMaxWidth()) {
         if (selecting) {
-            // The contextual bar of the selection.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.secondaryContainer)
-                    .padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = {
+            SelectionBar(
+                count = selectedNames.size,
+                onEnd = {
                     selecting = false
                     selectedNames = emptySet()
-                }) {
-                    Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.history_selection_end))
-                }
-                Text(
-                    text = pluralStringResource(Res.plurals.history_selected, selectedNames.size, selectedNames.size),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    onClick = { onSelectCombined(files.filter { it.name in selectedNames }) },
-                    enabled = selectedNames.size >= 2,
-                    modifier = Modifier.a11yTarget(),
-                ) { Text(stringResource(Res.string.history_combine)) }
-                IconButton(
-                    onClick = { toConfirmDelete = files.filter { it.name in selectedNames } },
-                    enabled = selectedNames.isNotEmpty(),
-                ) {
-                    Icon(Icons.Filled.Delete, contentDescription = stringResource(Res.string.entry_delete))
-                }
-            }
+                },
+                onCombine = { onSelectCombined(files.filter { it.name in selectedNames }) },
+                onDelete = { toConfirmDelete = files.filter { it.name in selectedNames } },
+            )
         }
         if (showPurge) {
             Text(
@@ -291,106 +268,162 @@ fun HistoryDialogContent(
             )
         }
         LazyColumn(modifier = modifier.fillMaxWidth()) {
-        itemsIndexed(files, key = { _, f -> f.name }) { index, file ->
-            val isSelected = file.name in selectedNames
-            val state = rememberDismissState()
-            val title = rowTitle(providers[file.name], ranges[file.name], file.name)
-            val deletedText = stringResource(Res.string.entry_deleted, undoName(title, title in sharedTitles, file.name))
-            StaggeredListAppear(index, settleStartedAt) {
-                SwipeToDismissBox(
-                    state = state,
-                    enableDismissFromStartToEnd = false,
-                    enableDismissFromEndToStart = !selecting,
-                    backgroundContent = {
-                        BoxCenter(
-                            background = MaterialTheme.colorScheme.errorContainer,
-                            tint = MaterialTheme.colorScheme.onErrorContainer,
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    onDismiss = {
-                        scope.launch { state.reset() }
-                        if (undoDeletes && snackbar != null) deleteWithUndo(file, deletedText) else toConfirmDelete = listOf(file)
-                    },
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                // Opaque: the swipe's delete background sits behind the row.
-                                if (isSelected) {
-                                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
-                                        .compositeOver(MaterialTheme.colorScheme.surface)
-                                } else {
-                                    MaterialTheme.colorScheme.surface
-                                },
+            itemsIndexed(files, key = { _, f -> f.name }) { index, file ->
+                val isSelected = file.name in selectedNames
+                val state = rememberDismissState()
+                val title = rowTitle(providers[file.name], ranges[file.name], file.name)
+                val deletedText = stringResource(Res.string.entry_deleted, undoName(title, title in sharedTitles, file.name))
+                StaggeredListAppear(index, settleStartedAt) {
+                    SwipeToDismissBox(
+                        state = state,
+                        enableDismissFromStartToEnd = false,
+                        enableDismissFromEndToStart = !selecting,
+                        backgroundContent = {
+                            BoxCenter(
+                                background = MaterialTheme.colorScheme.errorContainer,
+                                tint = MaterialTheme.colorScheme.onErrorContainer,
                             )
-                            .combinedClickable(
-                                onClick = {
-                                    if (selecting) {
-                                        selectedNames = if (isSelected) selectedNames - file.name else selectedNames + file.name
-                                        if (selectedNames.isEmpty()) selecting = false
-                                    } else {
-                                        onSelect(file)
-                                    }
-                                },
-                                onLongClick = {
-                                    selecting = true
-                                    selectedNames = selectedNames + file.name
-                                },
-                                onLongClickLabel = stringResource(Res.string.history_select),
-                            )
-                            .semantics { if (selecting) selected = isSelected }
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        onDismiss = {
+                            scope.launch { state.reset() }
+                            if (undoDeletes && snackbar != null) deleteWithUndo(file, deletedText) else toConfirmDelete = listOf(file)
+                        },
                     ) {
-                        if (selecting) {
-                            Checkbox(
-                                checked = isSelected,
-                                onCheckedChange = null,
-                                modifier = Modifier.padding(start = 8.dp),
-                            )
-                        }
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(horizontal = 16.dp),
-                        ) {
-                            Text(text = title, style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                text = listOf(
-                                    stringResource(Res.string.history_imported_at, importedAt(file.name)),
-                                    formatSize(file.length()),
-                                    file.name,
-                                ).joinToString(" · "),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (file.name in partialNames) {
-                                // The partial-import marker: an error-toned
-                                // chip (the data signal), not the row accent.
-                                Spacer(Modifier.height(2.dp))
-                                StatusLabel(
-                                    stringResource(Res.string.history_partial_imported),
-                                    MaterialTheme.colorScheme.errorContainer,
-                                    MaterialTheme.colorScheme.onErrorContainer,
-                                )
-                            }
-                        }
-                        val inUse = file.name in inUseNames
-                        StatusLabel(
-                            text = stringResource(if (inUse) Res.string.history_in_use else Res.string.history_not_in_use),
-                            background = if (inUse) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                            content = if (inUse) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(end = 16.dp),
+                        HistoryRow(
+                            file = file,
+                            title = title,
+                            selecting = selecting,
+                            isSelected = isSelected,
+                            partial = file.name in partialNames,
+                            inUse = file.name in inUseNames,
+                            onClick = {
+                                if (selecting) {
+                                    selectedNames = if (isSelected) selectedNames - file.name else selectedNames + file.name
+                                    if (selectedNames.isEmpty()) selecting = false
+                                } else {
+                                    onSelect(file)
+                                }
+                            },
+                            onLongClick = {
+                                selecting = true
+                                selectedNames = selectedNames + file.name
+                            },
                         )
                     }
                 }
             }
         }
+    }
+}
+
+/** The contextual bar of a selection of [count] files. */
+@Composable
+private fun SelectionBar(count: Int, onEnd: () -> Unit, onCombine: () -> Unit, onDelete: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.secondaryContainer)
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onEnd) {
+            Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.history_selection_end))
         }
+        Text(
+            text = pluralStringResource(Res.plurals.history_selected, count, count),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(
+            onClick = onCombine,
+            enabled = count >= 2,
+            modifier = Modifier.a11yTarget(),
+        ) { Text(stringResource(Res.string.history_combine)) }
+        IconButton(
+            onClick = onDelete,
+            enabled = count > 0,
+        ) {
+            Icon(Icons.Filled.Delete, contentDescription = stringResource(Res.string.entry_delete))
+        }
+    }
+}
+
+/** One imported file; opaque, because the swipe's delete background sits behind it. */
+@Composable
+private fun HistoryRow(
+    file: Path,
+    title: String,
+    selecting: Boolean,
+    isSelected: Boolean,
+    partial: Boolean,
+    inUse: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                // Opaque: the swipe's delete background sits behind the row.
+                if (isSelected) {
+                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+                        .compositeOver(MaterialTheme.colorScheme.surface)
+                } else {
+                    MaterialTheme.colorScheme.surface
+                },
+            )
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+                onLongClickLabel = stringResource(Res.string.history_select),
+            )
+            .semantics { if (selecting) selected = isSelected }
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (selecting) {
+            Checkbox(
+                checked = isSelected,
+                onCheckedChange = null,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 16.dp),
+        ) {
+            Text(text = title, style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = listOf(
+                    stringResource(Res.string.history_imported_at, importedAt(file.name)),
+                    formatSize(file.length()),
+                    file.name,
+                ).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (partial) {
+                // The partial-import marker: an error-toned
+                // chip (the data signal), not the row accent.
+                Spacer(Modifier.height(2.dp))
+                StatusLabel(
+                    stringResource(Res.string.history_partial_imported),
+                    MaterialTheme.colorScheme.errorContainer,
+                    MaterialTheme.colorScheme.onErrorContainer,
+                )
+            }
+        }
+        StatusLabel(
+            text = stringResource(if (inUse) Res.string.history_in_use else Res.string.history_not_in_use),
+            background = if (inUse) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+            content = if (inUse) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(end = 16.dp),
+        )
     }
 }
 
