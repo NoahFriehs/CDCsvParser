@@ -41,6 +41,7 @@ class E1kvLinesTest {
         )
         val information = listOf(
             "NOFORM", "WITHHELD", "WHT_CAPPED", "CRYPTO_INCOME", "FREIGRENZE", "SPEC", "SPEC_FREI", "SPEC_LOSS", "OPT2022", "OPT2022ON",
+            "WHT_LOSS", "LOSS_OFFSET",
         )
         fun warns(code: String) = E1kvLines.Note(2024, code, null).isWarning
         assertEquals(warnings, (warnings + information).filter(::warns))

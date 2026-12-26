@@ -25,6 +25,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.E1kvLines
 import at.msd.friehs_bicha.cdcsvparser.app.TaxLines
 import at.msd.friehs_bicha.cdcsvparser.app.TaxPriceLine
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_alt
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_check
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_combined_base
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_combined_estimate
@@ -42,6 +43,8 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_estimate_none
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_estimate_share
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_hint_withheld
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_not_held
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_on_day
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_row
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_disclaimer
@@ -55,6 +58,11 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_gains
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_gift_basis
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_incomplete
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_interest
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_kind_derivative
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_kind_fund
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_kind_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_kind_share
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_kind_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_left_out
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_left_out_label
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_lending_income
@@ -96,6 +104,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -318,7 +327,7 @@ internal fun SecuritiesYearCards(o: TaxLines.Overview, shown: Int, missingInYear
                             Res.string.tax_sec_sale_label,
                             DateFormats.day(d.date),
                             StringHelper.formatAmountToString(d.qty, 4, d.isin),
-                        ),
+                        ) + if (d.taxFree) " · " + stringResource(Res.string.tax_alt) else "",
                         eur(d.gainEur),
                         warn = d.gainEur < 0.0,
                         onClick = open(sells, salesLabel),
@@ -352,8 +361,10 @@ internal fun DeemedFundsCard(o: TaxLines.Overview, shown: Int, fundNames: Map<St
     val funds = o.deemedFunds.filter { it.year == shown }
     if (funds.isNotEmpty()) {
         TaxCard(stringResource(Res.string.tax_deemed_title, shown)) {
-            val withheldYear = funds.any { it.covered || it.estimate != null }
-            TaxNote(stringResource(if (withheldYear) Res.string.tax_deemed_hint_withheld else Res.string.tax_deemed_hint))
+            // A year the broker began to withhold in can hold funds of both sorts.
+            val (atBroker, own) = funds.partition { it.covered || it.estimate != null }
+            if (own.isNotEmpty()) TaxNote(stringResource(Res.string.tax_deemed_hint))
+            if (atBroker.isNotEmpty()) TaxNote(stringResource(Res.string.tax_deemed_hint_withheld))
             funds.forEach { f ->
                 val estimate = f.estimate
                 val estimateEur = estimate?.eur
@@ -366,10 +377,12 @@ internal fun DeemedFundsCard(o: TaxLines.Overview, shown: Int, fundNames: Map<St
                         else -> f.eur?.let(::eur) ?: stringResource(Res.string.tax_deemed_enter)
                     },
                     warn = f.eur == null && estimate?.eur == null && !f.covered,
-                    muted = f.covered || estimate?.eur != null,
+                    muted = f.covered || f.notHeld || estimate?.eur != null,
                     onClick = { onEdit(f) },
                 )
                 when {
+                    f.notHeld -> TaxNote(stringResource(Res.string.tax_deemed_not_held, dayText(f.day ?: LocalDate(f.year, 12, 31))))
+                    f.day != null -> TaxNote(stringResource(Res.string.tax_deemed_on_day, dayText(f.day)))
                     f.covered -> TaxNote(stringResource(Res.string.tax_deemed_covered))
                     estimate?.method == TaxLines.EstimateMethod.SHARE && perShare != null ->
                         TaxNote(
@@ -387,6 +400,29 @@ internal fun DeemedFundsCard(o: TaxLines.Overview, shown: Int, fundNames: Map<St
             }
         }
     }
+}
+
+/** What each security counts as: read off its name, a tap corrects it. */
+@Composable
+internal fun SecurityKindsCard(o: TaxLines.Overview, fundNames: Map<String, String>, onEdit: (TaxLines.SecurityKind) -> Unit) {
+    if (o.securityKinds.isEmpty()) return
+    TaxCard(stringResource(Res.string.tax_kind_title)) {
+        TaxNote(stringResource(Res.string.tax_kind_hint))
+        Stepped(o.securityKinds, "KINDS") { s ->
+            TaxRow(
+                fundNames[s.isin]?.let { "${Securities.shortName(it, 28)} (${s.isin})" } ?: s.isin,
+                stringResource(kindLabel(s.kind)),
+                muted = !s.entered,
+                onClick = { onEdit(s) },
+            )
+        }
+    }
+}
+
+internal fun kindLabel(kind: TaxLines.AssetKind): StringResource = when (kind) {
+    TaxLines.AssetKind.SHARE -> Res.string.tax_kind_share
+    TaxLines.AssetKind.FUND -> Res.string.tax_kind_fund
+    TaxLines.AssetKind.DERIVATIVE -> Res.string.tax_kind_derivative
 }
 
 /** What the figures leave open, for both tabs: missing and entered prices, gifts without a cost, sales beyond the purchases. */

@@ -85,7 +85,8 @@ internal suspend fun e1kvReport(year: Int, data: E1kvLines.Year?, o: TaxLines.Ov
         }
         securities.forEach { d ->
             lines += E1kvLines.ReportLine.Row(
-                saleText(d.date, d.isin, StringHelper.formatAmountToString(d.qty, 4, "", false, respectPrivacy = false).trim(), d.proceedsEur, d.basisEur),
+                saleText(d.date, d.isin, StringHelper.formatAmountToString(d.qty, 4, "", false, respectPrivacy = false).trim(), d.proceedsEur, d.basisEur) +
+                    if (d.taxFree) "  ${taxed[E1kvLines.SaleTax.TAX_FREE]}" else "",
                 E1kvLines.formAmount(d.gainEur),
             )
         }

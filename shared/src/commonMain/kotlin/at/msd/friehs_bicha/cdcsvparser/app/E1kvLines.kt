@@ -22,10 +22,11 @@ object E1kvLines {
     /** The notes that only explain a settled figure. */
     private val INFORMATION = setOf(
         "NOFORM", "WITHHELD", "WHT_CAPPED", "CRYPTO_INCOME", "FREIGRENZE", "SPEC", "SPEC_FREI", "SPEC_LOSS", "OPT2022", "OPT2022ON",
+        "WHT_LOSS", "LOSS_OFFSET",
     )
 
     /** The form order of the Kennzahlen this app fills. */
-    val ORDER = listOf(862, 863, 981, 994, 891, 892, 897, 898, 936, 937, 171, 172, 173, 174, 175, 176, 860, 861, 899, 998, E1_SPECULATION)
+    val ORDER = listOf(862, 863, 981, 994, 891, 892, 982, 995, 895, 896, 897, 898, 936, 937, 171, 172, 173, 174, 175, 176, 860, 861, 899, 984, 998, E1_SPECULATION)
 
     /** The E1's speculation-income Kennzahl (2021 / 2022, point 20.2): its own block, not on the E1kv. */
     const val E1_SPECULATION = 801

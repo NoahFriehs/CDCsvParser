@@ -747,7 +747,7 @@
     <string name="tax_dividends">Dividenden</string>
     <string name="tax_interest">Zinsen</string>
     <string name="tax_withheld">Vom Broker einbehaltene Steuer</string>
-    <string name="tax_status_withheld">Die KESt auf diese Beträge wurde an der Quelle einbehalten: sie sind abgegolten.</string>
+    <string name="tax_status_withheld">Die KESt auf diese Beträge wurde an der Quelle einbehalten: sie sind abgegolten, außer der Broker hat pauschale Anschaffungskosten angesetzt.</string>
     <string name="tax_status_owed">Auf diese Beträge wurde keine österreichische KESt einbehalten: in der E1kv erklären.</string>
     <string name="tax_status_mixed">Nur auf einen Teil dieser Beträge wurde die KESt einbehalten: der Rest ist zu erklären. Der Reiter E1kv zeigt, welche Beträge.</string>
     <string name="tax_sec_sales">Verkäufe von Aktien und ETFs</string>
@@ -756,10 +756,10 @@
         <item quantity="one">%1$d weiteren anzeigen</item>
         <item quantity="other">%1$d weitere anzeigen</item>
     </plurals>
-    <string name="tax_deemed">%1$d: für einen zum Jahresende gehaltenen Fonds sind noch keine ausschüttungsgleichen Erträge eingetragen - in der Karte dieses Jahres eintragen.</string>
+    <string name="tax_deemed">%1$d: für einen in diesem Jahr gehaltenen Fonds sind noch keine ausschüttungsgleichen Erträge eingetragen - in der Karte dieses Jahres eintragen (0, wenn in Ihrer Haltezeit keine angefallen sind).</string>
     <string name="tax_deemed_row">Ausschüttungsgleiche Erträge</string>
     <string name="tax_deemed_title">Ausschüttungsgleiche Erträge %1$d</string>
-    <string name="tax_deemed_hint">Zum Jahresende gehaltene Fonds. Die ausschüttungsgleichen Erträge je Fonds laut OeKB-Meldung eintragen: sie werden in diesem Jahr besteuert und erhöhen die Anschaffungskosten des Fonds.</string>
+    <string name="tax_deemed_hint">In diesem Jahr gehaltene Fonds. Die ausschüttungsgleichen Erträge je Fonds und ihren Tag laut OeKB-Meldung eintragen: sie werden in diesem Jahr besteuert und erhöhen die Anschaffungskosten des Fonds. 0 eintragen, wenn in Ihrer Haltezeit keine angefallen sind.</string>
     <string name="tax_deemed_enter">Eintragen</string>
     <string name="tax_deemed_hint_withheld">Zum Jahresende gehaltene Fonds. Der Broker behält die KESt auf ausschüttungsgleiche Erträge ein, sobald der Fonds sie gemeldet hat - im Folgejahr. Bis dahin wird eine Schätzung gezeigt, die in keiner Summe enthalten ist. Um den Betrag laut OeKB-Meldung schon jetzt zu zählen, tragen Sie ihn ein.</string>
     <string name="tax_deemed_covered_value">Vom Broker einbehalten</string>
@@ -775,6 +775,17 @@
     <string name="tax_price_hint">EUR für ein %1$s an diesem Tag, z. B. aus dem Verlauf der Börse. Wird nur verwendet, solange die App für den Tag keinen Preis hat.</string>
     <string name="tax_price_field">EUR je Einheit</string>
     <string name="tax_deemed_amount">Betrag (EUR)</string>
+    <string name="tax_deemed_day">Gemeldet am (JJJJ-MM-TT)</string>
+    <string name="tax_deemed_day_hint">Der Tag, an dem die OeKB die Fondsdaten veröffentlicht hat: Er zählt für die Anteile, die Sie damals hielten. Leer = 31. Dezember (Fonds ohne Meldung).</string>
+    <string name="tax_deemed_day_invalid">Ein Tag im Jahr %1$d als JJJJ-MM-TT.</string>
+    <string name="tax_deemed_on_day">Gezählt am %1$s.</string>
+    <string name="tax_deemed_not_held">Am %1$s keine Anteile gehalten: nicht gezählt.</string>
+    <string name="tax_kind_title">Als was Ihre Wertpapiere zählen</string>
+    <string name="tax_kind_hint">Aus dem Namen gelesen. Davon hängen die Kennzahl und die ausschüttungsgleichen Erträge ab - zum Korrigieren antippen.</string>
+    <string name="tax_kind_share">Aktie</string>
+    <string name="tax_kind_fund">Fonds / ETF</string>
+    <string name="tax_kind_derivative">Zertifikat / Optionsschein</string>
+    <string name="tax_kind_reset">Wieder nach dem Namen</string>
     <string name="tax_deemed_invalid">Einen Betrag von 0 oder mehr eingeben.</string>
     <string name="tax_price_invalid">Einen Preis über 0 eingeben.</string>
     <string name="tax_deemed_failed">Der Betrag konnte nicht gespeichert werden.</string>
@@ -1304,6 +1315,10 @@
     <string name="e1kv_kz_994">Überschüsse aus realisierten Wertsteigerungen, ohne KESt-Abzug (27,5 %)</string>
     <string name="e1kv_kz_891">Verluste aus realisierten Wertsteigerungen, mit KESt-Abzug</string>
     <string name="e1kv_kz_892">Verluste aus realisierten Wertsteigerungen, ohne KESt-Abzug</string>
+    <string name="e1kv_kz_982">Einkünfte aus verbrieften Derivaten, mit KESt-Abzug (27,5 %)</string>
+    <string name="e1kv_kz_995">Einkünfte aus verbrieften Derivaten, ohne KESt-Abzug (27,5 %)</string>
+    <string name="e1kv_kz_895">Verluste aus verbrieften Derivaten, mit KESt-Abzug</string>
+    <string name="e1kv_kz_896">Verluste aus verbrieften Derivaten, ohne KESt-Abzug</string>
     <string name="e1kv_kz_897">Investmentfonds: Ausschüttungen, mit KESt-Abzug (27,5 %)</string>
     <string name="e1kv_kz_898">Investmentfonds: Ausschüttungen, ohne KESt-Abzug (27,5 %)</string>
     <string name="e1kv_kz_936">Investmentfonds: ausschüttungsgleiche Erträge, mit KESt-Abzug (27,5 %)</string>
@@ -1318,15 +1333,19 @@
     <string name="e1kv_kz_861">Zinsen aus Geldeinlagen bei Kreditinstituten, ohne KESt-Abzug (25 %)</string>
     <string name="e1kv_kz_899">Einbehaltene Kapitalertragsteuer auf die inländischen Kapitaleinkünfte</string>
     <string name="e1kv_kz_998">Anzurechnende ausländische (Quellen)Steuer auf Einkünfte mit 27,5 %, ohne KESt-Abzug</string>
+    <string name="e1kv_kz_984">Anzurechnende ausländische (Quellen)Steuer auf Einkünfte mit 27,5 %, mit KESt-Abzug</string>
     <string name="e1kv_note_form">Für dieses Jahr gibt es noch kein geprüftes Formular: Die Beträge stehen nach dem Formular %1$s.</string>
     <string name="e1kv_note_noform">Jahre vor %1$s werden hier nicht dem Formular zugeordnet.</string>
-    <string name="e1kv_note_withheld">Die Beträge "mit KESt-Abzug" sind endbesteuert: Nur für einen Verlustausgleich eintragen (dann alle, mit KZ 899).</string>
+    <string name="e1kv_note_withheld">Die Beträge "mit KESt-Abzug" sind endbesteuert, außer der Broker hat pauschale Anschaffungskosten angesetzt (dann erklären). Für einen Verlustausgleich die gewählten Beträge mit ihrer KESt in KZ 899 eintragen - keine Verluste, die der Broker schon ausgeglichen hat.</string>
+    <string name="e1kv_note_withheld_interest">%1$s € der KZ 899 sind KESt auf Bankzinsen: bei einem Verlustausgleich weglassen.</string>
+    <string name="e1kv_note_loss_offset">Nach Ihren selbst zu erklärenden Einkünften bleiben %1$s € Verluste: zusammen mit Einkünften mit KESt-Abzug eingetragen, können sie Steuer zurückbringen.</string>
+    <string name="e1kv_note_wht_loss">Verluste haben einen Teil der ausländischen Dividenden aufgebraucht: Von den eingetragenen %1$s € Quellensteuer wird nur der Teil auf den Rest angerechnet.</string>
     <string name="e1kv_note_foreign_wht">Ausländische Dividenden ohne eingetragene Quellensteuer: unten aus dem Jahresauszug des Brokers ergänzen.</string>
     <string name="e1kv_note_wht_capped">Die eingetragenen %1$s € Quellensteuer werden nur bis 15 % der ausländischen Dividenden angerechnet.</string>
     <string name="e1kv_note_crypto_income">Staking-, Airdrop-, Bounty- und Cashback-Coins sind mit Anschaffungskosten 0 gebucht und werden beim Verkauf versteuert; Lending-Zinsen stehen in KZ 172.</string>
-    <string name="e1kv_note_freigrenze">Die selbst zu erklärenden Einkünfte von %1$s € liegen nicht über 22 €: Es ist nichts zu erklären.</string>
+    <string name="e1kv_note_freigrenze">Alle Kapitaleinkünfte des Jahres, %1$s €, liegen nicht über 22 €: Es ist nichts zu erklären.</string>
     <string name="e1kv_note_incomplete">Einige Kurse dieses Jahres fehlen: Die Beträge sind unvollständig.</string>
-    <string name="e1kv_note_deemed">Für einen zum Jahresende gehaltenen Fonds fehlen die ausschüttungsgleichen Erträge (Reiter Übersicht).</string>
+    <string name="e1kv_note_deemed">Für einen in diesem Jahr gehaltenen Fonds fehlen die ausschüttungsgleichen Erträge (Reiter Übersicht).</string>
     <string name="e1kv_note_netsale">Einige Verkäufe zeigen den Gewinn eventuell nach Steuer (Kontoauszug): bitte prüfen.</string>
     <plurals name="e1kv_note_uncovered">
         <item quantity="one">%1$d Verkauf war größer als die bekannten Käufe: Der Teil ohne Kauf zählt zur Gänze als Gewinn. Bitte die fehlenden Käufe oder Überweisungen importieren.</item>
@@ -1361,7 +1380,7 @@
     <string name="e1kv_wht_row">Ausländische Quellensteuer (Jahresauszug)</string>
     <string name="e1kv_wht_enter">Eintragen</string>
     <string name="e1kv_wht_title">Ausländische Quellensteuer %1$d</string>
-    <string name="e1kv_wht_hint">Die ausländische Quellensteuer auf Dividenden dieses Jahres laut Jahresauszug Ihres Brokers (in EUR). Angerechnet wird nur der anrechenbare Teil bis 15 % der Dividenden.</string>
+    <string name="e1kv_wht_hint">Die ausländische Quellensteuer auf Dividenden dieses Jahres laut Jahresauszug Ihres Brokers (in EUR). Angerechnet wird nur der anrechenbare Teil bis 15 % der Dividenden; Dividenden, die ein Auszug nach dieser Steuer zeigt, werden um sie erhöht.</string>
     <string name="e1kv_export_pdf">PDF exportieren</string>
     <string name="e1kv_export_csv">Zeilen exportieren (CSV)</string>
     <string name="e1kv_exported">Exportiert</string>

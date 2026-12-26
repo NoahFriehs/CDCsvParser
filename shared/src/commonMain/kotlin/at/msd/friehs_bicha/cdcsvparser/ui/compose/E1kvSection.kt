@@ -38,13 +38,18 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_862
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_863
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_891
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_892
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_895
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_896
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_897
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_898
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_899
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_936
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_937
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_981
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_982
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_984
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_994
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_995
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_kz_998
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_none
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_crypto_income
@@ -54,6 +59,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_form
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_freigrenze
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_incomplete
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_leftout
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_loss_offset
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_netsale
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_noform
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_notaxrow
@@ -65,7 +71,9 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_spec_frei
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_spec_loss
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_uncovered
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_wht_capped
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_wht_loss
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_withheld
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_withheld_interest
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_option_2022
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_wht_enter
@@ -210,6 +218,11 @@ fun kzLabel(code: Int): StringResource = when (code) {
     994 -> Res.string.e1kv_kz_994
     891 -> Res.string.e1kv_kz_891
     892 -> Res.string.e1kv_kz_892
+    982 -> Res.string.e1kv_kz_982
+    995 -> Res.string.e1kv_kz_995
+    895 -> Res.string.e1kv_kz_895
+    896 -> Res.string.e1kv_kz_896
+    984 -> Res.string.e1kv_kz_984
     897 -> Res.string.e1kv_kz_897
     898 -> Res.string.e1kv_kz_898
     936 -> Res.string.e1kv_kz_936
@@ -245,7 +258,10 @@ internal inline fun noteText(
 ): String? = when (note.code) {
     "FORM" -> string(Res.string.e1kv_note_form, arrayOf(note.arg.orEmpty()))
     "NOFORM" -> string(Res.string.e1kv_note_noform, arrayOf(note.arg.orEmpty()))
-    "WITHHELD" -> string(Res.string.e1kv_note_withheld, emptyArray())
+    "WITHHELD" -> string(Res.string.e1kv_note_withheld, emptyArray()) +
+        note.arg?.let { " " + string(Res.string.e1kv_note_withheld_interest, arrayOf(noteAmount(it, masked))) }.orEmpty()
+    "LOSS_OFFSET" -> string(Res.string.e1kv_note_loss_offset, arrayOf(noteAmount(note.arg, masked)))
+    "WHT_LOSS" -> string(Res.string.e1kv_note_wht_loss, arrayOf(noteAmount(note.arg, masked)))
     "FOREIGN_WHT" -> string(Res.string.e1kv_note_foreign_wht, emptyArray())
     "WHT_CAPPED" -> string(Res.string.e1kv_note_wht_capped, arrayOf(noteAmount(note.arg, masked)))
     "CRYPTO_INCOME" -> string(Res.string.e1kv_note_crypto_income, emptyArray())

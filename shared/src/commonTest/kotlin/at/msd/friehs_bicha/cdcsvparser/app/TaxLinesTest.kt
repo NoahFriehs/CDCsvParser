@@ -280,4 +280,26 @@ class TaxLinesTest {
         assertEquals(listOf(2026, 2025), o.allYears)
         assertEquals(listOf(false, true), o.allYears.map(o::hasFigures))
     }
+
+    @Test
+    fun aFundsDayAndASecuritysKind() {
+        val o = TaxLines.parse(
+            listOf(
+                "TDF;2023;IE00B4L5Y983;50;2023-05-02",
+                "TDF;2024;IE00B4L5Y983;50;-;NOTHELD",
+                "TSK;IE000S9YS762;SHARE;SET",
+                "TSK;DE000HD0AB12;BOND;AUTO",
+                "TSD;2024-01-10;US0378331005;10;1000;100;900;ALT",
+            ),
+        )
+        assertEquals(LocalDate(2023, 5, 2), o.deemedFunds[0].day)
+        assertEquals(listOf(false, true), o.deemedFunds.map { it.notHeld })
+        assertEquals(listOf(TaxLines.SecurityKind("IE000S9YS762", TaxLines.AssetKind.SHARE, entered = true)), o.securityKinds)
+        assertEquals(true, o.secDisposals.single().taxFree)
+        assertEquals(
+            "DD;2023-IE00B4L5Y983;2023;IE00B4L5Y983;50;2023-05-02",
+            TaxLines.deemedLine(2023, "IE00B4L5Y983", 50.0, LocalDate(2023, 5, 2)),
+        )
+        assertEquals("AK;IE000S9YS762;IE000S9YS762;FUND", TaxLines.assetKindLine("IE000S9YS762", TaxLines.AssetKind.FUND))
+    }
 }

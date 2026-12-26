@@ -47,6 +47,7 @@ add_library(${CMAKE_PROJECT_NAME} SHARED
         TaxDetail.h
         TaxEvents.cpp
         TaxLots.cpp
+        TaxKinds.cpp
         TradeRepublic.h
         TradeRepublic.cpp
         FlatexNote.h

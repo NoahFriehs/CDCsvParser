@@ -756,7 +756,7 @@
     <string name="tax_dividends">Dividends</string>
     <string name="tax_interest">Interest</string>
     <string name="tax_withheld">Tax withheld by the broker</string>
-    <string name="tax_status_withheld">The KESt on these figures was withheld at source: they are settled.</string>
+    <string name="tax_status_withheld">The KESt on these figures was withheld at source: they are settled, unless the broker used flat-rate cost values.</string>
     <string name="tax_status_owed">No Austrian KESt was withheld on these figures: declare them in the E1kv.</string>
     <string name="tax_status_mixed">The KESt was withheld on a part of these figures only: the rest has to be declared. The E1kv tab shows which amounts.</string>
     <string name="tax_sec_sales">Stock and ETF sales</string>
@@ -765,10 +765,10 @@
         <item quantity="one">Show %1$d more</item>
         <item quantity="other">Show %1$d more</item>
     </plurals>
-    <string name="tax_deemed">%1$d: a fund held at the end of the year has no deemed distribution entered yet - enter it in that year's deemed distributions card.</string>
+    <string name="tax_deemed">%1$d: a fund held in this year has no deemed distribution entered yet - enter it (0 if none fell due while you held it) in that year’s deemed distributions card.</string>
     <string name="tax_deemed_row">Deemed distributions</string>
     <string name="tax_deemed_title">Deemed distributions %1$d</string>
-    <string name="tax_deemed_hint">Funds held at the end of the year. Enter each fund's deemed distributions (ausschüttungsgleiche Erträge) from its OeKB report: they are taxed in this year and raise the fund's cost basis.</string>
+    <string name="tax_deemed_hint">Funds you held in this year. Enter each fund’s deemed distributions (ausschüttungsgleiche Erträge) and their day from its OeKB report: they are taxed in this year and raise the fund’s cost basis. Enter 0 if none fell due while you held it.</string>
     <string name="tax_deemed_enter">Enter</string>
     <string name="tax_deemed_hint_withheld">Funds held at the end of the year. The broker withholds the tax on a fund's deemed distributions once the fund has reported them, in the following year. Until then an estimate is shown - it is not in any total. To count the amount from the OeKB report now, enter it.</string>
     <string name="tax_deemed_covered_value">Withheld by the broker</string>
@@ -784,6 +784,17 @@
     <string name="tax_price_hint">EUR for one %1$s on that day, e.g. from the exchange's history. Used only while the app has no price for the day.</string>
     <string name="tax_price_field">EUR per unit</string>
     <string name="tax_deemed_amount">Amount (EUR)</string>
+    <string name="tax_deemed_day">Reported on (YYYY-MM-DD)</string>
+    <string name="tax_deemed_day_hint">The day the OeKB published the fund’s data: it counts for the units you held then. Empty = 31 December (funds that do not report).</string>
+    <string name="tax_deemed_day_invalid">A day in %1$d as YYYY-MM-DD.</string>
+    <string name="tax_deemed_on_day">Counted on %1$s.</string>
+    <string name="tax_deemed_not_held">No units held on %1$s: not counted.</string>
+    <string name="tax_kind_title">What your securities count as</string>
+    <string name="tax_kind_hint">Read off the name. It decides the Kennzahl and whether deemed distributions apply - tap one to correct it.</string>
+    <string name="tax_kind_share">Share</string>
+    <string name="tax_kind_fund">Fund / ETF</string>
+    <string name="tax_kind_derivative">Certificate / warrant</string>
+    <string name="tax_kind_reset">Use the name again</string>
     <string name="tax_deemed_invalid">Enter an amount of 0 or more.</string>
     <string name="tax_price_invalid">Enter a price above 0.</string>
     <string name="tax_deemed_failed">The amount could not be saved.</string>
@@ -1314,6 +1325,10 @@
     <string name="e1kv_kz_994">Realized gains, without KESt (27.5 %)</string>
     <string name="e1kv_kz_891">Realized losses, KESt withheld</string>
     <string name="e1kv_kz_892">Realized losses, without KESt</string>
+    <string name="e1kv_kz_982">Derivatives (certificates, warrants): gains, KESt withheld (27.5 %)</string>
+    <string name="e1kv_kz_995">Derivatives (certificates, warrants): gains, without KESt (27.5 %)</string>
+    <string name="e1kv_kz_895">Derivatives (certificates, warrants): losses, KESt withheld</string>
+    <string name="e1kv_kz_896">Derivatives (certificates, warrants): losses, without KESt</string>
     <string name="e1kv_kz_897">Fund distributions, KESt withheld (27.5 %)</string>
     <string name="e1kv_kz_898">Fund distributions, without KESt (27.5 %)</string>
     <string name="e1kv_kz_936">Deemed distributions of funds, KESt withheld (27.5 %)</string>
@@ -1328,15 +1343,19 @@
     <string name="e1kv_kz_861">Interest on deposits at banks, without KESt (25 %)</string>
     <string name="e1kv_kz_899">KESt withheld on the income above</string>
     <string name="e1kv_kz_998">Creditable foreign withholding tax (27.5 % income, without KESt)</string>
+    <string name="e1kv_kz_984">Creditable foreign withholding tax (27.5 % income, KESt withheld)</string>
     <string name="e1kv_note_form">There is no checked form for this year yet: the amounts are placed per the %1$s form.</string>
     <string name="e1kv_note_noform">Years before %1$s are not mapped to the form here.</string>
-    <string name="e1kv_note_withheld">The "KESt withheld" amounts are final: enter them only to offset losses (then all of them, with KZ 899).</string>
+    <string name="e1kv_note_withheld">The "KESt withheld" amounts are settled unless the broker used flat-rate cost values (then declare them). To offset losses, enter the ones you choose, with their KESt in KZ 899 - not losses the broker already offset.</string>
+    <string name="e1kv_note_withheld_interest">%1$s € of KZ 899 is KESt on bank interest: leave it out of a loss offset.</string>
+    <string name="e1kv_note_loss_offset">Losses of %1$s € are left after your self-declared income: entered together with income the KESt was withheld on, they can bring tax back.</string>
+    <string name="e1kv_note_wht_loss">Losses used up part of the foreign dividends: of the entered %1$s € foreign tax only the part on the rest is credited.</string>
     <string name="e1kv_note_foreign_wht">Foreign dividends without a withholding tax entered: add it from the broker's annual statement below.</string>
     <string name="e1kv_note_wht_capped">The entered %1$s € foreign tax is credited only up to 15 % of the foreign dividends.</string>
     <string name="e1kv_note_crypto_income">Staking, airdrop, bounty and cashback coins are booked at a cost of 0 and taxed when sold; lending interest is in KZ 172.</string>
-    <string name="e1kv_note_freigrenze">Self-declared income of %1$s € is not above 22 €: nothing needs declaring.</string>
+    <string name="e1kv_note_freigrenze">All capital income of the year, %1$s €, is not above 22 €: nothing needs declaring.</string>
     <string name="e1kv_note_incomplete">Some prices of this year are missing: the amounts are incomplete.</string>
-    <string name="e1kv_note_deemed">A fund held at the end of this year has no deemed distribution entered (Overview tab).</string>
+    <string name="e1kv_note_deemed">A fund held in this year has no deemed distribution entered (Overview tab).</string>
     <string name="e1kv_note_netsale">Some sales may show a gain after tax (statement rows): check them.</string>
     <plurals name="e1kv_note_uncovered">
         <item quantity="one">%1$d sale was larger than the known purchases: the part without a purchase counts as gain in full. Import the missing purchases or transfers.</item>
@@ -1371,7 +1390,7 @@
     <string name="e1kv_wht_row">Foreign withholding tax (annual statement)</string>
     <string name="e1kv_wht_enter">Enter</string>
     <string name="e1kv_wht_title">Foreign withholding tax %1$d</string>
-    <string name="e1kv_wht_hint">The foreign tax withheld on dividends this year, as your broker's annual statement shows it (in EUR). Only the creditable part, up to 15 % of the dividends, counts.</string>
+    <string name="e1kv_wht_hint">The foreign tax withheld on dividends this year, as your broker’s annual statement shows it (in EUR). Only the creditable part, up to 15 % of the dividends, counts; dividends a statement showed after this tax are raised by it.</string>
     <string name="e1kv_export_pdf">Export PDF</string>
     <string name="e1kv_export_csv">Export rows (CSV)</string>
     <string name="e1kv_exported">Exported</string>

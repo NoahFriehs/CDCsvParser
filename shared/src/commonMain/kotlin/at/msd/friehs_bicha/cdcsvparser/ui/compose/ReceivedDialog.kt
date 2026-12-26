@@ -242,7 +242,7 @@ private fun ReceivedDialog(
 }
 
 @Composable
-private fun SenderOption(label: String, selected: Boolean, onSelect: () -> Unit) {
+internal fun SenderOption(label: String, selected: Boolean, onSelect: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.selectable(selected = selected, onClick = onSelect, role = Role.RadioButton).a11yTarget(),

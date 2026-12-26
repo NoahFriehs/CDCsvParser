@@ -80,8 +80,9 @@ object TaxLines {
     )
 
     /**
-     * A fund held at the end of [year]; [eur] = its entered deemed distribution.
-     * From the withholding years on: [covered] = the broker booked it (the
+     * A fund held in [year] where nobody withheld; [eur] = its entered deemed
+     * distribution, counted on [day] (null = 31 December); [notHeld] = no units
+     * were held then, so it is in no figure. From the withholding years on: [covered] = the broker booked it (the
      * entry is not counted); [estimate] = neither booked nor entered.
      */
     data class DeemedFund(
@@ -90,7 +91,15 @@ object TaxLines {
         val eur: Double?,
         val estimate: DeemedEstimate? = null,
         val covered: Boolean = false,
+        val day: LocalDate? = null,
+        val notHeld: Boolean = false,
     )
+
+    /** What an ISIN stands for in the tax: its E1kv point, and whether deemed distributions apply. */
+    enum class AssetKind { SHARE, FUND, DERIVATIVE }
+
+    /** [entered] = the user's choice, not read off the name. */
+    data class SecurityKind(val isin: String, val kind: AssetKind, val entered: Boolean)
 
     /** How a deemed distribution was estimated: SHARE = the fund's last broker row per share, FLAT = the flat rule's upper bound. */
     enum class EstimateMethod { SHARE, FLAT, NONE }
@@ -111,6 +120,8 @@ object TaxLines {
         val proceedsEur: Double,
         val basisEur: Double,
         val gainEur: Double,
+        /** Bought before the tax on realized gains (2011, derivatives April 2012): in no total. */
+        val taxFree: Boolean = false,
     )
 
     data class Overview(
@@ -124,7 +135,7 @@ object TaxLines {
         val skipped: Map<String, Int>,
         val secYears: List<SecYear> = emptyList(),
         val secDisposals: List<SecDisposal> = emptyList(),
-        /** Years a fund was held at the end before the broker withheld with no deemed distribution entered. */
+        /** Years a fund was held where nobody withheld, with no deemed distribution entered. */
         val deemedYears: List<Int> = emptyList(),
         /** The funds those years held, each with its entered amount (the entry card). */
         val deemedFunds: List<DeemedFund> = emptyList(),
@@ -144,6 +155,7 @@ object TaxLines {
         val combined: Map<Int, Combined> = emptyMap(),
         /** Year -> sales and gifts of Bitpanda shares, ETFs and metals, in no figure. */
         val leftOut: Map<Int, Int> = emptyMap(),
+        val securityKinds: List<SecurityKind> = emptyList(),
     ) {
         private val figureYears: Set<Int>
             get() = (years.map { it.year } + secYears.map { it.year } + deemedFunds.map { it.year } + otherIncome.keys +
@@ -193,9 +205,14 @@ object TaxLines {
         if (f.size == 4 && f[0] == "TO" && f[3] == "NEUFIRST") f[2].toIntOrNull() else null
     }.toSet()
 
-    /** The sheet line of one fund's deemed distribution: one entry per year and fund. */
-    fun deemedLine(year: Int, isin: String, eur: Double): String =
-        "DD;${deemedId(year, isin)};$year;$isin;${LiabilityLine.formatDecimal(eur)}"
+    /** The sheet line of one fund's deemed distribution: one entry per year and fund; [day] null = 31 December. */
+    fun deemedLine(year: Int, isin: String, eur: Double, day: LocalDate? = null): String =
+        "DD;${deemedId(year, isin)};$year;$isin;${LiabilityLine.formatDecimal(eur)}" + day?.let { ";$it" }.orEmpty()
+
+    /** The sheet line of the user's word on what [isin] is, and its delete key. */
+    fun assetKindLine(isin: String, kind: AssetKind): String = "AK;$isin;$isin;${kind.name}"
+
+    fun assetKindKey(isin: String): String = "AK$isin"
 
     /** The delete key of [deemedLine]. */
     fun deemedKey(year: Int, isin: String): String = "DD" + deemedId(year, isin)
@@ -224,6 +241,7 @@ object TaxLines {
         val deemed = ArrayList<Int>()
         val deemedFunds = ArrayList<DeemedFund>()
         val rows = LinkedHashMap<String, List<Int>>()
+        val securityKinds = ArrayList<SecurityKind>()
         val declared = mutableSetOf<Int>()
         val settled = mutableSetOf<Int>()
         for (line in lines) {
@@ -282,10 +300,16 @@ object TaxLines {
                     val eur = f[2].toDoubleOrNull()
                     if (year != null && eur != null) otherIncome[year] = eur
                 }
-                "TDF" -> if (f.size == 4) {
+                "TDF" -> if (f.size in 4..6) {
                     val year = f[1].toIntOrNull()
                     val eur = if (f[3] == "-") null else f[3].toDoubleOrNull()
-                    if (year != null && (f[3] == "-" || eur != null)) deemedFunds.add(DeemedFund(year, f[2], eur))
+                    val day = f.getOrNull(4)?.let { d -> runCatching { LocalDate.parse(d) }.getOrNull() }
+                    if (year != null && (f[3] == "-" || eur != null)) {
+                        deemedFunds.add(DeemedFund(year, f[2], eur, day = day, notHeld = f.getOrNull(5) == "NOTHELD"))
+                    }
+                }
+                "TSK" -> if (f.size == 4) {
+                    AssetKind.entries.firstOrNull { it.name == f[2] }?.let { securityKinds.add(SecurityKind(f[1], it, f[3] == "SET")) }
                 }
                 "TDE" -> if (f.size == 8) {
                     val year = f[1].toIntOrNull()
@@ -302,11 +326,11 @@ object TaxLines {
                     val eur = f[3].toDoubleOrNull()
                     if (year != null && eur != null) deemedFunds.add(DeemedFund(year, f[2], eur, covered = true))
                 }
-                "TSD" -> if (f.size == 7) {
+                "TSD" -> if (f.size == 7 || f.size == 8 && f[7] == "ALT") {
                     val date = runCatching { LocalDate.parse(f[1]) }.getOrNull()
                     val n = f.subList(3, 7).map { it.toDoubleOrNull() }
                     if (date != null && n.all { it != null }) {
-                        secDisposals.add(SecDisposal(date, f[2], n[0]!!, n[1]!!, n[2]!!, n[3]!!))
+                        secDisposals.add(SecDisposal(date, f[2], n[0]!!, n[1]!!, n[2]!!, n[3]!!, taxFree = f.size == 8))
                     }
                 }
                 "TW" -> when {
@@ -344,7 +368,7 @@ object TaxLines {
                 .sortedByDescending { it.year },
             secDisposals, deemed, deemedFunds, rows, netSales.sortedByKey(),
             incomplete.sortedByKey(), unpairedIn.sortedByKey(), otherIncome.sortedByKey(), giftBasis, combined.sortedByKey(),
-            leftOut.sortedByKey(),
+            leftOut.sortedByKey(), securityKinds,
         )
     }
 

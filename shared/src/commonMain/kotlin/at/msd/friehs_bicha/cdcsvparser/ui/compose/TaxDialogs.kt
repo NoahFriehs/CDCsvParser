@@ -32,10 +32,14 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_wht_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_wht_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_amount
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_covered
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_day
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_day_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_day_invalid
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_invalid
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_remove
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_deemed_save
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_kind_reset
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_price_field
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_price_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_price_invalid
@@ -56,6 +60,8 @@ internal fun DeemedDialog(
 ) {
     val scope = rememberCoroutineScope()
     var text by remember(fund) { mutableStateOf(fund.eur?.let { TypedNumber.editText(it) }.orEmpty()) }
+    var day by remember(fund) { mutableStateOf(fund.day?.toString().orEmpty()) }
+    var dayInvalid by remember { mutableStateOf(false) }
     var invalid by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
 
@@ -83,6 +89,21 @@ internal fun DeemedDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                TextField(
+                    value = day,
+                    onValueChange = {
+                        day = it
+                        dayInvalid = false
+                        failed = false
+                    },
+                    label = { Text(stringResource(Res.string.tax_deemed_day)) },
+                    singleLine = true,
+                    isError = dayInvalid,
+                    supportingText = {
+                        Text(if (dayInvalid) stringResource(Res.string.tax_deemed_day_invalid, fund.year) else stringResource(Res.string.tax_deemed_day_hint))
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                )
                 if (fund.covered) {
                     Text(
                         stringResource(Res.string.tax_deemed_covered),
@@ -97,10 +118,11 @@ internal fun DeemedDialog(
             TextButton(
                 onClick = {
                     val eur = TaxLines.parseAmount(text)
-                    if (eur == null) {
-                        invalid = true
-                    } else {
-                        write { CoreService.sheetUpsert(TaxLines.deemedLine(fund.year, fund.isin, eur)) }
+                    val received = day.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it.trim()) }.getOrNull() }
+                    invalid = eur == null
+                    dayInvalid = day.isNotBlank() && received?.year != fund.year
+                    if (eur != null && !dayInvalid) {
+                        write { CoreService.sheetUpsert(TaxLines.deemedLine(fund.year, fund.isin, eur, received)) }
                     }
                 },
             ) { Text(stringResource(Res.string.tax_deemed_save)) }
@@ -113,6 +135,41 @@ internal fun DeemedDialog(
                     }
                 }
                 TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
+            }
+        },
+    )
+}
+
+/** What a security counts as: the user's choice, or back to what its name says. */
+@Composable
+internal fun SecurityKindDialog(security: TaxLines.SecurityKind, label: String, onDismiss: () -> Unit, onChanged: () -> Unit) {
+    var failed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    fun write(block: () -> Boolean) {
+        scope.launch {
+            val ok = coreOrBusy { block() } ?: return@launch
+            if (ok) onChanged() else failed = true
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(label) },
+        text = {
+            Column {
+                TaxLines.AssetKind.entries.forEach { kind ->
+                    SenderOption(stringResource(kindLabel(kind)), security.kind == kind) {
+                        write { CoreService.sheetUpsert(TaxLines.assetKindLine(security.isin, kind)) }
+                    }
+                }
+                AmountError(invalid = false, failed = failed)
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
+        dismissButton = {
+            if (security.entered) {
+                TextButton(onClick = { write { CoreService.sheetDeleteEntry(TaxLines.assetKindKey(security.isin)) } }) {
+                    Text(stringResource(Res.string.tax_kind_reset))
+                }
             }
         },
     )

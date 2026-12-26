@@ -89,6 +89,7 @@ fun TaxScreen(
     // Saveable: Back from a figure's rows returns to the year it was opened on.
     var selected by rememberSaveable { mutableStateOf<Int?>(null) }
     var editing by remember { mutableStateOf<TaxLines.DeemedFund?>(null) }
+    var editingKind by remember { mutableStateOf<TaxLines.SecurityKind?>(null) }
     var filing by rememberSaveable { mutableStateOf(false) }
     var editingForeignTax by remember { mutableStateOf<Int?>(null) }
     var editingPrice by remember { mutableStateOf<Triple<String, String, LocalDate>?>(null) }
@@ -243,6 +244,7 @@ fun TaxScreen(
             SecuritiesYearCards(o, shown, missingInYear, ::open)
             CombinedYearCard(o, shown, missingInYear)
             DeemedFundsCard(o, shown, fundNames) { editing = it }
+            if (o.secYears.any { it.year == shown }) SecurityKindsCard(o, fundNames) { editingKind = it }
         }
         CheckCard(taxData, ::open) { editingPrice = it }
     }
@@ -266,6 +268,17 @@ fun TaxScreen(
             onDismiss = { editingForeignTax = null },
             onChanged = {
                 editingForeignTax = null
+                revision++
+            },
+        )
+    }
+    editingKind?.let { security ->
+        SecurityKindDialog(
+            security = security,
+            label = fundNames[security.isin]?.let { Securities.shortName(it, 28) } ?: security.isin,
+            onDismiss = { editingKind = null },
+            onChanged = {
+                editingKind = null
                 revision++
             },
         )
