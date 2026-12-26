@@ -409,10 +409,15 @@ internal abstract class PersistenceRestartSupport(private val wipesAtStart: Bool
         waitText(str(Res.string.tab_more))
     }
 
+    /** Opens a row of the More list; it runs past the fold on a short screen, so scroll for the row. */
+    protected fun openFromMore(row: StringResource) {
+        tap(waitText(str(Res.string.tab_more)))
+        tap(waitForScrolling(By.text(str(row)), "'${str(row)}' row not on More"))
+    }
+
     /** More -> History: the upload history dialog, reachable whatever the overview shows. */
     protected fun openHistoryDialog() {
-        tap(waitText(str(Res.string.tab_more)))
-        tap(waitText(str(Res.string.history)))
+        openFromMore(Res.string.history)
     }
 
     /** Lines of [logFile] from byte [fromByte] on (ASCII markers only). */

@@ -413,10 +413,15 @@ class ComposeUiTest {
         waitText(str(Res.string.tab_more))
     }
 
+    /** Opens a row of the More list; it runs past the fold on a short screen, so scroll for the row. */
+    private fun openFromMore(row: StringResource) {
+        tap(waitText(str(Res.string.tab_more)))
+        tap(waitForScrolling(By.text(str(row)), "'${str(row)}' row not on More"))
+    }
+
     /** More -> History: the upload history dialog, reachable whatever the overview shows. */
     private fun openHistoryDialog() {
-        tap(waitText(str(Res.string.tab_more)))
-        tap(waitText(str(Res.string.history)))
+        openFromMore(Res.string.history)
     }
 
     /**
@@ -527,8 +532,7 @@ class ComposeUiTest {
     @Test
     fun settingsScreenShowsControls() {
         ensureOnOverview()
-        tap(waitText(str(Res.string.tab_more)))
-        tap(waitForScrolling(By.text(str(Res.string.settings)), "Settings row not on More"))
+        openFromMore(Res.string.settings)
         // The category list; each category opens its own page.
         listOf(Res.string.settings_account, Res.string.settings_page_data, Res.string.settings_page_notifications)
             .forEach { waitText(str(it)) }
@@ -592,8 +596,7 @@ class ComposeUiTest {
     @Test
     fun moreTabReachesTheMonthlyWrapUp() {
         ensureOnOverview()
-        tap(waitText(str(Res.string.tab_more)))
-        tap(waitText(str(Res.string.wrapup_title)))
+        openFromMore(Res.string.wrapup_title)
         // Either the month's cards or the no-data hint - both are the screen.
         waitAny(str(Res.string.wrapup_spending), str(Res.string.wrapup_empty))
     }
@@ -608,8 +611,7 @@ class ComposeUiTest {
             assertTrue(CoreService.manualUpsert("T;${ids[i]};2026-01-0${9 - i}T10:00:00;SPEND;$shop;1;1;-"))
         }
         try {
-            tap(waitText(str(Res.string.tab_more)))
-            tap(waitText(str(Res.string.manual_title)))
+            openFromMore(Res.string.manual_title)
             val first = waitFor(By.textContains(shops[0]), "the first entry is not listed").visibleBounds
             // Away from the edge: a swipe that starts there is the back gesture.
             val w = device.getDisplayWidth()
@@ -647,8 +649,7 @@ class ComposeUiTest {
     @Test
     fun moreTabReachesTheTaxOverview() {
         ensureOnOverview()
-        tap(waitText(str(Res.string.tab_more)))
-        tap(waitText(str(Res.string.tax_title)))
+        openFromMore(Res.string.tax_title)
         // The disclaimer is one line that expands on a tap: collapsed first.
         val shortLine = waitText(str(Res.string.tax_disclaimer_short))
         assertNull("the tax disclaimer opened expanded", device.findObject(By.text(str(Res.string.tax_disclaimer))))
@@ -661,8 +662,7 @@ class ComposeUiTest {
     @Test
     fun settingsOfferTheWrapUpSummaryModel() {
         ensureOnOverview()
-        tap(waitText(str(Res.string.tab_more)))
-        tap(waitForScrolling(By.text(str(Res.string.settings)), "Settings row not on More"))
+        openFromMore(Res.string.settings)
         tap(waitForScrolling(By.text(str(Res.string.llm_title)), "expected the AI category"))
         listOf(Res.string.llm_off, Res.string.llm_local, Res.string.llm_anthropic).forEach {
             waitForScrolling(By.text(str(it)), "expected the summary option '${str(it)}'")
@@ -709,8 +709,7 @@ class ComposeUiTest {
             ServicePrefs.llmModel = "none"
             UiPrefs.setAssistantConsentHost("10.0.2.2")
             ensureOnOverview()
-            tap(waitText(str(Res.string.tab_more)))
-            tap(waitForScrolling(By.text(str(Res.string.assistant_title)), "Assistant row not on More"))
+            openFromMore(Res.string.assistant_title)
             tap(waitFor(field, "no question field"))
             assertAboveKeyboard(field, "portrait")
             device.setOrientationLandscape()
@@ -728,8 +727,7 @@ class ComposeUiTest {
     @Test
     fun settingsOfferTheDisplayCurrency() {
         ensureOnOverview()
-        tap(waitText(str(Res.string.tab_more)))
-        tap(waitForScrolling(By.text(str(Res.string.settings)), "Settings row not on More"))
+        openFromMore(Res.string.settings)
         tap(waitText(str(Res.string.settings_display_privacy)))
         waitText(str(Res.string.display_currency_title))
         listOf("EUR", "USD", "CHF", "GBP").forEach { waitText(it) }
@@ -738,8 +736,7 @@ class ComposeUiTest {
     @Test
     fun settingsReachTheAlerts() {
         ensureOnOverview()
-        tap(waitText(str(Res.string.tab_more)))
-        tap(waitForScrolling(By.text(str(Res.string.settings)), "Settings row not on More"))
+        openFromMore(Res.string.settings)
         tap(waitText(str(Res.string.settings_page_notifications)))
         waitText(str(Res.string.alerts_section))
     }
@@ -747,8 +744,7 @@ class ComposeUiTest {
     @Test
     fun moreTabReachesAboutAndBack() {
         ensureOnOverview()
-        tap(waitText(str(Res.string.tab_more)))
-        tap(waitForScrolling(By.text(str(Res.string.about_us)), "About row not on More"))
+        openFromMore(Res.string.about_us)
         waitText(str(Res.string.about_developer))
         device.pressBack()
         waitForScrolling(By.text(str(Res.string.settings)), "More not shown after back")
