@@ -116,8 +116,10 @@ internal object IosApp {
     @OptIn(ExperimentalNativeApi::class)
     private fun installCrashHook() {
         setUnhandledExceptionHook { throwable ->
-            // Written here, not queued: the process ends when this returns.
+            // Written here, not queued: the process ends right after.
             if (LocalData.keeps) runCatching { FileLog.getLogFiles().appendText("Crash: ${throwable.stackTraceToString()}\n") }
+            // An uncaught coroutine exception would otherwise go on with that part of the app dead.
+            terminateWithUnhandledException(throwable)
         }
     }
 }

@@ -121,6 +121,15 @@ object PreferenceStore {
         if (runNow) block()
     }
 
+    /**
+     * Runs [block] when the stored values arrive, if they are still on their
+     * way: for what may have been drawn from the defaults meanwhile. Values
+     * that are already in need no second draw.
+     */
+    fun whenLoadedLate(block: () -> Unit): Unit = synchronized(cacheLock) {
+        if (!loadDone.value) loadWaiters += block
+    }
+
     /** Back to the not-loaded state with an empty cache (JVM tests). */
     internal fun resetForTest() {
         synchronized(cacheLock) {

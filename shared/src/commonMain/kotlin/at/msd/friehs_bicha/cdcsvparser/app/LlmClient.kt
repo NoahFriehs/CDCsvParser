@@ -146,7 +146,11 @@ object LlmClient {
                             val round = LlmStream.Round()
                             val source = response.bodyAsChannel()
                             while (true) {
-                                val line = source.readUTF8Line() ?: break
+                                val line = source.readUTF8Line()
+                                if (line == null) {
+                                    round.closed()
+                                    break
+                                }
                                 if (LlmStream.isDone(line)) break
                                 val delta = LlmStream.delta(line) ?: continue
                                 round.feed(delta)

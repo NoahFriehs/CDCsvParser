@@ -109,6 +109,26 @@ class LlmStreamTest {
     }
 
     @Test
+    fun anAnswerWhoseStreamEndsEarlyIsAFailure() {
+        val half = round(content("You spent 41")).apply { closed() }
+        assertEquals(Turn.Failed(LlmSummary.CUT_OFF), half.turn())
+        // Some servers close without [DONE]: the finish reason says that the answer is whole.
+        val end = """data: {"choices":[{"delta":{},"finish_reason":"stop"}]}"""
+        assertEquals(Turn.Answer("412 EUR."), round(content("412 EUR."), end).apply { closed() }.turn())
+        val bare = """data: {"choices":[{"finish_reason":"stop"}]}"""
+        assertEquals(Turn.Answer("412 EUR."), round(content("412 EUR."), bare).apply { closed() }.turn())
+        val last = """data: {"choices":[{"delta":{"content":"412 EUR."},"finish_reason":"stop"}]}"""
+        assertEquals(Turn.Answer("412 EUR."), round(last).apply { closed() }.turn())
+    }
+
+    @Test
+    fun aFailureOnAnErrorLineIsReadToo() {
+        val line = """error: {"code":500,"message":"context size exceeded","type":"server_error"}"""
+        assertEquals(Turn.Failed("context size exceeded"), round(content("The total is "), line).turn())
+        assertEquals(Turn.Failed("server error"), round(content("The total is "), "error: ").turn())
+    }
+
+    @Test
     fun anExplicitNullErrorIsNoError() {
         assertEquals(Turn.Answer("ok"), round("""data: {"error":null,"choices":[{"delta":{"content":"ok"}}]}""").turn())
     }

@@ -53,4 +53,15 @@ class PreferenceStoreLoadTest {
         PreferenceStore.whenLoaded { runs++ }
         assertEquals(2, runs, "after the load it runs at once")
     }
+
+    @Test
+    fun aLateLoadIsAnnouncedOnceAndAnEarlyOneNotAtAll() {
+        var runs = 0
+        PreferenceStore.whenLoadedLate { runs++ }
+        assertEquals(0, runs, "nothing stored to read yet")
+        PreferenceStore.applyLoaded(mapOf("privacy_mode" to true))
+        assertEquals(1, runs)
+        PreferenceStore.whenLoadedLate { runs++ }
+        assertEquals(1, runs, "the values were in: nothing was drawn from a default")
+    }
 }

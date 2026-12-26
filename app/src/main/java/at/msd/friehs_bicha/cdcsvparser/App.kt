@@ -111,6 +111,8 @@ class App : Application() {
         LocalData.load()
         // A slow start read the default above.
         PreferenceStore.whenLoaded(LocalData::load)
+        // A widget drawn before that took privacy mode as off.
+        PreferenceStore.whenLoadedLate { cloudScope.launch { homeWidgets?.redraw() } }
         FileLog.init()
         CoreService.isInitialized // init core service companion to check for .so
     }
