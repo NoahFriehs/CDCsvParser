@@ -253,8 +253,9 @@ object AssistantTools {
             "TX;year;gains;losses;income;withheld;gainsWithoutTaxRow (the part of TY with KESt withheld)  " +
             "TS;year;gains;losses;dividends;interest;net;kest;withheld;WITHHELD|OWED;disposals;deemed (securities alone)  " +
             "TOI;year;eur (coins received as payment: income at the progressive rate, in no estimate)  " +
-            "TK;year;F|D;gains;losses;dividends;fundDistributions;interest;deemed;withheld (the TS figures split: D = tax withheld, F = to declare)  " +
-            "TDF;year;isin;eur (entered deemed distribution, - = missing)  " +
+            "TK;year;F|D;gains;losses;dividends;fundDistributions;interest;deemed;withheld;derivGains;derivLosses;netDividends (the TS figures split: D = tax withheld, F = to declare; " +
+            "deriv* and netDividends are parts of gains, losses and dividends)  " +
+            "TDF;year;isin;eur;day;NOTHELD (entered deemed distribution, - = missing; NOTHELD = not counted)  " +
             "TDE;year;isin;qty;estimate;SHARE|FLAT|NONE;perShare;day (an estimate, in NO total)  " +
             "TDC;year;isin;eur (entered but already covered: NOT counted)  " +
             "TW;code;subject;value (warnings: NOPRICE/INCOMPLETE = a price is missing and counts as 0, UNCOVERED / UNCOVEREDIN = sold without a known purchase, " +

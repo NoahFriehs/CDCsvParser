@@ -722,7 +722,7 @@
     <string name="wrapup_summary_refused">The model declined to write this summary.</string>
     <string name="wrapup_summary_failed">No summary: %1$s</string>
     <string name="tax_title">Tax overview (Austria)</string>
-    <string name="tax_disclaimer">Informational only, not tax advice. Austrian rules as set up: coins bought from 1 March 2021 (Neuvermögen) are taxed at 27.5 % against their average cost, older ones (Altvermögen) are tax-free; the oldest coins count as sold first; swaps between coins are tax-neutral; rewards count at zero cost. Until 28 February 2022 the old rule applies instead: a coin sold or swapped within a year of buying is speculation income (form E1), later tax-free.</string>
+    <string name="tax_disclaimer">Informational only, not tax advice. Austrian rules as set up: coins bought from 1 March 2021 (Neuvermögen) are taxed at 27.5 % against their average cost, older ones (Altvermögen) are tax-free; the oldest coins count as sold first; swaps between coins are tax-neutral; staking rewards count at zero cost, lending income is taxed when received. Until 28 February 2022 the old rule applies instead: a coin sold or swapped within a year of buying is speculation income (form E1), later tax-free.</string>
     <string name="tax_loading">Calculating …</string>
     <string name="tax_empty">No sales or rewards found.</string>
     <string name="tax_gains">Gains (Neuvermögen)</string>

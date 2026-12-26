@@ -713,7 +713,7 @@
     <string name="wrapup_summary_refused">Das Modell hat diese Zusammenfassung abgelehnt.</string>
     <string name="wrapup_summary_failed">Keine Zusammenfassung: %1$s</string>
     <string name="tax_title">Steuerübersicht (Österreich)</string>
-    <string name="tax_disclaimer">Nur zur Information, keine Steuerberatung. Österreichische Regeln wie eingestellt: ab 1. März 2021 gekaufte Coins (Neuvermögen) werden mit 27,5 % auf Basis ihres Durchschnittspreises besteuert, ältere (Altvermögen) sind steuerfrei; die ältesten Coins gelten als zuerst verkauft; Tausch zwischen Coins ist steuerneutral; Belohnungen zählen mit Anschaffungskosten 0. Bis 28. Februar 2022 gilt stattdessen die alte Regel: Ein innerhalb eines Jahres nach dem Kauf verkaufter oder getauschter Coin ist Spekulationseinkunft (Formular E1), danach steuerfrei.</string>
+    <string name="tax_disclaimer">Nur zur Information, keine Steuerberatung. Österreichische Regeln wie eingestellt: ab 1. März 2021 gekaufte Coins (Neuvermögen) werden mit 27,5 % auf Basis ihres Durchschnittspreises besteuert, ältere (Altvermögen) sind steuerfrei; die ältesten Coins gelten als zuerst verkauft; Tausch zwischen Coins ist steuerneutral; Staking-Belohnungen zählen mit Anschaffungskosten 0, Lending-Erträge werden bei Zufluss besteuert. Bis 28. Februar 2022 gilt stattdessen die alte Regel: Ein innerhalb eines Jahres nach dem Kauf verkaufter oder getauschter Coin ist Spekulationseinkunft (Formular E1), danach steuerfrei.</string>
     <string name="tax_loading">Wird berechnet …</string>
     <string name="tax_empty">Keine Verkäufe oder Belohnungen gefunden.</string>
     <string name="tax_gains">Gewinne (Neuvermögen)</string>
