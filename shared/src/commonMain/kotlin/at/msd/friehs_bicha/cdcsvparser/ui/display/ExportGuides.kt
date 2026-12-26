@@ -110,7 +110,7 @@ enum class ExportSource(
     Bitpanda(
         Res.string.import_type_bitpanda, Res.string.guide_kind_csv, Res.array.guide_bitpanda_steps,
         Res.string.guide_bitpanda_reads, Res.string.guide_bitpanda_tips, Res.string.guide_bitpanda_help_url,
-        YearMonth(2026, 12), verified = false,
+        YearMonth(2026, 12),
     ),
     Curve(
         Res.string.import_type_curve, Res.string.guide_kind_csv, Res.array.guide_curve_steps,
