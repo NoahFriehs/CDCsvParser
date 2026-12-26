@@ -183,7 +183,7 @@ private enum class FlowScale { MONTH, YEAR }
 
 /** The flows of [data] (stateless but for the view choices). */
 @Composable
-internal fun FlowsContent(
+fun FlowsContent(
     data: FlowLines.Data,
     today: LocalDate,
     onImport: () -> Unit,
@@ -202,7 +202,6 @@ internal fun FlowsContent(
     sankey?.let { (period, partial) -> FlowSankeySheet(data, period, partial, onDismiss = { sankey = null }) }
     if (data.isEmpty) {
         EmptyState(
-            modifier = Modifier.verticalScroll(rememberScrollState()),
             icon = Res.drawable.ic_payments_24,
             title = stringResource(Res.string.flows_empty_title),
             text = stringResource(Res.string.flows_empty),

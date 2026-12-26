@@ -1,20 +1,27 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 import android.content.res.Configuration
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_savings_24
 import at.msd.friehs_bicha.cdcsvparser.app.DeltaBasis
+import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
+import at.msd.friehs_bicha.cdcsvparser.app.IncomeLines
 import at.msd.friehs_bicha.cdcsvparser.app.SummaryDelta
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_signup_pw_to_short
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.money_spent_label
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportSource
 import com.android.tools.screenshot.PreviewTest
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
 import org.jetbrains.compose.resources.stringResource
 
@@ -182,6 +189,26 @@ fun IncomeContentPreview() = Themed {
         current = YearMonth(2026, 4),
         onOpenRows = { _, _ -> },
     )
+}
+
+/** Inside a scrolling page, as the screen hosts it: a scroll of its own would crash. */
+@PreviewTest
+@LightDark
+@Composable
+fun IncomeEmptyPreview() = Themed {
+    Column(Modifier.verticalScroll(rememberScrollState())) {
+        IncomeContent(IncomeLines.parse(emptyList()), emptyMap(), YearMonth(2026, 4), onOpenRows = { _, _ -> })
+    }
+}
+
+/** As [IncomeEmptyPreview], for the flows. */
+@PreviewTest
+@LightDark
+@Composable
+fun FlowsEmptyPreview() = Themed {
+    Column(Modifier.verticalScroll(rememberScrollState())) {
+        FlowsContent(FlowLines.parse(emptyList()), LocalDate(2026, 4, 1), onImport = {}, onChanged = {})
+    }
 }
 
 @PreviewTest
