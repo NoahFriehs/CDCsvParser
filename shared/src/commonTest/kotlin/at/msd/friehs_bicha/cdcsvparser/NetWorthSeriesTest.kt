@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser
 
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ChartPoint
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.ForeignCash
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TimeFrame
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.WalletDay
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.intradayNetWorthSeries
@@ -80,5 +81,19 @@ class NetWorthSeriesTest {
             line.points,
         )
         assertEquals(2, line.withoutSheetCount)
+    }
+
+    @Test
+    fun cashInOtherCurrenciesIsInTheLineAtItsDaysRate() {
+        val foreign = ForeignCash(
+            mapOf("USD" to listOf(WalletDay(d(5, 1), 1000.0, 0.0), WalletDay(d(5, 3), 500.0, 0.0)), "CHF" to listOf(WalletDay(d(5, 1), 7.0, 0.0))),
+            mapOf("USD" to listOf(d(5, 1).toEpochDays() to 0.9, d(5, 2).toEpochDays() to 0.8)),
+        )
+        val line = netWorthSeries(
+            value = listOf(ChartPoint("2026-05-02", 10.0), ChartPoint("2026-05-03", 10.0)),
+            eurCash = emptyList(), bank = emptyList(), sheetLines = emptyList(), sheetEmpty = true,
+            frame = TimeFrame.DAY, today = d(5, 3), foreignCash = foreign,
+        )
+        assertEquals(listOf(900.0, 810.0, 410.0), line.points.map { it.value })
     }
 }

@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import at.msd.friehs_bicha.cdcsvparser.app.BankSummary
 import at.msd.friehs_bicha.cdcsvparser.app.NetWorthSnapshot
 import at.msd.friehs_bicha.cdcsvparser.price.IntradayHistory
+import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
@@ -22,6 +23,9 @@ internal fun netWorthInputsOf(walletData: Map<String, List<WalletDay>>, rows: Pa
         bank = BankSummary.parseSeries(rows.first),
         sheetLines = rows.second,
         sheetEmpty = snapshot == null || (snapshot.nonFinancialEur == 0.0 && snapshot.liabilitiesEur == 0.0),
+        foreignCash = walletData.filterKeys { it != "EUR" && FiatCash.isFiat(it) }.let { days ->
+            ForeignCash(days, days.keys.mapNotNull { code -> FiatCash.dailyEur(code)?.let { code to it } }.toMap())
+        },
     )
 }
 
@@ -36,6 +40,7 @@ internal fun NetWorthInputs.line(stock: HistoricalSeries, frame: TimeFrame, toda
         frame = frame,
         today = today,
         estimatedValue = stock.estimatedCount,
+        foreignCash = foreignCash,
     )
 
 /** Every line of the current frame, in EUR. [subDaily] = the core's spent and wallet rows of an intraday frame. */
@@ -108,6 +113,7 @@ internal fun chartLinesOf(
                     sheetLines = inputs.sheetLines,
                     sheetEmpty = inputs.sheetEmpty,
                     estimatedValue = intradayStock.estimatedCount,
+                    foreignCash = inputs.foreignCash,
                 )
                 if (slots.points.isEmpty()) m else m + (ChartSeries.NET_WORTH to (slots.points to slots.dashedCount))
             }

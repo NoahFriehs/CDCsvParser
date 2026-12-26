@@ -42,6 +42,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.goals_invalid
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.goals_save
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.goals_save_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.goals_section
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_loading
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.goalMetricLabelRes
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
@@ -78,7 +79,7 @@ fun GoalsSection(onChanged: () -> Unit = {}) {
     Column(modifier = Modifier.fillMaxWidth()) {
         SectionHeader(title = title, help = help, addLabel = addLabel, onAdd = { dialog = GoalDialogState(null) })
         if (rows.isEmpty()) {
-            SectionEmpty(emptyText)
+            SectionEmpty(if (section.loaded) emptyText else stringResource(Res.string.tax_loading))
         } else {
             rows.forEach { row ->
                 key(row.id) {

@@ -11,6 +11,7 @@ import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** What a chart draws or labels must be what was there. */
 class ChartHonestyTest {
@@ -24,9 +25,12 @@ class ChartHonestyTest {
         val end = start + 4 * slot
         val inside = ChartPoint(windowKeyOf(start + slot), 100.0)
         val after = ChartPoint(windowKeyOf(end + slot), 250.0)
-        assertEquals(listOf(inside), windowedSpentFlow(listOf(inside, after), start, end, slot))
+        val line = windowedSpentFlow(listOf(inside, after), start, end, slot)
+        assertEquals(listOf(inside), line.filter { it.value != 0.0 })
+        // A slot without a payment is a real 0, no gap to draw a line across.
+        assertEquals((end - start) / slot, line.size.toLong())
         // Only one after it: the flat line, as without any payment.
-        assertEquals(listOf(0.0, 0.0), windowedSpentFlow(listOf(after), start, end, slot).map { it.value })
+        assertTrue(windowedSpentFlow(listOf(after), start, end, slot).all { it.value == 0.0 })
     }
 
     /** 14,020 to 14,190 in steps of 50: five labels, five different ones. */

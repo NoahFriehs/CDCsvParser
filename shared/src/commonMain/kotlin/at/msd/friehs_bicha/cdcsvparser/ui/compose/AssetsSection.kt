@@ -50,6 +50,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_save_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_section
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_total
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_loading
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
@@ -92,7 +93,7 @@ fun AssetsSection(onChanged: () -> Unit = {}) {
     Column(modifier = Modifier.fillMaxWidth()) {
         SectionHeader(title = title, help = help, addLabel = addLabel, onAdd = { dialog = AssetDialogState(null) })
         if (rows.isEmpty()) {
-            SectionEmpty(emptyText)
+            SectionEmpty(if (section.loaded) emptyText else stringResource(Res.string.tax_loading))
         } else {
             rows.forEach { row ->
                 key(row.id) {

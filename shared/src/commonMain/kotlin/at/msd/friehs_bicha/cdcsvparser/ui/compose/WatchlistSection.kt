@@ -66,6 +66,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.backtest_value
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.benchmark_loading
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ok
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_loading
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.watchlist_add_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.watchlist_empty
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.watchlist_help
@@ -96,7 +97,9 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun WatchlistSection() {
     val scope = rememberCoroutineScope()
-    var items by remember { mutableStateOf<List<WatchItemLine>>(emptyList()) }
+    // null = not read yet: neither "nothing here" nor "not on the list" can be said.
+    var loaded by remember { mutableStateOf<List<WatchItemLine>?>(null) }
+    val items = loaded.orEmpty()
     var reloadKey by remember { mutableIntStateOf(0) }
     val save = rememberSaveOnce()
     var adding by remember { mutableStateOf(false) }
@@ -105,7 +108,7 @@ fun WatchlistSection() {
     val history = PriceHistoryPass.history.value
 
     LaunchedEffect(reloadKey, rememberModelPost()) {
-        items = coreAnswer { CoreService.sheetLines(WatchItemLine.KIND) }
+        loaded = coreAnswer { CoreService.sheetLines(WatchItemLine.KIND) }
             .mapNotNull { WatchItemLine.parse(it) }
     }
 
@@ -116,7 +119,7 @@ fun WatchlistSection() {
             addLabel = stringResource(Res.string.assets_add),
             onAdd = { adding = true },
         )
-        if (items.isEmpty()) SectionEmpty(stringResource(Res.string.watchlist_empty))
+        if (items.isEmpty()) SectionEmpty(stringResource(if (loaded == null) Res.string.tax_loading else Res.string.watchlist_empty))
         items.forEach { item ->
             // The row keeps its closes: after a removal the next one must not take them over.
             key(item.id) {

@@ -62,6 +62,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_rename
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_share
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_unverified
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_loading
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberClipboard
 import at.msd.friehs_bicha.cdcsvparser.util.nowMs
 import kotlinx.coroutines.launch
@@ -80,6 +81,7 @@ fun ImportProfilesSheet(onDismiss: () -> Unit) {
     var version by remember { mutableIntStateOf(0) }
     var user by remember { mutableStateOf(emptyList<MappingProfile>()) }
     var builtins by remember { mutableStateOf(emptyList<MappingProfile>()) }
+    var loaded by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<MappingProfile?>(null) }
     var deleting by remember { mutableStateOf<MappingProfile?>(null) }
     var editing by remember { mutableStateOf<MappingProfile?>(null) }
@@ -96,6 +98,7 @@ fun ImportProfilesSheet(onDismiss: () -> Unit) {
         val (own, builtin) = coreAnswer { CoreService.userProfiles() to CoreService.builtinProfiles() }
         user = own
         builtins = builtin
+        loaded = true
     }
     fun save(profile: MappingProfile, after: () -> Unit = {}) {
         scope.launch {
@@ -120,7 +123,7 @@ fun ImportProfilesSheet(onDismiss: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             if (user.isEmpty()) {
                 Text(
-                    stringResource(Res.string.profiles_empty),
+                    stringResource(if (loaded) Res.string.profiles_empty else Res.string.tax_loading),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 8.dp),

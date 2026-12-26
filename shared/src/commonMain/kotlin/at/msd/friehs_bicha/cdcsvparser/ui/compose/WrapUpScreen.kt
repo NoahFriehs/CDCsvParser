@@ -94,6 +94,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.minusDays
 import at.msd.friehs_bicha.cdcsvparser.util.minusMonths
 import at.msd.friehs_bicha.cdcsvparser.util.now
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
@@ -139,6 +140,7 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
         )
         return
     }
+    val recaps = rememberRecaps()
     val wrapRead by produceState<MonthRead<WrapUpLines.Month>?>(null, month, model) {
         value = coreAnswer { MonthRead(month, WrapUpLines.parse(CoreService.query("WRAPUP;$month"))) }
     }
@@ -351,7 +353,7 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
                 runningUntil = LocalDate.now().takeIf { it.yearMonth == month }?.toString(),
                 leftOut = w.skipped,
             )
-            SummaryCard(month, endpoint, facts)
+            SummaryCard(recaps, month, endpoint, facts)
         }
     }
 }
@@ -413,14 +415,27 @@ private fun MoverRow(mover: WrapUpLines.Mover, fundNames: Map<String, String>) {
     )
 }
 
+/**
+ * The written recaps per month and the ones being written. Held by the
+ * screen: the card leaves it while a month is read, and a step to another
+ * month and back must not ask (and pay) again.
+ */
+private class Recaps(val scope: CoroutineScope) {
+    val replies = mutableStateMapOf<YearMonth, LlmSummary.Reply>()
+    val writing = mutableStateMapOf<YearMonth, Boolean>()
+}
+
+@Composable
+private fun rememberRecaps(): Recaps {
+    val scope = rememberCoroutineScope()
+    return remember { Recaps(scope) }
+}
+
 /** The optional model-written recap; written only on request, kept per month. */
 @Composable
-private fun SummaryCard(month: YearMonth, endpoint: LlmSummary.Endpoint, facts: LlmSummary.Facts) {
-    val scope = rememberCoroutineScope()
-    // Per month: a step to another one and back must not ask (and pay) again.
-    val replies = remember { mutableStateMapOf<YearMonth, LlmSummary.Reply>() }
-    val reply = replies[month]
-    var writing by remember(month) { mutableStateOf(false) }
+private fun SummaryCard(recaps: Recaps, month: YearMonth, endpoint: LlmSummary.Endpoint, facts: LlmSummary.Facts) {
+    val reply = recaps.replies[month]
+    val writing = recaps.writing[month] == true
     // The text holds real amounts: in privacy mode it shows on a tap, as in the Assistant.
     var revealed by remember(reply, Privacy.hidden) { mutableStateOf(!Privacy.hidden) }
     val language = remember { Fmt.displayLanguageEnglish() }
@@ -457,12 +472,12 @@ private fun SummaryCard(month: YearMonth, endpoint: LlmSummary.Endpoint, facts: 
         }
         TextButton(
             onClick = {
-                writing = true
-                scope.launch {
-                    replies[month] = withContext(Dispatchers.IO) {
+                recaps.writing[month] = true
+                recaps.scope.launch {
+                    recaps.replies[month] = withContext(Dispatchers.IO) {
                         LlmClient.send(endpoint, LlmSummary.systemPrompt(language), LlmSummary.userPrompt(facts))
                     }
-                    writing = false
+                    recaps.writing.remove(month)
                 }
             },
             enabled = !writing,

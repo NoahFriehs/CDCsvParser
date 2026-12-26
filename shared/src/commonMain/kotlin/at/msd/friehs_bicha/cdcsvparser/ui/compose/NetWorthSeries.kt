@@ -23,12 +23,30 @@ data class NetWorthInputs(
     val bank: List<Pair<LocalDate, Double>>,
     val sheetLines: List<String>,
     val sheetEmpty: Boolean,
+    val foreignCash: ForeignCash = ForeignCash(),
 )
+
+/** The cash wallets in other currencies: their days, and each currency's EUR closes (none cached = left out, as in the headline). */
+class ForeignCash(
+    private val days: Map<String, List<WalletDay>> = emptyMap(),
+    private val closes: Map<String, List<Pair<Long, Double>>> = emptyMap(),
+) {
+    private val rates = closes.filterValues { it.isNotEmpty() }.mapValues { PriceSeries(it.value) }
+    private val rated = days.filterKeys { it in rates }
+
+    val firstDay: LocalDate? get() = rated.values.mapNotNull { it.firstOrNull()?.date }.minOrNull()
+
+    /** What they were worth in EUR at the end of [day]. */
+    fun eurAt(day: LocalDate): Double = rated.entries.sumOf { (currency, rows) ->
+        val balance = rows.lastOrNull { it.date <= day }?.balance ?: 0.0
+        if (balance == 0.0) 0.0 else balance * (rates.getValue(currency).priceAt(day.toEpochDays()) ?: 0.0)
+    }
+}
 
 /**
  * Per bucket, at its last day (today for the open one): the priced
  * portfolio ([value], the chart's VALUE buckets by key) + the EUR cash
- * (a negative buffer counts 0, as in the headline) + the bank balance (the
+ * (a negative buffer counts 0, as in the headline) + [foreignCash] + the bank balance (the
  * last `BD` day at or before) + the recorded sheet value (`SV`, the last
  * record at or before). [sheetEmpty] = the user keeps no sheet entries:
  * its value is a real 0 everywhere, nothing is dashed. Pure (JVM-tested);
@@ -43,11 +61,13 @@ fun netWorthSeries(
     frame: TimeFrame,
     today: LocalDate,
     estimatedValue: Int = 0,
+    foreignCash: ForeignCash = ForeignCash(),
 ): NetWorthLine {
     val valueByKey = value.associate { it.key to it.value }
     val starts = listOfNotNull(
         value.firstOrNull()?.let { bucketEndDay(it.key) },
         eurCash.firstOrNull()?.date,
+        foreignCash.firstDay,
         bank.firstOrNull()?.first,
     )
     val first = starts.minOrNull() ?: return NetWorthLine(emptyList(), 0)
@@ -58,7 +78,7 @@ fun netWorthSeries(
         lastDayOf[bucketKey(day, frame)] = day
         day = day.plusDays(1)
     }
-    return sumPerDay(lastDayOf.map { (key, at) -> Triple(key, at, valueByKey[key] ?: 0.0) }, eurCash, bank, sheetLines, sheetEmpty)
+    return sumPerDay(lastDayOf.map { (key, at) -> Triple(key, at, valueByKey[key] ?: 0.0) }, eurCash, bank, sheetLines, sheetEmpty, foreignCash)
         .withEstimatedTo(value.getOrNull(estimatedValue - 1)?.key)
 }
 
@@ -78,12 +98,14 @@ fun intradayNetWorthSeries(
     sheetLines: List<String>,
     sheetEmpty: Boolean,
     estimatedValue: Int = 0,
+    foreignCash: ForeignCash = ForeignCash(),
 ): NetWorthLine = sumPerDay(
     value.mapNotNull { p -> bucketEndDay(p.key)?.let { Triple(p.key, it, p.value) } },
     eurCash,
     bank,
     sheetLines,
     sheetEmpty,
+    foreignCash,
 ).withEstimatedTo(value.getOrNull(estimatedValue - 1)?.key)
 
 /** Each (key, day, portfolio) + the cash, bank and sheet value held on that day; days ascending. */
@@ -93,6 +115,7 @@ private fun sumPerDay(
     bank: List<Pair<LocalDate, Double>>,
     sheetLines: List<String>,
     sheetEmpty: Boolean,
+    foreignCash: ForeignCash,
 ): NetWorthLine {
     var eurAt = 0
     var bankAt = 0
@@ -105,7 +128,7 @@ private fun sumPerDay(
         val bankEur = bank.getOrNull(bankAt - 1)?.second ?: 0.0
         val sheet = if (sheetEmpty) 0.0 else NetWorthSnapshot.sheetValueAt(sheetLines, at)
         if (sheet == null && leading) withoutSheet++ else leading = false
-        ChartPoint(key, portfolio + cash + bankEur + (sheet ?: 0.0))
+        ChartPoint(key, portfolio + cash + foreignCash.eurAt(at) + bankEur + (sheet ?: 0.0))
     }
     return NetWorthLine(points, withoutSheet)
 }

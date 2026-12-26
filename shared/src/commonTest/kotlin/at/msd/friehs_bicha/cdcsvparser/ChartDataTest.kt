@@ -1217,10 +1217,11 @@ class ChartDataTest {
         val windowEnd = gridStart + 86_400L + 300L // mid-slot "now" on day 3
         val pre = listOf(ChartPoint("1970-01-01 12:00", 7.0))
         val line = windowedSpentFlow(pre, gridStart, windowEnd, 900L)
-        assertEquals(listOf("1970-01-02 00:00", "1970-01-03 00:00"), line.map { it.key })
+        assertEquals("1970-01-02 00:00", line.first().key)
+        assertEquals("1970-01-03 00:00", line.last().key)
         assertTrue(line.all { it.value == 0.0 })
-        // A window shorter than one slot stays empty.
-        assertTrue(windowedSpentFlow(pre, gridStart, gridStart + 100L, 900L).isEmpty())
+        // A window shorter than one slot has no line to draw.
+        assertTrue(windowedSpentFlow(pre, gridStart, gridStart + 100L, 900L).size < 2)
     }
 
     // --------------------------------------------------------------------
