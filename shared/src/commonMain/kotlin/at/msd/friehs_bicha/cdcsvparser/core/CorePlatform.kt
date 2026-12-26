@@ -22,8 +22,8 @@ interface CloudSync {
 interface WipeHooks {
     suspend fun deleteLegacyDatabase()
 
-    /** The preference store and its legacy copy (the secrets are wiped separately). */
-    suspend fun clearPreferences()
+    /** The preference store and its legacy copy (the secrets are wiped separately); true when both are empty. */
+    suspend fun clearPreferences(): Boolean
 
     /** The connected sources' state; true when no file is left. */
     suspend fun deleteSyncFiles(): Boolean

@@ -20,7 +20,7 @@ class AndroidWipeHooks(private val context: Context) : WipeHooks {
         App.deleteLegacyDatabase(context)
     }
 
-    override suspend fun clearPreferences() = AndroidPreferences.clearAll(context)
+    override suspend fun clearPreferences(): Boolean = AndroidPreferences.clearAll(context)
 
     override suspend fun deleteSyncFiles(): Boolean =
         listOf(SyncStore.STATE_FILE, SyncStore.SECRET_FILE).map { File(context.filesDir, it) }

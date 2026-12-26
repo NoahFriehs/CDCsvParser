@@ -81,12 +81,12 @@ suspend fun CoreService.Companion.deleteAllData(): DataWipe.Result = withContext
 
             // The settings, then the secrets: the stored password and keys go with them.
             DataWipe.Step.DATASTORE -> {
-                wipeHooks?.clearPreferences()
+                val settingsGone = wipeHooks?.clearPreferences() ?: true
                 val secretsGone = SecretStore.clear()
                 SessionFiles.clear()
                 // The one setting that survives: without it the app would keep data again unasked.
                 if (!LocalData.keeps) StartupPrefs.keepNothing = true
-                secretsGone
+                settingsGone && secretsGone
             }
 
             DataWipe.Step.PRICE_CACHE_MEMORY -> {

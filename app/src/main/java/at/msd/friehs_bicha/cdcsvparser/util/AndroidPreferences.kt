@@ -1,7 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.util
 
 import android.content.Context
-import androidx.core.content.edit
 import androidx.datastore.preferences.preferencesDataStore
 
 private val Context.dataStore by preferencesDataStore(
@@ -28,12 +27,12 @@ object AndroidPreferences {
      * freshly emptied store.
      *
      * The in-memory reset is synchronous (the next getter read sees
-     * defaults at once); the store file itself is cleared on the
-     * facade's IO lane, like every other write here.
+     * defaults at once); the answer comes once the files are written,
+     * true when nothing is left in them.
      */
-    fun clearAll(context: Context) {
+    suspend fun clearAll(context: Context): Boolean {
         val app = context.applicationContext
-        PreferenceStore.clearAll(app.dataStore, SharedPrefsLegacy(app))
+        return PreferenceStore.clearAll(app.dataStore, SharedPrefsLegacy(app))
     }
 
     private class SharedPrefsLegacy(private val context: Context) : LegacyPrefs {
@@ -43,6 +42,7 @@ object AndroidPreferences {
         override fun values(): Map<String, Any?> = prefs.all
 
         // The interface clear() is gone in API 37 - the only reset left is the editor's.
-        override fun clear() = prefs.edit { clear() }
+        // commit: the wipe has to know whether the file was written.
+        override fun clear(): Boolean = prefs.edit().clear().commit()
     }
 }

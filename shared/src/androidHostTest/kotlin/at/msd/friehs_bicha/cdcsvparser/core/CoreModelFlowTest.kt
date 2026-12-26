@@ -492,12 +492,27 @@ class CoreModelFlowTest {
         assertTrue(File(CoreService.logFilePath).mkdirs())
         wipeHooks = object : WipeHooks {
             override suspend fun deleteLegacyDatabase() = error("locked")
-            override suspend fun clearPreferences() = Unit
+            override suspend fun clearPreferences() = true
             override suspend fun deleteSyncFiles() = true
             override suspend fun clearWidgets() = true
         }
         try {
             assertEquals(setOf(DataWipe.Step.LEGACY_DB, DataWipe.Step.LOGS), CoreService.deleteAllData().failed)
+        } finally {
+            wipeHooks = null
+        }
+    }
+
+    @Test
+    fun aWipeNamesTheSettingsItCouldNotClear() = runBlocking {
+        wipeHooks = object : WipeHooks {
+            override suspend fun deleteLegacyDatabase() = Unit
+            override suspend fun clearPreferences() = false
+            override suspend fun deleteSyncFiles() = true
+            override suspend fun clearWidgets() = true
+        }
+        try {
+            assertEquals(setOf(DataWipe.Step.DATASTORE), CoreService.deleteAllData().failed)
         } finally {
             wipeHooks = null
         }

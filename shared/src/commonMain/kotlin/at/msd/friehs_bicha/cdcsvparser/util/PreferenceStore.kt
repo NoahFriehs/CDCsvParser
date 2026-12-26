@@ -12,6 +12,7 @@ import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -54,6 +55,8 @@ object PreferenceStore {
     // Keys written or removed before the stored values arrived (the readers
     // stop waiting after LOAD_TIMEOUT_MS): newer than the store's copy.
     private val writtenBeforeLoad = HashSet<String>()
+    // The settings were cleared before the stored values arrived: those are the deleted ones.
+    private var clearedBeforeLoad = false
     private val loadWaiters = ArrayList<() -> Unit>()
     private val cacheLock = SynchronizedObject()
     private val initLock = SynchronizedObject()
@@ -94,7 +97,8 @@ object PreferenceStore {
         val waiters = synchronized(cacheLock) {
             val local = writtenBeforeLoad.associateWith { (it in cache) to cache[it] }
             cache.clear()
-            cache.putAll(stored)
+            if (!clearedBeforeLoad) cache.putAll(stored)
+            clearedBeforeLoad = false
             local.forEach { (key, kept) ->
                 val (present, value) = kept
                 if (present) cache[key] = value else cache.remove(key)
@@ -135,6 +139,7 @@ object PreferenceStore {
         synchronized(cacheLock) {
             cache.clear()
             writtenBeforeLoad.clear()
+            clearedBeforeLoad = false
             loadWaiters.clear()
         }
         loadDone.value = false
@@ -305,18 +310,37 @@ object PreferenceStore {
         dataStore?.data?.first()?.get(booleanPreferencesKey(key))
     }
 
-    /** Clears the store ([ds] until [init] ran), the cache and the [legacy] values (see `AndroidPreferences.clearAll`). */
-    fun clearAll(ds: DataStore<Preferences>, legacy: LegacyPrefs) {
-        synchronized(cacheLock) { cache.clear() }
-        val store = dataStore ?: ds
-        writes.launch {
-            try {
-                store.edit { it.clear() }
-                legacy.clear()
-            } catch (e: Exception) {
-                FileLog.e(TAG, "clearAll failed: $e")
+    /**
+     * Clears the store ([ds] until [init] ran), the cache and the [legacy]
+     * values (see `AndroidPreferences.clearAll`). Answers once that is
+     * written; false = the store or the legacy values are still there.
+     */
+    suspend fun clearAll(ds: DataStore<Preferences>, legacy: LegacyPrefs): Boolean {
+        synchronized(cacheLock) {
+            cache.clear()
+            if (!loadDone.value) {
+                writtenBeforeLoad.clear()
+                clearedBeforeLoad = true
             }
         }
+        val store = dataStore ?: ds
+        // In the write lane: a write queued before the wipe must not land after it.
+        return writes.async {
+            val storeCleared = cleared("the settings") {
+                store.edit { it.clear() }
+                true
+            }
+            // On its own: the one failing must not leave the other behind.
+            val legacyCleared = cleared("the legacy settings") { legacy.clear() }
+            storeCleared && legacyCleared
+        }.await()
+    }
+
+    private suspend fun cleared(what: String, clear: suspend () -> Boolean): Boolean = try {
+        clear()
+    } catch (e: Exception) {
+        FileLog.e(TAG, "clearing $what failed: $e")
+        false
     }
 
     private const val TAG = "PreferenceStore"
@@ -325,5 +349,7 @@ object PreferenceStore {
 /** The settings of the app's pre-DataStore storage: read once for the migration, cleared with the store. */
 interface LegacyPrefs {
     fun values(): Map<String, Any?>
-    fun clear()
+
+    /** true when nothing is left. */
+    fun clear(): Boolean
 }

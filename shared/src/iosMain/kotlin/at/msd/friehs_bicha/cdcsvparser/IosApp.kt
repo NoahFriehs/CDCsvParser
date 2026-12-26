@@ -126,12 +126,12 @@ internal object IosApp {
 
 private object NoLegacyPrefs : LegacyPrefs {
     override fun values(): Map<String, Any?> = emptyMap()
-    override fun clear() = Unit
+    override fun clear() = true
 }
 
 private class IosWipeHooks(private val settings: DataStore<Preferences>) : WipeHooks {
     override suspend fun deleteLegacyDatabase() = Unit
-    override suspend fun clearPreferences() = PreferenceStore.clearAll(settings, NoLegacyPrefs)
+    override suspend fun clearPreferences(): Boolean = PreferenceStore.clearAll(settings, NoLegacyPrefs)
     override suspend fun deleteSyncFiles(): Boolean = true
     override suspend fun clearWidgets(): Boolean = true
 }
