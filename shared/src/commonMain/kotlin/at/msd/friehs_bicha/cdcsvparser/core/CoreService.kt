@@ -359,7 +359,6 @@ class CoreService private constructor() {
     fun getTotalMoneySpent(): Double = codec.totalMoneySpent()
     fun getValueOfAssets(): Double = codec.totalValueOfAssets()
     fun getTotalBonus(): Double = codec.totalBonus()
-    fun getTotalMoneySpentCard(): Double = codec.totalMoneySpentCard()
 
     fun getTransactionsAsString(): Array<String>? = codec.transactions()?.toTypedArray()
     fun getWalletsAsString(): Array<String>? = codec.wallets()?.toTypedArray()

@@ -842,10 +842,6 @@
         <item quantity="one">%1$d transaction</item>
         <item quantity="other">%1$d transactions</item>
     </plurals>
-    <plurals name="wallet_payments">
-        <item quantity="one">%1$d payment</item>
-        <item quantity="other">%1$d payments</item>
-    </plurals>
     <string name="wallet_value_chart_a11y">The wallet's value per day</string>
     <string name="fire_title">FIRE</string>
     <string name="fire_card_title">Financial independence (FIRE)</string>

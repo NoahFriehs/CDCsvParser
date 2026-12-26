@@ -29,7 +29,6 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_baseline_price
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_estimated_price
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_incomplete_history
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_outside_name
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_payments
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_security_subtitle
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_transactions
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_cash_negative_note
