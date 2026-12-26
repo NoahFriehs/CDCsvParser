@@ -17,7 +17,7 @@ import kotlinx.serialization.json.jsonPrimitive
  * replies ascending; `timestamp` is at midnight UTC, `close` is the day's
  * close. `end` acts as the backwards pagination cursor.
  *
- * Pair name: lowercase ticker + "eur" (rare renames in [PAIR_ALIASES]); an
+ * Pair name: lowercase ticker + "eur" (renames: [TICKER_RENAMES]); an
  * unknown pair 404s and the symbol simply moves on down the chain.
  */
 class BitstampHistorySource(
@@ -30,7 +30,7 @@ class BitstampHistorySource(
     private val spacer = CallSpacer(SPACING_MS)
 
     override fun dailyEur(symbol: String, fromDay: Long, toDay: Long): List<Pair<Long, Double>>? {
-        val pair = PAIR_ALIASES[symbol.uppercase()] ?: symbol.lowercase() + "eur"
+        val pair = symbol.lowercase() + "eur"
         if (pair.length > 16) return null   // Bitstamp pair names are short; sanity guard
         return paginate(pair, fromDay, toDay) { end -> spacer.space(); fetchPage(pair, end) }
     }
@@ -70,16 +70,6 @@ class BitstampHistorySource(
 
         /** Polite spacing for the keyless tier (the shared egress IP gets throttled). */
         private const val SPACING_MS = 500L
-
-        /**
-         * Tickers where the Bitstamp pair name differs from lowercase+eur.
-         * MATIC was rebranded POL 1:1 on Bitstamp (the old pair is gone);
-         * anything not listed here resolves to lowercase+eur and 404s into
-         * the next chain source when wrong.
-         */
-        val PAIR_ALIASES = mapOf(
-            "MATIC" to "pol",
-        )
 
         /**
          * Walks [fetchPage] (an `end` cursor in unix seconds → that page's

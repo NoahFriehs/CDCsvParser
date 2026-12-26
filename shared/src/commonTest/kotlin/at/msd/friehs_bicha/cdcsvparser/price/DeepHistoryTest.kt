@@ -404,4 +404,43 @@ class DeepHistoryTest {
         spacer.space()
         assertTrue(start.elapsedNow() >= 50.milliseconds)
     }
+
+    @Test
+    fun `a coin whose ticker was renamed reads its present under the new one`() {
+        val day = LocalDate(2024, 9, 13).toEpochDays()
+        val today = day + 400
+        val source = FakeSource("Binance") { symbol, from, to ->
+            when (symbol) {
+                "MATIC" -> (from..minOf(to, day - 3)).map { it to 0.34 }.ifEmpty { null }
+                "POL" -> (maxOf(from, day)..to).map { it to 0.35 }
+                else -> null
+            }
+        }
+        for (held in listOf("MATIC", "POL")) {
+            val (series, _) = DeepHistoryChain(listOf(source)).fetch(held, day - 50, today)!!
+            assertEquals(day - 50, series.first().first, held)
+            assertEquals(today, series.last().first, held)
+            assertEquals(0.35, series.first { it.first == day }.second, 0.0, held)
+            assertEquals(0.34, series.first { it.first == day - 3 }.second, 0.0, held)
+        }
+    }
+
+    @Test
+    fun `a same-named coin on an exchange is passed over`() {
+        val other = FakeSource("Binance") { _, _, toDay -> seriesTo(toDay, 5).map { (d, _) -> d to 0.037 } }
+        val right = FakeSource("Crypto.com") { _, _, toDay -> seriesTo(toDay, 5).map { (d, _) -> d to 0.00008 } }
+        val far = { _: String, close: Double -> close > 0.001 }
+        assertEquals("Crypto.com", DeepHistoryChain(listOf(other, right), isOther = far).fetch("NIGHT", 10, 20)?.second)
+        assertNull(DeepHistoryChain(listOf(other), isOther = far).fetch("NIGHT", 10, 20))
+    }
+
+    @Test
+    fun `a coin verified by hand keeps its past over a long gap`() {
+        val winner = FakeSource("Kraken") { _, _, toDay -> (toDay - 720..toDay).map { it to 190.0 } }
+        val past = FakeSource("Binance") { _, from, toDay -> (from..toDay - 1040).map { it to 110.0 } }
+        val (series, _) = DeepHistoryChain(listOf(winner, past)).fetch("XMR", 1000, 3000)!!
+        assertEquals(1000L, series.first().first)
+        // Not for a ticker nobody checked.
+        assertEquals(3000L - 720, DeepHistoryChain(listOf(winner, past)).fetch("QQQ", 1000, 3000)!!.first.first().first)
+    }
 }

@@ -21,6 +21,7 @@ import io.ktor.http.isSuccess
 import io.ktor.http.withCharset
 import io.ktor.utils.io.charsets.Charsets
 import kotlinx.coroutines.runBlocking
+import kotlinx.io.IOException
 import kotlinx.io.files.Path
 import at.msd.friehs_bicha.cdcsvparser.util.exists
 import at.msd.friehs_bicha.cdcsvparser.util.readText
@@ -173,13 +174,23 @@ object FundHoldings {
             }
         }
 
+    /** Whether HTTP [code] from [host] is an outage, not the answer "not our fund". */
+    internal fun isOutage(host: String, code: Int): Boolean =
+        code == 429 || code in 500..599 && !(code == 500 && host == XTRACKERS_HOST)
+
+    /** Answers 500 for a fund that is not its own. */
+    private const val XTRACKERS_HOST = "etf.dws.com"
+
     /** The body of a 2xx reply to [send], else null; blocks the calling thread. */
     private fun call(url: String, send: suspend () -> HttpResponse): String? = runBlocking {
         val response = send()
         if (response.status.isSuccess()) {
             response.bodyAsText()
         } else {
-            FileLog.d(TAG, "${Url(url).host}: HTTP ${response.status.value}")
+            val host = Url(url).host
+            FileLog.d(TAG, "$host: HTTP ${response.status.value}")
+            // Thrown like a dropped connection: "not theirs" would be kept for a month.
+            if (isOutage(host, response.status.value)) throw IOException("$host: HTTP ${response.status.value}")
             null
         }
     }

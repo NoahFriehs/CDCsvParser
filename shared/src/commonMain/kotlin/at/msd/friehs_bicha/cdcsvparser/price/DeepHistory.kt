@@ -55,6 +55,8 @@ interface DeepHistorySource {
 class DeepHistoryChain(
     private val sources: List<DeepHistorySource>,
     private val renames: Map<String, TickerRename> = TICKER_RENAMES,
+    /** Whether a close is another coin's under the same ticker. */
+    private val isOther: (symbol: String, close: Double) -> Boolean = CryptoPricesCryptoCompare::isOtherCoin,
 ) {
 
     private companion object {
@@ -77,8 +79,9 @@ class DeepHistoryChain(
             FileLog.d(TAG, "Deep history skipped for $symbol (ambiguous ticker, see NO_LIVE_PRICE_SYMBOLS).")
             return null
         }
-        val current = fetchTicker(symbol, fromDay, toDay)
-        val rename = renames[symbol.uppercase()] ?: return current
+        val rename = renames[symbol.uppercase()]
+        val current = fetchTicker(rename?.newTicker ?: symbol, fromDay, toDay)
+        if (rename == null) return current
         // The old ticker fills only the days before both the rename and the
         // current ticker's first day.
         val currentStart = current?.first?.firstOrNull()?.first ?: (toDay + 1)
@@ -113,6 +116,11 @@ class DeepHistoryChain(
             if (source.passExhausted) continue
             val series = source.dailyEur(quoted, fromDay, toDay)?.let(::sinceLastLevelShift)
             if (series.isNullOrEmpty()) continue
+            // Asked by the bare ticker, an exchange may list another coin under it.
+            if (quoted == symbol && isOther(symbol, series.last().second)) {
+                FileLog.w(TAG, "${source.name}'s $symbol is another coin (its close is far from the reference); passed over.")
+                continue
+            }
             if (series.last().first >= toDay - 1) {
                 val (full, name) = stitchOlder(quoted, series, source.name, sources.drop(i + 1), fromDay, toDay)
                 return full.map { (day, p) -> day to PriceUnits.toHeldUnit(symbol, p) } to name
@@ -143,7 +151,7 @@ class DeepHistoryChain(
         for (source in later) {
             if (source.passExhausted) continue
             val other = source.dailyEur(symbol, fromDay, toDay)?.let(::sinceLastLevelShift) ?: continue
-            val older = olderPart(winner, other) ?: continue
+            val older = olderPart(winner, other, sameCoin = symbol.uppercase() in KrakenHistorySource.EUR_PAIRS) ?: continue
             FileLog.d(TAG, "Deep history for $symbol: ${older.size} older days from ${source.name} before $winnerName.")
             return (older + winner) to "$winnerName+${source.name}"
         }
@@ -151,15 +159,22 @@ class DeepHistoryChain(
     }
 }
 
-/** A coin that traded as [oldTicker] before [sinceDay] (UTC epoch day of the rename). */
-data class TickerRename(val oldTicker: String, val sinceDay: Long)
+/**
+ * A coin that traded as [oldTicker] before [sinceDay] (UTC epoch day of the
+ * rename); [newTicker] = the one it trades as now, when it is held under
+ * another (null = the held one).
+ */
+data class TickerRename(val oldTicker: String, val sinceDay: Long, val newTicker: String? = null)
 
 /**
  * Renamed coins whose sources answer the new ticker only from its relisting.
  * Terra Classic traded as LUNA until 2022-05-28; LUNA is Terra 2.0 after it.
+ * MATIC became POL one to one (the exchanges switched in September 2024).
  */
 internal val TICKER_RENAMES: Map<String, TickerRename> = mapOf(
     "LUNC" to TickerRename("LUNA", LocalDate(2022, 5, 28).toEpochDays()),
+    "MATIC" to TickerRename("MATIC", LocalDate(2024, 9, 13).toEpochDays(), newTicker = "POL"),
+    "POL" to TickerRename("MATIC", LocalDate(2024, 9, 13).toEpochDays()),
 )
 
 /** A close ratio beyond this between two weeks is another asset, not a market move. */
@@ -211,10 +226,16 @@ internal fun sinceLastLevelShift(series: List<Pair<Long, Double>>): List<Pair<Lo
  * [other]'s days before [winner]'s first day, when the two agree: on the
  * shared days the median ratio is within [STITCH_TOLERANCE], or without
  * shared days the last older close is within it of the winner's first
- * close at most [MAX_STITCH_GAP_DAYS] later. Null = nothing older or a
- * different asset.
+ * close at most [MAX_STITCH_GAP_DAYS] later. [sameCoin] = the ticker was
+ * checked by hand: a longer gap (a delisting on one side) is no other asset
+ * then, unless the prices are [RELIST_FACTOR] apart. Null = nothing older or
+ * a different asset.
  */
-internal fun olderPart(winner: List<Pair<Long, Double>>, other: List<Pair<Long, Double>>): List<Pair<Long, Double>>? {
+internal fun olderPart(
+    winner: List<Pair<Long, Double>>,
+    other: List<Pair<Long, Double>>,
+    sameCoin: Boolean = false,
+): List<Pair<Long, Double>>? {
     val start = winner.first().first
     val older = other.filter { it.first < start }
     if (older.isEmpty()) return null
@@ -223,7 +244,9 @@ internal fun olderPart(winner: List<Pair<Long, Double>>, other: List<Pair<Long, 
     val ratio = if (ratios.isNotEmpty()) {
         median(ratios)
     } else {
-        if (start - older.last().first > MAX_STITCH_GAP_DAYS) return null
+        if (start - older.last().first > MAX_STITCH_GAP_DAYS) {
+            return older.takeIf { sameCoin && !ratioBeyond(older.last().second, winner.first().second, RELIST_FACTOR) }
+        }
         older.last().second / winner.first().second
     }
     return older.takeIf { kotlin.math.abs(ratio - 1.0) <= STITCH_TOLERANCE }

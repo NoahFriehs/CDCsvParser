@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
 
+import at.msd.friehs_bicha.cdcsvparser.core.WipeEpoch
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.DAY_SECONDS
 import at.msd.friehs_bicha.cdcsvparser.util.FileUtil
@@ -216,7 +217,11 @@ class CryptoPricesCryptoCompare(
             FileLog.d(TAG_CG, "Id search budget exhausted; not searching for $symbol")
             return null
         }
-        return when (val result = searchCoinGeckoId(upper)) {
+        val epoch = WipeEpoch.current()
+        val result = searchCoinGeckoId(upper)
+        // Everything was deleted meanwhile: the held tickers must not come back into the id file.
+        if (WipeEpoch.current() != epoch) return null
+        return when (result) {
             is IdSearchResult.Found -> {
                 rememberId(symbol, result.id)
                 result.id
@@ -375,7 +380,7 @@ class CryptoPricesCryptoCompare(
         val coinId = resolveCoinGeckoId(symbol) ?: return null
         return cgCall("History for $symbol (days=$days)", cgApi.marketChart(coinId, "eur", days)) { response ->
             // One point per UTC day: the day's last.
-            chartPoints(response.body?.prices) { ts -> (ts / 86_400_000L).toLong() }.toMap().toList()
+            chartPoints(response.body?.prices, ::closeDayOf).toMap().toList()
         }?.takeIf { points -> isTheCoin(symbol, coinId, points) }
     }
 
@@ -442,7 +447,9 @@ class CryptoPricesCryptoCompare(
             return null
         }
         val idToSymbols = LinkedHashMap<String, MutableList<String>>()
+        val epoch = WipeEpoch.current()
         for (symbol in symbols) {
+            if (WipeEpoch.current() != epoch) return null
             val coinId = resolveCoinGeckoId(symbol, searchBudget) ?: continue // unresolved: no price
             idToSymbols.getOrPut(coinId) { ArrayList() }.add(symbol)
         }
@@ -504,6 +511,16 @@ class CryptoPricesCryptoCompare(
     companion object {
         /** What a CoinGecko reply means for the rate-limit state and the id cache. */
         internal enum class CgReply { OK, RATE_LIMITED, FAILED }
+
+        /**
+         * The UTC day a `market_chart` point is the close of. Over more than 90
+         * days the reply holds one point per day, stamped 00:00: the close of
+         * the day that ends there. The running point keeps its own day.
+         */
+        internal fun closeDayOf(tsMs: Double): Long {
+            val ms = tsMs.toLong()
+            return if (ms % 86_400_000L == 0L) ms / 86_400_000L - 1 else ms / 86_400_000L
+        }
 
         internal fun cgReply(code: Int): CgReply = when (code) {
             429 -> CgReply.RATE_LIMITED
@@ -635,6 +652,12 @@ class CryptoPricesCryptoCompare(
         /** Whether [live] is more than [NAMESAKE_FACTOR] away from a positive [reference]. */
         internal fun isNamesake(live: Double, reference: Double): Boolean =
             reference > 0.0 && live > 0.0 && (live / reference > NAMESAKE_FACTOR || reference / live > NAMESAKE_FACTOR)
+
+        /** Whether [price] cannot be [symbol]'s: far from its static reference, and no curated coin. */
+        internal fun isOtherCoin(symbol: String, price: Double): Boolean {
+            val upper = symbol.uppercase()
+            return curatedId(upper) == null && isNamesake(price, AssetValue.getInstance().staticReferencePrice(upper))
+        }
 
         /** The curated CoinGecko id of [upper]; null = resolved by search. */
         internal fun curatedId(upper: String): String? = CuratedCoinIds.of(upper)
