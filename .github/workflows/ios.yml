@@ -86,6 +86,16 @@ jobs:
       - name: Build the unsigned app
         run: |
           (cd iosApp && xcodegen generate)
+          # One line a minute: is the long link short of memory, and does it still use CPU?
+          echo "[mem] RAM $(($(sysctl -n hw.memsize) / 1048576)) MB, $(sysctl -n hw.ncpu) cores"
+          while sleep 60 > /dev/null 2>&1; do
+            top=$(ps -Ao rss=,time=,comm= | sort -rn | awk 'NR <= 3 {
+              n = split($0, path, "/"); name = n > 1 ? path[n] : $3
+              printf " | %s %d MB cpu %s", name, $1 / 1024, $2 }')
+            echo "[mem] $(date -u +%H:%M:%S) swap $(sysctl -n vm.swapusage)$top"
+          done &
+          SAMPLER=$!
+          trap 'kill $SAMPLER 2>/dev/null || true' EXIT
           xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/DerivedData \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
