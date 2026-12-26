@@ -307,7 +307,8 @@ fun WalletViewDestination(onWalletClick: (Int) -> Unit, onOpenSpending: () -> Un
 
 private const val NO_WALLET = -1
 
-private fun positionKey(row: WalletRow) = "${row.part}|${row.isOutside}|${row.currencyType}"
+// An account by its name: it shares the currency with the app's cash.
+private fun positionKey(row: WalletRow) = "${row.part}|${row.isOutside}|${row.currencyType}|${if (row.isCard) row.name else ""}"
 
 @Composable
 fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> Unit, onTitle: (String?) -> Unit = {}, onGone: () -> Unit = {}) {
@@ -317,7 +318,7 @@ fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> U
     // The navigation argument picks the wallet once; later wallet re-posts
     // (price passes) keep whatever the user selected since.
     var selectedId by rememberSaveable { mutableIntStateOf(initialWalletId) }
-    // The picker lists one part (crypto or card): the one the wallet is in.
+    // The picker lists one part (crypto or cash): the one the wallet is in.
     LaunchedEffect(Unit) { walletsViewModel.showPartOf(selectedId) }
     // An import gives the wallets new ids: the position is found again by what it holds, or it is gone.
     val allWallets by walletsViewModel.allRows.collectAsStateWithLifecycle()
@@ -348,8 +349,8 @@ fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> U
     // Read here so a publish of the shared pass re-runs the metric.
     val history = PriceHistoryPass.history.value
     LaunchedEffect(selected?.walletId, history, walletSeries) {
-        // A bookkeeping entry has no return: the series holds the coins inside the app.
-        val currency = selected?.takeIf { !it.isOutside }?.currencyType
+        // A bookkeeping entry or a bank account has no return: the series holds what is inside the app.
+        val currency = selected?.takeIf { !it.isOutside && !it.isCard }?.currencyType
         returns = if (currency == null) null else coreAnswer { walletReturns(currency, history) }
     }
     LaunchedEffect(selected?.walletId, wallets) {
@@ -360,11 +361,11 @@ fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> U
         FileLog.d("AssetsFilter", "showing aggregates for wallet $id (${selected.name})")
     }
     // The wallet's value per day: its ledger quantity at that day's close
-    // (cash at face value; card and outside wallets have no chart). Parsed
+    // (cash at face value; bank accounts and outside wallets have no chart). Parsed
     // off the main thread: every price publish re-runs it.
     val valuePoints by produceState(emptyList<Pair<LocalDate, Double>>(), selected?.walletId, history, walletSeries) {
         val wallet = selected
-        value = if (wallet == null || wallet.isOutside || wallet.part == WalletPart.CARD || walletSeries == null) {
+        value = if (wallet == null || wallet.isOutside || wallet.isCard || walletSeries == null) {
             emptyList()
         } else {
             withContext(Dispatchers.Default) {

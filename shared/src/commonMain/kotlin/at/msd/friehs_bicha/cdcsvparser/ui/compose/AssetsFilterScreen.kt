@@ -46,7 +46,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.prices_loading
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.profit_loss
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.rewards_earned
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.value_unknown
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_payments
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_transactions
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_returns_line
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_security_subtitle
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_value_chart_a11y
@@ -192,12 +192,12 @@ private fun WalletHeader(
                 )
                 Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
                     Text(
-                        text = when (wallet.part) {
-                            WalletPart.SECURITIES -> stringResource(
+                        text = when {
+                            wallet.part == WalletPart.SECURITIES -> stringResource(
                                 Res.string.wallet_security_subtitle, wallet.name,
                                 StringHelper.formatAmountToString(wallet.amountValue, 6, ""),
                             )
-                            WalletPart.CARD -> pluralStringResource(Res.plurals.wallet_payments, wallet.transactionCount, wallet.transactionCount)
+                            wallet.isCard -> pluralStringResource(Res.plurals.wallet_transactions, wallet.transactionCount, wallet.transactionCount)
                             else -> wallet.amountText
                         },
                         style = MaterialTheme.typography.bodyMedium,

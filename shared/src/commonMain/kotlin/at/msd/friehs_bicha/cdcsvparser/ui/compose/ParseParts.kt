@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.core.ParseData
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
@@ -31,6 +32,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_value_label
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.baseline_symbols_note
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.combined_view_badge
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fx_unconverted_note
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_receipt_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_rewards_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_savings_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_spending_24
@@ -112,64 +114,11 @@ internal fun MetricTiles(
     spendScope: SpendScope?,
     onSpendScopeChanged: (SpendScope) -> Unit,
 ) {
-    // The money-spent card's scope chips (MIXED model only: both
-    // scopes live in the model at once). The pure resolver maps
-    // the posted scope texts to the chip's selection - including
-    // the stale-selection fallback when the chip outlived a model
-    // change. Single-scope models post one text each and render
-    // no chips at all (nothing to disambiguate).
-    val spend = remember(data, spendScope) {
-        if (data == null) {
-            SpendCard.resolve(null, null, null)
-        } else if (data.assets == null) {
-            // The card shape: card and / or bank account numbers.
-            SpendCard.resolve(
-                walletText = null,
-                cardText = data.cardMoneySpent ?: data.moneySpent.takeIf { data.bankMoneySpent == null },
-                requested = spendScope,
-                bankText = data.bankMoneySpent,
-            )
-        } else {
-            SpendCard.resolve(
-                walletText = data.moneySpent,
-                cardText = data.cardMoneySpent,
-                requested = spendScope,
-                bankText = data.bankMoneySpent,
-            )
-        }
-    }
-
-    if (spend.chipVisible) {
-        Spacer(Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            spend.scopes.forEach { scope ->
-                PanelChip(
-                    selected = spend.scope == scope,
-                    onClick = { onSpendScopeChanged(scope) },
-                    label = stringResource(scope.labelRes),
-                )
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-    }
-
     if (data != null && data.assets == null) {
-        // Card/fiat scope: only "money spent" exists - the single
-        // card replaces the crypto 2x2 (the attribution footer is
-        // hidden by attributionVisible). It is the only number on
-        // the view, so it gets the hero style.
-        MetricCard(
-            modifier = Modifier.fillMaxWidth(),
-            iconRes = Res.drawable.ic_spending_24,
-            tint = MaterialTheme.colorScheme.secondary,
-            label = stringResource(Res.string.money_spent_label),
-            value = displayValue(spend.text),
-            valueStyle = HeroValueStyle,
-            subline = bankSubline(data, spend.scope),
-        )
+        // Card / bank scope: only "money spent" exists - the single card
+        // replaces the crypto 2x2 (the attribution footer is hidden by
+        // attributionVisible), in the hero style.
+        SpentTile(data, spendScope, onSpendScopeChanged, HeroValueStyle)
     } else {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -185,24 +134,13 @@ internal fun MetricTiles(
                 value = displayValue(data?.assets),
                 subline = cashSubline(data),
             )
-            // The scope chips (above) pick which ledger this
-            // number covers - the resolver resolved it to the
-            // posted text already (single-scope models: the plain
-            // wallet-scope number, exactly as before).
+            // What went into the portfolio: the base of the P/L tile below.
             MetricCard(
                 modifier = Modifier.weight(1f),
                 iconRes = Res.drawable.ic_spending_24,
                 tint = MaterialTheme.colorScheme.secondary,
-                // The wallet scope is what went into the portfolio; card payments are spending.
-                label = stringResource(
-                    if (spend.scope == SpendScope.CARD || spend.scope == SpendScope.BANK) {
-                        Res.string.money_spent_label
-                    } else {
-                        Res.string.invested_label
-                    },
-                ),
-                value = displayValue(spend.text),
-                subline = bankSubline(data, spend.scope),
+                label = stringResource(Res.string.invested_label),
+                value = displayValue(data?.moneySpent),
             )
         }
         Spacer(Modifier.height(8.dp))
@@ -230,7 +168,50 @@ internal fun MetricTiles(
                 )
             }
         }
+        if (data != null) SpentTile(data, spendScope, onSpendScopeChanged, CardValueStyle, Modifier.padding(top = 8.dp))
     }
+}
+
+/** The money spent by card or from the bank accounts, all months; nothing without such payments. */
+@Composable
+private fun SpentTile(
+    data: ParseData,
+    spendScope: SpendScope?,
+    onSpendScopeChanged: (SpendScope) -> Unit,
+    valueStyle: TextStyle,
+    modifier: Modifier = Modifier,
+) {
+    val spend = remember(data, spendScope) {
+        SpendCard.resolve(
+            cardText = data.cardMoneySpent ?: data.moneySpent.takeIf { data.assets == null && data.bankMoneySpent == null },
+            bankText = data.bankMoneySpent,
+            requested = spendScope,
+        )
+    }
+    if (spend.text == null) return
+    val chips: (@Composable () -> Unit)? = if (!spend.chipVisible) null else {
+        {
+            Row(modifier = Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                spend.scopes.forEach { scope ->
+                    PanelChip(
+                        selected = spend.scope == scope,
+                        onClick = { onSpendScopeChanged(scope) },
+                        label = stringResource(scope.labelRes),
+                    )
+                }
+            }
+        }
+    }
+    MetricCard(
+        modifier = modifier.fillMaxWidth(),
+        iconRes = Res.drawable.ic_receipt_24,
+        tint = MaterialTheme.colorScheme.secondary,
+        label = stringResource(Res.string.money_spent_label),
+        value = displayValue(spend.text),
+        valueStyle = valueStyle,
+        subline = bankSubline(data, spend.scope),
+        controls = chips,
+    )
 }
 
 /** What the figures above rest on, one line per fact. */

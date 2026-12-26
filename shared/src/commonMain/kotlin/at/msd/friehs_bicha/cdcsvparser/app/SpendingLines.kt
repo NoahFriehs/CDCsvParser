@@ -23,6 +23,16 @@ object SpendingLines {
         "ENTERTAINMENT", "TRAVEL", "HEALTH", "HOUSING", "INSURANCE", "LOANS", "TAXES", "CASH", "OTHER",
     )
 
+    /** The core's word for every month at once in `SPEND` and `MERCHANTS`. */
+    const val ALL_MONTHS = "ALL"
+
+    /** The query for the rows behind [merchant] (its shown name), all months. */
+    fun merchantRowsQuery(merchant: String): String = "MERCHANTROWS;" + LiabilityLine.escapeField(merchant)
+
+    /** `MROW;<transactionId>` lines. */
+    fun parseMerchantRows(lines: List<String>): List<Int> =
+        lines.mapNotNull { line -> line.split(';').takeIf { it.size == 2 && it[0] == "MROW" }?.get(1)?.toIntOrNull() }
+
     data class CategorySpend(val category: String, val eur: Double, val payments: Int)
 
     data class MerchantSpend(

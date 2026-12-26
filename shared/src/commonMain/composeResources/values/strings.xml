@@ -8,12 +8,11 @@
     <string name="assets_value_label">Portfolio value</string>
     <string name="assets_value_cash">+ %1$s cash</string>
     <string name="assets_value_cash_no_rate">+ %1$s cash (no rate yet)</string>
-    <string name="money_spent_label">Money spent</string>
+    <string name="money_spent_label">Money spent, all time</string>
     <string name="profit_loss">Profit/Loss</string>
     <string name="rewards_earned">Rewards earned</string>
     <!-- Scope chips of the money-spent card (a mixed wallet+card model
          only): which outflow ledger the card's one number covers. -->
-    <string name="spend_scope_wallet">Wallet</string>
     <string name="spend_scope_card">Card</string>
     <string name="spend_scope_bank">Account</string>
     <string name="bank_balance_flow">Balance from transactions: %1$s</string>
@@ -584,10 +583,11 @@
     <string name="spending_add_budget">Set a budget</string>
     <string name="spending_budget_progress">%1$s of %2$s (%3$d %)</string>
     <string name="spending_merchants">Merchants</string>
-    <string name="spending_merchants_help">Tap a merchant to file it under another category; the choice applies to all its payments.</string>
+    <string name="spending_merchants_help">Tap a merchant for its payments or for another category, which then applies to all its payments.</string>
     <string name="spending_category_set_by_you">%1$s (set by you)</string>
     <string name="spending_history">Over time</string>
     <string name="spending_history_all">All</string>
+    <string name="spending_all_months">All months</string>
     <string name="spending_history_empty">No spending yet.</string>
     <string name="spending_history_average">Ø %1$s per month</string>
     <string name="spending_history_budget">Budget %1$s</string>
@@ -648,6 +648,7 @@
     <string name="spending_merge_none">No other merchant matches.</string>
     <string name="spending_merge_includes">Includes %1$s</string>
     <string name="spending_merge_undo">Undo merge</string>
+    <string name="spending_show_payments">Show all payments</string>
     <string name="category_groceries">Groceries</string>
     <string name="category_dining">Dining out</string>
     <string name="category_transport">Transport</string>
@@ -824,10 +825,10 @@
     <string name="wallets_part_card">Card</string>
     <string name="wallets_part_cash">Cash</string>
     <string name="wallets_cost_and_pnl">Invested %1$s · %2$s</string>
-    <string name="wallets_cash_note">Cash held in the app and at the broker.</string>
+    <string name="wallets_cash_note">Cash held in the app, at the broker and in bank accounts.</string>
+    <string name="wallets_only_card">No positions: this data holds card payments only. They are listed under Spending.</string>
     <string name="wallets_no_match">No position matches "%1$s".</string>
     <string name="allocation_without_negative">Without positions below zero.</string>
-    <string name="wallets_bank_balance">Bank accounts: %1$s</string>
     <plurals name="wallets_unpriced">
         <item quantity="one">Without %1$d position that has no price yet</item>
         <item quantity="other">Without %1$d positions that have no price yet</item>

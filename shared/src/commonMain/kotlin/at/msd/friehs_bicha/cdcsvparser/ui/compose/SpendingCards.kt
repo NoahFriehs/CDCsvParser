@@ -1,8 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_recurring_overdue
-import at.msd.friehs_bicha.cdcsvparser.util.now
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_reading
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -29,6 +26,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.SpendingLines
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_total
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_add_budget
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_all_months
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_budget_bank_only
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_budget_progress
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_budget_split
@@ -50,14 +48,17 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_per_days
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_per_month
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_per_week
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_per_year
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_reading
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_recurring
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_recurring_empty
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_recurring_next
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_recurring_overdue
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_recurring_total
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
 import at.msd.friehs_bicha.cdcsvparser.ui.display.monthTitle
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
+import at.msd.friehs_bicha.cdcsvparser.util.now
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
 import org.jetbrains.compose.resources.pluralStringResource
@@ -70,12 +71,15 @@ internal fun MonthSelector(
     canGoNewer: Boolean,
     onOlder: () -> Unit,
     onNewer: () -> Unit,
+    /** Every month at once is on show; the arrows rest then. */
+    allMonths: Boolean = false,
+    /** null = this screen shows single months only. */
+    onAllMonths: ((Boolean) -> Unit)? = null,
 ) {
-    val label = remember(month) {
-        monthTitle(month)
-    }
+    val monthLabel = remember(month) { monthTitle(month) }
+    val label = if (allMonths) stringResource(Res.string.spending_all_months) else monthLabel
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onOlder, enabled = canGoOlder) {
+        IconButton(onClick = onOlder, enabled = canGoOlder && !allMonths) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(Res.string.spending_older_month))
         }
         Text(
@@ -83,18 +87,32 @@ internal fun MonthSelector(
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.weight(1f),
         )
-        IconButton(onClick = onNewer, enabled = canGoNewer) {
+        if (onAllMonths != null) {
+            FilterChip(
+                selected = allMonths,
+                onClick = { onAllMonths(!allMonths) },
+                label = { Text(stringResource(Res.string.spending_history_all)) },
+                modifier = Modifier.a11yTarget(),
+            )
+        }
+        IconButton(onClick = onNewer, enabled = canGoNewer && !allMonths) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(Res.string.spending_newer_month))
         }
     }
 }
 
 @Composable
-internal fun CategoriesCard(state: SpendingState, onCategoryClick: (String) -> Unit, onAddBudget: () -> Unit) {
-    val budgets = state.budgets.associateBy { it.category }
+internal fun CategoriesCard(
+    state: SpendingState,
+    onCategoryClick: (String) -> Unit,
+    onAddBudget: () -> Unit,
+    /** A budget is per month: false = none is shown or set here. */
+    budgets: Boolean = true,
+) {
+    val limits = state.budgets.associateBy { it.category }
     val spent = state.categories.associateBy { it.category }
     // Categories with spending or a budget, in the core's vocabulary order.
-    val shown = SpendingLines.CATEGORIES.filter { it in spent || it in budgets }
+    val shown = SpendingLines.CATEGORIES.filter { it in spent || it in limits }
     TitledCard(stringResource(Res.string.spending_categories), spacing = 8.dp) {
         if (shown.isEmpty()) {
             Text(
@@ -104,7 +122,7 @@ internal fun CategoriesCard(state: SpendingState, onCategoryClick: (String) -> U
             )
         }
         shown.forEach { category ->
-            CategoryRow(category, spent[category]?.eur ?: 0.0, budgets[category]) { onCategoryClick(category) }
+            CategoryRow(category, spent[category]?.eur ?: 0.0, limits[category], onClick = if (budgets) ({ onCategoryClick(category) }) else null)
         }
         val total = state.categories.sumOf { it.eur }
         if (shown.isNotEmpty()) {
@@ -113,7 +131,7 @@ internal fun CategoriesCard(state: SpendingState, onCategoryClick: (String) -> U
                 Text(StringHelper.formatAmountToString(total), style = MaterialTheme.typography.titleSmall, modifier = Modifier.rowValue())
             }
         }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        if (budgets) Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             OutlinedButton(onClick = onAddBudget, modifier = Modifier.a11yTarget()) {
                 Text(stringResource(Res.string.spending_add_budget))
             }
@@ -122,11 +140,11 @@ internal fun CategoriesCard(state: SpendingState, onCategoryClick: (String) -> U
 }
 
 @Composable
-private fun CategoryRow(category: String, eur: Double, budget: SpendingLines.BudgetStatus?, onClick: () -> Unit) {
+private fun CategoryRow(category: String, eur: Double, budget: SpendingLines.BudgetStatus?, onClick: (() -> Unit)?) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(vertical = 4.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -223,7 +241,12 @@ internal fun HistoryCard(history: SpendingLines.SpendHistory?, category: String?
 }
 
 @Composable
-internal fun MerchantsCard(merchants: List<SpendingLines.MerchantSpend>, onMerchantClick: (SpendingLines.MerchantSpend) -> Unit) {
+internal fun MerchantsCard(
+    merchants: List<SpendingLines.MerchantSpend>,
+    /** What the list stands for: another one starts at its top again. */
+    listKey: Any?,
+    onMerchantClick: (SpendingLines.MerchantSpend) -> Unit,
+) {
     if (merchants.isEmpty()) return
     TitledCard(stringResource(Res.string.spending_merchants), spacing = 8.dp) {
         Text(
@@ -231,7 +254,7 @@ internal fun MerchantsCard(merchants: List<SpendingLines.MerchantSpend>, onMerch
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        merchants.forEach { m ->
+        Stepped(merchants, listKey) { m ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

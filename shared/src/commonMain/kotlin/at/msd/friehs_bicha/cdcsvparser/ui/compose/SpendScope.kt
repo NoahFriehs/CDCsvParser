@@ -1,14 +1,12 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 /**
- * The scope of the parse-screen money-spent card: which outflow ledger
- * the card's number covers. No Android imports on purpose (JVM-tested).
+ * Which ledger the overview's money-spent tile covers. What went into the
+ * portfolio is no spending: it has its own tile. No Android imports on
+ * purpose (JVM-tested).
  */
 enum class SpendScope {
-    /** The wallet (crypto) scope's fiat outflows. */
-    WALLET,
-
-    /** The card scope's outflows. */
+    /** The card payments, less their refunds. */
     CARD,
 
     /** A bank account's payments (its credits are no refunds). */
@@ -16,67 +14,31 @@ enum class SpendScope {
 }
 
 /**
- * Pure (JVM-tested) resolution of the parse-screen money-spent card.
- *
- * The card shows ONE number. When the model holds two or more of the
- * ledgers (wallet, card, bank account), every present one posts its number
- * and the scope chip ([chipVisible], [scopes]) toggles which one the card
- * covers. There is no sum over them: money put into coins and money spent
- * are different figures (and bank money sent to an exchange would count
- * twice). In a single-scope model nothing disambiguates: the chip stays
- * hidden and the card shows that ledger's number.
- *
- * [scope] is the EFFECTIVE scope after the stale-selection fallback below;
- * [text] is the number to render for it.
+ * Pure (JVM-tested) resolution of the money-spent tile: ONE number. With
+ * both ledgers in the model the chips ([scopes]) pick the one shown; there
+ * is no sum over them here (the Spending screen has it). [scope] and [text]
+ * are null when the model has no spending: no tile.
  */
 data class SpendCard(
-    val chipVisible: Boolean,
-    val scope: SpendScope,
+    val scope: SpendScope?,
     val text: String?,
-    /** The selectable scopes, in chip order (empty when the chip is hidden). */
+    /** The selectable scopes, in chip order (empty = no chips). */
     val scopes: List<SpendScope> = emptyList(),
 ) {
+    val chipVisible: Boolean get() = scopes.isNotEmpty()
+
     companion object {
         /**
-         * Resolves the posted scope texts for the chip's selection.
-         *
-         * @param walletText the wallet (crypto) scope number; null when the
-         *   model has no crypto transactions
-         * @param cardText the card scope number; null when the model has no
-         *   card transactions (bank account rows are no card rows)
-         * @param requested the chip selection; null = no selection yet
+         * @param cardText the cards' number; null without card payments
          * @param bankText the bank accounts' number; null without one
-         *
-         * The default scope is the first present of wallet, card, bank - the
-         * number the card has always shown. A selection whose scope has no
-         * posted number (the chip state survives a model change) falls back
-         * to that default, so the card always renders a number that exists.
+         * @param requested the chip selection; null = none yet. One whose
+         *   scope has no number (it outlives a model change) falls back to
+         *   the first present scope.
          */
-        fun resolve(
-            walletText: String?,
-            cardText: String?,
-            requested: SpendScope?,
-            bankText: String? = null,
-        ): SpendCard {
-            val present = listOfNotNull(
-                SpendScope.WALLET.takeIf { walletText != null },
-                SpendScope.CARD.takeIf { cardText != null },
-                SpendScope.BANK.takeIf { bankText != null },
-            )
-            val mixed = present.size >= 2
-            val fallback = present.firstOrNull() ?: SpendScope.WALLET
-            val effective = requested?.takeIf { it in present } ?: fallback
-            val text = when (effective) {
-                SpendScope.WALLET -> walletText
-                SpendScope.CARD -> cardText
-                SpendScope.BANK -> bankText
-            }
-            return SpendCard(
-                chipVisible = mixed,
-                scope = effective,
-                text = text,
-                scopes = if (mixed) present else emptyList(),
-            )
+        fun resolve(cardText: String?, bankText: String?, requested: SpendScope?): SpendCard {
+            val texts = listOf(SpendScope.CARD to cardText, SpendScope.BANK to bankText).filter { it.second != null }
+            val shown = texts.firstOrNull { it.first == requested } ?: texts.firstOrNull()
+            return SpendCard(shown?.first, shown?.second, if (texts.size > 1) texts.map { it.first } else emptyList())
         }
     }
 }

@@ -30,11 +30,9 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_outside_name
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_payments
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_security_subtitle
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_transactions
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_bank_balance
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_cash_negative_note
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_cash_note
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_cost_and_pnl
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_open_spending
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_part_card
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_part_cash
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_part_crypto
@@ -65,9 +63,10 @@ internal fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
     // currency name with the app wallet: mark it, or two rows read alike.
     val name = row.title ?: row.name
     val displayName = if (row.isOutside) stringResource(Res.string.wallet_outside_name, name) else name
-    val subtitle = when (row.part) {
-        WalletPart.SECURITIES -> stringResource(Res.string.wallet_security_subtitle, row.name, formatAmountToString(row.amountValue, 6, "").trim())
-        WalletPart.CARD -> pluralStringResource(Res.plurals.wallet_payments, row.transactionCount, row.transactionCount)
+    val subtitle = when {
+        row.part == WalletPart.SECURITIES -> stringResource(Res.string.wallet_security_subtitle, row.name, formatAmountToString(row.amountValue, 6, "").trim())
+        // An account's amount is its value: once is enough.
+        row.isCard -> pluralStringResource(Res.plurals.wallet_transactions, row.transactionCount, row.transactionCount)
         // The bookkeeping entries carry no rows of their own.
         else -> if (row.isOutside) row.amountText else row.amountText + " · " +
             pluralStringResource(Res.plurals.wallet_transactions, row.transactionCount, row.transactionCount)
@@ -166,7 +165,7 @@ internal fun partLabel(part: WalletPart): StringResource = when (part) {
 
 /** The part's totals: value, and cost + profit where they mean something. */
 @Composable
-internal fun PartSummaryCard(summary: PartSummary, onOpenSpending: () -> Unit) {
+internal fun PartSummaryCard(summary: PartSummary) {
     Card(shape = CardCorners, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(partLabel(summary.part)), style = MaterialTheme.typography.labelLarge)
@@ -176,12 +175,6 @@ internal fun PartSummaryCard(summary: PartSummary, onOpenSpending: () -> Unit) {
                     pluralStringResource(Res.plurals.wallets_unpriced, summary.unpriced, summary.unpriced),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            summary.bankEur?.let {
-                Text(
-                    stringResource(Res.string.wallets_bank_balance, formatAmountToString(it)),
-                    style = MaterialTheme.typography.bodyMedium.tabular(),
                 )
             }
             if (summary.costUnknown) {
@@ -213,20 +206,21 @@ internal fun PartSummaryCard(summary: PartSummary, onOpenSpending: () -> Unit) {
                     color = trendColor(pnlEur),
                 )
             }
-            when (summary.part) {
-                WalletPart.CASH -> Text(
-                    // A negative buffer is EUR the export shows spent but never
-                    // arriving: net worth counts it as 0, so say so here.
-                    stringResource(
-                        if (summary.negativeLeftOut) Res.string.wallets_cash_negative_note else Res.string.wallets_cash_note,
-                    ),
+            if (summary.part == WalletPart.CASH) {
+                Text(
+                    stringResource(Res.string.wallets_cash_note),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                WalletPart.CARD -> TextButton(onClick = onOpenSpending, modifier = Modifier.a11yTarget()) {
-                    Text(stringResource(Res.string.wallets_open_spending))
+                // A currency below zero is money the export shows spent but never
+                // arriving: net worth counts it as 0, so say so here.
+                if (summary.negativeLeftOut) {
+                    Text(
+                        stringResource(Res.string.wallets_cash_negative_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-                else -> Unit
             }
         }
     }

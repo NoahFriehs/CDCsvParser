@@ -47,7 +47,7 @@ internal fun cashSubline(data: ParseData?): String? {
 
 /** The bank scope's balance under its money spent: entered by the user, or the statement's net flow. */
 @Composable
-internal fun bankSubline(data: ParseData?, scope: SpendScope): String? {
+internal fun bankSubline(data: ParseData?, scope: SpendScope?): String? {
     val balance = data?.bankBalance ?: return null
     if (scope != SpendScope.BANK) return null
     return stringResource(if (data.bankAnchored) Res.string.bank_balance_known else Res.string.bank_balance_flow, balance)
@@ -77,6 +77,8 @@ fun MetricCard(
     valueStyle: TextStyle = CardValueStyle,
     /** A small line under the value (e.g. the cash beside the asset value). */
     subline: String? = null,
+    /** Controls that pick what the value covers, under the label. */
+    controls: (@Composable () -> Unit)? = null,
 ) {
     Card(
         modifier = modifier,
@@ -112,6 +114,7 @@ fun MetricCard(
                     maxLines = 2,
                 )
             }
+            if (controls != null) Box(modifier = Modifier.padding(top = 8.dp)) { controls() }
             if (value != null) {
                 Text(
                     text = value,

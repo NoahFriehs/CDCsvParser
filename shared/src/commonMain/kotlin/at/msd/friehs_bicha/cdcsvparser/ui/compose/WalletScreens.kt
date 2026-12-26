@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -63,6 +64,8 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.sort_transactions
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_baseline_price
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_estimated_price
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_no_match
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_only_card
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_open_spending
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallets_show_outside
 import at.msd.friehs_bicha.cdcsvparser.ui.display.APPROX_PREFIX
 import at.msd.friehs_bicha.cdcsvparser.ui.display.PartSummary
@@ -125,6 +128,14 @@ fun WalletViewScreen(
     val revealed = remember { mutableStateOf(false) }
     ScrollToTopOnReselect(TopTab.HOLDINGS, listState)
     Scaffold { padding ->
+        // Card payments alone: nothing is held, and they are listed on the Spending screen.
+        if (summaries.isEmpty() && allRows.isNotEmpty() && allRows.none { it.isOutside }) {
+            Column(modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp)) {
+                SectionEmpty(stringResource(Res.string.wallets_only_card))
+                TextButton(onClick = onOpenSpending, modifier = Modifier.a11yTarget()) { Text(stringResource(Res.string.wallets_open_spending)) }
+            }
+            return@Scaffold
+        }
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -155,7 +166,7 @@ fun WalletViewScreen(
                             }
                         }
                     }
-                    summaries.firstOrNull { it.part == part }?.let { PartSummaryCard(it, onOpenSpending) }
+                    summaries.firstOrNull { it.part == part }?.let { PartSummaryCard(it) }
                     // Filter, sort key and direction share one row, so the
                     // list starts high on the screen.
                     Row(

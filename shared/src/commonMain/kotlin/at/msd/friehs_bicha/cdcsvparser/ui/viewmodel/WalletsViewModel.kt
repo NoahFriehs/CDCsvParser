@@ -12,6 +12,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.PartSummary
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletSortKey
+import at.msd.friehs_bicha.cdcsvparser.ui.display.isBankAccount
 import at.msd.friehs_bicha.cdcsvparser.ui.display.partSummaries
 import at.msd.friehs_bicha.cdcsvparser.ui.display.sortWalletRows
 import at.msd.friehs_bicha.cdcsvparser.ui.display.walletPartOf
@@ -32,8 +33,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
- * The wallets as pre-formatted rows, one part (crypto, securities, card,
- * cash) at a time, with the part totals, user-driven sorting and search on
+ * The wallets as pre-formatted rows, one part (crypto, securities, cash)
+ * at a time, with the part totals, user-driven sorting and search on
  * top. Outside wallets (transfer bookkeeping) show only on request.
  */
 class WalletsViewModel(
@@ -105,7 +106,7 @@ class WalletsViewModel(
     }
 
     /**
-     * Shows the part [walletId] belongs to: a screen opened on a card wallet
+     * Shows the part [walletId] belongs to: a screen opened on a bank account
      * must not start on the crypto part, where that wallet is not listed.
      */
     fun showPartOf(walletId: Int) {
@@ -134,4 +135,4 @@ class WalletsViewModel(
 
 /** The part [walletId] sits in; null = not (yet) loaded. */
 internal fun partOfWallet(wallets: List<Wallet>, walletId: Int): WalletPart? =
-    wallets.firstOrNull { it.walletId == walletId }?.let { walletPartOf(it.currencyType, it.isCard) }
+    wallets.firstOrNull { it.walletId == walletId }?.let { walletPartOf(it.currencyType, it.isCard, it.isBankAccount) }

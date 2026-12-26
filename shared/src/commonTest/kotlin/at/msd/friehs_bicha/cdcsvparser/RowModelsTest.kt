@@ -44,6 +44,7 @@ import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import kotlinx.datetime.LocalDateTime
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -630,21 +631,31 @@ class RowModelsTest {
         assertEquals(-42.5, transactionRow(cardRow("card", -42.5)).nativeSigned, 1e-9)
         val curve = Wallet(0, "EUR", 100.0, isCard = true, typeString = "Shop").apply { transactions.add(cardRow("curve", 100.0)) }
         val card = Wallet(1, "EUR", -100.0, isCard = true, typeString = "Shop").apply { transactions.add(cardRow("card", -100.0)) }
-        assertEquals(200.0, partSummaries(listOf(curve, card).map(::walletRow)).single().valueEur, 1e-9)
+        assertEquals(listOf(-100.0, -100.0), listOf(curve, card).map { walletRow(it).assetValue })
+    }
+
+    private fun giro(eur: Double) =
+        Wallet(0, "EUR", eur, isCard = true, typeString = "Giro").apply { transactions.add(bankRow(1, "EUR", eur, eur, "EUR")) }
+
+    @Test
+    fun aBankAccountIsCashAndAMerchantIsNoHolding() {
+        val summary = partSummaries(listOf(giro(3000.0), cardWallet("Shop", -500.0, 1)).map(::walletRow)).single()
+        assertEquals(WalletPart.CASH, summary.part)
+        assertEquals(3000.0, summary.valueEur, 1e-9)
+        assertEquals(1, summary.wallets)
+        // Card payments alone hold nothing.
+        assertTrue(partSummaries(listOf(walletRow(cardWallet("Shop", -500.0, 1)))).isEmpty())
     }
 
     @Test
-    fun theCardPartCountsNoBankAccount() {
-        val bank = Wallet(0, "EUR", 3000.0, isCard = true, typeString = "Giro").apply { transactions.add(bankRow(1, "EUR", 3000.0, 3000.0, "EUR")) }
-        val card = cardWallet("Shop", -500.0, 1)
-        val both = partSummaries(listOf(bank, card).map(::walletRow)).single()
-        assertEquals(500.0, both.valueEur, 1e-9)
-        assertEquals(3000.0, both.bankEur!!, 1e-9)
-        // Alone, an account shows its balance - an overdraft stays negative.
-        val overdrawn = Wallet(0, "EUR", -20.0, isCard = true).apply { transactions.add(bankRow(1, "EUR", -20.0, -20.0, "EUR")) }
-        val alone = partSummaries(listOf(walletRow(overdrawn))).single()
-        assertEquals(-20.0, alone.valueEur, 1e-9)
-        assertNull(alone.bankEur)
+    fun anOverdrawnAccountIsDebtTheAppsCashBelowZeroIsNot() {
+        // As in the net worth: the account counts with its sign, the cash nobody saw arriving as 0.
+        val overdrawn = partSummaries(listOf(walletRow(giro(-20.0)))).single()
+        assertEquals(-20.0, overdrawn.valueEur, 1e-9)
+        assertFalse(overdrawn.negativeLeftOut)
+        val both = partSummaries(listOf(giro(3000.0), Wallet(1, "EUR", -47.32)).map(::walletRow)).single()
+        assertEquals(3000.0, both.valueEur, 1e-9)
+        assertTrue(both.negativeLeftOut)
     }
 
     @Test

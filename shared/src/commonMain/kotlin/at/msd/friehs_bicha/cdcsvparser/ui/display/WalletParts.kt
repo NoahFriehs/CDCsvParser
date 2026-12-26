@@ -5,6 +5,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 
 /** The groups the wallets screen shows one at a time. */
+/** [CARD] = a merchant of a card export: spending, listed on the Spending screen and in no part of the Holdings. */
 enum class WalletPart { CRYPTO, SECURITIES, CARD, CASH }
 
 /** Securities booked as wallets keyed by their ISIN (Trade Republic). */
@@ -55,15 +56,16 @@ object Securities {
     }
 }
 
-/** Which part a wallet of [currencyType] belongs to. */
-fun walletPartOf(currencyType: String, isCard: Boolean): WalletPart = when {
+/** Which part a wallet of [currencyType] belongs to; a bank account ([isBank]) rides the card ledger and is cash. */
+fun walletPartOf(currencyType: String, isCard: Boolean, isBank: Boolean = false): WalletPart = when {
+    isBank -> WalletPart.CASH
     isCard -> WalletPart.CARD
     FiatCash.isFiat(currencyType) -> WalletPart.CASH
     Securities.isIsin(currencyType) -> WalletPart.SECURITIES
     else -> WalletPart.CRYPTO
 }
 
-/** A part's totals; [costEur] / [pnlEur] are null where cost means nothing (cash, card). */
+/** A part's totals; [costEur] / [pnlEur] are null where cost means nothing (cash). */
 data class PartSummary(
     val part: WalletPart,
     val valueEur: Double,
@@ -80,8 +82,6 @@ data class PartSummary(
     val valueEstimated: Boolean = false,
     /** Holdings left out of [valueEur]: no price of them is known yet. */
     val unpriced: Int = 0,
-    /** The bank accounts' balance next to the card spending; null = none, or the part holds nothing else. */
-    val bankEur: Double? = null,
     /** A currency below zero is left out of [valueEur], as in the net worth. */
     val negativeLeftOut: Boolean = false,
 ) {
@@ -95,27 +95,18 @@ data class PartSummary(
  * bookkeeping) wallets are left out: they mirror coins that left the app.
  */
 fun partSummaries(rows: List<WalletRow>): List<PartSummary> =
-    WalletPart.entries.mapNotNull { part ->
+    WalletPart.entries.filter { it != WalletPart.CARD }.mapNotNull { part ->
         val inPart = rows.filter { it.part == part && !it.isOutside }
         if (inPart.isEmpty()) return@mapNotNull null
         val value = inPart.sumOf { it.assetValue }
-        // The card part is spending: shown as the amount spent.
-        if (part == WalletPart.CARD) {
-            // A bank account's balance is no spending: it stands next to it, or alone.
-            val (banks, cards) = inPart.partition { it.isBank }
-            val balance = banks.sumOf { it.assetValue }
-            return@mapNotNull if (cards.isEmpty()) PartSummary(part, balance, null, null, null, inPart.size)
-            else PartSummary(
-                part, kotlin.math.abs(cards.sumOf { it.assetValue }), null, null, null, inPart.size,
-                bankEur = balance.takeIf { banks.isNotEmpty() },
-            )
-        }
         val unpriced = inPart.count { it.unpriced }
         // Per currency, like [cashOnExchange]: euros below zero take nothing from the dollars.
+        // An overdrawn bank account is a debt and counts with its sign.
         if (part == WalletPart.CASH) {
-            val balances = inPart.groupBy { it.currencyType }.values.map { rows -> rows.sumOf { it.assetValue } }
+            val (banks, fiat) = inPart.partition { it.isBank }
+            val balances = fiat.groupBy { it.currencyType }.values.map { rows -> rows.sumOf { it.assetValue } }
             return@mapNotNull PartSummary(
-                part, balances.sumOf { it.coerceAtLeast(0.0) }, null, null, null, inPart.size,
+                part, balances.sumOf { it.coerceAtLeast(0.0) } + banks.sumOf { it.assetValue }, null, null, null, inPart.size,
                 unpriced = unpriced, negativeLeftOut = balances.any { it <= -0.005 },
             )
         }

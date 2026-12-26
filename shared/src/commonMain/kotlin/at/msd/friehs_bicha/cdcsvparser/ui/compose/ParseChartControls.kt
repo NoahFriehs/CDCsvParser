@@ -70,7 +70,6 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.series_portfolio_value
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.series_spent
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spend_scope_bank
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spend_scope_card
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.spend_scope_wallet
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.timeframe_15m
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.timeframe_6h
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.timeframe_day
@@ -464,7 +463,6 @@ internal val ChartSeries.labelRes: StringResource
 /** String resource for a money-spent scope chip (mixed model). */
 internal val SpendScope.labelRes: StringResource
     get() = when (this) {
-        SpendScope.WALLET -> Res.string.spend_scope_wallet
         SpendScope.CARD -> Res.string.spend_scope_card
         SpendScope.BANK -> Res.string.spend_scope_bank
     }

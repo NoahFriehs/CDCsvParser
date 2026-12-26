@@ -316,7 +316,10 @@ fun AppNavHost(showLoginFirst: Boolean) {
                         }
                         composable<SpendingRoute> {
                             SecureWhileShown()
-                            SpendingScreen(onImport = imports.pickFile)
+                            SpendingScreen(
+                                onImport = imports.pickFile,
+                                onOpenRows = { label, ids -> navController.navigate(DrillRowsRoute(label, ids)) },
+                            )
                         }
                         composable<WrapUpRoute> {
                             SecureWhileShown()

@@ -47,6 +47,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_merge_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_merge_undo
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_merge_with
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_pick_category
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_show_payments
 import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.util.randomId
@@ -134,6 +135,8 @@ internal fun CategoryPickerDialog(
     /** Drops the user's own category; null = there is none to drop. */
     onAutomatic: (() -> Unit)?,
     onMerge: () -> Unit,
+    /** Shows the merchant's payments, all months. */
+    onPayments: () -> Unit,
     onUndoMerge: (SpendingLines.Merge) -> Unit,
 ) {
     AlertDialog(
@@ -144,6 +147,9 @@ internal fun CategoryPickerDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                TextButton(onClick = onPayments, modifier = Modifier.a11yTarget()) {
+                    Text(stringResource(Res.string.spending_show_payments))
+                }
                 Text(stringResource(Res.string.spending_pick_category), style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(4.dp))
                 if (onAutomatic != null) {

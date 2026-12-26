@@ -8,12 +8,11 @@
     <string name="assets_value_label">Depotwert</string>
     <string name="assets_value_cash">+ %1$s Guthaben</string>
     <string name="assets_value_cash_no_rate">+ %1$s Guthaben (noch kein Kurs)</string>
-    <string name="money_spent_label">Geld ausgegeben</string>
+    <string name="money_spent_label">Geld ausgegeben, insgesamt</string>
     <string name="profit_loss">Gewinn/Verlust</string>
     <string name="rewards_earned">Erhaltene Belohnungen</string>
     <!-- Scope-Chips der „Geld ausgegeben“-Karte (nur gemischtes
          Wallet+Karten-Modell): welche Buchhaltung die eine Zahl deckt. -->
-    <string name="spend_scope_wallet">Wallet</string>
     <string name="spend_scope_card">Karte</string>
     <string name="spend_scope_bank">Konto</string>
     <string name="bank_balance_flow">Saldo aus Umsätzen: %1$s</string>
@@ -575,10 +574,11 @@
     <string name="spending_add_budget">Budget festlegen</string>
     <string name="spending_budget_progress">%1$s von %2$s (%3$d %)</string>
     <string name="spending_merchants">Händler</string>
-    <string name="spending_merchants_help">Tippen Sie auf einen Händler, um ihn einer anderen Kategorie zuzuordnen; das gilt für alle seine Zahlungen.</string>
+    <string name="spending_merchants_help">Tippen Sie auf einen Händler für seine Zahlungen oder für eine andere Kategorie; sie gilt dann für alle seine Zahlungen.</string>
     <string name="spending_category_set_by_you">%1$s (von Ihnen gewählt)</string>
     <string name="spending_history">Verlauf</string>
     <string name="spending_history_all">Alle</string>
+    <string name="spending_all_months">Alle Monate</string>
     <string name="spending_history_empty">Noch keine Ausgaben.</string>
     <string name="spending_history_average">Ø %1$s pro Monat</string>
     <string name="spending_history_budget">Budget %1$s</string>
@@ -639,6 +639,7 @@
     <string name="spending_merge_none">Kein anderer Händler passt.</string>
     <string name="spending_merge_includes">Enthält %1$s</string>
     <string name="spending_merge_undo">Zusammenführung aufheben</string>
+    <string name="spending_show_payments">Alle Zahlungen anzeigen</string>
     <string name="category_groceries">Lebensmittel</string>
     <string name="category_dining">Essen &amp; Trinken</string>
     <string name="category_transport">Mobilität</string>
@@ -815,10 +816,10 @@
     <string name="wallets_part_card">Karte</string>
     <string name="wallets_part_cash">Guthaben</string>
     <string name="wallets_cost_and_pnl">Investiert %1$s · %2$s</string>
-    <string name="wallets_cash_note">Guthaben in der App und beim Broker.</string>
+    <string name="wallets_cash_note">Guthaben in der App, beim Broker und auf Bankkonten.</string>
+    <string name="wallets_only_card">Keine Positionen: Diese Daten enthalten nur Kartenzahlungen. Sie stehen unter Ausgaben.</string>
     <string name="wallets_no_match">Keine Position passt zu „%1$s“.</string>
     <string name="allocation_without_negative">Ohne Positionen unter null.</string>
-    <string name="wallets_bank_balance">Bankkonten: %1$s</string>
     <plurals name="wallets_unpriced">
         <item quantity="one">Ohne %1$d Position, die noch keinen Preis hat</item>
         <item quantity="other">Ohne %1$d Positionen, die noch keinen Preis haben</item>

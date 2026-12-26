@@ -10,6 +10,12 @@ import kotlin.test.assertTrue
 class SpendingLinesTest {
 
     @Test
+    fun aMerchantsRowsAreAskedForByItsShownName() {
+        assertEquals("MERCHANTROWS;A;;B", SpendingLines.merchantRowsQuery("A;B"))
+        assertEquals(listOf(4, 17), SpendingLines.parseMerchantRows(listOf("MROW;4", "MROW;x", "MER;1", "MROW;17")))
+    }
+
+    @Test
     fun opensOnTheNewestMonthWithDataAndKeepsTheCurrentOne() {
         val now = YearMonth(2026, 12)
         val (months, open) = SpendingLines.months(listOf(YearMonth(2026, 2), YearMonth(2026, 3)), now)

@@ -94,13 +94,14 @@ fun walletRow(wallet: Wallet, transfer: TransferCost.Cost? = null): WalletRow {
     // A Curve payment is booked with the other sign: its wallet's raw amount is not what was spent.
     val curve = wallet.isCard && wallet.transactions.any { it.isCurve }
     val amount = if (mixed || curve) assetValue else wallet.amount
-    val part = walletPartOf(wallet.currencyType, wallet.isCard)
+    val isBank = wallet.isBankAccount
+    val part = walletPartOf(wallet.currencyType, wallet.isCard, isBank)
     val holding = part == WalletPart.CRYPTO || part == WalletPart.SECURITIES
     val moved = transfer?.takeIf { holding && !wallet.isOutsideWallet }
     val costUnknown = moved != null && !moved.known
     val cost = wallet.moneySpent.toDouble() + (moved?.eur ?: 0.0)
     // Foreign cash without a cached FX rate has an unknown value, not 0 €.
-    val cash = part == WalletPart.CASH && !wallet.isOutsideWallet
+    val cash = part == WalletPart.CASH && !isBank && !wallet.isOutsideWallet
     val unpriced = (holding || cash) && wallet.amount.toDouble() != 0.0 && unitPriceEur(wallet.currencyType) <= 0.0
     val priceEstimated = part == WalletPart.SECURITIES && !unpriced && StockPriceStore.isEstimated(wallet.currencyType)
     var percentProfit = assetValue / cost * 100
@@ -139,7 +140,7 @@ fun walletRow(wallet: Wallet, transfer: TransferCost.Cost? = null): WalletRow {
         percentProfit = shownPercent,
         isOutside = wallet.isOutsideWallet,
         isCard = wallet.isCard,
-        isBank = wallet.isCard && wallet.transactions.any { it.isBank },
+        isBank = isBank,
         part = part,
         title = if (part == WalletPart.SECURITIES) {
             Securities.nameFrom(wallet.transactions.map { it.description })
@@ -190,8 +191,8 @@ fun sortWalletRows(
     // Asset" the raw amount in the wallet's own unit.
     val byValue: (WalletRow) -> Double? = when (key) {
         // A card merchant's value is a payment (negative in most exports): by its size.
-        WalletSortKey.AMOUNT -> { it -> if (it.isCard) abs(it.assetValue) else it.assetValue }
-        WalletSortKey.ASSET_VALUE -> { it -> if (it.isCard) abs(it.amountValue) else it.amountValue }
+        WalletSortKey.AMOUNT -> { it -> if (it.part == WalletPart.CARD) abs(it.assetValue) else it.assetValue }
+        WalletSortKey.ASSET_VALUE -> { it -> if (it.part == WalletPart.CARD) abs(it.amountValue) else it.amountValue }
         WalletSortKey.PERCENT -> { it -> it.percentProfit }
         WalletSortKey.TRANSACTIONS -> { it -> it.transactionCount.toDouble() }
     }

@@ -69,10 +69,10 @@ fun ParseScreen(
     currentPrices: Map<String, Double>,
     /** The asset cards show the offline placeholder. */
     noInternet: Boolean,
-    /** The money-spent card's scope-chip selection (a mixed wallet+card
-     *  model only); null = no selection yet (the model's default scope).
-     *  Owned by `OverviewViewModel` on purpose: a recreated screen re-reads
-     *  it, so the selection survives navigation round-trips and theme toggles. */
+    /** The money-spent tile's scope chip (card and bank payments in one
+     *  model only); null = no selection yet. Owned by `OverviewViewModel` on
+     *  purpose: a recreated screen re-reads it, so the selection survives
+     *  navigation round-trips and theme toggles. */
     spendScope: SpendScope? = null,
     onSpendScopeChanged: (SpendScope) -> Unit = {},
     /** The chart panel's wallet scope (currency); null = the aggregate view.
