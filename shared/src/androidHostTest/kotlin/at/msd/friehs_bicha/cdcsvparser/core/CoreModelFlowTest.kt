@@ -9,6 +9,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceStore
 import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import at.msd.friehs_bicha.cdcsvparser.util.SessionFiles
+import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.writeText
 import at.msd.friehs_bicha.cdcsvparser.util.appendText
 import at.msd.friehs_bicha.cdcsvparser.util.readLines
@@ -337,6 +338,83 @@ class CoreModelFlowTest {
         assertEquals(setOf("a.csv", "b.csv"), ImportDispatch.historyFiles().map { it.name }.toSet())
         assertEquals(emptyList<String>(), onDisk("row-"))
         assertFalse(File(tmp.root, "save/state").exists())
+    }
+
+    /** Switches the mode on while nothing in [dir] can be deleted; what the switch answered. */
+    private suspend fun keepNothingWithLocked(dir: File): Boolean {
+        assertTrue(dir.setWritable(false))
+        return try {
+            CoreService.setKeepNothing(true)
+        } finally {
+            dir.setWritable(true)
+        }
+    }
+
+    @Test
+    fun aSaveThatCannotBeDeletedIsReportedAndGoesAtTheNextStart() = runBlocking {
+        saved(listOf("row-a"))
+        val save = File(tmp.root, "save")
+        File(save, "state").writeText("x")
+        assertFalse(keepNothingWithLocked(save))
+        assertTrue(File(save, "state").exists())
+        // The mode is on all the same, so the next start tries again.
+        assertTrue(StartupPrefs.keepNothing)
+        CoreService.clearStoredData()
+        assertFalse(File(save, "state").exists())
+    }
+
+    @Test
+    fun anImportFileThatCannotBeDeletedIsReported() = runBlocking {
+        file("a.csv", "h", "row-a")
+        assertFalse(keepNothingWithLocked(tmp.root))
+        assertEquals(listOf("a.csv"), onDisk("row-a"))
+        CoreService.clearStoredData()
+        assertEquals(emptyList<String>(), onDisk("row-a"))
+    }
+
+    @Test
+    fun aWipeThatDeletedEverythingNamesNoStep() = runBlocking {
+        file("a.csv", "h", "row-a")
+        saveFile()
+        assertEquals(emptySet<DataWipe.Step>(), CoreService.deleteAllData().failed)
+        assertEquals(emptyList<String>(), onDisk("row-a"))
+        assertFalse(File(tmp.root, "save/state").exists())
+    }
+
+    @Test
+    fun aWipeNamesTheSaveItCouldNotDeleteAndDoesTheRest() = runBlocking {
+        file("a.csv", "h", "row-a")
+        val save = saveFile().parentFile!!
+        assertTrue(save.setWritable(false))
+        try {
+            assertEquals(setOf(DataWipe.Step.CORE_SAVE_FILES), CoreService.deleteAllData().failed)
+        } finally {
+            save.setWritable(true)
+        }
+        assertEquals(emptyList<String>(), onDisk("row-a"))
+    }
+
+    @Test
+    fun aWipeNamesAStepThatThrewAndALogItCouldNotEmpty() = runBlocking {
+        // A directory in the log's place cannot be written.
+        assertTrue(File(CoreService.logFilePath).mkdirs())
+        wipeHooks = object : WipeHooks {
+            override suspend fun deleteLegacyDatabase() = error("locked")
+            override suspend fun clearPreferences() = Unit
+            override suspend fun deleteSyncFiles() = true
+            override suspend fun clearWidgets() = true
+        }
+        try {
+            assertEquals(setOf(DataWipe.Step.LEGACY_DB, DataWipe.Step.LOGS), CoreService.deleteAllData().failed)
+        } finally {
+            wipeHooks = null
+        }
+    }
+
+    /** A save on the disk, where the core would have written it. */
+    private fun saveFile() = File(CoreService.savePath, "state").apply {
+        parentFile!!.mkdirs()
+        writeText("x")
     }
 
     @Test

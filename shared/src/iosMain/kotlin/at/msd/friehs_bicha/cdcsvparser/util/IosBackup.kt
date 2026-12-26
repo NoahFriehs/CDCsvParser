@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.util
 
 import at.msd.friehs_bicha.cdcsvparser.core.DataWipe
+import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.io.files.Path
 import platform.Foundation.NSNotificationCenter
@@ -30,6 +31,7 @@ internal object IosBackup {
     }
 
     fun exclude(files: Path) = EXCLUDED.map { Path(files, it) }.filter { it.exists() }.forEach { path ->
-        NSURL.fileURLWithPath(path.toString()).setResourceValue(true, forKey = NSURLIsExcludedFromBackupKey, error = null)
+        val marked = NSURL.fileURLWithPath(path.toString()).setResourceValue(true, forKey = NSURLIsExcludedFromBackupKey, error = null)
+        if (!marked) FileLog.w("IosBackup", "${path.name} stays in the device backup: it could not be marked.")
     }
 }

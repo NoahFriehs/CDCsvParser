@@ -38,6 +38,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.account_delete_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.account_delete_offline
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.all_data_deleted
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.all_data_left
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.caches_already_empty
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.caches_deleted
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_backup_ask
@@ -55,6 +56,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.export_written
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_nothing_off_done
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_nothing_off_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_nothing_on_done
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_nothing_on_left
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_clear
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_clear_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_clear_question
@@ -253,21 +255,21 @@ class SettingsViewModel(
     suspend fun changeKeepNothing(on: Boolean): StringResource {
         val done = coreOrBusy { CoreService.setKeepNothing(on) } ?: return Res.string.core_busy
         return when {
-            !done -> Res.string.keep_nothing_off_failed
+            !done -> if (on) Res.string.keep_nothing_on_left else Res.string.keep_nothing_off_failed
             on -> Res.string.keep_nothing_on_done
             else -> Res.string.keep_nothing_off_done
         }
     }
 
-    /** false = the core was busy (its step runs first: nothing was deleted). */
-    suspend fun deleteAllData(): Boolean {
+    /** The wipe; the result for the snackbar. Busy = nothing was deleted (the core's step runs first). */
+    suspend fun deleteAllData(): StringResource {
         // A key still waiting to be stored would come back after the wipe.
         cgSave?.cancel()
         ccSave?.cancel()
-        coreOrBusy { CoreService.deleteAllData() } ?: return false
+        val result = coreOrBusy { CoreService.deleteAllData() } ?: return Res.string.core_busy
         readPreferences()
         BenchmarkChoice.reload()
-        return true
+        return if (result.failed.isEmpty()) Res.string.all_data_deleted else Res.string.all_data_left
     }
 
     /**
@@ -465,8 +467,7 @@ fun SettingsDestination(
         },
         onDeleteAllData = {
             scope.launch {
-                // Busy = nothing was deleted: say so, the confirm promised a wipe.
-                snack(if (viewModel.deleteAllData()) Res.string.all_data_deleted else Res.string.core_busy, long = true)
+                snack(viewModel.deleteAllData(), long = true)
             }
         },
         logVisible = viewModel.logVisible,

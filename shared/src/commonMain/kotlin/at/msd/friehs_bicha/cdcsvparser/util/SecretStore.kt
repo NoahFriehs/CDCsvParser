@@ -58,10 +58,10 @@ object SecretStore {
         }
     }
 
-    /** Deletes the file and forgets the cached values (the full data wipe). */
+    /** Deletes the file and forgets the cached values (the full data wipe); true when no file is left. */
     fun clear(): Boolean = synchronized(lock) {
         cache = mutableMapOf()
-        file().delete()
+        file().let { it.delete() || !it.exists() }
     }
 
     /** Forgets the cached values: the next read decrypts the file again. */

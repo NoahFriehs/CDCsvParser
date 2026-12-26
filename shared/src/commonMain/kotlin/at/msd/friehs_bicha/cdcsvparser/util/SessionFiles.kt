@@ -54,15 +54,17 @@ internal object SessionFiles {
         if (LocalData.keeps || !AppDirs.ready || dir.toString() != AppDirs.filesDir.toString()) onDisk
         else onDisk.filterNot(::isImportFile) + files.keys.map { Path(it) }
 
-    private fun onDisk(): List<Path> =
-        runCatching { SystemFileSystem.list(AppDirs.filesDir).filter(::isImportFile) }.getOrDefault(emptyList())
+    /** The import files on the disk; null when the directory cannot be listed. */
+    private fun onDisk(): List<Path>? =
+        runCatching { SystemFileSystem.list(AppDirs.filesDir).filter(::isImportFile) }.getOrNull()
 
     /** Reads the stored import files in; the caller then switches [LocalData] and deletes them. */
-    fun takeOver() = onDisk().forEach { files[it.toString()] = Entry(it.readBytes(), it.lastModified()) }
+    fun takeOver() = onDisk().orEmpty().forEach { files[it.toString()] = Entry(it.readBytes(), it.lastModified()) }
 
-    /** Deletes the import files on the disk; how many went. */
-    fun deleteFromDisk(): Int = onDisk().count { path ->
-        runCatching { SystemFileSystem.delete(path, mustExist = false) }.isSuccess
+    /** Deletes the import files on the disk; true when none is left. */
+    fun deleteFromDisk(): Boolean {
+        onDisk()?.forEach { path -> runCatching { SystemFileSystem.delete(path, mustExist = false) } }
+        return onDisk()?.isEmpty() ?: false
     }
 
     /** Writes the session's files back (data is kept again); throws when the disk refuses. */

@@ -30,8 +30,8 @@ import at.msd.friehs_bicha.cdcsvparser.util.SecretStore
  *
  * A failing step does NOT abort the rest of the wipe: the
  * stores are independent (one failing store must not leave the
- * caches and the history behind), and the result reports what
- * the core step managed to clear. The Firebase account and its
+ * caches and the history behind), and the result names the
+ * steps that left something. The Firebase account and its
  * cloud document are NOT touched - the wipe is client-side
  * state only (the account-delete path owns the cloud side).
  */
@@ -42,49 +42,50 @@ suspend fun CoreService.Companion.deleteAllData(): DataWipe.Result = withContext
     // of writing the caches deleted below back, and so does a queued import.
     WipeEpoch.bumpData()
     var coreStateCleared = false
-    var filesDeleted = 0
+    val failed = mutableSetOf<DataWipe.Step>()
     for (step in DataWipe.STEPS) try {
-        when (step) {
-            DataWipe.Step.CORE_STATE -> coreStateCleared = clearCoreState()
+        val clean = when (step) {
+            DataWipe.Step.CORE_STATE -> {
+                coreStateCleared = clearCoreState()
+                true
+            }
 
-            DataWipe.Step.CORE_SAVE_FILES,
-            DataWipe.Step.PRICE_CACHE_FILES,
+            // The whole fast-start save dir (the core writes exactly its
+            // three state files there; deleting the directory content
+            // covers any of them present).
+            DataWipe.Step.CORE_SAVE_FILES -> withContext(Dispatchers.IO) { deleteFilesIn(Path(savePath)) }
+
+            // The call ledger is written back on purpose, with the month's count only.
+            DataWipe.Step.PRICE_CACHE_FILES ->
+                withContext(Dispatchers.IO) {
+                    deletePriceCacheFiles()
+                    (DataWipe.PRICE_CACHE_FILE_NAMES - CcDeepLedger.FILE_NAME).none { Path(AppDirs.filesDir, it).exists() }
+                }
+
+            // The upload history list is exactly the CSV files in the
+            // app's files dir (the history dialog lists the same set).
             DataWipe.Step.HISTORY_FILES ->
                 withContext(Dispatchers.IO) {
-                    filesDeleted += when (step) {
-                        // The whole fast-start save dir (the core
-                        // writes exactly its three state files
-                        // there; deleting the directory content
-                        // covers any of them present).
-                        DataWipe.Step.CORE_SAVE_FILES ->
-                            Path(savePath).listFiles()
-                                ?.filter { it.isFile }
-                                ?.count { it.delete() } ?: 0
-
-                        DataWipe.Step.PRICE_CACHE_FILES ->
-                            deletePriceCacheFiles()
-
-                        // The upload history list is exactly the
-                        // CSV files in the app's files dir (the
-                        // history dialog lists the same set).
-                        else ->
-                            AppDirs.filesDir
-                                // And what a killed write left of any file.
-                                .listFiles()?.filter { f -> f.isFile && (f.name.endsWith(".csv") || f.name.endsWith(TEMP_SUFFIX)) }
-                                ?.count { it.delete() } ?: 0
-                    }
+                    // And what a killed write left of any file.
+                    val listed = deleteFilesIn(AppDirs.filesDir) { it.name.endsWith(".csv") || it.name.endsWith(TEMP_SUFFIX) }
+                    // While no data is kept the listing shows the session's files, not one left on the disk.
+                    SessionFiles.deleteFromDisk() && listed
                 }
 
             DataWipe.Step.LEGACY_DB ->
-                withContext(Dispatchers.IO) { wipeHooks?.deleteLegacyDatabase() }
+                withContext(Dispatchers.IO) {
+                    wipeHooks?.deleteLegacyDatabase()
+                    true
+                }
 
             // The settings, then the secrets: the stored password and keys go with them.
             DataWipe.Step.DATASTORE -> {
                 wipeHooks?.clearPreferences()
-                SecretStore.clear()
+                val secretsGone = SecretStore.clear()
                 SessionFiles.clear()
                 // The one setting that survives: without it the app would keep data again unasked.
                 if (!LocalData.keeps) StartupPrefs.keepNothing = true
+                secretsGone
             }
 
             DataWipe.Step.PRICE_CACHE_MEMORY -> {
@@ -92,36 +93,48 @@ suspend fun CoreService.Companion.deleteAllData(): DataWipe.Result = withContext
                 PriceHistoryPass.reset()
                 // The coin logos are a price-side cache too (re-fetched on demand).
                 withContext(Dispatchers.IO) { AssetLogos.wipe() }
+                true
             }
 
             DataWipe.Step.SYNC_SOURCES ->
                 withContext(Dispatchers.IO) {
-                    filesDeleted += wipeHooks?.deleteSyncFiles() ?: 0
+                    val filesGone = wipeHooks?.deleteSyncFiles() ?: true
                     wipeHooks?.clearCloudCache()
+                    filesGone
                 }
 
-            DataWipe.Step.WIDGET_SNAPSHOT ->
-                withContext(Dispatchers.IO) {
-                    filesDeleted += wipeHooks?.clearWidgets() ?: 0
-                }
+            DataWipe.Step.WIDGET_SNAPSHOT -> withContext(Dispatchers.IO) { wipeHooks?.clearWidgets() ?: true }
 
-            // Emptied, not deleted: both writers append to the
-            // open path, so a truncated file keeps working.
-            DataWipe.Step.LOGS ->
-                withContext(Dispatchers.IO) {
-                    FileLog.clearLog()
-                    val coreLog = Path(logFilePath)
-                    if (coreLog.exists()) FileLog.emptyFile(coreLog)
-                }
+            DataWipe.Step.LOGS -> withContext(Dispatchers.IO) { emptyLogs() }
         }
+        if (!clean) failed += step
     } catch (e: CoreBusyException) {
         // The first step: nothing was deleted, the user can try again.
         throw e
     } catch (e: Exception) {
+        failed += step
         FileLog.e("CoreWipe", "Wipe step $step failed: ${e::class.simpleName}")
     }
-    DataWipe.Result(coreStateCleared, filesDeleted)
+    // Again after the logs were emptied: the line has to outlive them.
+    if (failed.isNotEmpty()) FileLog.w("CoreWipe", "Not everything was deleted: $failed")
+    DataWipe.Result(coreStateCleared, failed)
 }
+
+/** Deletes the files of [dir] that [match]; true when none of them is left. */
+internal fun deleteFilesIn(dir: Path, match: (Path) -> Boolean = { true }): Boolean {
+    if (!dir.exists()) return true
+    val files = dir.listFiles()?.filter { it.isFile && match(it) } ?: return false
+    files.forEach { it.delete() }
+    return files.none { it.exists() }
+}
+
+/**
+ * Empties the app log and the core log; false = one could not be written.
+ * Emptied, not deleted: both writers append to the open path, so a
+ * truncated file keeps working.
+ */
+internal fun CoreService.Companion.emptyLogs(): Boolean =
+    listOf(FileLog.getLogFiles(), Path(logFilePath)).filter { it.exists() }.map { FileLog.emptyFile(it) }.all { it }
 
 /** Deletes the price caches on disk; how many there were. The month's count of paid calls stays: it is no user data. */
 internal fun deletePriceCacheFiles(): Int {

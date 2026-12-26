@@ -107,12 +107,12 @@ object MonthWidgetStore {
         redraw(context)
     }
 
-    /** Deletes the snapshot (delete all data): the widget falls back to its empty state. */
+    /** Deletes the snapshot (delete all data): the widget falls back to its empty state. True when none is left. */
     suspend fun clear(context: Context): Boolean {
         pending?.cancel()
-        val deleted = mutex.withLock { file(context).delete() }
+        val gone = mutex.withLock { file(context).let { it.delete() || !it.exists() } }
         redraw(context)
-        return deleted
+        return gone
     }
 
     /** Redraws the placed widgets (a privacy toggle needs no new figures). */

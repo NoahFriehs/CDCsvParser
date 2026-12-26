@@ -100,11 +100,11 @@ object DataWipe {
      * What the action reports after it has run every step: whether the
      * live core TM could be reset in memory (a live core is needed -
      * the on-disk stores are wiped either way, so the app state is
-     * clean on the next start), and how many files were actually
-     * deleted (save + caches + history).
+     * clean on the next start), and the steps that failed or left
+     * something behind.
      */
     data class Result(
         val coreStateCleared: Boolean,
-        val filesDeleted: Int,
+        val failed: Set<Step>,
     )
 }

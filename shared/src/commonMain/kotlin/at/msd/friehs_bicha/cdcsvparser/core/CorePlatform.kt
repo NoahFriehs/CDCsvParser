@@ -21,11 +21,11 @@ interface WipeHooks {
     /** The preference store and its legacy copy (the secrets are wiped separately). */
     suspend fun clearPreferences()
 
-    /** The connected sources' state; how many files were deleted. */
-    suspend fun deleteSyncFiles(): Int
+    /** The connected sources' state; true when no file is left. */
+    suspend fun deleteSyncFiles(): Boolean
 
-    /** The home-screen widget snapshots; how many were deleted. */
-    suspend fun clearWidgets(): Int
+    /** The home-screen widget snapshots; true when none is left. */
+    suspend fun clearWidgets(): Boolean
 
     /** What the cloud service keeps on this device (the document's copy, a queued upload). */
     suspend fun clearCloudCache() = Unit

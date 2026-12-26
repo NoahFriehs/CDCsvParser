@@ -79,14 +79,14 @@ object WidgetStore {
         redraw(context)
     }
 
-    /** Deletes the snapshot (delete all data): the widget falls back to its empty state. */
+    /** Deletes the snapshot (delete all data): the widget falls back to its empty state. True when none is left. */
     suspend fun clear(context: Context): Boolean {
-        val deleted = mutex.withLock {
+        val gone = mutex.withLock {
             last = null
-            file(context).delete()
+            file(context).let { it.delete() || !it.exists() }
         }
         redraw(context)
-        return deleted
+        return gone
     }
 
     /** Drops the figures and reads what is left (manual entries) off the caller's thread. */

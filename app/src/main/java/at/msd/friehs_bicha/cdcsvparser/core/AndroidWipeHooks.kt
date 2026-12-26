@@ -22,11 +22,12 @@ class AndroidWipeHooks(private val context: Context) : WipeHooks {
 
     override suspend fun clearPreferences() = AndroidPreferences.clearAll(context)
 
-    override suspend fun deleteSyncFiles(): Int =
-        listOf(SyncStore.STATE_FILE, SyncStore.SECRET_FILE).count { File(context.filesDir, it).delete() }
+    override suspend fun deleteSyncFiles(): Boolean =
+        listOf(SyncStore.STATE_FILE, SyncStore.SECRET_FILE).map { File(context.filesDir, it) }
+            .onEach { it.delete() }.none { it.exists() }
 
-    override suspend fun clearWidgets(): Int =
-        listOf(WidgetStore.clear(context), MonthWidgetStore.clear(context)).count { it }
+    override suspend fun clearWidgets(): Boolean =
+        listOf(WidgetStore.clear(context), MonthWidgetStore.clear(context)).all { it }
 
     override suspend fun clearCloudCache() = withContext(Dispatchers.IO) {
         // The cache can only be deleted while the client is down; the next call starts a new one.

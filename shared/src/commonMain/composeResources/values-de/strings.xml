@@ -107,6 +107,7 @@
     <string name="delete_all_data_question">Löscht alle importierten Daten und Dateien, alle Einstellungen, die Preis-Caches und die Logs auf diesem Gerät. Um die Daten zurückzuholen, importieren Sie die Original-CSV-Exporte oder den CSV-Export dieser App erneut (Kontostände und Cashflow brauchen die Bankdateien).</string>
     <string name="delete_all_data_cloud">Ihre Cloud-Sicherung bleibt bestehen. Konto löschen entfernt sie.</string>
     <string name="all_data_deleted">Alle Daten gelöscht.</string>
+    <string name="all_data_left">Einige Daten konnten nicht gelöscht werden. Starten Sie die App neu und löschen Sie alle Daten noch einmal.</string>
     <string name="export_data">Daten exportieren</string>
     <string name="export_written">CSV-Export in die gewählte Datei geschrieben. Ein Import stellt diesen Stand wieder her; für Kontostände und Cashflow importieren Sie Ihre Bankdateien erneut.</string>
     <string name="export_not_ready">Noch nichts zu exportieren - zuerst Daten importieren.</string>
@@ -999,6 +1000,7 @@
     <string name="keep_nothing_export">Zuerst exportieren</string>
     <string name="keep_nothing_confirm">Löschen und nichts behalten</string>
     <string name="keep_nothing_on_done">Auf diesem Gerät wird nichts mehr behalten</string>
+    <string name="keep_nothing_on_left">Auf diesem Gerät wird nichts Neues behalten, aber einige gespeicherte Dateien konnten nicht gelöscht werden. Die App versucht es beim nächsten Start erneut.</string>
     <string name="keep_nothing_off_done">Ihre Daten werden wieder auf diesem Gerät behalten</string>
     <string name="keep_nothing_off_failed">Ihre Daten konnten nicht gespeichert werden. Geben Sie Speicherplatz frei und versuchen Sie es erneut.</string>
     <string name="settings_summary_keep_nothing">Keine Daten auf diesem Gerät</string>
