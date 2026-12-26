@@ -51,25 +51,53 @@ fun parseSubDailySpent(rows: List<String>): List<ChartPoint> {
     return out
 }
 
+/** The EUR [value] of [currency] moved in (> 0) or out on [date] without a cost in the ledger. */
+data class MovedCoins(val currency: String, val date: LocalDate, val value: Double)
+
 /**
  * [rows] (the core's sub-daily spent rows) with the uncosted transfer legs
- * ([flows], EUR per day) added at their day's first slot: the core's flow
- * holds only ledger costs, the daily frames add the same legs, so the
- * intraday P/L ends where the daily one and the P/L card do.
+ * ([flows], EUR per day) added: the core's flow holds only ledger costs, the
+ * daily frames add the same legs, so the intraday P/L ends where the daily
+ * one and the P/L card do. A leg is booked in the slots of [walletRows] (the
+ * core's sub-daily balances) where its coins came or went that day: booked at
+ * midnight, a coin that arrives in the evening read as a loss until then.
+ * Several share it by quantity. Rows up to [windowStart] carry the position
+ * held before; a leg without a later one stands at its day's first slot.
  */
-fun withTransferFlow(rows: List<String>, flows: List<DailyPoint>): List<String> {
+fun withTransferFlow(
+    rows: List<String>,
+    flows: List<MovedCoins>,
+    walletRows: List<String> = emptyList(),
+    windowStart: Long = 0L,
+): List<String> {
     if (flows.isEmpty()) return rows
     val sums = HashMap<Long, Double>()
     fun put(at: Long, value: Double) {
         sums[at] = (sums[at] ?: 0.0) + value
     }
     for (p in parseSubDailySpent(rows)) put(toEpochSecond(p.key), p.value)
+    val moves = balanceMoves(walletRows, windowStart)
     for (f in flows) {
         if (f.value == 0.0 || !f.value.isFinite()) continue
-        put(f.date.toEpochDays() * DAY_SECONDS, f.value)
+        val day = f.date.toEpochDays()
+        val moved = moves[f.currency].orEmpty().filter { (at, qty) -> at / DAY_SECONDS == day && qty * f.value > 0.0 }
+        val total = moved.sumOf { it.second }
+        if (moved.isEmpty()) put(day * DAY_SECONDS, f.value)
+        else moved.forEach { (at, qty) -> put(at, f.value * (qty / total)) }
     }
     return sums.sortedByKey().map { (ts, v) -> windowKeyOf(ts) + ";" + v }
 }
+
+/** Per currency the (slot, quantity) steps of its balance after [windowStart]. */
+private fun balanceMoves(walletRows: List<String>, windowStart: Long): Map<String, List<Pair<Long, Double>>> =
+    parseWalletWindows(walletRows).mapValues { (_, windows) ->
+        var held = 0.0
+        windows.mapNotNull { w ->
+            val step = w.balance - held
+            held = w.balance
+            toEpochSecond(w.key).takeIf { it > windowStart }?.let { it to step }
+        }
+    }
 
 /** The UTC epoch second of a sub-daily window start key ("YYYY-MM-DD
  *  HH:MM"), or -1 when malformed. */

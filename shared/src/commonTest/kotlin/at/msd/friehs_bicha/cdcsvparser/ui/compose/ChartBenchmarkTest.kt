@@ -26,7 +26,12 @@ class ChartBenchmarkTest {
         )
         val line = ChartBenchmark.line(values, daily, TimeFrame.MONTH)
         assertEquals(listOf(null, 1000.0, 1200.0, 1200.0), line)
-        assertEquals(0.2, ChartBenchmark.change(line, values, daily, TimeFrame.MONTH)!!, 1e-12)
+        // From the first day something was held; the range's end cuts it.
+        val days = listOf(ChartPoint("2026-01-31", 0.0), ChartPoint("2026-02-10", 1000.0), ChartPoint("2026-04-30", 1400.0)) to 0
+        assertEquals(60.0 / 45.0 - 1.0, ChartBenchmark.change(days, daily)!!, 1e-12)
+        assertEquals(50.0 / 45.0 - 1.0, ChartBenchmark.change(days, daily, end = LocalDate(2026, 2, 28))!!, 1e-12)
+        // A later start counts from the close before it.
+        assertEquals(60.0 / 50.0 - 1.0, ChartBenchmark.change(days, daily, start = LocalDate(2026, 3, 1))!!, 1e-12)
     }
 
     @Test
@@ -39,7 +44,17 @@ class ChartBenchmarkTest {
         val line = ChartBenchmark.line(values, daily, TimeFrame.MONTH, pl)
         assertEquals(listOf(10.0, 1020.0, 1530.0), line.map { (it!! * 1e6).roundToLong() / 1e6 })
         // The caption names the benchmark's own change, not the payments.
-        assertEquals(2.0, ChartBenchmark.change(line, values, daily, TimeFrame.MONTH)!!, 1e-12)
+        assertEquals(2.0, ChartBenchmark.change(listOf(ChartPoint("2026-01-31", 10.0)) to 0, daily)!!, 1e-12)
+    }
+
+    /** The drawn interval is no input: a year in one bucket still has its change. */
+    @Test
+    fun aRangeInsideOneBucketHasAChange() {
+        val first = LocalDate(2025, 1, 1).toEpochDays()
+        val daily = (0L..364L).map { first + it to 100.0 + it }
+        val days = daily.map { ChartPoint(LocalDate.fromEpochDays(it.first).toString(), 50.0) } to 0
+        assertEquals(3.64, ChartBenchmark.change(days, daily)!!, 1e-12)
+        assertEquals(3.64, ChartBenchmark.change(days, daily, LocalDate(2025, 1, 1), LocalDate(2025, 12, 31))!!, 1e-12)
     }
 
     @Test
@@ -47,7 +62,7 @@ class ChartBenchmarkTest {
         val values = listOf(ChartPoint("2026-01-05", 100.0), ChartPoint("2026-01-06", 110.0), ChartPoint("2026-01-07", 120.0))
         val line = ChartBenchmark.line(values, listOf(day("2026-01-06") to 10.0, day("2026-01-07") to 11.0), TimeFrame.DAY)
         assertEquals(listOf(null, 110.0, 121.0), line.map { it?.let { v -> (v * 1e9).roundToLong() / 1e9 } })
-        assertNull(ChartBenchmark.change(listOf(null, null, 5.0), values, listOf(day("2026-01-07") to 11.0), TimeFrame.DAY))
+        assertNull(ChartBenchmark.change(values to 0, listOf(day("2026-01-07") to 11.0)))
         assertEquals(List(3) { null }, ChartBenchmark.line(values, emptyList(), TimeFrame.DAY))
     }
 

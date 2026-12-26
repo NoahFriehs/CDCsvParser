@@ -49,7 +49,7 @@ internal fun chartLinesOf(
     invested: List<DailyPoint>,
     historical: HistoricalSeries,
     subDaily: Pair<List<String>, List<String>>?,
-    transferFlow: List<DailyPoint>,
+    transfers: List<MovedCoins>,
     aggregateWallets: Map<String, List<WalletDay>>,
     intraday: Map<String, IntradayHistory.IntradayData>,
     history: Map<String, PriceHistoryProvider.DailyPrices>,
@@ -67,7 +67,7 @@ internal fun chartLinesOf(
 ): Map<ChartSeries, Pair<List<ChartPoint>, Int>> {
     val sub = subDaily
     // The ledger's sub-daily cost plus the uncosted transfer legs, as on the daily frames.
-    val subSpent = sub?.first?.let { withTransferFlow(it, transferFlow) }
+    val subSpent = sub?.first?.let { withTransferFlow(it, transfers, sub.second, window?.first ?: 0L) }
     val frame = timeFrame.intradayFrame
     val intradayStock = if (frame == null || sub == null || subSpent == null || window == null) {
         null
@@ -164,6 +164,9 @@ internal fun rememberBenchmark(
     firstActivity: LocalDate,
     today: LocalDate,
     frameEur: Map<ChartSeries, Pair<List<ChartPoint>, Int>>,
+    dailyValue: Pair<List<ChartPoint>, Int>?,
+    rangeStart: LocalDate?,
+    rangeEnd: LocalDate?,
     timeFrame: TimeFrame,
     display: DisplayCurrency.State,
 ): BenchmarkState {
@@ -183,7 +186,9 @@ internal fun rememberBenchmark(
     val (valuePoints, valueEstimated) = frameEur[ChartSeries.VALUE] ?: (emptyList<ChartPoint>() to 0)
     val profitPoints = frameEur[ChartSeries.PL]?.first.orEmpty()
     // The line and the benchmark's own change; off the main thread: a day grid over years is thousands of buckets.
-    val benchmarkDrawn by produceState<Pair<List<Double?>, Double?>?>(null, valuePoints, profitPoints, benchmarkDaily, timeFrame, allowed, display) {
+    val benchmarkDrawn by produceState<Pair<List<Double?>, Double?>?>(
+        null, valuePoints, profitPoints, benchmarkDaily, dailyValue, rangeStart, rangeEnd, timeFrame, allowed, display,
+    ) {
         val daily = benchmarkDaily
         value = if (!allowed || daily == null) {
             null
@@ -194,7 +199,7 @@ internal fun rememberBenchmark(
                 val shown = line.mapIndexed { i, eur ->
                     eur?.let { listOf(ChartPoint(valuePoints[i].key, it)).inDisplayCurrency().single().value }
                 }
-                shown to ChartBenchmark.change(line, valuePoints, daily, timeFrame)
+                shown to dailyValue?.let { ChartBenchmark.change(it, daily, rangeStart, rangeEnd) }
             }
         }
     }

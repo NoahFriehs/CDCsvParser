@@ -318,10 +318,12 @@ internal fun rememberChartModel(
     // do not anchor to it; see the note's "data until").
     val lastTxDate by rememberOffMain(walletData) { walletData.values.flatten().maxOfOrNull { it.date } }
     // Coins moved without a cost count at their day's close, as on the P/L card.
-    val transferFlow by rememberOffMain(uncostedSeries, history, aggregateWallets.keys, currentPrices) {
+    val transfers by rememberOffMain(uncostedSeries, history, aggregateWallets.keys, currentPrices) {
         val legs = TransferCost.parse(uncostedSeries).filter { it.currency in aggregateWallets.keys }
-        TransferCost.dailyFlows(legs, history.mapValues { it.value.points }, currentPrices).map { DailyPoint(it.first, it.second) }
+        TransferCost.dailyFlows(legs, history.mapValues { it.value.points }, currentPrices)
+            .mapIndexed { i, (day, eur) -> MovedCoins(legs[i].currency, day, eur) }
     }
+    val transferFlow = remember(transfers) { transfers.map { DailyPoint(it.date, it.value) } }
     // What the tile "Invested" counts, so the running total ends at it.
     // Each step names what it was built from: they follow a change of interval or part one after the other.
     val investedBuilt by rememberOffMain(aggregateSpent, transferFlow) { ChartStep(aggregateSpent, investedFlow(aggregateSpent, transferFlow)) }
@@ -424,7 +426,7 @@ internal fun rememberChartModel(
     val lastFrame = remember { arrayOf<Map<ChartSeries, Pair<List<ChartPoint>, Int>>>(emptyMap()) }
     // In EUR: gains and the benchmark are computed here, a rate that moved is neither a gain nor a payment.
     val frameEur by rememberOffMain(
-        investedBuilt, spending, historicalBuilt, subDaily, transferFlow, timeFrame, window, nowTsSec, rangeStart, rangeEnd,
+        investedBuilt, spending, historicalBuilt, subDaily, transfers, timeFrame, window, nowTsSec, rangeStart, rangeEnd,
         spentCumulative, spentKnown, history, intraday, currentPrices, aggregateWallets, netWorthBuilt,
         netWorthInputs, today, aggregateSpent,
     ) {
@@ -437,7 +439,7 @@ internal fun rememberChartModel(
             invested = invested,
             historical = historical,
             subDaily = subDaily,
-            transferFlow = transferFlow,
+            transfers = transfers,
             aggregateWallets = aggregateWallets,
             intraday = intraday,
             history = history,
@@ -504,7 +506,7 @@ internal fun rememberChartModel(
         }
     }
     val benchmarkAllowed = activeScope == null && !isAll && selectedSeries == ChartSeries.VALUE && intradayFrame == null
-    val benchmark = rememberBenchmark(benchmarkAllowed, history, firstActivity, today, frameEur, timeFrame, display)
+    val benchmark = rememberBenchmark(benchmarkAllowed, history, firstActivity, today, frameEur, dailySeries[ChartSeries.VALUE], rangeStart, rangeEnd, timeFrame, display)
     return ChartModel(
         walletData = walletData,
         partChoice = partChoice,

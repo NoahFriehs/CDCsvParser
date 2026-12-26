@@ -54,7 +54,7 @@ class ChartHonestyTest {
         assertNull(line[0])
         assertEquals(1100.0, line[1]!!, 1e-9)
         assertEquals(1100.0 * 130.0 / 120.0, line[2]!!, 1e-9)
-        assertEquals(130.0 / 120.0 - 1.0, ChartBenchmark.change(line, values, daily, TimeFrame.DAY)!!, 1e-9)
+        assertEquals(130.0 / 120.0 - 1.0, ChartBenchmark.change(values to 1, daily)!!, 1e-9)
     }
 
     /** The same buckets the portfolio's value draws dashed are no fact in the net-worth line either. */

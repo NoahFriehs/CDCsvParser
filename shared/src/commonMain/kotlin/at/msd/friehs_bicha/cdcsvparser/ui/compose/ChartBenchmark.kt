@@ -77,21 +77,27 @@ object ChartBenchmark {
     }
 
     /**
-     * The benchmark's own price change over the drawn [line] (payments move
-     * the line, not this figure); null = fewer than two points.
+     * The benchmark's own price change over the range [start]..[end] (null =
+     * open), read from the closes so every interval states the same one, from
+     * the close before [start] like the portfolio's change. [days] = the
+     * portfolio's daily value line with its estimated prefix: a range that
+     * reaches back further begins with its first known value, as the drawn
+     * line does. null = fewer than two closes in it.
      */
     fun change(
-        line: List<Double?>,
-        values: List<ChartPoint>,
+        days: Pair<List<ChartPoint>, Int>,
         daily: List<Pair<Long, Double>>,
-        timeFrame: TimeFrame,
+        start: LocalDate? = null,
+        end: LocalDate? = null,
     ): Double? {
-        val prices = prices(values, daily, timeFrame)
-        val drawn = line.indices.filter { line[it] != null }
-        if (drawn.size < 2) return null
-        val first = prices[drawn.first()] ?: return null
-        val last = prices[drawn.last()] ?: return null
-        return last / first - 1.0
+        val (values, estimated) = days
+        val held = values.withIndex().firstOrNull { (i, p) -> i >= estimated && p.value > 0.0 }?.value ?: return null
+        val firstDay = bucketEndDay(held.key)?.toEpochDays() ?: return null
+        val base = maxOf(firstDay, start?.let { it.toEpochDays() - 1 } ?: firstDay)
+        val closes = daily.filter { (day, close) -> close > 0.0 && close.isFinite() && (end == null || day <= end.toEpochDays()) }
+        val first = closes.lastOrNull { it.first <= base } ?: closes.firstOrNull() ?: return null
+        val last = closes.last()
+        return if (last.first <= first.first) null else last.second / first.second - 1.0
     }
 
     /** A benchmark symbol the user typed: trimmed, upper-cased; null = not a usable symbol. */
