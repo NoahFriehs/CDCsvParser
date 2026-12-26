@@ -110,6 +110,11 @@ class NetWorthBridgeTest {
             listOf(Period(Kind.LAST_12_MONTHS), Period(Kind.THIS_YEAR), Period(Kind.THIS_MONTH), Period(Kind.YEAR, 2025), Period(Kind.YEAR, 2024)),
             NetWorthBridge.periods(LocalDate(2024, 6, 1), today),
         )
+        // In December the last twelve months are this year: one chip, not two with the same figures.
+        assertEquals(
+            listOf(Period(Kind.THIS_YEAR), Period(Kind.THIS_MONTH), Period(Kind.YEAR, 2025)),
+            NetWorthBridge.periods(LocalDate(2025, 6, 1), LocalDate(2026, 12, 26)),
+        )
         assertEquals(LocalDate(2026, 1, 1) to today, NetWorthBridge.range(Period(Kind.THIS_YEAR), today))
         assertEquals(LocalDate(2025, 1, 1) to LocalDate(2025, 12, 31), NetWorthBridge.range(Period(Kind.YEAR, 2025), today))
     }

@@ -53,6 +53,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_note_noqty
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_per_month
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_projection_note
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_salary_note
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_salary_only_note
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_source_cash
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.income_source_other
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_loading
@@ -136,7 +137,7 @@ fun IncomeContent(
     fun amount(eur: Double) = StringHelper.formatAmountToString(eur)
 
     if (data.isEmpty) {
-        SalaryCard(salaries, stringResource(Res.string.income_salary_note))
+        SalaryCard(salaries, stringResource(Res.string.income_salary_only_note))
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -13,6 +13,7 @@ import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -107,6 +108,10 @@ class WalletPartTest {
         // Euros spent that the export never shows arriving are no debt of the dollars.
         val eur = row(WalletPart.CASH, -200.0, 0.0).copy(currencyType = "EUR")
         val usd = row(WalletPart.CASH, 1000.0, 0.0).copy(currencyType = "USD")
-        assertEquals(1000.0, partSummaries(listOf(eur, usd)).single().valueEur, 1e-9)
+        val cash = partSummaries(listOf(eur, usd)).single()
+        assertEquals(1000.0, cash.valueEur, 1e-9)
+        // The total cannot show it, so the summary says that something was left out.
+        assertTrue(cash.negativeLeftOut)
+        assertFalse(partSummaries(listOf(usd)).single().negativeLeftOut)
     }
 }

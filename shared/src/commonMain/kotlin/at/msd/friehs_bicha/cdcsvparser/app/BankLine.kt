@@ -21,6 +21,12 @@ data class BankAccount(
 data class BankSummary(val accounts: List<BankAccount>, val cardRows: Int) {
     val balance: Double get() = accounts.sumOf { it.balance }
     val spent: Double get() = accounts.sumOf { it.spent }
+    /** What the cards spent: the spending [days] (card and bank, `SPENDDAYS`) less the accounts' share. */
+    fun cardSpent(days: List<Pair<LocalDate, Double>>): Double {
+        val eur = days.sumOf { it.second } - spent
+        return if (kotlin.math.abs(eur) < 0.005) 0.0 else eur
+    }
+
     val anchored: Boolean get() = accounts.isNotEmpty() && accounts.all { it.anchored }
 
     companion object {

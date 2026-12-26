@@ -39,6 +39,17 @@ class BankLineTest {
     }
 
     @Test
+    fun theCardsSpentWhatTheAccountsDidNot() {
+        val giro = BankAccount("Giro", 500.0, 80.0, 0.0, 0.0, false, null)
+        val days = listOf(LocalDate(2026, 1, 1) to 100.0, LocalDate(2026, 1, 2) to 14.8)
+        // Positive, as on the Spending screen.
+        assertEquals(34.8, BankSummary(listOf(giro), 3).cardSpent(days), 1e-9)
+        assertEquals(114.8, BankSummary.EMPTY.cardSpent(days), 1e-9)
+        // A float residue is no "-0.00".
+        assertEquals(0.0, BankSummary(listOf(giro.copy(spent = 114.80000001)), 1).cardSpent(days), 0.0)
+    }
+
+    @Test
     fun buildsAndReadsTheKnownBalanceLine() {
         val id = BankBalanceLine.idFor("Sparkasse Stmk")
         assertEquals(id, BankBalanceLine.idFor("Sparkasse Stmk"))

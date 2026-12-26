@@ -82,6 +82,8 @@ data class PartSummary(
     val unpriced: Int = 0,
     /** The bank accounts' balance next to the card spending; null = none, or the part holds nothing else. */
     val bankEur: Double? = null,
+    /** A currency below zero is left out of [valueEur], as in the net worth. */
+    val negativeLeftOut: Boolean = false,
 ) {
     /** The value as text: unknown when no holding of the part has a price. */
     val valueText: String
@@ -110,8 +112,13 @@ fun partSummaries(rows: List<WalletRow>): List<PartSummary> =
         }
         val unpriced = inPart.count { it.unpriced }
         // Per currency, like [cashOnExchange]: euros below zero take nothing from the dollars.
-        val cash = inPart.groupBy { it.currencyType }.values.sumOf { rows -> rows.sumOf { it.assetValue }.coerceAtLeast(0.0) }
-        if (part == WalletPart.CASH) return@mapNotNull PartSummary(part, cash, null, null, null, inPart.size, unpriced = unpriced)
+        if (part == WalletPart.CASH) {
+            val balances = inPart.groupBy { it.currencyType }.values.map { rows -> rows.sumOf { it.assetValue } }
+            return@mapNotNull PartSummary(
+                part, balances.sumOf { it.coerceAtLeast(0.0) }, null, null, null, inPart.size,
+                unpriced = unpriced, negativeLeftOut = balances.any { it <= -0.005 },
+            )
+        }
         if (inPart.any { it.costUnknown }) {
             return@mapNotNull PartSummary(part, value, null, null, null, inPart.size, costUnknown = true, unpriced = unpriced)
         }

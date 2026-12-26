@@ -218,7 +218,7 @@ internal fun PartSummaryCard(summary: PartSummary, onOpenSpending: () -> Unit) {
                     // A negative buffer is EUR the export shows spent but never
                     // arriving: net worth counts it as 0, so say so here.
                     stringResource(
-                        if (summary.valueEur < 0.0) Res.string.wallets_cash_negative_note else Res.string.wallets_cash_note,
+                        if (summary.negativeLeftOut) Res.string.wallets_cash_negative_note else Res.string.wallets_cash_note,
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

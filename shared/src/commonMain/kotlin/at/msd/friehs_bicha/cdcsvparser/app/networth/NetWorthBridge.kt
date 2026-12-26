@@ -52,7 +52,10 @@ object NetWorthBridge {
 
     /** The periods offered on [today]: this month, this year, the last 12 months, then each earlier year back to [firstDay]. */
     fun periods(firstDay: LocalDate?, today: LocalDate): List<Period> {
+        // In December the last twelve months are this year: one period, not the same figures twice.
         val fixed = listOf(Period(Kind.LAST_12_MONTHS), Period(Kind.THIS_YEAR), Period(Kind.THIS_MONTH))
+            .distinctBy { range(it, today) }
+            .map { if (range(it, today) == range(Period(Kind.THIS_YEAR), today)) Period(Kind.THIS_YEAR) else it }
         if (firstDay == null) return fixed
         return fixed + (today.year - 1 downTo firstDay.year).map { Period(Kind.YEAR, it) }
     }

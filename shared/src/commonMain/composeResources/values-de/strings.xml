@@ -1377,6 +1377,7 @@
     </plurals>
     <string name="income_by_position">Nach Position, letzte 12 Monate</string>
     <string name="income_salary_note">Aus den Bankdaten (Mehr › Geldfluss): die letzten 12 Monate bis zur jüngsten Zahlung, nicht in den Beträgen oben enthalten.</string>
+    <string name="income_salary_only_note">Aus den Bankdaten (Mehr › Geldfluss): die letzten 12 Monate bis zur jüngsten Zahlung.</string>
     <string name="income_next_short">nächste 12 Monate etwa %1$s</string>
     <string name="income_none_expected">nichts mehr erwartet</string>
     <string name="income_expected">Erwartete Zahlungen</string>

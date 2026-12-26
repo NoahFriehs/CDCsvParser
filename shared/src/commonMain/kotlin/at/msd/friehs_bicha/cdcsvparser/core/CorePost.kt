@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
 import at.msd.friehs_bicha.cdcsvparser.app.BankSummary
+import at.msd.friehs_bicha.cdcsvparser.app.SpendingLines
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.PARSE_BUDGET_MS
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.allWalletsFeed
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.assetMaps
@@ -124,7 +125,7 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
         )
     }
     parsedDataFeed.post(parseData)
-    postChartRows(spend.hasBank)
+    postChartRows(spend.hasBank, spend.days)
 
     val transactionRows = getTransactionsAsString() ?: emptyArray<String>().also { nullRead("transactions") }
     val cardTransactionRows = getCardTransactionsAsStrings() ?: emptyArray<String>().also { nullRead("card transactions") }
@@ -182,25 +183,33 @@ private fun budgetNoteOfLastParse(): ParseBudgetNote? = if (lastParseBudgetCut) 
 } else null
 
 /** The card and bank scopes' money spent; a null text = the model has no such scope, which hides its chip. */
-private class SpendFigures(val bank: BankSummary, cardSpent: Double?) {
+private class SpendFigures(
+    val bank: BankSummary,
+    cardSpent: Double?,
+    /** The `SPENDDAYS` lines the figures come from. */
+    val days: List<String>,
+) {
     val hasBank = bank.accounts.isNotEmpty()
     val cardText = cardSpent?.let { StringHelper.formatAmountToString(it) }
-    val bankText = if (hasBank) StringHelper.formatAmountToString(-bank.spent) else null
+    val bankText = if (hasBank) StringHelper.formatAmountToString(bank.spent) else null
     val bankBalanceText = if (hasBank) StringHelper.formatAmountToString(bank.balance) else null
 }
 
 /**
  * Spend is a ledger fact - no price involved, so every price state carries
  * identical texts. A bank account's rows ride the card ledger but are no
- * card scope: the core reports them apart (their classified spend,
- * outflow-signed like the card figure, and the account balance).
+ * card scope: the core reports them apart (their classified spend and the
+ * account balance). The cards' figure is the rest of the Spending total: it
+ * reads positive like there, also for Curve, which books payments positive
+ * while every other card books them negative.
  */
 private fun CoreService.readSpendFigures(): SpendFigures {
     val bank = if (hasCardTx) {
         BankSummary.parse(CoreService.query("BANK")) ?: BankSummary.EMPTY.also { nullRead("bank") }
     } else BankSummary.EMPTY
     val hasCard = hasCardTx && (bank.accounts.isEmpty() || bank.cardRows > 0)
-    return SpendFigures(bank, if (hasCard) getTotalMoneySpentCard() else null)
+    val days = if (hasCardTx) CoreService.query("SPENDDAYS") else emptyList()
+    return SpendFigures(bank, if (hasCard) bank.cardSpent(SpendingLines.parseDays(days)) else null, days)
 }
 
 /** The crypto cards; [waitsForProvider] = they show a placeholder and the retry loop runs. */
@@ -278,13 +287,12 @@ private fun CoreService.cryptoCards(
  * them instead of a one-shot side query, so a recreated screen can never
  * miss data the cards already got.
  */
-private fun postChartRows(hasBank: Boolean) {
+private fun postChartRows(hasBank: Boolean, spendingRows: List<String>) {
     val dailyRows: List<String> = getDailySeries()?.toList() ?: emptyList()
     val walletRows: List<String> = getDailyWalletSeries()?.toList() ?: emptyList()
     val uncostedRows: List<String> = getUncostedLegs()?.toList() ?: emptyList<String>().also { nullRead("uncosted legs") }
     FileLog.i(TAG, "chart series post: ${dailyRows.size} daily, ${walletRows.size} wallet rows, ${uncostedRows.size} uncosted legs")
     val bankRows = if (hasBank) CoreService.query("BANKSERIES") else emptyList()
-    val spendingRows = if (hasCardTx) CoreService.query("SPENDDAYS") else emptyList()
     chartSeriesFeed.post(ChartSeries(dailyRows, walletRows, uncostedRows, bankRows to CoreService.netWorthSnapshot(), spendingRows))
 }
 
