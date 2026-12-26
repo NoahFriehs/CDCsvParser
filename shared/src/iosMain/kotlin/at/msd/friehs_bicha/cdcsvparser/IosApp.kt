@@ -1,5 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser
 
+import at.msd.friehs_bicha.cdcsvparser.alerting.IosAlerts
+import at.msd.friehs_bicha.cdcsvparser.core.IosBackgroundRefresh
 import at.msd.friehs_bicha.cdcsvparser.core.clearStoredData
 import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import androidx.datastore.core.DataStore
@@ -54,9 +56,12 @@ internal object IosApp {
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var started = false
 
-    /** Runs once per process, before the first frame. */
+    /**
+     * Runs once per process, before the launch ends. Also for a launch in the
+     * background: that one shows no screen and loads the model only if it needs it.
+     */
     @OptIn(ExperimentalForeignApi::class)
-    fun start() {
+    fun prepare() {
         if (started) return
         started = true
         installCrashHook()
@@ -85,6 +90,13 @@ internal object IosApp {
         background.launch { IosBackup.start(files) }
         // Copies of the files picked in the last run.
         background.launch { Path(NSTemporaryDirectory()).listFiles()?.forEach { it.deleteRecursively() } }
+        IosAlerts.start()
+        IosBackgroundRefresh.start()
+    }
+
+    /** Before the first frame: the saved model for the screens. */
+    fun start() {
+        prepare()
         AppStart.ensureStarted(Core)
     }
 

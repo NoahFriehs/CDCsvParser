@@ -132,6 +132,13 @@ fun AppNavHost(showLoginFirst: Boolean) {
     LaunchedEffect(Unit) {
         if (showLoginFirst) navController.navigate(LoginRoute)
     }
+    LaunchedEffect(Unit) {
+        ScreenRequest.screen.collect { asked ->
+            if (asked == null) return@collect
+            navController.navigate(asked.route) { launchSingleTop = true }
+            ScreenRequest.done(asked)
+        }
+    }
     val coreBusyText = stringResource(Res.string.core_busy)
     LaunchedEffect(Unit) {
         CoreBusy.events.collect { snackbarHostState.showSnackbar(coreBusyText) }

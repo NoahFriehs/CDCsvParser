@@ -1,7 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser
 
+import at.msd.friehs_bicha.cdcsvparser.core.BackgroundPass
 import at.msd.friehs_bicha.cdcsvparser.core.QuoteStores
-import at.msd.friehs_bicha.cdcsvparser.work.PriceRefreshWorker
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -18,20 +18,20 @@ class PriceRefreshWorkerTest {
 
     @Test
     fun freshPassRunsTheAlertCheck() {
-        assertTrue(PriceRefreshWorker.shouldRunAlertCheck(true) { true })
+        assertTrue(BackgroundPass.shouldRunAlertCheck(true) { true })
     }
 
     @Test
     fun noFreshValuesNeverRunsTheAlertCheck() {
         // The 429/no-op tick contract: nothing refreshed -> no check.
-        assertFalse(PriceRefreshWorker.shouldRunAlertCheck(false) { true })
+        assertFalse(BackgroundPass.shouldRunAlertCheck(false) { true })
     }
 
     @Test
     fun aModelWithoutAnythingToPriceChecksItsBudgetsOnEveryTick() {
-        assertTrue(PriceRefreshWorker.shouldRunAlertCheck(false) { false })
+        assertTrue(BackgroundPass.shouldRunAlertCheck(false) { false })
         // A busy core does not tell what the model holds: wait for the next tick.
-        assertFalse(PriceRefreshWorker.shouldRunAlertCheck(false) { error("busy") })
+        assertFalse(BackgroundPass.shouldRunAlertCheck(false) { error("busy") })
     }
 
     @Test

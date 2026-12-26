@@ -466,6 +466,15 @@
     <string name="alerts_fired">ausgelöst um %1$s</string>
     <string name="alert_direction_above">über</string>
     <string name="alert_direction_below">unter</string>
+    <string name="alert_price_title">Preisalarm: %1$s</string>
+    <string name="alert_price_body">%1$s liegt jetzt bei %2$s (%3$s %4$s)</string>
+    <string name="alert_goal_title">Ziel erreicht</string>
+    <string name="alert_goal_body">%1$s erreicht bei %2$s (Ziel %3$s)</string>
+    <string name="alert_budget_near_title">%1$s: 80 % des Budgets verbraucht</string>
+    <string name="alert_budget_over_title">%1$s: Budget überschritten</string>
+    <string name="alert_budget_body">%1$s von %2$s diesen Monat für %3$s ausgegeben.</string>
+    <string name="alert_raise_title">%1$s ist teurer geworden</string>
+    <string name="alert_raise_body">Lastschrift vom %3$s: %2$s statt %1$s.</string>
     <string name="alerts_permission_hint">Benachrichtigungen sind blockiert. Erlauben Sie sie in den Systemeinstellungen, um Alarme zu erhalten - die Alarme werden weiterhin geprüft.</string>
     <string name="alerts_permission_open_settings">Systemeinstellungen öffnen</string>
     <string name="alerts_run_now_debug">Preis- &amp; Alarmprüfung jetzt ausführen (Debug)</string>

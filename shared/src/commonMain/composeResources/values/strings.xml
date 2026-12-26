@@ -475,6 +475,15 @@
     <string name="alerts_fired">fired at %1$s</string>
     <string name="alert_direction_above">above</string>
     <string name="alert_direction_below">below</string>
+    <string name="alert_price_title">Price alert: %1$s</string>
+    <string name="alert_price_body">%1$s is now %2$s (%3$s %4$s)</string>
+    <string name="alert_goal_title">Goal reached</string>
+    <string name="alert_goal_body">%1$s reached at %2$s (target %3$s)</string>
+    <string name="alert_budget_near_title">%1$s: 80 % of the budget used</string>
+    <string name="alert_budget_over_title">%1$s: budget exceeded</string>
+    <string name="alert_budget_body">%1$s of %2$s spent on %3$s this month.</string>
+    <string name="alert_raise_title">%1$s got dearer</string>
+    <string name="alert_raise_body">Direct debit of %3$s: %2$s instead of %1$s.</string>
     <string name="alerts_permission_hint">Notifications are blocked. Allow them in the system settings to receive alerts - the alerts are still checked meanwhile.</string>
     <string name="alerts_permission_open_settings">Open system settings</string>
     <string name="alerts_run_now_debug">Run the price &amp; alert pass now (debug)</string>

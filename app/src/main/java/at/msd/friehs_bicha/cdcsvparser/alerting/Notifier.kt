@@ -8,23 +8,14 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.R
-import at.msd.friehs_bicha.cdcsvparser.app.AlertDirection
 import at.msd.friehs_bicha.cdcsvparser.app.FiredLine
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.alert_direction_above
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.alert_direction_below
 import at.msd.friehs_bicha.cdcsvparser.ui.activity.StartingActivity
-import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
-import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
-import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
-import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
-import at.msd.friehs_bicha.cdcsvparser.util.blockingText
 
 /**
  * The delivery channel of the core's alert pass: ONE notification
- * channel ("Price & goal alerts") and the rendering of the core's FIRED
- * lines. The core owns the state, the thresholds and the math - the
+ * channel ("Price & goal alerts") and the posting of the core's FIRED
+ * lines ([alertMessage] words them). The core owns the state, the thresholds and the math - the
  * lines are the whole contract, and each line carries the values to
  * show (the app never recomputes anything). Tapping a notification
  * launches the app (the existing behavior - no deep links invented).
@@ -93,74 +84,13 @@ object Notifier : AlertNotifier {
                 FileLog.e(TAG, "Unparseable FIRED line (contract drift?): ${line.substringBefore(';')}, ${line.count { it == ';' } + 1} fields")
                 continue
             }
-            val title: String
-            val body: String
-            val id: Int
-            when (fired) {
-                is FiredLine.Price -> {
-                    val directionText = blockingText(
-                        if (fired.direction == AlertDirection.Above)
-                            Res.string.alert_direction_above
-                        else
-                            Res.string.alert_direction_below,
-                    )
-                    title = appContext.getString(R.string.alert_price_title, fired.symbol)
-                    body = appContext.getString(
-                        R.string.alert_price_body,
-                        fired.symbol,
-                        StringHelper.formatPrice(fired.priceEur, respectPrivacy = false),
-                        directionText,
-                        StringHelper.formatPrice(fired.thresholdEur, respectPrivacy = false),
-                    )
-                    id = notificationId("P", fired.id)
-                }
-                is FiredLine.Goal -> {
-                    title = appContext.getString(R.string.alert_goal_title)
-                    body = appContext.getString(
-                        R.string.alert_goal_body,
-                        fired.label,
-                        StringHelper.formatAmountToString(fired.currentEur, respectPrivacy = false),
-                        StringHelper.formatAmountToString(fired.targetEur, respectPrivacy = false),
-                    )
-                    id = notificationId("G", fired.id)
-                }
-                is FiredLine.Budget -> {
-                    val category = blockingText(categoryLabelRes(fired.category))
-                    title = appContext.getString(
-                        if (fired.level >= 100) R.string.alert_budget_over_title else R.string.alert_budget_near_title,
-                        category,
-                    )
-                    body = appContext.getString(
-                        R.string.alert_budget_body,
-                        StringHelper.formatAmountToString(fired.spentEur, respectPrivacy = false),
-                        StringHelper.formatAmountToString(fired.limitEur, respectPrivacy = false),
-                        category,
-                    )
-                    // One notification per budget: the 100 % one replaces the 80 % one.
-                    id = notificationId("B", fired.id)
-                }
-                is FiredLine.Raise -> {
-                    // Switched off: the core latched the raise all the same,
-                    // so switching on later posts only the raises after it.
-                    if (!UiPrefs.raiseAlerts) continue
-                    title = appContext.getString(
-                        R.string.alert_raise_title,
-                        fired.partner.ifEmpty { fired.creditor.ifEmpty { fired.mandate } },
-                    )
-                    body = appContext.getString(
-                        R.string.alert_raise_body,
-                        StringHelper.formatAmountToString(fired.prevEur, respectPrivacy = false),
-                        StringHelper.formatAmountToString(fired.lastEur, respectPrivacy = false),
-                        DateFormats.day(fired.lastDay),
-                    )
-                    id = notificationId("R", fired.id)
-                }
-            }
+            val message = alertMessage(fired) ?: continue
+            val id = notificationId(message.kind, message.alertId)
             val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(title)
-                .setContentText(body)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setContentTitle(message.title)
+                .setContentText(message.body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(message.body))
                 .setAutoCancel(true)
                 .setContentIntent(launchIntent(appContext, id))
                 .build()

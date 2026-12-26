@@ -21,6 +21,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.LlmSummary
 import at.msd.friehs_bicha.cdcsvparser.app.ManualTxLine
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.alert_price_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.about_developer
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.about_us
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_section
@@ -801,7 +802,7 @@ class ComposeUiTest {
         try {
             device.pressHome()
             device.openNotification()
-            val title = target.getString(R.string.alert_price_title, "BTC")
+            val title = runBlocking { getString(Res.string.alert_price_title, "BTC") }
             val notification = device.wait(Until.findObject(By.text(title)), TIMEOUT_MS)
             assertNotNull("no '$title' notification in the shade", notification)
             notification.click()

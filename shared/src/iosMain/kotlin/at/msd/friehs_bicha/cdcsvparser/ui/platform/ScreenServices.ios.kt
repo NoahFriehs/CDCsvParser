@@ -6,6 +6,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.uikit.LocalUIViewController
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import at.msd.friehs_bicha.cdcsvparser.alerting.IosAlerts
 import at.msd.friehs_bicha.cdcsvparser.util.SecureScreens
 import at.msd.friehs_bicha.cdcsvparser.util.readBytes
 import at.msd.friehs_bicha.cdcsvparser.util.toNSData
@@ -98,14 +100,23 @@ private fun write(bytes: ByteArray, url: NSURL) {
     }
 }
 
-/** The app sends no notifications here yet: nothing to ask for. */
+/** A new object per answer of the system, so a screen that remembered the old one asks again. */
 @Composable
-actual fun rememberNotificationAccess(onAnswer: () -> Unit): NotificationAccess = NoNotifications
-
-private object NoNotifications : NotificationAccess {
-    override fun enabled(): Boolean = false
-    override fun ask(): Boolean = false
-    override fun openSettings() = openUrl(UIApplicationOpenSettingsURLString)
+actual fun rememberNotificationAccess(onAnswer: () -> Unit): NotificationAccess {
+    val answered by rememberUpdatedState(onAnswer)
+    // Back from the system settings the answer can be another one.
+    LifecycleResumeEffect(Unit) {
+        IosAlerts.readPermission()
+        onPauseOrDispose { }
+    }
+    val allowed = IosAlerts.allowed
+    return remember(allowed) {
+        object : NotificationAccess {
+            override fun enabled(): Boolean = allowed
+            override fun ask(): Boolean = IosAlerts.ask { answered() }
+            override fun openSettings() = openUrl(UIApplicationOpenSettingsURLString)
+        }
+    }
 }
 
 private fun openUrl(text: String) {

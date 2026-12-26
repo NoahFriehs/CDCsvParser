@@ -12,8 +12,8 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import at.msd.friehs_bicha.cdcsvparser.BuildConfig
 import at.msd.friehs_bicha.cdcsvparser.alerting.Alerts
+import at.msd.friehs_bicha.cdcsvparser.core.BackgroundPass
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
-import at.msd.friehs_bicha.cdcsvparser.core.QuoteStores
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.FundHoldings
 import at.msd.friehs_bicha.cdcsvparser.sync.SyncRunner
@@ -32,7 +32,7 @@ import kotlinx.coroutines.ensureActive
  * `refreshPricesIfStale`) already drive prices while the app is visible -
  * this job is the "still fresh on open" part.
  *
- * Runs through [QuoteStores.refreshAll], so every store obeys exactly the
+ * Runs through [BackgroundPass], so every store obeys exactly the
  * same rate-limit state machine as the in-app passes (429 escalation +
  * blackout = fast-fail; no sleeps ever). With the app closed (a fresh
  * process, empty cache) it prices what the persisted core holds — the core
@@ -55,12 +55,7 @@ class PriceRefreshWorker(context: Context, params: WorkerParameters) :
     CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        // Every quote store (crypto, stocks): a warm process refreshes what
-        // it already priced, a cold one (the app was closed) what the
-        // persisted core holds; each store keeps its own TTL + cooldown.
-        val ok = QuoteStores.refreshAll()
-        FileLog.d(TAG, "Background price refresh done, ok=$ok")
-        if (shouldRunAlertCheck(ok) { CoreService.holdsPriced() }) runAlertPass()
+        val ok = BackgroundPass.run { Alerts.send(it) }
         if (ok) {
             // Fresh prices: the home-screen widget repeats the new figures.
             stepCatching { WidgetStore.fromCore(applicationContext) }
@@ -94,37 +89,9 @@ class PriceRefreshWorker(context: Context, params: WorkerParameters) :
         return Result.success()
     }
 
-    /**
-     * The alert pass (the core's crossing state machine): core-owned
-     * state + evaluation on the cpp-core thread, the fired lines
-     * delivered as notifications. Never fails the worker (always-success
-     * contract) - a failure is logged, the state keeps latching in the
-     * core.
-     */
-    private fun runAlertPass() {
-        try {
-            val fired = CoreService.alertPass()
-            val sent = if (fired.isEmpty()) 0 else Alerts.send(fired)
-            FileLog.i(TAG, "Alert pass: ${fired.size} crossing(es), $sent notification(s).")
-        } catch (e: Exception) {
-            FileLog.e(TAG, "Alert pass failed (the core's latch state stays intact): $e")
-        }
-    }
-
     companion object {
         const val TAG = "PriceRefreshWorker"
         const val UNIQUE_ID = "cdc_price_refresh"
-
-        /**
-         * The worker's alert-hook decision (pure, JVM-tested): the core's
-         * state machine evaluates ONLY when the price pass produced
-         * fresh values - a no-op tick (a blackout, a failed bulk fetch)
-         * must not evaluate (the latency ceiling is the pass cadence).
-         * A model that [holdsPriced] nothing (bank or card files only) has
-         * no pass to wait for: its budgets are checked on every tick.
-         */
-        internal fun shouldRunAlertCheck(passProducedFreshValues: Boolean, holdsPriced: () -> Boolean): Boolean =
-            passProducedFreshValues || !runCatching(holdsPriced).getOrDefault(true)
 
         /** Enqueues (or updates in place, its interval running on) the unique periodic refresh job. */
         fun enqueue(applicationContext: Context) {

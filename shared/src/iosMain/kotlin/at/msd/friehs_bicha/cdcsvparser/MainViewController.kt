@@ -5,6 +5,10 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.CdcsvTheme
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.AppNavHost
 import platform.UIKit.UIViewController
 
+/** Called from Swift while the app launches, in the foreground or for a background refresh. */
+@Suppress("unused")
+fun onAppLaunch() = IosApp.prepare()
+
 /** The whole app as one view controller; called from Swift. */
 @Suppress("FunctionName", "unused")
 fun MainViewController(): UIViewController {
