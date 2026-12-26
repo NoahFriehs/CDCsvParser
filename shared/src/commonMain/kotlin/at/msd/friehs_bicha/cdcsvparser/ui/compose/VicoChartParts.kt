@@ -248,13 +248,18 @@ internal class SelectionBand(color: Color) : CartesianMarker {
     }
 }
 
-/** A y range that begins and ends on a grid line [step] apart: no value lies beyond the last label. */
+/** Less than a pixel of a chart: the share of the top a negative bottom needs to be drawn. */
+private const val INVISIBLE_DIP = 0.002
+
+/** A y range that begins and ends on a grid line [step] apart: no visible value lies beyond the last label. */
 internal data class YRange(val min: Double, val max: Double, val step: Double) {
     val provider: CartesianLayerRangeProvider get() = CartesianLayerRangeProvider.fixed(minY = min, maxY = max)
 
     companion object {
-        /** The range around [bottom] .. [top] with at most about [lines] steps; without a span, one step above. */
-        fun of(bottom: Double, top: Double, lines: Int): YRange {
+        /** The range around [lowest] .. [top] with at most about [lines] steps; without a span, one step above. */
+        fun of(lowest: Double, top: Double, lines: Int): YRange {
+            // A dip too small to see would cost a whole step below zero.
+            val bottom = if (lowest < 0.0 && -lowest < top * INVISIBLE_DIP) 0.0 else lowest
             val upper = if (top > bottom) top else bottom + maxOf(abs(bottom) * 0.1, 1.0)
             var min = bottom
             var max = upper

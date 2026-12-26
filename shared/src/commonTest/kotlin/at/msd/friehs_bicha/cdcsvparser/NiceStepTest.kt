@@ -50,6 +50,14 @@ class NiceStepTest {
     }
 
     @Test
+    fun aFewCentsBelowZeroAddNoStep() {
+        assertEquals(YRange.of(0.0, 61_000.0, lines = 5), YRange.of(-0.03, 61_000.0, lines = 5))
+        // A bottom that can be seen keeps its room.
+        assertTrue(YRange.of(-864.88, 61_000.0, lines = 5).min <= -864.88)
+        assertTrue(YRange.of(-0.03, 1.0, lines = 5).min <= -0.03)
+    }
+
+    @Test
     fun anEmptyOrBrokenSpanFallsBackToOne() {
         assertEquals(1.0, niceStep(0.0, 5), 0.0)
         assertEquals(1.0, niceStep(-3.0, 5), 0.0)
