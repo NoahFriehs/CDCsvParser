@@ -30,6 +30,12 @@ interface SheetSource {
     /** The money spent on [currencies] per day ("YYYY-MM-DD;eur", net of sales). */
     fun spentOf(currencies: Collection<String>): List<String> = emptyList()
 
+    /** [spentOf] without the sales. */
+    fun paidInOf(currencies: Collection<String>): List<String> = emptyList()
+
+    /** What each security paid out, gross ("YYYY-MM-DD;ISIN;eur"). */
+    fun payouts(): List<String> = emptyList()
+
     /** Adds or replaces one sheet line; false = the core rejected it. */
     fun upsert(line: String): Boolean = false
 
@@ -52,6 +58,10 @@ object CoreSheet : SheetSource {
     override fun flows(): List<String> = CoreService.query("FLOWS")
 
     override fun spentOf(currencies: Collection<String>): List<String> = CoreService.query("SPENTBY;" + currencies.joinToString("|"))
+
+    override fun paidInOf(currencies: Collection<String>): List<String> = CoreService.query("PAIDIN;" + currencies.joinToString("|"))
+
+    override fun payouts(): List<String> = CoreService.query("PAYOUTS")
 
     override fun upsert(line: String): Boolean = CoreService.sheetUpsert(line)
 

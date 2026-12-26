@@ -174,4 +174,12 @@ class ChartRangeChangeTest {
         // The touched first point: nothing changed yet.
         assertNull(ChartRangeChange.of(ChartSeries.NET_WORTH, pts(1.0, 2.0), toKey = "2026-01"))
     }
+
+    /** From the empty day before the first purchase: 1000 paid, 970 at the close, 1000 a day later. */
+    @Test
+    fun theFirstPurchaseCountsAtTheMoneyPaid() {
+        val c = ChartRangeChange.of(ChartSeries.VALUE, pts(0.0, 970.0, 1000.0), pl = pts(0.0, -30.0, 0.0))!!
+        assertEquals(0.0, c.amount, 1e-9)
+        assertEquals(0.0, c.fraction!!, 1e-9)
+    }
 }

@@ -22,6 +22,8 @@ import kotlinx.datetime.LocalDate
 internal suspend fun pricedPortfolio(
     series: ChartSeries,
     history: Map<String, PriceHistoryProvider.DailyPrices>,
+    payouts: List<String>,
+    paidInOf: suspend (List<String>) -> List<String>,
     spentOf: suspend (List<String>) -> List<String>,
 ): ReturnSeriesBuilder.PricedSeries? {
     val currencies = parseWalletSeries(series.wallet).keys.toList()
@@ -31,6 +33,7 @@ internal suspend fun pricedPortfolio(
     val live = HeldPrices.fromCache(currencies)
     val payable = ReturnSeriesBuilder.paidCurrencies(currencies, closes)
     val spent = if (payable.isEmpty()) emptyList() else spentOf(payable)
+    val paidIn = if (payable.isEmpty()) emptyList() else paidInOf(payable)
     return ReturnSeriesBuilder.build(
         walletSeries = series.wallet,
         history = closes,
@@ -38,6 +41,8 @@ internal suspend fun pricedPortfolio(
         today = LocalDate.now(),
         costEur = walletCosts(Core.walletsFeed.value.orEmpty()),
         paid = ReturnSeriesBuilder.paidPerDay(spent, series.uncosted, payable, closes, live),
+        paidIn = ReturnSeriesBuilder.paidPerDay(paidIn, emptyList(), payable, closes, live),
+        payouts = ReturnSeriesBuilder.payoutsPerDay(payouts, payable),
     )
 }
 
@@ -56,17 +61,19 @@ internal suspend fun portfolioWindowMetrics(
     requireFull: Boolean = false,
 ): ReturnsMetrics? {
     val series = Core.chartSeriesFeed.value ?: return null
-    val priced = pricedPortfolio(series, history, CoreSheet::spentOf)?.invested ?: return null
+    val priced = pricedPortfolio(series, history, CoreSheet.payouts(), CoreSheet::paidInOf, CoreSheet::spentOf)?.invested ?: return null
     // Never before the backed window: earlier days ride estimated prices.
     val backed = priced.backedFrom ?: return null
-    val first = windowStart(from, backed, requireFull)?.toString() ?: return null
+    val first = windowStart(from, backed, requireFull, priced.firstDay)?.toString() ?: return null
     val last = to?.toString()
     // ISO dates compare as strings; the first kept line opens the window.
-    val window = priced.lines.filter {
+    // A window from before the first purchase opens with nothing held.
+    val opening = priced.opening?.takeIf { backed == priced.firstDay && from < backed }
+    val window = listOfNotNull(opening) + priced.lines.filter {
         val day = it.split(';')[1]
         day >= first && (last == null || day <= last)
     }
-    if (window.isEmpty()) return null
+    if (window.size == (if (opening == null) 0 else 1)) return null
     return ReturnsMetrics.fromLines(CoreService.returnMetrics(window))
 }
 
@@ -74,8 +81,10 @@ internal suspend fun portfolioWindowMetrics(
  * The window's first priced day: [from], or [backed] when prices start later;
  * null when they start later and the figure must cover the whole window.
  */
-internal fun windowStart(from: LocalDate, backed: LocalDate, requireFull: Boolean): LocalDate? = when {
+internal fun windowStart(from: LocalDate, backed: LocalDate, requireFull: Boolean, firstDay: LocalDate? = null): LocalDate? = when {
     backed <= from -> from
+    // Nothing was held before: the month of the first purchase is covered from it on.
+    backed == firstDay -> backed
     requireFull -> null
     else -> backed
 }

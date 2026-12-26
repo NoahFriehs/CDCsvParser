@@ -99,8 +99,9 @@ data class ChartRangeChange(val amount: Double, val fraction: Double?, val fromK
             for (i in from + 1..to) {
                 val prev = value[i - 1].value
                 val gain = (plByKey[value[i].key] ?: return null) - (plByKey[value[i - 1].key] ?: return null)
-                if (prev <= 0.0) continue
                 val paid = value[i].value - prev - gain
+                // From nothing the money paid is the base, so the first purchase's spread counts.
+                if (prev < 0.0 || prev == 0.0 && paid <= 0.0) continue
                 product *= 1.0 + gain / (prev + paid.coerceAtLeast(0.0))
                 periods++
             }

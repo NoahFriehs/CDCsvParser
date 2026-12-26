@@ -66,12 +66,14 @@ object ReturnSeriesBuilder {
          * null = nothing but cash.
          */
         val invested: PricedSeries? = null,
+        /** The empty day before [firstDay]: a window that opens with the first purchase starts at the money paid for it. */
+        val opening: String? = null,
     ) {
         /** The lines from [backedFrom] on (empty when nothing is backed). */
         val backedLines: List<String>
             get() {
                 val from = backedFrom?.toString() ?: return emptyList()
-                return lines.filter { it.split(';')[1] >= from }
+                return listOfNotNull(opening.takeIf { backedFrom == firstDay }) + lines.filter { it.split(';')[1] >= from }
             }
     }
 
@@ -98,6 +100,22 @@ object ReturnSeriesBuilder {
         return flows.filter { it.second.isFinite() }.groupingBy { it.first }.fold(0.0) { sum, flow -> sum + flow.second }
     }
 
+    /** What the securities among [currencies] paid out per day (the core's `PAYOUTS` rows, "YYYY-MM-DD;ISIN;eur"). */
+    fun payoutsPerDay(rows: List<String>, currencies: Collection<String>): Map<LocalDate, Double> {
+        val held = currencies.toSet()
+        val out = HashMap<LocalDate, Double>()
+        for (row in rows) {
+            val f = row.split(';')
+            val eur = f.getOrNull(2)?.toDoubleOrNull()?.takeIf { it.isFinite() } ?: continue
+            val day = runCatching { LocalDate.parse(f[0]) }.getOrNull() ?: continue
+            if (f[1] in held) out[day] = (out[day] ?: 0.0) + eur
+        }
+        return out
+    }
+
+    /** Below half a cent nothing is held (the core's rule). */
+    private const val NOTHING = 0.005
+
     /** The share of the value that may ride estimated prices on a backed day. */
     const val ESTIMATED_SHARE = 0.01
 
@@ -116,6 +134,9 @@ object ReturnSeriesBuilder {
      *        is not backed either; priceless dust never blocks the window
      * @param paid the EUR paid into the holdings of [paidCurrencies] per day
      *        ([paidPerDay]); null = every movement counts at its day's close
+     * @param paidIn the same payments without the day's sales
+     * @param payouts what the held securities paid out per day (gross EUR):
+     *        money the investments gave, for the lines without the cash
      */
     fun build(
         walletSeries: List<String>,
@@ -124,6 +145,8 @@ object ReturnSeriesBuilder {
         today: LocalDate,
         costEur: Map<String, Double> = emptyMap(),
         paid: Map<LocalDate, Double>? = null,
+        paidIn: Map<LocalDate, Double> = emptyMap(),
+        payouts: Map<LocalDate, Double> = emptyMap(),
     ): PricedSeries {
         val walletDays = parseWalletSeries(walletSeries)
         val dates = walletDays.values.flatten().map { it.date }
@@ -165,10 +188,13 @@ object ReturnSeriesBuilder {
             abs(days.last().balance * (priceAt(cur, pinDay) ?: 0.0))
         }
         val totalValue = finalValue.values.sum()
-        val liveOnly = walletDays.keys.filter { cur ->
+        fun liveOnlyOf(total: Double) = walletDays.keys.filter { cur ->
             cur != "EUR" && priceSeries[cur] == null && livePrices[cur] != null &&
-                (materialByCost(cur) || totalValue > 0.0 && (finalValue[cur] ?: 0.0) >= totalValue * ESTIMATED_SHARE)
+                (materialByCost(cur) || total > 0.0 && (finalValue[cur] ?: 0.0) >= total * ESTIMATED_SHARE)
         }.toSet()
+        val liveOnly = liveOnlyOf(totalValue)
+        // Of what is invested its share is larger: cash must not hide it.
+        val liveOnlyInvested = liveOnlyOf(finalValue.filterKeys { !FiatCash.isFiat(it) }.values.sum())
 
         val capacity = (pinDay.toEpochDays() - firstDate.toEpochDays() + 1).toInt()
         val unpricedBeforeToday = materialUnpriced + liveOnly
@@ -236,8 +262,12 @@ object ReturnSeriesBuilder {
                 val invested = value - cashValue
                 val estimatedInvested = estimatedValue > 0.0 && (invested <= 0.0 || estimatedValue >= invested * ESTIMATED_SHARE)
                 if (estimatedInvested) investedEstimatedUntil = day
-                if (estimatedInvested || unpriced.any { it !in cash }) lastEstimatedInvested = day
-                investedLines.add("R;" + day + ";" + format(invested) + ";" + format(cf - cashFlow))
+                val notPriced = (if (day != pinDay) unpriced + liveOnlyInvested else unpriced)
+                    .any { it !in cash && abs(lastBalance[it] ?: 0.0) > 1e-9 }
+                if (estimatedInvested || notPriced) lastEstimatedInvested = day
+                // Nothing held any more is told from a price that is missing.
+                val empty = if (!notPriced && abs(invested) < NOTHING) ";C" + format(max(0.0, paidIn[day] ?: 0.0)) else ""
+                investedLines.add("R;" + day + ";" + format(invested) + ";" + format(cf - cashFlow - (payouts[day] ?: 0.0)) + empty)
             }
             val estimatedDay = estimatedValue > 0.0 && (value <= 0.0 || estimatedValue >= value * ESTIMATED_SHARE)
             if (estimatedDay) estimatedUntil = day
@@ -254,7 +284,10 @@ object ReturnSeriesBuilder {
             .filter { it != "EUR" && priceSeries[it] == null && livePrices[it] != null }
             .sumOf { (lastBalance[it] ?: 0.0) * (livePrices[it] ?: 0.0) }
         val invested = investedFrom?.let {
-            PricedSeries(investedLines, it, backedAfter(lastEstimatedInvested, it), investedEstimatedUntil, liveOnlyEur)
+            PricedSeries(
+                investedLines, it, backedAfter(lastEstimatedInvested, it), investedEstimatedUntil, liveOnlyEur,
+                opening = "R;" + it.plusDays(-1) + ";" + format(0.0) + ";" + format(0.0) + ";C" + format(0.0),
+            )
         }
         return PricedSeries(lines, firstDate, backedAfter(lastEstimatedDay, firstDate), estimatedUntil, liveOnlyEur, invested)
     }
@@ -335,7 +368,10 @@ object ReturnSeriesBuilder {
                 if (daily[i].second > 0.0) close = daily[i].second
                 i++
             }
-            line + ";" + (close?.let { format(it) } ?: "-")
+            val price = close?.let { format(it) } ?: "-"
+            // The mark of a day that ends with nothing held stays last.
+            val mark = line.lastIndexOf(";C")
+            if (mark < 0) "$line;$price" else line.substring(0, mark) + ";" + price + line.substring(mark)
         }
     }
 

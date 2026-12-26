@@ -320,7 +320,9 @@ suspend fun buildReturns(
     // hundred ms, and a benchmark switch walks every day of the ledger.
     if (series == null) return@withContext ReturnsBuild(null, null)
     val priced = memo.of(series, history) {
-        pricedPortfolio(series, history) { currencies -> untilCoreAnswers { sheet.spentOf(currencies) } }
+        val payouts = memo.payouts(series) { untilCoreAnswers { sheet.payouts() } }
+        val paidIn: suspend (List<String>) -> List<String> = { currencies -> untilCoreAnswers { sheet.paidInOf(currencies) } }
+        pricedPortfolio(series, history, payouts, paidIn) { currencies -> untilCoreAnswers { sheet.spentOf(currencies) } }
     } ?: return@withContext ReturnsBuild(null, null)
     // The return is that of the investments, as in the value chart; FIRE and
     // the bridges keep the cash and the full value history.
@@ -363,6 +365,14 @@ suspend fun buildReturns(
  * neither, and pricing every day of every wallet is the slow part.
  */
 class PricedMemo {
+    private var payouts: Pair<Any, List<String>>? = null
+
+    /** The payouts of the posted model: prices change nothing in them, so one read per post. */
+    suspend fun payouts(series: Any, read: suspend () -> List<String>): List<String> {
+        payouts?.takeIf { it.first === series }?.let { return it.second }
+        return read().also { payouts = series to it }
+    }
+
     private var key: Triple<Any, Any, LocalDate>? = null
     private var value: ReturnSeriesBuilder.PricedSeries? = null
 

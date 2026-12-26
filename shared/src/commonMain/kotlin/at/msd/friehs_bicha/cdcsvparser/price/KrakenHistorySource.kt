@@ -14,8 +14,9 @@ import kotlinx.serialization.json.jsonPrimitive
  * Kraken deep history — free, keyless, but only its **EUR counter
  * pairs** (verified 2026-10-08 via `0/public/AssetPairs`). Endpoint:
  * `0/public/OHLC?pair=<KEY>&interval=1440[&since=<unix s>]` — daily
- * candles, ascending, **max 720 per call**; `since` makes the call start at
- * that instant, so pagination walks FORWARDS from the window start.
+ * candles, ascending, **the newest 720 only**: an older `since` does not
+ * reach further back (probed 2026-12-26), so older days come from the
+ * sources after this one.
  *
  * UNITS (bug shipped since the deep chain landed, found 2026-10-16):
  * `since` is UNIX **SECONDS**. Sending milliseconds is a far-future date —

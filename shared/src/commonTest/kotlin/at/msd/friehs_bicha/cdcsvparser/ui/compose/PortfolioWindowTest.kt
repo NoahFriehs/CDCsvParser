@@ -25,6 +25,13 @@ class PortfolioWindowTest {
     }
 
     @Test
+    fun theMonthOfTheFirstPurchaseIsCoveredWhenItsPricesAre() {
+        val bought = LocalDate(2026, 11, 20)
+        assertEquals(bought, windowStart(from, bought, requireFull = true, firstDay = bought))
+        assertNull(windowStart(from, bought, requireFull = true, firstDay = LocalDate(2026, 11, 3)))
+    }
+
+    @Test
     fun cashIsNoPriceHistoryCode() {
         // Foreign cash is valued from the FX cache, never from the coin price pass or as a mover.
         assertEquals(listOf("BTC", "IE00B4L5Y983"), priceHistoryCodes(listOf("EUR", "BTC", "USD", "GBP", "IE00B4L5Y983", "CHF")))

@@ -481,4 +481,58 @@ class ReturnSeriesBuilderTest {
         val cash = ReturnSeriesBuilder.build(listOf("EUR;$d0;5.0;0.0", "USD;$d0;5.0;0.0"), emptyMap(), mapOf("USD" to 0.9), d1)
         assertNull(cash.invested)
     }
+
+    @Test
+    fun aPayoutIsMoneyTheInvestmentGave() {
+        // The fund falls by the 3 a share it paid: no loss. The cash account's lines stay as they are.
+        val isin = "IE00B3XXRP09"
+        val history = mapOf(isin to listOf(d0.toEpochDays() to 100.0, d1.toEpochDays() to 97.0))
+        val series = listOf("$isin;$d0;10.0;0.0", "EUR;$d1;30.0;0.0")
+        val priced = ReturnSeriesBuilder.build(series, history, emptyMap(), d1, paid = mapOf(d0 to 1000.0), payouts = mapOf(d1 to 30.0))
+        assertEquals(listOf("R;$d0;1000.000000;1000.000000", "R;$d1;970.000000;-30.000000"), priced.invested!!.lines)
+        assertEquals("R;$d1;1000.000000;30.000000", priced.lines.last())
+    }
+
+    @Test
+    fun aFullyPricedStartOpensWithTheEmptyDayBefore() {
+        val history = mapOf("BTC" to listOf(d0.toEpochDays() to 970.0))
+        val priced = ReturnSeriesBuilder.build(listOf("BTC;$d0;1.0;0.0"), history, emptyMap(), d1, paid = mapOf(d0 to 1000.0))
+        val before = LocalDate.fromEpochDays(d0.toEpochDays() - 1)
+        assertEquals("R;$before;0.000000;0.000000;C0.000000", priced.invested!!.backedLines.first())
+        assertEquals(3, priced.invested.backedLines.size)
+        // Prices that start later: what was paid before them is not the window's.
+        val late = ReturnSeriesBuilder.build(
+            listOf("BTC;$d0;1.0;0.0"), mapOf("BTC" to listOf(d1.toEpochDays() to 970.0)), emptyMap(), d2, paid = mapOf(d0 to 1000.0),
+        )
+        assertEquals("R;$d1;970.000000;0.000000", late.invested!!.backedLines.first())
+    }
+
+    @Test
+    fun aDayThatEndsWithNothingHeldSaysSoAndWhatWasPaidIn() {
+        val history = mapOf("BTC" to listOf(d0.toEpochDays() to 500.0))
+        val series = listOf("BTC;$d0;1.0;0.0", "BTC;$d1;0.0;0.0")
+        val priced = ReturnSeriesBuilder.build(
+            series, history, emptyMap(), d2, paid = mapOf(d0 to 500.0, d1 to 10.0), paidIn = mapOf(d0 to 500.0, d1 to 1000.0),
+        )
+        assertEquals(
+            listOf("R;$d0;500.000000;500.000000", "R;$d1;0.000000;10.000000;C1000.000000", "R;$d2;0.000000;0.000000;C0.000000"),
+            priced.invested!!.lines,
+        )
+    }
+
+    @Test
+    fun theBenchmarkColumnComesBeforeTheEmptyDaysMark() {
+        val lines = ReturnSeriesBuilder.withBenchmark(listOf("R;$d0;0.0;0.0;C0.0", "R;$d1;1.0;1.0"), listOf(d0.toEpochDays() to 5.0))
+        assertEquals(listOf("R;$d0;0.0;0.0;5.000000;C0.0", "R;$d1;1.0;1.0;5.000000"), lines)
+    }
+
+    @Test
+    fun cashDoesNotHideACoinWithoutAHistory() {
+        // XYZ came in without a cost and is priced today only: 500 beside 1000 invested, whatever the cash.
+        val history = mapOf("BTC" to listOf(d0.toEpochDays() to 1000.0))
+        val series = listOf("EUR;$d0;100000.0;0.0", "BTC;$d0;1.0;0.0", "XYZ;$d0;10.0;0.0")
+        val priced = ReturnSeriesBuilder.build(series, history, mapOf("XYZ" to 50.0), d2, paid = mapOf(d0 to 1000.0))
+        assertEquals(d0, priced.backedFrom)
+        assertEquals(d2, priced.invested!!.backedFrom)
+    }
 }
