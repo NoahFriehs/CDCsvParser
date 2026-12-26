@@ -242,4 +242,29 @@ class PreferenceKeysTest {
         assertEquals("http://192.168.1.20:8080/v1", ServicePrefs.llmBaseUrl)
         SecretStore.dropCache()
     }
+
+    /** The key could not be moved to its own provider: it must not go to the other one. */
+    @Test
+    fun aKeyThatCannotBeMovedKeepsItsProvider() {
+        val dir = kotlin.io.path.createTempDirectory("llm2").toString()
+        var full = false
+        SecretStore.fileProvider = { kotlinx.io.files.Path(dir, SecretStore.FILE) }
+        SecretStore.cipherProvider = {
+            object : SecretCipher {
+                override fun seal(plain: ByteArray) = if (full) error("no space") else plain
+                override fun open(sealed: ByteArray) = sealed
+            }
+        }
+        SecretStore.dropCache()
+        PreferenceStore.applyLoaded(mapOf("llm_provider" to "ANTHROPIC"))
+        SecretStore.set("llm_api_key", "sk-ant-1")
+        full = true
+        ServicePrefs.llmProvider = LlmSummary.Provider.LOCAL
+        assertEquals(LlmSummary.Provider.ANTHROPIC, ServicePrefs.llmProvider)
+        assertEquals("sk-ant-1", ServicePrefs.llmApiKey)
+        // Switching the feature off sends nothing anywhere: always possible.
+        ServicePrefs.llmProvider = null
+        assertEquals(null, ServicePrefs.llmProvider)
+        SecretStore.dropCache()
+    }
 }

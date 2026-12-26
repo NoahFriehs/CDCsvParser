@@ -89,13 +89,14 @@ fun LlmSettingsSection() {
                 SegmentedButton(
                     selected = provider == option,
                     onClick = {
-                        provider = option
                         probe = null
                         ServicePrefs.llmProvider = option
+                        provider = ServicePrefs.llmProvider
                         baseUrl = ServicePrefs.llmBaseUrl
                         model = ServicePrefs.llmModel
                         apiKey = ServicePrefs.llmApiKey
-                        keyStored = true
+                        // Refused: the key of the provider before could not be moved.
+                        keyStored = provider == option
                     },
                     shape = SegmentedButtonDefaults.itemShape(index, options.size),
                     modifier = Modifier.a11yTarget(),

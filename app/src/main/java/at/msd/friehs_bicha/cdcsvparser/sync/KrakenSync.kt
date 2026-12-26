@@ -43,8 +43,12 @@ object KrakenSync {
     internal var transport: (String, String, SyncStore.KrakenKey) -> String? = ::httpPost
     internal var pause: (Long) -> Unit = Thread::sleep
 
-    fun sync(given: SyncStore.Source, stored: SyncStore.KrakenKey? = SyncStore.krakenKey()): Result {
-        val key = stored ?: return Result(0, "no key")
+    fun sync(given: SyncStore.Source, stored: SyncStore.KrakenKey? = null): Result {
+        val key = try {
+            stored ?: SyncStore.krakenKey() ?: return Result(0, "no key")
+        } catch (e: SyncStore.KeyBusyException) {
+            return Result(0, "key busy")
+        }
         val source = SyncStore.resumed(given)
         val (tradesFile, ledgerFile) = source.files
 

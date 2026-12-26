@@ -1,6 +1,9 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.App
+import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.needs_kept_data
+import at.msd.friehs_bicha.cdcsvparser.util.Toasts
 import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -45,7 +48,9 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_partial_unused
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_partial_backfill
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_error_reply
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_error_nonce
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_error_key_busy
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_error_no_key
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_not_stored
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_error_kraken_rate
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_error_key
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_error_network
@@ -76,6 +81,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ImportDispatch
 import at.msd.friehs_bicha.cdcsvparser.util.randomId
 import kotlin.time.Instant
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -100,7 +106,13 @@ fun ConnectedSourcesSection() {
     LaunchedEffect(revision, running) { sources = withContext(Dispatchers.IO) { SyncStore.sources() } }
 
     fun sync(id: String?) {
-        scope.launch(Dispatchers.IO) { SyncRunner.syncAll(id) }
+        scope.launch(Dispatchers.IO) {
+            // A state file that cannot be written (full disk) must not end the app.
+            runCatching { SyncRunner.syncAll(id) }.onFailure {
+                if (it is CancellationException) throw it
+                FileLog.e("ConnectedSources", "Sync failed: $it")
+            }
+        }
     }
 
     Text(
@@ -152,9 +164,13 @@ fun ConnectedSourcesSection() {
                 scope.launch {
                     // A new id each time: a pass of the removed source must not move this one's cursor.
                     val id = "kraken-" + randomId().take(8)
-                    withContext(Dispatchers.IO) {
-                        SyncStore.saveKrakenKey(SyncStore.KrakenKey(key.trim(), secret.trim()))
-                        SyncStore.add(SyncStore.Source(id, SyncStore.Kind.KRAKEN, "Kraken"))
+                    val stored = withContext(Dispatchers.IO) {
+                        SyncStore.saveKrakenKey(SyncStore.KrakenKey(key.trim(), secret.trim())) &&
+                            runCatching { SyncStore.add(SyncStore.Source(id, SyncStore.Kind.KRAKEN, "Kraken")) }.isSuccess
+                    }
+                    if (!stored) {
+                        Toasts.show(App.instance, Res.string.sync_not_stored)
+                        return@launch
                     }
                     revision++
                     sync(id)
@@ -252,6 +268,7 @@ private fun errorText(error: String): String = when (error) {
     "reply" -> stringResource(Res.string.sync_error_reply)
     "nonce" -> stringResource(Res.string.sync_error_nonce)
     "no key" -> stringResource(Res.string.sync_error_no_key)
+    "key busy" -> stringResource(Res.string.sync_error_key_busy)
     KrakenApi.RATE -> stringResource(Res.string.sync_error_kraken_rate)
     else -> error
 }

@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.sync
 
+import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 import at.msd.friehs_bicha.cdcsvparser.util.CoreCipher
 import kotlinx.serialization.Serializable
@@ -144,18 +145,33 @@ object SyncStore {
         source.files.forEach { File(dir(), it).delete() }
     }
 
-    fun saveKrakenKey(key: KrakenKey) {
-        val blob = CoreCipher.encrypt(deviceKey(), json.encodeToString(KrakenKey.serializer(), key).toByteArray())
-        File(dir(), SECRET_FILE).writeAtomic(blob)
+    /** false = not stored: the Keystore or the disk did not answer. */
+    fun saveKrakenKey(key: KrakenKey): Boolean {
+        return runCatching {
+            val blob = CoreCipher.encrypt(keySource(), json.encodeToString(KrakenKey.serializer(), key).toByteArray())
+            File(dir(), SECRET_FILE).writeAtomic(blob)
+        }.onFailure { FileLog.w("SyncStore", "The Kraken key was not stored: ${it::class.simpleName}") }.isSuccess
     }
 
+    /** null = there is none that can be read again; throws [KeyBusyException]. */
     fun krakenKey(): KrakenKey? {
         val f = File(dir(), SECRET_FILE)
         if (!f.exists()) return null
-        return runCatching {
-            json.decodeFromString(KrakenKey.serializer(), String(CoreCipher.decrypt(deviceKey(), f.readBytes())))
-        }.getOrNull()
+        val plain = try {
+            CoreCipher.decrypt(keySource(), f.readBytes())
+        } catch (e: CoreCipher.CipherDecryptException) {
+            return null
+        } catch (e: Exception) {
+            throw KeyBusyException(e)
+        }
+        return runCatching { json.decodeFromString(KrakenKey.serializer(), String(plain)) }.getOrNull()
     }
+
+    /** The Keystore did not answer this time: the stored key is fine. */
+    class KeyBusyException(cause: Throwable) : Exception(cause)
+
+    /** The key the secret file is under; a test puts its own here. */
+    internal var keySource: () -> SecretKey = ::deviceKey
 
     private fun deviceKey(): SecretKey = CoreCipher.keystoreKey(KEY_ALIAS)
 

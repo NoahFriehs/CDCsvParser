@@ -42,7 +42,8 @@ object ServicePrefs {
     var llmProvider: LlmSummary.Provider?
         get() = PreferenceStore.str(LLM_PROVIDER)?.let { name -> LlmSummary.Provider.entries.firstOrNull { it.name == name } }
         set(value) {
-            splitSharedLlmValues()
+            // The old shared key could not be moved: the new provider would be sent the other one's.
+            if (!splitSharedLlmValues() && value != null) return
             PreferenceStore.write(LLM_PROVIDER, value?.name.orEmpty())
         }
 
@@ -74,23 +75,24 @@ object ServicePrefs {
     private fun ofProvider(key: String, provider: LlmSummary.Provider? = llmProvider): String =
         if (provider == null) key else "${key}_${provider.name.lowercase()}"
 
-    /** An older install kept one set of values: it moves to the provider it was entered for. */
-    private fun splitSharedLlmValues() {
+    /** An older install kept one set of values: it moves to the provider it was entered for; false = the key could not be moved. */
+    private fun splitSharedLlmValues(): Boolean {
         val key = secret(LLM_API_KEY)
         val url = PreferenceStore.str(LLM_BASE_URL)
         val model = PreferenceStore.str(LLM_MODEL)
-        if (key.isEmpty() && url == null && model == null) return
+        if (key.isEmpty() && url == null && model == null) return true
         val owner = llmProvider
             // Switched off: only Anthropic works without an address.
             ?: if (url.isNullOrBlank() || key.startsWith("sk-ant-")) LlmSummary.Provider.ANTHROPIC else LlmSummary.Provider.LOCAL
         if (key.isNotEmpty()) {
-            if (!SecretStore.set(ofProvider(LLM_API_KEY, owner), key)) return
+            if (!SecretStore.set(ofProvider(LLM_API_KEY, owner), key)) return false
             SecretStore.set(LLM_API_KEY, "")
         }
         url?.let { PreferenceStore.write(ofProvider(LLM_BASE_URL, owner), it) }
         model?.let { PreferenceStore.write(ofProvider(LLM_MODEL, owner), it) }
         PreferenceStore.remove(LLM_BASE_URL)
         PreferenceStore.remove(LLM_MODEL)
+        return true
     }
 
     /**

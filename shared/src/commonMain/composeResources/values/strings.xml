@@ -1486,6 +1486,8 @@
     <string name="sync_error_reply">the service gave no usable answer, the next sync retries</string>
     <string name="sync_error_nonce">Kraken refused the call: check the clock of this device, and use this key in no other app</string>
     <string name="sync_error_no_key">the Kraken key cannot be read - remove the source and connect it again</string>
+    <string name="sync_error_key_busy">this device's key store did not answer, the next sync retries</string>
+    <string name="sync_not_stored">The key could not be stored on this device. Please try again.</string>
     <string name="sync_error_kraken_rate">Kraken's call limit is used up, the next sync retries</string>
     <plurals name="sync_status">
         <item quantity="one">Synced %1$s, %2$d new</item>

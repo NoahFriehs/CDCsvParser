@@ -1476,6 +1476,8 @@
     <string name="sync_error_reply">der Dienst gab keine brauchbare Antwort, die nächste Synchronisierung versucht es erneut</string>
     <string name="sync_error_nonce">Kraken hat den Aufruf abgelehnt: prüfen Sie die Uhr dieses Geräts und nutzen Sie den Schlüssel in keiner anderen App</string>
     <string name="sync_error_no_key">der Kraken-Schlüssel ist nicht lesbar - entfernen Sie die Quelle und verbinden Sie sie neu</string>
+    <string name="sync_error_key_busy">der Schlüsselspeicher dieses Geräts hat nicht geantwortet, der nächste Abgleich versucht es erneut</string>
+    <string name="sync_not_stored">Der Schlüssel konnte auf diesem Gerät nicht gespeichert werden. Bitte versuchen Sie es erneut.</string>
     <string name="sync_error_kraken_rate">das Aufruflimit von Kraken ist aufgebraucht, die nächste Synchronisierung versucht es erneut</string>
     <plurals name="sync_status">
         <item quantity="one">Synchronisiert %1$s, %2$d neu</item>

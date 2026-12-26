@@ -104,4 +104,23 @@ class KrakenPassTest {
         assertEquals(0L, source().cursor)
         assertTrue(stored(0).isEmpty() && stored(1).isEmpty())
     }
+
+    @Test
+    fun aKeystoreThatDoesNotAnswerIsNoLostKey() {
+        val stored = SyncStore.keySource
+        val good = javax.crypto.spec.SecretKeySpec(ByteArray(32) { 3 }, "AES")
+        try {
+            SyncStore.keySource = { good }
+            assertTrue(SyncStore.saveKrakenKey(key))
+            assertEquals(key, SyncStore.krakenKey())
+            SyncStore.keySource = { throw java.security.ProviderException("busy") }
+            assertEquals("key busy", KrakenSync.sync(SyncStore.sources().first()).error)
+            assertTrue(!SyncStore.saveKrakenKey(key))
+            // Another key: this one cannot be read any more.
+            SyncStore.keySource = { javax.crypto.spec.SecretKeySpec(ByteArray(32) { 4 }, "AES") }
+            assertEquals("no key", KrakenSync.sync(SyncStore.sources().first()).error)
+        } finally {
+            SyncStore.keySource = stored
+        }
+    }
 }
