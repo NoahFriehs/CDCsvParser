@@ -85,8 +85,9 @@ class FirebaseUtil(private val context: Context) {
             kdfSalt: ByteArray?,
             kdfIterations: Int?,
             password: String = ServicePrefs.cloudPassword,
+            deviceKey: () -> SecretKey? = CoreCipher::existingKeystoreKey,
         ): SecretKey? = when (keyModel) {
-            CoreCipher.KEY_MODEL_KEYSTORE -> CoreCipher.existingKeystoreKey()
+            CoreCipher.KEY_MODEL_KEYSTORE -> deviceKey()
 
             CoreCipher.KEY_MODEL_PASSWORD -> {
                 if (password.isEmpty() || kdfSalt == null || kdfIterations == null) {
@@ -115,6 +116,7 @@ class FirebaseUtil(private val context: Context) {
             appSettings: HashMap<String, Any>,
             payload: Map<String, Any?>,
             cloudKey: CloudKey = CloudKey(ServicePrefs.cloudKeyModel, ServicePrefs.cloudPassword),
+            deviceKeys: DeviceKeys = CoreCipher,
         ): HashMap<String, Any> {
             val keyModel = cloudKey.model
             val kdfSalt: ByteArray? =
@@ -126,6 +128,7 @@ class FirebaseUtil(private val context: Context) {
                 kdfSalt,
                 kdfIterations,
                 cloudKey.password,
+                deviceKeys::getOrCreateKeystoreKey,
             )
                 ?: throw IllegalStateException("no local encryption key for model: $keyModel")
             val doc = HashMap<String, Any>()

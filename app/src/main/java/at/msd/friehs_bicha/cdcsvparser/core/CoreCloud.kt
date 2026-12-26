@@ -27,6 +27,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.CoreCipher
 import at.msd.friehs_bicha.cdcsvparser.util.FirebaseUtil
 import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.ImportDispatch
 import at.msd.friehs_bicha.cdcsvparser.util.Toasts
 import at.msd.friehs_bicha.cdcsvparser.util.delete
 import at.msd.friehs_bicha.cdcsvparser.util.exists
@@ -287,7 +288,7 @@ private fun CoreService.restoreFromExport(export: String): Boolean {
     // The model may stand on an earlier restore's file: kept until this one is in.
     val before = if (file.exists()) file.readBytes() else null
     try {
-        file.writeAtomic(export)
+        writeCloudExport(file, export)
     } catch (e: IOException) {
         FileLog.e(TAG, "Writing the cloud export failed: $e")
         errorCounter.post((errorCounter.value ?: 0) + 1)
@@ -309,6 +310,15 @@ private fun CoreService.restoreFromExport(export: String): Boolean {
         Toasts.show(App.instance, Res.string.cloud_restore_sheet_kept, Toast.LENGTH_LONG)
     }
     return restored
+}
+
+/**
+ * Writes the restored [export]. The user asked for the file again: a swipe
+ * whose undo time still runs must not delete the new one.
+ */
+internal fun writeCloudExport(file: Path, export: String) {
+    ImportDispatch.pendingDeletes.callOff(file.name)
+    file.writeAtomic(export)
 }
 
 /** The Firebase [CloudSync]. */

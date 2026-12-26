@@ -46,7 +46,7 @@ import kotlin.concurrent.Volatile
  * The Keystore access is the only platform-bound part; unit tests substitute a plain JCE AES key for the
  * device-bound key, which exercises the exact same encrypt/decrypt path.
  */
-object CoreCipher {
+object CoreCipher : DeviceKeys {
 
     private const val TAG = "CoreCipher"
 
@@ -417,14 +417,14 @@ object CoreCipher {
      * refuses (e.g. a JVM unit test) - the caller treats that as
      * "no key right now" (the KEY_UNAVAILABLE error state).
      */
-    fun getOrCreateKeystoreKey(): SecretKey? = deviceKey { keystoreKey(KEYSTORE_ALIAS) }
+    override fun getOrCreateKeystoreKey(): SecretKey? = deviceKey { keystoreKey(KEYSTORE_ALIAS) }
 
     /**
      * The device key for READING a document: null when this device never
      * made one or lost it. Creating one here would fail later as "damaged
      * document" instead of naming the missing key.
      */
-    fun existingKeystoreKey(): SecretKey? = deviceKey {
+    override fun existingKeystoreKey(): SecretKey? = deviceKey {
         KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.getKey(KEYSTORE_ALIAS, null) as? SecretKey
     }
 
