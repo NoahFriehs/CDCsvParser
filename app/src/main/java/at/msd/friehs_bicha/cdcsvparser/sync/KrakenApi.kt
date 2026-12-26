@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.sync
 
+import at.msd.friehs_bicha.cdcsvparser.util.str
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -125,6 +126,5 @@ object KrakenApi {
     /** A quoted CSV field (quotes doubled). */
     private fun q(s: String?): String = "\"" + s.orEmpty().replace("\"", "\"\"") + "\""
 
-    private fun JsonObject.str(k: String): String? = (this[k] as? JsonPrimitive)?.contentOrNull
     private fun JsonObject.num(k: String): Double? = (this[k] as? JsonPrimitive)?.let { it.doubleOrNull ?: it.contentOrNull?.toDoubleOrNull() }
 }

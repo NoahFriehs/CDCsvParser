@@ -106,21 +106,6 @@ class FileLog {
             LogPrefs.maxLogLevel = maxLogLevel
         }
 
-        fun getMaxLogLevel(): Int {
-            return minLogLevel
-        }
-
-        fun getLogFilename(): String {
-            return LOG_FILENAME
-        }
-
-        fun setLogFilename(logFilename: String) {
-            LOG_FILENAME = logFilename
-            logFileEpoch++
-            LogPrefs.logFilename = logFilename
-            createLogFileIfNeeded()
-        }
-
         private fun createLogFileIfNeeded() {
             if (LogFileWriter.prepare(getLogFiles(), console)) logFileEpoch++
         }

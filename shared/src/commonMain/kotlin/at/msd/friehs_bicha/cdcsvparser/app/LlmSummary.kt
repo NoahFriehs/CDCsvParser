@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
+import at.msd.friehs_bicha.cdcsvparser.util.str
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -269,8 +270,6 @@ object LlmSummary {
         is JsonArray -> content.mapNotNull { (it as? JsonObject)?.str("text") }.joinToString("")
         else -> ""
     }
-
-    private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
 
     fun hostOf(url: String): String? =
         Regex("^[a-zA-Z]+://(\\[[^]]+]|[^/:?#]+)").find(url)?.groupValues?.get(1)

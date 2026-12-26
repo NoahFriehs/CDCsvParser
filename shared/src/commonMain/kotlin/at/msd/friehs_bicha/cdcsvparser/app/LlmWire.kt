@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
 import at.msd.friehs_bicha.cdcsvparser.app.LlmSummary.Provider
+import at.msd.friehs_bicha.cdcsvparser.util.str
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -245,6 +246,4 @@ object LlmWire {
     /** A call's arguments as an object; text that is no JSON object becomes {}. */
     fun argumentsObject(arguments: String): JsonObject =
         runCatching { json.parseToJsonElement(arguments) as? JsonObject }.getOrNull() ?: JsonObject(emptyMap())
-
-    private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
 }

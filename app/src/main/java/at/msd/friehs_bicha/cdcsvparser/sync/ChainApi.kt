@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.sync
 
+import at.msd.friehs_bicha.cdcsvparser.util.str
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -282,6 +283,5 @@ object ChainApi {
         listOf(TIME.format(Instant.ofEpochSecond(time)), direction, asset, quantity.stripTrailingZeros().toPlainString(), id, note.replace(',', ' ').replace("\"", ""))
             .joinToString(",")
 
-    private fun JsonObject.str(k: String): String? = (this[k] as? JsonPrimitive)?.contentOrNull
     private fun JsonObject.long(k: String): Long? = (this[k] as? JsonPrimitive)?.let { it.longOrNull ?: it.contentOrNull?.toLongOrNull() }
 }
