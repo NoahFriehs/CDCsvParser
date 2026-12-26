@@ -333,6 +333,8 @@ class CoreModelFlowTest {
         assertFalse(CoreCodec.INIT_WITH_DATA in core.verbs)
     }
 
+    private fun Thread.isParked() = state == Thread.State.WAITING || state == Thread.State.TIMED_WAITING
+
     /** The rebuild a running start queues at its end must not bring the deleted data back. */
     @Test
     fun aWipeDuringTheFirstStepOfAStartIsTheLastWord() {
@@ -345,7 +347,9 @@ class CoreModelFlowTest {
         core.onInit = {
             core.onInit = {}
             wipe = thread { runBlocking { CoreService.deleteAllData() } }
-            while (WipeEpoch.current() == epoch) Thread.sleep(5)
+            // The epoch moves before the core step is queued: only a parked wipe
+            // thread is behind this start and ahead of what it queues.
+            while (WipeEpoch.current() == epoch || !wipe!!.isParked()) Thread.sleep(5)
         }
         service.dispatchFastStart()
         settle()
