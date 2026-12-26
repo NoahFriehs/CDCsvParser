@@ -8,9 +8,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.needs_kept_data
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
 import at.msd.friehs_bicha.cdcsvparser.util.LocalData
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -223,21 +221,7 @@ private fun AlertEntryRow(
     val priceText = StringHelper.formatTypedPrice(row.thresholdEur)
     // With the price: one symbol can have several alerts.
     EditableEntry(name = "$symbolText · $priceText", onEdit = onEdit, onDelete = onDelete, onUndo = onUndo) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = symbolText,
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = priceText,
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.rowValue(),
-            )
-        }
+        EntryAmountRow(symbolText, priceText)
         val detail = buildString {
             append(directionText)
             append(" \u00B7 ")

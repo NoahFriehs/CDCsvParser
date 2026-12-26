@@ -1,8 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -93,21 +91,7 @@ fun LiabilitiesSection(onChanged: () -> Unit = {}) {
                 }
             }
             // The total outstanding balance, like the assets and stocks sections.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = totalLabel,
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = StringHelper.formatAmountToString(total),
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.rowValue(),
-                )
-            }
+            SectionTotal(totalLabel, StringHelper.formatAmountToString(total))
         }
     }
 
@@ -135,21 +119,7 @@ private fun LiabilityEntryRow(
     onUndo: (suspend () -> Boolean?)?,
 ) {
     EditableEntry(name = row.label, onEdit = onEdit, onDelete = onDelete, onUndo = onUndo) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = row.label,
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = StringHelper.formatAmountToString(row.balanceEur ?: 0.0),
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.rowValue(),
-            )
-        }
+        EntryAmountRow(row.label, StringHelper.formatAmountToString(row.balanceEur ?: 0.0))
         val detail = buildString {
             // The display decimal format: "3,125 %" in German.
             append(TypedNumber.editText(row.annualRatePct)).append(" % p.a.")

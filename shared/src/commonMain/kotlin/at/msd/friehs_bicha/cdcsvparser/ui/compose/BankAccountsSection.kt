@@ -3,7 +3,6 @@ package at.msd.friehs_bicha.cdcsvparser.ui.compose
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
@@ -29,8 +28,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.app.BankAccount
 import at.msd.friehs_bicha.cdcsvparser.app.BankBalanceLine
-import at.msd.friehs_bicha.cdcsvparser.core.CoreService
-import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_save_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.bank_basis_flow
@@ -71,7 +68,7 @@ fun BankAccountsSection(accounts: List<BankAccount>, onChanged: () -> Unit) {
                 // An entered balance whose entry is not read yet: its dialog would open empty and overwrite it.
                 val unread = anchor == null && account.anchored
                 if (unread) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) { AccountHeadline(account.name, account.balance) }
+                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) { EntryAmountRow(account.name, account.balance?.let { StringHelper.formatAmountToString(it) }) }
                 } else if (anchor == null) {
                     Column(
                         modifier = Modifier
@@ -79,7 +76,7 @@ fun BankAccountsSection(accounts: List<BankAccount>, onChanged: () -> Unit) {
                             .clickable { editing = account.name to null }
                             .padding(vertical = 8.dp),
                     ) {
-                        AccountHeadline(account.name, account.balance)
+                        EntryAmountRow(account.name, account.balance?.let { StringHelper.formatAmountToString(it) })
                         Detail(
                             stringResource(
                                 Res.string.bank_basis_flow,
@@ -94,7 +91,7 @@ fun BankAccountsSection(accounts: List<BankAccount>, onChanged: () -> Unit) {
                         onDelete = { section.delete(anchor) },
                         onUndo = section.lineOf(anchor)?.let(section::undoOf),
                     ) {
-                        AccountHeadline(account.name, account.balance)
+                        EntryAmountRow(account.name, account.balance?.let { StringHelper.formatAmountToString(it) })
                         Detail(
                             stringResource(
                                 Res.string.bank_basis_known,
@@ -115,7 +112,7 @@ fun BankAccountsSection(accounts: List<BankAccount>, onChanged: () -> Unit) {
                     onDelete = { section.delete(orphan) },
                     onUndo = section.lineOf(orphan)?.let(section::undoOf),
                 ) {
-                    AccountHeadline(orphan.account, null)
+                    EntryAmountRow(orphan.account, null)
                     Detail(stringResource(Res.string.bank_basis_orphan))
                 }
             }
@@ -136,16 +133,6 @@ fun BankAccountsSection(accounts: List<BankAccount>, onChanged: () -> Unit) {
             scope.launch { if (section.upsert(line) == true) editing = null }
         },
     )
-}
-
-@Composable
-private fun AccountHeadline(name: String, balance: Double?) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(text = name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        if (balance != null) {
-            Text(text = StringHelper.formatAmountToString(balance), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.rowValue())
-        }
-    }
 }
 
 @Composable

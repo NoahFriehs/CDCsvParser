@@ -27,23 +27,14 @@ import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
-import androidx.glance.action.actionStartActivity
-import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
-import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
-import androidx.glance.background
-import androidx.glance.color.ColorProvider
-import androidx.glance.layout.Column
 import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Spacer
-import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
-import androidx.glance.layout.padding
-import androidx.glance.material3.ColorProviders
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -51,9 +42,6 @@ import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_row_tracked
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.summary_delta_basis_30d
-import at.msd.friehs_bicha.cdcsvparser.ui.activity.StartingActivity
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.DarkColors
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.LightColors
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.blockingText
 import java.text.DateFormat
@@ -94,7 +82,6 @@ class NetWorthWidget : GlanceAppWidget() {
     companion object {
         /** From this width on, a one-row widget also shows the time. */
         internal val WIDE_DP = 180.dp
-        private val WidgetColors = ColorProviders(light = LightColors, dark = DarkColors)
     }
 }
 
@@ -102,28 +89,15 @@ class NetWorthWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = NetWorthWidget()
 }
 
-private val Positive = ColorProvider(day = Color(0xFF1B7F3B), night = Color(0xFF7DD48A))
-private val Negative = ColorProvider(day = Color(0xFFBA1A1A), night = Color(0xFFF2B8B5))
-
 @Composable
 private fun WidgetContent(snapshot: WidgetSnapshot?, privacy: Boolean) {
     val context = LocalContext.current
     val size = LocalSize.current
     val onCard = GlanceTheme.colors.onPrimaryContainer
-    Column(
-        modifier = GlanceModifier
-            .fillMaxSize()
-            .background(GlanceTheme.colors.primaryContainer)
-            .cornerRadius(16.dp)
-            .padding(horizontal = 12.dp, vertical = 8.dp)
-            .clickable(actionStartActivity<StartingActivity>()),
-    ) {
+    WidgetCard {
         if (snapshot == null) {
-            Text(
-                text = context.getString(if (LocalData.keeps) R.string.widget_empty else R.string.widget_no_data_kept),
-                style = TextStyle(color = onCard, fontSize = 13.sp),
-            )
-            return@Column
+            WidgetNote(context.getString(if (LocalData.keeps) R.string.widget_empty else R.string.widget_no_data_kept))
+            return@WidgetCard
         }
         val locale = context.resources.configuration.locales[0]
         val tall = size.height >= 90.dp
@@ -154,8 +128,8 @@ private fun WidgetContent(snapshot: WidgetSnapshot?, privacy: Boolean) {
             style = TextStyle(
                 color = when {
                     delta == null || delta == 0.0 -> onCard
-                    delta > 0.0 -> Positive
-                    else -> Negative
+                    delta > 0.0 -> WidgetPositive
+                    else -> WidgetNegative
                 },
                 fontSize = 12.sp,
             ),

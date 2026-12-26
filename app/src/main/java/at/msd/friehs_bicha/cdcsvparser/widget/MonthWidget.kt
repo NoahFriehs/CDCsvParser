@@ -11,7 +11,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
@@ -19,31 +18,19 @@ import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
-import androidx.glance.action.actionStartActivity
-import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.SizeMode
-import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
-import androidx.glance.background
-import androidx.glance.color.ColorProvider
-import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
-import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
-import androidx.glance.layout.padding
-import androidx.glance.material3.ColorProviders
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import at.msd.friehs_bicha.cdcsvparser.R
-import at.msd.friehs_bicha.cdcsvparser.ui.activity.StartingActivity
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.DarkColors
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.LightColors
 import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.blockingText
@@ -81,38 +68,21 @@ class MonthWidget : GlanceAppWidget() {
     private suspend fun load(context: Context): Pair<MonthSnapshot?, Boolean> = withContext(Dispatchers.IO) {
         MonthWidgetStore.read(context) to UiPrefs.privacyMode
     }
-
-    private companion object {
-        val WidgetColors = ColorProviders(light = LightColors, dark = DarkColors)
-    }
 }
 
 class MonthWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = MonthWidget()
 }
 
-private val Positive = ColorProvider(day = Color(0xFF1B7F3B), night = Color(0xFF7DD48A))
-private val Negative = ColorProvider(day = Color(0xFFBA1A1A), night = Color(0xFFF2B8B5))
-
 @Composable
 private fun MonthContent(snapshot: MonthSnapshot?, privacy: Boolean) {
     val context = LocalContext.current
     val size = LocalSize.current
     val onCard = GlanceTheme.colors.onPrimaryContainer
-    Column(
-        modifier = GlanceModifier
-            .fillMaxSize()
-            .background(GlanceTheme.colors.primaryContainer)
-            .cornerRadius(16.dp)
-            .padding(horizontal = 12.dp, vertical = 8.dp)
-            .clickable(actionStartActivity<StartingActivity>()),
-    ) {
+    WidgetCard {
         if (snapshot == null) {
-            Text(
-                text = context.getString(if (LocalData.keeps) R.string.month_widget_empty else R.string.widget_no_data_kept),
-                style = TextStyle(color = onCard, fontSize = 13.sp),
-            )
-            return@Column
+            WidgetNote(context.getString(if (LocalData.keeps) R.string.month_widget_empty else R.string.widget_no_data_kept))
+            return@WidgetCard
         }
         val locale = context.resources.configuration.locales[0]
         val now = System.currentTimeMillis()
@@ -171,7 +141,7 @@ private fun MonthContent(snapshot: MonthSnapshot?, privacy: Boolean) {
                         if (t.leftEur < 0) R.string.month_widget_over else R.string.month_widget_left,
                         snapshot.amountText(abs(t.leftEur), privacy, locale),
                     ),
-                    style = TextStyle(color = if (t.leftEur < 0) Negative else onCard, fontSize = 12.sp),
+                    style = TextStyle(color = if (t.leftEur < 0) WidgetNegative else onCard, fontSize = 12.sp),
                     maxLines = 1,
                 )
             }
@@ -180,7 +150,7 @@ private fun MonthContent(snapshot: MonthSnapshot?, privacy: Boolean) {
         if (saved != null && size.height >= 110.dp) {
             Text(
                 text = context.getString(R.string.month_widget_saved, snapshot.amountText(saved, privacy, locale)),
-                style = TextStyle(color = if (privacy) onCard else if (saved < 0) Negative else Positive, fontSize = 12.sp),
+                style = TextStyle(color = if (privacy) onCard else if (saved < 0) WidgetNegative else WidgetPositive, fontSize = 12.sp),
                 maxLines = 1,
             )
         }

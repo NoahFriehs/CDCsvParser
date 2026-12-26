@@ -7,7 +7,6 @@ import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -206,21 +205,7 @@ private fun ManualEntryRow(row: ManualTxLine, onEdit: () -> Unit, onDelete: susp
     }
     val title = "${rowLabel(row)} · $what"
     EditableEntry(name = title, onEdit = onEdit, onDelete = onDelete, onUndo = onUndo) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = StringHelper.formatAmountToString(row.eur),
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.rowValue(),
-            )
-        }
+        EntryAmountRow(title, StringHelper.formatAmountToString(row.eur))
         Text(
             text = listOfNotNull(DateFormats.dayTime(row.time), row.note?.let(Privacy::maskFigures)).joinToString(" · "),
             style = MaterialTheme.typography.bodySmall,

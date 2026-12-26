@@ -1,8 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -121,22 +119,8 @@ private fun GoalEntryRow(
 ) {
     val byDate = row.targetDate?.let { stringResource(Res.string.goals_by_date, DateFormats.day(it)) }
     EditableEntry(name = row.label, onEdit = onEdit, onDelete = onDelete, onUndo = onUndo) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = row.label,
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                // As typed: the target is in EUR whatever the display currency is.
-                text = StringHelper.formatAmountToString(row.targetEur, 2, "EUR", false),
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.rowValue(),
-            )
-        }
+        // As typed: the target is in EUR whatever the display currency is.
+        EntryAmountRow(row.label, StringHelper.formatAmountToString(row.targetEur, 2, "EUR", false))
         val detail = buildString {
             append(stringResource(goalMetricLabelRes(row.metric)))
             byDate?.let {

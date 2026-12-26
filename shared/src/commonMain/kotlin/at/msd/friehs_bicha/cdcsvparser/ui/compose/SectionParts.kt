@@ -103,6 +103,24 @@ fun SectionEmpty(text: String) {
     }
 }
 
+/** An entry's first line: its name and its amount; null = the name alone. */
+@Composable
+internal fun EntryAmountRow(name: String, amount: String?) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(text = name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        amount?.let { Text(text = it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.rowValue()) }
+    }
+}
+
+/** A list section's last line: the total of its entries. */
+@Composable
+internal fun SectionTotal(label: String, amount: String) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(text = label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        Text(text = amount, style = MaterialTheme.typography.titleSmall, modifier = Modifier.rowValue())
+    }
+}
+
 /** The app's snackbar host for screens deep in the tree (swipe-delete undo); null in previews/tests. */
 val LocalSnackbarHost = staticCompositionLocalOf<SnackbarHostState?> { null }
 
