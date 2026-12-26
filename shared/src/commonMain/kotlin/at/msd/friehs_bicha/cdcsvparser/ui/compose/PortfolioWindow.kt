@@ -43,7 +43,7 @@ internal suspend fun pricedPortfolio(
 
 /**
  * The portfolio's return metrics over [from]..[to] (null = today): the
- * net-worth return series (same pricing as the Returns block) cut to the
+ * return series without the cash (as in the Returns block) cut to the
  * window, through the core metric (TWR / MWR, and the window's PNL in EUR).
  * null = no series yet or nothing in the window; under 30 days the rates
  * come back marked while the PNL is still there. [requireFull]: null too
@@ -56,7 +56,7 @@ internal suspend fun portfolioWindowMetrics(
     requireFull: Boolean = false,
 ): ReturnsMetrics? {
     val series = Core.chartSeriesFeed.value ?: return null
-    val priced = pricedPortfolio(series, history, CoreSheet::spentOf) ?: return null
+    val priced = pricedPortfolio(series, history, CoreSheet::spentOf)?.invested ?: return null
     // Never before the backed window: earlier days ride estimated prices.
     val backed = priced.backedFrom ?: return null
     val first = windowStart(from, backed, requireFull)?.toString() ?: return null

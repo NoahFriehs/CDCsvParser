@@ -322,17 +322,19 @@ suspend fun buildReturns(
     val priced = memo.of(series, history) {
         pricedPortfolio(series, history) { currencies -> untilCoreAnswers { sheet.spentOf(currencies) } }
     } ?: return@withContext ReturnsBuild(null, null)
-    // The metric starts where the prices back the value; FIRE keeps the
-    // full value history.
-    val firstDay = priced.backedFrom
-    val estimatedBefore = firstDay != null && firstDay != priced.firstDay
+    // The return is that of the investments, as in the value chart; FIRE and
+    // the bridges keep the cash and the full value history.
+    val invested = priced.invested ?: return@withContext ReturnsBuild(null, priced)
+    // The metric starts where the prices back the value.
+    val firstDay = invested.backedFrom
+    val estimatedBefore = firstDay != null && firstDay != invested.firstDay
     val benchmarkDaily = if (benchmark.isEmpty() || firstDay == null) {
         null
     } else {
         val days = (LocalDate.now().toEpochDays() - firstDay.toEpochDays() + 1).toInt().coerceAtLeast(1)
         benchmarkPrices(benchmark, history, days)
     }
-    val backed = priced.backedLines
+    val backed = invested.backedLines
     val lines = benchmarkDaily?.let { ReturnSeriesBuilder.withBenchmark(backed, it) } ?: backed
     FileLog.d("NetWorthReturns", "Returns series: ${lines.size} lines")
     val metricLines = if (firstDay == null || lines.isEmpty()) {

@@ -60,6 +60,12 @@ object ReturnSeriesBuilder {
         val estimatedUntil: LocalDate? = null,
         /** The last day's value of the holdings with a live price and no history: on no earlier line. */
         val liveOnlyEur: Double = 0.0,
+        /**
+         * The same days without the cash wallets, from the first coin or
+         * security on: what the return metrics take, as the value chart does.
+         * null = nothing but cash.
+         */
+        val invested: PricedSeries? = null,
     ) {
         /** The lines from [backedFrom] on (empty when nothing is backed). */
         val backedLines: List<String>
@@ -165,7 +171,11 @@ object ReturnSeriesBuilder {
         }.toSet()
 
         val capacity = (pinDay.toEpochDays() - firstDate.toEpochDays() + 1).toInt()
+        val unpricedBeforeToday = materialUnpriced + liveOnly
         val lines = ArrayList<String>(capacity)
+        val cash = walletDays.keys.filter { FiatCash.isFiat(it) }.toSet()
+        val investedFrom = walletDays.filterKeys { it !in cash }.values.flatten().minOfOrNull { it.date }
+        val investedLines = ArrayList<String>(capacity)
         // Per currency: the running balance at the END of the last
         // processed day (the series carries running values, not deltas) +
         // the cursor into its ascending day list.
@@ -175,9 +185,12 @@ object ReturnSeriesBuilder {
         val cursor = HashMap<String, Int>()
         var lastEstimatedDay: LocalDate? = null
         var estimatedUntil: LocalDate? = null
+        var lastEstimatedInvested: LocalDate? = null
+        var investedEstimatedUntil: LocalDate? = null
         var day = firstDate
         while (day <= pinDay) {
             var cf = paid?.get(day) ?: 0.0
+            var cashFlow = 0.0
             for ((cur, days) in walletDays) {
                 var i = cursor[cur] ?: 0
                 while (i < days.size && days[i].date <= day) {
@@ -195,7 +208,10 @@ object ReturnSeriesBuilder {
                     val inflow = (balance - (lastBalance[cur] ?: 0.0)) - (bonus - (lastBonus[cur] ?: 0.0))
                     if (cur !in asPaid) {
                         priceAt(cur, days[i].date)?.let { p ->
-                            if (inflow != 0.0) cf += inflow * p
+                            if (inflow != 0.0) {
+                                cf += inflow * p
+                                if (cur in cash) cashFlow += inflow * p
+                            }
                         }
                     }
                     lastBalance[cur] = balance
@@ -205,29 +221,42 @@ object ReturnSeriesBuilder {
                 cursor[cur] = i
             }
             var value = 0.0
+            var cashValue = 0.0
             var estimatedValue = 0.0
             for ((cur, balance) in lastBalance) {
                 val p = priceAt(cur, day) ?: continue
                 value += balance * p
+                if (cur in cash) cashValue += balance * p
                 if (estimated(cur, day)) estimatedValue += abs(balance * p)
             }
-            val unpricedHeld = materialUnpriced.any { abs(lastBalance[it] ?: 0.0) > 1e-9 } ||
-                day != pinDay && liveOnly.any { abs(lastBalance[it] ?: 0.0) > 1e-9 }
+            val unpriced = (if (day != pinDay) unpricedBeforeToday else materialUnpriced)
+                .filter { abs(lastBalance[it] ?: 0.0) > 1e-9 }
+            val unpricedHeld = unpriced.isNotEmpty()
+            if (investedFrom != null && day >= investedFrom) {
+                val invested = value - cashValue
+                val estimatedInvested = estimatedValue > 0.0 && (invested <= 0.0 || estimatedValue >= invested * ESTIMATED_SHARE)
+                if (estimatedInvested) investedEstimatedUntil = day
+                if (estimatedInvested || unpriced.any { it !in cash }) lastEstimatedInvested = day
+                investedLines.add("R;" + day + ";" + format(invested) + ";" + format(cf - cashFlow))
+            }
             val estimatedDay = estimatedValue > 0.0 && (value <= 0.0 || estimatedValue >= value * ESTIMATED_SHARE)
             if (estimatedDay) estimatedUntil = day
             if (unpricedHeld || estimatedDay) lastEstimatedDay = day
             lines.add("R;" + day + ";" + format(value) + ";" + format(cf))
             day = day.plusDays(1)
         }
-        val backedFrom = when (lastEstimatedDay) {
-            null -> firstDate
+        fun backedAfter(lastEstimated: LocalDate?, first: LocalDate) = when (lastEstimated) {
+            null -> first
             pinDay -> null
-            else -> lastEstimatedDay.plusDays(1)
+            else -> lastEstimated.plusDays(1)
         }
         val liveOnlyEur = walletDays.keys
             .filter { it != "EUR" && priceSeries[it] == null && livePrices[it] != null }
             .sumOf { (lastBalance[it] ?: 0.0) * (livePrices[it] ?: 0.0) }
-        return PricedSeries(lines, firstDate, backedFrom, estimatedUntil, liveOnlyEur)
+        val invested = investedFrom?.let {
+            PricedSeries(investedLines, it, backedAfter(lastEstimatedInvested, it), investedEstimatedUntil, liveOnlyEur)
+        }
+        return PricedSeries(lines, firstDate, backedAfter(lastEstimatedDay, firstDate), estimatedUntil, liveOnlyEur, invested)
     }
 
     /**

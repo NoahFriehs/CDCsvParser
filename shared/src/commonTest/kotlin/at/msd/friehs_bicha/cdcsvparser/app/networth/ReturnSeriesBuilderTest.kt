@@ -452,4 +452,33 @@ class ReturnSeriesBuilderTest {
         val paid = ReturnSeriesBuilder.paidPerDay(listOf("$d0;50.0"), listOf("BTC;$d0;2.0;30.0", "ETH;$d0;9.0;9.0"), listOf("BTC"), history, emptyMap())
         assertEquals(mapOf(d0 to 280.0), paid)
     }
+
+    @Test
+    fun theInvestedLinesLeaveTheCashOut() {
+        // 500 cash first; a day later 110 of it buy 1 BTC at a close of 100.
+        val history = mapOf("BTC" to listOf(d0.toEpochDays() to 100.0, d2.toEpochDays() to 120.0))
+        val series = listOf("EUR;$d0;500.0;0.0", "BTC;$d1;1.0;0.0", "EUR;$d1;390.0;0.0")
+        val priced = ReturnSeriesBuilder.build(series, history, emptyMap(), d2, paid = mapOf(d1 to 110.0))
+        assertEquals("R;$d2;510.000000;0.000000", priced.lines.last())
+        val invested = priced.invested!!
+        assertEquals(d1, invested.firstDay)
+        assertEquals(d1, invested.backedFrom)
+        assertEquals(listOf("R;$d1;100.000000;110.000000", "R;$d2;120.000000;0.000000"), invested.lines)
+    }
+
+    @Test
+    fun cashDoesNotHideAnEstimatedHolding() {
+        // Beside 1000000 cash the guessed 100 are nothing, of what is invested they are all.
+        val history = mapOf("BTC" to listOf(d1.toEpochDays() to 100.0))
+        val series = listOf("EUR;$d0;1000000.0;0.0", "BTC;$d0;1.0;0.0")
+        val priced = ReturnSeriesBuilder.build(series, history, emptyMap(), d2, paid = mapOf(d0 to 100.0))
+        assertEquals(d0, priced.backedFrom)
+        assertEquals(d1, priced.invested!!.backedFrom)
+    }
+
+    @Test
+    fun onlyCashIsNothingInvested() {
+        val cash = ReturnSeriesBuilder.build(listOf("EUR;$d0;5.0;0.0", "USD;$d0;5.0;0.0"), emptyMap(), mapOf("USD" to 0.9), d1)
+        assertNull(cash.invested)
+    }
 }

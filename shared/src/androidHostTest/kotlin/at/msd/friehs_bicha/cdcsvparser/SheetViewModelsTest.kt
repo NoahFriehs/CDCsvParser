@@ -17,6 +17,8 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
+import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -181,8 +183,9 @@ class SheetViewModelsTest {
     fun returnsAreAskedAgainWhenTheCoreWasBusy() = runTest(dispatcher) {
         val sheet = FakeSheet()
         sheet.busyFigures = 2
-        val cash = ChartSeries(emptyList(), listOf("EUR;2026-12-01;100;0", "EUR;2026-12-02;150;0"))
-        assertNotNull(buildReturns(cash, emptyMap(), "", sheet, dispatcher))
+        val coin = ChartSeries(emptyList(), listOf("BTC;2026-12-01;1;0", "BTC;2026-12-02;2;0"))
+        val closes = LocalDate(2026, 12, 1).toEpochDays().let { mapOf("BTC" to PriceHistoryProvider.DailyPrices(it, listOf(it to 100.0))) }
+        assertNotNull(buildReturns(coin, closes, "", sheet, dispatcher))
         assertEquals("two busy ones, the answer", 3, sheet.metricReads)
     }
 }
