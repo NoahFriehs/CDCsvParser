@@ -83,8 +83,8 @@ class IosPlatformTest {
         val sealed = cipher.seal(plain)
         assertContentEquals(plain, cipher.open(sealed))
         val damaged = sealed.copyOf().also { it[it.size - 1] = (it.last() + 1).toByte() }
-        assertFailsWith<IllegalStateException> { cipher.open(damaged) }
-        assertFailsWith<IllegalStateException> { KeychainSecretCipher(KeychainSecretCipher.ephemeralKey()).open(sealed) }
+        assertFailsWith<UnreadableSecretException> { cipher.open(damaged) }
+        assertFailsWith<UnreadableSecretException> { KeychainSecretCipher(KeychainSecretCipher.ephemeralKey()).open(sealed) }
     }
 
     @Test
