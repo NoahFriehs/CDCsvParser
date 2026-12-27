@@ -27,7 +27,9 @@ object ChartBenchmark {
      * on the same buckets: what it does not explain of a value's change was
      * paid in or out, and buys or sells the benchmark at that bucket's
      * close. Without it only the starting value is held. The leading
-     * [estimatedCount] values rest on back-filled prices: no start.
+     * [estimatedCount] values rest on back-filled prices: no start. [fine] =
+     * the benchmark's own intraday prices (epoch second, EUR) for the frames
+     * below a day; where they do not reach, the close of the day before holds.
      */
     fun line(
         values: List<ChartPoint>,
@@ -35,8 +37,9 @@ object ChartBenchmark {
         timeFrame: TimeFrame,
         pl: List<ChartPoint>? = null,
         estimatedCount: Int = 0,
+        fine: List<Pair<Long, Double>> = emptyList(),
     ): List<Double?> {
-        val prices = prices(values, daily, timeFrame)
+        val prices = if (timeFrame.intradayFrame != null) intradayPrices(values, daily, fine) else prices(values, daily, timeFrame)
         val plByKey = pl?.associate { it.key to it.value }.orEmpty()
         val paid = values.indices.map { i ->
             val now = plByKey[values[i].key]
@@ -56,6 +59,23 @@ object ChartBenchmark {
             units?.let { it * price }
         }
     }
+
+    /** The last price known at each window's start: an intraday one, else the close of an earlier day. */
+    private fun intradayPrices(values: List<ChartPoint>, daily: List<Pair<Long, Double>>, fine: List<Pair<Long, Double>>): List<Double?> {
+        // A close stands from the end of its day on.
+        val known = (daily.map { (day, close) -> (day + 1) * SECONDS_PER_DAY to close } + fine)
+            .filter { it.second > 0.0 && it.second.isFinite() }
+            .sortedBy { it.first }
+        var k = 0
+        var price: Double? = null
+        return values.map { point ->
+            val at = toEpochSecond(point.key)
+            while (k < known.size && known[k].first <= at) price = known[k++].second
+            price
+        }
+    }
+
+    private const val SECONDS_PER_DAY = 86_400L
 
     /** The benchmark's close per bucket, carried forward; null before its first one. */
     private fun prices(values: List<ChartPoint>, daily: List<Pair<Long, Double>>, timeFrame: TimeFrame): List<Double?> {

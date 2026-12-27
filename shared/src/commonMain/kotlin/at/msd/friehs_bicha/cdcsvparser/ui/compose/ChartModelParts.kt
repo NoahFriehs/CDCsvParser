@@ -169,6 +169,7 @@ internal fun rememberBenchmark(
     rangeEnd: LocalDate?,
     timeFrame: TimeFrame,
     display: DisplayCurrency.State,
+    intraday: Map<String, IntradayHistory.IntradayData>,
 ): BenchmarkState {
     val benchmark = BenchmarkChoice.symbol
     val benchmarkKind = BenchmarkChoice.kind
@@ -186,16 +187,19 @@ internal fun rememberBenchmark(
         (benchmarkRead?.first != benchmark || !ChartBenchmark.looksLikeStock(benchmark) && PriceHistoryPass.running.value)
     val (valuePoints, valueEstimated) = frameEur[ChartSeries.VALUE] ?: (emptyList<ChartPoint>() to 0)
     val profitPoints = frameEur[ChartSeries.PL]?.first.orEmpty()
+    val fine = intraday[benchmark]?.points.orEmpty()
+    // Below a day the leading part is "estimated" when one held coin has no fine prices: no reason to hide the comparison.
+    val estimatedCount = if (timeFrame.intradayFrame == null) valueEstimated else 0
     // The line and the benchmark's own change; off the main thread: a day grid over years is thousands of buckets.
     val benchmarkDrawn by produceState<Pair<List<Double?>, Double?>?>(
-        null, valuePoints, profitPoints, benchmarkDaily, dailyValue, rangeStart, rangeEnd, timeFrame, allowed, display,
+        null, valuePoints, profitPoints, benchmarkDaily, dailyValue, rangeStart, rangeEnd, timeFrame, allowed, display, fine,
     ) {
         val daily = benchmarkDaily
         value = if (!allowed || daily == null) {
             null
         } else {
             withContext(Dispatchers.Default) {
-                val line = ChartBenchmark.line(valuePoints, daily, timeFrame, profitPoints, valueEstimated)
+                val line = ChartBenchmark.line(valuePoints, daily, timeFrame, profitPoints, estimatedCount, fine)
                 // Drawn next to the portfolio: each bucket at its own day's rate, like that line.
                 val shown = line.mapIndexed { i, eur ->
                     eur?.let { listOf(ChartPoint(valuePoints[i].key, it)).inDisplayCurrency().single().value }

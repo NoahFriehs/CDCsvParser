@@ -72,6 +72,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.minusMonths
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
+import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -132,8 +133,14 @@ class OverviewViewModel(private val core: CoreSource = Core) : ViewModel() {
     /** ISIN -> fund name of the securities wallets (the chart chips show the name). */
     var walletNames by mutableStateOf<Map<String, String>>(emptyMap())
         private set
-    /** The chart panel's wallet scope (currency); null = the aggregate view. */
-    var chartWalletScope by mutableStateOf<String?>(null)
+    /** The chart panel's wallet scope (currency); null = the aggregate view. Remembered per device. */
+    var chartWalletScope by mutableStateOf(UiPrefs.chartScope.ifEmpty { null })
+        private set
+
+    fun showInChart(currency: String?) {
+        chartWalletScope = currency
+        UiPrefs.chartScope = currency.orEmpty()
+    }
     /** The money-spent card's scope chip (a mixed model only); null = the model's default scope. */
     var spendScope by mutableStateOf<SpendScope?>(null)
 
@@ -501,7 +508,7 @@ fun OverviewDestination(
         spendScope = viewModel.spendScope,
         onSpendScopeChanged = { viewModel.spendScope = it },
         chartWalletScope = viewModel.chartWalletScope,
-        onChartWalletScopeChanged = { viewModel.chartWalletScope = it },
+        onChartWalletScopeChanged = viewModel::showInChart,
         combinedFileCount = viewModel.combinedFileCount,
         onCombinedBadgeClick = { badgeDialogOpen = true },
         fxUnconverted = fxUnconverted,

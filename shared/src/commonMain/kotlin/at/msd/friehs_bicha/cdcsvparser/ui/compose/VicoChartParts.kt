@@ -104,18 +104,31 @@ internal fun rememberIndexBottomAxis(
     key: Any?,
     edgeToEdge: Boolean = false,
     xLabel: (Int) -> String,
+): HorizontalAxis<Axis.Position.Horizontal.Bottom> =
+    rememberTickBottomAxis(labelColor, key, ceil(count.toDouble() / xLabels).toInt().coerceAtLeast(1), offset = 0, edgeToEdge, xLabel)
+
+/** [rememberIndexBottomAxis] with the labels at every [spacing]-th index from [offset] on. */
+@Composable
+internal fun rememberTickBottomAxis(
+    labelColor: Color,
+    key: Any?,
+    spacing: Int,
+    offset: Int,
+    edgeToEdge: Boolean,
+    xLabel: (Int) -> String,
 ): HorizontalAxis<Axis.Position.Horizontal.Bottom> {
     val formatter = remember(key) {
         CartesianValueFormatter { _, value, _ -> xLabel(value.toInt()) }
     }
-    val spacing = ceil(count.toDouble() / xLabels).toInt().coerceAtLeast(1)
     return HorizontalAxis.rememberBottom(
         line = null,
         label = rememberAxisLabelComponent(style = TextStyle(color = labelColor, fontSize = AXIS_TEXT)),
         valueFormatter = formatter,
         tick = null,
         guideline = null,
-        itemPlacer = remember(spacing, edgeToEdge) { HorizontalAxis.ItemPlacer.aligned(spacing = { spacing }, shiftExtremeLabels = edgeToEdge) },
+        itemPlacer = remember(spacing, offset, edgeToEdge) {
+            HorizontalAxis.ItemPlacer.aligned(spacing = { spacing }, offset = { offset }, shiftExtremeLabels = edgeToEdge)
+        },
     )
 }
 

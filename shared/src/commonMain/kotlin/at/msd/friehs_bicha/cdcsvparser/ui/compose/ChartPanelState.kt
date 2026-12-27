@@ -27,13 +27,12 @@ import kotlinx.datetime.LocalDate
 internal enum class ChartSheet { OPTIONS, RANGE, BENCHMARK, VALUES, NET_WORTH_START }
 
 /**
- * The chart panel's selection state (local UI state, resets on rotation;
- * the interval and the part are remembered per device). Every control
+ * The chart panel's selection state, remembered per device. Every control
  * change goes through a method here, so the sheet and the panel share one
  * holder instead of a lambda per control.
  */
 @Stable
-internal class ChartPanelState(initialPart: ChartPart, initialFrame: TimeFrame) {
+internal class ChartPanelState(initialPart: ChartPart, initialFrame: TimeFrame, view: ChartView = ChartView()) {
     /** The device's day; the panel can stay composed over midnight ([refreshToday]). */
     var today: LocalDate by mutableStateOf(LocalDate.now())
         private set
@@ -45,21 +44,21 @@ internal class ChartPanelState(initialPart: ChartPart, initialFrame: TimeFrame) 
     /** The part the aggregate sums (crypto, securities or both). */
     var part by mutableStateOf(initialPart)
         private set
-    var selectedSeries by mutableStateOf(ChartSeries.VALUE)
+    var selectedSeries by mutableStateOf(view.series)
         private set
 
     /** The Σ toggle: spending and money put in as running totals from the ledger's start. */
-    var spentCumulative by mutableStateOf(false)
+    var spentCumulative by mutableStateOf(view.cumulative)
         private set
 
     /** "All" draws the series overlaid; the single-series chips become visibility toggles. */
-    var isAll by mutableStateOf(false)
+    var isAll by mutableStateOf(view.all)
         private set
-    var allVisible by mutableStateOf<Set<ChartSeries>>(ChartSeries.entries.toHashSet())
+    var allVisible by mutableStateOf(view.visible)
         private set
-    var range by mutableStateOf(ChartRange.ALL)
+    var range by mutableStateOf(view.range)
         private set
-    var customRange by mutableStateOf<Pair<LocalDate, LocalDate>?>(null)
+    var customRange by mutableStateOf(view.custom)
         private set
 
     /** The interval: the user's last pick, persisted (default DAY). */
@@ -96,10 +95,16 @@ internal class ChartPanelState(initialPart: ChartPart, initialFrame: TimeFrame) 
         overlaySelection = null
     }
 
+    /** Every change of the view goes through here: the selection is of the old one, and the new one is remembered. */
+    private fun changed() {
+        clearSelection()
+        UiPrefs.chartView = ChartView(selectedSeries, isAll, allVisible, spentCumulative, range, customRange).toText()
+    }
+
     fun toggleAll() {
         isAll = !isAll
         allVisible = ChartSeries.entries.toHashSet()
-        clearSelection()
+        changed()
     }
 
     fun clickSeries(series: ChartSeries, offered: Collection<ChartSeries> = ChartSeries.entries) {
@@ -113,12 +118,12 @@ internal class ChartPanelState(initialPart: ChartPart, initialFrame: TimeFrame) 
         } else {
             selectedSeries = series
         }
-        clearSelection()
+        changed()
     }
 
     fun toggleCumulative() {
         spentCumulative = !spentCumulative
-        clearSelection()
+        changed()
     }
 
     fun pickFrame(frame: TimeFrame) {
@@ -136,12 +141,12 @@ internal class ChartPanelState(initialPart: ChartPart, initialFrame: TimeFrame) 
     fun pickPreset(r: ChartRange) {
         range = r
         customRange = null
-        clearSelection()
+        changed()
     }
 
     fun applyCustomRange(applied: Pair<LocalDate, LocalDate>?) {
         customRange = applied
-        clearSelection()
+        changed()
         sheet = null
     }
 
@@ -165,6 +170,7 @@ internal fun rememberChartPanelState(): ChartPanelState = remember {
     ChartPanelState(
         initialPart = runCatching { ChartPart.valueOf(UiPrefs.chartPart) }.getOrDefault(ChartPart.ALL),
         initialFrame = timeFrameFromStored(UiPrefs.chartInterval),
+        view = ChartView.parse(UiPrefs.chartView),
     )
 }
 
@@ -295,7 +301,8 @@ internal fun rememberChartModel(
     // selection so a later file does not silently re-activate it).
     val activeScope = walletScope?.takeIf { currency -> walletData[currency] != null }
     LaunchedEffect(walletData) {
-        if (activeScope == null && walletScope != null) onWalletScopeChanged(null)
+        // Before the model is there every remembered scope looks gone.
+        if (activeScope == null && walletScope != null && walletData.isNotEmpty()) onWalletScopeChanged(null)
     }
     // A line the model does not have (spending without a card or bank file,
     // or with a part chosen) falls back to the portfolio's value.
@@ -505,8 +512,8 @@ internal fun rememberChartModel(
             )?.let { it.first.inDisplayCurrency() to it.second }
         }
     }
-    val benchmarkAllowed = activeScope == null && !isAll && selectedSeries == ChartSeries.VALUE && intradayFrame == null
-    val benchmark = rememberBenchmark(benchmarkAllowed, history, firstActivity, today, frameEur, dailySeries[ChartSeries.VALUE], rangeStart, rangeEnd, timeFrame, display)
+    val benchmarkAllowed = activeScope == null && !isAll && selectedSeries == ChartSeries.VALUE
+    val benchmark = rememberBenchmark(benchmarkAllowed, history, firstActivity, today, frameEur, dailySeries[ChartSeries.VALUE], rangeStart, rangeEnd, timeFrame, display, intraday)
     return ChartModel(
         walletData = walletData,
         partChoice = partChoice,

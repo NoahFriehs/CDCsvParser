@@ -8,6 +8,8 @@ import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.ASSISTANT_CONSENT_H
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.CHART_BENCHMARK
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.CHART_INTERVAL
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.CHART_PART
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.CHART_SCOPE
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.CHART_VIEW
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.DELTA_BASIS_30D
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.DISPLAY_CURRENCY
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.PRIVACY_MODE
@@ -52,6 +54,16 @@ object UiPrefs {
     var chartPart: String
         get() = PreferenceStore.str(CHART_PART) ?: ""
         set(value) = PreferenceStore.write(CHART_PART, value)
+
+    /** The main chart's lines and range as last shown (a ChartView text; "" = never changed). */
+    var chartView: String
+        get() = PreferenceStore.str(CHART_VIEW) ?: ""
+        set(value) = PreferenceStore.write(CHART_VIEW, value)
+
+    /** The one coin or security the main chart shows ("" = the whole portfolio). */
+    var chartScope: String
+        get() = PreferenceStore.str(CHART_SCOPE) ?: ""
+        set(value) = PreferenceStore.write(CHART_SCOPE, value)
 
     /** The day (ISO) the net worth's change counts from in the main chart; "" = the shown range's start. */
     var chartNetWorthFrom: String

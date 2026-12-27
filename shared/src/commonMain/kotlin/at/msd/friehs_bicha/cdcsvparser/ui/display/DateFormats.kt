@@ -22,6 +22,18 @@ object DateFormats {
     fun shortDay(date: LocalDate, localeTag: String? = null): String =
         Fmt.date(date, DateStyle.SHORT, localeTag)
 
+    /** A day without its year, in the locale's order ("21.12." / "12/21"): where the year is clear. */
+    fun dayMonth(date: LocalDate, localeTag: String? = null): String {
+        val short = shortDay(date, localeTag)
+        LEADING_YEAR.find(short)?.let { return short.substring(it.value.length) }
+        val year = TRAILING_YEAR.find(short) ?: return short
+        // German writes the dot after the month too, other separators only stand between.
+        return short.substring(0, year.range.first) + if (year.value.startsWith(".")) "." else ""
+    }
+
+    private val LEADING_YEAR = Regex("""^\d{4}[-/. ]+""")
+    private val TRAILING_YEAR = Regex("""[-/. ]+\d{2,4}\.?$""")
+
     fun dayTime(dateTime: LocalDateTime, localeTag: String? = null): String =
         Fmt.dateTime(dateTime, localeTag)
 

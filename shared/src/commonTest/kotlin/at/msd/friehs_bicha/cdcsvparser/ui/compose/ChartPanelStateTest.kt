@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -14,6 +15,29 @@ class ChartPanelStateTest {
     private fun ChartPanelState.select() {
         selectedPoint = ChartPoint("2026-12-01", 1.0)
         overlaySelection = ChartSeries.VALUE to ChartPoint("2026-12-01", 1.0)
+    }
+
+    @Test
+    fun theViewSurvivesARestart() {
+        val s = state()
+        s.clickSeries(ChartSeries.PL)
+        s.toggleCumulative()
+        s.pickPreset(ChartRange.ONE_MONTH)
+        val again = ChartPanelState(ChartPart.ALL, TimeFrame.DAY, ChartView.parse(UiPrefs.chartView))
+        assertEquals(ChartSeries.PL, again.selectedSeries)
+        assertTrue(again.spentCumulative)
+        assertEquals(ChartRange.ONE_MONTH, again.range)
+        s.toggleAll()
+        s.clickSeries(ChartSeries.BONUS)
+        s.applyCustomRange(LocalDate(2026, 1, 1) to LocalDate(2026, 2, 1))
+        val all = ChartView.parse(UiPrefs.chartView)
+        assertTrue(all.all)
+        assertFalse(ChartSeries.BONUS in all.visible)
+        assertEquals(LocalDate(2026, 1, 1) to LocalDate(2026, 2, 1), all.custom)
+        // Nothing stored, or a text of another build: the defaults.
+        assertEquals(ChartView(), ChartView.parse(""))
+        assertEquals(ChartView(), ChartView.parse("GONE;x;GONE;x;GONE;2026-02-01;2026-01-01"))
+        UiPrefs.chartView = ""
     }
 
     @Test

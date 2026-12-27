@@ -131,9 +131,7 @@ internal fun ChartLine(
             rangeProvider = remember(range) { range.provider },
         ),
         startAxis = rememberMoneyStartAxis(labelColor, gridColor, range = range),
-        bottomAxis = rememberBucketAxis(labelColor, points.size, timeFrame, points) { i ->
-            points.getOrNull(i)?.let { bucketLabel(it.key, timeFrame) } ?: ""
-        },
+        bottomAxis = rememberBucketAxis(labelColor, remember(points) { points.map { it.key } }, timeFrame),
         decorations = decorations,
     )
     val model = remember(points, estimated, benchmarkPoints) {
@@ -229,9 +227,7 @@ internal fun ChartMultiLine(
             rangeProvider = range.provider,
         ),
         startAxis = rememberMoneyStartAxis(labelColor, gridColor, range = range),
-        bottomAxis = rememberBucketAxis(labelColor, grid.size, timeFrame, grid) { i ->
-            grid.getOrNull(i)?.let { bucketLabel(it, timeFrame) } ?: ""
-        },
+        bottomAxis = rememberBucketAxis(labelColor, grid, timeFrame),
         decorations = decorations,
     )
     val model = remember(grid, series) {
@@ -280,25 +276,13 @@ private fun circles(color: Color, count: Int): LineCartesianLayer.PointProvider?
     }
 }
 
-/**
- * The x axis of the bucket charts: the day/intraday labels are long enough
- * ("20.01.26", "26.10 06:00", "14:00") that more than 3-4 run into each other.
- */
+/** The x axis of the bucket charts ([timeTicks]). */
 @Composable
-private fun rememberBucketAxis(
-    labelColor: Color,
-    count: Int,
-    timeFrame: TimeFrame,
-    key: Any,
-    label: (Int) -> String,
-): HorizontalAxis<Axis.Position.Horizontal.Bottom> {
-    val xLabels = when (timeFrame) {
-        TimeFrame.DAY -> 4
-        TimeFrame.HOURS_6 -> 3
-        TimeFrame.MINUTES_15 -> 4
-        else -> 6
+private fun rememberBucketAxis(labelColor: Color, keys: List<String>, timeFrame: TimeFrame): HorizontalAxis<Axis.Position.Horizontal.Bottom> {
+    val ticks = remember(keys, timeFrame) { timeTicks(keys, timeFrame) }
+    return rememberTickBottomAxis(labelColor, key = ticks, spacing = ticks.spacing, offset = ticks.offset, edgeToEdge = true) { i ->
+        keys.getOrNull(i)?.let(ticks.label) ?: ""
     }
-    return rememberIndexBottomAxis(labelColor, count, xLabels, key = key to timeFrame, edgeToEdge = true, xLabel = label)
 }
 
 /**

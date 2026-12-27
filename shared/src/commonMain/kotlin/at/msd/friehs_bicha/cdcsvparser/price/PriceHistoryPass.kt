@@ -136,12 +136,12 @@ object PriceHistoryPass {
             return
         }
         val anchor = if (passAnchorDay == Long.MIN_VALUE) null else LocalDate.fromEpochDays(passAnchorDay)
-        // The benchmark needs no intraday refinement: the previous set stays.
+        // With its intraday prices: the comparison is drawn in the short ranges too.
         ensureAll(
             (passSymbols + symbol).distinct(),
             maxOf(passDays, days),
             anchor,
-            intradaySymbols = passIntradaySymbols ?: passSymbols,
+            intradaySymbols = ((passIntradaySymbols ?: passSymbols) + symbol).distinct(),
         )
     }
 

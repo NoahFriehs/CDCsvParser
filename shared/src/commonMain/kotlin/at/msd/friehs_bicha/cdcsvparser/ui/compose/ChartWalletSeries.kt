@@ -387,18 +387,11 @@ fun bucketLabel(key: String, timeFrame: TimeFrame): String = when (timeFrame) {
     // The device-locale short date ("15.1.26" in de).
     TimeFrame.DAY -> runCatching { DateFormats.shortDay(LocalDate.parse(key)) }.getOrDefault(key)
 
-    // Intraday keys are the core's window starts ("YYYY-MM-DD
-    // HH:MM"): both frames show the date + time ("10-16 06:00",
-    // "10-16 06:30") - each frame spans a full week, so a dateless clock
-    // time makes every axis label look like one single day.
-    TimeFrame.HOURS_6 -> runCatching {
-        val (day, hour) = key.split(" ")
-        "${day.takeLast(5)} $hour"
-    }.getOrDefault(key)
-
-    TimeFrame.MINUTES_15 -> runCatching {
+    // Intraday keys are the core's window starts ("YYYY-MM-DD HH:MM"): each
+    // frame spans days, so a clock time without its day would name none.
+    TimeFrame.HOURS_6, TimeFrame.MINUTES_15 -> runCatching {
         val (day, time) = key.split(" ")
-        "${day.takeLast(5)} $time"
+        "${DateFormats.dayMonth(LocalDate.parse(day))} $time"
     }.getOrDefault(key)
 
     TimeFrame.WEEK -> {
