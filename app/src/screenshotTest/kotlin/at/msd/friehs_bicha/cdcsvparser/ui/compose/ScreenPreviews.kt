@@ -13,9 +13,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_savings_24
 import at.msd.friehs_bicha.cdcsvparser.app.DeltaBasis
+import at.msd.friehs_bicha.cdcsvparser.app.FireOverview
 import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
 import at.msd.friehs_bicha.cdcsvparser.app.IncomeLines
+import at.msd.friehs_bicha.cdcsvparser.app.SpendingLines
 import at.msd.friehs_bicha.cdcsvparser.app.SummaryDelta
+import at.msd.friehs_bicha.cdcsvparser.app.networth.NetWorthBridge
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_signup_pw_to_short
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.money_spent_label
@@ -313,5 +316,77 @@ fun AllocationDonutPreview() = Themed {
                 amountValue = 1.0, assetValue = value, percentProfit = null, isOutside = false,
             )
         },
+    )
+}
+
+/** The spending history alone: a month over the budget, the picked month shaded and named. */
+@PreviewTest
+@LightDark
+@Composable
+fun SpendingHistoryCardPreview() = Themed {
+    val spent = listOf(410.0, 385.0, 520.0, 610.0, 295.0, 450.0, 480.0, 0.0, 530.0, 395.0, 440.0, 505.0)
+    HistoryCard(
+        history = SpendingLines.SpendHistory(spent.mapIndexed { i, eur -> YearMonth(2025, i + 1) to eur }, limitEur = 500.0),
+        category = null,
+        onSelect = {},
+        month = YearMonth(2025, 4),
+    )
+}
+
+/** Spending, fees, investing and saving stacked; one month spends more than it earns. */
+@PreviewTest
+@LightDark
+@Composable
+fun FlowBarsChartPreview() = Themed {
+    val saved = listOf(700.0, 450.0, -300.0, 620.0, 800.0, 510.0)
+    FlowBarsChart(
+        periods = saved.mapIndexed { i, save ->
+            FlowPeriod(
+                label = "0${i + 1}/25", year = 2025, incomeEur = 2400.0, spendEur = 1250.0 + 60 * i, feesEur = 20.0, cashEur = 80.0,
+                investEur = 400.0, internalEur = 0.0, saveEur = save, bank = true, partial = false, month = YearMonth(2025, i + 1),
+            )
+        },
+        selected = 2,
+        spendColor = MaterialTheme.colorScheme.error,
+        otherColor = MaterialTheme.colorScheme.outline,
+        investColor = MaterialTheme.colorScheme.primary,
+        saveColor = MaterialTheme.colorScheme.secondary,
+        labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        gridColor = MaterialTheme.colorScheme.outlineVariant,
+        a11yDescription = "",
+        onSelect = {},
+    )
+}
+
+@PreviewTest
+@LightDark
+@Composable
+fun NetWorthBridgePreview() = Themed {
+    NetWorthBridgeCard(
+        listOf(
+            NetWorthBridge.Bridge(
+                period = NetWorthBridge.Period(NetWorthBridge.Kind.YEAR, 2025), from = LocalDate(2025, 1, 1), to = LocalDate(2025, 12, 31),
+                startEur = 21000.0, endEur = 28400.0, incomeEur = 31200.0, spendingEur = -24100.0, marketEur = 1900.0, sheetEur = -1500.0,
+                otherEur = -100.0, putInEur = 5200.0, bankFrom = null,
+            ),
+        ),
+    )
+}
+
+/** The projection with its band and target; the month is pinned, else the axis moves with the calendar. */
+@PreviewTest
+@LightDark
+@Composable
+fun FireProjectionPreview() = Themed {
+    ProjectionCard(
+        FireOverview.parse(
+            listOf(
+                "FI;4;1500;800;7.1;15;1990;60;2;-;-;-;-", "FN;92000;18000;MANUAL;0;450000;0.2044;800;MANUAL;-;-",
+                "PJ;1;108000;92000;107000;124000;0", "PJ;5;185000;138000;180000;236000;0.02", "PJ;10;312000;205000;298000;430000;0.2",
+                "PJ;15;492000;300000;460000;740000;0.55", "AH;2025-06;81000", "AH;2025-09;86500", "AH;2025-12;91000",
+            ),
+        )!!,
+        nominal = false,
+        now = YearMonth(2026, 1),
     )
 }

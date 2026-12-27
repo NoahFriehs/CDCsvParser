@@ -450,9 +450,9 @@ private fun AfterFireCard(w: FireOverview.Withdrawal, shown: FireOverview.Shown,
 }
 
 @Composable
-private fun ProjectionCard(fire: FireOverview, nominal: Boolean) {
+fun ProjectionCard(fire: FireOverview, nominal: Boolean, now: YearMonth = YearMonth.now()) {
     TitledCard(stringResource(Res.string.fire_chart_title)) {
-        val series = remember(fire, nominal) { fireChartSeries(fire, YearMonth.now(), nominal) }
+        val series = remember(fire, nominal, now) { fireChartSeries(fire, now, nominal) }
         FireChart(
             series = series,
             lineColor = MaterialTheme.colorScheme.primary,

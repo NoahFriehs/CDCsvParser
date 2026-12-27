@@ -276,7 +276,7 @@ fun FlowsContent(
 }
 
 /** One bar of the chart: a month or a year, its label and figures. */
-internal data class FlowPeriod(
+data class FlowPeriod(
     val label: String,
     val year: Int,
     val incomeEur: Double,

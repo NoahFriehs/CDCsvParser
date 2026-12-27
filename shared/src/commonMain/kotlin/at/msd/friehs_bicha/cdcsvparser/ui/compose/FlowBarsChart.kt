@@ -31,7 +31,7 @@ import com.patrykandpatrick.vico.compose.common.data.ExtraStore
  * A tap selects a period ([onSelect]); [selected] is shaded.
  */
 @Composable
-internal fun FlowBarsChart(
+fun FlowBarsChart(
     periods: List<FlowPeriod>,
     selected: Int?,
     spendColor: Color,

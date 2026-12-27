@@ -92,7 +92,7 @@ internal data class BridgeLabels(
 
 /** "What changed": a period's net-worth change as a waterfall, the steps listed under it. */
 @Composable
-internal fun NetWorthBridgeCard(bridges: List<NetWorthBridge.Bridge>) {
+fun NetWorthBridgeCard(bridges: List<NetWorthBridge.Bridge>) {
     if (bridges.isEmpty()) return
     var picked by rememberSaveable { mutableIntStateOf(0) }
     val b = bridges.getOrElse(picked) { bridges.first() }

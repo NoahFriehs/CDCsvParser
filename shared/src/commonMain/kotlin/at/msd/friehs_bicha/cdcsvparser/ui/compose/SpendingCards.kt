@@ -189,7 +189,7 @@ private fun CategoryRow(category: String, eur: Double, budget: SpendingLines.Bud
 }
 
 @Composable
-internal fun HistoryCard(
+fun HistoryCard(
     history: SpendingLines.SpendHistory?,
     category: String?,
     onSelect: (String?) -> Unit,
