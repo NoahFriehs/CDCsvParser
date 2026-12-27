@@ -196,13 +196,15 @@ class CoreService private constructor() {
     internal fun backUpSoon() {
         if (!cloudSignedIn()) return
         CloudBackup.changedHere()
+        val origin = JobOrigin.now()
         cloudSaveSoon?.cancel()
         val wait = scope.launch { delay(cloudSaveDelayMs) }
         cloudSaveSoon = wait
         scope.launch {
             // Only the wait is cancelled by the next change, never an upload that runs.
             wait.join()
-            if (wait.isCancelled) return@launch
+            // A wipe in between emptied the model, and the cloud backup is not part of it.
+            if (wait.isCancelled || origin.wiped) return@launch
             // A user without any import has no live model until the entry's own save is loaded.
             ensureLiveCore()
             // The user's own edit: with the last entry deleted the backup is to be empty as well.

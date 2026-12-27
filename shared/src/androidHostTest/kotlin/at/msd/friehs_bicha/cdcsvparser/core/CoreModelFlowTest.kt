@@ -295,6 +295,18 @@ class CoreModelFlowTest {
         assertEquals(1, saves())
     }
 
+    /** The wipe keeps the cloud backup: an upload that waited through it would replace it with the emptied model. */
+    @Test
+    fun aWipeDropsTheUploadOfAnEarlierEntry() = withCloud(delayMs = 200) { saves ->
+        assertTrue(CoreService.sheetUpsert("G;g1;x"))
+        // The state still says "waiting": the settings go in a later step of the wipe.
+        CoreService.onCoreThread { WipeEpoch.bumpData() }
+        Thread.sleep(500)
+        settle()
+        assertEquals(CloudBackup.State.WAITING, CloudBackup.state)
+        assertEquals(0, saves())
+    }
+
     /** The upload carries the model from before the change: it must not be called up to date. */
     @Test
     fun aChangeWhileAnUploadRunsIsStillOwed() {
