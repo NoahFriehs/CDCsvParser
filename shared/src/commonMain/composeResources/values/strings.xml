@@ -1675,11 +1675,22 @@
         <item quantity="other">%1$d days old</item>
     </plurals>
     <string name="flows_own">Your other accounts</string>
-    <string name="flows_own_hint">Transfers to and from these IBANs count as moving your own money, not as spending.</string>
+    <string name="flows_own_hint">What a transfer to or from these IBANs counts as depends on what you use the account for.</string>
     <string name="flows_own_add">Add an account</string>
     <string name="flows_own_iban">IBAN</string>
     <string name="flows_own_label">Name (optional)</string>
     <string name="flows_own_invalid">Not a valid IBAN</string>
+    <string name="flows_own_ask">Are these yours?</string>
+    <string name="flows_own_ask_hint">%1$s appears on several accounts. Say what each is for; until you save, nothing changes.</string>
+    <string name="flows_own_ask_save">Save answers</string>
+    <string name="flows_use_own">Own account</string>
+    <string name="flows_use_own_help">Moving your own money, no spending.</string>
+    <string name="flows_use_invest">For investing</string>
+    <string name="flows_use_invest_help">Counts as an investment, also without an import from the broker.</string>
+    <string name="flows_use_card">Card to spend from</string>
+    <string name="flows_use_card_help">Counts as spending until a card import covers the month; then the card payments count instead.</string>
+    <string name="flows_use_none">Not mine</string>
+    <string name="flows_use_none_help">Counts like a transfer to anybody else.</string>
     <plurals name="flows_foreign">
         <item quantity="one">%1$d bank booking in another currency is left out: no EUR exchange rate for its day.</item>
         <item quantity="other">%1$d bank bookings in another currency are left out: no EUR exchange rate for their days.</item>

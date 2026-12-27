@@ -2,6 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -11,7 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_savings_24
+import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.app.DeltaBasis
 import at.msd.friehs_bicha.cdcsvparser.app.FireOverview
 import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
@@ -21,6 +22,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.SummaryDelta
 import at.msd.friehs_bicha.cdcsvparser.app.networth.NetWorthBridge
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_signup_pw_to_short
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_savings_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.money_spent_label
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportSource
 import com.android.tools.screenshot.PreviewTest
@@ -212,6 +214,25 @@ fun IncomeEmptyPreview() = Themed {
 fun FlowsEmptyPreview() = Themed {
     Column(Modifier.verticalScroll(rememberScrollState())) {
         FlowsContent(FlowLines.parse(emptyList()), LocalDate(2026, 4, 1), onImport = {}, onChanged = {})
+    }
+}
+
+/** The question about one name's accounts: one kept for investing, one not answered yet. */
+@PreviewTest
+@LightDark
+@Composable
+fun SuggestedAccountsPreview() = Themed {
+    Column(Modifier.padding(16.dp)) {
+        SuggestedAccounts(
+            suggested = FlowLines.parse(
+                listOf(
+                    "FQ;Erika Muster;AT000000000000000061;8;5600;2026-01-06;2026-12-03",
+                    "FQ;Erika Muster;MT000000000000000062;62;9730;2024-07-01;2026-06-30",
+                ),
+            ).suggested,
+            initial = mapOf("AT000000000000000061" to FlowLines.OwnUse.INVEST),
+            onSave = {},
+        )
     }
 }
 

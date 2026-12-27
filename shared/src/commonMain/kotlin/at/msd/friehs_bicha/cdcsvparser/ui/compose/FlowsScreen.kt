@@ -1,7 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +21,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -94,12 +92,6 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_newer_period
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_no_bank_note
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_older_period
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_open_year
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_own
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_own_add
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_own_hint
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_own_iban
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_own_invalid
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_own_label
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_partial_bank
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_per_period
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_raise_alerts
@@ -268,7 +260,7 @@ fun FlowsContent(
         SalaryCard(data.salariesByAge, stringResource(Res.string.flows_salary_note), data.jumps)
         FeesCard(data)
         FreshnessCard(data, today)
-        OwnAccountsCard(onChanged)
+        OwnAccountsCard(data.suggested, onChanged)
         if (data.foreign > 0) {
             TaxNote(pluralStringResource(Res.plurals.flows_foreign, data.foreign, data.foreign))
         }
@@ -644,93 +636,4 @@ private fun FreshnessCard(data: FlowLines.Data, today: LocalDate) {
             )
         }
     }
-}
-
-@Composable
-private fun OwnAccountsCard(onChanged: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    val section = rememberSheetSection(FlowLines.OWN_KIND, FlowLines::parseOwnAccount, { it.id }, onChanged = onChanged)
-    var adding by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<FlowLines.OwnAccount?>(null) }
-    TaxCard(stringResource(Res.string.flows_own)) {
-        TaxNote(stringResource(Res.string.flows_own_hint))
-        section.rows.forEach { a ->
-            key(a.id) {
-                EditableEntry(
-                    name = a.label.ifEmpty { a.iban },
-                    onEdit = { editing = a },
-                    onDelete = { section.delete(a) },
-                    onUndo = section.lineOf(a)?.let(section::undoOf),
-                ) {
-                    Text(a.label.ifEmpty { a.iban }, style = MaterialTheme.typography.bodyLarge)
-                    if (a.label.isNotEmpty()) Text(a.iban, style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        }
-        TaxNote(stringResource(Res.string.flows_own_add)) { adding = true }
-    }
-    val initial = editing
-    if (!adding && initial == null) return
-    fun close() {
-        adding = false
-        editing = null
-    }
-    OwnAccountDialog(
-        initial = initial,
-        coreRejected = section.coreRejected,
-        onDismiss = {
-            close()
-            section.coreRejected = false
-        },
-        onSave = { iban, label ->
-            val line = FlowLines.ownAccountLine(initial?.id ?: ("oa-" + iban.hashCode().toUInt().toString(16)), iban, label)
-            scope.launch { if (section.upsert(line) == true) close() }
-        },
-    )
-}
-
-@Composable
-private fun OwnAccountDialog(
-    /** The account to change; null = a new one. */
-    initial: FlowLines.OwnAccount?,
-    coreRejected: Boolean,
-    onDismiss: () -> Unit,
-    onSave: (String, String) -> Unit,
-) {
-    var iban by remember { mutableStateOf(initial?.iban.orEmpty()) }
-    var label by remember { mutableStateOf(initial?.label.orEmpty()) }
-    val valid = FlowLines.normalizeIban(iban)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.flows_own_add)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = iban,
-                    onValueChange = { iban = it },
-                    label = { Text(stringResource(Res.string.flows_own_iban)) },
-                    isError = iban.isNotBlank() && valid == null,
-                    supportingText = if (iban.isNotBlank() && valid == null) {
-                        { Text(stringResource(Res.string.flows_own_invalid)) }
-                    } else {
-                        null
-                    },
-                    singleLine = true,
-                )
-                OutlinedTextField(
-                    value = label,
-                    onValueChange = { label = it },
-                    label = { Text(stringResource(Res.string.flows_own_label)) },
-                    singleLine = true,
-                )
-                if (coreRejected) Text(stringResource(Res.string.flows_rejected), color = MaterialTheme.colorScheme.error)
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = valid != null, onClick = { valid?.let { onSave(it, label) } }) {
-                Text(stringResource(Res.string.ok))
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
-    )
 }

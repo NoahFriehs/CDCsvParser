@@ -133,7 +133,24 @@ object FlowLines {
 
     data class Candidate(val otherKey: String, val day: LocalDate, val eur: Double, val source: String, val text: String)
 
-    data class OwnAccount(val id: String, val iban: String, val label: String)
+    /**
+     * What the user keeps another account for; it decides what a transfer is
+     * that no broker row explains. OWN = a move, INVEST = an investment, CARD =
+     * spending until a card import covers the month, NONE = not the user's.
+     */
+    enum class OwnUse { OWN, INVEST, CARD, NONE }
+
+    data class OwnAccount(val id: String, val iban: String, val label: String, val use: OwnUse = OwnUse.OWN)
+
+    /** An account under a name that stands on several IBANs: the user's own? */
+    data class Suggested(
+        val name: String,
+        val iban: String,
+        val rows: Int,
+        val outEur: Double,
+        val firstDay: LocalDate,
+        val lastDay: LocalDate,
+    )
 
     data class Data(
         val months: List<Month>,
@@ -151,6 +168,7 @@ object FlowLines {
         /** Bank rows in another currency, left out. */
         val foreign: Int,
         val noBank: Boolean,
+        val suggested: List<Suggested> = emptyList(),
     ) {
         /** Who pays money in. The other destinations are where it goes. */
         val sources: List<Destination> get() = destinations.filter { it.kind == Kind.INCOME }
@@ -190,6 +208,7 @@ object FlowLines {
         val fees = mutableListOf<FeeYear>()
         val fresh = mutableListOf<Fresh>()
         val flows = mutableListOf<Flow>()
+        val suggested = mutableListOf<Suggested>()
         var measured: Measured? = null
         var foreign = 0
         var noBank = false
@@ -210,6 +229,7 @@ object FlowLines {
                     val after = num(f[4])
                     if (day != null && before != null && after != null) jumps += Jump(text(f[1]), day, before, after)
                 }
+                "FQ" -> dropped.read("FQ", suggestedOf(f))?.let { suggested += it }
                 "FE" -> if (dropped.fits("FE", f.size == 4)) {
                     val year = f[1].toIntOrNull()
                     val eur = num(f[2])
@@ -236,7 +256,7 @@ object FlowLines {
         dropped.report()
         return Data(
             months, destinations, links, unmatched, subscriptions, salaries, jumps, fees, fresh, measured, flows,
-            foreign, noBank,
+            foreign, noBank, suggested,
         )
     }
 
@@ -288,14 +308,34 @@ object FlowLines {
         return iban
     }
 
-    /** `OA;<id>;<IBAN>;<label|->`; the IBAN must pass [normalizeIban]. */
-    fun ownAccountLine(id: String, iban: String, label: String): String =
-        "$OWN_KIND;$id;${normalizeIban(iban) ?: iban};" + label.trim().ifEmpty { "-" }.let { LiabilityLine.escapeField(it) }
+    /** A stable sheet id per IBAN: a second answer replaces the first. */
+    fun ownId(iban: String): String = "oa-" + (normalizeIban(iban) ?: iban).hashCode().toUInt().toString(16)
+
+    /**
+     * `OA;<id>;<IBAN>;<label|->[;<INVEST|CARD|NONE>]`; the IBAN must pass
+     * [normalizeIban]. A plain own account has no fifth field: older builds read it.
+     */
+    fun ownAccountLine(id: String, iban: String, label: String, use: OwnUse = OwnUse.OWN): String =
+        "$OWN_KIND;$id;${normalizeIban(iban) ?: iban};" + label.trim().ifEmpty { "-" }.let { LiabilityLine.escapeField(it) } +
+            if (use == OwnUse.OWN) "" else ";${use.name}"
 
     fun parseOwnAccount(line: String): OwnAccount? {
         val f = LiabilityLine.splitLine(line)
-        if (f.size != 4 || f[0] != OWN_KIND) return null
-        return OwnAccount(f[1], f[2], text(f[3]))
+        if (f.size !in 4..5 || f[0] != OWN_KIND) return null
+        val use = if (f.size == 4) OwnUse.OWN else OwnUse.entries.firstOrNull { it.name == f[4] } ?: return null
+        return OwnAccount(f[1], f[2], text(f[3]), use)
+    }
+
+    private fun suggestedOf(f: List<String>): Suggested? {
+        if (f.size != 7) return null
+        return Suggested(
+            name = text(f[1]),
+            iban = f[2],
+            rows = f[3].toIntOrNull() ?: return null,
+            outEur = num(f[4]) ?: return null,
+            firstDay = dayOf(f[5]) ?: return null,
+            lastDay = dayOf(f[6]) ?: return null,
+        )
     }
 
     private fun monthOf(f: List<String>): Month? {

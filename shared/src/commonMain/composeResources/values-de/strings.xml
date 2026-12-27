@@ -1665,11 +1665,22 @@
         <item quantity="other">%1$d Tage alt</item>
     </plurals>
     <string name="flows_own">Ihre anderen Konten</string>
-    <string name="flows_own_hint">Überweisungen von und zu diesen IBANs zählen als Umbuchung Ihres eigenen Geldes, nicht als Ausgaben.</string>
+    <string name="flows_own_hint">Als was eine Überweisung von oder zu diesen IBANs zählt, hängt davon ab, wofür Sie das Konto verwenden.</string>
     <string name="flows_own_add">Konto hinzufügen</string>
     <string name="flows_own_iban">IBAN</string>
     <string name="flows_own_label">Name (optional)</string>
     <string name="flows_own_invalid">Keine gültige IBAN</string>
+    <string name="flows_own_ask">Gehören diese Konten Ihnen?</string>
+    <string name="flows_own_ask_hint">%1$s steht bei mehreren Konten. Geben Sie an, wofür jedes ist; bis zum Speichern ändert sich nichts.</string>
+    <string name="flows_own_ask_save">Antworten speichern</string>
+    <string name="flows_use_own">Eigenes Konto</string>
+    <string name="flows_use_own_help">Umbuchung Ihres eigenen Geldes, keine Ausgabe.</string>
+    <string name="flows_use_invest">Zum Investieren</string>
+    <string name="flows_use_invest_help">Zählt als Investition, auch ohne Import vom Broker.</string>
+    <string name="flows_use_card">Karte zum Ausgeben</string>
+    <string name="flows_use_card_help">Zählt als Ausgabe, bis ein Kartenimport den Monat abdeckt; dann zählen stattdessen die Kartenzahlungen.</string>
+    <string name="flows_use_none">Nicht meines</string>
+    <string name="flows_use_none_help">Zählt wie eine Überweisung an jemand anderen.</string>
     <plurals name="flows_foreign">
         <item quantity="one">%1$d Bankbuchung in einer anderen Währung wird nicht berücksichtigt: kein EUR-Wechselkurs für ihren Tag.</item>
         <item quantity="other">%1$d Bankbuchungen in einer anderen Währung werden nicht berücksichtigt: kein EUR-Wechselkurs für ihre Tage.</item>

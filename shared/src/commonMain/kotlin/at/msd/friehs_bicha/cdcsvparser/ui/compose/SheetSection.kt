@@ -77,6 +77,13 @@ class SheetSection<T : Any>(
         return ok
     }
 
+    /** Stores [lines] and reloads once: false = the core refused one (the others landed), null = busy at the first. */
+    suspend fun upsertAll(lines: List<String>): Boolean? {
+        val ok = coreOrBusy { lines.map { CoreService.sheetUpsert(it) } } ?: return null
+        if (ok.any { it }) reload()
+        return ok.all { it }
+    }
+
     /** true = deleted, false = refused, null = busy. */
     suspend fun delete(row: T): Boolean? {
         val ok = coreOrBusy { CoreService.sheetDeleteEntry(kind + idOf(row)) }

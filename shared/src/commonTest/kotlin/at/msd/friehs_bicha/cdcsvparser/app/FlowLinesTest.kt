@@ -175,6 +175,31 @@ class FlowLinesTest {
         assertNull(FlowLines.parseOwnAccount("OA;oa-1"))
     }
 
+    @Test
+    fun anAccountKeepsWhatItIsFor() {
+        val iban = "AT000000000000000055"
+        assertEquals("OA;oa-1;$iban;Flatex;INVEST", FlowLines.ownAccountLine("oa-1", iban, "Flatex", FlowLines.OwnUse.INVEST))
+        // The plain one stays the line an older build reads.
+        assertEquals("OA;oa-1;$iban;-", FlowLines.ownAccountLine("oa-1", iban, "", FlowLines.OwnUse.OWN))
+        assertEquals(FlowLines.OwnUse.OWN, FlowLines.parseOwnAccount("OA;oa-1;$iban;-")?.use)
+        for (use in FlowLines.OwnUse.entries) {
+            assertEquals(use, FlowLines.parseOwnAccount(FlowLines.ownAccountLine("oa-1", iban, "a;b", use))?.use)
+        }
+        assertNull(FlowLines.parseOwnAccount("OA;oa-1;$iban;-;SPARE"))
+        assertEquals(FlowLines.ownId(iban), FlowLines.ownId("at00 0000 0000 0000 0055"))
+    }
+
+    @Test
+    fun readsTheSuggestedAccounts() {
+        val d = FlowLines.parse(listOf("FQ;Erika Muster;AT000000000000000061;2;450.5;2025-01-06;2025-02-07", "FQ;bad;line"))
+        val s = d.suggested.single()
+        assertEquals("Erika Muster", s.name)
+        assertEquals("AT000000000000000061", s.iban)
+        assertEquals(2, s.rows)
+        assertEquals(450.5, s.outEur, 1e-9)
+        assertEquals("2025-02-07", s.lastDay.toString())
+    }
+
     /** Outside the bank data the income is unknown, not 0: card spending there is no loss. */
     @Test
     fun aPartlyCoveredYearSavesInItsBankMonthsOnly() {
