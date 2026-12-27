@@ -122,6 +122,8 @@ object TaxLines {
         val gainEur: Double,
         /** Bought before the tax on realized gains (2011, derivatives April 2012): in no total. */
         val taxFree: Boolean = false,
+        /** The E1kv Kennzahl it goes into; null = in none (tax-free, or before the first checked form). */
+        val kennzahl: Int? = null,
     )
 
     data class Overview(
@@ -332,11 +334,11 @@ object TaxLines {
                     val eur = f[3].toDoubleOrNull()
                     if (year != null && eur != null) deemedFunds.add(DeemedFund(year, f[2], eur, covered = true))
                 }
-                "TSD" -> if (f.size == 7 || f.size == 8 && f[7] == "ALT") {
+                "TSD" -> if (f.size == 8) {
                     val date = runCatching { LocalDate.parse(f[1]) }.getOrNull()
                     val n = f.subList(3, 7).map { it.toDoubleOrNull() }
                     if (date != null && n.all { it != null }) {
-                        secDisposals.add(SecDisposal(date, f[2], n[0]!!, n[1]!!, n[2]!!, n[3]!!, taxFree = f.size == 8))
+                        secDisposals.add(SecDisposal(date, f[2], n[0]!!, n[1]!!, n[2]!!, n[3]!!, taxFree = f[7] == "ALT", kennzahl = f[7].toIntOrNull()))
                     }
                 }
                 "TW" -> when {

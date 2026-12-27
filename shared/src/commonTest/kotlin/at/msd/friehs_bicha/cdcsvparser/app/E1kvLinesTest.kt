@@ -91,13 +91,13 @@ class E1kvLinesTest {
                 TaxLines.Disposal(LocalDate(2024, 3, 1), "BTC", 0.1, 5000.0, 4000.0, 1000.0, false),
                 TaxLines.Disposal(LocalDate(2023, 3, 1), "BTC", 0.1, 5000.0, 4000.0, 1000.0, false),
             ),
-            listOf(TaxLines.SecDisposal(LocalDate(2024, 4, 1), "IE00B4L5Y983", 4.0, 349.0, 320.4, 28.6)),
+            listOf(TaxLines.SecDisposal(LocalDate(2024, 4, 1), "IE00B4L5Y983", 4.0, 349.0, 320.4, 28.6, kennzahl = 994)),
         )
         val lines = csv.trim().lines()
         assertEquals(1 + 4 + 1 + 1, lines.size)
         assertTrue("kennzahl;994;;;;;;;200" in lines)
         assertTrue("crypto_sale;174;2024-03-01;BTC;0.1;5000;4000;1000;" in lines)
-        assertTrue("security_sale;;2024-04-01;IE00B4L5Y983;4;349;320.4;28.6;" in lines)
+        assertTrue("security_sale;994;2024-04-01;IE00B4L5Y983;4;349;320.4;28.6;" in lines)
     }
 
     @Test

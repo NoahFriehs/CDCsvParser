@@ -83,7 +83,7 @@ class TaxLinesTest {
                 "TS;2024;100;0;20;0;150;41.25;0;OWED;1;30",
                 "TDF;2024;IE00B4L5Y983;30",
                 "TDF;2023;LU1681043599;-",
-                "TSD;2024-09-01;IE00B4L5Y983;5;650;550;100",
+                "TSD;2024-09-01;IE00B4L5Y983;5;650;550;100;994",
                 "TW;DEEMED;2024;0",
                 "TI;SSELL:2024;7,9",
                 "TI;SKIPPED:Some;kind;12",
@@ -293,12 +293,15 @@ class TaxLinesTest {
                 "TSK;IE000S9YS762;SHARE;SET",
                 "TSK;DE000HD0AB12;BOND;AUTO",
                 "TSD;2024-01-10;US0378331005;10;1000;100;900;ALT",
+                "TSD;2024-01-10;US0378331005;5;500;250;250;994",
+                "TSD;2020-01-10;US0378331005;5;500;250;250;-",
             ),
         )
         assertEquals(LocalDate(2023, 5, 2), o.deemedFunds[0].day)
         assertEquals(listOf(false, true), o.deemedFunds.map { it.notHeld })
         assertEquals(listOf(TaxLines.SecurityKind("IE000S9YS762", TaxLines.AssetKind.SHARE, entered = true)), o.securityKinds)
-        assertEquals(true, o.secDisposals.single().taxFree)
+        assertEquals(listOf(true, false, false), o.secDisposals.map { it.taxFree })
+        assertEquals(listOf(null, 994, null), o.secDisposals.map { it.kennzahl })
         assertEquals(
             "DD;2023-IE00B4L5Y983;2023;IE00B4L5Y983;50;2023-05-02",
             TaxLines.deemedLine(2023, "IE00B4L5Y983", 50.0, LocalDate(2023, 5, 2)),

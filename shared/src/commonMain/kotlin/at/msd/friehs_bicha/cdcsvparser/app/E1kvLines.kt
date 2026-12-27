@@ -156,7 +156,7 @@ object E1kvLines {
         securitySales.filter { it.date.year == year.year }.forEach { d ->
             // Bought before the tax on gains: in no total, so not to be summed with the taxed rows.
             val section = if (d.taxFree) "security_sale_taxfree" else "security_sale"
-            append("$section;;${d.date};${d.isin};${plain(d.qty)};${plain(d.proceedsEur)};${plain(d.basisEur)};${plain(d.gainEur)};\n")
+            append("$section;${d.kennzahl ?: ""};${d.date};${d.isin};${plain(d.qty)};${plain(d.proceedsEur)};${plain(d.basisEur)};${plain(d.gainEur)};\n")
         }
     }
 
