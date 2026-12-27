@@ -373,6 +373,12 @@
     <string name="sankey_assets">Vermögen</string>
     <string name="sankey_shortfall">Fehlbetrag</string>
     <string name="sankey_other">Sonstige (%1$d)</string>
+    <string name="class_flow_hint">Tippen Sie auf Krypto, Wertpapiere oder Guthaben, um zu sehen, wo sie liegen.</string>
+    <string name="class_flow_title">%1$s: wo es liegt</string>
+    <string name="class_flow_desc">%1$s nach Ort: %2$s</string>
+    <string name="class_flow_missing">Fehlt</string>
+    <string name="class_flow_overdrawn">Überzogen</string>
+    <string name="class_flow_empty">Hier liegt nichts, das einen Kurs hat.</string>
     <string name="networth_empty">Noch keine Daten - importieren Sie zuerst eine Datei.</string>
     <!-- Vermögen (Rendite-Block: vom Kern berechnete Portfolio-Renditen) -->
     <string name="performance_title">Performance</string>

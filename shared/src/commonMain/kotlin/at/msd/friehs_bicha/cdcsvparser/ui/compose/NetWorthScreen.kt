@@ -37,14 +37,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.app.BankSummary
+import at.msd.friehs_bicha.cdcsvparser.app.ClassFlow
 import at.msd.friehs_bicha.cdcsvparser.app.FireOverview
 import at.msd.friehs_bicha.cdcsvparser.app.GoalProgressRow
 import at.msd.friehs_bicha.cdcsvparser.app.NetWorthSnapshot
 import at.msd.friehs_bicha.cdcsvparser.app.networth.NetWorthBridge
 import at.msd.friehs_bicha.cdcsvparser.app.networth.NetWorthSankey
 import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyInputs
+import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyKind
 import at.msd.friehs_bicha.cdcsvparser.app.networth.UnpricedResidue
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.class_flow_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.goals_by_date
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_empty
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_goal_no_target
@@ -69,6 +72,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.sankey_other
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sankey_other_assets
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sankey_shortfall
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DepotRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.goalMetricLabelRes
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.fillArgs
@@ -106,6 +110,8 @@ fun NetWorthScreen(
     bridges: List<NetWorthBridge.Bridge>? = null,
     /** What the tracked total leaves out (no price / no rate). */
     residue: UnpricedResidue.Residue = UnpricedResidue.EMPTY,
+    /** What lies at which place: read when a class of the diagram is opened. */
+    places: suspend () -> List<DepotRow> = { emptyList() },
 ) {
     val trackedLabel = stringResource(Res.string.networth_row_tracked)
     val assetsLabel = stringResource(Res.string.networth_row_assets)
@@ -118,6 +124,8 @@ fun NetWorthScreen(
     var assetsOpen by rememberSaveable { mutableStateOf(false) }
     var liabilitiesOpen by rememberSaveable { mutableStateOf(false) }
     var bankOpen by rememberSaveable { mutableStateOf(false) }
+    // The class of the diagram opened under it, by name; "" = none.
+    var classOpen by rememberSaveable { mutableStateOf("") }
 
     Scaffold { padding ->
         Column(
@@ -248,7 +256,10 @@ fun NetWorthScreen(
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Spacer(Modifier.height(8.dp))
-                NetWorthSankeyChart(model = sankey, modifier = Modifier.fillMaxWidth())
+                NetWorthSankeyChart(model = sankey, modifier = Modifier.fillMaxWidth()) { ids ->
+                    // A second tap on the same class closes it.
+                    classOpen = ClassFlow.kindOf(ids)?.name?.takeIf { it != classOpen }.orEmpty()
+                }
                 sankeyInputs.unratedCash?.takeIf { it.isNotEmpty() }?.let { unrated ->
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -256,6 +267,12 @@ fun NetWorthScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+                val opened = SankeyKind.entries.firstOrNull { it.name == classOpen }
+                if (opened != null) {
+                    ClassFlowCard(opened, sankeyInputs, places)
+                } else if (sankey.nodes.any { ClassFlow.kindOf(listOf(it.id)) != null }) {
+                    TaxNote(stringResource(Res.string.class_flow_hint))
                 }
             }
             // The goals card: hidden until the user has a goal (no goals

@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import at.msd.friehs_bicha.cdcsvparser.app.ClassFlow
 import at.msd.friehs_bicha.cdcsvparser.app.DeltaBasis
 import at.msd.friehs_bicha.cdcsvparser.app.FireOverview
 import at.msd.friehs_bicha.cdcsvparser.app.DepotFlow
@@ -21,6 +22,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.IncomeLines
 import at.msd.friehs_bicha.cdcsvparser.app.SpendingLines
 import at.msd.friehs_bicha.cdcsvparser.app.SummaryDelta
 import at.msd.friehs_bicha.cdcsvparser.app.networth.NetWorthBridge
+import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyKind
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_signup_pw_to_short
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_savings_24
@@ -229,6 +231,23 @@ fun DepotFlowPreview() = Themed {
         val labels = DepotFlow.Labels("Kraken", "Paid in", "Paid out", "Sales", "Cash from earlier", "Rest / cash", { it }, { "Other ($it)" })
         val trades = DepotFlow.parse(listOf("FB;BTC;3500;0;40;0", "FB;ETH;600;355;9;1", "FB;ADA;40;0;1;0", "FB;SOL;30;0;1;0", "FB;-;2"))
         DepotFlowBody("Kraken", DepotFlow.build(4_500.0, trades.list, labels), trades.unrated)
+    }
+}
+
+/** The opened crypto class: two exchanges and a wallet, one coin below zero at another place. */
+@PreviewTest
+@LightDark
+@Composable
+fun ClassFlowPreview() = Themed {
+    Column(Modifier.padding(16.dp)) {
+        fun held(currency: String, eur: Double) = DepotPosition(1, currency, currency, if (eur < 0) -1.0 else 1.0, eur)
+        val places = listOf(
+            DepotRow("Kraken", listOf(held("BTC", 3_200.0), held("ETH", 900.0), held("SOL", 400.0))),
+            DepotRow("Ledger", listOf(held("BTC", 1_500.0), held("ETH", -250.0))),
+            DepotRow("Bitpanda", listOf(held("ADA", 60.0), held("DOT", 40.0))),
+        )
+        val labels = ClassFlow.Labels("Crypto", "Missing", "Overdrawn", { it.depot }, { "Other ($it)" })
+        ClassFlowBody("Crypto", ClassFlow.build(SankeyKind.CRYPTO, places, labels))
     }
 }
 

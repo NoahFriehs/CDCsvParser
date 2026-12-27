@@ -382,6 +382,12 @@
     <string name="sankey_assets">Assets</string>
     <string name="sankey_shortfall">Shortfall</string>
     <string name="sankey_other">Other (%1$d)</string>
+    <string name="class_flow_hint">Tap crypto, securities or cash to see where they lie.</string>
+    <string name="class_flow_title">%1$s: where it lies</string>
+    <string name="class_flow_desc">%1$s by place: %2$s</string>
+    <string name="class_flow_missing">Missing</string>
+    <string name="class_flow_overdrawn">Overdrawn</string>
+    <string name="class_flow_empty">Nothing with a price lies here.</string>
     <string name="networth_empty">No data yet - import a file first.</string>
     <!-- Net worth (returns block: core-computed portfolio return metrics) -->
     <string name="performance_title">Performance</string>

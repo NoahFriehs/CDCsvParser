@@ -45,8 +45,13 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.FireScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.NetWorthScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.benchmarkPrices
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DepotRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.cashOnExchange
+import at.msd.friehs_bicha.cdcsvparser.ui.display.depotRows
+import at.msd.friehs_bicha.cdcsvparser.ui.display.parseDepotHoldings
+import at.msd.friehs_bicha.cdcsvparser.ui.display.unitPriceEur
+import at.msd.friehs_bicha.cdcsvparser.ui.display.walletRow
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
@@ -198,6 +203,12 @@ class NetWorthViewModel(
         residue = left
         bank = bankNow
         refreshFire()
+    }
+
+    /** The places with their positions at today's value: every wallet with its bank accounts, as Holdings lists them. */
+    suspend fun places(): List<DepotRow> = withContext(io) {
+        val holdings = parseDepotHoldings(untilCoreAnswers { core.depotLines() })
+        depotRows(holdings, core.allWalletsFeed.value.orEmpty().map { walletRow(it) }, ::unitPriceEur)
     }
 
     /** Re-reads the FIRE lines (prices, spending or the series moved); the newest call replaces one still waiting. */
@@ -474,6 +485,7 @@ fun NetWorthDestination(
         bank = viewModel.bank,
         bridges = viewModel.bridges,
         residue = viewModel.residue,
+        places = viewModel::places,
     )
 }
 

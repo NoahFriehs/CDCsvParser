@@ -46,7 +46,7 @@ import org.jetbrains.compose.resources.stringResource
  * its value and its share of the assets under the diagram.
  */
 @Composable
-fun NetWorthSankeyChart(model: SankeyModel, modifier: Modifier = Modifier) {
+fun NetWorthSankeyChart(model: SankeyModel, modifier: Modifier = Modifier, onPicked: (List<String>) -> Unit = {}) {
     val nodeById = remember(model) { model.nodes.associateBy { it.id } }
     // The right side's total (net worth + loans = assets + shortfall): the
     // share base for that side, the assets total for everything else.
@@ -61,6 +61,7 @@ fun NetWorthSankeyChart(model: SankeyModel, modifier: Modifier = Modifier) {
         ),
         hint = stringResource(Res.string.networth_sankey_hint),
         modifier = modifier,
+        onPicked = onPicked,
     ) { label, value, endId ->
         val debt = nodeById[endId]?.let { it.column == 3 || it.kind == SankeyKind.SHORTFALL } == true
         val base = if (debt) rightTotal else model.assetsTotal
