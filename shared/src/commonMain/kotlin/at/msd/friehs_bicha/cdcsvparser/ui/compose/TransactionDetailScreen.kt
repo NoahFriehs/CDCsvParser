@@ -26,8 +26,10 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_copy_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.transaction_hash
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_date
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_depot
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_description
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_edit_manual
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_file
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_hash_copied
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_hash_copy
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_value_eur
@@ -55,6 +57,10 @@ fun TransactionDetailScreen(
     currency: String = "",
     /** The EUR value from the export; null = none. */
     valueEur: String? = null,
+    /** Where the money or asset sits; null = not known. */
+    depot: String? = null,
+    /** The file or source the row came from; null = not known. */
+    file: String? = null,
     /** A manual row: opens the manual transactions to edit it; null = not manual. */
     onEditManual: (() -> Unit)? = null,
     /** An incoming transfer: who sent it (own wallet, gift, payment); null = not one. */
@@ -91,6 +97,8 @@ fun TransactionDetailScreen(
             DetailLine(stringResource(Res.string.tx_date), date.ifEmpty { null })
             DetailLine(stringResource(Res.string.tx_description), description.ifEmpty { null })
             DetailLine(toLabel, toAmount)
+            DetailLine(stringResource(Res.string.tx_depot), depot)
+            DetailLine(stringResource(Res.string.tx_file), file)
             if (!txHash.isNullOrBlank()) {
                 DetailLine(
                     label = stringResource(Res.string.transaction_hash),

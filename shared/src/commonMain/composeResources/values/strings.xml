@@ -1008,6 +1008,8 @@
     <string name="wallet_title">Wallet</string>
     <string name="tx_value_eur">Value at the time</string>
     <string name="tx_date">Date</string>
+    <string name="tx_depot">Depot</string>
+    <string name="tx_file">Imported from</string>
     <string name="tx_description">Description</string>
     <string name="tx_hash_copy">Copy hash</string>
     <string name="tx_hash_copied">Hash copied</string>

@@ -48,8 +48,10 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.TransactionDetailScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TransactionList
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TransactionsScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.WalletViewScreen
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.labelRes
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parsePartSpent
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.sourceText
 import at.msd.friehs_bicha.cdcsvparser.ui.display.RowSource
 import at.msd.friehs_bicha.cdcsvparser.ui.display.UNKNOWN_VALUE
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
@@ -227,6 +229,8 @@ fun TransactionDetailDestination(transactionId: Int, onGone: () -> Unit, onEditM
         toLabel = stringResource(toSideLabel(pageAmount(tx))),
         txHash = shownTransactionHash(tx.transHash, tx.isCard),
         currency = tx.currencyType,
+        depot = tx.depot.ifEmpty { null }?.let { sourceText(it) { res -> stringResource(res) } },
+        file = stringResource(rowSourceOf(tx.transHash, tx.isCard, tx.source).labelRes),
         valueEur = priced?.firstOrNull()?.nativeAmount?.takeIf { it != UNKNOWN_VALUE },
         onEditManual = onEditManual.takeIf { rowSourceOf(tx.transHash, isCard = false) == RowSource.MANUAL },
         received = receivedSlot(tx),

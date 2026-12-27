@@ -102,4 +102,15 @@ class RowXmlTest {
         assertEquals(TransactionType.crypto_purchase, back.transactionType)
         assertEquals("", back.notes)
     }
+
+    @Test
+    fun aRowNamesItsDepotApartFromItsFile() {
+        val row = TransactionData(date = LocalDateTime(2025, 1, 1, 8, 0)).apply { source = "blockpit" }
+        val xml = row.toXml().replace("</TransactionData>", "<depot>Binance</depot></TransactionData>")
+        val read = TransactionData().also { it.fromXml(xml) }
+        assertEquals("Binance", Transaction.fromData(read).depot)
+        assertEquals("blockpit", Transaction.fromData(read).source)
+        // A card row sits on its card, not at an exchange.
+        assertEquals("", Transaction.fromData(read, isCard = true).depot)
+    }
 }

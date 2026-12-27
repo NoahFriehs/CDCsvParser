@@ -31,6 +31,8 @@ add_library(${CMAKE_PROJECT_NAME} SHARED
         SheetSerde.cpp
         Fire.h
         Fire.cpp
+        Depot.h
+        Depot.cpp
         FlowAnalysis.h
         FlowAnalysis.cpp
         MappedCsvDetail.h

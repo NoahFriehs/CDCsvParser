@@ -30,6 +30,9 @@ class TransactionData(
     /** A bank row's counterparty and account, the core's `iban=…|mandate=…` pairs; "" = none. */
     var party: String = ""
 
+    /** Where the money or asset sits, as the core derives it (a [toXml] row does not hold it); "" = not said. */
+    var depot: String = ""
+
     fun toXml(): String {
         val formattedDate = STORAGE_DATE.format(requireNotNull(date) { "transaction $transactionId has no date" })
         return RowXml.write(
@@ -79,6 +82,7 @@ class TransactionData(
             "notes" -> notes = text
             "source" -> source = text
             "party" -> party = text
+            "depot" -> depot = text
         }
     }
 

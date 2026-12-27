@@ -39,6 +39,8 @@ class Transaction(
     val bankEur: Double? = null,
     /** Who a bank row paid or was paid by; "" = the statement names nobody. */
     val partner: String = "",
+    /** The exchange, broker or wallet the row belongs to, whichever file told of it; "" = not known (a card or bank row). */
+    val depot: String = "",
 ) {
 
     /**
@@ -117,6 +119,7 @@ class Transaction(
                 else -> null
             },
             partner = if (isCard && data.source == BANK_SOURCE) partnerOf(data.party) else "",
+            depot = if (isCard) "" else data.depot,
         )
 
         /** The name in the core's `iban=…|name=…` pairs, whose values are escaped with %XX. */
