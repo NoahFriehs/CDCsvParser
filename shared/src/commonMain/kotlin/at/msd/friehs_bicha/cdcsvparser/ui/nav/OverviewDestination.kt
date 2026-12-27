@@ -27,6 +27,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreFeed
 import at.msd.friehs_bicha.cdcsvparser.core.CoreFx
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.core.ImportProblem
 import at.msd.friehs_bicha.cdcsvparser.core.ParseData
 import at.msd.friehs_bicha.cdcsvparser.core.coreAnswer
@@ -98,9 +99,8 @@ private const val GLANCE_SETTLE_MS = 250L
  * outlives single imports, so the parsing state and the notes key on the
  * [ImportRun]s of [ImportDispatch] (each claimed once), not on a visit.
  */
-class OverviewViewModel : ViewModel() {
+class OverviewViewModel(private val core: CoreSource = Core) : ViewModel() {
 
-    private val core = Core
     private val events = Channel<OverviewNote>(Channel.BUFFERED)
     val eventFlow = events.receiveAsFlow()
 
@@ -230,7 +230,8 @@ class OverviewViewModel : ViewModel() {
         watchdog = viewModelScope.launch {
             delay(PARSE_TIMEOUT_MS)
             // Gate on the live state: a settled parse never shows the warning.
-            if (!isParsing) return@launch
+            // Nor does one that ended while the screen was covered: its post waits there and ends the run.
+            if (!isParsing || core.startedImports >= runNumber && core.parsedDataFeed.hasNewerThan(dataCursor)) return@launch
             FileLog.w(TAG, "Parsing did not finish within $PARSE_TIMEOUT_MS ms; staying on the screen with the data we have.")
             isParsing = false
             events.send(OverviewNote(Res.string.parsing_timeout, long = true))

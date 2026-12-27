@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -117,7 +115,6 @@ fun SettingsScreen(
     onLogin: () -> Unit,
     onLogout: () -> Unit,
     onDeleteAccount: () -> Unit,
-    snackbarHostState: SnackbarHostState,
     /** False hides the account category (no cloud backup on this platform). */
     accountAvailable: Boolean = true,
     /** The connected-sources page; null hides its category. */
@@ -128,8 +125,8 @@ fun SettingsScreen(
     if (showProfiles) ImportProfilesSheet(onDismiss = { showProfiles = false })
     var showDeleteAllDataDialog by remember { mutableStateOf(false) }
 
-    // The activity root already pads for the system bars (and the cut-out).
-    Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }, contentWindowInsets = WindowInsets(0)) { padding ->
+    // The activity root already pads for the system bars (and the cut-out); the shell shows the snackbars.
+    Scaffold(contentWindowInsets = WindowInsets(0)) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()

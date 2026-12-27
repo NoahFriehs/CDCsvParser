@@ -19,5 +19,5 @@
     <string name="month_widget_left">%1$s übrig</string>
     <string name="month_widget_over">%1$s darüber</string>
     <string name="month_widget_saved">Bisher gespart %1$s</string>
-    <string name="alert_channel_name">Preis- &amp; Zielalarme</string>
+    <string name="alert_channel_name">Kurs- &amp; Zielalarme</string>
 </resources>

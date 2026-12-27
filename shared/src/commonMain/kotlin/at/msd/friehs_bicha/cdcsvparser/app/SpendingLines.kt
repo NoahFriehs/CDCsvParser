@@ -249,13 +249,14 @@ object SpendingLines {
         return SpendHistory(months, limit)
     }
 
-    /** `CM;<id>;<merchant>;<category>` - one override per merchant (the core replaces an older one). */
-    /** The ids of the sheet's overrides ([lines], kind `CM`) that name [merchant]. */
-    fun overrideIds(lines: List<String>, merchant: String): List<String> = lines.mapNotNull { line ->
-        val f = LiabilityLine.splitLine(line)
-        f.getOrNull(1)?.takeIf { f.size == 4 && f[0] == KIND_OVERRIDE && f[2].equals(merchant, ignoreCase = true) }
-    }
+    /** The query for the category entries behind [merchant] (its shown name, which follows the newest payment). */
+    fun overridesQuery(merchant: String): String = "OVERRIDES;" + LiabilityLine.escapeField(merchant)
 
+    /** The ids of the `OVR;<id>` lines. */
+    fun parseOverrideIds(lines: List<String>): List<String> =
+        lines.mapNotNull { line -> LiabilityLine.splitLine(line).takeIf { it.size == 2 && it[0] == "OVR" }?.get(1) }
+
+    /** `CM;<id>;<merchant>;<category>` - one override per merchant (the core replaces an older one). */
     fun overrideLine(id: String, merchant: String, category: String): String =
         "$KIND_OVERRIDE;$id;${LiabilityLine.escapeField(merchant)};$category"
 

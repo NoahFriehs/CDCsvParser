@@ -160,4 +160,10 @@ class SpendingLinesTest {
         assertEquals(3, SpendingLines.partialUntil(month, days, LocalDate(2027, 2, 1)))
         assertNull(SpendingLines.partialUntil(month, listOf(LocalDate(2026, 12, 29) to 1.0), LocalDate(2027, 1, 2)))
     }
+
+    @Test
+    fun theOverridesOfAMerchantAreAskedByItsShownName() {
+        assertEquals("OVERRIDES;Shop;;1", SpendingLines.overridesQuery("Shop;1"))
+        assertEquals(listOf("o1", "o2"), SpendingLines.parseOverrideIds(listOf("OVR;o1", "OVR;o2", "MROW;3")))
+    }
 }

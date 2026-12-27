@@ -185,7 +185,10 @@ fun EditableEntry(
 
 /** The one surface of a section's card, so neighbours do not differ by accident. */
 @Composable
-internal fun sectionCardColors(): CardColors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+internal fun sectionCardColor(): Color = MaterialTheme.colorScheme.surfaceContainer
+
+@Composable
+internal fun sectionCardColors(): CardColors = CardDefaults.cardColors(containerColor = sectionCardColor())
 
 /** A full-width card with an optional title over its [content] rows, [spacing] apart. */
 @Composable

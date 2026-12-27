@@ -459,7 +459,7 @@ private fun ProjectionCard(fire: FireOverview, nominal: Boolean) {
             bandColor = MaterialTheme.colorScheme.primaryContainer,
             afterLineColor = MaterialTheme.colorScheme.secondary,
             afterBandColor = MaterialTheme.colorScheme.secondaryContainer,
-            backgroundColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            backgroundColor = sectionCardColor(),
             targetColor = MaterialTheme.colorScheme.tertiary,
             labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
             a11yDescription = stringResource(Res.string.fire_chart_a11y),

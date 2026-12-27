@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser
 
+import androidx.lifecycle.viewModelScope
 import at.msd.friehs_bicha.cdcsvparser.core.ChartSeries
 import at.msd.friehs_bicha.cdcsvparser.core.CoreFeed
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
@@ -7,16 +8,22 @@ import at.msd.friehs_bicha.cdcsvparser.core.ParseData
 import at.msd.friehs_bicha.cdcsvparser.core.WalletAssets
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DisplayLocale
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.ImportDispatch
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.OverviewNote
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.OverviewViewModel
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionsViewModel
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.WalletsViewModel
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -71,6 +78,7 @@ class DisplayLocaleRowsTest {
 
     @After
     fun tearDown() {
+        overviews.forEach { it.viewModelScope.cancel() }
         Locale.setDefault(previous)
         DisplayLocale.refresh()
         Dispatchers.resetMain()
@@ -90,6 +98,55 @@ class DisplayLocaleRowsTest {
         assertEquals("tr", vm.searchText)
         advanceUntilIdle()
         assertEquals("tr", vm.filter.value.query)
+    }
+
+    /** A deposit is booked against an outside wallet: the coin is held all the same. */
+    @Test
+    fun theAssetFilterOrdersByWhatIsHeld() = runTest(dispatcher) {
+        val core = FakeCore()
+        val vm = TransactionsViewModel(core = core, compute = dispatcher)
+        backgroundScope.launch { vm.holdingValues.collect {} }
+        core.allWalletsFeed.post(
+            arrayListOf(Wallet(0, "EUR", 100.0), Wallet(1, "EUR", -100.0, isOutsideWallet = true)),
+        )
+        assertEquals(mapOf("EUR" to 100.0), vm.holdingValues.value)
+    }
+
+    /** The run ended while another page covered the overview; its post is only collected on return. */
+    @Test
+    fun aRunThatEndedWhileTheOverviewWasCoveredDidNotTimeOut() = runTest(dispatcher) {
+        val core = FakeCore()
+        val vm = overview(core)
+        val notes = mutableListOf<OverviewNote>()
+        backgroundScope.launch { vm.eventFlow.collect { notes += it } }
+        ImportDispatch.restoreStarted()
+        assertEquals(true, vm.isParsing)
+        core.parsedDataFeed.post(ParseData.card("1 €", null))
+        advanceTimeBy(20 * 60_000L)
+        assertEquals(emptyList<OverviewNote>(), notes)
+        core.parsedDataFeed.collectOnce(vm)
+        assertEquals(false, vm.isParsing)
+    }
+
+    @Test
+    fun aRunWithoutAnyAnswerSaysSo() = runTest(dispatcher) {
+        val vm = overview(FakeCore())
+        val notes = mutableListOf<OverviewNote>()
+        backgroundScope.launch { vm.eventFlow.collect { notes += it } }
+        ImportDispatch.restoreStarted()
+        advanceTimeBy(20 * 60_000L)
+        assertEquals(1, notes.size)
+        assertEquals(false, vm.isParsing)
+    }
+
+    /** Cleared after the test: a left-over one would claim the next test's run. */
+    private fun overview(core: CoreSource) = OverviewViewModel(core).also { overviews += it }
+
+    private val overviews = mutableListOf<OverviewViewModel>()
+
+    private suspend fun CoreFeed<ParseData>.collectOnce(vm: OverviewViewModel) = coroutineScope {
+        val job = launch { collectSince(vm.dataCursor) { vm.onData(it) } }
+        job.cancel()
     }
 
     @Test

@@ -100,9 +100,11 @@ fun ImportProfilesSheet(onDismiss: () -> Unit) {
         builtins = builtin
         loaded = true
     }
+    // A busy core answers late: every further tap would store one more copy.
+    val saveOnce = rememberSaveOnce()
     fun save(profile: MappingProfile, after: () -> Unit = {}) {
-        scope.launch {
-            val ok = coreOrBusy { CoreService.sheetUpsert(profile.toLine()) } ?: return@launch
+        saveOnce {
+            val ok = coreOrBusy { CoreService.sheetUpsert(profile.toLine()) } ?: return@saveOnce
             if (ok) after() else message = invalid
             version++
         }
@@ -143,7 +145,7 @@ fun ImportProfilesSheet(onDismiss: () -> Unit) {
             }
             builtins.forEach { profile ->
                 ProfileRow(profile, builtIn = true) {
-                    TextButton(onClick = {
+                    TextButton(enabled = !saveOnce.saving, onClick = {
                         save(profile.copy(id = "u${nowMs()}", name = profile.name + copySuffix))
                     }) { Text(stringResource(Res.string.profiles_duplicate)) }
                 }

@@ -12,6 +12,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -38,6 +39,8 @@ fun HoldingsScreen(selected: HoldingsSection, onSelected: (HoldingsSection) -> U
         HoldingsSection.LOOK_THROUGH to stringResource(Res.string.holdings_tab_look_through),
         HoldingsSection.WATCHLIST to stringResource(Res.string.holdings_tab_watchlist),
     )
+    // A section leaves the composition with its tab: what it saves (sort order, dimension) is kept here.
+    val saved = rememberSaveableStateHolder()
     Column(modifier = Modifier.fillMaxSize()) {
         PrimaryTabRow(selectedTabIndex = selected.ordinal) {
             HoldingsSection.entries.forEach { section ->
@@ -52,7 +55,7 @@ fun HoldingsScreen(selected: HoldingsSection, onSelected: (HoldingsSection) -> U
             }
         }
         if (selected == HoldingsSection.WALLETS) {
-            wallets()
+            saved.SaveableStateProvider(HoldingsSection.WALLETS.name) { wallets() }
             return@Column
         }
         // Each section scrolls on its own and opens at its top.
@@ -63,9 +66,11 @@ fun HoldingsScreen(selected: HoldingsSection, onSelected: (HoldingsSection) -> U
                 .verticalScroll(scroll)
                 .padding(16.dp),
         ) {
-            when (selected) {
-                HoldingsSection.LOOK_THROUGH -> LookThroughSection()
-                else -> WatchlistSection()
+            saved.SaveableStateProvider(selected.name) {
+                when (selected) {
+                    HoldingsSection.LOOK_THROUGH -> LookThroughSection()
+                    else -> WatchlistSection()
+                }
             }
         }
     }

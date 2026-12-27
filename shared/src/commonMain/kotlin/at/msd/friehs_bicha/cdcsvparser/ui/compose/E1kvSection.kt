@@ -71,6 +71,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_spec_frei
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_spec_loss
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_uncovered
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_wht_capped
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_wht_gross
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_wht_loss
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_withheld
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_withheld_interest
@@ -263,6 +264,7 @@ internal inline fun noteText(
     "LOSS_OFFSET" -> string(Res.string.e1kv_note_loss_offset, arrayOf(noteAmount(note.arg, masked)))
     "WHT_LOSS" -> string(Res.string.e1kv_note_wht_loss, arrayOf(noteAmount(note.arg, masked)))
     "FOREIGN_WHT" -> string(Res.string.e1kv_note_foreign_wht, emptyArray())
+    "WHT_GROSS" -> string(Res.string.e1kv_note_wht_gross, arrayOf(noteAmount(note.arg, masked)))
     "WHT_CAPPED" -> string(Res.string.e1kv_note_wht_capped, arrayOf(noteAmount(note.arg, masked)))
     "CRYPTO_INCOME" -> string(Res.string.e1kv_note_crypto_income, emptyArray())
     "FREIGRENZE" -> string(Res.string.e1kv_note_freigrenze, arrayOf(noteAmount(note.arg, masked)))

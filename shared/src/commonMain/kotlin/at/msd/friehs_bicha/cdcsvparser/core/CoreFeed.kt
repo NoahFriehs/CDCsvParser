@@ -41,6 +41,9 @@ class CoreFeed<T : Any> {
         internal var seq = 0L
     }
 
+    /** True while a post waits that [cursor]'s consumer has not seen. */
+    fun hasNewerThan(cursor: Cursor): Boolean = (shared.replayCache.lastOrNull()?.seq ?: 0L) > cursor.seq
+
     /**
      * Delivers every post newer than [cursor] (the latest one first), then
      * keeps delivering — a consumer that stops and resumes collecting sees

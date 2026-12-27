@@ -123,7 +123,7 @@ class AssetValue private constructor() {
 
     /**
      * The static baseline EUR price for [symbol] from the C++ canon
-     * (single source of the 144-symbol offline table); 0.0 when unknown.
+     * (single source of the 132-symbol offline table); 0.0 when unknown.
      */
     private fun staticPrice(symbol: String): Double =
         staticPriceMemo.getOrPut(symbol) { staticLookup(symbol) }

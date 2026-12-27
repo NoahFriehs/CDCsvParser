@@ -389,7 +389,7 @@
     <string name="networth_returns_twr">Zeitgewichtete Rendite (TWR)</string>
     <string name="networth_returns_irr">Geldgewichtete Rendite (IRR)</string>
     <string name="networth_returns_twr_explain">Wie gut sich Ihre Anlagen entwickelt haben, unabhängig davon, wann und wie viel Sie ein- oder ausgezahlt haben. Die Ergebnisse der einzelnen Zeitabschnitte werden verkettet, sodass eine große Einzahlung kurz vor einem Kursrückgang das Ergebnis nicht verzerrt. Gut für den Vergleich mit einem Index oder Fonds. Käufe zählen mit dem tatsächlich bezahlten Preis, also samt Spread und Gebühren. Guthaben zählt nicht mit.</string>
-    <string name="networth_returns_irr_explain">Die Rendite Ihres tatsächlich eingesetzten Geldes, unter Berücksichtigung von Zeitpunkt und Höhe jeder Ein- und Auszahlung: der Jahreszins, den ein Sparkonto gebraucht hätte, um beim gleichen Wert zu landen. Nachkaufen kurz vor einem Anstieg hebt sie, kurz vor einem Rückgang senkt sie.</string>
+    <string name="networth_returns_irr_explain">Die Rendite Ihres tatsächlich eingesetzten Geldes, unter Berücksichtigung von Zeitpunkt und Höhe jeder Ein- und Auszahlung, über die ganze gezeigte Zeit. In Klammern pro Jahr: der Zinssatz, den ein Sparkonto gebraucht hätte, um beim gleichen Wert zu landen. Nachkaufen kurz vor einem Anstieg hebt sie, kurz vor einem Rückgang senkt sie.</string>
     <string name="networth_returns_benchmark_title">Dasselbe Geld in %1$s</string>
     <string name="networth_returns_benchmark_twr_explain">Wie sich %1$s selbst im gleichen Zeitraum entwickelt hat: die Kursrendite, unabhängig davon, wann Ihr Geld floss.</string>
     <string name="networth_returns_benchmark_irr_explain">Was Ihre Ein- und Auszahlungen verdient hätten, wäre jede am selben Tag in %1$s geflossen. Liegt der Wert über Ihrer eigenen IRR oben, hätte %1$s mit Ihrem Geld besser abgeschnitten.</string>
@@ -1345,6 +1345,7 @@
     <string name="e1kv_note_loss_offset">Nach Ihren selbst zu erklärenden Einkünften bleiben %1$s € Verluste: zusammen mit Einkünften mit KESt-Abzug eingetragen, können sie Steuer zurückbringen.</string>
     <string name="e1kv_note_wht_loss">Verluste haben einen Teil der ausländischen Dividenden aufgebraucht: Von den eingetragenen %1$s € Quellensteuer wird nur der Teil auf den Rest angerechnet.</string>
     <string name="e1kv_note_foreign_wht">Ausländische Dividenden ohne eingetragene Quellensteuer: unten aus dem Jahresauszug des Brokers ergänzen.</string>
+    <string name="e1kv_note_wht_gross">%1$s € der eingetragenen Quellensteuer stehen in keiner Kennzahl: Der Export zeigt diese Dividenden vor Steuer und sagt nicht, ob seine Steuerspalte die Quellensteuer enthält. Prüfen Sie das mit der Steuerbescheinigung des Brokers.</string>
     <string name="e1kv_note_wht_capped">Die eingetragenen %1$s € Quellensteuer werden nur bis 15 % der ausländischen Dividenden angerechnet.</string>
     <string name="e1kv_note_crypto_income">Staking-, Airdrop-, Bounty- und Cashback-Coins sind mit Anschaffungskosten 0 gebucht und werden beim Verkauf versteuert; Lending-Zinsen stehen in KZ 172.</string>
     <string name="e1kv_note_freigrenze">Alle Kapitaleinkünfte des Jahres, %1$s €, liegen nicht über 22 €: Es ist nichts zu erklären.</string>

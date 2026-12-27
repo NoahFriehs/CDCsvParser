@@ -363,7 +363,7 @@ fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> U
     // The wallet's value per day: its ledger quantity at that day's close
     // (cash at face value; bank accounts and outside wallets have no chart). Parsed
     // off the main thread: every price publish re-runs it.
-    val valuePoints by produceState(emptyList<Pair<LocalDate, Double>>(), selected?.walletId, history, walletSeries) {
+    val valuePoints by produceState(emptyList<Pair<LocalDate, Double>>(), selected?.walletId, selected?.currencyType?.let(history::get), walletSeries) {
         val wallet = selected
         value = if (wallet == null || wallet.isOutside || wallet.isCard || walletSeries == null) {
             emptyList()

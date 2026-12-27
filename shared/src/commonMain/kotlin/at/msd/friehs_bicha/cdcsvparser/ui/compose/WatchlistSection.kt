@@ -50,7 +50,6 @@ import at.msd.friehs_bicha.cdcsvparser.core.sheetDeleteEntry
 import at.msd.friehs_bicha.cdcsvparser.core.sheetLines
 import at.msd.friehs_bicha.cdcsvparser.core.sheetUpsert
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
-import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_add
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_save
@@ -108,7 +107,6 @@ fun WatchlistSection() {
     var adding by remember { mutableStateOf(false) }
     var backtest by remember { mutableStateOf<String?>(null) }
     var removing by remember { mutableStateOf<WatchItemLine?>(null) }
-    val history = PriceHistoryPass.history.value
 
     LaunchedEffect(reloadKey, rememberModelPost()) {
         loaded = coreAnswer { CoreService.sheetLines(WatchItemLine.KIND) }
@@ -128,7 +126,6 @@ fun WatchlistSection() {
             key(item.id) {
                 WatchRow(
                     item = item,
-                    history = history,
                     onClick = { backtest = item.symbol },
                     onDelete = { removing = item },
                 )
@@ -179,19 +176,21 @@ fun WatchlistSection() {
             },
         )
     }
-    backtest?.let { symbol -> BacktestDialog(initialSymbol = symbol, history = history, onDismiss = { backtest = null }) }
+    backtest?.let { symbol -> BacktestDialog(initialSymbol = symbol, onDismiss = { backtest = null }) }
 }
 
 @Composable
 private fun WatchRow(
     item: WatchItemLine,
-    history: Map<String, PriceHistoryProvider.DailyPrices>,
     onClick: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val days = (LocalDate.now().toEpochDays() - item.added.toEpochDays() + 8).toInt().coerceAtLeast(8)
-    val closes by produceState<List<Pair<Long, Double>>?>(null, item.symbol, history) {
-        value = benchmarkPrices(item.symbol, history, days)
+    val closes by produceState<List<Pair<Long, Double>>?>(null, item.symbol) {
+        // On this symbol's own series: every other coin of a pass would ask for an unknown ticker again.
+        follow({ PriceHistoryPass.history.value[item.symbol] }) {
+            value = benchmarkPrices(item.symbol, PriceHistoryPass.history.value, days)
+        }
     }
     val last = closes?.lastOrNull { it.second > 0.0 }?.second
     val change = closes?.let { Backtest.changeSince(item.added, it) }
@@ -267,10 +266,12 @@ private fun WatchAddDialog(saving: Boolean, onDismiss: () -> Unit, onAdd: (Strin
  * time-weighted return over the same window (core-computed).
  */
 @OptIn(ExperimentalMaterial3Api::class)
+/** The portfolio's return over the backtest's time once it was calculated; null [metrics] = its history is too short. */
+private class PortfolioRead(val metrics: ReturnsMetrics?)
+
 @Composable
 private fun BacktestDialog(
     initialSymbol: String,
-    history: Map<String, PriceHistoryProvider.DailyPrices>,
     onDismiss: () -> Unit,
 ) {
     var symbolText by remember { mutableStateOf(initialSymbol) }
@@ -280,18 +281,21 @@ private fun BacktestDialog(
     val symbol = ChartBenchmark.normalize(symbolText)
     val amount = TypedNumber.parse(amountText)?.takeIf { it > 0.0 }
 
-    val closes by produceState<List<Pair<Long, Double>>?>(null, symbol, day, history) {
+    val closes by produceState<List<Pair<Long, Double>>?>(null, symbol, day) {
         value = null
         if (symbol != null) {
             // Every letter is a symbol of its own: only the one the typing stops at is fetched.
             delay(600)
             val days = (LocalDate.now().toEpochDays() - day.toEpochDays() + 8).toInt().coerceAtLeast(8)
-            value = benchmarkPrices(symbol, history, days)
+            follow({ PriceHistoryPass.history.value[symbol] }) { value = benchmarkPrices(symbol, PriceHistoryPass.history.value, days) }
         }
     }
-    val portfolio by produceState<ReturnsMetrics?>(null, day, history) {
-        // Null when its prices start later: another stretch of time is no comparison.
-        value = coreAnswer { portfolioWindowMetrics(day, null, history, requireFull = true) }
+    val portfolio by produceState<PortfolioRead?>(null, day) {
+        value = null
+        // Null metrics when its prices start later: another stretch of time is no comparison.
+        followHistory { history ->
+            value = PortfolioRead(coreAnswer { portfolioWindowMetrics(day, null, history, requireFull = true) })
+        }
     }
     val result = closes?.let { c -> amount?.let { Backtest.run(it, day, c) } }
 
@@ -351,12 +355,13 @@ private fun BacktestDialog(
                         )
                     }
                 }
-                val twr = portfolio?.twrAbsolute
+                val read = portfolio
+                val twr = read?.metrics?.twrAbsolute
                 Text(
-                    text = if (twr != null) {
-                        stringResource(Res.string.backtest_portfolio, StringHelper.formatTrendPercent(twr))
-                    } else {
-                        stringResource(Res.string.backtest_portfolio_none)
+                    text = when {
+                        twr != null -> stringResource(Res.string.backtest_portfolio, StringHelper.formatTrendPercent(twr))
+                        read == null -> stringResource(Res.string.tax_loading)
+                        else -> stringResource(Res.string.backtest_portfolio_none)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

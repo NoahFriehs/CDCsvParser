@@ -257,7 +257,7 @@ fun SpendingScreen(
 private fun overrideIds(merchant: SpendingLines.MerchantSpend): List<String> {
     val ids by produceState(emptyList<String>(), merchant) {
         if (merchant.overridden) {
-            value = coreAnswer { SpendingLines.overrideIds(CoreService.sheetLines(SpendingLines.KIND_OVERRIDE), merchant.merchant) }
+            value = coreAnswer { SpendingLines.parseOverrideIds(CoreService.query(SpendingLines.overridesQuery(merchant.merchant))) }
         }
     }
     return ids

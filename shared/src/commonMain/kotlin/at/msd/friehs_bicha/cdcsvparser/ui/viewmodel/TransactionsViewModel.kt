@@ -65,7 +65,8 @@ class TransactionsViewModel(
     val holdingValues: StateFlow<Map<String, Double>> =
         core.allWalletsFeed.values
             .map { wallets ->
-                val list = wallets
+                // The other side of a deposit is booked in an outside wallet: nothing the user holds.
+                val list = wallets.filterNot { it.isOutsideWallet }
                 val holdings = list.map {
                     ChipOrder.Holding(it.currencyType, it.amount.toDouble(), eurDenominated = it.isCard)
                 }

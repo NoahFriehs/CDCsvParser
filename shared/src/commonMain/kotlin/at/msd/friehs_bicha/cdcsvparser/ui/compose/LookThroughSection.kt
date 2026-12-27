@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -358,7 +359,9 @@ private fun SplitDialog(
     onDismiss: () -> Unit,
 ) {
     var dim by remember { mutableStateOf(Dimension.COUNTRY) }
-    var text by remember(dim) { mutableStateOf(existing(dim)?.let(LookThroughLines::splitText).orEmpty()) }
+    // One text per dimension: looking at another one keeps what was typed.
+    val typed = remember { mutableStateMapOf<Dimension, String>() }
+    val text = typed[dim] ?: existing(dim)?.let(LookThroughLines::splitText).orEmpty()
     var invalid by remember(dim) { mutableStateOf(false) }
     val regionNames = LookThroughLines.REGIONS.associateBy { regionLabel(it) }
     AlertDialog(
@@ -375,7 +378,7 @@ private fun SplitDialog(
                 OutlinedTextField(
                     value = text,
                     onValueChange = {
-                        text = it
+                        typed[dim] = it
                         invalid = false
                     },
                     isError = invalid,

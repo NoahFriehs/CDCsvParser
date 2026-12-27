@@ -397,6 +397,10 @@ fun SettingsDestination(
             snackbarHostState.showSnackbar(getString(text), duration = if (long) SnackbarDuration.Long else SnackbarDuration.Short)
         }
     }
+    /** The outcome of work that goes on when the page is left: told wherever the user is by then. */
+    fun finishAndTell(work: suspend () -> StringResource) {
+        shellScope.launch { snackbarHostState.showSnackbar(getString(work()), duration = SnackbarDuration.Long) }
+    }
     val exportDocument = rememberFileSaver("text/csv") { target ->
         if (target != null) scope.launch { viewModel.exportTo(target)?.let { snack(it) } } else viewModel.dropPendingExport()
     }
@@ -439,7 +443,7 @@ fun SettingsDestination(
         keepNothing = !keepsData,
         onKeepNothingChange = { on ->
             if (on) confirm = SettingsConfirm.KEEP_NOTHING
-            else scope.launch { snack(viewModel.changeKeepNothing(false), long = true) }
+            else finishAndTell { viewModel.changeKeepNothing(false) }
         },
         deltaBasis30d = viewModel.deltaBasis30d,
         onDeltaBasis30dChange = viewModel::changeDeltaBasis30d,
@@ -474,9 +478,7 @@ fun SettingsDestination(
             scope.launch { snack(if (viewModel.deletePriceCaches()) Res.string.caches_deleted else Res.string.caches_already_empty) }
         },
         onDeleteAllData = {
-            scope.launch {
-                snack(viewModel.deleteAllData(), long = true)
-            }
+            finishAndTell { viewModel.deleteAllData() }
         },
         logVisible = viewModel.logVisible,
         onLogVisibleChange = viewModel::changeLogVisible,
@@ -500,7 +502,6 @@ fun SettingsDestination(
         onLogin = onLogin,
         onLogout = { confirm = SettingsConfirm.LOGOUT },
         onDeleteAccount = { confirm = SettingsConfirm.DELETE_ACCOUNT },
-        snackbarHostState = snackbarHostState,
         accountAvailable = cloudAccount != null,
         connectedSources = connectedSourcesPage,
     )
@@ -510,7 +511,7 @@ fun SettingsDestination(
             onExport = ::export,
             onConfirm = {
                 confirm = null
-                scope.launch { snack(viewModel.changeKeepNothing(true), long = true) }
+                finishAndTell { viewModel.changeKeepNothing(true) }
             },
             onDismiss = { confirm = null },
         )

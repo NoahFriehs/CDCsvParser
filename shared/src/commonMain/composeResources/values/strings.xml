@@ -398,7 +398,7 @@
     <string name="networth_returns_twr">Time-weighted return (TWR)</string>
     <string name="networth_returns_irr">Money-weighted return (IRR)</string>
     <string name="networth_returns_twr_explain">How well your investments performed, independent of when and how much you paid in or took out. Each period's gain is chained together, so a large deposit right before a drop does not distort it. Use it to compare with an index or a fund. Purchases count at the price you really paid, spread and fees included. Cash is left out.</string>
-    <string name="networth_returns_irr_explain">The return your actual money earned, taking the timing and size of every deposit and withdrawal into account: the yearly interest rate a savings account would have needed to end at the same value. Buying more just before a rise lifts it; buying just before a fall lowers it.</string>
+    <string name="networth_returns_irr_explain">The return your actual money earned, taking the timing and size of every deposit and withdrawal into account, over the whole time shown. In brackets per year: the interest rate a savings account would have needed to end at the same value. Buying more just before a rise lifts it; buying just before a fall lowers it.</string>
     <string name="networth_returns_benchmark_title">The same money in %1$s</string>
     <string name="networth_returns_benchmark_twr_explain">How %1$s itself moved over the same window: its price return, whatever the timing of your money.</string>
     <string name="networth_returns_benchmark_irr_explain">What your deposits and withdrawals would have earned had each one gone into %1$s on the same day. Higher than your own IRR above means %1$s would have done better with your money.</string>
@@ -1355,6 +1355,7 @@
     <string name="e1kv_note_loss_offset">Losses of %1$s € are left after your self-declared income: entered together with income the KESt was withheld on, they can bring tax back.</string>
     <string name="e1kv_note_wht_loss">Losses used up part of the foreign dividends: of the entered %1$s € foreign tax only the part on the rest is credited.</string>
     <string name="e1kv_note_foreign_wht">Foreign dividends without a withholding tax entered: add it from the broker's annual statement below.</string>
+    <string name="e1kv_note_wht_gross">%1$s € of the entered foreign tax is in no box: the export shows these dividends before tax, and it does not say whether its tax column includes the foreign tax. Check it with the broker's tax statement.</string>
     <string name="e1kv_note_wht_capped">The entered %1$s € foreign tax is credited only up to 15 % of the foreign dividends.</string>
     <string name="e1kv_note_crypto_income">Staking, airdrop, bounty and cashback coins are booked at a cost of 0 and taxed when sold; lending interest is in KZ 172.</string>
     <string name="e1kv_note_freigrenze">All capital income of the year, %1$s €, is not above 22 €: nothing needs declaring.</string>

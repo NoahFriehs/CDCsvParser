@@ -145,12 +145,14 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
         value = coreAnswer { MonthRead(month, WrapUpLines.parse(CoreService.query("WRAPUP;$month"))) }
     }
     val wrap = wrapRead.of(month)
-    val portfolioRead by produceState<MonthRead<ReturnsMetrics>?>(null, month, history, model) {
-        value = coreAnswer {
-            val from = month.onDay(1).minusDays(1)
-            // The month's prices come from the shared pass: ask it to reach back that far.
-            joinPassFrom(from, history)
-            MonthRead(month, portfolioWindowMetrics(from, month.lastDay, history, requireFull = true))
+    val portfolioRead by produceState<MonthRead<ReturnsMetrics>?>(null, month, model) {
+        followHistory { history ->
+            value = coreAnswer {
+                val from = month.onDay(1).minusDays(1)
+                // The month's prices come from the shared pass: ask it to reach back that far.
+                joinPassFrom(from, history)
+                MonthRead(month, portfolioWindowMetrics(from, month.lastDay, history, requireFull = true))
+            }
         }
     }
     val portfolio = portfolioRead.of(month)
