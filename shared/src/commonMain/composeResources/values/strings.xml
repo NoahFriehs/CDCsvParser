@@ -542,6 +542,7 @@
     <string name="tx_kind_crypto_bounty_credited">Bounty</string>
     <string name="tx_kind_crypto_gift_received">Gift received</string>
     <string name="tx_kind_stock_split">Stock split</string>
+    <string name="tx_kind_tax_withheld">Tax withheld</string>
     <string name="tx_kind_coin_swap">Swap</string>
     <string name="signup_heading">Create account</string>
     <!-- Navigation: bottom-bar tabs and per-screen titles -->
@@ -1068,7 +1069,7 @@
     <string name="tx_kind_savings_plan">Savings plan</string>
     <string name="provider_trade_republic">Trade Republic</string>
     <string name="provider_own_export">CDCsvParser export</string>
-    <string name="history_supported">Supported: Crypto.com app and card (CSV), Trade Republic (statement PDF, transaction CSV), flatex (trade confirmation PDF), Kraken, BlockPit, Bitpanda, Curve (CSV), bank statements (CSV), this app's own export and any other CSV once its columns are mapped.</string>
+    <string name="history_supported">Supported: Crypto.com app and card (CSV), Trade Republic (statement PDF, transaction CSV), flatex (trade confirmation and fund tax note PDF), Kraken, BlockPit, Bitpanda, Curve (CSV), bank statements (CSV), this app's own export and any other CSV once its columns are mapped.</string>
     <string name="keep_data_local">Open with my last data</string>
     <string name="keep_data_local_hint">Shows your last data at once and checks price alerts while the app is closed</string>
     <string name="keep_nothing">Keep no data on this device</string>
@@ -1317,12 +1318,12 @@
     <string name="guide_flatex_pdf_title">flatex (trade confirmations, PDF)</string>
     <string-array name="guide_flatex_pdf_steps">
         <item>Sign in to flatex online banking.</item>
-        <item>Open your mailbox (documents) and find the trade confirmations (Wertpapierabrechnung) - one PDF per order.</item>
+        <item>Open your mailbox (documents) and find the trade confirmations (Wertpapierabrechnung), one PDF per order, and the notes of accumulating funds (Fondsthesaurierung).</item>
         <item>Download the PDFs and copy them to your phone.</item>
-        <item>Here: Import file and select all the PDFs at once - each order is booked once, so picking one again changes nothing.</item>
+        <item>Here: Import file and select all the PDFs at once - each order and note is booked once, so picking one again changes nothing.</item>
     </string-array>
-    <string name="guide_flatex_pdf_reads">Each order: ISIN, quantity, price, fees and the total paid or received. The flatex cash account is not read: a buy counts as money put in.</string>
-    <string name="guide_flatex_pdf_tips">Buy confirmations were checked with a real PDF; sale confirmations are read the same way but were not checked yet - compare the result with your depot. Dividends are not read yet.</string>
+    <string name="guide_flatex_pdf_reads">Each order: ISIN, quantity, price, fees and the total paid or received. The flatex cash account is not read: a buy counts as money put in. Fund tax notes: the tax (KESt) withheld for an accumulating fund.</string>
+    <string name="guide_flatex_pdf_tips">Buy confirmations and fund tax notes were checked with a real PDF; sale confirmations are read the same way but were not checked yet - compare the result with your depot. Dividends are not read yet.</string>
     <string name="guide_bank_title">Bank account (statement as CSV)</string>
     <string-array name="guide_bank_steps">
         <item>In your online banking, open the account and export its transactions as CSV, for as long a period as offered.</item>

@@ -20,8 +20,8 @@ object DepotFlow {
     /** One asset's trades against money at the depot, both amounts positive. */
     data class Trade(val currency: String, val boughtEur: Double, val soldEur: Double)
 
-    /** [unrated] = trades in another currency without a EUR rate, left out. */
-    data class Trades(val list: List<Trade>, val unrated: Int)
+    /** [unrated] = trades in another currency without a EUR rate, left out; [taxEur] = the KESt taken from the cash there. */
+    data class Trades(val list: List<Trade>, val unrated: Int, val taxEur: Double = 0.0)
 
     data class Labels(
         val depot: String,
@@ -32,6 +32,8 @@ object DepotFlow {
         val unassigned: String,
         /** The cash the user knows is there. */
         val balance: String,
+        /** The tax the broker withheld from the cash. */
+        val tax: String,
         /** An asset code as its name. */
         val asset: (String) -> String,
         /** "Other (n)" for the small buys folded into one. */
@@ -50,12 +52,17 @@ object DepotFlow {
 
     private fun iso(m: YearMonth) = "${m.year}-${m.month.number.toString().padStart(2, '0')}"
 
-    /** The `FB;<asset>;<bought>;<sold>;<buys>;<sales>` lines and the `FB;-;<n>` left out. */
+    /** The `FB;<asset>;<bought>;<sold>;<buys>;<sales>` lines, the `FB;-;<n>` left out and the `FT;<eur>` of taxes. */
     fun parse(lines: List<String>): Trades {
         val dropped = DroppedLines("DepotFlow")
         var unrated = 0
+        var tax = 0.0
         val trades = lines.mapNotNull { line ->
             val f = LiabilityLine.splitLine(line)
+            if (f[0] == "FT") {
+                dropped.read("FT", f.getOrNull(1)?.toDoubleOrNull())?.let { tax = it }
+                return@mapNotNull null
+            }
             if (f[0] != "FB") return@mapNotNull null
             if (f.size == 3 && f[1] == "-") {
                 unrated = f[2].toIntOrNull() ?: 0
@@ -66,16 +73,16 @@ object DepotFlow {
             dropped.read("FB", if (f.size == 6 && bought != null && sold != null) Trade(f[1], bought, sold) else null)
         }
         dropped.report()
-        return Trades(trades, unrated)
+        return Trades(trades, unrated, tax)
     }
 
     /**
      * [paidInEur] = what the period paid in at the depot, negative when more
      * was paid out. [balanceEur] = the cash there at the period's end, null =
-     * not known. @return null when nothing is known to have happened there
+     * not known; [taxEur] = the tax taken from it. @return null when nothing is known to have happened there
      */
-    fun build(paidInEur: Double, trades: List<Trade>, labels: Labels, balanceEur: Double? = null): SankeyModel? {
-        if (trades.isEmpty() && balanceEur == null) return null
+    fun build(paidInEur: Double, trades: List<Trade>, labels: Labels, balanceEur: Double? = null, taxEur: Double = 0.0): SankeyModel? {
+        if (trades.isEmpty() && balanceEur == null && taxEur < CENT) return null
         val bought = trades.filter { it.boughtEur >= CENT }.sortedByDescending { it.boughtEur }
         val sold = trades.sumOf { it.soldEur }
         val ins = mutableListOf<SankeyNode>()
@@ -88,7 +95,7 @@ object DepotFlow {
         }
         val balance = balanceEur?.coerceAtLeast(0.0) ?: 0.0
         // More there than the period explains was there before it.
-        val rest = paidInEur + sold - bought.sumOf { it.boughtEur } - balance
+        val rest = paidInEur + sold - bought.sumOf { it.boughtEur } - taxEur - balance
         source(labels.paidIn, paidInEur, SankeyKind.INCOME)
         source(labels.sales, sold, SankeyKind.BACK_IN)
         source(labels.earlierCash, -rest, SankeyKind.CASH)
@@ -100,6 +107,7 @@ object DepotFlow {
         }
         target(labels.other(small.size), small.sumOf { it.boughtEur }, SankeyKind.OTHER)
         target(labels.paidOut, -paidInEur, SankeyKind.OTHER)
+        target(labels.tax, taxEur, SankeyKind.FEES)
         target(labels.balance, balance, SankeyKind.CASH)
         if (rest >= CENT) outs += SankeyNode(REST, labels.unassigned, rest, 2, SankeyKind.OTHER)
         val hub = SankeyNode(HUB, labels.depot, total, 1, SankeyKind.TOTAL)

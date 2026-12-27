@@ -69,6 +69,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_save
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_sankey_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sankey_cash
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_loading
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_tax_withheld
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
@@ -223,10 +224,11 @@ private fun DepotFlowCard(broker: FlowSankey.Broker, from: YearMonth, to: YearMo
                 earlierCash = getString(Res.string.flows_depot_earlier),
                 unassigned = getString(Res.string.flows_depot_unassigned),
                 balance = getString(Res.string.sankey_cash),
+                tax = getString(Res.string.tx_kind_tax_withheld),
                 asset = { Securities.label(it, names) },
                 other = { blockingPlural(Res.plurals.flows_sankey_other, it, it) },
             )
-            DepotFlowRead(broker.depot, labels.depot, DepotFlow.build(broker.paidInEur, trades.list, labels, cash?.thenEur), trades.unrated, cash)
+            DepotFlowRead(broker.depot, labels.depot, DepotFlow.build(broker.paidInEur, trades.list, labels, cash?.thenEur, trades.taxEur), trades.unrated, cash)
         }
     }
     val shown = read ?: return

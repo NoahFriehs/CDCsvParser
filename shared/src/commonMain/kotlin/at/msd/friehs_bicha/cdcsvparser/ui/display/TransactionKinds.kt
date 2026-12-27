@@ -35,6 +35,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_stock_split
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_supercharger_deposit
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_supercharger_reward_to_app_credited
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_supercharger_withdrawal
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_tax_withheld
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_viban_purchase
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionType
@@ -94,6 +95,11 @@ fun transactionLabel(type: TransactionType?, currency: String, amount: Double, d
     if (currency == "EUR") return if (amount < 0) Res.string.tx_kind_crypto_purchase else Res.string.tx_kind_crypto_sale
     return if (amount < 0) Res.string.tx_kind_crypto_sale else Res.string.tx_kind_crypto_purchase
 }
+
+/** [tx]'s title label; a fund's tax row says so. */
+fun rowKindLabel(tx: Transaction): StringResource? =
+    if (tx.fundTax != 0.0) Res.string.tx_kind_tax_withheld
+    else rowKindLabel(tx.transactionType, tx.currencyType, tx.shownAmount, tx.description, tx.isCard, isSwap = tx.swappedFrom.isNotEmpty())
 
 /**
  * The row's title label: its kind, else - outside the card rows, whose

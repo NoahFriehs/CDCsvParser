@@ -218,7 +218,7 @@ fun TransactionDetailDestination(transactionId: Int, onGone: () -> Unit, onEditM
     // A known CDC kind gets its label; card rows carry their own type text.
     val rawType = tx.getTxTypeString()
     val kindLabel = if (rawType == tx.transactionType?.name) {
-        rowKindLabel(tx.transactionType, tx.currencyType, tx.amount.toDouble(), tx.description, tx.isCard, isSwap = tx.swappedFrom.isNotEmpty())
+        rowKindLabel(tx)
     } else {
         null
     }
@@ -229,7 +229,7 @@ fun TransactionDetailDestination(transactionId: Int, onGone: () -> Unit, onEditM
         type = kindLabel?.let { stringResource(it) } ?: titleCaseKind(rawType),
         date = tx.date?.let(::formatTransactionDate).orEmpty(),
         description = Privacy.maskFigures(tx.shownDescription),
-        amount = StringHelper.formatAmountToString(pageAmount(tx), 6, assetLabel(tx)),
+        amount = if (tx.fundTax != 0.0) StringHelper.formatAmountToString(-tx.fundTax) else StringHelper.formatAmountToString(pageAmount(tx), 6, assetLabel(tx)),
         toAmount = tx.toAmount?.takeIf { it != 0.0 }?.let { to ->
             tx.toCurrency?.takeIf { it != "" }?.let { StringHelper.formatAmountToString(to, 6, it) }
         },
@@ -238,7 +238,7 @@ fun TransactionDetailDestination(transactionId: Int, onGone: () -> Unit, onEditM
         currency = tx.currencyType,
         depot = tx.depot.ifEmpty { null }?.let { sourceText(it) { res -> stringResource(res) } },
         file = stringResource(rowSourceOf(tx.transHash, tx.isCard, tx.source).labelRes),
-        valueEur = priced?.firstOrNull()?.nativeAmount?.takeIf { it != UNKNOWN_VALUE },
+        valueEur = priced?.firstOrNull()?.nativeAmount?.takeIf { it != UNKNOWN_VALUE && tx.fundTax == 0.0 },
         onEditManual = onEditManual.takeIf { rowSourceOf(tx.transHash, isCard = false) == RowSource.MANUAL },
         received = receivedSlot(tx),
     )

@@ -15,6 +15,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_crypto_viban_exc
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_savings_plan
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_security_buy
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_security_sell
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_tax_withheld
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionData
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionType
@@ -130,6 +131,31 @@ class RowModelsTest {
         assertEquals(Res.string.tx_kind_security_sell, transactionLabel(type, "IE00B4L5Y983", -1.0, "Sell trade"))
         assertEquals(Res.string.tx_kind_crypto_sale, transactionLabel(type, "BTC", -0.1, ""))
         assertEquals(Res.string.tx_kind_crypto_purchase, transactionLabel(type, "BTC", 0.1, ""))
+    }
+
+    @Test
+    fun aFundsTaxRowShowsTheTaxAndNoUnits() {
+        // As the core posts it: the app's own reading of the row is part of the check.
+        fun row(hash: String) = Transaction.fromData(
+            TransactionData().apply {
+                transactionId = 7
+                description = "flatex Thesaurierung AMUNDI PRIME IE00B4L5Y983"
+                date = LocalDateTime(2026, 7, 18, 0, 0)
+                currencyType = "IE00B4L5Y983"
+                transactionType = TransactionType.STRING
+                transHash = hash
+                notes = "EUR | KESt: 68.75"
+                source = "flatex"
+            },
+        )
+        val shown = transactionRow(row("flx:tax:5000000001"))
+        assertEquals(-68.75, shown.nativeSigned)
+        assertTrue(shown.isCash && !shown.needsPrice)
+        assertEquals(0.0, shown.tokenSigned)
+        assertEquals(Res.string.tx_kind_tax_withheld, shown.kindLabel)
+        assertEquals("5000000001", shownTransactionHash("flx:tax:5000000001"))
+        // The same notes on another row are no tax row.
+        assertEquals(0.0, row("bpa:1").fundTax)
     }
 
     @Test

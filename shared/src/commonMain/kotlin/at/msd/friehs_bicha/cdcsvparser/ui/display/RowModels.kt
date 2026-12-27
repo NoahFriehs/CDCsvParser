@@ -136,11 +136,13 @@ private fun transactionRow(transaction: Transaction, localeTag: String): Transac
     val ownValue = transaction.currencyType == "EUR" && tokenAmount != 0.0
     // A bank row in another currency carries that currency's amount until its day has a rate.
     val unrated = transaction.isForeignBankRow && transaction.bankEur == null
+    // A fund's tax row moves no unit: the euros taken are its one figure.
+    val fundTax = transaction.fundTax
     // Such a row has an amount and no EUR value: it shows both like a coin row.
-    val isCash = (transaction.currencyType == "EUR" || transaction.isCard) && !unrated
-    val known = !unrated && (ownValue || transaction.nativeAmount != 0.0)
+    val isCash = (transaction.currencyType == "EUR" || transaction.isCard || fundTax != 0.0) && !unrated
+    val known = !unrated && (ownValue || transaction.nativeAmount != 0.0 || fundTax != 0.0)
     // Below a cent the row shows a neutral 0 (no "-0 €", no colour).
-    val native = (if (ownValue) tokenAmount else transaction.nativeAmount.toDouble()).let { eur ->
+    val native = (if (fundTax != 0.0) -fundTax else if (ownValue) tokenAmount else transaction.nativeAmount.toDouble()).let { eur ->
         when {
             !known || abs(eur) < 0.005 -> 0.0
             tokenAmount != 0.0 -> eur.withSign(tokenAmount)
@@ -158,10 +160,7 @@ private fun transactionRow(transaction: Transaction, localeTag: String): Transac
         nativeSigned = native,
         assetAmount = StringHelper.formatAmountToString(tokenAmount, 6, assetLabel(transaction)),
         icon = transactionIcon(transaction.transactionType?.name),
-        kindLabel = rowKindLabel(
-            transaction.transactionType, transaction.currencyType, tokenAmount, transaction.description,
-            transaction.isCard, isSwap = transaction.swappedFrom.isNotEmpty(),
-        ),
+        kindLabel = rowKindLabel(transaction),
         tokenSigned = tokenAmount,
         isCash = isCash,
         day = transaction.date?.date,
@@ -184,7 +183,7 @@ fun shownTransactionHash(hash: String?, isCard: Boolean = false): String? = when
     // "mp:<profile>:<KIND>[:<the file's own id>]"
     hash.startsWith("mp:") || hash.startsWith("mpd:") -> hash.split(':', limit = 4).getOrNull(3)?.ifBlank { null }
     hash.startsWith("trc:") -> hash.removePrefix("trc:").ifBlank { null }
-    hash.startsWith("flx:") -> hash.removePrefix("flx:").ifBlank { null }
+    hash.startsWith("flx:") -> hash.removePrefix("flx:").removePrefix("tax:").ifBlank { null }
     // A Curve row keeps the card there.
     isCard && !hash.startsWith("manual:") -> null
     else -> hash

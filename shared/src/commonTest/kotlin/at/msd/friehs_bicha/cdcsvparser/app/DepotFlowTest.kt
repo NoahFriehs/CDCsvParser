@@ -10,7 +10,7 @@ import kotlin.test.assertNull
 class DepotFlowTest {
 
     private val labels = DepotFlow.Labels(
-        depot = "Kraken", paidIn = "In", paidOut = "Out", sales = "Sales", earlierCash = "Earlier", unassigned = "Open", balance = "Cash",
+        depot = "Kraken", paidIn = "In", paidOut = "Out", sales = "Sales", earlierCash = "Earlier", unassigned = "Open", balance = "Cash", tax = "Tax",
         asset = { "a:$it" }, other = { "Other ($it)" },
     )
 
@@ -38,6 +38,15 @@ class DepotFlowTest {
         assertEquals(listOf("a:ETF" to 9_192.0, "Cash" to 372.0, "Open" to 636.0), side(m, 2))
         // All of the rest is there: nothing is left open.
         assertEquals(listOf("a:ETF" to 9_192.0, "Cash" to 1_008.0), side(DepotFlow.build(10_200.0, trades, labels, 1_008.0)!!, 2))
+    }
+
+    @Test
+    fun theTaxTakenFromTheCashHasItsName() {
+        val t = DepotFlow.parse(listOf("FB;ETF;9792;0;11;0", "FT;36.01"))
+        assertEquals(36.01, t.taxEur)
+        val m = DepotFlow.build(10_200.0, t.list, labels, balanceEur = 371.99, taxEur = t.taxEur)!!
+        assertEquals(listOf("a:ETF" to 9_792.0, "Tax" to 36.01, "Cash" to 371.99), side(m, 2))
+        assertEquals(10_200.0, side(DepotFlow.build(10_200.0, t.list, labels, null, t.taxEur)!!, 2).sumOf { it.second }, 1e-9)
     }
 
     @Test

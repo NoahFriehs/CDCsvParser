@@ -533,6 +533,7 @@
     <string name="tx_kind_crypto_bounty_credited">Prämie</string>
     <string name="tx_kind_crypto_gift_received">Geschenk erhalten</string>
     <string name="tx_kind_stock_split">Aktiensplit</string>
+    <string name="tx_kind_tax_withheld">Einbehaltene Steuer</string>
     <string name="tx_kind_coin_swap">Tausch</string>
     <string name="signup_heading">Konto erstellen</string>
     <!-- Navigation: bottom-bar tabs and per-screen titles -->
@@ -1058,7 +1059,7 @@
     <string name="tx_kind_savings_plan">Sparplan</string>
     <string name="provider_trade_republic">Trade Republic</string>
     <string name="provider_own_export">CDCsvParser-Export</string>
-    <string name="history_supported">Unterstützt: Crypto.com App und Karte (CSV), Trade Republic (Kontoauszug-PDF, Transaktions-CSV), flatex (Wertpapierabrechnung-PDF), Kraken, BlockPit, Bitpanda, Curve (CSV), Kontoauszüge Ihrer Bank (CSV), der eigene Export dieser App und jede andere CSV, sobald ihre Spalten zugeordnet sind.</string>
+    <string name="history_supported">Unterstützt: Crypto.com App und Karte (CSV), Trade Republic (Kontoauszug-PDF, Transaktions-CSV), flatex (Wertpapierabrechnung und Fondsthesaurierung, PDF), Kraken, BlockPit, Bitpanda, Curve (CSV), Kontoauszüge Ihrer Bank (CSV), der eigene Export dieser App und jede andere CSV, sobald ihre Spalten zugeordnet sind.</string>
     <string name="keep_data_local">Mit den letzten Daten starten</string>
     <string name="keep_data_local_hint">Zeigt Ihre letzten Daten sofort und prüft Kursalarme auch bei geschlossener App</string>
     <string name="keep_nothing">Keine Daten auf diesem Gerät behalten</string>
@@ -1307,12 +1308,12 @@
     <string name="guide_flatex_pdf_title">flatex (Wertpapierabrechnungen, PDF)</string>
     <string-array name="guide_flatex_pdf_steps">
         <item>Im flatex-Onlinebanking anmelden.</item>
-        <item>Die Postbox (Dokumente) öffnen und die Wertpapierabrechnungen suchen - ein PDF je Auftrag.</item>
+        <item>Die Postbox (Dokumente) öffnen und die Wertpapierabrechnungen suchen, ein PDF je Auftrag, dazu die Mitteilungen thesaurierender Fonds (Fondsthesaurierung).</item>
         <item>Die PDFs herunterladen und aufs Handy kopieren.</item>
-        <item>Hier: Datei importieren und alle PDFs auf einmal auswählen - jeder Auftrag wird nur einmal gebucht, erneutes Auswählen ändert nichts.</item>
+        <item>Hier: Datei importieren und alle PDFs auf einmal auswählen - jeder Auftrag und jede Mitteilung wird nur einmal gebucht, erneutes Auswählen ändert nichts.</item>
     </string-array>
-    <string name="guide_flatex_pdf_reads">Je Auftrag: ISIN, Stückzahl, Kurs, Gebühren und der bezahlte oder erhaltene Endbetrag. Das flatex-Verrechnungskonto wird nicht gelesen: ein Kauf zählt als eingezahltes Geld.</string>
-    <string name="guide_flatex_pdf_tips">Kaufabrechnungen wurden mit einem echten PDF geprüft; Verkaufsabrechnungen werden gleich gelesen, aber noch nicht geprüft - vergleichen Sie das Ergebnis mit Ihrem Depot. Dividenden werden noch nicht gelesen.</string>
+    <string name="guide_flatex_pdf_reads">Je Auftrag: ISIN, Stückzahl, Kurs, Gebühren und der bezahlte oder erhaltene Endbetrag. Das flatex-Verrechnungskonto wird nicht gelesen: ein Kauf zählt als eingezahltes Geld. Fondsthesaurierungen: die einbehaltene Steuer (KESt) eines thesaurierenden Fonds.</string>
+    <string name="guide_flatex_pdf_tips">Kaufabrechnungen und Fondsthesaurierungen wurden mit einem echten PDF geprüft; Verkaufsabrechnungen werden gleich gelesen, aber noch nicht geprüft - vergleichen Sie das Ergebnis mit Ihrem Depot. Dividenden werden noch nicht gelesen.</string>
     <string name="guide_bank_title">Bankkonto (Kontoauszug als CSV)</string>
     <string-array name="guide_bank_steps">
         <item>Im Online-Banking das Konto öffnen und die Umsätze als CSV exportieren, für einen möglichst langen Zeitraum.</item>

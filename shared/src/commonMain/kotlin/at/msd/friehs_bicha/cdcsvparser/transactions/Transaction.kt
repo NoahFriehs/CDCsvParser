@@ -41,6 +41,11 @@ class Transaction(
     val partner: String = "",
     /** The exchange, broker or wallet the row belongs to, whichever file told of it; "" = not known (a card or bank row). */
     val depot: String = "",
+    /**
+     * The KESt a flatex note took from the account for an accumulating fund
+     * (EUR, positive); 0 for any other row. The row itself moves nothing.
+     */
+    val fundTax: Double = 0.0,
 ) {
 
     /**
@@ -89,6 +94,8 @@ class Transaction(
 
         private const val BANK_SOURCE = "bank"
         private const val CURVE_SOURCE = "curve"
+        private const val FUND_TAX_TAG = "flx:tax:"
+        private const val TAX_NOTE = " | KESt: "
 
         /** A row from the core's XML; card rows are typed by their text only. */
         fun fromData(data: TransactionData, isCard: Boolean = false): Transaction = Transaction(
@@ -120,6 +127,9 @@ class Transaction(
             },
             partner = if (isCard && data.source == BANK_SOURCE) partnerOf(data.party) else "",
             depot = if (isCard) "" else data.depot,
+            // The core keeps the tax in the notes: "EUR | KESt: 36.01".
+            fundTax = if (isCard || !data.transHash.startsWith(FUND_TAX_TAG)) 0.0
+            else data.notes.substringAfter(TAX_NOTE, "").substringBefore(" | ").toDoubleOrNull() ?: 0.0,
         )
 
         /** The name in the core's `iban=…|name=…` pairs, whose values are escaped with %XX. */
