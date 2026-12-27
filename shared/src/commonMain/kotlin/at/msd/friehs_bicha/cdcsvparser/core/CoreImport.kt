@@ -33,6 +33,7 @@ fun CoreService.replaceClearsCombinedState() {
     lastDuplicateSkips = 0L
     ImportPrefs.combinedSelection = emptyList()
     ImportPrefs.modelFiles = emptyList()
+    JobOrigin.modelReplaced()
 }
 
 /**

@@ -179,6 +179,7 @@ internal fun CoreService.parseCombinedSelection(
     }
     ImportPrefs.combinedSelection = fileNames
     ImportPrefs.modelFiles = ImportComposition.modelAfter(before, fileNames, parsedFileNames)
+    if (!savedModel) JobOrigin.modelReplaced()
     if (cutFileNames.isNotEmpty()) {
         ImportPrefs.recordPartialImport(cutFileNames)
     }

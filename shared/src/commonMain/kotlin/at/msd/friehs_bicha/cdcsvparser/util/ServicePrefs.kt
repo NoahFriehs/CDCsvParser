@@ -138,7 +138,9 @@ object ServicePrefs {
 
     /** Before a write: its answer can get lost although the write landed. */
     fun addCloudRevision(uid: String, revision: String) {
-        val known = (cloudRevisions(uid) + revision).takeLast(MAX_CLOUD_REVISIONS)
+        val all = cloudRevisions(uid) + revision
+        // The first one is the last answer from the cloud: only the tries after it are given up.
+        val known = if (all.size <= MAX_CLOUD_REVISIONS) all else all.take(1) + all.takeLast(MAX_CLOUD_REVISIONS - 1)
         PreferenceStore.write(CLOUD_REVISIONS, (listOf(uid) + known).joinToString("\n"))
     }
 

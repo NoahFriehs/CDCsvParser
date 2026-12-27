@@ -27,6 +27,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.cloudAccount
 import at.msd.friehs_bicha.cdcsvparser.core.cloudSignedIn
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.core.deleteAllData
+import at.msd.friehs_bicha.cdcsvparser.core.deleteAlone
 import at.msd.friehs_bicha.cdcsvparser.core.deletePriceCacheFiles
 import at.msd.friehs_bicha.cdcsvparser.core.setKeepNothing
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
@@ -356,7 +357,7 @@ class SettingsViewModel(
     /** What a delete-account run did: the snackbar text and whether to sign out. */
     data class AccountDeletion(val message: StringResource, val signOut: Boolean)
 
-    suspend fun deleteAccount(): AccountDeletion? = when (cloudAccount?.delete()) {
+    suspend fun deleteAccount(): AccountDeletion? = when (cloudAccount?.deleteAlone()) {
         null, CloudAccount.Deletion.NOT_SIGNED_IN -> null
         CloudAccount.Deletion.OFFLINE -> AccountDeletion(Res.string.account_delete_offline, signOut = false)
         CloudAccount.Deletion.FAILED -> AccountDeletion(Res.string.account_delete_failed, signOut = false)

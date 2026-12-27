@@ -91,7 +91,7 @@ internal fun CoreService.followUpNativeFx() {
             if (gained.isEmpty()) {
                 FileLog.w("CoreFx", "No new EUR rates for ${needs.keys}; the rows stay unconverted.")
             } else if (WipeEpoch.currentData() == epoch) {
-                launchUnlessWiped { reparseModelForFx() }
+                rebuildModel()
             }
         } finally {
             CoreFx.fetching.value = false
@@ -112,22 +112,11 @@ internal fun CoreService.resumeNativeFx() {
     }
     if (CoreFx.reparseOnResume(needs, StockPriceStore.fxTables())) {
         FileLog.i("CoreFx", "Saved rows in ${needs.keys} have cached EUR rates now; parsing the model again.")
-        if (reparseModelForFx()) return
+        if (modelFilesOnDisk().isNotEmpty()) {
+            rebuildModel()
+            return
+        }
+        FileLog.w("CoreFx", "New EUR rates, but no model file to parse again; the next import converts.")
     }
     followUpNativeFx()
-}
-
-/** Parses the model files again (the fast-start rebuild path), so the new rates apply; false = no file. */
-private fun CoreService.reparseModelForFx(): Boolean {
-    val dir = AppDirs.filesDir
-    val files = ImportPrefs.modelFiles.filter { Path(dir, it).exists() }
-    when {
-        files.size >= 2 -> parseCombinedSelection(files, AppTypePrefs.selectedType.ordinal, savedModel = true)
-        files.size == 1 -> rebuildCppStateFrom(Path(dir, files[0]))
-        else -> {
-            FileLog.w("CoreFx", "New EUR rates, but no model file to parse again; the next import converts.")
-            return false
-        }
-    }
-    return true
 }

@@ -42,6 +42,9 @@ interface CloudAccount {
     }
 }
 
+/** [CloudAccount.delete], never beside a save: its write would bring the deleted document back. */
+suspend fun CloudAccount.deleteAlone(): CloudAccount.Deletion = CloudBackup.exclusive { delete() }
+
 /** What the cloud document is encrypted under: [model] = one of the `ServicePrefs.KEY_MODEL_*`, [password] for the password model. */
 class CloudKey(val model: String, val password: String)
 

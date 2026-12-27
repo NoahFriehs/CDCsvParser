@@ -58,7 +58,7 @@ internal object IosBackgroundRefresh {
         fun end(success: Boolean) {
             if (ended.compareAndSet(expect = false, update = true)) task.setTaskCompletedWithSuccess(success)
         }
-        val work = scope.launch { BackgroundPass.run(IosAlerts::send) }
+        val work = scope.launch { BackgroundPass.run(send = IosAlerts::send) }
         task.expirationHandler = {
             work.cancel()
             // A network call in progress does not stop at once, and iOS ends an app that answers late.

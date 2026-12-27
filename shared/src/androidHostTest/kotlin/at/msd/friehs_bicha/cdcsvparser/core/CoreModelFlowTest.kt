@@ -358,6 +358,48 @@ class CoreModelFlowTest {
         assertFalse(CoreCodec.INIT_WITH_DATA in core.verbs)
     }
 
+    /** Queues an import behind the running start and ahead of the rebuild that start asks for. */
+    private fun importDuringTheStart(name: String) {
+        core.onInit = {
+            core.onInit = {}
+            thread { CoreService.importFile(name, 0) }.join()
+        }
+        start()
+    }
+
+    @Test
+    fun anImportDuringTheStartIsNotRebuiltAway() {
+        file("a.csv", "h", "a1")
+        file("b.csv", "h", "b1")
+        ImportPrefs.modelFiles = listOf("a.csv")
+        saved(listOf("a1"))
+        importDuringTheStart("b.csv")
+        assertEquals(setOf("a1", "b1"), core.savedRows.toSet())
+        assertEquals(listOf("a.csv", "b.csv"), ImportPrefs.modelFiles)
+    }
+
+    @Test
+    fun aThirdFileImportedDuringTheStartStays() {
+        file("a.csv", "h", "a1")
+        file("b.csv", "h", "b1")
+        file("c.csv", "h", "c1")
+        ImportPrefs.modelFiles = listOf("a.csv", "b.csv")
+        saved(listOf("a1", "b1"))
+        importDuringTheStart("c.csv")
+        assertEquals(setOf("a1", "b1", "c1"), core.savedRows.toSet())
+    }
+
+    /** A sync runs for minutes: what it asks for after the wipe still belongs to the time before it. */
+    @Test
+    fun aSyncThatBeganBeforeAWipeImportsNothingAfterIt() {
+        file("sync-btc-1.csv", "h", "s1")
+        val began = JobOrigin.now()
+        WipeEpoch.bumpData()
+        assertFalse(CoreService.importFileBlocking("sync-btc-1.csv", 0, began))
+        assertEquals(emptyList<String>(), core.rows)
+        assertTrue(CoreService.importFileBlocking("sync-btc-1.csv", 0))
+    }
+
     private fun Thread.isParked() = state == Thread.State.WAITING || state == Thread.State.TIMED_WAITING
 
     /** The rebuild a running start queues at its end must not bring the deleted data back. */

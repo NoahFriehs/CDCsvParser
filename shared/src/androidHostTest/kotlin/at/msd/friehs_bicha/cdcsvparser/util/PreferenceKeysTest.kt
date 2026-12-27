@@ -200,6 +200,17 @@ class PreferenceKeysTest {
     }
 
     @Test
+    fun manyTriesWithoutAConnectionKeepTheRevisionTheCloudHolds() {
+        PreferenceStore.applyLoaded(emptyMap())
+        ServicePrefs.setCloudRevision("u1", "R0")
+        repeat(15) { ServicePrefs.addCloudRevision("u1", "try$it") }
+        val known = ServicePrefs.cloudRevisions("u1")
+        assertEquals("R0", known.first())
+        assertEquals("try14", known.last())
+        assertEquals(10, known.size)
+    }
+
+    @Test
     fun theKnownCloudRevisionsBelongToOneAccount() {
         PreferenceStore.applyLoaded(emptyMap())
         assertEquals(emptyList<String>(), ServicePrefs.cloudRevisions("u1"))

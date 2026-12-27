@@ -85,30 +85,8 @@ internal fun CoreService.handleStartService() {
                 // balance sheet the core could still read is kept.
                 FileLog.w(TAG, "No readable saved rows; rebuilding them from the model's files.")
             }
-            // A combined model rebuilds from ALL its files: the newest
-            // file alone would drop the other part (card vs crypto).
-            val dir = AppDirs.filesDir
-            val modelFiles = ImportPrefs.modelFiles.filter { Path(dir, it).exists() }
-            // The newest CSV only stands in when no record exists: a
-            // model from no file (a cloud restore) or from a deleted file
-            // must not be replaced by an unrelated history file.
-            val csvFile = modelFiles.singleOrNull()?.let { Path(dir, it) }
-                ?: if (ImportPrefs.hasModelFilesRecord) null else latestImportedCsv()
-            when {
-                modelFiles.size >= 2 -> launchUnlessWiped {
-                    parseCombinedSelection(modelFiles, AppTypePrefs.selectedType.ordinal, savedModel = loaded)
-                    FileLog.d(TAG, "Fast start (C++): background rebuild finished; re-posting from the C++ core.")
-                }
-                csvFile != null -> rebuildCppStateFrom(csvFile, savedModel = loaded)
-                loaded -> {
-                    FileLog.w(TAG, "Fast start (C++): no imported CSV to rebuild from; showing the loaded values only.")
-                    followUpNativeFx()
-                }
-                else -> {
-                    FileLog.w(TAG, "No saved C++ state and no file; fast start has no values to show.")
-                    errorCounter.post((errorCounter.value ?: 0) + 1)
-                }
-            }
+            // Obsolete once an import landed in between: it read the files itself.
+            rebuildModel(savedModel = loaded, atStart = true)
         }
 
         false -> {
@@ -147,9 +125,47 @@ internal fun CoreService.latestImportedCsv(): Path? =
         ?.filterNot { it.length() == 0L }
         ?.maxByOrNull { it.lastModified() }
 
+/** The model's recorded files that still exist (core thread, or for a mere look). */
+internal fun modelFilesOnDisk(): List<String> = ImportPrefs.modelFiles.filter { Path(AppDirs.filesDir, it).exists() }
+
 /**
- * Reparses [csvFile] into the C++ core (background rebuild
- * behind the fast start), persists the resulting state and re-posts
+ * Queues a second read of the model's files, ALL of them: the newest alone
+ * would drop the other part (card vs crypto). Which files those are is read
+ * when the job runs. [savedModel] = the save holds the whole model, sheet
+ * included. [atStart] = the rebuild of a start: an import that landed since
+ * makes it obsolete, and a start with nothing to read has to say so.
+ */
+internal fun CoreService.rebuildModel(savedModel: Boolean = true, atStart: Boolean = false) {
+    val origin = JobOrigin.now()
+    launchUnlessWiped {
+        if (atStart && origin.modelChanged) {
+            FileLog.i(TAG, "Fast start (C++): an import landed before the rebuild; its model stays.")
+            return@launchUnlessWiped
+        }
+        val files = modelFilesOnDisk()
+        // The newest CSV only stands in when no record exists: a
+        // model from no file (a cloud restore) or from a deleted file
+        // must not be replaced by an unrelated history file.
+        val csvFile = files.singleOrNull()?.let { Path(AppDirs.filesDir, it) }
+            ?: if (!atStart || ImportPrefs.hasModelFilesRecord) null else latestImportedCsv()
+        when {
+            files.size >= 2 -> parseCombinedSelection(files, AppTypePrefs.selectedType.ordinal, savedModel)
+            csvFile != null -> rebuildCppStateFrom(csvFile, savedModel)
+            !atStart -> Unit
+            savedModel -> {
+                FileLog.w(TAG, "Fast start (C++): no imported CSV to rebuild from; showing the loaded values only.")
+                followUpNativeFx()
+            }
+            else -> {
+                FileLog.w(TAG, "No saved C++ state and no file; fast start has no values to show.")
+                errorCounter.post((errorCounter.value ?: 0) + 1)
+            }
+        }
+    }
+}
+
+/**
+ * Reparses [csvFile] into the C++ core (core thread), persists the resulting state and re-posts
  * the overview from the C++ core: the daily chart rows only exist
  * after this re-parse. Any failure keeps the previously posted
  * leg-1 values (the loaded state) in place - nothing is zeroed.
@@ -157,64 +173,62 @@ internal fun CoreService.latestImportedCsv(): Path? =
  * that was cut gives way to it, and an own export's sheet section (as old as
  * the file) stays out.
  */
-internal fun CoreService.rebuildCppStateFrom(csvFile: Path, savedModel: Boolean = true) {
+private fun CoreService.rebuildCppStateFrom(csvFile: Path, savedModel: Boolean) {
     // Without a readable save nothing is on screen: the failure is the answer.
     fun failed() {
         if (!savedModel) errorCounter.post((errorCounter.value ?: 0) + 1)
     }
-    launchUnlessWiped {
-        val data = try {
-            FileUtil.getFileContent(csvFile)
-        } catch (e: IOException) {
-            FileLog.e(TAG, "Fast-start rebuild: reading ${csvFile.name} failed: $e")
-            failed()
-            return@launchUnlessWiped
-        }
-        // Same header resolution as a single import: a distinctive header
-        // decides; for the shared CDC/card header the first data line
-        // decides (the plain sniffer is deliberately non-decisive for it,
-        // and the saved-model fast start must still re-parse the standard
-        // family, whose summary cards read the core post).
-        val appTypeFromSettings = ImportPrefs.fileType(csvFile.name)
-            ?: AppTypePrefs.selectedType
-        val appType = detectAppType(data, appTypeFromSettings, csvFile.name)
-        val coreMode = CoreModeMapper.toCoreMode(appType)
-        if (coreMode == null) {
-            FileLog.w(TAG, "Fast-start rebuild: $appType unsupported by the C++ core, keeping the local values.")
-            failed()
-            return@launchUnlessWiped
-        }
-        CoreFx.handCachedRates()
-        val dataArray = coreInput(appType, csvFile.name, data, withSheet = !savedModel)
-        if (initWithData(dataArray, coreMode, logFilePath, PARSE_BUDGET_MS)) {
-            // Consume the cut state of THIS re-parse: the fast-start leg
-            // re-derives everything from the CSV, so the note must
-            // describe this parse, not the pre-restart import.
-            lastParseBudgetCut = wasLastParseBudgetCut()
-            lastParseUnprocessedRows = getLastParseUnprocessedRows().coerceAtLeast(0)
-            if (lastParseBudgetCut) {
-                FileLog.w(TAG, "Fast-start rebuild cut by the budget: $lastParseUnprocessedRows row(s) unprocessed.")
-                if (savedModel) {
-                    backToSavedModel()
-                    return@launchUnlessWiped
-                }
+    val data = try {
+        FileUtil.getFileContent(csvFile)
+    } catch (e: IOException) {
+        FileLog.e(TAG, "Fast-start rebuild: reading ${csvFile.name} failed: $e")
+        failed()
+        return
+    }
+    // Same header resolution as a single import: a distinctive header
+    // decides; for the shared CDC/card header the first data line
+    // decides (the plain sniffer is deliberately non-decisive for it,
+    // and the saved-model fast start must still re-parse the standard
+    // family, whose summary cards read the core post).
+    val appTypeFromSettings = ImportPrefs.fileType(csvFile.name)
+        ?: AppTypePrefs.selectedType
+    val appType = detectAppType(data, appTypeFromSettings, csvFile.name)
+    val coreMode = CoreModeMapper.toCoreMode(appType)
+    if (coreMode == null) {
+        FileLog.w(TAG, "Fast-start rebuild: $appType unsupported by the C++ core, keeping the local values.")
+        failed()
+        return
+    }
+    CoreFx.handCachedRates()
+    val dataArray = coreInput(appType, csvFile.name, data, withSheet = !savedModel)
+    if (initWithData(dataArray, coreMode, logFilePath, PARSE_BUDGET_MS)) {
+        // Consume the cut state of THIS re-parse: the fast-start leg
+        // re-derives everything from the CSV, so the note must
+        // describe this parse, not the pre-restart import.
+        lastParseBudgetCut = wasLastParseBudgetCut()
+        lastParseUnprocessedRows = getLastParseUnprocessedRows().coerceAtLeast(0)
+        if (lastParseBudgetCut) {
+            FileLog.w(TAG, "Fast-start rebuild cut by the budget: $lastParseUnprocessedRows row(s) unprocessed.")
+            if (savedModel) {
+                backToSavedModel()
+                return
             }
-            isRunning = true
-            checkAndSetModes()
-            if (!save(savePath)) {
-                FileLog.w(TAG, "Saving the rebuilt C++ state failed.")
-            }
-            // The model now comes from this file: record it (an install from
-            // before the record kept none, and the files list marks "In use"
-            // from it).
-            ImportPrefs.modelFiles = listOf(csvFile.name)
-            FileLog.d(TAG, "Fast start (C++): background rebuild finished; re-posting from the C++ core.")
-            provideDataToActivity()
-            followUpNativeFx()
-        } else {
-            FileLog.w(TAG, "Fast start (C++): background rebuild failed, keeping the posted leg-1 values.")
-            failed()
         }
+        isRunning = true
+        checkAndSetModes()
+        if (!save(savePath)) {
+            FileLog.w(TAG, "Saving the rebuilt C++ state failed.")
+        }
+        // The model now comes from this file: record it (an install from
+        // before the record kept none, and the files list marks "In use"
+        // from it).
+        ImportPrefs.modelFiles = listOf(csvFile.name)
+        FileLog.d(TAG, "Fast start (C++): background rebuild finished; re-posting from the C++ core.")
+        provideDataToActivity()
+        followUpNativeFx()
+    } else {
+        FileLog.w(TAG, "Fast start (C++): background rebuild failed, keeping the posted leg-1 values.")
+        failed()
     }
 }
 
@@ -226,13 +240,8 @@ private val damagedRebuildQueued = atomic(false)
  * the model is live, queued once. No recorded file = nothing was imported.
  */
 internal fun CoreService.rebuildDamagedSave() {
-    val files = ImportPrefs.modelFiles.filter { Path(AppDirs.filesDir, it).exists() }
-    if (files.isEmpty() || !damagedRebuildQueued.compareAndSet(false, true)) return
+    if (modelFilesOnDisk().isEmpty() || !damagedRebuildQueued.compareAndSet(false, true)) return
     FileLog.w(TAG, "No readable saved rows; rebuilding them from the model's files.")
-    if (files.size == 1) {
-        rebuildCppStateFrom(Path(AppDirs.filesDir, files[0]), savedModel = false)
-    } else {
-        launchUnlessWiped { parseCombinedSelection(files, AppTypePrefs.selectedType.ordinal) }
-    }
+    rebuildModel(savedModel = false)
     scope.launch { damagedRebuildQueued.value = false }
 }

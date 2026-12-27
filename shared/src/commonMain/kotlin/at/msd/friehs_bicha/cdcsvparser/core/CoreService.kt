@@ -34,19 +34,19 @@ class CoreService private constructor() {
 
     /** Queues work on the model; a wipe of all data in between drops it, or it would write the data back. */
     internal fun launchUnlessWiped(block: suspend CoroutineScope.() -> Unit) {
-        val epoch = WipeEpoch.currentData()
+        val origin = JobOrigin.now()
         scope.launch {
-            if (WipeEpoch.currentData() == epoch) block() else FileLog.i(TAG, "All data was deleted; queued work dropped.")
+            if (!origin.wiped) block() else FileLog.i(TAG, "All data was deleted; queued work dropped.")
         }
     }
 
     /** An import of the user's: counted when queued and when it runs, so its posts are told from an older one's. */
     private fun launchImport(block: suspend CoroutineScope.() -> Unit) {
         val number = imports.queue()
-        val epoch = WipeEpoch.currentData()
+        val origin = JobOrigin.now()
         scope.launch {
             imports.begin(number)
-            if (WipeEpoch.currentData() == epoch) return@launch block()
+            if (!origin.wiped) return@launch block()
             FileLog.i(TAG, "All data was deleted; queued import dropped.")
             imports.endWithoutPost(number)
         }
@@ -734,11 +734,14 @@ class CoreService private constructor() {
         internal fun removeFiles(removed: Set<String>, mode: Int, toCloud: Boolean, onRebuild: () -> Unit) =
             instance.dispatchRemoveFiles(removed, mode, toCloud, onRebuild)
 
-        /** [importFile], waiting for it (a background sync: the process may end right after). */
-        fun importFileBlocking(fileName: String, mode: Int): Boolean {
-            val epoch = WipeEpoch.currentData()
+        /**
+         * [importFile], waiting for it (a background sync: the process may end
+         * right after). [origin] = when the work that wrote the file began: a
+         * wipe since then drops the import.
+         */
+        fun importFileBlocking(fileName: String, mode: Int, origin: JobOrigin = JobOrigin.now()): Boolean {
             return CoreThread.run(IMPORT_TIMEOUT) {
-                if (WipeEpoch.currentData() != epoch) return@run false
+                if (origin.wiped) return@run false
                 FileLog.i(TAG, "Core dispatch: file import $fileName (sync)")
                 instance.handleFileImport(fileName, mode)
             }

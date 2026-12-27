@@ -7,6 +7,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.core.CoreModeMapper
 import at.msd.friehs_bicha.cdcsvparser.core.CloudBackup
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.JobOrigin
 import at.msd.friehs_bicha.cdcsvparser.core.cloudSignedIn
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
@@ -34,6 +35,8 @@ object SyncRunner {
     fun syncAll(only: String? = null): Int {
         // Its rows live in stored files: nothing to add them to.
         if (!LocalData.keeps) return 0
+        // Before the first read: a wipe during the sync drops all it brings.
+        val origin = JobOrigin.now()
         val ids = SyncStore.sources().map { it.id }.filter { only == null || it == only }
         _running.update { it + ids }
         val left = ids.toMutableList()
@@ -41,22 +44,22 @@ object SyncRunner {
             if (left.remove(id)) _running.update { it - id }
         }
         return try {
-            syncEach(ids, ::done)
+            syncEach(ids, origin, ::done)
         } finally {
             ids.forEach(::done)
         }
     }
 
     @Synchronized
-    private fun syncEach(ids: List<String>, done: (String) -> Unit): Int {
+    private fun syncEach(ids: List<String>, origin: JobOrigin, done: (String) -> Unit): Int {
         var total = 0
         for (id in ids) {
             // Read now: a sync before this one moved its cursor, or it is gone.
             val source = SyncStore.sources().firstOrNull { it.id == id } ?: continue
             val result = runCatching { syncOne(source) }
                 .getOrElse { Outcome(0, if (it is IOException) "network" else it.javaClass.simpleName) }
-            if (SyncStore.sources().none { it.id == source.id }) {
-                // Removed while it synced (the worker's pass): what it wrote must not come back.
+            if (origin.wiped || SyncStore.sources().none { it.id == source.id }) {
+                // Removed or wiped while it synced (the worker's pass): what it wrote must not come back.
                 SyncStore.deleteFiles(source)
                 continue
             }
@@ -70,9 +73,9 @@ object SyncRunner {
                 // A busy core (a long import) must not fail the whole sync: the import is
                 // queued behind the long one. The file stays marked until an import is
                 // known to have read it, so a process that ends first loses nothing.
-                val imported = orBusy { CoreService.importFileBlocking(file, mode) }
+                val imported = orBusy { CoreService.importFileBlocking(file, mode, origin) }
                 if (imported == true) SyncStore.update(id) { it.copy(toImport = it.toImport - file) }
-                if (imported == null) {
+                if (imported == null && !origin.wiped) {
                     FileLog.w(TAG, "Sync: core busy, $file import queued")
                     CoreService.importFile(file, mode)
                 }
