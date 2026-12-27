@@ -50,17 +50,19 @@ object WrapUpLines {
         val budgets = ArrayList<SpendingLines.BudgetStatus>()
         val moved = LinkedHashMap<String, Double>()
         val skipped = ArrayList<String>()
+        val dropped = DroppedLines("WrapUpLines")
         for (line in lines) {
             val f = line.split(';')
             when (f.firstOrNull()) {
-                "WSP" -> if (f.size == 4) head = f
-                "WCR" -> if (f.size == 4) crypto = f
-                "WMV" -> if (f.size == 3) f[2].toDoubleOrNull()?.let { moved[f[1]] = it }
-                "WSKIP" -> if (f.size == 2 && f[1].isNotEmpty()) skipped.add(f[1])
-                "CAT" -> SpendingLines.parseCategory(line)?.let { categories.add(it) }
-                "BUD" -> SpendingLines.parseBudget(line)?.let { budgets.add(it) }
+                "WSP" -> if (dropped.fits("WSP", f.size == 4)) head = f
+                "WCR" -> if (dropped.fits("WCR", f.size == 4)) crypto = f
+                "WMV" -> if (dropped.fits("WMV", f.size == 3)) f[2].toDoubleOrNull()?.let { moved[f[1]] = it }
+                "WSKIP" -> if (dropped.fits("WSKIP", f.size == 2) && f[1].isNotEmpty()) skipped.add(f[1])
+                "CAT" -> dropped.read("CAT", SpendingLines.parseCategory(line))?.let { categories.add(it) }
+                "BUD" -> dropped.read("BUD", SpendingLines.parseBudget(line))?.let { budgets.add(it) }
             }
         }
+        dropped.report()
         val h = head ?: return null
         val c = crypto ?: return null
         return Month(

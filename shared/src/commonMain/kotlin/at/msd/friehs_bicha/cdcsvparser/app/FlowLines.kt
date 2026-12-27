@@ -193,34 +193,35 @@ object FlowLines {
         var measured: Measured? = null
         var foreign = 0
         var noBank = false
+        val dropped = DroppedLines("FlowLines")
         for (line in lines) {
             val f = LiabilityLine.splitLine(line)
             when (f[0]) {
-                "FM" -> monthOf(f)?.let { months += it }
-                "FS" -> flowOf(f)?.let { flows += it }
-                "FD" -> destinationOf(f)?.let { destinations += it }
-                "FK" -> linkOf(f)?.let { links += it }
-                "FU" -> unmatchedOf(f)?.let { unmatched += it }
-                "FA" -> subscriptionOf(f)?.let { subscriptions += it }
-                "FP" -> salaryOf(f)?.let { salaries += it }
-                "FJ" -> if (f.size == 5) {
+                "FM" -> dropped.read("FM", monthOf(f))?.let { months += it }
+                "FS" -> dropped.read("FS", flowOf(f))?.let { flows += it }
+                "FD" -> dropped.read("FD", destinationOf(f))?.let { destinations += it }
+                "FK" -> dropped.read("FK", linkOf(f))?.let { links += it }
+                "FU" -> dropped.read("FU", unmatchedOf(f))?.let { unmatched += it }
+                "FA" -> dropped.read("FA", subscriptionOf(f))?.let { subscriptions += it }
+                "FP" -> dropped.read("FP", salaryOf(f))?.let { salaries += it }
+                "FJ" -> if (dropped.fits("FJ", f.size == 5)) {
                     val day = dayOf(f[2])
                     val before = num(f[3])
                     val after = num(f[4])
                     if (day != null && before != null && after != null) jumps += Jump(text(f[1]), day, before, after)
                 }
-                "FE" -> if (f.size == 4) {
+                "FE" -> if (dropped.fits("FE", f.size == 4)) {
                     val year = f[1].toIntOrNull()
                     val eur = num(f[2])
                     val rows = f[3].toIntOrNull()
                     if (year != null && eur != null && rows != null) fees += FeeYear(year, eur, rows)
                 }
-                "FF" -> if (f.size == 4) {
+                "FF" -> if (dropped.fits("FF", f.size == 4)) {
                     val day = dayOf(f[2])
                     val rows = f[3].toIntOrNull()
                     if (day != null && rows != null) fresh += Fresh(text(f[1]), day, rows)
                 }
-                "FR" -> if (f.size == 4) {
+                "FR" -> if (dropped.fits("FR", f.size == 4)) {
                     val e = num(f[1])
                     val s = num(f[2])
                     val m = f[3].toIntOrNull()
@@ -232,6 +233,7 @@ object FlowLines {
                 }
             }
         }
+        dropped.report()
         return Data(
             months, destinations, links, unmatched, subscriptions, salaries, jumps, fees, fresh, measured, flows,
             foreign, noBank,

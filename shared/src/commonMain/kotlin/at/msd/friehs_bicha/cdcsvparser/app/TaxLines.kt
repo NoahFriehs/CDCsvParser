@@ -252,6 +252,7 @@ object TaxLines {
         val securityKinds = ArrayList<SecurityKind>()
         val declared = mutableSetOf<Int>()
         val settled = mutableSetOf<Int>()
+        val dropped = DroppedLines("TaxLines")
         for (line in lines) {
             if (line.startsWith("TI;")) {
                 // The ref may hold any text; the ids are the last field.
@@ -261,7 +262,7 @@ object TaxLines {
             }
             val f = line.split(';')
             when (f.firstOrNull()) {
-                "TY" -> if (f.size == 9 || f.size == 11 || f.size == 12) {
+                "TY" -> if (dropped.fits("TY", f.size == 9 || f.size == 11 || f.size == 12)) {
                     val n = f.subList(2, 7).map { it.toDoubleOrNull() }
                     val year = f[1].toIntOrNull()
                     val d = f[7].toIntOrNull()
@@ -274,19 +275,19 @@ object TaxLines {
                         years.add(Year(year, n[0]!!, n[1]!!, n[2]!!, n[3]!!, n[4]!!, d, r, spec[0]!!, spec[1]!!, income))
                     }
                 }
-                "TC" -> if (f.size == 6) {
+                "TC" -> if (dropped.fits("TC", f.size == 6)) {
                     val year = f[1].toIntOrNull()
                     val n = f.subList(2, 6).map { it.toDoubleOrNull() }
                     if (year != null && n.all { it != null }) combined[year] = Combined(year, n[0]!!, n[1]!!, n[2]!!, n[3]!!)
                 }
-                "TD" -> if (f.size == 8 || f.size == 9 && f[8] == "D") {
+                "TD" -> if (dropped.fits("TD", f.size == 8 || f.size == 9 && f[8] == "D")) {
                     val date = runCatching { LocalDate.parse(f[1]) }.getOrNull()
                     val n = f.subList(3, 7).map { it.toDoubleOrNull() }
                     if (date != null && n.all { it != null } && f[7] in setOf("ALT", "NEU", "SPEC")) {
                         disposals.add(Disposal(date, f[2], n[0]!!, n[1]!!, n[2]!!, n[3]!!, f[7] == "ALT", f[7] == "SPEC", f.size == 9))
                     }
                 }
-                "TS" -> if (f.size == 12) {
+                "TS" -> if (dropped.fits("TS", f.size == 12)) {
                     val n = f.subList(2, 9).map { it.toDoubleOrNull() }
                     val year = f[1].toIntOrNull()
                     val d = f[10].toIntOrNull()
@@ -300,15 +301,15 @@ object TaxLines {
                     }
                 }
                 // A scope with income in it (its last field is the tax alone).
-                "TK" -> if (f.size >= 10 && f.subList(3, 9).any { (it.toDoubleOrNull() ?: 0.0) != 0.0 }) {
+                "TK" -> if (dropped.fits("TK", f.size >= 10) && f.subList(3, 9).any { (it.toDoubleOrNull() ?: 0.0) != 0.0 }) {
                     f[1].toIntOrNull()?.let { if (f[2] == "D") settled.add(it) else declared.add(it) }
                 }
-                "TOI" -> if (f.size == 3) {
+                "TOI" -> if (dropped.fits("TOI", f.size == 3)) {
                     val year = f[1].toIntOrNull()
                     val eur = f[2].toDoubleOrNull()
                     if (year != null && eur != null) otherIncome[year] = eur
                 }
-                "TDF" -> if (f.size in 4..6) {
+                "TDF" -> if (dropped.fits("TDF", f.size in 4..6)) {
                     val year = f[1].toIntOrNull()
                     val eur = if (f[3] == "-") null else f[3].toDoubleOrNull()
                     val day = f.getOrNull(4)?.let { d -> runCatching { LocalDate.parse(d) }.getOrNull() }
@@ -316,10 +317,10 @@ object TaxLines {
                         deemedFunds.add(DeemedFund(year, f[2], eur, day = day, notHeld = f.getOrNull(5) == "NOTHELD"))
                     }
                 }
-                "TSK" -> if (f.size == 4) {
+                "TSK" -> if (dropped.fits("TSK", f.size == 4)) {
                     AssetKind.entries.firstOrNull { it.name == f[2] }?.let { securityKinds.add(SecurityKind(f[1], it, f[3] == "SET")) }
                 }
-                "TDE" -> if (f.size == 8) {
+                "TDE" -> if (dropped.fits("TDE", f.size == 8)) {
                     val year = f[1].toIntOrNull()
                     val qty = f[3].toDoubleOrNull()
                     val method = EstimateMethod.entries.firstOrNull { it.name == f[5] }
@@ -329,12 +330,12 @@ object TaxLines {
                         deemedFunds.add(DeemedFund(year, f[2], null, estimate = estimate))
                     }
                 }
-                "TDC" -> if (f.size == 4) {
+                "TDC" -> if (dropped.fits("TDC", f.size == 4)) {
                     val year = f[1].toIntOrNull()
                     val eur = f[3].toDoubleOrNull()
                     if (year != null && eur != null) deemedFunds.add(DeemedFund(year, f[2], eur, covered = true))
                 }
-                "TSD" -> if (f.size == 8) {
+                "TSD" -> if (dropped.fits("TSD", f.size == 8)) {
                     val date = runCatching { LocalDate.parse(f[1]) }.getOrNull()
                     val n = f.subList(3, 7).map { it.toDoubleOrNull() }
                     if (date != null && n.all { it != null }) {
@@ -342,6 +343,7 @@ object TaxLines {
                     }
                 }
                 "TW" -> when {
+                    !dropped.fits("TW", f.size == 4) -> Unit
                     f.size == 4 && f[1] == "DEEMED" -> f[2].toIntOrNull()?.let { deemed.add(it) }
                     f.size == 4 && f[1] == "UNCOVERED" -> f[3].toDoubleOrNull()?.let { uncovered[f[2]] = it }
                     f.size == 4 && f[1] == "UNCOVEREDIN" -> f[2].toIntOrNull()?.let { uncoveredIn.add(it) }
@@ -371,6 +373,7 @@ object TaxLines {
                 }
             }
         }
+        dropped.report()
         return Overview(
             years.sortedByDescending { it.year }, disposals, uncovered, missing, skipped,
             secYears.map { it.copy(settlement = settlementOf(it, it.year in settled, it.year in declared)) }

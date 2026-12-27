@@ -57,17 +57,18 @@ object IncomeLines {
         var totals = Triple(0.0, 0.0, 0.0)
         var unpriced = 0
         val noQty = mutableSetOf<String>()
+        val dropped = DroppedLines("IncomeLines")
         for (line in lines) {
             val f = line.split(';')
             when (f[0]) {
-                "IM" -> if (f.size == 5) {
+                "IM" -> if (dropped.fits("IM", f.size == 5)) {
                     val m = runCatching { YearMonth.parse(f[1]) }.getOrNull() ?: continue
                     val gross = f[2].toDoubleOrNull() ?: continue
                     val tax = f[3].toDoubleOrNull() ?: continue
                     val net = f[4].toDoubleOrNull() ?: continue
                     months += Month(m, gross, tax, net)
                 }
-                "IS" -> if (f.size == 8) {
+                "IS" -> if (dropped.fits("IS", f.size == 8)) {
                     sources += Source(
                         source = f[1],
                         gross12mEur = f[2].toDoubleOrNull() ?: continue,
@@ -78,19 +79,19 @@ object IncomeLines {
                         projectedEur = f[7].toDoubleOrNull() ?: continue,
                     )
                 }
-                "IT" -> if (f.size == 4) {
+                "IT" -> if (dropped.fits("IT", f.size == 4)) {
                     totals = Triple(
                         f[1].toDoubleOrNull() ?: continue,
                         f[2].toDoubleOrNull() ?: continue,
                         f[3].toDoubleOrNull() ?: continue,
                     )
                 }
-                "IX" -> if (f.size == 4) {
+                "IX" -> if (dropped.fits("IX", f.size == 4)) {
                     val day = runCatching { LocalDate.parse(f[1]) }.getOrNull() ?: continue
                     expected += Expected(day, f[2], f[3].toDoubleOrNull() ?: continue)
                 }
-                "II" -> if (f.size == 3) rows[f[1]] = f[2].split(',').mapNotNull { it.toIntOrNull() }
-                "IW" -> if (f.size == 3) {
+                "II" -> if (dropped.fits("II", f.size == 3)) rows[f[1]] = f[2].split(',').mapNotNull { it.toIntOrNull() }
+                "IW" -> if (dropped.fits("IW", f.size == 3)) {
                     when (f[1]) {
                         "NOPRICE" -> unpriced = f[2].toIntOrNull() ?: 0
                         "NOQTY" -> noQty += f[2]
@@ -98,6 +99,7 @@ object IncomeLines {
                 }
             }
         }
+        dropped.report()
         return Data(months, sources, totals.first, totals.second, totals.third, expected, rows, unpriced, noQty)
     }
 

@@ -38,18 +38,20 @@ object E1kvLines {
     fun parse(lines: List<String>): Map<Int, Year> {
         val kz = mutableListOf<Kz>()
         val notes = mutableListOf<Note>()
+        val dropped = DroppedLines("E1kvLines")
         for (line in lines) {
             val f = line.split(';')
             val year = f.getOrNull(1)?.toIntOrNull() ?: continue
             when (f[0]) {
-                "KZ" -> if (f.size >= 5) {
+                "KZ" -> if (dropped.fits("KZ", f.size >= 5)) {
                     val code = f[2].toIntOrNull() ?: continue
                     val amount = f[3].toDoubleOrNull() ?: continue
                     kz += Kz(year, code, amount, f[4].takeIf { it != "-" })
                 }
-                "KN" -> if (f.size >= 4) notes += Note(year, f[2], f[3].takeIf { it != "-" })
+                "KN" -> if (dropped.fits("KN", f.size >= 4)) notes += Note(year, f[2], f[3].takeIf { it != "-" })
             }
         }
+        dropped.report()
         return (kz.map { it.year } + notes.map { it.year }).distinct().sortedDescending().associateWith { y ->
             Year(
                 year = y,
