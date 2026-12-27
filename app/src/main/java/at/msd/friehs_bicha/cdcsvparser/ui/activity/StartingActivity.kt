@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.activity
 
+import android.net.Uri
 import at.msd.friehs_bicha.cdcsvparser.App
 
 import android.content.Intent
@@ -12,6 +13,8 @@ import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.AppStart
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.RequestedScreen
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.ScreenRequest
 import at.msd.friehs_bicha.cdcsvparser.util.Benchmarker
 import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 import kotlinx.coroutines.delay
@@ -23,6 +26,9 @@ import at.msd.friehs_bicha.cdcsvparser.util.EdgeToEdge
  */
 class StartingActivity : ComponentActivity() {
 
+    /** The files another app shared or opened with this one. */
+    private var shared: List<Uri> = emptyList()
+
     /** The core surface this activity drives. */
     private val core: CoreSource = Core
 
@@ -30,6 +36,12 @@ class StartingActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_starting)
         EdgeToEdge.enable(this, findViewById(android.R.id.content))
+        // Once per tap: a rotation and the recent apps deliver the same intent again.
+        val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !fromHistory) {
+            RequestedScreen.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_SCREEN) }?.let(ScreenRequest::open)
+            shared = SharedIntent.filesOf(intent, packageName)
+        }
 
         if (StartupPrefs.fastStartEnabled ||
             !StartupPrefs.isFirstStart
@@ -53,6 +65,12 @@ class StartingActivity : ComponentActivity() {
     private fun determineNextActivity(): Intent = Intent(this, MainActivity::class.java)
         // A host that is still open comes forward as it is, no second one on top of it.
         .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        .also { SharedIntent.passOn(shared, it) }
+
+    companion object {
+        /** A [RequestedScreen]'s name: where a tapped notification leads. */
+        const val EXTRA_SCREEN = "screen"
+    }
 
     private fun fastStart() {
         // Fast start: the last parse is shown directly. The C++ core loads

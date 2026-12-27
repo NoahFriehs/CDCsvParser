@@ -29,20 +29,21 @@ import java.util.WeakHashMap
 /** Far above any export or statement. */
 private const val MAX_PICK_BYTES = 100L * 1024 * 1024
 
+/** The file behind [uri], read when the import asks for it. */
+fun pickedFileOf(app: Context, uri: Uri) = PickedFile {
+    // Before the read: a picked video would not fit the memory.
+    val size = runCatching { app.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } }.getOrNull() ?: -1L
+    if (size > MAX_PICK_BYTES) throw IOException("a file of $size bytes")
+    app.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        ?: throw IOException("InputStream is null for Uri: $uri")
+}
+
 @Composable
 actual fun rememberFilePicker(onPicked: (List<PickedFile>) -> Unit): () -> Unit {
     val app = LocalContext.current.applicationContext
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris: List<Uri> ->
         onPicked(
-            uris.map { uri ->
-                PickedFile {
-                    // Before the read: a picked video would not fit the memory.
-                    val size = runCatching { app.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } }.getOrNull() ?: -1L
-                    if (size > MAX_PICK_BYTES) throw IOException("a file of $size bytes")
-                    app.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                        ?: throw IOException("InputStream is null for Uri: $uri")
-                }
-            },
+            uris.map { pickedFileOf(app, it) },
         )
     }
     return { launcher.launch("*/*") }

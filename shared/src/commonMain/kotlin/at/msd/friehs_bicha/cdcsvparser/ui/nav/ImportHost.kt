@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -91,6 +92,10 @@ fun ImportHost(
         pick.picked(files)
         showProgress(false)
     }
+    // Shared files go the same way, behind a pick that is still read or asked about.
+    val shared by SharedFiles.files.collectAsState()
+    val free = !pick.reading && pick.question == null
+    LaunchedEffect(shared, free) { if (free && shared.isNotEmpty()) pick.picked(SharedFiles.take()) }
     pick.result?.let { result ->
         LaunchedEffect(result) {
             if (result.failed > 0) snack(getPluralString(Res.plurals.import_unreadable_count, result.failed, result.failed), long = true)

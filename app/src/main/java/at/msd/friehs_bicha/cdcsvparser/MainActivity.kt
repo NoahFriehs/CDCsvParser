@@ -1,16 +1,20 @@
 package at.msd.friehs_bicha.cdcsvparser
 
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import at.msd.friehs_bicha.cdcsvparser.core.Core
+import at.msd.friehs_bicha.cdcsvparser.ui.activity.SharedIntent
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.CdcsvTheme
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DisplayLocale
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.AppNavHost
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.AppStart
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ImportDispatch
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.SharedFiles
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.pickedFileOf
 import at.msd.friehs_bicha.cdcsvparser.util.EdgeToEdge
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
@@ -49,6 +53,7 @@ class MainActivity : AppCompatActivity() {
             // The overview shows the reload's progress like an import's.
             ImportDispatch.restoreStarted()
         }
+        if (fresh) takeShared(intent)
         AppStart.ensureStarted(Core)
         setContent {
             CdcsvTheme {
@@ -57,6 +62,16 @@ class MainActivity : AppCompatActivity() {
         }
         EdgeToEdge.enable(this, findViewById(android.R.id.content))
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        takeShared(intent)
+    }
+
+    /** Files shared with the app go the way of picked ones. */
+    private fun takeShared(intent: Intent) =
+        SharedFiles.offer(SharedIntent.take(intent).map { pickedFileOf(applicationContext, it) })
 
     /**
      * A switch between light and dark keeps the activity (an open dialog and

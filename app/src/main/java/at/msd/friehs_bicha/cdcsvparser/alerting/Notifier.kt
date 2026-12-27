@@ -11,6 +11,7 @@ import at.msd.friehs_bicha.cdcsvparser.R
 import at.msd.friehs_bicha.cdcsvparser.app.FiredLine
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.ui.activity.StartingActivity
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.RequestedScreen
 
 /**
  * The delivery channel of the core's alert pass: ONE notification
@@ -43,11 +44,12 @@ object Notifier : AlertNotifier {
         NotificationManagerCompat.from(context).createNotificationChannel(channel)
     }
 
-    private fun launchIntent(context: Context, requestCode: Int): PendingIntent {
+    private fun launchIntent(context: Context, requestCode: Int, screen: RequestedScreen?): PendingIntent {
         val intent = Intent(context, StartingActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            screen?.let { putExtra(StartingActivity.EXTRA_SCREEN, it.name) }
         }
-        return PendingIntent.getActivity(context, requestCode, intent, PendingIntent.FLAG_IMMUTABLE)
+        return PendingIntent.getActivity(context, requestCode, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
     /**
@@ -92,7 +94,7 @@ object Notifier : AlertNotifier {
                 .setContentText(message.body)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(message.body))
                 .setAutoCancel(true)
-                .setContentIntent(launchIntent(appContext, id))
+                .setContentIntent(launchIntent(appContext, id, message.screen))
                 .build()
             try {
                 manager.notify(id, notification)
