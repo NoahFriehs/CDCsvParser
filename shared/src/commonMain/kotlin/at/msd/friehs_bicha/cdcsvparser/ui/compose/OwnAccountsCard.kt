@@ -29,6 +29,11 @@ import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_dest_detail
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_found
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_found_change
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_found_file
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_found_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_found_links
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_own
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_own_add
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_own_ask
@@ -63,7 +68,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /** The user's other accounts with what each is for, and the ones the bank data suggests. */
 @Composable
-internal fun OwnAccountsCard(suggested: List<FlowLines.Suggested>, onChanged: () -> Unit) {
+internal fun OwnAccountsCard(suggested: List<FlowLines.Suggested>, found: List<FlowLines.Found>, onChanged: () -> Unit) {
     val scope = rememberCoroutineScope()
     val section = rememberSheetSection(FlowLines.OWN_KIND, FlowLines::parseOwnAccount, { it.id }, onChanged = onChanged)
     var adding by remember { mutableStateOf(false) }
@@ -72,6 +77,9 @@ internal fun OwnAccountsCard(suggested: List<FlowLines.Suggested>, onChanged: ()
     TaxCard(stringResource(Res.string.flows_own)) {
         SuggestedAccounts(suggested, refused) { lines ->
             scope.launch { section.upsertAll(lines)?.let { refused = !it } }
+        }
+        FoundAccounts(found) { a, name ->
+            editing = FlowLines.OwnAccount(FlowLines.ownId(a.iban), a.iban, name, FlowLines.OwnUse.INVEST)
         }
         TaxNote(stringResource(Res.string.flows_own_hint))
         section.rows.forEach { a ->
@@ -158,6 +166,29 @@ fun SuggestedAccounts(
                 )
             },
         ) { Text(stringResource(Res.string.flows_own_ask_save)) }
+    }
+}
+
+/** The accounts the core found by itself; [onChange] opens one with its depot's name to answer differently. */
+@Composable
+fun FoundAccounts(found: List<FlowLines.Found>, onChange: (FlowLines.Found, String) -> Unit) {
+    if (found.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(Res.string.flows_found), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(Res.string.flows_found_hint), style = MaterialTheme.typography.bodySmall)
+        found.forEach { a ->
+            key(a.iban) {
+                val name = sourceText(a.depot) { stringResource(it) }
+                val how = stringResource(if (a.inFile) Res.string.flows_found_file else Res.string.flows_found_links)
+                val detail = pluralStringResource(
+                    Res.plurals.flows_dest_detail, a.rows, a.rows, DateFormats.day(a.firstDay), DateFormats.day(a.lastDay),
+                )
+                TaxRow("$name\n$detail", StringHelper.formatAmountToString(a.outEur))
+                IbanLine(a.iban)
+                Text(how, style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = { onChange(a, name) }) { Text(stringResource(Res.string.flows_found_change)) }
+            }
+        }
     }
 }
 

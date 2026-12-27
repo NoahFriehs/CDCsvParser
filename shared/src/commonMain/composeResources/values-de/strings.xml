@@ -1671,6 +1671,11 @@
         <item quantity="one">%1$d Tag alt</item>
         <item quantity="other">%1$d Tage alt</item>
     </plurals>
+    <string name="flows_found">Von selbst gefunden</string>
+    <string name="flows_found_hint">Diese Konten zählen ohne Eintrag als „Zum Investieren“. Ihre eigene Antwort hat immer Vorrang.</string>
+    <string name="flows_found_file">In einer importierten Datei genannt</string>
+    <string name="flows_found_links">Die Überweisungen passen zu den Einzahlungen dort</string>
+    <string name="flows_found_change">Ändern</string>
     <string name="flows_own">Ihre anderen Konten</string>
     <string name="flows_own_hint">Als was eine Überweisung von oder zu diesen IBANs zählt, hängt davon ab, wofür Sie das Konto verwenden.</string>
     <string name="flows_own_add">Konto hinzufügen</string>

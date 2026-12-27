@@ -256,7 +256,7 @@ fun FlowsContent(
         SalaryCard(data.salariesByAge, stringResource(Res.string.flows_salary_note), data.jumps)
         FeesCard(data)
         FreshnessCard(data, today)
-        OwnAccountsCard(data.suggested, onChanged)
+        OwnAccountsCard(data.suggested, data.found, onChanged)
         if (data.foreign > 0) {
             TaxNote(pluralStringResource(Res.plurals.flows_foreign, data.foreign, data.foreign))
         }

@@ -1681,6 +1681,11 @@
         <item quantity="one">%1$d day old</item>
         <item quantity="other">%1$d days old</item>
     </plurals>
+    <string name="flows_found">Found by itself</string>
+    <string name="flows_found_hint">These accounts count as "For investing" without an entry. Your own answer always wins.</string>
+    <string name="flows_found_file">Named in a file you imported</string>
+    <string name="flows_found_links">Its transfers match the deposits there</string>
+    <string name="flows_found_change">Change</string>
     <string name="flows_own">Your other accounts</string>
     <string name="flows_own_hint">What a transfer to or from these IBANs counts as depends on what you use the account for.</string>
     <string name="flows_own_add">Add an account</string>

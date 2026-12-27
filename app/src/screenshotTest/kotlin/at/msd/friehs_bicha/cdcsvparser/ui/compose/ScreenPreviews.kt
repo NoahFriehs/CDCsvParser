@@ -217,6 +217,24 @@ fun FlowsEmptyPreview() = Themed {
     }
 }
 
+/** Accounts found without an entry: one named in a file, one by its transfers. */
+@PreviewTest
+@LightDark
+@Composable
+fun FoundAccountsPreview() = Themed {
+    Column(Modifier.padding(16.dp)) {
+        FoundAccounts(
+            found = FlowLines.parse(
+                listOf(
+                    "FX;Erika Muster;AT000000000000000061;tr;FILE;6;4200;2025-06-02;2026-08-10",
+                    "FX;Erika Muster;DE000000000000000062;Binance;LINKS;2;730;2024-12-02;2025-01-02",
+                ),
+            ).found,
+            onChange = { _, _ -> },
+        )
+    }
+}
+
 /** The question about one name's accounts: one kept for investing, one not answered yet. */
 @PreviewTest
 @LightDark

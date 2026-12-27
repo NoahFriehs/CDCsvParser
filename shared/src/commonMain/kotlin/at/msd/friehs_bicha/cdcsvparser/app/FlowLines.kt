@@ -165,6 +165,22 @@ object FlowLines {
         val lastDay: LocalDate,
     )
 
+    /**
+     * An account "for investing" the core found by itself: [inFile] = an imported
+     * file names it, else its transfers match the deposits of [depot]. An
+     * [OwnAccount] for the IBAN replaces it.
+     */
+    data class Found(
+        val name: String,
+        val iban: String,
+        val depot: String,
+        val inFile: Boolean,
+        val rows: Int,
+        val outEur: Double,
+        val firstDay: LocalDate,
+        val lastDay: LocalDate,
+    )
+
     data class Data(
         val months: List<Month>,
         val destinations: List<Destination>,
@@ -183,6 +199,7 @@ object FlowLines {
         val noBank: Boolean,
         val suggested: List<Suggested> = emptyList(),
         val recipients: List<Recipient> = emptyList(),
+        val found: List<Found> = emptyList(),
     ) {
         /** Who pays money in. The other destinations are where it goes. */
         val sources: List<Destination> get() = destinations.filter { it.kind == Kind.INCOME }
@@ -224,6 +241,7 @@ object FlowLines {
         val flows = mutableListOf<Flow>()
         val suggested = mutableListOf<Suggested>()
         val recipients = mutableListOf<Recipient>()
+        val found = mutableListOf<Found>()
         var measured: Measured? = null
         var foreign = 0
         var noBank = false
@@ -246,6 +264,7 @@ object FlowLines {
                 }
                 "FG" -> dropped.read("FG", recipientOf(f))?.let { recipients += it }
                 "FQ" -> dropped.read("FQ", suggestedOf(f))?.let { suggested += it }
+                "FX" -> dropped.read("FX", foundOf(f))?.let { found += it }
                 "FE" -> if (dropped.fits("FE", f.size == 4)) {
                     val year = f[1].toIntOrNull()
                     val eur = num(f[2])
@@ -272,7 +291,7 @@ object FlowLines {
         dropped.report()
         return Data(
             months, destinations, links, unmatched, subscriptions, salaries, jumps, fees, fresh, measured, flows,
-            foreign, noBank, suggested, recipients,
+            foreign, noBank, suggested, recipients, found,
         )
     }
 
@@ -351,6 +370,20 @@ object FlowLines {
             outEur = num(f[4]) ?: return null,
             firstDay = dayOf(f[5]) ?: return null,
             lastDay = dayOf(f[6]) ?: return null,
+        )
+    }
+
+    private fun foundOf(f: List<String>): Found? {
+        if (f.size != 9 || f[4] != "FILE" && f[4] != "LINKS") return null
+        return Found(
+            name = text(f[1]),
+            iban = f[2],
+            depot = text(f[3]),
+            inFile = f[4] == "FILE",
+            rows = f[5].toIntOrNull() ?: return null,
+            outEur = num(f[6]) ?: return null,
+            firstDay = dayOf(f[7]) ?: return null,
+            lastDay = dayOf(f[8]) ?: return null,
         )
     }
 

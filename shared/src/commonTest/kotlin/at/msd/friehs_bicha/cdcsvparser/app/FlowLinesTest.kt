@@ -205,6 +205,20 @@ class FlowLinesTest {
     }
 
     @Test
+    fun readsTheAccountsFoundByThemselves() {
+        val lines = listOf(
+            "FX;Erika Muster;AT000000000000000061;tr;FILE;6;4200;2025-06-02;2026-08-10",
+            "FX;Erika Muster;AT000000000000000062;Binance;LINKS;2;730.5;2024-12-02;2025-01-02",
+            "FX;Erika Muster;AT000000000000000063;tr;GUESS;2;730.5;2024-12-02;2025-01-02",
+        )
+        val found = FlowLines.parse(lines).found
+        assertEquals(listOf("tr", "Binance"), found.map { it.depot })
+        assertEquals(listOf(true, false), found.map { it.inFile })
+        assertEquals(730.5, found[1].outEur, 1e-9)
+        assertEquals("2025-01-02", found[1].lastDay.toString())
+    }
+
+    @Test
     fun readsTheSuggestedAccounts() {
         val d = FlowLines.parse(listOf("FQ;Erika Muster;AT000000000000000061;2;450.5;2025-01-06;2025-02-07", "FQ;bad;line"))
         val s = d.suggested.single()
