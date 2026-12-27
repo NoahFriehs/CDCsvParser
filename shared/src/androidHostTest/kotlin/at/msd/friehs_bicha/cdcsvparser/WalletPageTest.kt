@@ -7,6 +7,8 @@ import at.msd.friehs_bicha.cdcsvparser.core.ParseData
 import at.msd.friehs_bicha.cdcsvparser.core.WalletAssets
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionType
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DepotPart
+import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.TransactionsViewModel
 import at.msd.friehs_bicha.cdcsvparser.ui.viewmodel.WalletsViewModel
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.isRowOf
@@ -52,6 +54,11 @@ class WalletPageTest {
         override fun loadFromCloud() = Unit
         override fun saveToCloud(emptiedByUser: Boolean) = Unit
         override fun refreshPricesIfStale() = Unit
+
+        /** Null = the core has not answered yet. */
+        var parts: Map<String, Set<Int>> = emptyMap()
+        override suspend fun depotPart(currency: String, depot: String): DepotPart? =
+            parts[depot]?.let { DepotPart(currency, depot, it, 1.0, 0.0, 0.0, moved = false) }
     }
 
     @Before
@@ -66,8 +73,8 @@ class WalletPageTest {
     private val outsideBtc = Wallet(4, "BTC", -1.0, isOutsideWallet = true)
     private val card = Wallet(5, "EUR", 20.0, isCard = true, typeString = "Groceries")
 
-    private fun tx(walletId: Int, currency: String, to: String? = null, isCard: Boolean = false) = Transaction(
-        transactionId = 1, description = "", walletId = walletId, date = null, currencyType = currency, amount = 1.0,
+    private fun tx(walletId: Int, currency: String, to: String? = null, isCard: Boolean = false, id: Int = 1) = Transaction(
+        transactionId = id, description = "", walletId = walletId, date = null, currencyType = currency, amount = 1.0,
         nativeAmount = 1.0, transactionType = TransactionType.STRING, toCurrency = to, isCard = isCard,
     )
 
@@ -100,5 +107,26 @@ class WalletPageTest {
         vm.showPartOf(outsideBtc.walletId)
         assertEquals(1, vm.rows.value.count { it.walletId == outsideBtc.walletId })
         job.cancel()
+    }
+
+    @Test
+    fun aPageOpenedFromADepotListsOnlyThatDepotsRows() = runTest(dispatcher) {
+        val core = FakeCore()
+        core.parts = mapOf("kraken" to setOf(1, 3), "Cold" to setOf(2))
+        core.allWalletsFeed.post(arrayListOf(eur, btc))
+        core.transactionsFeed.post(ArrayList((1..3).map { tx(2, "BTC", id = it) }))
+        core.cardTransactionsFeed.post(arrayListOf())
+        val vm = TransactionsViewModel(core = core, compute = dispatcher)
+        backgroundScope.launch { vm.walletRows.collect {} }
+        vm.selectDepot("BTC", "kraken")
+        vm.selectWallet(2)
+        assertEquals(setOf(1, 3), vm.walletRows.value.map { it.id }.toSet())
+        vm.selectDepot("BTC", "Cold")
+        assertEquals(setOf(2), vm.walletRows.value.map { it.id }.toSet())
+        // A place without an answer lists nothing: never every place's rows under its name.
+        vm.selectDepot("BTC", "nowhere")
+        assertEquals(0, vm.walletRows.value.size)
+        vm.selectDepot("BTC", null)
+        assertEquals(3, vm.walletRows.value.size)
     }
 }

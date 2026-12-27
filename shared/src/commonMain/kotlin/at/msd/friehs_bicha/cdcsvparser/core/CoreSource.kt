@@ -1,5 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DepotPart
+import at.msd.friehs_bicha.cdcsvparser.ui.display.depotRowsQuery
+import at.msd.friehs_bicha.cdcsvparser.ui.display.parseDepotPart
 import at.msd.friehs_bicha.cdcsvparser.wallet.held
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -78,6 +81,9 @@ interface CoreSource {
 
     /** What each place holds per asset (the `DEPOTS` lines). */
     suspend fun depotLines(): List<String> = emptyList()
+
+    /** The rows of [currency] at the place [depot], with their balance and money; null = never there. */
+    suspend fun depotPart(currency: String, depot: String): DepotPart? = null
 
     /** The salaries' level jumps of the bank data (the FLOWS `FJ` lines). */
     suspend fun salaryJumps(): List<FlowLines.Jump> = emptyList()
@@ -177,6 +183,9 @@ object Core : CoreSource {
     }
 
     override suspend fun depotLines(): List<String> = withContext(Dispatchers.Default) { CoreService.query("DEPOTS") }
+
+    override suspend fun depotPart(currency: String, depot: String): DepotPart? =
+        withContext(Dispatchers.Default) { parseDepotPart(currency, depot, CoreService.query(depotRowsQuery(currency, depot))) }
 
     override suspend fun salaryJumps(): List<FlowLines.Jump> =
         withContext(Dispatchers.Default) { FlowLines.parse(CoreService.query("FLOWS")).jumps }

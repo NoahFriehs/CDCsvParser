@@ -49,9 +49,9 @@ object FlowsRoute
 @Serializable
 object AssistantRoute
 
-/** One wallet's aggregates + transactions; -1 = the first wallet. */
+/** One wallet's aggregates + transactions; -1 = the first wallet. [depot] = only what lies at that place, "" = everywhere. */
 @Serializable
-data class AssetsFilterRoute(val walletId: Int = -1)
+data class AssetsFilterRoute(val walletId: Int = -1, val depot: String = "")
 
 @Serializable
 object NetWorthRoute

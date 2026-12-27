@@ -8,17 +8,20 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
+import at.msd.friehs_bicha.cdcsvparser.core.untilCoreAnswers
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.transactions.RowKeys
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ActivityFilter
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ChipOrder
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DepotPart
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DisplayLocale
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionRows
 import at.msd.friehs_bicha.cdcsvparser.wallet.isRowOf
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -26,6 +29,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 
@@ -33,6 +37,7 @@ import kotlinx.coroutines.flow.stateIn
  * Flat, deduplicated, date-descending list of all (crypto + card)
  * transactions as pre-formatted rows.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class TransactionsViewModel(
     /** The core surface this view-model observes. */
     private val core: CoreSource = Core,
@@ -121,8 +126,37 @@ class TransactionsViewModel(
         selectedWallet.value = walletId
     }
 
-    /** One flow for the page's lifetime: a page that comes back has its rows in the first frame and keeps its scroll position. */
-    val walletRows: StateFlow<List<TransactionRow>> = rowsForWallet(selectedWallet)
+    /** The asset and the place [walletRows] is limited to; null = every place. */
+    private val selectedDepot = MutableStateFlow<Pair<String, String>?>(null)
+
+    fun selectDepot(currency: String, depot: String?) {
+        selectedDepot.value = depot?.let { currency to it }
+    }
+
+    /** What lies at the chosen place, read again with every post (the rows get new ids); null = no place chosen, or not read yet. */
+    val depotPart: StateFlow<DepotPart?> =
+        combine(core.transactionsFeed.values, selectedDepot) { _, chosen -> chosen }
+            .mapLatest { chosen -> chosen?.let { (currency, depot) -> untilCoreAnswers { core.depotPart(currency, depot) } } }
+            .flowOn(compute)
+            .stateIn(viewModelScope, SharingStarted.Lazily, null)
+
+    /**
+     * One flow for the page's lifetime: a page that comes back has its rows in the first frame and keeps its scroll position.
+     * Until the chosen place's rows are known there are none: the rows of every place must not stand under its name.
+     */
+    val walletRows: StateFlow<List<TransactionRow>> =
+        combine(rowsForWallet(selectedWallet), selectedDepot, depotPart) { list, chosen, part ->
+            when {
+                chosen == null -> list
+                part == null || part.currency != chosen.first || part.depot != chosen.second -> emptyList()
+                else -> {
+                    val ids = RowKeys.posted.resolve(part.rowIds, core.transactionsFeed.value.orEmpty())
+                    list.filter { it.id in ids }
+                }
+            }
+        }
+            .flowOn(compute)
+            .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     private val drillIds = MutableStateFlow<Set<Int>>(emptySet())
 

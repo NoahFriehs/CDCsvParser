@@ -41,6 +41,8 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.depots_closed_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.depots_excess
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.holdings_by_asset
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.holdings_by_depot
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.position_all_depots
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.position_depot_moved
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.position_where
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_bank
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.stocks_no_price
@@ -71,11 +73,11 @@ internal fun HoldingsOrder(byDepot: Boolean, onChange: (Boolean) -> Unit) {
 
 /**
  * The places with what each holds: a tap on one unfolds its positions, a tap
- * on a position opens its page. The places that hold nothing any more are
+ * on a position opens its page for that place. The places that hold nothing any more are
  * folded away at the end.
  */
 @Composable
-fun DepotList(depots: List<DepotRow>, onWalletClick: (Int) -> Unit, header: @Composable () -> Unit = {}, initiallyOpen: Set<String> = emptySet()) {
+fun DepotList(depots: List<DepotRow>, onPositionClick: (walletId: Int, depot: String) -> Unit, header: @Composable () -> Unit = {}, initiallyOpen: Set<String> = emptySet()) {
     // As one text: a set is nothing a saved state can hold everywhere.
     var open by rememberSaveable { mutableStateOf(initiallyOpen.joinToString("\n")) }
     var closedOpen by rememberSaveable { mutableStateOf(false) }
@@ -90,7 +92,7 @@ fun DepotList(depots: List<DepotRow>, onWalletClick: (Int) -> Unit, header: @Com
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         item { header() }
         items(active, key = DepotRow::listKey) { d ->
-            DepotEntry(d, d.listKey in opened, { toggle(d.listKey) }, onWalletClick) { renaming = d.depot }
+            DepotEntry(d, d.listKey in opened, { toggle(d.listKey) }, onPositionClick) { renaming = d.depot }
         }
         val excess = depotExcessEur(depots)
         if (excess >= 1.0) item { TaxNote(stringResource(Res.string.depots_excess, formatAmountToString(excess))) }
@@ -109,7 +111,7 @@ fun DepotList(depots: List<DepotRow>, onWalletClick: (Int) -> Unit, header: @Com
             }
             if (closedOpen) {
                 items(closed, key = DepotRow::listKey) { d ->
-                    DepotEntry(d, d.listKey in opened, { toggle(d.listKey) }, onWalletClick) { renaming = d.depot }
+                    DepotEntry(d, d.listKey in opened, { toggle(d.listKey) }, onPositionClick) { renaming = d.depot }
                 }
             }
         }
@@ -139,7 +141,7 @@ private fun Foldable(open: Boolean, onToggle: () -> Unit, content: @Composable (
 }
 
 @Composable
-private fun DepotEntry(depot: DepotRow, open: Boolean, onToggle: () -> Unit, onWalletClick: (Int) -> Unit, onRename: () -> Unit) {
+private fun DepotEntry(depot: DepotRow, open: Boolean, onToggle: () -> Unit, onPositionClick: (Int, String) -> Unit, onRename: () -> Unit) {
     Column {
         Foldable(open, onToggle) {
             Column(modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
@@ -158,7 +160,7 @@ private fun DepotEntry(depot: DepotRow, open: Boolean, onToggle: () -> Unit, onW
             if (!depot.closed) Text(formatAmountToString(depot.valueEur), style = MaterialTheme.typography.titleMedium, modifier = Modifier.rowValue())
         }
         if (open) {
-            depot.positions.forEach { p -> PositionLine(p, depot.isBank) { onWalletClick(p.walletId) } }
+            depot.positions.forEach { p -> PositionLine(p, depot.isBank) { onPositionClick(p.walletId, if (depot.isBank) "" else depot.depot) } }
             if (!depot.isBank) {
                 TextButton(onClick = onRename, modifier = Modifier.padding(start = 16.dp).a11yTarget()) {
                     Text(stringResource(Res.string.depot_rename_action))
@@ -218,5 +220,31 @@ internal fun PlacesCard(places: List<DepotHolding>, isSecurity: Boolean) {
                 formatAmountToString(h.amount, 6, if (isSecurity) "" else h.currency).trim(),
             )
         }
+    }
+}
+
+/** The depot a position's page was opened from: [only] = the page shows what lies there, else the whole position. */
+data class DepotScope(
+    val depot: String,
+    val only: Boolean,
+    /** Coins came or went without a trade: what lies there has no cost of its own. */
+    val costUnknown: Boolean,
+    val onChange: (Boolean) -> Unit,
+)
+
+@Composable
+fun DepotScopeChips(scope: DepotScope, holding: Boolean) {
+    Column(modifier = Modifier.padding(top = 8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(true to sourceText(scope.depot) { stringResource(it) }, false to stringResource(Res.string.position_all_depots)).forEach { (only, label) ->
+                FilterChip(
+                    selected = scope.only == only,
+                    onClick = { scope.onChange(only) },
+                    label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    modifier = Modifier.weight(1f, fill = false).a11yTarget(),
+                )
+            }
+        }
+        if (scope.only && scope.costUnknown && holding) TaxNote(stringResource(Res.string.position_depot_moved))
     }
 }

@@ -535,6 +535,8 @@
     <string name="depot_join_with">Oder zusammenlegen mit</string>
     <string name="depot_name_hint">Ein zusammengelegtes Depot erscheint überall als eines: in Bestände, Aktivität und Geldfluss. Die Steuer hält die Orte getrennt, keine Steuerzahl ändert sich.</string>
     <string name="depot_unpriced">%1$d ohne Kurs</string>
+    <string name="position_all_depots">Alle Depots</string>
+    <string name="position_depot_moved">Coins oder Anteile kamen hier ohne Handel an oder gingen ab (eine Überweisung, eine Prämie, ein Tausch). Was sie gekostet haben, ist für dieses Depot allein nicht bekannt, deshalb hat es keinen eigenen Gewinn.</string>
     <string name="position_where">Wo es liegt</string>
     <plurals name="depot_positions">
         <item quantity="one">%1$d Position</item>

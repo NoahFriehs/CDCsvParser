@@ -544,6 +544,8 @@
     <string name="depot_join_with">Or join it with</string>
     <string name="depot_name_hint">A joined depot shows as one everywhere: in Holdings, Activity and Flows. The tax keeps the places apart, so no tax figure changes.</string>
     <string name="depot_unpriced">%1$d without a price</string>
+    <string name="position_all_depots">All depots</string>
+    <string name="position_depot_moved">Coins or shares came here or left without a trade (a transfer, a reward, a swap). What they cost is not known for this depot alone, so it has no profit of its own.</string>
     <string name="position_where">Where it is</string>
     <plurals name="depot_positions">
         <item quantity="one">%1$d position</item>

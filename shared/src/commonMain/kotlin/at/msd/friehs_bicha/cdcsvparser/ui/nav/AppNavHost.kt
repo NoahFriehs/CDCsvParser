@@ -247,6 +247,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                                 request = holdingsRequest,
                                 onRequestHandled = { holdingsRequest = null },
                                 onWalletClick = { navController.navigate(AssetsFilterRoute(it)) },
+                                onDepotPositionClick = { id, depot -> navController.navigate(AssetsFilterRoute(id, depot)) },
                                 onOpenSpending = { navController.navigate(SpendingRoute) },
                             )
                         }
@@ -255,6 +256,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                             val route = entry.toRoute<AssetsFilterRoute>()
                             AssetsFilterDestination(
                             route.walletId,
+                            route.depot,
                             onTransactionClick = { navController.navigate(TransactionDetailRoute(it)) },
                             onTitle = { positionTitle = it },
                             onGone = { navController.popBackStack() },

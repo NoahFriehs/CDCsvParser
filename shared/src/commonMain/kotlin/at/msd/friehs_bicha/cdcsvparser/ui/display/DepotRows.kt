@@ -2,6 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.ui.display
 
 import at.msd.friehs_bicha.cdcsvparser.app.DroppedLines
 import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
+import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import kotlin.math.abs
 
 /** What one place (an exchange, a broker, a wallet address) holds of one asset, from the core's `DEPOTS` lines. */
@@ -90,3 +91,68 @@ fun placesOf(currency: String, holdings: List<DepotHolding>): List<DepotHolding>
     holdings.filter { it.currency == currency && it.amount != 0.0 }.sortedByDescending { it.amount }
 
 private const val RESIDUE = 1e-9
+
+/** One asset at one place: its rows, what lies there and what its trades there cost, from the core's `DEPOTROWS` lines. */
+data class DepotPart(
+    val currency: String,
+    val depot: String,
+    val rowIds: Set<Int>,
+    val amount: Double,
+    val boughtEur: Double,
+    val soldEur: Double,
+    /** More than buys and sales changed the amount (a transfer, a reward): the trades are not its whole cost. */
+    val moved: Boolean,
+)
+
+fun depotRowsQuery(currency: String, depot: String): String =
+    "DEPOTROWS;${LiabilityLine.escapeField(currency)};${LiabilityLine.escapeField(depot)}"
+
+/** `DS;<amount>;<bought>;<sold>;<moved 0|1>`, then `DR;<row id>` per row; null = the place never held the asset. */
+fun parseDepotPart(currency: String, depot: String, lines: List<String>): DepotPart? {
+    val dropped = DroppedLines("DepotPart")
+    val head = lines.firstOrNull { it.startsWith("DS;") }?.split(';') ?: return null
+    val (amount, bought, sold) = listOf(1, 2, 3).map { head.getOrNull(it)?.toDoubleOrNull() }
+    val ids = lines.filter { it.startsWith("DR;") }.mapNotNull { dropped.read("DR", it.substring(3).toIntOrNull()) }.toSet()
+    val part = if (head.size == 5 && amount != null && bought != null && sold != null) {
+        DepotPart(currency, depot, ids, amount, bought, sold, moved = head[4] != "0")
+    } else {
+        null
+    }
+    return dropped.read("DS", part).also { dropped.report() }
+}
+
+/**
+ * This position as far as it lies at [part]'s place, worth [valueEur] (null =
+ * no price). Cost and profit only where its trades there are the whole story:
+ * a moved coin brings a cost no row of the place tells.
+ */
+fun WalletRow.atDepot(part: DepotPart, valueEur: Double?): WalletRow {
+    val empty = abs(part.amount) < RESIDUE
+    val incomplete = part.amount < 0.0 && !empty
+    val value = if (empty) 0.0 else valueEur.takeIf { !incomplete }
+    val holding = this.part == WalletPart.CRYPTO || this.part == WalletPart.SECURITIES
+    val cost = part.boughtEur - part.soldEur
+    val pnl = if (holding && !part.moved && !incomplete && value != null) value - cost else null
+    val base = if (empty) part.boughtEur else cost
+    val percent = pnl?.takeIf { base > 0.0 }?.let { it / base * 100.0 }
+    return copy(
+        incompleteHistory = incomplete,
+        amountText = StringHelper.formatAmountToString(part.amount, 5, currencyType),
+        assetValueText = value?.let { (if (priceEstimated) APPROX_PREFIX else "") + StringHelper.formatAmountToString(it) } ?: UNKNOWN_VALUE,
+        percentText = percent?.let { StringHelper.formatAmountToString(it, 2, "%", true) },
+        trend = when {
+            pnl == null || pnl == 0.0 -> ProfitTrend.NEUTRAL
+            pnl > 0.0 -> ProfitTrend.POSITIVE
+            else -> ProfitTrend.NEGATIVE
+        },
+        transactionCount = part.rowIds.size,
+        amountValue = part.amount,
+        assetValue = value ?: 0.0,
+        percentProfit = percent,
+        costEur = if (pnl != null) cost else 0.0,
+        pnlEur = pnl,
+        unpriced = value == null,
+        costUnknown = false,
+        costEstimated = false,
+    )
+}

@@ -3,9 +3,12 @@ package at.msd.friehs_bicha.cdcsvparser
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ProfitTrend
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow
+import at.msd.friehs_bicha.cdcsvparser.ui.display.atDepot
 import at.msd.friehs_bicha.cdcsvparser.ui.display.depotExcessEur
 import at.msd.friehs_bicha.cdcsvparser.ui.display.depotRows
+import at.msd.friehs_bicha.cdcsvparser.ui.display.depotRowsQuery
 import at.msd.friehs_bicha.cdcsvparser.ui.display.parseDepotHoldings
+import at.msd.friehs_bicha.cdcsvparser.ui.display.parseDepotPart
 import at.msd.friehs_bicha.cdcsvparser.ui.display.placesOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -72,5 +75,31 @@ class DepotRowsTest {
     fun aPositionKnowsItsPlaces() {
         assertEquals(listOf("kraken", "Cold"), placesOf("BTC", holdings).map { it.depot })
         assertEquals(emptyList(), placesOf("SOL", holdings))
+    }
+
+    @Test
+    fun aPositionAtOnePlaceShowsItsOwnAmountAndMoney() {
+        val part = parseDepotPart("BTC", "kraken", listOf("DS;0.3;20000;5000;0", "DR;7", "DR;9", "DR;x"))!!
+        assertEquals(setOf(7, 9), part.rowIds)
+        val row = wallet(1, "BTC", 0.4, 40_000.0).copy(costEur = 99_000.0, pnlEur = -59_000.0).atDepot(part, 30_000.0)
+        assertEquals(listOf(0.3, 30_000.0, 15_000.0, 15_000.0), listOf(row.amountValue, row.assetValue, row.costEur, row.pnlEur))
+        assertEquals(100.0, row.percentProfit)
+        assertEquals(2, row.transactionCount)
+        // Nothing left there: the result against what the buys cost.
+        val sold = wallet(1, "BTC", 0.4, 40_000.0).atDepot(part.copy(amount = 0.0, boughtEur = 100.0, soldEur = 125.0), null)
+        assertEquals(listOf(0.0, 25.0, 25.0), listOf(sold.assetValue, sold.pnlEur, sold.percentProfit))
+    }
+
+    @Test
+    fun aPlaceCoinsWereMovedToHasNoProfitOfItsOwn() {
+        val part = parseDepotPart("BTC", "Cold", listOf("DS;0.1;0;0;1", "DR;3"))!!
+        val row = wallet(1, "BTC", 0.4, 40_000.0).copy(costEur = 99_000.0, pnlEur = -59_000.0, costUnknown = true).atDepot(part, 10_000.0)
+        assertEquals(10_000.0, row.assetValue)
+        // Neither the whole position's cost nor a profit of the full value.
+        assertEquals(listOf(0.0, null, null), listOf(row.costEur, row.pnlEur, row.percentProfit))
+        val below = wallet(2, "FUN", 5.0, 0.5).atDepot(part.copy(amount = -75.0), -7.5)
+        assertEquals(true, below.incompleteHistory && below.unpriced && below.pnlEur == null)
+        assertEquals(null, parseDepotPart("BTC", "nowhere", emptyList()))
+        assertEquals("DEPOTROWS;BTC;kraken", depotRowsQuery("BTC", "kraken"))
     }
 }

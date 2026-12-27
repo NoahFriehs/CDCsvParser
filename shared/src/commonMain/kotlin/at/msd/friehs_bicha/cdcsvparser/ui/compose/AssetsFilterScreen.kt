@@ -97,6 +97,8 @@ fun AssetsFilterScreen(
     hasRewards: Boolean = true,
     /** Where the position's amount lies; empty = not known, or nowhere any more. */
     places: List<DepotHolding> = emptyList(),
+    /** Opened from a depot: the choice between it and the whole position; null = no choice. */
+    depotScope: DepotScope? = null,
 ) {
     // Kept over a visit to one of the trades.
     var range by rememberSaveable { mutableStateOf(ChartRange.ALL) }
@@ -127,6 +129,13 @@ fun AssetsFilterScreen(
                 .fillMaxWidth()
                 .weight(1f),
             header = {
+                // Always added: Back restores the list by index.
+                item {
+                    depotScope?.let {
+                        val part = selectedWallet?.part
+                        DepotScopeChips(it, holding = part == WalletPart.CRYPTO || part == WalletPart.SECURITIES)
+                    }
+                }
                 selectedWallet?.let { wallet ->
                     item {
                         WalletHeader(

@@ -39,6 +39,7 @@ import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionType
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.AboutScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.AlertsScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.AssetsFilterScreen
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.DepotScope
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.DepotList
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.HoldingsOrder
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.HoldingsScreen
@@ -62,6 +63,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.assetLabel
 import at.msd.friehs_bicha.cdcsvparser.ui.display.formatTransactionDate
 import at.msd.friehs_bicha.cdcsvparser.ui.display.positionFacts
 import at.msd.friehs_bicha.cdcsvparser.ui.display.rowKindLabel
+import at.msd.friehs_bicha.cdcsvparser.ui.display.atDepot
 import at.msd.friehs_bicha.cdcsvparser.ui.display.placesOf
 import at.msd.friehs_bicha.cdcsvparser.ui.display.rowSourceOf
 import at.msd.friehs_bicha.cdcsvparser.ui.display.shownTransactionHash
@@ -107,6 +109,8 @@ fun HoldingsDestination(
     request: HoldingsSection?,
     onRequestHandled: () -> Unit,
     onWalletClick: (Int) -> Unit,
+    /** A position in the list by depot, with the depot ("" = a bank account). */
+    onDepotPositionClick: (Int, String) -> Unit,
     onOpenSpending: () -> Unit,
 ) {
     var section by rememberSaveable { mutableStateOf(HoldingsSection.WALLETS) }
@@ -117,7 +121,7 @@ fun HoldingsDestination(
         }
     }
     HoldingsScreen(selected = section, onSelected = { section = it }) {
-        WalletViewDestination(onWalletClick, onOpenSpending)
+        WalletViewDestination(onWalletClick, onDepotPositionClick, onOpenSpending)
     }
 }
 
@@ -268,7 +272,7 @@ private fun sortKeyFor(index: Int): WalletSortKey = when (index) {
 }
 
 @Composable
-fun WalletViewDestination(onWalletClick: (Int) -> Unit, onOpenSpending: () -> Unit) {
+fun WalletViewDestination(onWalletClick: (Int) -> Unit, onDepotPositionClick: (Int, String) -> Unit, onOpenSpending: () -> Unit) {
     if (!modelLoaded()) {
         NoDataHint()
         return
@@ -290,7 +294,7 @@ fun WalletViewDestination(onWalletClick: (Int) -> Unit, onOpenSpending: () -> Un
     var byDepot by rememberSaveable { mutableStateOf(false) }
     val order: @Composable () -> Unit = { if (depots.isNotEmpty()) HoldingsOrder(byDepot) { byDepot = it } }
     if (byDepot && depots.isNotEmpty()) {
-        DepotList(depots, onWalletClick, header = order)
+        DepotList(depots, onDepotPositionClick, header = order)
         return
     }
     WalletViewScreen(
@@ -326,7 +330,14 @@ private const val NO_WALLET = -1
 private fun positionKey(row: WalletRow) = "${row.part}|${row.isOutside}|${row.currencyType}|${if (row.isCard) row.name else ""}"
 
 @Composable
-fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> Unit, onTitle: (String?) -> Unit = {}, onGone: () -> Unit = {}) {
+fun AssetsFilterDestination(
+    initialWalletId: Int,
+    /** The depot the page was opened from; "" = none. */
+    openedDepot: String,
+    onTransactionClick: (Int) -> Unit,
+    onTitle: (String?) -> Unit = {},
+    onGone: () -> Unit = {},
+) {
     val walletsViewModel: WalletsViewModel = viewModel { WalletsViewModel() }
     val transactionsViewModel: TransactionsViewModel = viewModel { TransactionsViewModel() }
     val wallets by walletsViewModel.rows.collectAsStateWithLifecycle()
@@ -355,6 +366,26 @@ fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> U
     }
     val selected = wallets.firstOrNull { it.walletId == selectedId }
         ?: wallets.firstOrNull().takeIf { selectedId == NO_WALLET }
+    val holdings by walletsViewModel.depotHoldings.collectAsStateWithLifecycle()
+    var onlyDepot by rememberSaveable { mutableStateOf(openedDepot.isNotEmpty()) }
+    // An import or a new name can end the depot: the page then shows the whole position.
+    val offered = selected != null && !selected.isOutside && !selected.isCard && openedDepot.isNotEmpty() &&
+        (holdings.isEmpty() || holdings.any { it.depot == openedDepot && it.currency == selected.currencyType })
+    val depot = openedDepot.takeIf { offered && onlyDepot }
+    // Before the wallet is chosen below: its rows must not show unfiltered first.
+    LaunchedEffect(selected?.currencyType, depot) { selected?.let { transactionsViewModel.selectDepot(it.currencyType, depot) } }
+    val depotPart by transactionsViewModel.depotPart.collectAsStateWithLifecycle()
+    val depots by walletsViewModel.depots.collectAsStateWithLifecycle()
+    val shown = if (depot == null) {
+        selected
+    } else {
+        remember(selected, depotPart, depots, depot) {
+            depotPart?.takeIf { it.depot == depot && it.currency == selected?.currencyType }?.let { part ->
+                val value = depots.firstOrNull { !it.isBank && it.depot == depot }?.positions?.firstOrNull { it.currency == part.currency }?.valueEur
+                selected?.atDepot(part, value)
+            }
+        }
+    }
     val walletTransactions by transactionsViewModel.walletRows.collectAsStateWithLifecycle()
     // Kept per position: another one's figures must not stand under this name while its own are missing.
     var assets by remember(selected?.walletId) { mutableStateOf(WalletAssets()) }
@@ -400,8 +431,8 @@ fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> U
         onDispose { onTitle(null) }
     }
     val currency = selected?.currencyType
-    val facts = remember(selected, history) {
-        selected?.let { positionFacts(it, history[it.currencyType]?.points.orEmpty(), LocalDate.now()) }
+    val facts = remember(shown, history) {
+        shown?.let { positionFacts(it, history[it.currencyType]?.points.orEmpty(), LocalDate.now()) }
     }
     // The running Invested: the wallet's own spent flow + its priced coin movements.
     var investedFlows by remember(currency) { mutableStateOf<List<Pair<LocalDate, Double>>>(emptyList()) }
@@ -424,23 +455,25 @@ fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> U
             parseWalletSeries(walletSeries)[currency].orEmpty().any { it.bonus != 0.0 }
         }
     }
-    val holdings by walletsViewModel.depotHoldings.collectAsStateWithLifecycle()
     val places = remember(selected, holdings) {
         selected?.takeIf { !it.isOutside && !it.isCard }?.let { placesOf(it.currencyType, holdings) }.orEmpty()
     }
     AssetsFilterScreen(
-        wallets = wallets,
-        selectedWallet = selected,
+        // With a depot chosen, the picker offers what lies there.
+        wallets = if (depot == null) wallets else wallets.filter { w -> holdings.any { it.depot == depot && it.currency == w.currencyType } },
+        selectedWallet = shown,
         onWalletSelected = { selectedId = it },
         assets = assets,
         walletTransactions = walletTransactions,
         onRowClick = onTransactionClick,
-        returns = returns,
-        valuePoints = valuePoints,
+        // The return, the chart and the rewards are the whole position's: not under one depot's name.
+        returns = returns.takeIf { depot == null },
+        valuePoints = if (depot == null) valuePoints else emptyList(),
         facts = facts,
         investedFlows = investedFlows,
-        hasRewards = hasRewards,
-        places = places,
+        hasRewards = hasRewards && depot == null,
+        places = if (depot == null) places else emptyList(),
+        depotScope = if (offered) DepotScope(openedDepot, onlyDepot, costUnknown = depotPart?.moved == true) { onlyDepot = it } else null,
     )
 }
 

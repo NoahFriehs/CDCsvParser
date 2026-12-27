@@ -250,9 +250,20 @@ fun DepotListPreview() = Themed {
             DepotRow("Girokonto", listOf(DepotPosition(4, "EUR", "Girokonto", 1_250.0, 1_250.0)), isBank = true),
             DepotRow("Binance", listOf(DepotPosition(5, "FUN", "FUN", -75.3, -0.2))),
         ),
-        onWalletClick = {},
+        onPositionClick = { _, _ -> },
         initiallyOpen = setOf("kraken"),
     )
+}
+
+/** On a position opened from a depot: coins came there by transfer, so it has no profit of its own; below, the whole position. */
+@PreviewTest
+@LightDark
+@Composable
+fun DepotScopePreview() = Themed {
+    Column(Modifier.padding(16.dp)) {
+        DepotScopeChips(DepotScope("kraken", only = true, costUnknown = true) {}, holding = true)
+        DepotScopeChips(DepotScope("kraken", only = false, costUnknown = true) {}, holding = true)
+    }
 }
 
 /** Accounts found without an entry: one named in a file, one by its transfers. */
