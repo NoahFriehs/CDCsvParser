@@ -1044,6 +1044,7 @@
     <string name="history_import_file">Import file</string>
     <string name="history_title">Imported files</string>
     <string name="history_empty">No imported files yet. Import a CSV export to start.</string>
+    <string name="transfer_cost_show">Show</string>
     <plurals name="transfer_cost_estimated">
         <item quantity="one">A coin movement predates the price history and is valued at the oldest known price: invested and profit are approximate.</item>
         <item quantity="other">%1$d coin movements predate the price history and are valued at the oldest known price: invested and profit are approximate.</item>

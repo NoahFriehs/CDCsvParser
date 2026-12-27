@@ -39,6 +39,8 @@ internal object CuratedCoinIds {
         // (2026-12-16; airdrop dates + trade prices in the export).
         "XFI" to "crossfi-2", "TREE" to "treehouse", "MPC" to "partisia-blockchain",
         "BLAZE" to "storyfire", "HAI" to "hackenai", "LL" to "lightlink",
+        // Named by Bitpanda's own list, its price within 6 % (2026-12-27).
+        "AI" to "sleepless-ai", "NIGHT" to "midnight-3", "NPC" to "non-playable-coin", "TAI" to "tars-protocol",
         // One troy ounce of gold: the quote behind XAU (grams, PriceUnits).
         "PAXG" to "pax-gold",
     )

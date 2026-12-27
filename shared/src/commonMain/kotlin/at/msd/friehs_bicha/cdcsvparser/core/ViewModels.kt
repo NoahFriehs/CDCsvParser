@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
+import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
 
 /**
  * Typed per-wallet display state. A `null` field = the corresponding row
@@ -122,6 +123,8 @@ data class ParseData(
     val transferEstimated: Int = 0,
     /** Coin movements without any price, left out of invested and P/L (which are approximate then). */
     val transferUnpriced: Int = 0,
+    /** The movements behind the two counts, for the list a tap on their note opens. */
+    val transferOpen: List<TransferCost.Movement> = emptyList(),
 ) {
     companion object {
         /**

@@ -13,19 +13,28 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
 import at.msd.friehs_bicha.cdcsvparser.core.ParseData
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_value_label
@@ -46,8 +55,12 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.parsing_text
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.profit_loss
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.rewards_earned
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.transfer_cost_estimated
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.transfer_cost_show
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.transfer_cost_unpriced
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.unpriced_symbols_note
+import at.msd.friehs_bicha.cdcsvparser.ui.display.APPROX_PREFIX
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
+import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -235,11 +248,11 @@ internal fun ParseNotes(data: ParseData?, fxUnconverted: Map<String, Int>) {
     }
 
     data?.transferEstimated?.takeIf { it > 0 }?.let { count ->
-        NoteLine(pluralStringResource(Res.plurals.transfer_cost_estimated, count, count))
+        MovementsNote(pluralStringResource(Res.plurals.transfer_cost_estimated, count, count), data.transferOpen.filter { it.eur != null })
     }
 
     data?.transferUnpriced?.takeIf { it > 0 }?.let { count ->
-        NoteLine(pluralStringResource(Res.plurals.transfer_cost_unpriced, count, count))
+        MovementsNote(pluralStringResource(Res.plurals.transfer_cost_unpriced, count, count), data.transferOpen.filter { it.eur == null })
     }
 
     if (fxUnconverted.isNotEmpty()) {
@@ -279,11 +292,40 @@ internal fun ParseNotes(data: ParseData?, fxUnconverted: Map<String, Int>) {
 }
 
 @Composable
-private fun NoteLine(text: String) {
+private fun NoteLine(text: String, modifier: Modifier = Modifier) {
     Spacer(Modifier.height(8.dp))
     Text(
         text = text,
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier,
     )
+}
+
+/** A note about coin movements; a tap lists them. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MovementsNote(text: String, movements: List<TransferCost.Movement>) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val show = stringResource(Res.string.transfer_cost_show)
+    NoteLine("$text $show", Modifier.clickable(onClickLabel = show, role = Role.Button) { open = true }.a11yTarget())
+    if (open) ModalBottomSheet(onDismissRequest = { open = false }) { MovementsList(text, movements) }
+}
+
+/** Coin, day, amount and - where there is an estimate - the value of each movement, the newest first. */
+@Composable
+fun MovementsList(text: String, movements: List<TransferCost.Movement>) {
+    val rows = remember(movements) { movements.sortedWith(compareByDescending<TransferCost.Movement> { it.day }.thenBy { it.currency }) }
+    LazyColumn(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        item { Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 8.dp)) }
+        items(rows) { m ->
+            TaxRow(
+                "${m.currency} · ${DateFormats.day(m.day)}",
+                listOfNotNull(
+                    StringHelper.formatAmountToString(m.qty, 6, "", true).trim(),
+                    m.eur?.let { APPROX_PREFIX + StringHelper.formatAmountToString(it) },
+                ).joinToString(" · "),
+            )
+        }
+    }
 }

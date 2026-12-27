@@ -51,6 +51,24 @@ class TransferCostTest {
     }
 
     @Test
+    fun theMovementsWithoutAPriceOfTheirDayAreNamed() {
+        val history = mapOf("ETH" to listOf(d1.toEpochDays() to 1500.0))
+        val legs = listOf(leg("ETH", d0, -0.1), leg("ETH", d2, 1.0), leg("ICE", d1, -300.0), leg("TAI", d1, 5.0))
+        val total = TransferCost.total(TransferCost.price(legs, history, todayPrices = mapOf("TAI" to 0.5)).values)
+        assertEquals(2 to 1, total.estimated to total.unpriced)
+        assertEquals(
+            listOf(
+                TransferCost.Movement("ETH", d0, -0.1, -150.0),
+                TransferCost.Movement("ICE", d1, -300.0, null),
+                TransferCost.Movement("TAI", d1, 5.0, 2.5),
+            ),
+            total.open,
+        )
+        // What left and what came in do not cancel: both rest on an estimate.
+        assertEquals(152.5, total.estimatedEur, 1e-9)
+    }
+
+    @Test
     fun anUnvaluedLegWithoutHistoryIsPending() {
         val cost = TransferCost.price(
             listOf(leg("ETH", d1, 1.0, 20.0)),

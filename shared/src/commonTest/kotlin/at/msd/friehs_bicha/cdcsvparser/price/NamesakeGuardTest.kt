@@ -54,6 +54,8 @@ class NamesakeGuardTest {
         mapOf(
             "XFI" to "crossfi-2", "TREE" to "treehouse", "MPC" to "partisia-blockchain",
             "BLAZE" to "storyfire", "HAI" to "hackenai", "LL" to "lightlink",
+            // Bitpanda's own list names these coins, and its price agrees.
+            "AI" to "sleepless-ai", "NIGHT" to "midnight-3", "NPC" to "non-playable-coin", "TAI" to "tars-protocol",
         ).forEach { (symbol, id) -> assertEquals(id, CryptoPricesCryptoCompare.curatedId(symbol), symbol) }
         // AAX's only hit is a tokenized Alcoa share, never a Bitpanda airdrop.
         assertTrue(CryptoPricesCryptoCompare.noLivePrice("AAX"))

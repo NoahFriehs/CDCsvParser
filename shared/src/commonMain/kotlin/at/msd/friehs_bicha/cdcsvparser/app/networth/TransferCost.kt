@@ -2,6 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.app.networth
 
 import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
 import kotlinx.datetime.LocalDate
+import kotlin.math.abs
 
 /**
  * Cost basis of coins that moved without a cost in the ledger (deposits,
@@ -29,9 +30,17 @@ object TransferCost {
     data class Cost(val eur: Double, val estimated: Int = 0, val pending: Boolean = false, val unpriced: Int = 0,
         /** The arrivals alone: [eur] is net of what left. */
         val inEur: Double = 0.0,
+        /** The movements behind [estimated] and [unpriced]. */
+        val open: List<Movement> = emptyList(),
     ) {
         val known: Boolean get() = !pending
+
+        /** How much money the estimated movements stand for, both directions added up. */
+        val estimatedEur: Double get() = open.sumOf { abs(it.eur ?: 0.0) }
     }
+
+    /** A day's movement of [currency] without a price of that day: [eur] = its estimate, null = no price at all. */
+    data class Movement(val currency: String, val day: LocalDate, val qty: Double, val eur: Double?)
 
     fun parse(lines: List<String>): List<Leg> = lines.mapNotNull { line ->
         val parts = line.split(';')
@@ -66,6 +75,7 @@ object TransferCost {
             var estimated = 0
             var unpriced = 0
             var pending = false
+            val open = ArrayList<Movement>()
             fun add(value: Double) {
                 eur += value
                 if (value > 0.0) inEur += value
@@ -77,17 +87,24 @@ object TransferCost {
                 when {
                     close != null -> {
                         add(leg.unvaluedQty * close.first)
-                        if (close.second) estimated++
+                        if (close.second) {
+                            estimated++
+                            open.add(Movement(currency, leg.day, leg.unvaluedQty, leg.unvaluedQty * close.first))
+                        }
                     }
                     nothingKnown -> pending = true
                     today != null -> {
                         add(leg.unvaluedQty * today)
                         estimated++
+                        open.add(Movement(currency, leg.day, leg.unvaluedQty, leg.unvaluedQty * today))
                     }
-                    else -> unpriced++
+                    else -> {
+                        unpriced++
+                        open.add(Movement(currency, leg.day, leg.unvaluedQty, null))
+                    }
                 }
             }
-            Cost(eur, estimated, pending, unpriced, inEur)
+            Cost(eur, estimated, pending, unpriced, inEur, open)
         }
 
     /**
@@ -133,6 +150,7 @@ object TransferCost {
             estimated = costs.sumOf { it.estimated },
             pending = costs.any { it.pending },
             unpriced = costs.sumOf { it.unpriced },
+            open = costs.flatMap { it.open },
         )
 
     /** A log line naming the currencies whose cost is not exact; null when all are. */

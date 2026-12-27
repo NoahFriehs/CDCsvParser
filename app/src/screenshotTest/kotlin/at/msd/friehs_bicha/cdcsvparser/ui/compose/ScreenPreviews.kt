@@ -26,6 +26,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.SummaryDelta
 import at.msd.friehs_bicha.cdcsvparser.app.networth.NetWorthBridge
 import at.msd.friehs_bicha.cdcsvparser.app.networth.NetWorthOrigin
 import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyKind
+import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_signup_pw_to_short
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_savings_24
@@ -268,6 +269,21 @@ fun NetWorthOriginPreview() = Themed {
         )
         NetWorthOrigin.build(figures)?.let { NetWorthOriginCard(it) }
     }
+}
+
+/** The coin movements behind the note about estimated prices. */
+@PreviewTest
+@LightDark
+@Composable
+fun MovementsListPreview() = Themed {
+    MovementsList(
+        "3 coin movements predate the price history and are valued at the oldest known price: invested and profit are approximate.",
+        listOf(
+            TransferCost.Movement("ETH", LocalDate(2022, 5, 5), 1.25, 3_102.4),
+            TransferCost.Movement("BOOST", LocalDate(2023, 11, 8), -26_195_957.31047, -118.2),
+            TransferCost.Movement("BTC", LocalDate(2024, 9, 21), -0.00010604, -5.1),
+        ),
+    )
 }
 
 /** Holdings by place: one unfolded with a position whose history is incomplete, one closed. */
