@@ -93,8 +93,8 @@ fun walletRow(wallet: Wallet, transfer: TransferCost.Cost? = null): WalletRow {
     val mixed = hasForeignBankRows(wallet)
     // A Curve payment is booked with the other sign: its wallet's raw amount is not what was spent.
     val curve = wallet.isCard && wallet.transactions.any { it.isCurve }
-    val amount = if (mixed || curve) assetValue else wallet.amount
     val isBank = wallet.isBankAccount
+    val amount = if (mixed || curve || isBank) assetValue else wallet.amount
     val part = walletPartOf(wallet.currencyType, wallet.isCard, isBank)
     val holding = part == WalletPart.CRYPTO || part == WalletPart.SECURITIES
     val moved = transfer?.takeIf { holding && !wallet.isOutsideWallet }

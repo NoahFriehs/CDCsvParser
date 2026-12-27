@@ -75,13 +75,14 @@ fun cashOnExchange(wallets: List<Wallet>): Cash {
 }
 
 /**
- * EUR value of a wallet. A card wallet is EUR already, except a bank account
- * with rows in another currency: those count at their converted value (a row
- * without a rate is left out, like in the core's account balance).
+ * EUR value of a wallet. A bank account has the core's balance, the one the
+ * net worth counts: its rows alone miss what was there before the statement.
+ * A card wallet is EUR already; without the core's balance the rows in another
+ * currency count at their converted value (a row without a rate is left out).
  */
 fun walletValueInEur(wallet: Wallet): Double {
     if (wallet.isCard) {
-        return when {
+        return wallet.bankBalanceEur ?: when {
             hasForeignBankRows(wallet) -> wallet.transactions.sumOf { it.bankEur ?: 0.0 }
             wallet.transactions.any { it.isCurve } -> wallet.transactions.sumOf { it.shownAmount }
             else -> wallet.amount

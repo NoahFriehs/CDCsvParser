@@ -19,6 +19,12 @@ class Wallet(
     val typeString: String = currencyType,
     /** The cost swaps and coin migrations carried in, EUR. */
     val swappedInEur: Double = 0.0,
+    /**
+     * A bank account's balance from the core, EUR: on the balance the user
+     * knows, where the rows alone miss what was there before the statement.
+     * null = no bank account.
+     */
+    val bankBalanceEur: Double? = null,
 ) {
 
     /**
@@ -30,7 +36,7 @@ class Wallet(
     companion object {
 
         /** A wallet from the core's XML. */
-        fun fromData(data: WalletData, isCard: Boolean = false, swappedInEur: Double = 0.0): Wallet = Wallet(
+        fun fromData(data: WalletData, isCard: Boolean = false, swappedInEur: Double = 0.0, bankBalanceEur: Double? = null): Wallet = Wallet(
             walletId = data.walletId,
             currencyType = data.currencyType,
             amount = data.balance,
@@ -39,6 +45,7 @@ class Wallet(
             isOutsideWallet = data.isOutsideWallet,
             isCard = isCard,
             swappedInEur = swappedInEur,
+            bankBalanceEur = bankBalanceEur,
         )
     }
 }

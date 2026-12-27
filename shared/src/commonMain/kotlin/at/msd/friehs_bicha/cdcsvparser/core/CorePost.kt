@@ -135,7 +135,7 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     val cardTransactions = readTransactions(cardTransactionRows, isCard = true)
     cardTransactionsFeed.post(cardTransactions)
 
-    postWallets(wallets, transactions, cardTransactions)
+    postWallets(wallets, transactions, cardTransactions, spend.bank)
 
     // The fast-start marker: there is a parsed state to start from.
     // An empty post (e.g. an empty parse result) never sets it.
@@ -318,6 +318,7 @@ private fun CoreService.postWallets(
     wallets: ArrayList<Wallet>,
     transactions: List<Transaction>,
     cardTransactions: List<Transaction>,
+    bank: BankSummary,
 ) {
     val cardRows = getCardWalletsAsStrings() ?: emptyArray<String>().also { nullRead("card wallets") }
     // The candidates by id and by coin: a scan of every wallet per row would grow with both.
@@ -327,7 +328,11 @@ private fun CoreService.postWallets(
         (listOfNotNull(byId[tx.walletId]) + byCurrency[tx.currencyType].orEmpty() + byCurrency[tx.toCurrency].orEmpty())
             .distinct().filter { isRowOf(tx, it) }.forEach { it.transactions.add(tx) }
     }
-    val cardWallets = cardRows.mapTo(ArrayList()) { Wallet.fromData(WalletXmlSerializer().deserializeFromXml(it), isCard = true) }
+    val bankBalances = bank.accounts.associate { it.name to it.balance }
+    val cardWallets = cardRows.mapTo(ArrayList()) {
+        val data = WalletXmlSerializer().deserializeFromXml(it)
+        Wallet.fromData(data, isCard = true, bankBalanceEur = bankBalances[data.currencyType])
+    }
     cardTransactions.forEach { tx ->
         cardWallets.find { it.walletId == tx.walletId }?.transactions?.add(tx)
     }

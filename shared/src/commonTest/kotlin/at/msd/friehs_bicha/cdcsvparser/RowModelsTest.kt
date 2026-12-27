@@ -281,6 +281,21 @@ class RowModelsTest {
         assertFalse(transactionRow(rows[2]).needsPrice)
     }
 
+    /** The statement starts later than the account: its rows add up to less than the balance the user entered. */
+    @Test
+    fun aBankAccountShowsTheBalanceOfTheNetWorth() {
+        val account = Wallet(0, "Girokonto", 73.0, isCard = true, bankBalanceEur = 5073.0)
+        account.transactions.add(bankRow(1, "EUR", 73.0, 73.0, "EUR"))
+        val row = walletRow(account)
+        assertEquals(5073.0, row.assetValue, 1e-9)
+        assertEquals(5073.0, row.amountValue, 1e-9)
+        assertEquals(5073.0, partSummaries(listOf(row)).single().valueEur, 1e-9)
+        // An overdrawn one stays a debt.
+        val overdrawn = Wallet(0, "Girokonto", 73.0, isCard = true, bankBalanceEur = -20.0)
+        overdrawn.transactions.add(bankRow(2, "EUR", 73.0, 73.0, "EUR"))
+        assertEquals(-20.0, walletRow(overdrawn).assetValue, 1e-9)
+    }
+
     @Test
     fun cardWalletRowUsesFiatValue() {
         val row = walletRow(cardWallet("CASHBACK", 100.0, 1))
