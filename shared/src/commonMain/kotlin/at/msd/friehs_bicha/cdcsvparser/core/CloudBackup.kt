@@ -2,6 +2,8 @@ package at.msd.friehs_bicha.cdcsvparser.core
 
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
+import at.msd.friehs_bicha.cdcsvparser.util.nowMs
+import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -49,8 +51,14 @@ object CloudBackup {
     /** The state after the model changed here without an upload. */
     fun afterLocalChange(state: State): State = if (state == State.CURRENT) State.WAITING else state
 
-    /** Rows were added without an upload (a sync): the next start or import brings them to the cloud. */
+    private val changeCount = atomic(0L)
+
+    /** How often the model changed here without an upload; read when an upload takes the model. */
+    val changes: Long get() = changeCount.value
+
+    /** The model changed without an upload (a sync, an entry made by hand): the cloud copy is behind until the next one. */
     fun changedHere() {
+        changeCount.incrementAndGet()
         state = afterLocalChange(state)
     }
 
@@ -72,9 +80,23 @@ object CloudBackup {
             _states.value = value
         }
 
+    private val _lastBackups by lazy { MutableStateFlow(ServicePrefs.cloudBackupAt) }
+
+    /** When this device last wrote the signed-in account's backup (epoch ms); 0 = not known. */
+    val lastBackups: StateFlow<Long> get() = _lastBackups
+
+    private fun backedUpAt(ms: Long) {
+        ServicePrefs.cloudBackupAt = ms
+        _lastBackups.value = ms
+    }
+
+    /** The time belongs to the account that signed out. */
+    fun signedOut() = backedUpAt(0)
+
     /** After the settings were wiped. */
     fun refresh() {
         _states.value = storedState()
+        _lastBackups.value = ServicePrefs.cloudBackupAt
     }
 
     private fun storedState() = State.entries.firstOrNull { it.name == ServicePrefs.cloudBackupState } ?: State.CURRENT
@@ -101,8 +123,11 @@ object CloudBackup {
         CloudSaveResult.WIPED -> null
     }
 
-    fun saved(result: CloudSaveResult, canAdd: Boolean) {
-        state = stateAfter(result) ?: return
+    /** [changesBefore] = [changes] when the upload took the model: a change since then is not in it. */
+    fun saved(result: CloudSaveResult, canAdd: Boolean, changesBefore: Long = changes) {
+        val after = stateAfter(result) ?: return
+        if (result == CloudSaveResult.WRITTEN) backedUpAt(nowMs())
+        state = if (changes != changesBefore) afterLocalChange(after) else after
         _question.value = if (state == State.ASK) Question(canAdd) else null
     }
 

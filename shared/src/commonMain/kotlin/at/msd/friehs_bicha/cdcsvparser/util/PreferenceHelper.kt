@@ -59,6 +59,7 @@ object PreferenceHelper {
     // the backup is up to date.
     const val CLOUD_REVISIONS = "cloud_revisions"
     const val CLOUD_BACKUP_STATE = "cloud_backup_state"
+    const val CLOUD_BACKUP_AT = "cloud_backup_at"
     // One-shot flag of the post-update start-up check (the legacy
     // plaintext document re-encryption); set only after the document
     // was seen and handled.

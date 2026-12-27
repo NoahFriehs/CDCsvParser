@@ -1677,7 +1677,10 @@
     <string name="cloud_question_later">Nicht jetzt</string>
     <string name="cloud_save_waiting">Keine Verbindung: Die Cloud-Sicherung wird später aktualisiert</string>
     <string name="cloud_backup_behind">Sicherung nicht aktualisiert</string>
-    <string name="cloud_backup_waiting">Zuletzt keine Verbindung. Die App versucht es beim nächsten Start oder Import erneut; tippen Sie, um es jetzt zu versuchen.</string>
+    <string name="cloud_backup_waiting">Ihre letzten Änderungen sind noch nicht in der Sicherung. Die App speichert sie von selbst; tippen Sie, um es jetzt zu tun.</string>
+    <string name="cloud_backup_now">Jetzt sichern</string>
+    <string name="cloud_backup_last">Letzte Sicherung: %1$s</string>
+    <string name="cloud_backup_last_unknown">Dieses Gerät hat noch keine Sicherung gespeichert.</string>
     <string name="cloud_backup_ask">In der Cloud liegt eine Sicherung von einem anderen Gerät. Tippen Sie, um zu entscheiden, was damit geschieht.</string>
     <string name="cloud_backup_failed">Das letzte Speichern hat nicht geklappt. Tippen Sie, um es erneut zu versuchen.</string>
     <string name="cloud_backup_too_large">Ihre Daten sind zu groß für eine Cloud-Sicherung. Die Sicherung in der Cloud bleibt, wie sie war.</string>

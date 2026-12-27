@@ -15,6 +15,8 @@ import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.io.files.Path
@@ -181,10 +183,40 @@ class CoreService private constructor() {
         return postsHeld
     }
 
+    /** The wait after the last hand-made change before it is uploaded: a burst of edits is one upload. */
+    internal var cloudSaveDelayMs = 60_000L
+
+    private var cloudSaveSoon: Job? = null
+
+    /**
+     * An entry made by hand: the backup is behind, and follows once no other
+     * change came for [cloudSaveDelayMs]. A process that ends before leaves
+     * it waiting, and the next start uploads it. Core thread.
+     */
+    internal fun backUpSoon() {
+        if (!cloudSignedIn()) return
+        CloudBackup.changedHere()
+        cloudSaveSoon?.cancel()
+        val wait = scope.launch { delay(cloudSaveDelayMs) }
+        cloudSaveSoon = wait
+        scope.launch {
+            // Only the wait is cancelled by the next change, never an upload that runs.
+            wait.join()
+            if (wait.isCancelled) return@launch
+            // A user without any import has no live model until the entry's own save is loaded.
+            ensureLiveCore()
+            // The user's own edit: with the last entry deleted the backup is to be empty as well.
+            if (cloudSaveDue()) uploadAfter(landed = true, emptiedByUser = true)
+        }
+    }
+
+    /** The backup waits for this device's model, and the model is live. */
+    private fun cloudSaveDue() = CloudBackup.state == CloudBackup.State.WAITING && cloudSignedIn() && isRunning
+
     /** An upload that found no connection earlier, after the start put the model back. */
     fun dispatchWaitingCloudSave() {
         scope.launch {
-            if (CloudBackup.state != CloudBackup.State.WAITING || !cloudSignedIn() || !isRunning) return@launch
+            if (!cloudSaveDue()) return@launch
             uploadAfter(landed = true, emptiedByUser = ImportPrefs.hasModelFilesRecord && ImportPrefs.modelFiles.isEmpty())
         }
     }
@@ -217,11 +249,12 @@ class CoreService private constructor() {
     /** The cloud copy follows a change of the model, in the job that made it (core thread). */
     private suspend fun uploadAfter(landed: Boolean, emptiedByUser: Boolean, replace: Boolean = false) {
         val sync = cloudSync ?: return
+        val changes = CloudBackup.changes
         val hasRows = getModes() > 0
         val hasSheet = hasRows || OwnExportSheet.lines(csvExport().orEmpty()).isNotEmpty()
         if (CloudSaveRule.mayUpload(landed, hasRows, hasSheet, emptiedByUser)) {
             val result = sync.save(this, replace)
-            CloudBackup.saved(result, canAdd = CloudBackup.filesToAdd(ImportPrefs.modelFiles) { typeOfFile(it) } != null)
+            CloudBackup.saved(result, canAdd = CloudBackup.filesToAdd(ImportPrefs.modelFiles) { typeOfFile(it) } != null, changes)
         } else {
             FileLog.w(TAG, "No cloud save: ${if (landed) "the model is empty" else "the import did not land"}.")
         }
@@ -265,6 +298,7 @@ class CoreService private constructor() {
         if (getModes() > 0) isRunning = true
         checkAndSetModes()
         if (!save(savePath)) FileLog.w(TAG, "Saving the C++ state after a manual entry failed.")
+        backUpSoon()
         provideDataToActivity()
     }
 

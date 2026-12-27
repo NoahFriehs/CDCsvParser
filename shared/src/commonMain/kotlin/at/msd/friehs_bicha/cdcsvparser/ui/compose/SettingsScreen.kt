@@ -82,6 +82,8 @@ fun SettingsScreen(
     /** Why the cloud backup is behind this device; null = it is not. */
     cloudBackupNote: StringResource? = null,
     onCloudBackupNote: () -> Unit = {},
+    /** The day and time of this device's last cloud backup; null = not known. */
+    lastCloudBackup: String? = null,
     coingeckoKey: String,
     /** false = the typed key could not be stored. */
     coingeckoKeyStored: Boolean = true,
@@ -151,6 +153,7 @@ fun SettingsScreen(
                     SignedInAccount(
                         cloudBackupNote = cloudBackupNote,
                         onCloudBackupNote = onCloudBackupNote,
+                        lastCloudBackup = lastCloudBackup,
                         cloudKeyModelOptions = cloudKeyModelOptions,
                         cloudKeyModelSelected = cloudKeyModelSelected,
                         onCloudKeyModelSelected = onCloudKeyModelSelected,

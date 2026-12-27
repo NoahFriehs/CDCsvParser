@@ -225,6 +225,81 @@ class CoreModelFlowTest {
         }
     }
 
+    private class SignedIn : CloudAccount {
+        override val signedIn = true
+        override fun signIn(email: String, password: String, onResult: (CloudAccount.SignIn) -> Unit) = Unit
+        override fun signUp(email: String, password: String, onResult: (ok: Boolean, error: String?) -> Unit) = Unit
+        override fun sendPasswordReset(email: String, onResult: (ok: Boolean) -> Unit) = Unit
+        override fun signOut() = Unit
+        override suspend fun delete() = CloudAccount.Deletion.FAILED
+        override suspend fun reEncrypt(oldPassword: String, key: CloudKey) = false
+    }
+
+    /** Runs [block] signed in; [onSave] = what an upload does before it is acknowledged. */
+    private fun withCloud(delayMs: Long, onSave: suspend () -> Unit = {}, block: (saves: () -> Int) -> Unit) {
+        var saves = 0
+        val delayBefore = service.cloudSaveDelayMs
+        cloudAccount = SignedIn()
+        cloudSync = object : CloudSync {
+            override suspend fun load(service: CoreService, onArrived: () -> Unit) = false
+            override suspend fun save(service: CoreService, replace: Boolean): CloudSaveResult {
+                saves++
+                onSave()
+                return CloudSaveResult.WRITTEN
+            }
+        }
+        service.cloudSaveDelayMs = delayMs
+        CloudBackup.loaded()
+        try {
+            block { saves }
+        } finally {
+            cloudAccount = null
+            cloudSync = null
+            service.cloudSaveDelayMs = delayBefore
+        }
+    }
+
+    private fun waitUntil(what: String, met: () -> Boolean) {
+        val end = System.currentTimeMillis() + 5_000
+        while (!met()) {
+            assertTrue(what, System.currentTimeMillis() < end)
+            Thread.sleep(5)
+        }
+    }
+
+    @Test
+    fun entriesMadeByHandReachTheCloudInOneUpload() = withCloud(delayMs = 150) { saves ->
+        assertTrue(CoreService.sheetUpsert("G;g1;x"))
+        assertEquals(CloudBackup.State.WAITING, CloudBackup.state)
+        assertTrue(CoreService.manualUpsert("T;t1;x"))
+        assertTrue(CoreService.sheetDeleteEntry("Gg1"))
+        assertEquals(0, saves())
+        waitUntil("uploaded") { CloudBackup.state == CloudBackup.State.CURRENT }
+        settle()
+        assertEquals(1, saves())
+    }
+
+    /** The upload carries the model from before the change: it must not be called up to date. */
+    @Test
+    fun aChangeWhileAnUploadRunsIsStillOwed() {
+        val answer = kotlinx.coroutines.CompletableDeferred<Unit>()
+        withCloud(delayMs = 60_000, onSave = { answer.await() }) { saves ->
+            CoreService.saveToCloud(emptiedByUser = true)
+            waitUntil("the upload runs") { saves() == 1 }
+            assertTrue(CoreService.sheetUpsert("G;g1;x"))
+            answer.complete(Unit)
+            settle()
+            assertEquals(CloudBackup.State.WAITING, CloudBackup.state)
+        }
+    }
+
+    @Test
+    fun withoutAnAccountAnEntryOwesNoBackup() {
+        CloudBackup.loaded()
+        assertTrue(CoreService.sheetUpsert("G;g1;x"))
+        assertEquals(CloudBackup.State.CURRENT, CloudBackup.state)
+    }
+
     @Test
     fun budgetAlertsFireWithoutAnyHeldCoin() {
         CoreService.isRunning = true

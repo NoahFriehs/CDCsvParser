@@ -66,10 +66,11 @@ internal suspend fun CoreService.handleSaveDataToFirebase(replace: Boolean): Clo
         return CloudSaveResult.FAILED
     }
 
-    //wait until walletNames is set (bounded, so we can never spin forever)
+    //wait until walletNames is set (bounded, so we can never spin forever);
+    // a model of the user's entries alone posts none
     try {
         withTimeout(30_000) {
-            while (walletNames.value == null) {
+            while (walletNames.value == null && getModes() > 0) {
                 FileLog.v(TAG, "Waiting for walletNames to be set.")
                 delay(500)
             }

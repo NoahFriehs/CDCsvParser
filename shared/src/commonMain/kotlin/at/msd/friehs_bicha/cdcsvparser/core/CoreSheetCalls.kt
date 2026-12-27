@@ -29,6 +29,7 @@ fun CoreService.Companion.sheetUpsert(line: String): Boolean = onCoreThread {
     codec.sheetSet(line).also {
         if (it) {
             instance.storeFirstEntry()
+            instance.backUpSoon()
             afterSheetChange(line.substringBefore(';'))
         }
     }
@@ -65,7 +66,12 @@ internal fun CoreService.Companion.sheetUpsertBuilt(line: String): Boolean = onC
 fun CoreService.Companion.sheetDeleteEntry(kindId: String): Boolean = onCoreThread {
     if (!isCoreInitialized) return@onCoreThread false
     instance.ensureLiveCore()
-    codec.sheetDelete(kindId).also { if (it) afterSheetChange(postedKindOf(kindId)) }
+    codec.sheetDelete(kindId).also {
+        if (it) {
+            instance.backUpSoon()
+            afterSheetChange(postedKindOf(kindId))
+        }
+    }
 }
 
 fun CoreService.Companion.sheetLines(kind: String): List<String> = onCoreThread {
@@ -136,5 +142,5 @@ fun CoreService.Companion.deleteProfile(id: String): Boolean = onCoreThread {
     if (!isCoreInitialized) return@onCoreThread false
     instance.ensureLiveCore()
     MappedImport.keepForModelFiles(id)
-    codec.sheetDelete("MP$id")
+    codec.sheetDelete("MP$id").also { if (it) instance.backUpSoon() }
 }

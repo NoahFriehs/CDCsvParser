@@ -2,6 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.util
 
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -24,6 +25,10 @@ fun LocalDate.Companion.now(): LocalDate = Clock.System.todayIn(TimeZone.current
 
 /** The current month in the device's time zone. */
 fun YearMonth.Companion.now(): YearMonth = LocalDate.now().yearMonth
+
+/** [epochMs] on the device's wall clock. */
+fun localDateTimeOf(epochMs: Long): LocalDateTime =
+    Instant.fromEpochMilliseconds(epochMs).toLocalDateTime(TimeZone.currentSystemDefault())
 
 /** The device's wall clock now. */
 fun LocalDateTime.Companion.now(): LocalDateTime =

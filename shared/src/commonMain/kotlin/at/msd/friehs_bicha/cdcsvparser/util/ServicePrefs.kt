@@ -4,6 +4,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.LlmSummary
 import at.msd.friehs_bicha.cdcsvparser.core.CloudKey
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.CC_API_KEY
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.CG_API_KEY
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.CLOUD_BACKUP_AT
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.CLOUD_BACKUP_STATE
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.CLOUD_KEY_MODEL
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.CLOUD_PASSWORD
@@ -126,6 +127,11 @@ object ServicePrefs {
     var cloudBackupState: String
         get() = PreferenceStore.str(CLOUD_BACKUP_STATE).orEmpty()
         set(value) = PreferenceStore.write(CLOUD_BACKUP_STATE, value)
+
+    /** When this device last wrote the cloud backup (epoch ms); 0 = not known. */
+    var cloudBackupAt: Long
+        get() = PreferenceStore.str(CLOUD_BACKUP_AT)?.toLongOrNull() ?: 0L
+        set(value) = PreferenceStore.write(CLOUD_BACKUP_AT, value.toString())
 
     /** The revisions of [uid]'s cloud document this device loaded or wrote; none for another account. */
     fun cloudRevisions(uid: String): List<String> {

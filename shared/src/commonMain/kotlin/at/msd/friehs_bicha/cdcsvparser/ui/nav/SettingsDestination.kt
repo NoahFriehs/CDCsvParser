@@ -81,6 +81,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.ConfirmDialog
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.KeepNothingDialog
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SettingsPage
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SettingsScreen
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.SaveTarget
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.connectedSourcesPage
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberClipboard
@@ -93,6 +94,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.delete
 import at.msd.friehs_bicha.cdcsvparser.util.exists
+import at.msd.friehs_bicha.cdcsvparser.util.localDateTimeOf
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import at.msd.friehs_bicha.cdcsvparser.util.readLines
 import kotlinx.coroutines.CoroutineScope
@@ -404,6 +406,7 @@ fun SettingsDestination(
     }
     fun logout() {
         cloudAccount?.signOut()
+        CloudBackup.signedOut()
         onSignedOut()
     }
 
@@ -426,6 +429,7 @@ fun SettingsDestination(
     }
 
     val cloudState by CloudBackup.states.collectAsState()
+    val lastBackup by CloudBackup.lastBackups.collectAsState()
     SettingsScreen(
         page = page,
         onOpenPage = onOpenPage,
@@ -448,6 +452,7 @@ fun SettingsDestination(
             CloudBackup.State.TOO_LARGE -> Res.string.cloud_backup_too_large
         },
         onCloudBackupNote = { CoreService.saveToCloud() },
+        lastCloudBackup = lastBackup.takeIf { it > 0 }?.let { DateFormats.dayTime(localDateTimeOf(it)) },
         coingeckoKey = viewModel.cgKey,
         coingeckoKeyStored = viewModel.cgKeyStored,
         onCoinGeckoKeyChange = viewModel::changeCgKey,

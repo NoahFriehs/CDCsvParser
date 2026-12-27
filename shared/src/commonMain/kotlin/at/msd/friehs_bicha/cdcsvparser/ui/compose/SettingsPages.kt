@@ -33,6 +33,9 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.cc_key_label
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cg_key_label
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_backup_behind
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_backup_help
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_backup_last
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_backup_last_unknown
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_backup_now
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_backup_section
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_password_apply
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cloud_password_label
@@ -146,6 +149,7 @@ internal fun SettingsHome(
 internal fun SignedInAccount(
     cloudBackupNote: StringResource?,
     onCloudBackupNote: () -> Unit,
+    lastCloudBackup: String?,
     cloudKeyModelOptions: List<String>,
     cloudKeyModelSelected: Int,
     onCloudKeyModelSelected: (Int) -> Unit,
@@ -178,6 +182,13 @@ internal fun SignedInAccount(
     // model; the password field exists only while the
     // password model is selected.
     SectionTitle(Res.string.cloud_backup_section)
+    // The backup from elsewhere is asked about first, from the note above.
+    SettingsAction(
+        title = stringResource(Res.string.cloud_backup_now),
+        supporting = lastCloudBackup?.let { stringResource(Res.string.cloud_backup_last, it) }
+            ?: stringResource(Res.string.cloud_backup_last_unknown),
+        onClick = onCloudBackupNote,
+    )
     Text(
         text = stringResource(Res.string.cloud_backup_help),
         style = MaterialTheme.typography.bodySmall,

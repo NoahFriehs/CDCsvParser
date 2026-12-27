@@ -1687,7 +1687,10 @@
     <string name="cloud_question_later">Not now</string>
     <string name="cloud_save_waiting">No connection: the cloud backup is updated later</string>
     <string name="cloud_backup_behind">Backup not updated</string>
-    <string name="cloud_backup_waiting">No connection last time. The app tries again at the next start or import; tap to try now.</string>
+    <string name="cloud_backup_waiting">Your latest changes are not in the backup yet. The app saves them on its own; tap to do it now.</string>
+    <string name="cloud_backup_now">Back up now</string>
+    <string name="cloud_backup_last">Last backup: %1$s</string>
+    <string name="cloud_backup_last_unknown">This device has not saved a backup yet.</string>
     <string name="cloud_backup_ask">The cloud holds a backup from another device. Tap to decide what happens to it.</string>
     <string name="cloud_backup_failed">The last save did not work. Tap to try again.</string>
     <string name="cloud_backup_too_large">Your data is too large for one cloud backup. The backup in the cloud stays as it was.</string>
