@@ -72,6 +72,8 @@ object FundHoldings {
     /** Whether [fund] should be fetched again on [today] (pure, JVM-tested). */
     fun isDue(fund: Fund?, today: Long): Boolean {
         if (fund == null) return true
+        // Its list was cut: a month of the wrong "other" is not worth the wait.
+        if (fund.hasData && !fund.whole && fund.failures == 0) return true
         if (fund.lastTryDay >= today) return false
         if (fund.failures > 0) return true
         return today - fund.fetchedDay >= TTL_DAYS
@@ -96,7 +98,7 @@ object FundHoldings {
             val fresh = answer.getOrNull()
             all[isin] = if (fresh != null) {
                 changed = true
-                FileLog.i(TAG, "$isin: ${fresh.issuer} composition, ${fresh.top.size} top holdings, swap=${fresh.swap}")
+                FileLog.i(TAG, "$isin: ${fresh.issuer} composition, ${fresh.top.size} holdings, swap=${fresh.swap}")
                 fresh.copy(lastTryDay = today)
             } else if (answer.isSuccess && old?.issuer == null) {
                 // Every issuer answered that it is not theirs: no outage, asked again with the usual pause.

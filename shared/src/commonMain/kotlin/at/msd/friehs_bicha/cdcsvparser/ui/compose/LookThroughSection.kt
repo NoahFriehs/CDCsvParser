@@ -233,18 +233,17 @@ fun LookThroughContent(
             SectionEmpty(stringResource(Res.string.lookthrough_empty))
             return@Column
         }
-        val shown = s.data.slices.take(MAX_SLICES)
         TaxCard(stringResource(dimensionLabel(dimension))) {
-            shown.forEach { slice ->
+            var shown by rememberSaveable(dimension) { mutableIntStateOf(MAX_SLICES) }
+            s.data.slices.take(shown).forEach { slice ->
                 ShareRow(sliceLabel(slice.key, dimension, s), slice.percent, slice.eur)
             }
-            val rest = s.data.slices.size - shown.size
-            if (rest > 0) {
-                Text(
-                    pluralStringResource(Res.plurals.lookthrough_more, rest, rest),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            // A world fund's thousands of small companies: what they add up to stands with their number.
+            val rest = s.data.slices.drop(shown)
+            if (rest.isNotEmpty()) {
+                val percent = Fmt.fixed(rest.sumOf { it.percent }, 1, Fmt.languageTag()) + " %"
+                val eur = StringHelper.formatAmountToString(rest.sumOf { it.eur })
+                TaxNote(pluralStringResource(Res.plurals.lookthrough_more, rest.size, rest.size, percent, eur)) { shown += SLICE_STEP }
             }
         }
         val funds = s.data.positions.filter { it.source != LookThroughLines.Source.DIRECT }
@@ -262,6 +261,7 @@ fun LookThroughContent(
 }
 
 private const val MAX_SLICES = 20
+private const val SLICE_STEP = 50
 
 /** Every held position by its share of the whole, like the Overview's donut. */
 @Composable
@@ -462,7 +462,7 @@ private fun sliceLabel(key: String, dimension: Dimension, s: LookThroughState): 
 /** Loads the cached compositions, the manual splits and the core's look-through of [dimension]. */
 private fun loadLookThrough(dimension: Dimension): LookThroughState {
     val funds = FundHoldings.cached()
-    val fc = FundSources.fcLines(funds.values)
+    val fc = FundSources.fcLines(funds.values, holdings = dimension == Dimension.HOLDING)
     val data = LookThroughLines.parse(CoreService.query("LOOKTHROUGH;${dimension.name};$fc"))
     return LookThroughState(
         dimension = dimension,

@@ -1446,8 +1446,8 @@
     <string name="lookthrough_refreshing">Updating the funds' holdings…</string>
     <string name="lookthrough_empty">Nothing held yet to look through.</string>
     <plurals name="lookthrough_more">
-        <item quantity="one">and %1$d more</item>
-        <item quantity="other">and %1$d more</item>
+        <item quantity="one">and %1$d more: %2$s, %3$s - show more</item>
+        <item quantity="other">and %1$d more: %2$s, %3$s - show more</item>
     </plurals>
     <string name="lookthrough_funds">Funds and their data</string>
     <string name="lookthrough_note">Funds are split by the holdings their issuers publish, or by your own split. Crypto and cash are slices of their own; a single stock counts as itself.</string>

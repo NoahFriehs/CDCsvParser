@@ -105,4 +105,27 @@ class FundSourcesTest {
         assertFalse(FundHoldings.isDue(failed, 131))
         assertTrue(FundHoldings.isDue(failed, 132))
     }
+
+    /** A world fund holds thousands: cut to its largest, most of it read as "other". */
+    @Test
+    fun everyHoldingOfAFundIsKept() {
+        val holdings = (1..400).map { FundSources.Holding("US%010d".format(it), "Company $it", 0.25, "US", "Energy") }
+        val fund = FundSources.summarize("IE00BK5BQT80", FundSources.Issuer.VANGUARD, 100, false, holdings)
+        val lines = FundSources.fcLines(listOf(fund)).split('|').filter { ";HOLDING;" in it }
+        assertEquals(400, lines.size)
+        assertEquals(100.0, lines.sumOf { it.substringAfterLast(';').toDouble() }, 1e-6)
+    }
+
+    /** A cache of the build that kept 50 is fetched again at once, not in a month; a failed try waits for the next day. */
+    @Test
+    fun aCutCompositionIsDueAtOnce() {
+        val cut = FundSources.Fund(
+            "IE00BK5BQT80", FundSources.Issuer.VANGUARD, fetchedDay = 100, lastTryDay = 100, countries = mapOf("US" to 60.0),
+            top = (1..50).map { FundSources.Top("k$it", "n$it", 1.0) },
+        )
+        assertTrue(FundHoldings.isDue(cut, 100))
+        assertFalse(FundHoldings.isDue(cut.copy(failures = 1), 100))
+        val whole = FundSources.summarize("IE00BK5BQT80", FundSources.Issuer.VANGUARD, 100, false, listOf(FundSources.Holding("US1", "A", 100.0, "US", null)))
+        assertFalse(FundHoldings.isDue(whole.copy(lastTryDay = 100), 100))
+    }
 }

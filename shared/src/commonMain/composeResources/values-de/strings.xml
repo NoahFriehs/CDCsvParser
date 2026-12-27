@@ -1436,8 +1436,8 @@
     <string name="lookthrough_refreshing">Die Bestände der Fonds werden aktualisiert…</string>
     <string name="lookthrough_empty">Noch nichts im Bestand, das sich aufschlüsseln lässt.</string>
     <plurals name="lookthrough_more">
-        <item quantity="one">und %1$d weitere</item>
-        <item quantity="other">und %1$d weitere</item>
+        <item quantity="one">und %1$d weitere: %2$s, %3$s - mehr anzeigen</item>
+        <item quantity="other">und %1$d weitere: %2$s, %3$s - mehr anzeigen</item>
     </plurals>
     <string name="lookthrough_funds">Fonds und ihre Daten</string>
     <string name="lookthrough_note">Fonds werden nach den Beständen aufgeteilt, die ihre Anbieter veröffentlichen, oder nach Ihrer eigenen Aufteilung. Krypto und Guthaben sind eigene Anteile; eine einzelne Aktie zählt als sie selbst.</string>

@@ -17,7 +17,7 @@ import kotlinx.serialization.json.jsonObject
  * look-through (pure, JVM-tested on recorded replies). Each issuer publishes
  * differently: Amundi and Vanguard through their websites' data services,
  * Xtrackers as a CSV download. A fund is summarized to its country and
- * sector weights and its largest holdings; lines that are no equity (cash,
+ * sector weights and its holdings; lines that are no equity (cash,
  * futures) are left out, so their weight ends up as OTHER in the core.
  */
 object FundSources {
@@ -47,15 +47,16 @@ object FundSources {
         val swap: Boolean = false,
         val countries: Map<String, Double> = emptyMap(),
         val sectors: Map<String, Double> = emptyMap(),
+        /** Every holding by key, the largest first. */
         val top: List<Top> = emptyList(),
+        /** false = cached by a build that kept only the 50 largest: the rest read as OTHER. */
+        val whole: Boolean = false,
         /** Failed refreshes in a row and the day of the last try. */
         val failures: Int = 0,
         val lastTryDay: Long = 0,
     ) {
         val hasData: Boolean get() = issuer != null && !swap && (countries.isNotEmpty() || sectors.isNotEmpty())
     }
-
-    const val TOP_HOLDINGS = 50
 
     /** Vanguard addresses funds by its own id; the share classes we know. */
     val VANGUARD_PORT_IDS = mapOf(
@@ -157,7 +158,7 @@ object FundSources {
 
     // ---- Summary ----------------------------------------------------------
 
-    /** [holdings] summed per country and sector, the [TOP_HOLDINGS] largest kept by key. */
+    /** [holdings] summed per country, sector and key: a cut would hide a company that is small in every fund. */
     fun summarize(isin: String, issuer: Issuer, day: Long, swap: Boolean, holdings: List<Holding>): Fund {
         val countries = HashMap<String, Double>()
         val sectors = HashMap<String, Double>()
@@ -171,17 +172,17 @@ object FundSources {
             val old = byKey[key]
             byKey[key] = Top(key, old?.name ?: clean(h.name), (old?.pct ?: 0.0) + h.weightPct)
         }
-        val top = byKey.values.sortedByDescending { it.pct }.take(TOP_HOLDINGS)
-        return Fund(isin, issuer, day, swap, countries, sectors, top)
+        val top = byKey.values.sortedByDescending { it.pct }
+        return Fund(isin, issuer, day, swap, countries, sectors, top, whole = true)
     }
 
-    /** The core's composition lines of [funds] (only those with data). */
-    fun fcLines(funds: Collection<Fund>): String = buildList {
+    /** The core's composition lines of [funds] (only those with data); without [holdings] a world fund's thousands stay out. */
+    fun fcLines(funds: Collection<Fund>, holdings: Boolean = true): String = buildList {
         for (f in funds) {
             if (!f.hasData) continue
             f.countries.forEach { (k, v) -> add("FC;${f.isin};COUNTRY;$k;${fmt(v)}") }
             f.sectors.forEach { (k, v) -> add("FC;${f.isin};SECTOR;${keyOf(k)};${fmt(v)}") }
-            f.top.forEach { add("FC;${f.isin};HOLDING;${it.key};${fmt(it.pct)}") }
+            if (holdings) f.top.forEach { add("FC;${f.isin};HOLDING;${it.key};${fmt(it.pct)}") }
         }
     }.joinToString("|")
 
