@@ -56,9 +56,16 @@ class NamesakeGuardTest {
             "BLAZE" to "storyfire", "HAI" to "hackenai", "LL" to "lightlink",
             // Bitpanda's own list names these coins, and its price agrees.
             "AI" to "sleepless-ai", "NIGHT" to "midnight-3", "NPC" to "non-playable-coin", "TAI" to "tars-protocol",
+            // ADS was swapped 1:1 into ALKIMI; the search finds Adshares.
+            "ADS" to "alkimi-2", "EMT" to "email-token", "NEIRO" to "neiro-2",
         ).forEach { (symbol, id) -> assertEquals(id, CryptoPricesCryptoCompare.curatedId(symbol), symbol) }
         // AAX's only hit is a tokenized Alcoa share, never a Bitpanda airdrop.
         assertTrue(CryptoPricesCryptoCompare.noLivePrice("AAX"))
+        // Camino, LayerAI and QnA3 are not on CoinGecko; its CAM, LAI and GPT are other coins.
+        for (symbol in listOf("CAM", "LAI", "GPT")) {
+            assertNull(CryptoPricesCryptoCompare.curatedId(symbol), symbol)
+            assertTrue(CryptoPricesCryptoCompare.noLivePrice(symbol), symbol)
+        }
     }
 
     @Test

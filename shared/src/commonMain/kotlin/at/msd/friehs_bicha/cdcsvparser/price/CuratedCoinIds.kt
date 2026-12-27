@@ -31,8 +31,8 @@ internal object CuratedCoinIds {
         // Held small coins whose ticker CoinGecko shares with namesakes, each
         // checked against the user's exports and the coin list (2026-12-11).
         "VVS" to "vvs-finance", "AGENT" to "talos", "APP" to "rwax",
-        "CAM" to "deep-live-cam", "HAPPY" to "happycat-2", "HIPPO" to "sudeng",
-        "LAI" to "lead-ai", "MRSOON" to "tonstation", "OOB" to "oobit-2",
+        "HAPPY" to "happycat-2", "HIPPO" to "sudeng",
+        "MRSOON" to "tonstation", "OOB" to "oobit-2",
         "RVV" to "astra-nova", "SDM" to "shieldeum", "SQD" to "subsquid",
         "NFT" to "apenft", "CAT" to "simon-s-cat", "FOMO" to "fomo-3",
         // Bitpanda airdrops whose search hit is a namesake or none at all
@@ -41,6 +41,9 @@ internal object CuratedCoinIds {
         "BLAZE" to "storyfire", "HAI" to "hackenai", "LL" to "lightlink",
         // Named by Bitpanda's own list, its price within 6 % (2026-12-27).
         "AI" to "sleepless-ai", "NIGHT" to "midnight-3", "NPC" to "non-playable-coin", "TAI" to "tars-protocol",
+        "EMT" to "email-token", "NEIRO" to "neiro-2",
+        // Alkimi's ADS was swapped 1:1 into ALKIMI (August 2025); the search finds Adshares.
+        "ADS" to "alkimi-2",
         // One troy ounce of gold: the quote behind XAU (grams, PriceUnits).
         "PAXG" to "pax-gold",
     )
