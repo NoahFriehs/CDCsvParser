@@ -40,7 +40,7 @@ class StartingActivity : ComponentActivity() {
         val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         if (savedInstanceState == null && !fromHistory) {
             RequestedScreen.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_SCREEN) }?.let(ScreenRequest::open)
-            shared = SharedIntent.filesOf(intent, packageName)
+            shared = SharedIntent.take(intent)
         }
 
         if (StartupPrefs.fastStartEnabled ||
@@ -65,7 +65,7 @@ class StartingActivity : ComponentActivity() {
     private fun determineNextActivity(): Intent = Intent(this, MainActivity::class.java)
         // A host that is still open comes forward as it is, no second one on top of it.
         .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        .also { SharedIntent.passOn(shared, it) }
+        .also { SharedIntent.passOn(this, shared, it) }
 
     companion object {
         /** A [RequestedScreen]'s name: where a tapped notification leads. */

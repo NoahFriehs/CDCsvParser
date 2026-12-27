@@ -1,8 +1,11 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.activity
 
 import android.content.ClipData
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Process
 import androidx.core.content.IntentCompat
 
 /** Files another app hands over ("Share", "Open with"). */
@@ -23,19 +26,28 @@ object SharedIntent {
         else -> emptyList()
     }.filter { it.scheme == "content" && it.authority?.startsWith(ownPackage) == false }
 
-    /** Hands [files] on with [to]: the right to read them ends with the activity that holds it. */
-    fun passOn(files: List<Uri>, to: Intent) {
+    /**
+     * Hands [files] on with [to]: the right to read them ends with the
+     * activity that holds it. Only a file [context] can read is granted on:
+     * one that came without that right would make the start itself throw. It
+     * goes along all the same, so its failed read is told like any other.
+     */
+    fun passOn(context: Context, files: List<Uri>, to: Intent) {
         if (files.isEmpty()) return
-        to.clipData = ClipData.newRawUri(null, files.first()).apply { files.drop(1).forEach { addItem(ClipData.Item(it)) } }
-        to.putExtra(EXTRA_SHARED, true)
+        to.putStringArrayListExtra(EXTRA_SHARED, files.mapTo(ArrayList()) { it.toString() })
+        val readable = files.filter {
+            context.checkUriPermission(it, Process.myPid(), Process.myUid(), Intent.FLAG_GRANT_READ_URI_PERMISSION) ==
+                PackageManager.PERMISSION_GRANTED
+        }
+        if (readable.isEmpty()) return
+        to.clipData = ClipData.newRawUri(null, readable.first()).apply { readable.drop(1).forEach { addItem(ClipData.Item(it)) } }
         to.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 
     /** The files [passOn] put into [intent], once. */
     fun take(intent: Intent): List<Uri> {
-        if (!intent.hasExtra(EXTRA_SHARED)) return emptyList()
+        val files = intent.getStringArrayListExtra(EXTRA_SHARED) ?: return emptyList()
         intent.removeExtra(EXTRA_SHARED)
-        val clip = intent.clipData ?: return emptyList()
-        return (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri }
+        return files.map(Uri::parse)
     }
 }

@@ -35,6 +35,15 @@
 
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+        </activity>
+        <!-- Files from other apps ("Share", "Open with"). -->
+        <activity
+            android:name=".ui.activity.ReceiveActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
             <!-- An export sent to the app: imported like a picked file. Excel's
                  type is what many apps give a CSV. -->
             <intent-filter>
