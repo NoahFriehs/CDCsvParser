@@ -95,6 +95,19 @@ object FlowLines {
         val partner: String,
         val purpose: String,
         val recurring: Boolean,
+        /** The [Recipient.name] it belongs to. */
+        val recipient: String,
+    )
+
+    /** Who got money the app has no link, ruling or category for; [eur] is the sum of the [payments], positive. */
+    data class Recipient(
+        val name: String,
+        val payments: Int,
+        val eur: Double,
+        val firstDay: LocalDate,
+        val lastDay: LocalDate,
+        val recurring: Boolean,
+        val ibans: List<String>,
     )
 
     data class Subscription(
@@ -169,6 +182,7 @@ object FlowLines {
         val foreign: Int,
         val noBank: Boolean,
         val suggested: List<Suggested> = emptyList(),
+        val recipients: List<Recipient> = emptyList(),
     ) {
         /** Who pays money in. The other destinations are where it goes. */
         val sources: List<Destination> get() = destinations.filter { it.kind == Kind.INCOME }
@@ -209,6 +223,7 @@ object FlowLines {
         val fresh = mutableListOf<Fresh>()
         val flows = mutableListOf<Flow>()
         val suggested = mutableListOf<Suggested>()
+        val recipients = mutableListOf<Recipient>()
         var measured: Measured? = null
         var foreign = 0
         var noBank = false
@@ -229,6 +244,7 @@ object FlowLines {
                     val after = num(f[4])
                     if (day != null && before != null && after != null) jumps += Jump(text(f[1]), day, before, after)
                 }
+                "FG" -> dropped.read("FG", recipientOf(f))?.let { recipients += it }
                 "FQ" -> dropped.read("FQ", suggestedOf(f))?.let { suggested += it }
                 "FE" -> if (dropped.fits("FE", f.size == 4)) {
                     val year = f[1].toIntOrNull()
@@ -256,7 +272,7 @@ object FlowLines {
         dropped.report()
         return Data(
             months, destinations, links, unmatched, subscriptions, salaries, jumps, fees, fresh, measured, flows,
-            foreign, noBank, suggested,
+            foreign, noBank, suggested, recipients,
         )
     }
 
@@ -378,10 +394,23 @@ object FlowLines {
     }
 
     private fun unmatchedOf(f: List<String>): Unmatched? {
-        if (f.size != 7) return null
+        if (f.size != 8) return null
         val day = dayOf(f[2]) ?: return null
         val eur = num(f[3]) ?: return null
-        return Unmatched(f[1], day, eur, text(f[4]), text(f[5]), f[6] == "1")
+        return Unmatched(f[1], day, eur, text(f[4]), text(f[5]), f[6] == "1", text(f[7]))
+    }
+
+    private fun recipientOf(f: List<String>): Recipient? {
+        if (f.size != 8) return null
+        return Recipient(
+            name = text(f[1]),
+            payments = f[2].toIntOrNull() ?: return null,
+            eur = num(f[3]) ?: return null,
+            firstDay = dayOf(f[4]) ?: return null,
+            lastDay = dayOf(f[5]) ?: return null,
+            recurring = f[6] == "1",
+            ibans = text(f[7]).split('|').filter { it.isNotEmpty() },
+        )
     }
 
     private fun subscriptionOf(f: List<String>): Subscription? {

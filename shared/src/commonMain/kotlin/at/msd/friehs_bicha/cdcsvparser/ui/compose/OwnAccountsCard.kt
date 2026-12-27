@@ -3,10 +3,13 @@ package at.msd.friehs_bicha.cdcsvparser.ui.compose
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -19,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
@@ -32,6 +36,8 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_own_ask_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_own_ask_save
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_own_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_own_iban
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_iban_copied
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_iban_copy
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_own_invalid
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_own_label
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_rejected
@@ -43,11 +49,15 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_use_none
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_use_none_help
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_use_own
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_use_own_help
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_copy_24
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_copy_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ok
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberClipboard
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -72,9 +82,9 @@ internal fun OwnAccountsCard(suggested: List<FlowLines.Suggested>, onChanged: ()
                     onDelete = { section.delete(a) },
                     onUndo = section.lineOf(a)?.let(section::undoOf),
                 ) {
-                    Text(a.label.ifEmpty { a.iban }, style = MaterialTheme.typography.bodyLarge)
-                    val use = stringResource(useLabel(a.use))
-                    Text(if (a.label.isEmpty()) use else "${a.iban} · $use", style = MaterialTheme.typography.bodySmall)
+                    if (a.label.isNotEmpty()) Text(a.label, style = MaterialTheme.typography.bodyLarge)
+                    IbanLine(a.iban)
+                    Text(stringResource(useLabel(a.use)), style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -123,7 +133,8 @@ fun SuggestedAccounts(
                     val detail = pluralStringResource(
                         Res.plurals.flows_dest_detail, a.rows, a.rows, DateFormats.day(a.firstDay), DateFormats.day(a.lastDay),
                     )
-                    TaxRow("${a.iban}\n$detail", StringHelper.formatAmountToString(a.outEur))
+                    IbanLine(a.iban)
+                    TaxRow(detail, StringHelper.formatAmountToString(a.outEur))
                     val use = uses[a.iban]
                     UseChoice(use) { uses[a.iban] = it }
                     if (use == FlowLines.OwnUse.INVEST || use == FlowLines.OwnUse.CARD) {
@@ -150,11 +161,36 @@ fun SuggestedAccounts(
     }
 }
 
+/** An IBAN with a button that copies it, to look it up in the bank's app. */
+@Composable
+internal fun IbanLine(iban: String) {
+    val copy = rememberClipboard()
+    val snackbar = LocalSnackbarHost.current
+    val scope = rememberCoroutineScope()
+    val copied = stringResource(Res.string.flows_iban_copied)
+    val failed = stringResource(Res.string.log_copy_failed)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(iban, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        IconButton(
+            onClick = {
+                val text = if (copy("IBAN", iban)) copied else failed
+                scope.launch { snackbar?.showNow(text) }
+            },
+        ) {
+            Icon(painterResource(Res.drawable.ic_copy_24), contentDescription = stringResource(Res.string.flows_iban_copy, iban))
+        }
+    }
+}
+
 /** What an account is for, with the meaning of the chosen one. */
 @Composable
-private fun UseChoice(selected: FlowLines.OwnUse?, onSelect: (FlowLines.OwnUse) -> Unit) {
+internal fun UseChoice(
+    selected: FlowLines.OwnUse?,
+    uses: List<FlowLines.OwnUse> = FlowLines.OwnUse.entries,
+    onSelect: (FlowLines.OwnUse) -> Unit,
+) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FlowLines.OwnUse.entries.forEach { use ->
+        uses.forEach { use ->
             FilterChip(selected = use == selected, onClick = { onSelect(use) }, label = { Text(stringResource(useLabel(use))) })
         }
     }

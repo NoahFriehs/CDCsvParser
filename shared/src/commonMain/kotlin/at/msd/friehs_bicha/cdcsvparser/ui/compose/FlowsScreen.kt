@@ -96,7 +96,6 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_partial_bank
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_per_period
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_raise_alerts
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_raise_alerts_help
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_recurring
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_rejected
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_salary_note
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_sankey_all
@@ -111,9 +110,6 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_subscriptions
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_teach_kind
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_teach_link
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_teach_none
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_teach_title
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_unmatched
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_unmatched_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_years
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_payments_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ok
@@ -137,7 +133,7 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** How many rows a list card shows before "show all". */
-private const val LIST_PREVIEW = 8
+internal const val LIST_PREVIEW = 8
 
 /** A source whose newest row is older than this reads as stale. */
 private const val STALE_DAYS = 45L
@@ -254,7 +250,7 @@ fun FlowsContent(
         }
         SourcesCard(data)
         DestinationsCard(data)
-        UnmatchedCard(data, onChanged)
+        UnexplainedCard(data, onChanged)
         LinksCard(data, onChanged)
         SubscriptionsCard(data)
         SalaryCard(data.salariesByAge, stringResource(Res.string.flows_salary_note), data.jumps)
@@ -433,28 +429,9 @@ private fun howLabel(how: FlowLines.How): StringResource = when (how) {
     FlowLines.How.TAUGHT -> Res.string.flows_how_taught
 }
 
-@Composable
-private fun UnmatchedCard(data: FlowLines.Data, onChanged: () -> Unit) {
-    if (data.unmatched.isEmpty()) return
-    var all by remember { mutableStateOf(false) }
-    var teaching by remember { mutableStateOf<FlowLines.Unmatched?>(null) }
-    TaxCard(stringResource(Res.string.flows_unmatched)) {
-        TaxNote(stringResource(Res.string.flows_unmatched_hint))
-        (if (all) data.unmatched else data.unmatched.take(LIST_PREVIEW)).forEach { u ->
-            val detail = DateFormats.day(u.day) + (if (u.recurring) " · " + stringResource(Res.string.flows_recurring) else "")
-            val name = Privacy.maskFigures(listOf(u.partner, u.purpose).filter { it.isNotEmpty() }.distinct().joinToString(" · "))
-            TaxRow("$name\n$detail", money(u.eur), onClick = { teaching = u })
-        }
-        if (!all && data.unmatched.size > LIST_PREVIEW) {
-            TaxNote(stringResource(Res.string.flows_show_all, data.unmatched.size)) { all = true }
-        }
-    }
-    teaching?.let { u -> TeachDialog(u, onDone = { teaching = null; onChanged() }, onDismiss = { teaching = null }) }
-}
-
 /** The user's ruling on one outflow, whatever the app read into it: a kind, or a link to one broker row nearby. */
 @Composable
-private fun RulingChoices(bankKey: String, onDone: () -> Unit) {
+internal fun RulingChoices(bankKey: String, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     var rejected by remember { mutableStateOf(false) }
     val candidates by produceState<List<FlowLines.Candidate>?>(null, bankKey) {
@@ -498,24 +475,6 @@ private fun RulingChoices(bankKey: String, onDone: () -> Unit) {
             Text(stringResource(Res.string.flows_rejected), color = MaterialTheme.colorScheme.error)
         }
     }
-}
-
-/** An outflow the app could not explain, and what the user says it is. */
-@Composable
-private fun TeachDialog(row: FlowLines.Unmatched, onDone: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.flows_teach_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
-                Text(Privacy.maskFigures(listOf(row.partner, row.purpose).filter { it.isNotEmpty() }.distinct().joinToString(" · ")))
-                Text(DateFormats.day(row.day) + " · " + money(row.eur), style = MaterialTheme.typography.bodySmall)
-                RulingChoices(row.bankKey, onDone)
-            }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
-    )
 }
 
 @Composable

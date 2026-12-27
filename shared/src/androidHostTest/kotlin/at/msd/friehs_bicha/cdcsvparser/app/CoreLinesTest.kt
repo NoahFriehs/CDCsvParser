@@ -67,6 +67,8 @@ class CoreLinesTest {
         assertEquals(core.of("FD"), data.destinations.size)
         assertEquals(core.of("FK"), data.links.size)
         assertEquals(core.of("FU"), data.unmatched.size)
+        assertEquals(core.of("FG"), data.recipients.size)
+        assertEquals(data.recipients.associate { it.name to it.payments }, data.unmatched.groupingBy { it.recipient }.eachCount())
         assertEquals(core.of("FA"), data.subscriptions.size)
         assertEquals(core.of("FP"), data.salaries.size)
         assertEquals(emptyMap<String, Any>(), dropped)

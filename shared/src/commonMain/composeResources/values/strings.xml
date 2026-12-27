@@ -1635,7 +1635,12 @@
     <string name="flows_how_topup">tops up a card</string>
     <string name="flows_how_taught">set by you</string>
     <string name="flows_unmatched">Unexplained outflows</string>
-    <string name="flows_unmatched_hint">Counted as spending. Tap one to say what it was.</string>
+    <string name="flows_unmatched_hint">Counted as spending, but without a category. Tap a recipient to say what it was: the answer covers all payments to them, later ones too.</string>
+    <string name="flows_who_category">What was it spent on?</string>
+    <string name="flows_who_account">Or is it an account of yours?</string>
+    <string name="flows_who_payments">Payments (tap one to answer only for it)</string>
+    <string name="flows_iban_copy">Copy IBAN %1$s</string>
+    <string name="flows_iban_copied">IBAN copied</string>
     <string name="flows_recurring">recurring</string>
     <string name="flows_teach_title">What was this?</string>
     <string name="flows_teach_kind">Mark as</string>

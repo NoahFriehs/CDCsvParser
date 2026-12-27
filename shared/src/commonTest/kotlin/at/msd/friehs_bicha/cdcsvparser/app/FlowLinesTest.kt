@@ -21,8 +21,8 @@ class FlowLinesTest {
         "FK;mp:stmk:WITHDRAWAL:B02|2025-01-05|-50000;INVEST;EXACT;2025-01-05;-500;Trade Republic;" +
             "trc:f01|2025-01-07|50000|Transfer;2025-01-07;500;tr;-",
         "FK;k2;SPEND;TAUGHT;2025-01-05;-500;Trade Republic;-;-;0;-;t2",
-        "FU;k3;2025-01-12;-1000;Me Savings;Sparen;0",
-        "FU;k4;2025-01-15;-9.99;Streaming AG;-;1",
+        "FU;k3;2025-01-12;-1000;Me Savings;Sparen;0;Me Savings",
+        "FU;k4;2025-01-15;-9.99;Streaming AG;-;1;Streaming AG",
         "FA;CR1;MD1;Streaming AG;4;12.99;9.99;2025-01-15;2025-04-15;1",
         "FA;-;MD2;Gym;1;30;30;2025-04-01;2025-04-01;0",
         "FP;AT11;Employer GmbH;5;15300;3150;2025-05-02",
@@ -187,6 +187,21 @@ class FlowLinesTest {
         }
         assertNull(FlowLines.parseOwnAccount("OA;oa-1;$iban;-;SPARE"))
         assertEquals(FlowLines.ownId(iban), FlowLines.ownId("at00 0000 0000 0000 0055"))
+    }
+
+    @Test
+    fun readsTheUnexplainedRecipients() {
+        val d = FlowLines.parse(
+            listOf(
+                "FG;Erika Muster;2;400;2025-01-05;2025-02-05;0;AT000000000000000081|AT000000000000000082",
+                "FU;k;2025-01-05;-100;Erika Muster;Danke;0;Erika Muster", "FG;Kiosk;1;7;2025-03-07;2025-03-07;1;-", "FG;bad",
+            ),
+        )
+        assertEquals(listOf("AT000000000000000081", "AT000000000000000082"), d.recipients[0].ibans)
+        assertEquals(400.0, d.recipients[0].eur, 1e-9)
+        assertEquals("Erika Muster", d.unmatched.single().recipient)
+        assertEquals(emptyList(), d.recipients[1].ibans)
+        assertTrue(d.recipients[1].recurring)
     }
 
     @Test

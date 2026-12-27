@@ -1625,7 +1625,12 @@
     <string name="flows_how_topup">lädt eine Karte auf</string>
     <string name="flows_how_taught">von Ihnen festgelegt</string>
     <string name="flows_unmatched">Ungeklärte Abflüsse</string>
-    <string name="flows_unmatched_hint">Als Ausgaben gezählt. Tippen Sie auf einen, um festzulegen, was er war.</string>
+    <string name="flows_unmatched_hint">Als Ausgaben gezählt, aber ohne Kategorie. Tippen Sie auf einen Empfänger, um festzulegen, was es war: Die Antwort gilt für alle Zahlungen an ihn, auch für spätere.</string>
+    <string name="flows_who_category">Wofür wurde es ausgegeben?</string>
+    <string name="flows_who_account">Oder ist es ein Konto von Ihnen?</string>
+    <string name="flows_who_payments">Zahlungen (tippen Sie auf eine, um nur diese festzulegen)</string>
+    <string name="flows_iban_copy">IBAN %1$s kopieren</string>
+    <string name="flows_iban_copied">IBAN kopiert</string>
     <string name="flows_recurring">regelmäßig</string>
     <string name="flows_teach_title">Was war das?</string>
     <string name="flows_teach_kind">Markieren als</string>
