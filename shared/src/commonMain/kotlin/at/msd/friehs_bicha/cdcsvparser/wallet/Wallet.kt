@@ -48,3 +48,6 @@ fun isRowOf(tx: Transaction, wallet: Wallet): Boolean = tx.walletId == wallet.wa
     // The core names one wallet per row; a sale, a buy from cash and a swap move two.
     !tx.isCard && !wallet.isCard && !wallet.isOutsideWallet &&
     (tx.currencyType == wallet.currencyType || tx.toCurrency == wallet.currencyType)
+
+/** Without the outside wallets, the other side of coins moved in or out. */
+fun List<Wallet>.held(): List<Wallet> = filterNot { it.isOutsideWallet }

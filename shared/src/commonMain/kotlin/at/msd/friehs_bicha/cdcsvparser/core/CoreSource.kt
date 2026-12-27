@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
+import at.msd.friehs_bicha.cdcsvparser.wallet.held
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
@@ -49,6 +50,12 @@ interface CoreSource {
     val cardTransactionsFeed: CoreFeed<ArrayList<Transaction>>
     val walletsFeed: CoreFeed<ArrayList<Wallet>>
     val allWalletsFeed: CoreFeed<ArrayList<Wallet>>
+
+    /**
+     * The wallets of what the user holds. [walletsFeed] also carries the outside wallets, the other
+     * side of coins moved in or out: only the Holdings page and a lookup by row or name read it raw.
+     */
+    val heldWallets: List<Wallet> get() = walletsFeed.value.orEmpty().held()
 
     /** The C++ core's own log file (settings screen target). */
     val logFilePath: String

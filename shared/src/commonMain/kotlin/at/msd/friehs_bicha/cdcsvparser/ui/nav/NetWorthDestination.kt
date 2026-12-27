@@ -71,7 +71,7 @@ class NetWorthViewModel(
     private val core: CoreSource = Core,
     private val sheet: SheetSource = CoreSheet,
     private val io: CoroutineDispatcher = Dispatchers.IO,
-    private val wallets: () -> List<Wallet> = { core.walletsFeed.value.orEmpty() },
+    private val wallets: () -> List<Wallet> = { core.heldWallets },
     private val throttle: RebuildThrottle = RebuildThrottle(),
 ) : ViewModel() {
 

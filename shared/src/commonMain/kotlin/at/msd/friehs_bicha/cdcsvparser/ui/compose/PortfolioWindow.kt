@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.wallet.held
 import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnSeriesBuilder
@@ -39,7 +40,7 @@ internal suspend fun pricedPortfolio(
         history = closes,
         livePrices = live,
         today = LocalDate.now(),
-        costEur = walletCosts(Core.walletsFeed.value.orEmpty()),
+        costEur = walletCosts(Core.heldWallets),
         paid = ReturnSeriesBuilder.paidPerDay(spent, series.uncosted, payable, closes, live),
         paidIn = ReturnSeriesBuilder.paidPerDay(paidIn, emptyList(), payable, closes, live),
         payouts = ReturnSeriesBuilder.payoutsPerDay(payouts, payable),
@@ -109,4 +110,4 @@ internal fun priceHistoryCodes(currencies: Collection<String>): List<String> =
 
 /** Money spent per currency (EUR), summed over its wallets: the cost share of an unpriced holding. */
 internal fun walletCosts(wallets: List<Wallet>): Map<String, Double> =
-    wallets.filterNot { it.isOutsideWallet }.groupBy { it.currencyType }.mapValues { (_, ws) -> ws.sumOf { it.moneySpent.toDouble() } }
+    wallets.held().groupBy { it.currencyType }.mapValues { (_, ws) -> ws.sumOf { it.moneySpent.toDouble() } }

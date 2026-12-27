@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.viewmodel
 
+import at.msd.friehs_bicha.cdcsvparser.wallet.held
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -66,7 +67,7 @@ class TransactionsViewModel(
         core.allWalletsFeed.values
             .map { wallets ->
                 // The other side of a deposit is booked in an outside wallet: nothing the user holds.
-                val list = wallets.filterNot { it.isOutsideWallet }
+                val list = wallets.held()
                 val holdings = list.map {
                     ChipOrder.Holding(it.currencyType, it.amount.toDouble(), eurDenominated = it.isCard)
                 }
