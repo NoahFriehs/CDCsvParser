@@ -42,7 +42,8 @@ class AssistantTest {
                 )
                 q == "FLOWS" -> listOf(
                     "FM;2024-12;1000;400;1;0;100;0;499;1", "FM;2025-01;2000;900;2;50;500;0;548;1", "FM;2025-02;2000;800;0;0;700;0;500;1",
-                    "FM;2025-03;0;120;0;0;0;0;0;0", "FD;INVEST;tr;1300;3;2024-12-02;2025-02-02", "FP;k;Employer;12;24000;2000;2025-02-28",
+                    "FM;2025-03;0;120;0;0;0;0;0;0", "FD;INVEST;tr;1300;3;2024-12-02;2025-02-02",
+                    "FD;INCOME;Employer;24000;12;2024-03-01;2025-02-28", "FD;INCOME;Erika Muster;40;2;2025-01-02;2025-02-02", "FP;k;Employer;12;24000;2000;2025-02-28",
                     "FK;secret;INVEST;EXACT;2025-01-02;500;IBAN text;-;-;0;-;-", "FU;key;2025-01-03;20;Partner;purpose;0", "FE;2025;2;1",
                 )
                 q.startsWith("INCOME;") -> listOf("IM;2026-03;4;1.1;2.9", "IT;4;2.9;2", "II;M:2026-03;9")
@@ -90,6 +91,9 @@ class AssistantTest {
         // The salary line names the payer, never the partner key (an IBAN when the bank row has one).
         assertTrue("FP;Employer;12;24000;2000;2025-02-28" in year.content, year.content)
         assertFalse("FK;" in year.content || "FU;" in year.content)
+        // The notice promises the names of salary payers only: a friend who sent money stays out.
+        assertTrue("FD;INCOME;Employer;24000" in year.content && "FD;INVEST;tr;1300" in year.content, year.content)
+        assertFalse("Erika" in year.content, year.content)
         assertTrue("FM;2024-12" in AssistantTools.run("cash_flows", """{"year":null}""", source).content)
         assertEquals("no bank or card data in 2019", AssistantTools.run("cash_flows", """{"year":2019}""", source).content)
     }

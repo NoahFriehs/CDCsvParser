@@ -447,7 +447,7 @@ private fun SummaryCard(recaps: Recaps, month: YearMonth, endpoint: LlmSummary.E
     TitledCard(stringResource(Res.string.wrapup_summary)) {
         when (val r = reply) {
             is LlmSummary.Reply.Text -> if (revealed) {
-                Text(r.text, style = MaterialTheme.typography.bodyMedium)
+                Text(remember(r.text) { markedText(r.text) }, style = MaterialTheme.typography.bodyMedium)
             } else {
                 Text(
                     stringResource(Res.string.assistant_hidden),

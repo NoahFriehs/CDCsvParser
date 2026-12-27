@@ -308,7 +308,7 @@ private fun EntryView(
                     is AssistantLoop.Outcome.Answer -> {
                         if (o.limited) Note(stringResource(Res.string.assistant_limited))
                         if (revealed) {
-                            SelectionContainer { Text(o.text, style = MaterialTheme.typography.bodyMedium) }
+                            SelectionContainer { Text(remember(o.text) { markedText(o.text) }, style = MaterialTheme.typography.bodyMedium) }
                         } else {
                             Text(
                                 stringResource(Res.string.assistant_hidden),
@@ -363,7 +363,7 @@ private fun RunningAnswer(live: AssistantViewModel.Live?, hidden: Boolean) {
         // The tail only: a reasoning model thinks for pages.
         Note(if (reasoning.length > REASONING_TAIL) "…" + reasoning.takeLast(REASONING_TAIL) else reasoning)
     }
-    if (answer.isNotEmpty()) Text(answer, style = MaterialTheme.typography.bodyMedium)
+    if (answer.isNotEmpty()) Text(remember(answer) { markedText(answer) }, style = MaterialTheme.typography.bodyMedium)
 }
 
 private const val REASONING_TAIL = 600

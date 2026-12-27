@@ -280,8 +280,11 @@ object AssistantTools {
         fun of(kind: String, max: Int) = all.filter { it.second[0] == kind }.take(max).map { it.first }
         // The partner key is an IBAN when the bank row has one: only the name goes out.
         val salaries = of("FP", 5).map { l -> "FP;" + l.split(';').drop(2).joinToString(";") }
+        // An income partner can be a friend who paid a bill back: only the salary payers go out by name.
+        val payers = all.filter { it.second[0] == "FP" }.mapNotNull { it.second.getOrNull(2) }.toSet()
+        val where = all.filter { (_, f) -> f[0] == "FD" && (f.getOrNull(1) != "INCOME" || f.getOrNull(2) in payers) }.take(10).map { it.first }
         // The sums lead: a long result is cut at its end, and the model must not add up the months itself.
-        return sums + "\n" + lines(FLOWS_LEGEND, shown.asReversed() + salaries + of("FD", 10) + of("FE", 10))
+        return sums + "\n" + lines(FLOWS_LEGEND, shown.asReversed() + salaries + where + of("FE", 10))
     }
 
     private fun returns(source: ToolSource): String {
