@@ -167,4 +167,50 @@ class BinanceCryptoComHistoryTest {
         assertNull(src.dailyEur("FUN", today - 1800, today))
         assertEquals(1801, src.dailyEur("FUN", today - 1800, today)!!.size)
     }
+
+    @Test
+    fun `days before EURUSDT opened are converted with the stored USD rate`() {
+        // ADAUSDT trades since 2018, EURUSDT since 2020; the bank rate has no weekend days.
+        val opened = today - 100
+        val stored = (today - 1000..today).filter { it % 7 < 5 }.map { it to 0.9 }
+        var asked = 0
+        val src = BinanceHistorySource(
+            usdRates = { asked++; stored },
+            fetchPage = { pair, startMs, endMs ->
+                val (listed, price) = when (pair) {
+                    "ADAUSDT" -> 0L to 0.5
+                    "EURUSDT" -> opened to 1.25
+                    else -> return@BinanceHistorySource null
+                }
+                (maxOf(startMs / dayMs, listed)..minOf(endMs / dayMs, today)).take(1000).map { Candle(it, price) }
+            },
+        )
+        val series = src.dailyEur("ADA", today - 400, today)!!.toMap()
+        assertEquals(401, series.size)
+        assertEquals(0.45, series.getValue(today - 400), 1e-12)
+        assertEquals(0.4, series.getValue(opened), 1e-12)   // the coin market's own rate wins
+        src.dailyEur("ADA", today - 400, today)
+        assertEquals(1, asked)
+    }
+
+    @Test
+    fun `a blocked Binance leaves the Crypto com coins their stored USD rate`() {
+        val binance = BinanceHistorySource(usdRates = { (today - 50..today).map { it to 0.9 } }, fetchPage = { _, _, _ -> null })
+        val cro = CryptoComHistorySource(
+            eurPerUsd = binance::eurPerUsd,
+            fetchPage = { _, startMs, endMs -> (startMs / dayMs..minOf(endMs / dayMs, today)).toList().takeLast(300).map { Candle(it, 0.1) } },
+        )
+        val series = cro.dailyEur("CRO", today - 10, today)!!
+        assertEquals(11, series.size)
+        assertEquals(0.09, series.last().second, 1e-12)
+    }
+
+    @Test
+    fun `no stored rate is asked for while EURUSDT covers the window`() {
+        val src = BinanceHistorySource(
+            usdRates = { error("not needed") },
+            fetchPage = { _, startMs, endMs -> (startMs / dayMs..minOf(endMs / dayMs, today)).take(1000).map { Candle(it, 1.25) } },
+        )
+        assertEquals(11, src.dailyEur("USDT", today - 10, today)!!.size)
+    }
 }

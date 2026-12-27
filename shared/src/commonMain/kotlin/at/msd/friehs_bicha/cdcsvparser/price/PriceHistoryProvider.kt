@@ -444,7 +444,12 @@ class PriceHistoryProvider(
  * re-created on every screen visit, so a changed key applies on the next.
  */
 private fun defaultDeepChain(): DeepHistoryChain {
-    val binance = BinanceHistorySource()
+    val binance = BinanceHistorySource(
+        usdRates = {
+            StockPriceStore.refreshFxSync("USD")
+            FiatCash.dailyEur("USD").orEmpty()
+        },
+    )
     return DeepHistoryChain(
         listOf(
             BitstampHistorySource(),

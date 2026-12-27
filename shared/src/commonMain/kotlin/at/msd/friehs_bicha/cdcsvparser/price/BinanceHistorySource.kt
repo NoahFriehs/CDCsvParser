@@ -20,6 +20,8 @@ import at.msd.friehs_bicha.cdcsvparser.util.sortedByKey
  */
 class BinanceHistorySource(
     private val api: BinanceApi = PriceApi.binance,
+    /** EUR per USD by day, for the days `EURUSDT` has no close for; asked at most once per pass. */
+    private val usdRates: () -> List<Pair<Long, Double>> = { emptyList() },
     fetchPage: ((String, Long, Long) -> List<Candle>?)? = null,
 ) : DeepHistorySource {
 
@@ -32,6 +34,9 @@ class BinanceHistorySource(
     /** EURUSDT closes by day, fetched once per window and shared with [eurPerUsd]. */
     private var eurUsdt: Map<Long, Double> = emptyMap()
     private var eurUsdtFrom = Long.MAX_VALUE
+
+    /** The [usdRates] by day; null = not needed so far. */
+    private var usdStored: Map<Long, Double>? = null
 
     override fun dailyEur(symbol: String, fromDay: Long, toDay: Long): List<Pair<Long, Double>>? {
         val sym = symbol.uppercase()
@@ -60,7 +65,8 @@ class BinanceHistorySource(
 
     /**
      * EUR per USDT by day over [fromDay]..[toDay] (1 / the `EURUSDT` close),
-     * fetched once and widened when an older window is asked.
+     * fetched once and widened when an older window is asked. The days before
+     * its first close (all of them when Binance does not answer) take [usdRates].
      */
     fun eurPerUsd(fromDay: Long, toDay: Long): List<Pair<Long, Double>> {
         if (fromDay < eurUsdtFrom && !passExhausted) {
@@ -70,12 +76,19 @@ class BinanceHistorySource(
                 eurUsdtFrom = fromDay
             }
         }
-        return eurUsdt.filterKeys { it in fromDay..toDay }.sortedByKey().map { it.key to it.value }
+        val first = eurUsdt.keys.minOrNull() ?: Long.MAX_VALUE
+        val before = if (fromDay < first) {
+            (usdStored ?: usdRates().toMap().also { usdStored = it }).filterKeys { it < first }
+        } else {
+            emptyMap()
+        }
+        return (before + eurUsdt).filterKeys { it in fromDay..toDay }.sortedByKey().map { it.key to it.value }
     }
 
     /** The EUR-per-USDT rate valid on [day]: that day's, else the last one at most [MAX_RATE_GAP_DAYS] before. */
     private fun rateOn(day: Long): Double? =
         (0..MAX_RATE_GAP_DAYS).firstNotNullOfOrNull { eurUsdt[day - it] }
+            ?: (0..MAX_RATE_GAP_DAYS).firstNotNullOfOrNull { usdStored?.get(day - it) }
 
     /** Forward pagination over [fromDay]..[toDay]; null = not served, or a page failed. */
     private fun daily(pair: String, fromDay: Long, toDay: Long): List<Pair<Long, Double>>? {
