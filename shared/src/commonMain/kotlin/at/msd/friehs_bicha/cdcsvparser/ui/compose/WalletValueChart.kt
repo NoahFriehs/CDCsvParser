@@ -16,7 +16,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_series_summary
-import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.investedStepIndexes
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
@@ -127,9 +126,7 @@ internal fun WalletValueChart(
             rangeProvider = range.provider,
         ),
         startAxis = rememberMoneyStartAxis(labelColor, gridColor, range = range),
-        bottomAxis = rememberIndexBottomAxis(labelColor, points.size, xLabels = 4, key = points, edgeToEdge = true) { i ->
-            points.getOrNull(i)?.first?.let(DateFormats::shortDay) ?: ""
-        },
+        bottomAxis = rememberBucketAxis(labelColor, remember(points) { points.map { it.first.toString() } }, TimeFrame.DAY),
         decorations = remember(probe) { listOf(probe) },
     )
     val model = remember(values, investedSteps, dots) {

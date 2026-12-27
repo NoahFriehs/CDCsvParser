@@ -278,11 +278,12 @@ private fun circles(color: Color, count: Int): LineCartesianLayer.PointProvider?
 
 /** The x axis of the bucket charts ([timeTicks]). */
 @Composable
-private fun rememberBucketAxis(labelColor: Color, keys: List<String>, timeFrame: TimeFrame): HorizontalAxis<Axis.Position.Horizontal.Bottom> {
+internal fun rememberBucketAxis(labelColor: Color, keys: List<String>, timeFrame: TimeFrame): HorizontalAxis<Axis.Position.Horizontal.Bottom> {
     val ticks = remember(keys, timeFrame) { timeTicks(keys, timeFrame) }
-    return rememberTickBottomAxis(labelColor, key = ticks, spacing = ticks.spacing, offset = ticks.offset, edgeToEdge = true) { i ->
-        keys.getOrNull(i)?.let(ticks.label) ?: ""
-    }
+    val label = { i: Int -> keys.getOrNull(i)?.let(ticks.label) ?: "" }
+    // A label on every point has the room to move in from the edges.
+    if (ticks.indices.size == keys.size) return rememberIndexBottomAxis(labelColor, keys.size, keys.size.coerceAtLeast(1), key = ticks, edgeToEdge = true, xLabel = label)
+    return rememberTickBottomAxis(labelColor, key = ticks, itemPlacer = remember(ticks) { TickPlacer(ticks.indices) }, xLabel = label)
 }
 
 /**

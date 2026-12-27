@@ -23,6 +23,8 @@ import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import com.patrykandpatrick.vico.compose.cartesian.CartesianDrawingContext
+import com.patrykandpatrick.vico.compose.cartesian.layer.CartesianLayerDimensions
+import com.patrykandpatrick.vico.compose.cartesian.CartesianMeasuringContext
 import com.patrykandpatrick.vico.compose.cartesian.Zoom
 import com.patrykandpatrick.vico.compose.cartesian.axis.Axis
 import com.patrykandpatrick.vico.compose.cartesian.axis.HorizontalAxis
@@ -104,17 +106,18 @@ internal fun rememberIndexBottomAxis(
     key: Any?,
     edgeToEdge: Boolean = false,
     xLabel: (Int) -> String,
-): HorizontalAxis<Axis.Position.Horizontal.Bottom> =
-    rememberTickBottomAxis(labelColor, key, ceil(count.toDouble() / xLabels).toInt().coerceAtLeast(1), offset = 0, edgeToEdge, xLabel)
+): HorizontalAxis<Axis.Position.Horizontal.Bottom> {
+    val spacing = ceil(count.toDouble() / xLabels).toInt().coerceAtLeast(1)
+    val placer = remember(spacing, edgeToEdge) { HorizontalAxis.ItemPlacer.aligned(spacing = { spacing }, shiftExtremeLabels = edgeToEdge) }
+    return rememberTickBottomAxis(labelColor, key, placer, xLabel)
+}
 
-/** [rememberIndexBottomAxis] with the labels at every [spacing]-th index from [offset] on. */
+/** [rememberIndexBottomAxis] with the labels where [itemPlacer] puts them. */
 @Composable
 internal fun rememberTickBottomAxis(
     labelColor: Color,
     key: Any?,
-    spacing: Int,
-    offset: Int,
-    edgeToEdge: Boolean,
+    itemPlacer: HorizontalAxis.ItemPlacer,
     xLabel: (Int) -> String,
 ): HorizontalAxis<Axis.Position.Horizontal.Bottom> {
     val formatter = remember(key) {
@@ -126,10 +129,47 @@ internal fun rememberTickBottomAxis(
         valueFormatter = formatter,
         tick = null,
         guideline = null,
-        itemPlacer = remember(spacing, offset, edgeToEdge) {
-            HorizontalAxis.ItemPlacer.aligned(spacing = { spacing }, offset = { offset }, shiftExtremeLabels = edgeToEdge)
-        },
+        itemPlacer = itemPlacer,
     )
+}
+
+/**
+ * Labels centered on the given x [indices], and nowhere else. The library's
+ * own placer moves the first and the last label in from the edges, onto
+ * their neighbours.
+ */
+internal class TickPlacer(indices: List<Int>) : HorizontalAxis.ItemPlacer {
+    private val values = indices.map { it.toDouble() }
+
+    override fun getShiftExtremeLabels(context: CartesianMeasuringContext): Boolean = false
+
+    override fun getLabelValues(
+        context: CartesianDrawingContext,
+        visibleXRange: ClosedFloatingPointRange<Double>,
+        fullXRange: ClosedFloatingPointRange<Double>,
+        maxLabelWidth: Float,
+    ): List<Double> = values
+
+    override fun getWidthMeasurementLabelValues(
+        context: CartesianMeasuringContext,
+        layerDimensions: CartesianLayerDimensions,
+        fullXRange: ClosedFloatingPointRange<Double>,
+    ): List<Double> = values
+
+    override fun getHeightMeasurementLabelValues(
+        context: CartesianMeasuringContext,
+        layerDimensions: CartesianLayerDimensions,
+        fullXRange: ClosedFloatingPointRange<Double>,
+        maxLabelWidth: Float,
+    ): List<Double> = values
+
+    override fun getStartLayerMargin(
+        context: CartesianMeasuringContext, layerDimensions: CartesianLayerDimensions, tickThickness: Float, maxLabelWidth: Float,
+    ): Float = 0f
+
+    override fun getEndLayerMargin(
+        context: CartesianMeasuringContext, layerDimensions: CartesianLayerDimensions, tickThickness: Float, maxLabelWidth: Float,
+    ): Float = 0f
 }
 
 /** No scrolling: the charts show all their data at once. */

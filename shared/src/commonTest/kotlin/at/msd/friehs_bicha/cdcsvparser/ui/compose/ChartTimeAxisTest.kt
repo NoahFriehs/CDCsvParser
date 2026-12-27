@@ -13,17 +13,17 @@ class ChartTimeAxisTest {
     private val start = LocalDate(2026, 12, 20)
     private fun day(n: Int) = start.plus(n, DateTimeUnit.DAY)
 
-    /** Windows of [minutes] over [days] days, beginning at 16:00. */
+    /** Windows of [minutes] over [days] days, beginning at 12:00. */
     private fun windows(days: Int, minutes: Int): List<String> {
         val perDay = 24 * 60 / minutes
-        val first = 16 * 60 / minutes
+        val first = 12 * 60 / minutes
         return (first until first + days * perDay).map { i ->
             val m = (i % perDay) * minutes
             "${day(i / perDay)} ${(m / 60).toString().padStart(2, '0')}:${(m % 60).toString().padStart(2, '0')}"
         }
     }
 
-    private fun labels(keys: List<String>, frame: TimeFrame) = timeTicks(keys, frame).let { t -> t.indices(keys.size).map { it to t.label(keys[it]) } }
+    private fun labels(keys: List<String>, frame: TimeFrame) = timeTicks(keys, frame).let { t -> t.indices.map { it to t.label(keys[it]) } }
 
     @Test
     fun aWeekNamesEachOfItsDaysAtMidnight() {
@@ -34,15 +34,26 @@ class ChartTimeAxisTest {
     }
 
     @Test
-    fun aMonthNamesEveryFifthDay() {
+    fun aMonthNamesEveryFourthDay() {
         val labels = labels(windows(30, 360), TimeFrame.HOURS_6).map { it.second }
-        assertEquals(listOf(1, 6, 11, 16, 21, 26).map { DateFormats.dayMonth(day(it)) }, labels)
+        assertEquals(listOf(3, 7, 11, 15, 19, 23, 27).map { DateFormats.dayMonth(day(it)) }, labels)
+    }
+
+    /** A centered label at the very edge would be cut off or pushed onto its neighbour. */
+    @Test
+    fun noLabelSitsAtTheEdge() {
+        // The last day began a quarter of an hour ago.
+        val keys = windows(7, 15).let { all -> all.take(all.indexOfLast { it.endsWith(" 00:00") } + 2) }
+        val at = labels(keys, TimeFrame.MINUTES_15).map { it.first }
+        assertEquals(6, at.size)
+        assertTrue(at.all { it > keys.size * 0.03 && it < keys.size * 0.97 })
+        assertTrue(at.zipWithNext { a, b -> b - a }.all { it == 96 })
     }
 
     @Test
     fun oneDayNamesItsHours() {
         val labels = labels(windows(1, 15).take(24), TimeFrame.MINUTES_15).map { it.second }
-        assertEquals(listOf("16:00", "17:30", "19:00", "20:30"), labels)
+        assertEquals(listOf("12:45", "14:15", "15:45", "17:15"), labels)
     }
 
     @Test
@@ -54,6 +65,7 @@ class ChartTimeAxisTest {
         assertEquals(5, years.size)
         assertEquals(5, years.distinct().size)
         assertTrue(labels(emptyList(), TimeFrame.DAY).isEmpty())
+        assertEquals(3, labels((0 until 3).map { day(it).toString() }, TimeFrame.DAY).size)
     }
 
     @Test
