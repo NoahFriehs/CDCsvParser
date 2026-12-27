@@ -24,6 +24,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.IncomeLines
 import at.msd.friehs_bicha.cdcsvparser.app.SpendingLines
 import at.msd.friehs_bicha.cdcsvparser.app.SummaryDelta
 import at.msd.friehs_bicha.cdcsvparser.app.networth.NetWorthBridge
+import at.msd.friehs_bicha.cdcsvparser.app.networth.NetWorthOrigin
 import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyKind
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_signup_pw_to_short
@@ -251,6 +252,21 @@ fun ClassFlowPreview() = Themed {
         )
         val labels = ClassFlow.Labels("Crypto", "Missing", "Overdrawn", { it.depot }, { "Other ($it)" })
         ClassFlowBody("Crypto", ClassFlow.build(SankeyKind.CRYPTO, places, labels))
+    }
+}
+
+/** Where the net worth came from: a loan and a price gain, nothing tapped. */
+@PreviewTest
+@LightDark
+@Composable
+fun NetWorthOriginPreview() = Themed {
+    Column(Modifier.padding(16.dp)) {
+        val figures = NetWorthOrigin.Figures(
+            portfolioEur = 21_500.0, putIn = NetWorthOrigin.Split(6_000.0, 9_000.0, 900.0), rewards = NetWorthOrigin.Split(700.0, 0.0, 6.0),
+            incomeEur = 250.0, unknownEur = 0.0, cryptoEur = 9_400.0, securitiesEur = 11_200.0, bankEur = 4_800.0, assetsEur = 3_000.0,
+            liabilitiesEur = 2_500.0, estimated = true,
+        )
+        NetWorthOrigin.build(figures)?.let { NetWorthOriginCard(it) }
     }
 }
 

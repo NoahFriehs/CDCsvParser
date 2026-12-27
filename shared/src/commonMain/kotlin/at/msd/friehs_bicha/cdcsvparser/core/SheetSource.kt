@@ -1,5 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.incomeLines
+
 /**
  * The balance-sheet surface of the core: the net-worth snapshot, the
  * sheet lines per kind, the return metrics, the FIRE tracker and the
@@ -36,6 +38,9 @@ interface SheetSource {
     /** What each security paid out, gross ("YYYY-MM-DD;ISIN;eur"). */
     fun payouts(): List<String> = emptyList()
 
+    /** Dividends and interest (the core's INCOME lines). */
+    fun income(): List<String> = emptyList()
+
     /** Adds or replaces one sheet line; false = the core rejected it. */
     fun upsert(line: String): Boolean = false
 
@@ -62,6 +67,8 @@ object CoreSheet : SheetSource {
     override fun paidInOf(currencies: Collection<String>): List<String> = CoreService.query("PAIDIN;" + currencies.joinToString("|"))
 
     override fun payouts(): List<String> = CoreService.query("PAYOUTS")
+
+    override fun income(): List<String> = incomeLines()
 
     override fun upsert(line: String): Boolean = CoreService.sheetUpsert(line)
 

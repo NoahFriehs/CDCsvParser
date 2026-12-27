@@ -389,6 +389,19 @@
     <string name="class_flow_missing">Missing</string>
     <string name="class_flow_overdrawn">Overdrawn</string>
     <string name="class_flow_empty">Nothing with a price lies here.</string>
+    <string name="origin_title">Where it came from</string>
+    <string name="origin_total">Everything together</string>
+    <string name="origin_own">Own money</string>
+    <string name="origin_rewards">Rewards</string>
+    <string name="origin_income">Dividends, interest</string>
+    <string name="origin_gain">Price gains</string>
+    <string name="origin_loss">Price losses</string>
+    <string name="origin_bank">Bank balance</string>
+    <string name="origin_unknown">Unknown</string>
+    <string name="origin_paid_out">Taken out</string>
+    <string name="origin_desc">Where the net worth came from: %1$s</string>
+    <string name="origin_note">Over the whole history. Own money: paid in less taken out. Rewards count at the price of their day. The price gains or losses are the rest up to today's value, so what the imported files miss is in them too.</string>
+    <string name="origin_estimated">Estimated: for some of the old days there is no real price.</string>
     <string name="networth_empty">No data yet - import a file first.</string>
     <!-- Net worth (returns block: core-computed portfolio return metrics) -->
     <string name="performance_title">Performance</string>

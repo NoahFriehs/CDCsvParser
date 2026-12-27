@@ -231,7 +231,10 @@ private fun cadenceLabel(c: IncomeLines.Cadence): StringResource = when (c) {
 }
 
 /** Asks the core which FX rates its rows need, answers them, runs the income query. */
-private fun loadIncome(): IncomeLines.Data {
+private fun loadIncome(): IncomeLines.Data = IncomeLines.parse(incomeLines())
+
+/** The core's income lines with the exchange rates its rows need. */
+internal fun incomeLines(): List<String> {
     val needs = CoreService.query("TAXNEEDS").filter { it.startsWith("FX;") }
     val spec = TaxLines.priceSpec(
         needs,
@@ -239,5 +242,5 @@ private fun loadIncome(): IncomeLines.Data {
         emptyMap(),
         manual = TaxPriceLine.manual(CoreService.sheetLines(TaxPriceLine.KIND)),
     )
-    return IncomeLines.parse(CoreService.query("INCOME;$spec"))
+    return CoreService.query("INCOME;$spec")
 }

@@ -42,6 +42,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.FireOverview
 import at.msd.friehs_bicha.cdcsvparser.app.GoalProgressRow
 import at.msd.friehs_bicha.cdcsvparser.app.NetWorthSnapshot
 import at.msd.friehs_bicha.cdcsvparser.app.networth.NetWorthBridge
+import at.msd.friehs_bicha.cdcsvparser.app.networth.NetWorthOrigin
 import at.msd.friehs_bicha.cdcsvparser.app.networth.NetWorthSankey
 import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyInputs
 import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyKind
@@ -109,6 +110,8 @@ fun NetWorthScreen(
     bank: BankSummary = BankSummary.EMPTY,
     /** The "What changed" bridges per period; null or empty = no card. */
     bridges: List<NetWorthBridge.Bridge>? = null,
+    /** Where the net worth came from; null = no diagram. */
+    origin: NetWorthOrigin.Origin? = null,
     /** What the tracked total leaves out (no price / no rate). */
     residue: UnpricedResidue.Residue = UnpricedResidue.EMPTY,
     /** What lies at which place: read when a class of the diagram is opened. */
@@ -275,6 +278,10 @@ fun NetWorthScreen(
                 } else if (sankey.nodes.any { ClassFlow.kindOf(listOf(it.id)) != null }) {
                     TaxNote(stringResource(Res.string.class_flow_hint))
                 }
+            }
+            if (origin != null) {
+                Spacer(Modifier.height(24.dp))
+                NetWorthOriginCard(origin)
             }
             // The goals card: hidden until the user has a goal (no goals
             // = nothing to show, no empty-state noise on the headline

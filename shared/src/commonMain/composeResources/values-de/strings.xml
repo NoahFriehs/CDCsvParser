@@ -380,6 +380,19 @@
     <string name="class_flow_missing">Fehlt</string>
     <string name="class_flow_overdrawn">Überzogen</string>
     <string name="class_flow_empty">Hier liegt nichts, das einen Kurs hat.</string>
+    <string name="origin_title">Woher es kommt</string>
+    <string name="origin_total">Alles zusammen</string>
+    <string name="origin_own">Eigenes Geld</string>
+    <string name="origin_rewards">Belohnungen</string>
+    <string name="origin_income">Dividenden, Zinsen</string>
+    <string name="origin_gain">Kursgewinne</string>
+    <string name="origin_loss">Kursverluste</string>
+    <string name="origin_bank">Bankguthaben</string>
+    <string name="origin_unknown">Unbekannt</string>
+    <string name="origin_paid_out">Entnommen</string>
+    <string name="origin_desc">Woher das Nettovermögen kommt: %1$s</string>
+    <string name="origin_note">Über den ganzen Verlauf. Eigenes Geld: eingezahlt abzüglich entnommen. Belohnungen zählen zum Kurs ihres Tages. Die Kursgewinne oder -verluste sind der Rest bis zum heutigen Wert, daher steckt auch darin, was in den importierten Dateien fehlt.</string>
+    <string name="origin_estimated">Geschätzt: Für einen Teil der alten Tage gibt es keinen echten Kurs.</string>
     <string name="networth_empty">Noch keine Daten - importieren Sie zuerst eine Datei.</string>
     <!-- Vermögen (Rendite-Block: vom Kern berechnete Portfolio-Renditen) -->
     <string name="performance_title">Performance</string>

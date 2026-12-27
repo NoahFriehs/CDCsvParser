@@ -20,10 +20,12 @@ import at.msd.friehs_bicha.cdcsvparser.app.GoalProgress
 import at.msd.friehs_bicha.cdcsvparser.app.GoalProgressRow
 import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
+import at.msd.friehs_bicha.cdcsvparser.app.IncomeLines
 import at.msd.friehs_bicha.cdcsvparser.app.NetWorthSnapshot
 import at.msd.friehs_bicha.cdcsvparser.app.NonFinancialAssetLine
 import at.msd.friehs_bicha.cdcsvparser.app.networth.BenchmarkComparison
 import at.msd.friehs_bicha.cdcsvparser.app.networth.NetWorthBridge
+import at.msd.friehs_bicha.cdcsvparser.app.networth.NetWorthOrigin
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnSeriesBuilder
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
 import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyInputs
@@ -38,6 +40,7 @@ import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
+import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.BenchmarkChoice
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.pricedPortfolio
@@ -117,6 +120,10 @@ class NetWorthViewModel(
 
     /** The "What changed" bridges per period, the first the default; null before the first build. */
     var bridges by mutableStateOf<List<NetWorthBridge.Bridge>?>(null)
+        private set
+
+    /** Where the net worth came from; null before the first build, or nothing to draw. */
+    var origin by mutableStateOf<NetWorthOrigin.Origin?>(null)
         private set
 
     // The priced returns lines the FIRE query reads its saving and history from.
@@ -275,8 +282,44 @@ class NetWorthViewModel(
         // A new post (a taught link moves the flows) or new prices.
         if (series !== bridgesFor?.first || built.pricedLines != bridgesFor?.second) {
             refreshBridges(series, built.priced)
+            refreshOrigin(series, built.priced, history)
             // Marked only once built: a cancelled build is made up for on the next call.
             bridgesFor = series to built.pricedLines
+        }
+    }
+
+    /** The whole history's parts, from the same priced lines and post as the bridges. */
+    private suspend fun refreshOrigin(series: ChartSeries?, portfolio: ReturnSeriesBuilder.PricedSeries?, history: Map<String, PriceHistoryProvider.DailyPrices>) {
+        if (series == null) return
+        origin = withContext(io) {
+            val (bankLines, sheetLines) = series.netWorth
+            val snapshot = sheetLines.firstNotNullOfOrNull { NetWorthSnapshot.parse(it) } ?: return@withContext null
+            val totals = portfolio?.totals ?: ReturnSeriesBuilder.Totals()
+            val closes = history.mapValues { it.value.points }
+            val securities = ReturnSeriesBuilder.paidCurrencies(totals.values.keys.filter { Securities.isIsin(it) }, closes)
+            val paid = if (securities.isEmpty()) {
+                0.0
+            } else {
+                val spent = untilCoreAnswers { sheet.spentOf(securities) }
+                ReturnSeriesBuilder.paidPerDay(spent, series.uncosted, securities, closes, HeldPrices.fromCache(securities)).values.sum()
+            }
+            val income = IncomeLines.parse(untilCoreAnswers { sheet.income() }).months.sumOf { it.netEur }
+            val bankEur = BankSummary.parseSeries(bankLines).lastOrNull()?.second ?: 0.0
+            NetWorthOrigin.build(
+                NetWorthOrigin.Figures(
+                    portfolioEur = snapshot.trackedAssetsEur - bankEur,
+                    putIn = totals.putIn(paid),
+                    rewards = totals.rewardSplit,
+                    incomeEur = income,
+                    unknownEur = portfolio?.liveOnlyEur ?: 0.0,
+                    cryptoEur = totals.cryptoEur,
+                    securitiesEur = totals.securitiesEur,
+                    bankEur = bankEur,
+                    assetsEur = snapshot.nonFinancialEur,
+                    liabilitiesEur = snapshot.liabilitiesEur,
+                    estimated = portfolio?.estimatedUntil != null,
+                ),
+            )
         }
     }
 
@@ -484,6 +527,7 @@ fun NetWorthDestination(
         onFireClick = onFireClick,
         bank = viewModel.bank,
         bridges = viewModel.bridges,
+        origin = viewModel.origin,
         residue = viewModel.residue,
         places = viewModel::places,
     )

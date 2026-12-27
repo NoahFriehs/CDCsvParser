@@ -4,6 +4,7 @@ import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.PriceSeries
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parsePartSpent
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
+import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.plusDays
 import kotlin.math.abs
@@ -68,6 +69,8 @@ object ReturnSeriesBuilder {
         val invested: PricedSeries? = null,
         /** The empty day before [firstDay]: a window that opens with the first purchase starts at the money paid for it. */
         val opening: String? = null,
+        /** The sums over all [lines], per currency. */
+        val totals: Totals = Totals(),
     ) {
         /** The lines from [backedFrom] on (empty when nothing is backed). */
         val backedLines: List<String>
@@ -75,6 +78,33 @@ object ReturnSeriesBuilder {
                 val from = backedFrom?.toString() ?: return emptyList()
                 return listOfNotNull(opening.takeIf { backedFrom == firstDay }) + lines.filter { it.split(';')[1] >= from }
             }
+    }
+
+    /** What the whole history sums up to, EUR per currency. */
+    data class Totals(
+        /** The money put in, where it is no payment ([paidEur]): the cash, and holdings without a price history. */
+        val flows: Map<String, Double> = emptyMap(),
+        /** The rewards at their day's price. */
+        val rewards: Map<String, Double> = emptyMap(),
+        /** Today's value. */
+        val values: Map<String, Double> = emptyMap(),
+        /** The payments of [paidCurrencies] together. */
+        val paidEur: Double = 0.0,
+    ) {
+        val rewardSplit: NetWorthOrigin.Split get() = splitOf(rewards)
+        val cryptoEur: Double get() = splitOf(values).cryptoEur
+        val securitiesEur: Double get() = splitOf(values).securitiesEur
+
+        /** The money put in per group; [paidSecuritiesEur] = the securities' share of [paidEur]. */
+        fun putIn(paidSecuritiesEur: Double): NetWorthOrigin.Split = splitOf(flows).let {
+            it.copy(cryptoEur = it.cryptoEur + paidEur - paidSecuritiesEur, securitiesEur = it.securitiesEur + paidSecuritiesEur)
+        }
+
+        private fun splitOf(eur: Map<String, Double>): NetWorthOrigin.Split {
+            val (cash, held) = eur.entries.partition { FiatCash.isFiat(it.key) }
+            val (securities, coins) = held.partition { Securities.isIsin(it.key) }
+            return NetWorthOrigin.Split(coins.sumOf { it.value }, securities.sumOf { it.value }, cash.sumOf { it.value })
+        }
     }
 
     /** The holdings whose payments [build] takes as paid: all with a price history. Cash is its own flow. */
@@ -209,6 +239,9 @@ object ReturnSeriesBuilder {
         val lastBonus = HashMap<String, Double>()
         val asPaid = if (paid == null) emptySet() else paidCurrencies(walletDays.keys, history).toSet()
         val cursor = HashMap<String, Int>()
+        val flowSums = HashMap<String, Double>()
+        val rewardSums = HashMap<String, Double>()
+        var paidSum = 0.0
         var lastEstimatedDay: LocalDate? = null
         var estimatedUntil: LocalDate? = null
         var lastEstimatedInvested: LocalDate? = null
@@ -216,6 +249,7 @@ object ReturnSeriesBuilder {
         var day = firstDate
         while (day <= pinDay) {
             var cf = paid?.get(day) ?: 0.0
+            paidSum += cf
             var cashFlow = 0.0
             for ((cur, days) in walletDays) {
                 var i = cursor[cur] ?: 0
@@ -231,11 +265,14 @@ object ReturnSeriesBuilder {
                     // value would void both metrics).
                     val balance = if (cur == "EUR") max(0.0, days[i].balance) else days[i].balance
                     val bonus = days[i].bonus
-                    val inflow = (balance - (lastBalance[cur] ?: 0.0)) - (bonus - (lastBonus[cur] ?: 0.0))
+                    val reward = bonus - (lastBonus[cur] ?: 0.0)
+                    val inflow = (balance - (lastBalance[cur] ?: 0.0)) - reward
+                    if (reward != 0.0) priceAt(cur, days[i].date)?.let { rewardSums[cur] = (rewardSums[cur] ?: 0.0) + reward * it }
                     if (cur !in asPaid) {
                         priceAt(cur, days[i].date)?.let { p ->
                             if (inflow != 0.0) {
                                 cf += inflow * p
+                                flowSums[cur] = (flowSums[cur] ?: 0.0) + inflow * p
                                 if (cur in cash) cashFlow += inflow * p
                             }
                         }
@@ -283,13 +320,15 @@ object ReturnSeriesBuilder {
         val liveOnlyEur = walletDays.keys
             .filter { it != "EUR" && priceSeries[it] == null && livePrices[it] != null }
             .sumOf { (lastBalance[it] ?: 0.0) * (livePrices[it] ?: 0.0) }
+        val values = lastBalance.mapValues { (cur, balance) -> balance * (priceAt(cur, pinDay) ?: 0.0) }
+        val totals = Totals(flowSums, rewardSums, values, paidSum)
         val invested = investedFrom?.let {
             PricedSeries(
                 investedLines, it, backedAfter(lastEstimatedInvested, it), investedEstimatedUntil, liveOnlyEur,
                 opening = "R;" + it.plusDays(-1) + ";" + format(0.0) + ";" + format(0.0) + ";C" + format(0.0),
             )
         }
-        return PricedSeries(lines, firstDate, backedAfter(lastEstimatedDay, firstDate), estimatedUntil, liveOnlyEur, invested)
+        return PricedSeries(lines, firstDate, backedAfter(lastEstimatedDay, firstDate), estimatedUntil, liveOnlyEur, invested, totals = totals)
     }
 
     /**
