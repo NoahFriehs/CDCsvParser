@@ -105,7 +105,7 @@
     <string name="core_busy">The app is busy importing - try again in a moment.</string>
     <string name="delete_all_data_help">Removes the app's data on this device - the imported data and files, the settings, the price caches and the logs. Re-import the original CSV exports, or this app's own CSV export, to restore it.</string>
     <string name="delete_all_data">Delete all data</string>
-    <string name="delete_all_data_question">Deletes all imported data and files, all settings, the price caches and the logs on this device. To get the data back, import the original CSV exports or this app's own CSV export again (account balances and cash flow need the bank files).</string>
+    <string name="delete_all_data_question">Deletes all imported data and files, all settings, the price caches and the logs on this device. To get the data back, open a saved file of the whole app, or import the original CSV exports or this app's own CSV export again (account balances and cash flow need the bank files).</string>
     <string name="delete_all_data_cloud">Your cloud backup stays. Delete account removes it.</string>
     <string name="all_data_deleted">All data deleted.</string>
     <string name="all_data_left">Some data could not be deleted. Restart the app and delete all data again.</string>
@@ -1787,4 +1787,26 @@
     <string name="cloud_backup_ask">The cloud holds a backup from another device. Tap to decide what happens to it.</string>
     <string name="cloud_backup_failed">The last save did not work. Tap to try again.</string>
     <string name="cloud_backup_too_large">Your data is too large for one cloud backup. The backup in the cloud stays as it was.</string>
+    <string name="full_copy_save">Save everything to a file</string>
+    <string name="full_copy_save_hint">Files, entries, settings and prices, encrypted with a password. For another phone or as a backup without the cloud</string>
+    <string name="full_copy_open">Open a saved file</string>
+    <string name="full_copy_open_hint">Replaces everything in the app with the content of the file</string>
+    <string name="full_copy_password">Password</string>
+    <string name="full_copy_password_again">Password again</string>
+    <string name="full_copy_password_short">At least 8 characters</string>
+    <string name="full_copy_password_differs">The two passwords differ</string>
+    <string name="full_copy_save_note">Without this password nobody can open the file, and nobody can restore the password. API keys, connected sources and your sign-in are not in the file.</string>
+    <string name="full_copy_continue">Save</string>
+    <string name="full_copy_replace_title">Replace everything?</string>
+    <string name="full_copy_replace_note">The file is from %1$s. Everything now in the app is replaced: imported files, entries made by hand and settings. API keys, privacy settings and your sign-in stay.</string>
+    <string name="full_copy_replace">Replace</string>
+    <string name="full_copy_nothing">There is nothing to save yet.</string>
+    <string name="full_copy_saved">Everything was saved to the file.</string>
+    <string name="full_copy_save_failed">The file could not be written. Do not rely on it.</string>
+    <string name="full_copy_not_one">This is not a file saved with "Save everything to a file", or it is damaged.</string>
+    <string name="full_copy_too_new">This file comes from a newer version of the app. Update the app, then open it again.</string>
+    <string name="full_copy_wrong_password">Wrong password, or the file is damaged.</string>
+    <string name="full_copy_opened">The file was opened.</string>
+    <string name="full_copy_not_opened">The file could not be opened. Nothing was changed.</string>
+    <string name="full_copy_use_settings">This is a saved copy of the whole app. Open it in Settings › Data.</string>
 </resources>

@@ -1,0 +1,283 @@
+package at.msd.friehs_bicha.cdcsvparser.core
+
+import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.price.CcDeepLedger
+import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
+import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
+import at.msd.friehs_bicha.cdcsvparser.util.LocalData
+import at.msd.friehs_bicha.cdcsvparser.util.PasswordCipher
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceStore
+import at.msd.friehs_bicha.cdcsvparser.util.deleteRecursively
+import at.msd.friehs_bicha.cdcsvparser.util.exists
+import at.msd.friehs_bicha.cdcsvparser.util.isFile
+import at.msd.friehs_bicha.cdcsvparser.util.lastModified
+import at.msd.friehs_bicha.cdcsvparser.util.listFiles
+import at.msd.friehs_bicha.cdcsvparser.util.mkdirs
+import at.msd.friehs_bicha.cdcsvparser.util.moveTo
+import at.msd.friehs_bicha.cdcsvparser.util.nowMs
+import at.msd.friehs_bicha.cdcsvparser.util.readBytes
+import at.msd.friehs_bicha.cdcsvparser.util.readText
+import at.msd.friehs_bicha.cdcsvparser.util.setLastModified
+import at.msd.friehs_bicha.cdcsvparser.util.writeAtomic
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.io.files.Path
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.intOrNull
+
+/**
+ * "Save everything to a file" and "Open a saved file": the core's save, the
+ * imported files, the price caches and the settings in one encrypted file
+ * ([FullCopyFile]). Opening one replaces what is on the device, as a whole or
+ * not at all: the present files wait in a folder until the core has loaded
+ * the new ones, and a process that ends in between is put right by the first
+ * job of the next one ([finishInterrupted]).
+ */
+object FullCopy {
+    private const val TAG = "FullCopy"
+    private const val SAVE = "save"
+    private const val OLD = "copy_old"
+    private const val NEW = "copy_new"
+    private const val STATE = "STATE"
+    private const val SETTINGS = "SETTINGS"
+
+    /** Files from before move between their places and [OLD]: nothing new is in place, nothing may be deleted. */
+    private const val ASIDE = "aside"
+
+    /** All of them wait in [OLD]: what stands in their places is new. */
+    private const val SWAP = "swap"
+
+    /** The new files are loaded: they are the truth. */
+    private const val DONE = "done"
+
+    private const val SETTINGS_WAIT_MS = 5_000L
+
+    private val saveFiles = setOf("wallets", "cardWallets", "state")
+    // The month's count of paid calls belongs to this device's key.
+    private val priceFiles = DataWipe.PRICE_CACHE_FILE_NAMES.toSet() - CcDeepLedger.FILE_NAME
+    private val importFile = Regex("""[^/\\.][^/\\]*\.csv""")
+
+    /** The settings a copy carries. What names an account, a key or this device's protection is not among them ([KEPT_SETTINGS]). */
+    internal val COPIED_SETTINGS = setOf(
+        PreferenceHelper.TYPE_KEY, PreferenceHelper.USE_STRICT_TYPE_KEY, PreferenceHelper.IS_APPMODEL_SAVED_LOCAL,
+        PreferenceHelper.CHART_BENCHMARK, PreferenceHelper.CHART_BENCHMARK_KIND, PreferenceHelper.CHART_BENCHMARK_NAME,
+        PreferenceHelper.CHART_INTERVAL, PreferenceHelper.CHART_PART, PreferenceHelper.CHART_VIEW, PreferenceHelper.CHART_SCOPE,
+        PreferenceHelper.CHART_NET_WORTH_FROM, PreferenceHelper.WRAPUP_HIDE_SMALL, PreferenceHelper.WRAPUP_MIN_PERCENT,
+        PreferenceHelper.DISPLAY_CURRENCY, PreferenceHelper.DELTA_BASIS_30D, PreferenceHelper.ALLOCATION_EXPANDED, PreferenceHelper.RAISE_ALERTS,
+        PreferenceHelper.LLM_PROVIDER, PreferenceHelper.LLM_BASE_URL, PreferenceHelper.LLM_MODEL,
+        PreferenceHelper.COMBINED_SELECTION, PreferenceHelper.MODEL_FILES, PreferenceHelper.FILE_TYPES, PreferenceHelper.FILE_PROFILES,
+        PreferenceHelper.PARTIAL_IMPORT_FILES,
+    )
+
+    /** What stays as it is on the device that opens a copy. */
+    internal val KEPT_SETTINGS = setOf(
+        PreferenceHelper.IS_DATA_LOCAL, PreferenceHelper.KEEP_NOTHING, PreferenceHelper.FAST_START_ENABLED,
+        PreferenceHelper.PRIVACY_MODE, PreferenceHelper.SECURE_SCREENS, PreferenceHelper.ASSISTANT_CONSENT_HOST,
+        PreferenceHelper.LOG_FILENAME, PreferenceHelper.MAX_LOG_LEVEL, PreferenceHelper.IS_FIRST_START, PreferenceHelper.OPEN_PICK,
+        PreferenceHelper.CG_API_KEY, PreferenceHelper.CC_API_KEY, PreferenceHelper.LLM_API_KEY,
+        PreferenceHelper.CLOUD_KEY_MODEL, PreferenceHelper.CLOUD_PASSWORD, PreferenceHelper.CLOUD_REVISIONS,
+        PreferenceHelper.CLOUD_BACKUP_STATE, PreferenceHelper.CLOUD_BACKUP_AT, PreferenceHelper.CLOUD_MIGRATED_ACCOUNTS,
+    )
+
+    enum class Opened {
+        DONE,
+
+        /** The core could not load the copy, or a file could not be written: everything is as before. */
+        NOTHING_CHANGED,
+    }
+
+    private val home: Path get() = AppDirs.filesDir
+    private val saveDir get() = Path(home, SAVE)
+
+    /** The copy of what the app holds now; null = there is nothing, or it could not be stored. @throws CoreBusyException */
+    suspend fun create(password: String, cipher: PasswordCipher): ByteArray? = withContext(Dispatchers.IO) {
+        val content = CoreService.onCoreThread(::collect) ?: return@withContext null
+        FullCopyFile.write(content, password, nowMs(), cipher)
+    }
+
+    private fun collect(): FullCopyFile.Content? {
+        if (!LocalData.keeps || !CoreService.isCoreInitialized) return null
+        val core = CoreService.instance
+        core.ensureLiveCore()
+        val modes = core.getModes()
+        val entries = OwnExportSheet.lines(CoreService.csvExport().orEmpty())
+        if (modes == 0 && entries.isEmpty()) return null
+        if (!core.save(CoreService.savePath)) {
+            FileLog.w(TAG, "No copy: the model could not be stored.")
+            return null
+        }
+        fun entry(name: String, path: Path) = FullCopyFile.Entry(name, path.lastModified(), path.readBytes())
+        val files = saveFiles.map { entry("$SAVE/$it", Path(saveDir, it)) } +
+            present().map { entry(it.name, it) }
+        val settings = PreferenceStore.values(COPIED_SETTINGS).mapNotNull { (key, value) ->
+            when (value) {
+                is Boolean -> key to JsonPrimitive(value)
+                is Number -> key to JsonPrimitive(value)
+                is String -> key to JsonPrimitive(value)
+                else -> null
+            }
+        }
+        return FullCopyFile.Content(modes, JsonObject(settings.toMap()), files)
+    }
+
+    /** The imported files and the price caches on the device. */
+    private fun present(): List<Path> =
+        home.listFiles().orEmpty().filter { it.isFile && (importFile.matches(it.name) || it.name in priceFiles) }
+
+    /** Only a name this app writes: a file must not choose where it lands. */
+    private fun known(name: String): Boolean =
+        name in priceFiles || importFile.matches(name) || (name.startsWith("$SAVE/") && name.removePrefix("$SAVE/") in saveFiles)
+
+    /** Replaces everything on this device with [content]. @throws CoreBusyException when the core did not answer; nothing changed. */
+    suspend fun open(content: FullCopyFile.Content): Opened = withContext(NonCancellable + Dispatchers.IO) {
+        val files = content.files.filter { known(it.name) }
+        if (files.size < content.files.size) FileLog.w(TAG, "${content.files.size - files.size} unknown file(s) of the copy left out.")
+        if (!LocalData.keeps || saveFiles.any { name -> files.none { it.name == "$SAVE/$name" } }) return@withContext Opened.NOTHING_CHANGED
+        val opened = CoreService.onCoreThread { replaceWith(content, files) }
+        if (opened == Opened.DONE) runCatching { wipeHooks?.forgetSyncProgress() }.onFailure { FileLog.w(TAG, "The connected sources did not start over: $it") }
+        opened
+    }
+
+    private fun replaceWith(content: FullCopyFile.Content, files: List<FullCopyFile.Entry>): Opened {
+        val core = CoreService.instance
+        if (!CoreService.isCoreInitialized) return Opened.NOTHING_CHANGED
+        try {
+            stage(content, files)
+        } catch (e: Exception) {
+            FileLog.e(TAG, "The copy could not be written to the device: $e")
+            clean()
+            return Opened.NOTHING_CHANGED
+        }
+        val wasRunning = CoreService.isRunning
+        val loaded = try {
+            putAside()
+            // A fetch on the network belongs to the files from before; so do the quotes in memory.
+            WipeEpoch.bump()
+            QuoteStores.rereadAll()
+            // The core keeps its entries through a load, and stores them when they are emptied: before the new save is there.
+            if (!wasRunning) core.init(CoreService.logFilePath, "")
+            CoreService.codec.sheetClear()
+            putInPlace()
+            core.load(CoreService.savePath)
+            core.getModes() == content.modes
+        } catch (e: Exception) {
+            FileLog.e(TAG, "Exchanging the files failed: $e")
+            false
+        }
+        if (!loaded) {
+            FileLog.e(TAG, "The copy did not load; the files from before are put back.")
+            CoreService.codec.sheetClear()
+            putBack()
+            QuoteStores.rereadAll()
+            core.load(CoreService.savePath)
+            CoreService.isRunning = wasRunning
+            core.checkAndSetModes()
+            if (wasRunning) core.provideDataToActivity()
+            return Opened.NOTHING_CHANGED
+        }
+        mark(DONE)
+        finish()
+        JobOrigin.modelReplaced()
+        QuoteStores.rereadAll()
+        PriceHistoryPass.reset()
+        CoreService.isRunning = true
+        core.checkAndSetModes()
+        core.provideDataToActivity()
+        if (cloudSignedIn()) CloudBackup.changedHere()
+        // The files are not read again: the save is the copy, to the cent. Only a currency still without a rate asks for one.
+        core.resumeNativeFx()
+        FileLog.i(TAG, "A saved copy was opened: ${files.size} files.")
+        return Opened.DONE
+    }
+
+    private fun stage(content: FullCopyFile.Content, files: List<FullCopyFile.Entry>) {
+        clean()
+        val new = Path(home, NEW)
+        Path(new, SAVE).mkdirs()
+        files.forEach {
+            val path = Path(new, it.name)
+            path.writeAtomic(it.bytes, durable = true)
+            path.setLastModified(it.modifiedMs)
+        }
+        Path(new, SETTINGS).writeAtomic(content.settings.toString().encodeToByteArray(), durable = true)
+    }
+
+    private fun mark(state: String) = Path(home, OLD, STATE).writeAtomic(state.encodeToByteArray(), durable = true)
+
+    private fun putAside() {
+        Path(home, OLD, SAVE).mkdirs()
+        mark(ASIDE)
+        move(home, Path(home, OLD))
+        mark(SWAP)
+    }
+
+    private fun putInPlace() {
+        saveDir.mkdirs()
+        move(Path(home, NEW), home)
+    }
+
+    /** What came in goes, what was put aside returns. Can be ended anywhere and started again. */
+    private fun putBack() {
+        if (Path(home, OLD, STATE).readText() == SWAP) {
+            (present() + saveDir.listFiles().orEmpty()).forEach { it.deleteRecursively() }
+            mark(ASIDE)
+        }
+        saveDir.mkdirs()
+        move(Path(home, OLD), home)
+        clean()
+    }
+
+    /** Moves the save, the import files and the price caches of [from] to [to]. */
+    private fun move(from: Path, to: Path) {
+        Path(from, SAVE).listFiles().orEmpty().filter { it.isFile }.forEach { it.moveTo(Path(to, SAVE, it.name)) }
+        from.listFiles().orEmpty().filter { it.isFile && (importFile.matches(it.name) || it.name in priceFiles) }.forEach { it.moveTo(Path(to, it.name)) }
+    }
+
+    private fun finish() {
+        val stored = Path(home, NEW, SETTINGS)
+        val settings = if (stored.exists()) runCatching { Json.parseToJsonElement(stored.readText()) as JsonObject }.getOrNull() else null
+        if (settings != null) {
+            val written = PreferenceStore.replace(COPIED_SETTINGS.associateWith { key -> (settings[key] as? JsonPrimitive)?.let(::valueOf) })
+            runBlocking { withTimeoutOrNull(SETTINGS_WAIT_MS) { written.join() } }
+        }
+        clean()
+    }
+
+    private fun valueOf(json: JsonPrimitive): Any? = if (json.isString) json.content else json.booleanOrNull ?: json.intOrNull
+
+    /** The state goes first: without it nothing is left to finish. */
+    private fun clean() {
+        Path(home, OLD, STATE).deleteRecursively()
+        Path(home, OLD).deleteRecursively()
+        Path(home, NEW).deleteRecursively()
+    }
+
+    /** Puts an exchange right that its process did not survive. The first core job of a process, before anything reads the save. */
+    internal fun finishInterrupted() {
+        if (!AppDirs.ready) return
+        val state = Path(home, OLD, STATE)
+        try {
+            when (if (state.exists()) state.readText() else null) {
+                null -> if (Path(home, NEW).exists() || Path(home, OLD).exists()) clean()
+                DONE -> {
+                    FileLog.w(TAG, "Finishing the opening of a copy that was interrupted.")
+                    finish()
+                }
+                else -> {
+                    FileLog.w(TAG, "The opening of a copy was interrupted; the files from before are put back.")
+                    putBack()
+                }
+            }
+        } catch (e: Exception) {
+            FileLog.e(TAG, "An interrupted opening could not be put right: $e")
+        }
+    }
+}

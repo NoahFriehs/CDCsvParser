@@ -3,6 +3,7 @@ package at.msd.friehs_bicha.cdcsvparser.ui.nav
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.FullCopyFile
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.core.cloudSignedIn
 import at.msd.friehs_bicha.cdcsvparser.general.HistoryFileUtil
@@ -208,8 +209,12 @@ object ImportDispatch {
      * it). A content-identical re-upload refreshes the existing entry
      * instead of duplicating it (the second value: the run's dedup note).
      */
+    /** The failure text of a picked full copy: it is no import, Settings opens it. */
+    internal const val WHOLE_COPY = "a saved copy of the whole app"
+
     fun storePicked(picked: PickedFile): Pair<Path, Boolean> {
         val bytes = picked.readBytes()
+        require(!FullCopyFile.isCopy(bytes)) { WHOLE_COPY }
         // A PDF (a bank statement) is kept as its text: the history, the
         // fast-start re-parse and the type detection all read text lines.
         val lines = if (PdfText.isPdf(bytes)) PdfText.lines(bytes)

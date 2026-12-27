@@ -340,6 +340,17 @@ object StockPriceStore {
     }
 
     /** Drops every stored price (the settings cache-delete and the full wipe). */
+    /** Other files lie in the app's folder now: the next read takes the stored quotes from there. */
+    fun reread() {
+        synchronized(lock) {
+            generation++
+            contentGeneration++
+            model = null
+            unknownUntilMs.clear()
+        }
+        _version.value++
+    }
+
     fun clear() {
         synchronized(lock) {
             generation++

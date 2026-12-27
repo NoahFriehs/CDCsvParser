@@ -103,7 +103,7 @@
     <string name="core_busy">Die App importiert gerade - bitte versuchen Sie es gleich noch einmal.</string>
     <string name="delete_all_data_help">Entfernt die App-Daten auf diesem Gerät – die importierten Daten und Dateien, die Einstellungen, die gespeicherten Kurse und die Protokolle. Importieren Sie die Original-CSV-Exporte oder den CSV-Export dieser App erneut, um sie wiederherzustellen.</string>
     <string name="delete_all_data">Alle Daten löschen</string>
-    <string name="delete_all_data_question">Löscht alle importierten Daten und Dateien, alle Einstellungen, die gespeicherten Kurse und die Protokolle auf diesem Gerät. Um die Daten zurückzuholen, importieren Sie die Original-CSV-Exporte oder den CSV-Export dieser App erneut (Kontostände und Geldfluss brauchen die Bankdateien).</string>
+    <string name="delete_all_data_question">Löscht alle importierten Daten und Dateien, alle Einstellungen, die gespeicherten Kurse und die Protokolle auf diesem Gerät. Um die Daten zurückzuholen, öffnen Sie eine gesicherte Datei der ganzen App oder importieren Sie die Original-CSV-Exporte oder den CSV-Export dieser App erneut (Kontostände und Geldfluss brauchen die Bankdateien).</string>
     <string name="delete_all_data_cloud">Ihre Cloud-Sicherung bleibt bestehen. Konto löschen entfernt sie.</string>
     <string name="all_data_deleted">Alle Daten gelöscht.</string>
     <string name="all_data_left">Einige Daten konnten nicht gelöscht werden. Starten Sie die App neu und löschen Sie alle Daten noch einmal.</string>
@@ -1777,4 +1777,26 @@
     <string name="cloud_backup_ask">In der Cloud liegt eine Sicherung von einem anderen Gerät. Tippen Sie, um zu entscheiden, was damit geschieht.</string>
     <string name="cloud_backup_failed">Das letzte Speichern hat nicht geklappt. Tippen Sie, um es erneut zu versuchen.</string>
     <string name="cloud_backup_too_large">Ihre Daten sind zu groß für eine Cloud-Sicherung. Die Sicherung in der Cloud bleibt, wie sie war.</string>
+    <string name="full_copy_save">Alles in eine Datei sichern</string>
+    <string name="full_copy_save_hint">Dateien, Einträge, Einstellungen und Kurse, mit einem Passwort verschlüsselt. Für ein anderes Handy oder als Sicherung ohne Cloud</string>
+    <string name="full_copy_open">Gesicherte Datei öffnen</string>
+    <string name="full_copy_open_hint">Ersetzt alles in der App durch den Inhalt der Datei</string>
+    <string name="full_copy_password">Passwort</string>
+    <string name="full_copy_password_again">Passwort wiederholen</string>
+    <string name="full_copy_password_short">Mindestens 8 Zeichen</string>
+    <string name="full_copy_password_differs">Die beiden Passwörter sind verschieden</string>
+    <string name="full_copy_save_note">Ohne dieses Passwort kann niemand die Datei öffnen, und niemand kann es wiederherstellen. API-Schlüssel, verbundene Quellen und Ihre Anmeldung sind nicht in der Datei.</string>
+    <string name="full_copy_continue">Sichern</string>
+    <string name="full_copy_replace_title">Alles ersetzen?</string>
+    <string name="full_copy_replace_note">Die Datei ist vom %1$s. Alles, was jetzt in der App ist, wird ersetzt: importierte Dateien, von Hand erfasste Einträge und Einstellungen. API-Schlüssel, Privatsphäre-Einstellungen und Ihre Anmeldung bleiben.</string>
+    <string name="full_copy_replace">Ersetzen</string>
+    <string name="full_copy_nothing">Es gibt noch nichts zu sichern.</string>
+    <string name="full_copy_saved">Alles wurde in die Datei gesichert.</string>
+    <string name="full_copy_save_failed">Die Datei konnte nicht geschrieben werden. Verlassen Sie sich nicht auf sie.</string>
+    <string name="full_copy_not_one">Das ist keine Datei aus „Alles in eine Datei sichern“, oder sie ist beschädigt.</string>
+    <string name="full_copy_too_new">Diese Datei stammt aus einer neueren Version der App. Aktualisieren Sie die App und öffnen Sie sie dann erneut.</string>
+    <string name="full_copy_wrong_password">Falsches Passwort, oder die Datei ist beschädigt.</string>
+    <string name="full_copy_opened">Die Datei wurde geöffnet.</string>
+    <string name="full_copy_not_opened">Die Datei konnte nicht geöffnet werden. Es wurde nichts geändert.</string>
+    <string name="full_copy_use_settings">Das ist eine gesicherte Kopie der ganzen App. Öffnen Sie sie unter Einstellungen › Daten.</string>
 </resources>

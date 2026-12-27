@@ -14,6 +14,7 @@ class FileWritersTest {
 
     private val gated = setOf(
         "Fs.kt", "SessionFiles.kt", "ImportDispatch.kt", "MappingHost.kt", "CoreCloud.kt",   // import files
+        "FullCopy.kt",   // neither made nor opened while no data is kept
         "PreferenceStore.kt", "LogFileWriter.kt", "FileLog.kt",
         "WidgetStore.kt", "MonthWidgetStore.kt",
         "SyncStore.kt",   // its rows: no sync runs in this mode; the sources and their key are settings

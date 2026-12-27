@@ -9,3 +9,6 @@ internal expect val platformFs: PlatformFs
 internal expect val platformThreads: PlatformThreads
 
 internal expect val imageCodec: ImageCodec
+
+/** null = the platform has none yet: what needs it is not offered. */
+internal expect val passwordCipher: PasswordCipher?

@@ -1,0 +1,307 @@
+package at.msd.friehs_bicha.cdcsvparser.core
+
+import at.msd.friehs_bicha.cdcsvparser.core.CoreCodec.Companion.RS
+import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
+import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
+import at.msd.friehs_bicha.cdcsvparser.util.LocalData
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceStore
+import at.msd.friehs_bicha.cdcsvparser.util.SessionFiles
+import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
+import at.msd.friehs_bicha.cdcsvparser.util.passwordCipher
+import kotlinx.coroutines.runBlocking
+import kotlinx.io.files.Path
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+/** The full copy's file, and the exchange of what is on the device over a core that keeps its rows in the save files. */
+class FullCopyTest {
+
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    /** Rows and entries live in the `state` file; a save whose text is "BROKEN" loads as nothing. */
+    private class FileCore(private val dir: () -> File) : CoreNative {
+        var rows = emptyList<String>()
+        var sheet = emptyList<String>()
+        override fun staticPrice(symbol: String) = 0.0
+
+        private fun read(): Boolean {
+            val state = File(dir(), "state")
+            rows = emptyList()
+            if (!state.exists() || !File(dir(), "wallets").exists() || state.readText() == "BROKEN") return false
+            val (r, s) = state.readText().split('#')
+            rows = r.split(',').filter { it.isNotEmpty() }
+            sheet = s.split(',').filter { it.isNotEmpty() }
+            return true
+        }
+
+        private fun save() {
+            dir().mkdirs()
+            File(dir(), "state").writeText(rows.joinToString(",") + "#" + sheet.joinToString(","))
+            File(dir(), "wallets").writeText("w")
+            File(dir(), "cardWallets").writeText("c")
+        }
+
+        override fun call(verb: String, payload: ByteArray): ByteArray {
+            val fields = payload.decodeToString().split(RS)
+            return when (verb) {
+                CoreCodec.INIT -> if (fields[1].isEmpty() || read()) "1" else "0"
+                CoreCodec.LOAD -> "OK".also { read() }
+                CoreCodec.SAVE -> "1".also { save() }
+                // Like the core: entries are stored as they change, wherever the save lies.
+                CoreCodec.SHEET_CLEAR -> "OK".also { sheet = emptyList(); if (dir().exists()) save() }
+                CoreCodec.CLEAR_ALL -> "OK".also { rows = emptyList() }
+                CoreCodec.GET_MODES -> if (rows.isEmpty()) "0" else "1"
+                CoreCodec.INIT_WITH_DATA -> "1".also { rows = listOf("read from the file again") }
+                CoreCodec.DETECT_MODE -> "0"
+                CoreCodec.GET_WALLETS -> "NULL"
+                else -> "0"
+            }.encodeToByteArray()
+        }
+    }
+
+    private lateinit var core: FileCore
+    private lateinit var before: CoreCodec
+    private val cipher = passwordCipher!!
+    private fun f(name: String) = File(tmp.root, name)
+
+    @Before
+    fun setUp() {
+        PreferenceStore.resetForTest()
+        PreferenceStore.applyLoaded(emptyMap())
+        AppDirs.init(Path(tmp.root.path))
+        core = FileCore { f("save") }
+        before = CoreService.codec
+        CoreService.codec = CoreCodec(core)
+        CoreService.isCoreInitialized = true
+        CoreService.isRunning = true
+        core.rows = listOf("old1", "old2")
+        core.sheet = listOf("loan")
+        CoreService.instance.save(CoreService.savePath)
+        f("old.csv").writeText("old file")
+        f("history_prices.json").writeText("old prices")
+        ImportPrefs.modelFiles = listOf("old.csv")
+    }
+
+    @After
+    fun tearDown() {
+        repeat(4) { CoreService.onCoreThread { } }
+        LocalData.set(true)
+        SessionFiles.clear()
+        CoreService.codec = before
+        CoreService.isCoreInitialized = false
+        CoreService.isRunning = false
+        PreferenceStore.resetForTest()
+    }
+
+    private fun entry(name: String, text: String) = FullCopyFile.Entry(name, 1_700_000_000_000, text.toByteArray())
+
+    private fun copy(state: String = "new1#goal", modes: Int = 1, vararg more: FullCopyFile.Entry) = FullCopyFile.Content(
+        modes,
+        JsonObject(mapOf(PreferenceHelper.MODEL_FILES to JsonPrimitive("new.csv"), PreferenceHelper.DELTA_BASIS_30D to JsonPrimitive(true),
+            PreferenceHelper.SECURE_SCREENS to JsonPrimitive(false))),
+        listOf(entry("save/state", state), entry("save/wallets", "w"), entry("save/cardWallets", "c"), entry("new.csv", "new file"),
+            entry("history_prices.json", "new prices")) + more,
+    )
+
+    private fun assertOld() {
+        assertEquals("old1,old2#loan", f("save/state").readText())
+        assertEquals("old file", f("old.csv").readText())
+        assertEquals("old prices", f("history_prices.json").readText())
+        assertFalse(f("new.csv").exists())
+        assertNothingLeft()
+    }
+
+    private fun assertNothingLeft() = assertEquals(emptyList<String>(), tmp.root.list()!!.filter { it.startsWith("copy_") })
+
+    // ---- the file -----------------------------------------------------------
+
+    private fun write(password: String = "correct horse") = FullCopyFile.write(copy(), password, 1234L, cipher, iterations = 1000)
+    private fun header(bytes: ByteArray) = (FullCopyFile.look(bytes) as FullCopyFile.Look.Ok).header
+
+    @Test
+    fun whatGoesInComesOut() {
+        val header = header(write())
+        assertEquals(1234L, header.createdMs)
+        val read = FullCopyFile.open(header, "correct horse", cipher)!!
+        assertEquals(1, read.modes)
+        assertEquals(copy().settings, read.settings)
+        assertEquals(copy().files.map { it.name to it.modifiedMs }, read.files.map { it.name to it.modifiedMs })
+        read.files.zip(copy().files).forEach { (a, b) -> assertArrayEquals(b.bytes, a.bytes) }
+    }
+
+    @Test
+    fun anotherPasswordOrAChangedByteOpensNothing() {
+        val bytes = write()
+        assertNull(FullCopyFile.open(header(bytes), "wrong horse", cipher))
+        // Each part counts: the encrypted end, and the readable header.
+        assertNull(FullCopyFile.open(header(bytes.copyOf().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() }), "correct horse", cipher))
+        val text = bytes.toString(Charsets.ISO_8859_1).replace("1234", "9234").toByteArray(Charsets.ISO_8859_1)
+        assertNull(FullCopyFile.open(header(text), "correct horse", cipher))
+        assertNull(FullCopyFile.open(header(bytes.copyOf(bytes.size - 20)), "correct horse", cipher))
+    }
+
+    @Test
+    fun aCutOrForeignFileIsNoCopyAndANewerOneIsNamed() {
+        val bytes = write()
+        listOf(0, 5, 9, 12, 40).forEach { assertEquals("$it bytes", FullCopyFile.Look.NoCopy, FullCopyFile.look(bytes.copyOf(it))) }
+        assertEquals(FullCopyFile.Look.NoCopy, FullCopyFile.look("Date;Amount\n1;2\n".toByteArray()))
+        fun with(from: String, to: String) =
+            FullCopyFile.look(bytes.toString(Charsets.ISO_8859_1).replace(from, to).toByteArray(Charsets.ISO_8859_1))
+        assertEquals(FullCopyFile.Look.TooNew, with("\"format\":1", "\"format\":2"))
+        val newer = JsonObject(mapOf("format" to JsonPrimitive(1), "save" to JsonPrimitive(FullCopyFile.SAVE_VERSION + 1))).toString().toByteArray()
+        val file = "CDCSVCOPY".toByteArray() + byteArrayOf(0, 0, 0, newer.size.toByte()) + newer
+        assertEquals(FullCopyFile.Look.TooNew, FullCopyFile.look(file))
+    }
+
+    @Test
+    fun theSaveVersionIsTheCores() {
+        val header = File("../app/src/main/cpp/BinaryIO.h").readText()
+        val current = Regex("""kVersionCurrent = (\w+);""").find(header)!!.groupValues[1]
+        assertEquals(FullCopyFile.SAVE_VERSION, Regex("$current = (\\d+)").find(header)!!.groupValues[1].toInt())
+    }
+
+    @Test
+    fun everySettingIsSorted() {
+        val keys = Regex("""const val (\w+) = "([^"]+)"""")
+            .findAll(File("src/commonMain/kotlin/at/msd/friehs_bicha/cdcsvparser/util/PreferenceHelper.kt").readText())
+            .associate { it.groupValues[1] to it.groupValues[2] } - "PREFS_NAME"
+        assertEquals(keys.values.toSet(), FullCopy.COPIED_SETTINGS + FullCopy.KEPT_SETTINGS)
+        assertEquals(emptySet<String>(), FullCopy.COPIED_SETTINGS intersect FullCopy.KEPT_SETTINGS)
+        // A copy never holds a secret or loosens what protects the device that opens it.
+        listOf("key", "password", "privacy", "secure", "keep_no").forEach { word ->
+            assertEquals(emptyList<String>(), FullCopy.COPIED_SETTINGS.filter { word in it })
+        }
+    }
+
+    // ---- the exchange -------------------------------------------------------
+
+    @Test
+    fun aCopyHoldsTheModelItsFilesAndTheSettings() = runBlocking {
+        UiPrefs.deltaBasis30d = true
+        UiPrefs.privacyMode = true
+        f("month_ledger.txt").writeText("not ours")
+        val bytes = FullCopy.create("correct horse", cipher)!!
+        val read = FullCopyFile.open(header(bytes), "correct horse", cipher)!!
+        assertEquals(setOf("save/state", "save/wallets", "save/cardWallets", "old.csv", "history_prices.json"), read.files.map { it.name }.toSet())
+        assertEquals(setOf(PreferenceHelper.MODEL_FILES, PreferenceHelper.DELTA_BASIS_30D), read.settings.keys)
+    }
+
+    @Test
+    fun openingReplacesEverything() = runBlocking {
+        UiPrefs.allocationExpanded = true
+        assertEquals(FullCopy.Opened.DONE, FullCopy.open(copy()))
+        repeat(4) { CoreService.onCoreThread { } }
+        // Exactly what the copy holds: read again, the files could give other rows than the save has.
+        assertEquals(listOf("new1"), core.rows)
+        assertEquals(listOf("goal"), core.sheet)
+        assertEquals("new1#goal", f("save/state").readText())
+        assertEquals("new file", f("new.csv").readText())
+        assertEquals(1_700_000_000_000, f("new.csv").lastModified())
+        assertEquals("new prices", f("history_prices.json").readText())
+        assertFalse(f("old.csv").exists())
+        assertEquals(listOf("new.csv"), ImportPrefs.modelFiles)
+        assertTrue(UiPrefs.deltaBasis30d)
+        // Never set where the copy was made; and what protects this device is not the copy's to change.
+        assertFalse(UiPrefs.allocationExpanded)
+        assertTrue(UiPrefs.secureScreens)
+        assertNothingLeft()
+    }
+
+    @Test
+    fun aCopyTheCoreCannotLoadChangesNothing() = runBlocking {
+        assertEquals(FullCopy.Opened.NOTHING_CHANGED, FullCopy.open(copy(state = "BROKEN")))
+        repeat(4) { CoreService.onCoreThread { } }
+        assertEquals(listOf("old1", "old2"), core.rows)
+        assertEquals(listOf("loan"), core.sheet)
+        assertEquals(listOf("old.csv"), ImportPrefs.modelFiles)
+        assertOld()
+    }
+
+    @Test
+    fun aCopyWithoutItsSaveIsRefused() = runBlocking {
+        val cut = copy().let { c -> FullCopyFile.Content(c.modes, c.settings, c.files.filterNot { it.name == "save/wallets" }) }
+        assertEquals(FullCopy.Opened.NOTHING_CHANGED, FullCopy.open(cut))
+        assertOld()
+    }
+
+    @Test
+    fun aNameInTheFileNeverChoosesWhereItLands() = runBlocking {
+        val names = listOf("../escape.csv", "save/../../escape.csv", "datastore/settings.preferences_pb", "app_secrets.bin", "save/other", ".hidden.csv", "a/b.csv")
+        assertEquals(FullCopy.Opened.DONE, FullCopy.open(copy(more = names.map { entry(it, "x") }.toTypedArray())))
+        assertFalse(File(tmp.root.parentFile, "escape.csv").exists())
+        assertEquals(setOf("history_prices.json", "new.csv", "save"), tmp.root.list()!!.toSet() - setOf("log"))
+        assertEquals(setOf("cardWallets", "state", "wallets"), f("save").list()!!.toSet())
+    }
+
+    @Test
+    fun whileNoDataIsKeptNothingIsCopiedOrOpened() = runBlocking {
+        LocalData.set(false)
+        assertNull(FullCopy.create("correct horse", cipher))
+        assertEquals(FullCopy.Opened.NOTHING_CHANGED, FullCopy.open(copy()))
+        LocalData.set(true)
+        assertOld()
+        assertNotNull(FullCopy.create("correct horse", cipher))
+    }
+
+    // ---- a process that ends in between -------------------------------------
+
+    /** The folders as an exchange leaves them after [aside] files were put aside and, with [state] swap, [placed] new ones are in place. */
+    private fun interrupted(state: String, aside: Int, placed: Int) {
+        val old = listOf("save/wallets", "save/cardWallets", "save/state", "old.csv", "history_prices.json")
+        f("copy_old/save").mkdirs()
+        f("copy_new/save").mkdirs()
+        f("copy_old/STATE").writeText(state)
+        copy().files.forEach { f("copy_new/${it.name}").writeBytes(it.bytes) }
+        f("copy_new/SETTINGS").writeText(copy().settings.toString())
+        old.take(aside).forEach { check(f(it).renameTo(f("copy_old/$it"))) }
+        copy().files.take(placed).forEach { check(f("copy_new/${it.name}").renameTo(f(it.name))) }
+    }
+
+    @Test
+    fun anEndBeforeTheLoadBringsTheOldFilesBack() {
+        val all = 5
+        for (aside in 0..all) {
+            interrupted("aside", aside, placed = 0)
+            FullCopy.finishInterrupted()
+            assertOld()
+        }
+        for (placed in 0..all) {
+            interrupted("swap", all, placed)
+            FullCopy.finishInterrupted()
+            assertOld()
+        }
+        assertEquals(listOf("old.csv"), ImportPrefs.modelFiles)
+    }
+
+    @Test
+    fun anEndAfterTheLoadFinishesTheSettings() {
+        interrupted("done", aside = 5, placed = 5)
+        FullCopy.finishInterrupted()
+        assertEquals("new1#goal", f("save/state").readText())
+        assertEquals(listOf("new.csv"), ImportPrefs.modelFiles)
+        assertTrue(UiPrefs.deltaBasis30d)
+        assertNothingLeft()
+    }
+
+    @Test
+    fun halfWrittenNewFilesAreThrownAway() {
+        f("copy_new/save").mkdirs()
+        f("copy_new/save/state").writeText("half")
+        FullCopy.finishInterrupted()
+        assertOld()
+    }
+}

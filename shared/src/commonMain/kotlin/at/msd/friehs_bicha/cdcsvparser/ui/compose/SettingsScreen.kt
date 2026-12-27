@@ -112,6 +112,7 @@ fun SettingsScreen(
     onCopyLog: () -> Unit,
     onClearLog: () -> Unit,
     onExportData: () -> Unit,
+    fullCopy: FullCopyActions? = null,
     onLogin: () -> Unit,
     onLogout: () -> Unit,
     onDeleteAccount: () -> Unit,
@@ -178,6 +179,7 @@ fun SettingsScreen(
                     keepNothing = keepNothing,
                     onKeepNothingChange = onKeepNothingChange,
                     onExportData = onExportData,
+                    fullCopy = fullCopy,
                     onShowProfiles = { showProfiles = true },
                     onDeletePriceCaches = { showDeleteCachesDialog = true },
                 )

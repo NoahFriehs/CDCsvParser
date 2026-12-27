@@ -30,6 +30,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.guides_picker_link
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_use_settings
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_deleted
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_file_missing
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_purged_count
@@ -49,6 +50,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportSource
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberFilePicker
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getPluralString
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
 /** The import entry points the shell hands to its destinations. */
@@ -100,6 +102,7 @@ fun ImportHost(
         LaunchedEffect(result) {
             if (result.failed > 0) snack(getPluralString(Res.plurals.import_unreadable_count, result.failed, result.failed), long = true)
             if (result.unknown > 0) snack(getPluralString(Res.plurals.import_unrecognized_count, result.unknown, result.unknown), long = true)
+            if (result.copies > 0) snack(getString(Res.string.full_copy_use_settings), long = true)
             pick.consumed()
             if (result.started) onDispatched()
         }

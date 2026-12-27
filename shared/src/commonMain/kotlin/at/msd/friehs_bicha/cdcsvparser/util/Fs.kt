@@ -84,6 +84,9 @@ fun Path.deleteRecursively(): Boolean {
     return !exists()
 }
 
+/** Moves the file to [target] in the same file system, over a file that is there; throws when it cannot. Never for an import file of a session without storage. */
+fun Path.moveTo(target: Path) = fs.atomicMove(this, target)
+
 /** The directory's entries; null when this is no directory. */
 fun Path.listFiles(): List<Path>? =
     if (isDirectory) runCatching { SessionFiles.listed(this, fs.list(this).toList()) }.getOrNull() else null

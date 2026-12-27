@@ -1,0 +1,98 @@
+package at.msd.friehs_bicha.cdcsvparser.ui.compose
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_continue
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_password
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_password_again
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_password_differs
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_password_short
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_replace
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_replace_note
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_replace_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_save
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_save_note
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_wrong_password
+import org.jetbrains.compose.resources.stringResource
+
+/** The shortest password a full copy takes: the file lies wherever the user puts it, and can be tried without end. */
+internal const val MIN_COPY_PASSWORD = 8
+
+/** Asks for the password of a new copy, twice: a typing error would lock the file for good. */
+@Composable
+internal fun FullCopySaveDialog(onSave: (password: String) -> Unit, onDismiss: () -> Unit) {
+    // Plain remember: the saveable one would write the password into the activity's saved state.
+    var password by remember { mutableStateOf("") }
+    var again by remember { mutableStateOf("") }
+    val problem = when {
+        password.length < MIN_COPY_PASSWORD -> Res.string.full_copy_password_short
+        again.isNotEmpty() && again != password -> Res.string.full_copy_password_differs
+        else -> null
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.full_copy_save)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(Res.string.full_copy_save_note))
+                ApiKeyField(stringResource(Res.string.full_copy_password), password, { password = it }, { password = "" })
+                ApiKeyField(stringResource(Res.string.full_copy_password_again), again, { again = it }, { again = "" })
+                problem?.let {
+                    Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(password) },
+                enabled = problem == null && again == password,
+                modifier = Modifier.a11yTarget(),
+            ) { Text(stringResource(Res.string.full_copy_continue)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.a11yTarget()) { Text(stringResource(Res.string.cancel)) } },
+    )
+}
+
+/** Asks for the password of a picked copy of [day] and names what opening it replaces. */
+@Composable
+internal fun FullCopyOpenDialog(day: String, wrongPassword: Boolean, onOpen: (password: String) -> Unit, onDismiss: () -> Unit) {
+    var password by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.full_copy_replace_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(Res.string.full_copy_replace_note, day))
+                ApiKeyField(stringResource(Res.string.full_copy_password), password, { password = it }, { password = "" })
+                if (wrongPassword) {
+                    Text(
+                        stringResource(Res.string.full_copy_wrong_password),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onOpen(password) }, enabled = password.isNotEmpty(), modifier = Modifier.a11yTarget()) {
+                Text(stringResource(Res.string.full_copy_replace), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.a11yTarget()) { Text(stringResource(Res.string.cancel)) } },
+    )
+}

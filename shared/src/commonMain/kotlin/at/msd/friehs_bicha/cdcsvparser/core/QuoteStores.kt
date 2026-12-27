@@ -33,6 +33,9 @@ interface QuoteStore {
 
     /** Drops every cached quote (the settings cache delete and the full wipe). */
     fun clear()
+
+    /** Drops what is in memory and takes the stored quotes (the cache file was replaced). */
+    fun reread()
 }
 
 /** Crypto: the process [AssetValue] cache (5-minute TTL, re-fetched per process). */
@@ -62,6 +65,7 @@ internal object CryptoQuotes : QuoteStore {
     override fun publish() = Unit
 
     override fun clear() = AssetValue.clearPriceCache()
+    override fun reread() = AssetValue.rereadPriceCache()
 }
 
 /** Stocks and ETFs: [StockPriceStore] (15-minute TTL, persisted JSON). */
@@ -82,6 +86,7 @@ internal object StockQuotes : QuoteStore {
     override fun publish() = StockPriceStore.publish()
 
     override fun clear() = StockPriceStore.clear()
+    override fun reread() = StockPriceStore.reread()
 }
 
 object QuoteStores {
@@ -122,6 +127,8 @@ object QuoteStores {
 
     /** Drops every store's cached quotes. */
     fun clearAll() = all.forEach { it.clear() }
+
+    fun rereadAll() = all.forEach { it.reread() }
 
     /**
      * The crypto symbols a background pass refreshes (pure, JVM-tested): the

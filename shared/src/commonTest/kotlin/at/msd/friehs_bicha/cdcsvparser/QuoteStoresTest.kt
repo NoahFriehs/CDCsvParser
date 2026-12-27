@@ -31,6 +31,7 @@ class QuoteStoresTest {
             events += "publish"
         }
         override fun clear() = Unit
+        override fun reread() = Unit
     }
 
     @Test

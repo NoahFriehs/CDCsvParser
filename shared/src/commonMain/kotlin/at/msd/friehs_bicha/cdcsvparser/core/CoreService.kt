@@ -34,6 +34,11 @@ class CoreService private constructor() {
         errorCounter.post((errorCounter.value ?: 0) + 1)
     }
 
+    init {
+        // Before every other job of the process: the save may still be split between two folders.
+        scope.launch { FullCopy.finishInterrupted() }
+    }
+
     /** Queues work on the model; a wipe of all data in between drops it, or it would write the data back. */
     internal fun launchUnlessWiped(block: suspend CoroutineScope.() -> Unit) {
         val origin = JobOrigin.now()

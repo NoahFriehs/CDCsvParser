@@ -47,6 +47,10 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.delete_price_caches
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.delete_price_caches_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.export_data
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.export_data_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_open
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_open_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_save
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_save_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_notifications_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_data_local
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_data_local_hint
@@ -266,7 +270,10 @@ internal fun DisplayPage(deltaBasis30d: Boolean, onDeltaBasis30dChange: (Boolean
     DisplayCurrencySection()
 }
 
-/** What stays on the device, the export, the import profiles and the price caches. */
+/** The two halves of a full copy. */
+class FullCopyActions(val onSave: () -> Unit, val onOpen: () -> Unit)
+
+/** What stays on the device, the export, the full copy, the import profiles and the price caches. */
 @Composable
 internal fun DataPage(
     keepLocal: Boolean,
@@ -274,6 +281,8 @@ internal fun DataPage(
     keepNothing: Boolean,
     onKeepNothingChange: (Boolean) -> Unit,
     onExportData: () -> Unit,
+    /** "Save everything to a file" and "Open a saved file"; null hides them. */
+    fullCopy: FullCopyActions?,
     onShowProfiles: () -> Unit,
     onDeletePriceCaches: () -> Unit,
 ) {
@@ -299,6 +308,18 @@ internal fun DataPage(
         supporting = stringResource(Res.string.export_data_hint),
         onClick = onExportData,
     )
+    if (fullCopy != null) {
+        SettingsAction(
+            title = stringResource(Res.string.full_copy_save),
+            supporting = stringResource(Res.string.full_copy_save_hint),
+            onClick = fullCopy.onSave,
+        )
+        SettingsAction(
+            title = stringResource(Res.string.full_copy_open),
+            supporting = stringResource(Res.string.full_copy_open_hint),
+            onClick = fullCopy.onOpen,
+        )
+    }
     SettingsAction(
         title = stringResource(Res.string.profiles_title),
         supporting = stringResource(Res.string.profiles_hint),

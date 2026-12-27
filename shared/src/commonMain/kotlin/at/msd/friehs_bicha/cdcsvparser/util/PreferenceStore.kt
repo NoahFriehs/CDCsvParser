@@ -23,6 +23,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.concurrent.Volatile
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.Job
 
 /**
  * The storage behind [PreferenceHelper]: the DataStore, its in-memory cache
@@ -264,6 +265,42 @@ object PreferenceStore {
                 }
             } catch (e: Exception) {
                 FileLog.e(TAG, "persist $key failed: $e")
+            }
+        }
+    }
+
+    /** The stored values of [keys] that were ever set. */
+    internal fun values(keys: Collection<String>): Map<String, Any> {
+        awaitLoaded()
+        return synchronized(cacheLock) { keys.mapNotNull { key -> cache[key]?.let { key to it } }.toMap() }
+    }
+
+    /** Sets every key of [values] (null = back to "never set") in one write; the job ends when it is on the disk. */
+    internal fun replace(values: Map<String, Any?>): Job {
+        awaitLoaded()
+        synchronized(cacheLock) {
+            values.forEach { (key, value) ->
+                if (value == null) cache.remove(key) else cache[key] = value
+                if (!loadDone.value) writtenBeforeLoad += key
+            }
+        }
+        val ds = dataStore
+        return writes.launch {
+            if (ds == null) return@launch
+            try {
+                ds.edit { prefs ->
+                    // A key can sit there under another type: the old value goes either way.
+                    prefs.asMap().keys.filter { it.name in values }.forEach { prefs.remove(it) }
+                    values.forEach { (key, value) ->
+                        when (value) {
+                            is Boolean -> prefs[booleanPreferencesKey(key)] = value
+                            is Int -> prefs[intPreferencesKey(key)] = value
+                            is String -> prefs[stringPreferencesKey(key)] = value
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                FileLog.e(TAG, "replacing ${values.size} settings failed: $e")
             }
         }
     }

@@ -44,6 +44,10 @@ class AssetValue private constructor() {
     internal var cacheFile: Path? = runCatching { Path(AppDirs.filesDir, CACHE_FILE_NAME) }.getOrNull()
 
     init {
+        restoreStored()
+    }
+
+    private fun restoreStored() {
         cacheFile?.takeIf { it.exists() }?.let { file ->
             runCatching { cache.restoreJson(file.readText()) }
                 .onSuccess { FileLog.d("AssetValue", "Restored $it cached price(s) from the last session.") }
@@ -238,6 +242,12 @@ class AssetValue private constructor() {
          * in the price package and are deleted by the caller.
          */
         @JvmStatic
+        /** Other files lie in the app's folder now: what is in memory goes, the stored quotes come in. */
+        fun rereadPriceCache() {
+            clearPriceCache()
+            getInstance().restoreStored()
+        }
+
         fun clearPriceCache() {
             val instance = getInstance()
             instance.cache.clear()

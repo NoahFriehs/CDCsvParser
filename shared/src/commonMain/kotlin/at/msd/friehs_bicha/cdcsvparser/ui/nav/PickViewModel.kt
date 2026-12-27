@@ -33,7 +33,7 @@ interface OpenPick {
 }
 
 /** What a pick came to: files that could not be read, files of an unknown type, and whether an import started. */
-data class PickResult(val failed: Int, val unknown: Int, val started: Boolean)
+data class PickResult(val failed: Int, val unknown: Int, val started: Boolean, /** Full copies among them: Settings opens those. */ val copies: Int = 0)
 
 /**
  * A pick from the file picker to its import. In a view model: a
@@ -91,6 +91,7 @@ class PickViewModel(
         reading = true
         viewModelScope.launch {
             var failed = 0
+            var copies = 0
             // Reading a PDF's text and the type check (it joins the core
             // thread, busy during an import) run off the main thread.
             val stored = withContext(io) {
@@ -103,7 +104,7 @@ class PickViewModel(
                         }
                         is PickOutcome.Failed -> {
                             FileLog.e("PickViewModel", "Error handling selected file: ${outcome.message}")
-                            failed++
+                            if (outcome.message == ImportDispatch.WHOLE_COPY) copies++ else failed++
                             null
                         }
                     }
@@ -120,7 +121,7 @@ class PickViewModel(
             val (unknown, known) = stored.partition { it.undecided }
             unknown.forEach { discard(it.file, it.dedup) }
             if (known.isNotEmpty()) importAll(known.map { it.file to it.dedup })
-            result = PickResult(failed, unknown.size, started = known.isNotEmpty())
+            result = PickResult(failed, unknown.size, started = known.isNotEmpty(), copies)
             if (waiting != null) ask(null)
         }
     }
