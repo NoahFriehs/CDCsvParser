@@ -166,4 +166,14 @@ class SpendingLinesTest {
         assertEquals("OVERRIDES;Shop;;1", SpendingLines.overridesQuery("Shop;1"))
         assertEquals(listOf("o1", "o2"), SpendingLines.parseOverrideIds(listOf("OVR;o1", "OVR;o2", "MROW;3")))
     }
+
+    @Test
+    fun aTappedMonthIsShownAlsoWithoutDataOfItsOwn() {
+        val months = listOf(YearMonth(2026, 5), YearMonth(2026, 3), YearMonth(2026, 1))
+        assertEquals(months to 1, SpendingLines.showMonth(months, YearMonth(2026, 3)))
+        assertEquals(
+            listOf(YearMonth(2026, 5), YearMonth(2026, 4), YearMonth(2026, 3), YearMonth(2026, 1)) to 1,
+            SpendingLines.showMonth(months, YearMonth(2026, 4)),
+        )
+    }
 }

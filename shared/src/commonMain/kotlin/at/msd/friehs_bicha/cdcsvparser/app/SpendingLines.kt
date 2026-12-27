@@ -103,6 +103,12 @@ object SpendingLines {
         return months to open
     }
 
+    /** [months] (newest first) with [month] in it, and its index: a month of the history may have no data of its own. */
+    fun showMonth(months: List<YearMonth>, month: YearMonth): Pair<List<YearMonth>, Int> {
+        val all = if (month in months) months else (months + month).sortedDescending()
+        return all to all.indexOf(month)
+    }
+
     /**
      * The Overview's card-spending glance: [month]'s total, the change vs
      * the month before (null when that month has no payments) and the

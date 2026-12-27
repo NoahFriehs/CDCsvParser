@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -13,6 +14,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
+import com.patrykandpatrick.vico.compose.cartesian.CartesianChart
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.data.CartesianChartModel
 import com.patrykandpatrick.vico.compose.cartesian.data.ColumnCartesianLayerModel
@@ -33,7 +35,8 @@ internal val BAR_GAP = 6.dp
 /**
  * Monthly spend as bars, the months over [limitEur] in [overColor], the
  * budget itself as a dashed limit line (named in the caption below the
- * chart - a label on the line collides with the bars).
+ * chart - a label on the line collides with the bars). A tap selects a month
+ * ([onSelect]); [selected] is shaded.
  */
 @Composable
 internal fun SpendingHistoryChart(
@@ -45,9 +48,12 @@ internal fun SpendingHistoryChart(
     labelColor: Color,
     gridColor: Color,
     a11yDescription: String,
+    selected: Int? = null,
+    onSelect: ((Int) -> Unit)? = null,
 ) {
     if (months.isEmpty()) return
     val display by DisplayCurrency.state.collectAsState()
+    val select by rememberUpdatedState(onSelect)
     // The display currency: each month at its last day's rate, the budget at today's.
     val shown = remember(months, display.chartKey) {
         months.map { (m, eur) -> DisplayCurrency.fromEurOn(eur, m.lastDay.toEpochDays()) }
@@ -75,9 +81,13 @@ internal fun SpendingHistoryChart(
         thickness = 1.5.dp,
         shape = DashedShape(dashLength = 10.dp, gapLength = 6.dp),
     )
-    val decorations = remember(limit, limitLine) {
-        if (limit == null) emptyList() else listOf(HorizontalLine(y = { limit }, line = limitLine))
+    val probe = remember { XProbe() }
+    val decorations = remember(limit, limitLine, probe) {
+        listOfNotNull(probe, limit?.let { HorizontalLine(y = { limit }, line = limitLine) })
     }
+    val band = remember(labelColor) { SelectionBand(labelColor.copy(alpha = 0.16f)) }
+    val persistent: (CartesianChart.PersistentMarkerScope.(ExtraStore) -> Unit)? =
+        remember(selected, band) { selected?.let { index -> { band at index } } }
     val chart = rememberCartesianChart(
         rememberColumnCartesianLayer(columnProvider = columns, groupSpacing = BAR_GAP, rangeProvider = range.provider),
         startAxis = rememberMoneyStartAxis(labelColor, gridColor, range = range),
@@ -85,6 +95,7 @@ internal fun SpendingHistoryChart(
             months.getOrNull(i)?.first?.let { DateFormats.axisMonth(it) } ?: ""
         },
         decorations = decorations,
+        persistentMarkers = persistent,
     )
     val model = remember(shown) {
         CartesianChartModel(ColumnCartesianLayerModel.build { series(shown) })
@@ -97,6 +108,7 @@ internal fun SpendingHistoryChart(
         modifier = Modifier
             .fillMaxWidth()
             .height(180.dp)
+            .chartTaps { at -> probe.indexAt(at.x)?.takeIf { it in months.indices }?.let { select?.invoke(it) } }
             .clearAndSetSemantics { contentDescription = a11yDescription },
     )
 }

@@ -189,7 +189,14 @@ private fun CategoryRow(category: String, eur: Double, budget: SpendingLines.Bud
 }
 
 @Composable
-internal fun HistoryCard(history: SpendingLines.SpendHistory?, category: String?, onSelect: (String?) -> Unit) {
+internal fun HistoryCard(
+    history: SpendingLines.SpendHistory?,
+    category: String?,
+    onSelect: (String?) -> Unit,
+    /** The month the page shows, null = all of them; its bar is shaded and named. */
+    month: YearMonth? = null,
+    onMonth: (YearMonth) -> Unit = {},
+) {
     TitledCard(stringResource(Res.string.spending_history), spacing = 8.dp) {
         // One row: wrapped, the many categories push the chart off the screen.
         Row(
@@ -226,6 +233,7 @@ internal fun HistoryCard(history: SpendingLines.SpendHistory?, category: String?
         val limitLabel = history.limitEur?.let {
             stringResource(Res.string.spending_history_budget, StringHelper.formatAmountToString(it))
         } ?: ""
+        val shown = history.months.indexOfFirst { it.first == month }
         SpendingHistoryChart(
             months = history.months,
             limitEur = history.limitEur,
@@ -236,7 +244,15 @@ internal fun HistoryCard(history: SpendingLines.SpendHistory?, category: String?
             gridColor = MaterialTheme.colorScheme.outlineVariant,
             a11yDescription = pluralStringResource(Res.plurals.spending_history_a11y, history.months.size, history.months.size) +
                 averageText.let { if (it.isEmpty()) "" else ", $it" },
+            selected = shown.takeIf { it >= 0 },
+            onSelect = { i -> history.months.getOrNull(i)?.let { onMonth(it.first) } },
         )
+        history.months.getOrNull(shown)?.let { (m, eur) ->
+            Text(
+                text = DateFormats.month(m) + " · " + StringHelper.formatAmountToString(eur),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
         Text(
             text = listOf(averageText, limitLabel).filter { it.isNotEmpty() }.joinToString(" · "),
             style = MaterialTheme.typography.bodySmall,

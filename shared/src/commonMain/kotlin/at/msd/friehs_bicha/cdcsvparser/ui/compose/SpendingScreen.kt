@@ -194,7 +194,18 @@ fun SpendingScreen(
                 budgets = !allMonths,
             )
         }
-        HistoryCard(historyRead?.takeIf { it.first == historyCategory }?.second, historyCategory, onSelect = { historyCategory = it })
+        HistoryCard(
+            historyRead?.takeIf { it.first == historyCategory }?.second,
+            historyCategory,
+            onSelect = { historyCategory = it },
+            month = month.takeUnless { allMonths },
+            onMonth = { tapped ->
+                val (all, index) = SpendingLines.showMonth(months, tapped)
+                months = all
+                monthIndex = index
+                allMonths = false
+            },
+        )
         if (state != null) {
             MerchantsCard(state.merchants, listKey = if (allMonths) null else month, onMerchantClick = { dialog = SpendingDialog.Merchant(it) })
             RecurringCard(state.recurring)
