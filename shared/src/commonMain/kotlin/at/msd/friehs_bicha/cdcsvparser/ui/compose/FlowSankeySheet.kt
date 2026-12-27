@@ -37,7 +37,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_save
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_sankey_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_loading
 import at.msd.friehs_bicha.cdcsvparser.ui.display.RowSource
-import at.msd.friehs_bicha.cdcsvparser.ui.display.SOURCE_TAGS
+import at.msd.friehs_bicha.cdcsvparser.ui.display.sourceOfDepot
 import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.blockingPlural
@@ -61,7 +61,7 @@ internal data class FlowSankeyPeriod(val label: String, val year: Int? = null, v
 
 /** The label of a core source tag ("tr", "mapped:<profile>", ...) read through [text]; else the text itself. */
 internal inline fun sourceText(tag: String, text: (StringResource) -> String): String {
-    val source = SOURCE_TAGS[tag.substringBefore(':')] ?: return tag
+    val source = sourceOfDepot(tag) ?: return tag
     if (source == RowSource.MAPPED && tag.contains(':')) return tag.substringAfter(':')
     return text(source.labelRes)
 }

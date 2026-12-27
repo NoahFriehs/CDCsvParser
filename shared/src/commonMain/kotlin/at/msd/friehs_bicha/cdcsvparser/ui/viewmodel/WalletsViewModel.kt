@@ -7,14 +7,20 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
+import at.msd.friehs_bicha.cdcsvparser.core.untilCoreAnswers
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DepotHolding
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DepotRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DisplayLocale
 import at.msd.friehs_bicha.cdcsvparser.ui.display.PartSummary
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletSortKey
+import at.msd.friehs_bicha.cdcsvparser.ui.display.depotRows
 import at.msd.friehs_bicha.cdcsvparser.ui.display.isBankAccount
+import at.msd.friehs_bicha.cdcsvparser.ui.display.parseDepotHoldings
 import at.msd.friehs_bicha.cdcsvparser.ui.display.partSummaries
 import at.msd.friehs_bicha.cdcsvparser.ui.display.sortWalletRows
+import at.msd.friehs_bicha.cdcsvparser.ui.display.unitPriceEur
 import at.msd.friehs_bicha.cdcsvparser.ui.display.walletPartOf
 import at.msd.friehs_bicha.cdcsvparser.ui.display.walletRow
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
@@ -69,6 +75,18 @@ class WalletsViewModel(
             source.map { walletRow(it, costs[it.currencyType]) }
         }
             // Formatting every wallet on the main thread made scrolling stutter while prices loaded.
+            .flowOn(compute)
+            .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    /** What each place holds; read again only when the model's rows change, not with every price. */
+    val depotHoldings: StateFlow<List<DepotHolding>> =
+        core.transactionsFeed.values.map { parseDepotHoldings(untilCoreAnswers { core.depotLines() }) }
+            .flowOn(compute)
+            .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    /** The places with their positions at today's value, the closed ones last. */
+    val depots: StateFlow<List<DepotRow>> =
+        combine(depotHoldings, allRows) { holdings, wallets -> if (holdings.isEmpty()) emptyList() else depotRows(holdings, wallets, ::unitPriceEur) }
             .flowOn(compute)
             .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 

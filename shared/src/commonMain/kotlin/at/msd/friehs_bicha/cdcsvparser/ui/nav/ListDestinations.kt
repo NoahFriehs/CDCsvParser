@@ -39,6 +39,8 @@ import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionType
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.AboutScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.AlertsScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.AssetsFilterScreen
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.DepotList
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.HoldingsOrder
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.HoldingsScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.HoldingsSection
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.MoreScreen
@@ -60,6 +62,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.assetLabel
 import at.msd.friehs_bicha.cdcsvparser.ui.display.formatTransactionDate
 import at.msd.friehs_bicha.cdcsvparser.ui.display.positionFacts
 import at.msd.friehs_bicha.cdcsvparser.ui.display.rowKindLabel
+import at.msd.friehs_bicha.cdcsvparser.ui.display.placesOf
 import at.msd.friehs_bicha.cdcsvparser.ui.display.rowSourceOf
 import at.msd.friehs_bicha.cdcsvparser.ui.display.shownTransactionHash
 import at.msd.friehs_bicha.cdcsvparser.ui.display.titleCaseKind
@@ -283,6 +286,13 @@ fun WalletViewDestination(onWalletClick: (Int) -> Unit, onOpenSpending: () -> Un
     var sortDirection by rememberSaveable { mutableIntStateOf(0) }
     // After a process restore the view model starts with its defaults, the chips with the saved choice.
     LaunchedEffect(viewModel) { viewModel.onSortChanged(sortKeyFor(sortKey), sortDirection == 1) }
+    val depots by viewModel.depots.collectAsStateWithLifecycle()
+    var byDepot by rememberSaveable { mutableStateOf(false) }
+    val order: @Composable () -> Unit = { if (depots.isNotEmpty()) HoldingsOrder(byDepot) { byDepot = it } }
+    if (byDepot && depots.isNotEmpty()) {
+        DepotList(depots, onWalletClick, header = order)
+        return
+    }
     WalletViewScreen(
         rows = rows,
         allRows = allRows,
@@ -306,6 +316,7 @@ fun WalletViewDestination(onWalletClick: (Int) -> Unit, onOpenSpending: () -> Un
             viewModel.onSortChanged(sortKeyFor(sortKey), direction == 1)
         },
         onOpenSpending = onOpenSpending,
+        header = order,
     )
 }
 
@@ -413,6 +424,10 @@ fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> U
             parseWalletSeries(walletSeries)[currency].orEmpty().any { it.bonus != 0.0 }
         }
     }
+    val holdings by walletsViewModel.depotHoldings.collectAsStateWithLifecycle()
+    val places = remember(selected, holdings) {
+        selected?.takeIf { !it.isOutside && !it.isCard }?.let { placesOf(it.currencyType, holdings) }.orEmpty()
+    }
     AssetsFilterScreen(
         wallets = wallets,
         selectedWallet = selected,
@@ -425,6 +440,7 @@ fun AssetsFilterDestination(initialWalletId: Int, onTransactionClick: (Int) -> U
         facts = facts,
         investedFlows = investedFlows,
         hasRewards = hasRewards,
+        places = places,
     )
 }
 

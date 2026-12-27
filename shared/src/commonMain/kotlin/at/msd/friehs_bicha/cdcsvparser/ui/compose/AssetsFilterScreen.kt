@@ -55,6 +55,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_transactions
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_value_chart_a11y
 import at.msd.friehs_bicha.cdcsvparser.ui.display.APPROX_PREFIX
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DepotHolding
 import at.msd.friehs_bicha.cdcsvparser.ui.display.PositionFacts
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.UNKNOWN_VALUE
@@ -94,6 +95,8 @@ fun AssetsFilterScreen(
     investedFlows: List<Pair<LocalDate, Double>> = emptyList(),
     /** The wallet holds rewards (the Rewards figure shows only then). */
     hasRewards: Boolean = true,
+    /** Where the position's amount lies; empty = not known, or nowhere any more. */
+    places: List<DepotHolding> = emptyList(),
 ) {
     // Kept over a visit to one of the trades.
     var range by rememberSaveable { mutableStateOf(ChartRange.ALL) }
@@ -156,6 +159,7 @@ fun AssetsFilterScreen(
                 item {
                     returns?.let { (metrics, firstDay) -> ReturnsLine(metrics, firstDay) }
                 }
+                item { PlacesCard(places, isSecurity = selectedWallet?.part == WalletPart.SECURITIES) }
                 selectedWallet?.let { wallet ->
                     item {
                         Text(

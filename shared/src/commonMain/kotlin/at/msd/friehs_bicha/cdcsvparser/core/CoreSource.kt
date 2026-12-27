@@ -76,6 +76,9 @@ interface CoreSource {
      */
     suspend fun spentOf(currencies: Collection<String>, windowSeconds: Int): List<String> = emptyList()
 
+    /** What each place holds per asset (the `DEPOTS` lines). */
+    suspend fun depotLines(): List<String> = emptyList()
+
     /** The salaries' level jumps of the bank data (the FLOWS `FJ` lines). */
     suspend fun salaryJumps(): List<FlowLines.Jump> = emptyList()
 
@@ -172,6 +175,8 @@ object Core : CoreSource {
         val q = if (windowSeconds == 0) "SPENTBY;$list" else "SPENTBYSUB;$windowSeconds;$list"
         return withContext(Dispatchers.Default) { CoreService.query(q) }
     }
+
+    override suspend fun depotLines(): List<String> = withContext(Dispatchers.Default) { CoreService.query("DEPOTS") }
 
     override suspend fun salaryJumps(): List<FlowLines.Jump> =
         withContext(Dispatchers.Default) { FlowLines.parse(CoreService.query("FLOWS")).jumps }

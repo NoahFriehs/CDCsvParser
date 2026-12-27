@@ -43,8 +43,10 @@ data class TransactionRow(
     val day: LocalDate? = null,
     /** No EUR value from the export: [nativeAmount] is priced from the history ([priceRows]). */
     val needsPrice: Boolean = false,
-    /** The import the row came from (the Source filter). */
+    /** The import the row came from. */
     val source: RowSource = RowSource.EXCHANGE,
+    /** Where the money or asset sits (the Depot filter): the core's depot key, else the [source]'s tag. */
+    val depot: String = depotKeyOf(source),
     /** The coin a swap gave, "" for any other row: the search and the asset filter find the swap by it too. */
     val swappedFrom: String = "",
 )
@@ -145,6 +147,7 @@ private fun transactionRow(transaction: Transaction, localeTag: String): Transac
             else -> eur
         }
     }
+    val source = rowSourceOf(transaction.transHash, transaction.isCard, transaction.source)
     return TransactionRow(
         id = transaction.transactionId,
         date = transaction.date?.let { formatTransactionDate(it, localeTag) } ?: "",
@@ -163,7 +166,8 @@ private fun transactionRow(transaction: Transaction, localeTag: String): Transac
         isCash = isCash,
         day = transaction.date?.date,
         needsPrice = !known && !isCash && !unrated && tokenAmount != 0.0,
-        source = rowSourceOf(transaction.transHash, transaction.isCard, transaction.source),
+        source = source,
+        depot = transaction.depot.ifEmpty { depotKeyOf(source) },
         swappedFrom = transaction.swappedFrom,
     )
 }

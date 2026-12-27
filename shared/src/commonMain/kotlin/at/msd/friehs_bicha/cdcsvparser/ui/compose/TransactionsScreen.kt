@@ -71,7 +71,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.filter_clear
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.filter_coin_list
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.filter_manual
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.filter_picked_more
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.filter_source
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.filter_depot
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.filter_time
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.filter_type
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.range_custom
@@ -113,7 +113,7 @@ import org.jetbrains.compose.resources.stringResource
 private const val ASSET_SHEET_SEARCH_FROM = 10
 
 /** Which filter sheet is open. */
-private enum class FilterSheet { ASSET, TYPE, SOURCE, RANGE, CUSTOM_RANGE, ORDER }
+private enum class FilterSheet { ASSET, TYPE, DEPOT, RANGE, CUSTOM_RANGE, ORDER }
 
 @Composable
 fun TransactionsScreen(
@@ -151,7 +151,7 @@ fun TransactionsScreen(
         onFilterChanged(next)
     }
     val kindLabels = options.kinds.associateWith { stringResource(it) }
-    val sourceLabels = options.sources.associateWith { stringResource(it.labelRes) }
+    val depotLabels = options.depots.associateWith { key -> sourceText(key) { stringResource(it) } }
 
     Scaffold(
         floatingActionButton = {
@@ -193,17 +193,17 @@ fun TransactionsScreen(
                     selected = filter.kinds.isNotEmpty(),
                     onClick = { sheet = FilterSheet.TYPE },
                 )
-                if (options.sources.size > 1) {
+                if (options.depots.size > 1) {
                     DropdownChip(
                         label = chipLabel(
-                            stringResource(Res.string.filter_source),
-                            options.sources.filter { it in filter.sources }.map { sourceLabels.getValue(it) },
+                            stringResource(Res.string.filter_depot),
+                            options.depots.filter { it in filter.depots }.map { depotLabels.getValue(it) },
                         ),
-                        selected = filter.sources.isNotEmpty(),
-                        onClick = { sheet = FilterSheet.SOURCE },
+                        selected = filter.depots.isNotEmpty(),
+                        onClick = { sheet = FilterSheet.DEPOT },
                     )
                 }
-                if (RowSource.MANUAL in options.sources) {
+                if (options.hasManual) {
                     FilterChip(
                         selected = filter.manualOnly,
                         onClick = { applyFilter(filter.copy(manualOnly = !filter.manualOnly)) },
@@ -267,11 +267,11 @@ fun TransactionsScreen(
             onChange = { applyFilter(filter.copy(kinds = it)) },
             onDismiss = { sheet = null },
         )
-        FilterSheet.SOURCE -> FilterSheetContent(
-            title = stringResource(Res.string.filter_source),
-            options = options.sources.map { it to sourceLabels.getValue(it) },
-            selected = filter.sources,
-            onChange = { applyFilter(filter.copy(sources = it)) },
+        FilterSheet.DEPOT -> FilterSheetContent(
+            title = stringResource(Res.string.filter_depot),
+            options = options.depots.map { it to depotLabels.getValue(it) },
+            selected = filter.depots,
+            onChange = { applyFilter(filter.copy(depots = it)) },
             onDismiss = { sheet = null },
         )
         FilterSheet.RANGE -> ChoiceSheet(

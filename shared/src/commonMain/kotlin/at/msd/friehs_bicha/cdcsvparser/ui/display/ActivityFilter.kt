@@ -46,6 +46,14 @@ fun rowSourceOf(hash: String?, isCard: Boolean, source: String = ""): RowSource 
     else -> RowSource.EXCHANGE
 }
 
+/** The depot key of a row the core names no place for (a card or bank row, an older cloud copy): its source. */
+fun depotKeyOf(source: RowSource): String =
+    SOURCE_TAGS.entries.firstOrNull { it.value == source }?.key ?: source.name.lowercase()
+
+/** The source a depot key stands for ("kraken", "exchange"); null = the key is the place's own name. */
+fun sourceOfDepot(key: String): RowSource? =
+    SOURCE_TAGS[key.substringBefore(':')] ?: RowSource.entries.firstOrNull { it.name.lowercase() == key }
+
 /** The kind key of a row without a known kind (the "Other" entry of the type sheet). */
 val OTHER_KIND: StringResource get() = Res.string.type_other
 
@@ -61,7 +69,7 @@ data class ActivityFilter(
     val query: String = "",
     val assets: Set<String> = emptySet(),
     val kinds: Set<StringResource> = emptySet(),
-    val sources: Set<RowSource> = emptySet(),
+    val depots: Set<String> = emptySet(),
     val manualOnly: Boolean = false,
     /** null = all days. */
     val range: ActivityRange? = null,
@@ -73,13 +81,13 @@ data class ActivityFilter(
             row.swappedFrom.lowercase().contains(q)) &&
             (assets.isEmpty() || row.currency in assets || row.swappedFrom in assets) &&
             (kinds.isEmpty() || row.kindKey in kinds) &&
-            (sources.isEmpty() || row.source in sources) &&
+            (depots.isEmpty() || row.depot in depots) &&
             (!manualOnly || row.source == RowSource.MANUAL) &&
             (range == null || row.day in range)
     }
 
     /** Any chip active (the search field aside). */
-    val active: Boolean get() = assets.isNotEmpty() || kinds.isNotEmpty() || sources.isNotEmpty() || manualOnly || range != null
+    val active: Boolean get() = assets.isNotEmpty() || kinds.isNotEmpty() || depots.isNotEmpty() || manualOnly || range != null
 
     /**
      * This filter without the values [options] no longer offer: a chip whose
@@ -89,18 +97,20 @@ data class ActivityFilter(
     fun within(options: Options): ActivityFilter = copy(
         assets = assets.filterTo(LinkedHashSet()) { it in options.assets },
         kinds = kinds.filterTo(LinkedHashSet()) { it in options.kinds },
-        sources = sources.filterTo(LinkedHashSet()) { it in options.sources },
-        manualOnly = manualOnly && RowSource.MANUAL in options.sources,
+        depots = depots.filterTo(LinkedHashSet()) { it in options.depots },
+        manualOnly = manualOnly && options.hasManual,
     )
 
     /** What the sheets offer: only values that occur in [rows], in first-seen order. */
-    data class Options(val assets: List<String>, val kinds: List<StringResource>, val sources: List<RowSource>)
+    data class Options(val assets: List<String>, val kinds: List<StringResource>, val depots: List<String>, val hasManual: Boolean)
 
     companion object {
         fun options(rows: List<TransactionRow>): Options = Options(
             assets = rows.map { it.currency }.distinct(),
             kinds = rows.map { it.kindKey }.distinct().sortedBy { if (it == OTHER_KIND) 1 else 0 },
-            sources = rows.map { it.source }.distinct().sortedBy { it.ordinal },
+            // The places with the most rows first.
+            depots = rows.groupingBy { it.depot }.eachCount().entries.sortedByDescending { it.value }.map { it.key },
+            hasManual = rows.any { it.source == RowSource.MANUAL },
         )
     }
 }

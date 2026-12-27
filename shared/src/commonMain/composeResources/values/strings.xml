@@ -206,7 +206,7 @@
     <string name="search_hint">Search transactions</string>
     <string name="filter_asset">Asset</string>
     <string name="filter_type">Type</string>
-    <string name="filter_source">Source</string>
+    <string name="filter_depot">Depot</string>
     <string name="filter_manual">Manual</string>
     <string name="filter_time">Time</string>
     <string name="activity_range_all">All</string>
@@ -530,6 +530,18 @@
     <string name="tab_more">More</string>
     <string name="title_transaction">Transaction</string>
     <string name="no_data_yet">No data yet. Import a file on the Overview tab.</string>
+    <string name="holdings_by_asset">By asset</string>
+    <string name="holdings_by_depot">By depot</string>
+    <string name="depots_closed">Closed (%1$d)</string>
+    <string name="depots_closed_hint">Nothing is held there any more. An amount below zero means that rows are missing in the export.</string>
+    <string name="depots_excess">Together the depots show %1$s more than you hold: that much is below zero at another depot, because the export lacks the transfer between them.</string>
+    <string name="depot_incomplete">history incomplete</string>
+    <string name="depot_unpriced">%1$d without a price</string>
+    <string name="position_where">Where it is</string>
+    <plurals name="depot_positions">
+        <item quantity="one">%1$d position</item>
+        <item quantity="other">%1$d positions</item>
+    </plurals>
     <string name="holdings_tab_wallets">Positions</string>
     <string name="holdings_tab_watchlist">Watchlist</string>
     <string name="watchlist_title">Watchlist</string>

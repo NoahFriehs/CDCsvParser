@@ -197,7 +197,7 @@
     <string name="search_hint">Transaktionen durchsuchen</string>
     <string name="filter_asset">Asset</string>
     <string name="filter_type">Art</string>
-    <string name="filter_source">Quelle</string>
+    <string name="filter_depot">Depot</string>
     <string name="filter_manual">Manuell</string>
     <string name="filter_time">Zeitraum</string>
     <string name="activity_range_all">Alle</string>
@@ -521,6 +521,18 @@
     <string name="tab_more">Mehr</string>
     <string name="title_transaction">Transaktion</string>
     <string name="no_data_yet">Noch keine Daten. Lesen Sie im Tab Übersicht eine Datei ein.</string>
+    <string name="holdings_by_asset">Nach Asset</string>
+    <string name="holdings_by_depot">Nach Depot</string>
+    <string name="depots_closed">Geschlossen (%1$d)</string>
+    <string name="depots_closed_hint">Dort liegt nichts mehr. Ein Betrag unter null heißt, dass im Export Zeilen fehlen.</string>
+    <string name="depots_excess">Zusammen zeigen die Depots %1$s mehr, als Sie besitzen: So viel steht bei einem anderen Depot unter null, weil im Export die Überweisung dazwischen fehlt.</string>
+    <string name="depot_incomplete">Verlauf unvollständig</string>
+    <string name="depot_unpriced">%1$d ohne Kurs</string>
+    <string name="position_where">Wo es liegt</string>
+    <plurals name="depot_positions">
+        <item quantity="one">%1$d Position</item>
+        <item quantity="other">%1$d Positionen</item>
+    </plurals>
     <string name="holdings_tab_wallets">Positionen</string>
     <string name="holdings_tab_watchlist">Watchlist</string>
     <string name="watchlist_title">Watchlist</string>

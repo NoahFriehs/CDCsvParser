@@ -24,6 +24,8 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_signup_pw_to_short
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_savings_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.money_spent_label
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DepotPosition
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DepotRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportSource
 import com.android.tools.screenshot.PreviewTest
 import kotlinx.datetime.LocalDate
@@ -215,6 +217,29 @@ fun FlowsEmptyPreview() = Themed {
     Column(Modifier.verticalScroll(rememberScrollState())) {
         FlowsContent(FlowLines.parse(emptyList()), LocalDate(2026, 4, 1), onImport = {}, onChanged = {})
     }
+}
+
+/** Holdings by place: one unfolded with a position whose history is incomplete, one closed. */
+@PreviewTest
+@LightDark
+@Composable
+fun DepotListPreview() = Themed {
+    DepotList(
+        depots = listOf(
+            DepotRow(
+                "kraken",
+                listOf(
+                    DepotPosition(1, "BTC", "BTC", 0.3, 24_000.0),
+                    DepotPosition(2, "AI", "AI", 5.0, null),
+                    DepotPosition(3, "LUNC", "LUNC", -0.003, 0.0),
+                ),
+            ),
+            DepotRow("Girokonto", listOf(DepotPosition(4, "EUR", "Girokonto", 1_250.0, 1_250.0)), isBank = true),
+            DepotRow("Binance", listOf(DepotPosition(5, "FUN", "FUN", -75.3, -0.2))),
+        ),
+        onWalletClick = {},
+        initiallyOpen = setOf("kraken"),
+    )
 }
 
 /** Accounts found without an entry: one named in a file, one by its transfers. */

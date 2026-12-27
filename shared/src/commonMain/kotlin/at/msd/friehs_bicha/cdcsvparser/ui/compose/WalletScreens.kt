@@ -99,6 +99,8 @@ fun WalletViewScreen(
     onSortKeySelected: (Int) -> Unit,
     onSortDirectionSelected: (Int) -> Unit,
     onOpenSpending: () -> Unit = {},
+    /** Above everything else in the list (the choice between assets and depots). */
+    header: @Composable () -> Unit = {},
 ) {
     // A short list needs no standing search field: an icon opens it.
     var searchOpen by remember { mutableStateOf(false) }
@@ -144,6 +146,8 @@ fun WalletViewScreen(
                 .padding(horizontal = 16.dp),
         ) {
             item {
+                // Part of the first item: one of its own, empty until the depots are read, would grow above the visible part.
+                header()
                 // Overview -> drill-down: the header block springs in with the
                 // spatial reveal; the list below stays put (static under
                 // reduce motion).

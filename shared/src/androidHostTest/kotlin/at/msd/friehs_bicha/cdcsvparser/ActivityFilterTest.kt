@@ -10,6 +10,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.SOURCE_TAGS
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionIcon
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.rowSourceOf
+import at.msd.friehs_bicha.cdcsvparser.ui.display.sourceOfDepot
 import java.io.File
 import org.jetbrains.compose.resources.StringResource
 import org.junit.Assert.assertEquals
@@ -55,7 +56,7 @@ class ActivityFilterTest {
         assertEquals(listOf(2, 4), ids(ActivityFilter(assets = setOf("BTC"), kinds = setOf(Res.string.tx_kind_crypto_purchase))))
         assertEquals(listOf(3), ids(ActivityFilter(kinds = setOf(OTHER_KIND))))
         assertEquals(listOf(4), ids(ActivityFilter(assets = setOf("BTC"), manualOnly = true)))
-        assertEquals(listOf(3), ids(ActivityFilter(sources = setOf(RowSource.CARD))))
+        assertEquals(listOf(3), ids(ActivityFilter(depots = setOf("card"))))
         assertEquals(listOf(1), ids(ActivityFilter(query = "persist")))
         assertTrue(ActivityFilter(manualOnly = true).active)
     }
@@ -66,7 +67,8 @@ class ActivityFilterTest {
         assertEquals(listOf("ETH", "BTC", "EUR"), options.assets)
         // "Other" goes last.
         assertEquals(listOf(Res.string.tx_kind_crypto_deposit, Res.string.tx_kind_crypto_purchase, OTHER_KIND), options.kinds)
-        assertEquals(listOf(RowSource.EXCHANGE, RowSource.CARD, RowSource.MANUAL), options.sources)
+        assertEquals(listOf("exchange", "card", "manual"), options.depots)
+        assertTrue(options.hasManual)
     }
 
     @Test
@@ -108,10 +110,10 @@ class ActivityFilterTest {
     fun aValueNoRowOffersAnyMoreIsDropped() {
         // The only manual row is gone: the Manual chip and the MANUAL source must not keep the list empty.
         val left = rows.filterNot { it.source == RowSource.MANUAL }
-        val stale = ActivityFilter(assets = setOf("BTC", "DOGE"), sources = setOf(RowSource.MANUAL), manualOnly = true)
+        val stale = ActivityFilter(assets = setOf("BTC", "DOGE"), depots = setOf("manual"), manualOnly = true)
         val within = stale.within(ActivityFilter.options(left))
         assertEquals(setOf("BTC"), within.assets)
-        assertEquals(emptySet<RowSource>(), within.sources)
+        assertEquals(emptySet<String>(), within.depots)
         assertFalse(within.manualOnly)
         assertEquals(listOf(2), left.filter { within.matches(it) }.map { it.id })
         // Values that still occur stay as chosen.
@@ -127,5 +129,20 @@ class ActivityFilterTest {
         assertEquals(tags, SOURCE_TAGS.keys)
         // A tag the app does not know shows as its own source, not as an exchange row.
         assertEquals(RowSource.OTHER, rowSourceOf("", false, "newbroker"))
+    }
+
+    @Test
+    fun theDepotFilterTellsTheExchangesOfOneExportApart() {
+        val list = listOf(
+            row(1, "BTC", null, RowSource.BLOCKPIT).copy(depot = "Binance"),
+            row(2, "BTC", null, RowSource.BLOCKPIT).copy(depot = "kraken"),
+            row(3, "BTC", null, RowSource.KRAKEN),
+        )
+        // The Kraken file and Kraken inside the BlockPit file are one place, the largest first.
+        assertEquals(listOf("kraken", "Binance"), ActivityFilter.options(list).depots)
+        assertEquals(listOf(2, 3), list.filter { ActivityFilter(depots = setOf("kraken")).matches(it) }.map { it.id })
+        assertEquals(RowSource.EXCHANGE, sourceOfDepot("exchange"))
+        assertEquals(RowSource.MAPPED, sourceOfDepot("mapped:scalable"))
+        assertEquals(null, sourceOfDepot("Binance"))
     }
 }
