@@ -535,4 +535,11 @@ class ReturnSeriesBuilderTest {
         assertEquals(d0, priced.backedFrom)
         assertEquals(d2, priced.invested!!.backedFrom)
     }
+
+    @Test
+    fun payoutsCountForTheHeldSecuritiesOfTheScopeOnly() {
+        val rows = listOf("2025-03-01;IE00B4L5Y983;10", "2025-03-01;IE00B4L5Y983;2.5", "2025-04-01;US0378331005;7", "2025-04-02;IE00B4L5Y983;NaN", "x;IE00B4L5Y983;1")
+        assertEquals(mapOf(LocalDate(2025, 3, 1) to 12.5), ReturnSeriesBuilder.payoutsPerDay(rows, listOf("IE00B4L5Y983", "BTC")))
+        assertEquals(emptyMap(), ReturnSeriesBuilder.payoutsPerDay(rows, listOf("BTC")))
+    }
 }

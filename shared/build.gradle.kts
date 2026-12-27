@@ -128,3 +128,9 @@ compose.resources {
     packageOfResClass = "at.msd.friehs_bicha.cdcsvparser.shared.resources"
     generateResClass = always
 }
+
+// The expected texts are English: a German system must not fail them. Tests of another locale set their own.
+tasks.withType<Test>().configureEach {
+    systemProperty("user.language", "en")
+    systemProperty("user.country", "US")
+}

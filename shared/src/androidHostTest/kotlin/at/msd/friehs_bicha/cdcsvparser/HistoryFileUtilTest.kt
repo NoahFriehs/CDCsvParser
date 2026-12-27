@@ -165,18 +165,6 @@ class HistoryFileUtilTest {
         assertEquals(once, HistoryFileUtil.normalizeCombinedSelection(once))
     }
 
-    // ---------- dedup refresh ordering ----------
-
-    @Test
-    fun dedupRefreshMakesTheFileSortNewestAgain() {
-        val refreshed = mk("dup.csv", "s", now - 50_000)
-        val other = mk("other.csv", "s", now - 10_000)
-        // What the dedup path does: touch the existing entry.
-        assertTrue(refreshed.setLastModified(now))
-        val sorted = listOf(other, refreshed).sortedByDescending { it.lastModified() }
-        assertEquals(refreshed.name, sorted.first().name)
-    }
-
     @Test
     fun dateRangeStartsBelowTheAccountLinesOfABitpandaExport() {
         val lines = sequenceOf(

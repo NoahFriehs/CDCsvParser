@@ -4,6 +4,8 @@ import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.core.CoreCodec.Companion.RS
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.AppStart
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ImportDispatch
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.PickedFile
+import at.msd.friehs_bicha.cdcsvparser.util.lastModified
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceStore
@@ -172,6 +174,20 @@ class CoreModelFlowTest {
         start()
         assertEquals(listOf("r1"), core.rows)
         assertEquals(emptyList<String>(), core.sheet)
+    }
+
+    /** The history lists the newest first: a file picked again is no old entry. */
+    @Test
+    fun aFilePickedAgainIsTheNewestEntryAndNoSecondOne() {
+        fun pick(text: String) = ImportDispatch.storePicked(PickedFile { text.encodeToByteArray() })
+        val (first, _) = pick("h\na1\n")
+        assertTrue(File(first.toString()).setLastModified(1_000_000))
+        val (second, again) = pick("h\nb1\n")
+        assertFalse(again)
+        assertTrue(File(second.toString()).setLastModified(2_000_000))
+        assertEquals(first to true, pick("h\na1\n"))
+        assertEquals(listOf(first.name, second.name), ImportDispatch.historyFiles().sortedByDescending { it.lastModified() }.map { it.name })
+        ImportDispatch.forgetOriginal()
     }
 
     @Test

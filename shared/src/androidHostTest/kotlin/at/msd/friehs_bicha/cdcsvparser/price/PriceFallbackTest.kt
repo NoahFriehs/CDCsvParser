@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -52,6 +53,17 @@ class PriceFallbackTest {
 
     private val assetValue = AssetValue.getInstance()
     private val provider = FakeProvider()
+
+    // The singleton's own lookups: the classes that run after this one use them.
+    private val closesBefore = assetValue.recentCloseLookup
+    private val staticBefore = assetValue.staticLookup
+
+    @After
+    fun putBack() {
+        assetValue.recentCloseLookup = closesBefore
+        assetValue.staticLookup = staticBefore
+        AssetValue.clearPriceCache()
+    }
 
     @Before
     fun setUp() {

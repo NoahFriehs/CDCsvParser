@@ -60,6 +60,7 @@ class RowModelsTest {
         // the JNI canon; the rows must price at zero, not at a table).
         AssetValue.clearPriceCache()
         AssetValue.getInstance().staticLookup = { 0.0 }
+        AssetValue.getInstance().recentCloseLookup = { null }
         AssetValue.getInstance().isConnected = true
         AssetValue.getInstance().isRunning = true
     }
