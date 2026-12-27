@@ -8,7 +8,7 @@ import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 /** [CARD] = a merchant of a card export: spending, listed on the Spending screen and in no part of the Holdings. */
 enum class WalletPart { CRYPTO, SECURITIES, CARD, CASH }
 
-/** Securities booked as wallets keyed by their ISIN (Trade Republic). */
+/** Securities booked as wallets keyed by their ISIN (Trade Republic, flatex). */
 object Securities {
     private val isin = Regex("^[A-Z]{2}[A-Z0-9]{9}[0-9]$")
     private val tradeName = Regex(
@@ -16,11 +16,20 @@ object Securities {
             "[A-Z]{2}[A-Z0-9]{9}[0-9] (.+?),? (?:quantity|Menge|Stück):",
     )
 
+    /** The core's text for a flatex note: the name stands before the ISIN. */
+    private val flatexName = Regex("^flatex (?:Kauf|Verkauf|Thesaurierung) (.+) [A-Z]{2}[A-Z0-9]{9}[0-9]$")
+
     fun isIsin(symbol: String): Boolean = isin.matches(symbol)
 
-    /** The fund / share name a trade description carries; null = none of them does. */
+    /**
+     * The fund / share name a trade description carries; null = none of them does.
+     * Trade Republic's comes first: flatex shortens the name and writes it in capitals.
+     */
     fun nameFrom(descriptions: List<String>): String? =
-        descriptions.firstNotNullOfOrNull { tradeName.find(it)?.groupValues?.get(1)?.trim()?.takeIf(String::isNotEmpty) }
+        firstName(tradeName, descriptions) ?: firstName(flatexName, descriptions)
+
+    private fun firstName(pattern: Regex, descriptions: List<String>): String? =
+        descriptions.firstNotNullOfOrNull { pattern.find(it)?.groupValues?.get(1)?.trim()?.takeIf(String::isNotEmpty) }
 
     /** ISIN -> fund name for the security wallets whose trades name it. */
     fun fundNames(wallets: List<Wallet>): Map<String, String> =

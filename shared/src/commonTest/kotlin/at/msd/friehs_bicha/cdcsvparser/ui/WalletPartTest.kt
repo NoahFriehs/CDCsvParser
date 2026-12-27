@@ -51,6 +51,27 @@ class WalletPartTest {
     }
 
     @Test
+    fun aSecurityIsNamedFromItsFlatexNotes() {
+        for (kind in listOf("Kauf", "Verkauf", "Thesaurierung")) {
+            assertEquals(
+                "AMUNDI PRIME ALL COUNTRY",
+                Securities.nameFrom(listOf("flatex $kind AMUNDI PRIME ALL COUNTRY IE00B4L5Y983")),
+            )
+        }
+        assertNull(Securities.nameFrom(listOf("flatex Kauf IE00B4L5Y983")))
+        // Held at both brokers: Trade Republic's full name, whichever row comes first.
+        assertEquals(
+            "Amundi Prime All Country World",
+            Securities.nameFrom(
+                listOf(
+                    "flatex Kauf AMUNDI PRIME ALL COUNTRY IE00B4L5Y983",
+                    "Kauf IE00B4L5Y983 Amundi Prime All Country World, Stück: 2",
+                ),
+            ),
+        )
+    }
+
+    @Test
     fun chipNameIsCutAtAWord() {
         assertEquals("Vanguard FTSE All-World", Securities.shortName("Vanguard FTSE All-World", max = 23))
         // The issuer before " - " is dropped: the fund itself names the chip.
