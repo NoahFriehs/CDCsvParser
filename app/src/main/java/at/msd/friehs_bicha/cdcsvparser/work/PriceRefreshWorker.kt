@@ -1,5 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.work
 
+import kotlinx.coroutines.withTimeoutOrNull
+import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -58,6 +60,9 @@ class PriceRefreshWorker(context: Context, params: WorkerParameters) :
     override suspend fun doWork(): Result {
         val ok = BackgroundPass.run { Alerts.send(it) }
         if (ok) {
+            // The closes of the days the app stayed closed: without them "since yesterday" spans all of those days.
+            stepCatching { withTimeoutOrNull(CLOSES_TIMEOUT_MS) { PriceHistoryPass.refreshCloses(CoreService.walletSeries()) } }
+                .onFailure { FileLog.e(TAG, "Closes refresh failed: $it") }
             // Fresh prices: the home-screen widget repeats the new figures.
             stepCatching { WidgetStore.fromCore(applicationContext) }
                 .onFailure { FileLog.e(TAG, "Widget snapshot failed: $it") }
@@ -93,6 +98,9 @@ class PriceRefreshWorker(context: Context, params: WorkerParameters) :
     companion object {
         const val TAG = "PriceRefreshWorker"
         const val UNIQUE_ID = "cdc_price_refresh"
+
+        /** The widget waits this long for the closes; the pass itself runs on. */
+        private const val CLOSES_TIMEOUT_MS = 90_000L
 
         /** Enqueues (or updates in place, its interval running on) the unique periodic refresh job. */
         fun enqueue(applicationContext: Context) {

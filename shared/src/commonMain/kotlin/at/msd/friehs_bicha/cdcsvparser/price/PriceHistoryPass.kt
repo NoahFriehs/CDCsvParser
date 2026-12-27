@@ -1,5 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
+import kotlin.math.abs
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
 import at.msd.friehs_bicha.cdcsvparser.core.repostIfQuotesMoved
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import androidx.compose.runtime.MutableState
@@ -42,6 +44,9 @@ import kotlinx.coroutines.IO
  */
 object PriceHistoryPass {
     private const val TAG = "PriceHistoryPass"
+
+    /** The days the widget reads: its spark line and the 30-day change. */
+    internal const val CLOSES_DAYS = 32
 
     /** The internal cash buffer (fiat - face value, never fetched). */
     private const val FIAT_SYMBOL = "EUR"
@@ -159,6 +164,37 @@ object PriceHistoryPass {
         // A joined symbol (a benchmark, a moved coin) stays in the export's request.
         val joinedNow = joined.filter { it in passSymbols && it !in symbols }
         startPass(symbols + joinedNow, days, anchorDay, intradaySymbols ?: symbols.takeIf { joinedNow.isNotEmpty() })
+    }
+
+    /**
+     * What the background pass asks for so that the [held] coins' last closes
+     * are of [today]: the symbols and the days; null = the pass has them.
+     */
+    internal fun closesRequest(
+        held: List<String>,
+        passSymbols: List<String>,
+        passDays: Int,
+        completedDay: Long,
+        today: Long,
+    ): Pair<List<String>, Int>? {
+        if (held.isEmpty() || completedDay >= today && passDays >= CLOSES_DAYS && passSymbols.containsAll(held)) return null
+        return (passSymbols + held).distinct() to maxOf(passDays, CLOSES_DAYS)
+    }
+
+    /**
+     * Brings the daily closes of what [walletSeries] still holds up to today
+     * and waits for them, with the app closed too. It joins the app's own
+     * request: one pass, one writer of the cache file.
+     */
+    suspend fun refreshCloses(walletSeries: List<String>) {
+        val held = parseWalletSeries(walletSeries).filterValues { abs(it.last().balance) > 1e-9 }.keys.filter { it != FIAT_SYMBOL }
+        val running = synchronized(passLock) {
+            val (symbols, days) = closesRequest(held, passSymbols, passDays, passCompletedDay, PriceHistoryProvider.todayUtcDay())
+                ?: return
+            ensureAll(symbols, days, null, passIntradaySymbols ?: emptyList())
+            job
+        }
+        running?.join()
     }
 
     /** Requests come from the main thread and from the lists' background work. */
