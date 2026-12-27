@@ -345,7 +345,7 @@ object AssistantTools {
     private const val MAX_FLOW_MONTHS = 24
     private const val FLOWS_LEGEND =
         "FM;month;income;spend;fees;cash;invested;toOwnAccounts;saved;bankData (0 = no bank statement for the month: income and saved are unknown)  " +
-            "FP;salaryPartner;payments;last12m;typical;lastDay  FD;INVEST|INTERNAL|INCOME;where;eur;rows;firstDay;lastDay (all years)  FE;year;bankFees;rows"
+            "FP;salaryPartner;paymentsInAllYears;eurInTheLast12Months;eurPerPayment;lastDay  FD;INVEST|INTERNAL|INCOME;where;eurInAllYears;rows;firstDay;lastDay  FE;year;bankFees;rows"
     private const val FIRE_LEGEND =
         "FI;safeWithdrawalPercent;expensesMonthly;savingsMonthly;returnPercent;volatility;birthYear;retireAge;inflation;pensionMonthly;pensionAge;endAge;savingUntil  " +
             "FN;investableEur;expensesYear;source;expenseMonths;neededEur;progress(0-1);savingsMonth;source;monthsLeft;month  " +

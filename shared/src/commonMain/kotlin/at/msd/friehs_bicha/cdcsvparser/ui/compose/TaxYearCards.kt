@@ -273,7 +273,7 @@ internal fun CryptoYearCards(
 
 /** The year's securities figures and the sales. */
 @Composable
-internal fun SecuritiesYearCards(o: TaxLines.Overview, shown: Int, missingInYear: Int?, open: OpenRows) {
+internal fun SecuritiesYearCards(o: TaxLines.Overview, shown: Int, missingInYear: Int?, fundNames: Map<String, String>, open: OpenRows) {
     o.secYears.firstOrNull { it.year == shown }?.let { year ->
         val sells = "SSELL:$shown"
         val salesLabel = stringResource(Res.string.tax_drill_label, shown, stringResource(Res.string.tax_securities))
@@ -326,7 +326,7 @@ internal fun SecuritiesYearCards(o: TaxLines.Overview, shown: Int, missingInYear
                         stringResource(
                             Res.string.tax_sec_sale_label,
                             DateFormats.day(d.date),
-                            StringHelper.formatAmountToString(d.qty, 4, d.isin),
+                            StringHelper.formatAmountToString(d.qty, 4, fundNames[d.isin]?.let { Securities.shortName(it, 28) } ?: d.isin),
                         ) + if (d.taxFree) " · " + stringResource(Res.string.tax_alt) else "",
                         eur(d.gainEur),
                         warn = d.gainEur < 0.0,

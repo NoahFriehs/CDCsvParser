@@ -241,7 +241,7 @@ fun TaxScreen(
                 },
                 open = ::open,
             )
-            SecuritiesYearCards(o, shown, missingInYear, ::open)
+            SecuritiesYearCards(o, shown, missingInYear, fundNames, ::open)
             CombinedYearCard(o, shown, missingInYear)
             DeemedFundsCard(o, shown, fundNames) { editing = it }
             if (o.secYears.any { it.year == shown }) SecurityKindsCard(o, fundNames) { editingKind = it }
