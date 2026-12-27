@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.display
 
+import at.msd.friehs_bicha.cdcsvparser.app.DepotCashLine
 import at.msd.friehs_bicha.cdcsvparser.app.networth.TransferCost
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
@@ -80,7 +81,16 @@ data class WalletRow(
     val baselinePrice: Boolean = false,
     // A security priced from onvista's fallback quote (Yahoo was unavailable): an estimate.
     val priceEstimated: Boolean = false,
-)
+) {
+    /** The cash at a broker as the user entered it: no imported row stands behind it. */
+    val enteredCash: Boolean get() = isBank && DepotCashLine.depotOf(currencyType) != null
+
+    /** What the avatar's logo and tint follow. */
+    val avatarKey: String get() = if (enteredCash) "EUR" else currencyType
+
+    /** The avatar's letters: a security has its name's, everything else its currency. */
+    val avatarSymbol: String get() = if (part == WalletPart.SECURITIES) (title ?: name).take(2) else avatarKey
+}
 
 /**
  * [transfer] = the priced cost of the wallet's zero-cost movements

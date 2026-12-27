@@ -393,6 +393,7 @@
     <string name="origin_desc">Woher das Nettovermögen kommt: %1$s</string>
     <string name="origin_note">Über den ganzen Verlauf. Eigenes Geld: eingezahlt abzüglich entnommen. Belohnungen zählen zum Kurs ihres Tages. Die Kursgewinne oder -verluste sind der Rest bis zum heutigen Wert, daher steckt auch darin, was in den importierten Dateien fehlt.</string>
     <string name="origin_estimated">Geschätzt: Für einen Teil der alten Tage gibt es keinen echten Kurs.</string>
+    <string name="origin_preliminary">Vorläufig: Der Kursverlauf wird noch geladen, die Zahlen ändern sich noch.</string>
     <string name="networth_empty">Noch keine Daten - importieren Sie zuerst eine Datei.</string>
     <!-- Vermögen (Rendite-Block: vom Kern berechnete Portfolio-Renditen) -->
     <string name="performance_title">Performance</string>
@@ -885,6 +886,7 @@
     <string name="wallets_open_spending">Ausgaben öffnen</string>
     <string name="wallets_show_outside">Transfer-Buchhaltung anzeigen (ausgehende Coins)</string>
     <string name="wallet_security_subtitle">%1$s · %2$s Stück</string>
+    <string name="wallet_entered_cash">Eingetragenes Guthaben</string>
     <plurals name="wallet_transactions">
         <item quantity="one">%1$d Transaktion</item>
         <item quantity="other">%1$d Transaktionen</item>

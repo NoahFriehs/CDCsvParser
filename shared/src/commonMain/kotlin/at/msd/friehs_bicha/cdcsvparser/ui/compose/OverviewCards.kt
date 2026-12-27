@@ -140,8 +140,8 @@ fun TopHoldingsCard(rows: List<WalletRow>, onRowClick: (Int) -> Unit, onSeeAll: 
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 AssetAvatar(
-                    symbol = if (row.part == WalletPart.SECURITIES) name.take(2) else row.currencyType,
-                    colorKey = row.currencyType,
+                    symbol = row.avatarSymbol,
+                    colorKey = row.avatarKey,
                 )
                 Text(
                     text = name,

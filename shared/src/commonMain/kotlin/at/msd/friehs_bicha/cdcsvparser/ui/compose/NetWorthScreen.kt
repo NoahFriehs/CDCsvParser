@@ -112,6 +112,8 @@ fun NetWorthScreen(
     bridges: List<NetWorthBridge.Bridge>? = null,
     /** Where the net worth came from; null = no diagram. */
     origin: NetWorthOrigin.Origin? = null,
+    /** The price history still loads: the figures of [origin] will move. */
+    originPreliminary: Boolean = false,
     /** What the tracked total leaves out (no price / no rate). */
     residue: UnpricedResidue.Residue = UnpricedResidue.EMPTY,
     /** What lies at which place: read when a class of the diagram is opened. */
@@ -281,7 +283,7 @@ fun NetWorthScreen(
             }
             if (origin != null) {
                 Spacer(Modifier.height(24.dp))
-                NetWorthOriginCard(origin)
+                NetWorthOriginCard(origin, originPreliminary)
             }
             // The goals card: hidden until the user has a goal (no goals
             // = nothing to show, no empty-state noise on the headline

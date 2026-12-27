@@ -28,6 +28,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.origin_loss
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.origin_note
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.origin_own
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.origin_paid_out
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.origin_preliminary
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.origin_rewards
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.origin_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.origin_total
@@ -56,7 +57,7 @@ private fun originLabelRes(part: NetWorthOrigin.Part?): StringResource = when (p
 
 /** "Where it came from": the whole history of the net worth; a tapped part splits into crypto, securities and cash. */
 @Composable
-fun NetWorthOriginCard(origin: NetWorthOrigin.Origin) {
+fun NetWorthOriginCard(origin: NetWorthOrigin.Origin, preliminary: Boolean = false) {
     fun money(eur: Double) = StringHelper.formatAmountToString(eur)
     val model = origin.model.let { m ->
         m.copy(nodes = m.nodes.map { n -> n.copy(label = stringResource(originLabelRes(NetWorthOrigin.Part.entries.firstOrNull { it.name == n.id }))) })
@@ -87,6 +88,11 @@ fun NetWorthOriginCard(origin: NetWorthOrigin.Origin) {
             ).filter { it.second <= -0.005 || it.second >= 0.005 }.forEach { (name, eur) -> TaxRow(stringResource(name), money(eur)) }
         }
         TaxNote(stringResource(Res.string.origin_note))
-        if (origin.estimated) TaxNote(stringResource(Res.string.origin_estimated))
+        // Which days stay estimated is only known once the history is there.
+        if (preliminary) {
+            TaxNote(stringResource(Res.string.origin_preliminary))
+        } else if (origin.estimated) {
+            TaxNote(stringResource(Res.string.origin_estimated))
+        }
     }
 }

@@ -126,6 +126,10 @@ class NetWorthViewModel(
     var origin by mutableStateOf<NetWorthOrigin.Origin?>(null)
         private set
 
+    /** The price history still loads: the figures of [origin] will move. */
+    var originPreliminary by mutableStateOf(false)
+        private set
+
     // The priced returns lines the FIRE query reads its saving and history from.
     private var fireSeries: List<String> = emptyList()
 
@@ -270,6 +274,7 @@ class NetWorthViewModel(
         benchmark: String = "",
         loading: Boolean = false,
     ) {
+        if (loading) originPreliminary = true
         val wait = throttle.waitMs(loading, fireSeries.isNotEmpty())
         if (wait > 0) delay(wait)
         val built = buildReturns(series, history, benchmark, sheet, io)
@@ -286,6 +291,7 @@ class NetWorthViewModel(
             // Marked only once built: a cancelled build is made up for on the next call.
             bridgesFor = series to built.pricedLines
         }
+        originPreliminary = loading
     }
 
     /** The whole history's parts, from the same priced lines and post as the bridges. */
@@ -528,6 +534,7 @@ fun NetWorthDestination(
         bank = viewModel.bank,
         bridges = viewModel.bridges,
         origin = viewModel.origin,
+        originPreliminary = viewModel.originPreliminary,
         residue = viewModel.residue,
         places = viewModel::places,
     )

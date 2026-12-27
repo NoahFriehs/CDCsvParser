@@ -52,4 +52,16 @@ class DepotCashLineTest {
         assertEquals(listOf("EUR"), fund.single().positions.map { it.currency })
         assertEquals(false, depotRows(emptyList(), rows) { 0.0 }.single().isBank)
     }
+
+    @Test
+    fun theEnteredCashLooksLikeEurosNotLikeItsStorageKey() {
+        val bank = BankSummary.parse(listOf("BANK;depot:flatex;372;0;0;0;1;2026-12-27", "CARDROWS;0"))!!
+        val row = depotCashWallets(bank, names).map { walletRow(it) }.single()
+        assertEquals(true, row.enteredCash)
+        assertEquals("EUR" to "EUR", row.avatarSymbol to row.avatarKey)
+        // A bank account of a statement keeps its own look and its count.
+        val giro = row.copy(currencyType = "Giro", name = "Giro")
+        assertEquals(false, giro.enteredCash)
+        assertEquals("Giro" to "Giro", giro.avatarSymbol to giro.avatarKey)
+    }
 }

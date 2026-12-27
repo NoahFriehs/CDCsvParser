@@ -48,6 +48,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.prices_loading
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.profit_loss
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.rewards_earned
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.value_unknown
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_entered_cash
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_incomplete_history
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_returns_line
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_security_subtitle
@@ -169,7 +170,8 @@ fun AssetsFilterScreen(
                     returns?.let { (metrics, firstDay) -> ReturnsLine(metrics, firstDay) }
                 }
                 item { PlacesCard(places, isSecurity = selectedWallet?.part == WalletPart.SECURITIES) }
-                selectedWallet?.let { wallet ->
+                // Entered cash has no rows to list.
+                selectedWallet?.takeIf { !it.enteredCash }?.let { wallet ->
                     item {
                         Text(
                             text = stringResource(Res.string.all_transactions_regarding, wallet.title ?: wallet.name),
@@ -203,8 +205,8 @@ private fun WalletHeader(
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AssetAvatar(
-                    symbol = if (wallet.part == WalletPart.SECURITIES) (wallet.title ?: wallet.name).take(2) else wallet.currencyType,
-                    colorKey = wallet.currencyType,
+                    symbol = wallet.avatarSymbol,
+                    colorKey = wallet.avatarKey,
                 )
                 Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
                     Text(
@@ -213,6 +215,7 @@ private fun WalletHeader(
                                 Res.string.wallet_security_subtitle, wallet.name,
                                 StringHelper.formatAmountToString(wallet.amountValue, 6, ""),
                             )
+                            wallet.enteredCash -> stringResource(Res.string.wallet_entered_cash)
                             wallet.isCard -> pluralStringResource(Res.plurals.wallet_transactions, wallet.transactionCount, wallet.transactionCount)
                             else -> wallet.amountText
                         },

@@ -26,6 +26,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.prices_loading
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.stocks_no_price
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.value_unknown
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_baseline_price
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_entered_cash
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_estimated_price
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_incomplete_history
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wallet_outside_name
@@ -66,6 +67,7 @@ internal fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
     val displayName = if (row.isOutside) stringResource(Res.string.wallet_outside_name, name) else name
     val subtitle = when {
         row.part == WalletPart.SECURITIES -> stringResource(Res.string.wallet_security_subtitle, row.name, formatAmountToString(row.amountValue, 6, "").trim())
+        row.enteredCash -> stringResource(Res.string.wallet_entered_cash)
         // An account's amount is its value: once is enough.
         row.isCard -> pluralStringResource(Res.plurals.wallet_transactions, row.transactionCount, row.transactionCount)
         // The bookkeeping entries carry no rows of their own.
@@ -94,8 +96,8 @@ internal fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AssetAvatar(
-                symbol = if (row.part == WalletPart.SECURITIES) name.take(2) else row.currencyType,
-                colorKey = row.currencyType,
+                symbol = row.avatarSymbol,
+                colorKey = row.avatarKey,
             )
             Column(
                 modifier = Modifier

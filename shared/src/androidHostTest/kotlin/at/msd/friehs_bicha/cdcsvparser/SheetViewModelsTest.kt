@@ -180,6 +180,18 @@ class SheetViewModelsTest {
     }
 
     @Test
+    fun theOriginIsPreliminaryUntilTheHistoryIsLoaded() = runTest(dispatcher) {
+        val vm = NetWorthViewModel(sheet = FakeSheet(), io = dispatcher, wallets = { emptyList() })
+        val series = ChartSeries(emptyList(), emptyList())
+        assertFalse(vm.originPreliminary)
+        vm.rebuildReturns(series, emptyMap(), loading = true)
+        assertTrue(vm.originPreliminary)
+        // The pass ended without a new price: the figures stay, the mark goes.
+        vm.rebuildReturns(series, emptyMap(), loading = false)
+        assertFalse(vm.originPreliminary)
+    }
+
+    @Test
     fun returnsAreAskedAgainWhenTheCoreWasBusy() = runTest(dispatcher) {
         val sheet = FakeSheet()
         sheet.busyFigures = 2
