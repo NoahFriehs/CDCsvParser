@@ -91,6 +91,9 @@ import org.jetbrains.compose.resources.stringResource
 /** Goes up with every kind of figure the consent text gains (2 = cash flows, returns, goals, FIRE). */
 private const val CONSENT_SCOPE = "v2"
 
+/** What is stored once the user agreed to send the figures to [host]. */
+fun assistantAgreement(host: String): String = "$host $CONSENT_SCOPE"
+
 /**
  * More → Assistant: questions about the user's own money, answered by the
  * configured model from the app's figures (it looks them up with read-only
@@ -132,7 +135,7 @@ fun AssistantScreen(vm: AssistantViewModel = viewModel { AssistantViewModel() },
         }
         // Agreed once per endpoint: another host gets the figures only after its own consent.
         // Agreed to the list of figures shown then: a longer list is a new question.
-        val agreement = "$host $CONSENT_SCOPE"
+        val agreement = assistantAgreement(host)
         if (consentHost != agreement) {
             ConsentCard(host) {
                 consentHost = agreement

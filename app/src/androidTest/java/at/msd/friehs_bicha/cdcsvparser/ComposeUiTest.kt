@@ -104,6 +104,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_empty
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_spending
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_title
 import at.msd.friehs_bicha.cdcsvparser.ui.activity.StartingActivity
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.assistantAgreement
 import at.msd.friehs_bicha.cdcsvparser.util.AppTypePrefs
 import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
@@ -754,7 +755,7 @@ class ComposeUiTest {
         try {
             ServicePrefs.llmBaseUrl = "http://10.0.2.2:9/v1"
             ServicePrefs.llmModel = "none"
-            UiPrefs.setAssistantConsentHost("10.0.2.2")
+            UiPrefs.setAssistantConsentHost(assistantAgreement("10.0.2.2"))
             ensureOnOverview()
             openFromMore(Res.string.assistant_title)
             tap(waitFor(field, "no question field"))
