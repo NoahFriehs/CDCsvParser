@@ -39,6 +39,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.a11y_donut_total
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.no_allocation_data
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.donutSlices
+import at.msd.friehs_bicha.cdcsvparser.ui.display.sliceName
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
 import kotlin.math.PI
@@ -79,7 +80,7 @@ fun AllocationDonut(rows: List<WalletRow>, modifier: Modifier = Modifier) {
     // Non-graphical data path: the slice summary (top 5 + the rest) is
     // announced on the chart node; built from the same sorted data the
     // ring below draws.
-    val donutStatsLocal = donutStats(sliceable.map { it.name to it.assetValue }, 5)
+    val donutStatsLocal = donutStats(sliceable.map { it.sliceName to it.assetValue }, 5)
     // Composable string calls outside lambdas (@Composable can't run inside
     // a buildString/joinToString lambda) - at most 5 slices, a loop is fine.
     val sliceTexts = ArrayList<String>(donutStatsLocal.top.size)
@@ -178,7 +179,7 @@ fun AllocationDonut(rows: List<WalletRow>, modifier: Modifier = Modifier) {
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        text = slice.name,
+                        text = slice.sliceName,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

@@ -189,6 +189,9 @@ internal fun grossBuyCostEur(wallet: Wallet): Double =
 fun donutSlices(rows: List<WalletRow>): List<WalletRow> =
     rows.filter { !it.isOutside && it.assetValue > 0 && !it.isFiatBuffer && !it.isCard }
 
+/** How the donut names a position: a security by its short name, never by its ISIN alone. */
+val WalletRow.sliceName: String get() = title?.let(Securities::shortName) ?: name
+
 /** One position's share of the donut's total. */
 data class PositionShare(val walletId: Int, val name: String, val eur: Double, val percent: Double)
 
@@ -196,7 +199,7 @@ data class PositionShare(val walletId: Int, val name: String, val eur: Double, v
 fun positionShares(rows: List<WalletRow>): List<PositionShare> {
     val slices = donutSlices(rows).sortedByDescending { it.assetValue }
     val total = slices.sumOf { it.assetValue }
-    return slices.map { PositionShare(it.walletId, it.title?.let(Securities::shortName) ?: it.name, it.assetValue, it.assetValue / total * 100.0) }
+    return slices.map { PositionShare(it.walletId, it.sliceName, it.assetValue, it.assetValue / total * 100.0) }
 }
 
 enum class WalletSortKey { AMOUNT, ASSET_VALUE, PERCENT, TRANSACTIONS }
