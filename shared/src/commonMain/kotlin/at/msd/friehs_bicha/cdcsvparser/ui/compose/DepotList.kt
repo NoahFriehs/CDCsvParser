@@ -50,6 +50,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.DepotHolding
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DepotPosition
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DepotRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.depotExcessEur
+import at.msd.friehs_bicha.cdcsvparser.ui.display.sourceText
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ScrollToTopOnReselect
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.TopTab
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString

@@ -58,6 +58,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_copy_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.log_copy_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ok
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
+import at.msd.friehs_bicha.cdcsvparser.ui.display.sourceText
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberClipboard
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import kotlinx.coroutines.launch

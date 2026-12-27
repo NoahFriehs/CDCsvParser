@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
 import at.msd.friehs_bicha.cdcsvparser.app.BankSummary
+import at.msd.friehs_bicha.cdcsvparser.app.DepotCashLine
 import at.msd.friehs_bicha.cdcsvparser.app.SpendingLines
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.PARSE_BUDGET_MS
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.allWalletsFeed
@@ -37,10 +38,12 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
 import at.msd.friehs_bicha.cdcsvparser.ui.display.cashOnExchange
 import at.msd.friehs_bicha.cdcsvparser.ui.display.incompleteHistoryNotes
+import at.msd.friehs_bicha.cdcsvparser.ui.display.sourceText
 import at.msd.friehs_bicha.cdcsvparser.ui.display.walletPartOf
 import at.msd.friehs_bicha.cdcsvparser.util.ConcurrentMap
 import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
+import at.msd.friehs_bicha.cdcsvparser.util.blockingText
 import at.msd.friehs_bicha.cdcsvparser.util.nowMs
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import at.msd.friehs_bicha.cdcsvparser.wallet.WalletXmlSerializer
@@ -126,7 +129,7 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
         )
     }
     parsedDataFeed.post(parseData)
-    postChartRows(spend.hasBank, spend.days)
+    postChartRows(spend.hasBalance, spend.days)
 
     val transactionRows = getTransactionsAsString() ?: emptyArray<String>().also { nullRead("transactions") }
     val cardTransactionRows = getCardTransactionsAsStrings() ?: emptyArray<String>().also { nullRead("card transactions") }
@@ -190,10 +193,12 @@ private class SpendFigures(
     /** The `SPENDDAYS` lines the figures come from. */
     val days: List<String>,
 ) {
-    val hasBank = bank.accounts.isNotEmpty()
+    val hasBank = bank.banks.isNotEmpty()
+    /** Also the cash the user entered at a broker: it has a day series like an account. */
+    val hasBalance = bank.accounts.isNotEmpty()
     val cardText = cardSpent?.let { StringHelper.formatAmountToString(it) }
     val bankText = if (hasBank) StringHelper.formatAmountToString(bank.spent) else null
-    val bankBalanceText = if (hasBank) StringHelper.formatAmountToString(bank.balance) else null
+    val bankBalanceText = if (hasBank) StringHelper.formatAmountToString(bank.banks.sumOf { it.balance }) else null
 }
 
 /**
@@ -205,10 +210,8 @@ private class SpendFigures(
  * while every other card books them negative.
  */
 private fun CoreService.readSpendFigures(): SpendFigures {
-    val bank = if (hasCardTx) {
-        BankSummary.parse(CoreService.query("BANK")) ?: BankSummary.EMPTY.also { nullRead("bank") }
-    } else BankSummary.EMPTY
-    val hasCard = hasCardTx && (bank.accounts.isEmpty() || bank.cardRows > 0)
+    val bank = BankSummary.parse(CoreService.query("BANK")) ?: BankSummary.EMPTY.also { nullRead("bank") }
+    val hasCard = hasCardTx && (bank.banks.isEmpty() || bank.cardRows > 0)
     val days = if (hasCardTx) CoreService.query("SPENDDAYS") else emptyList()
     return SpendFigures(bank, if (hasCard) bank.cardSpent(SpendingLines.parseDays(days)) else null, days)
 }
@@ -288,12 +291,12 @@ private fun CoreService.cryptoCards(
  * them instead of a one-shot side query, so a recreated screen can never
  * miss data the cards already got.
  */
-private fun postChartRows(hasBank: Boolean, spendingRows: List<String>) {
+private fun postChartRows(hasBalance: Boolean, spendingRows: List<String>) {
     val dailyRows: List<String> = getDailySeries()?.toList() ?: emptyList()
     val walletRows: List<String> = getDailyWalletSeries()?.toList() ?: emptyList()
     val uncostedRows: List<String> = getUncostedLegs()?.toList() ?: emptyList<String>().also { nullRead("uncosted legs") }
     FileLog.i(TAG, "chart series post: ${dailyRows.size} daily, ${walletRows.size} wallet rows, ${uncostedRows.size} uncosted legs")
-    val bankRows = if (hasBank) CoreService.query("BANKSERIES") else emptyList()
+    val bankRows = if (hasBalance) CoreService.query("BANKSERIES") else emptyList()
     chartSeriesFeed.post(ChartSeries(dailyRows, walletRows, uncostedRows, bankRows to CoreService.netWorthSnapshot(), spendingRows))
 }
 
@@ -312,6 +315,22 @@ private fun readTransactions(rows: Array<String>, isCard: Boolean): ArrayList<Tr
     RowKeys.posted.note(read)
     return read
 }
+
+/**
+ * The cash the user entered at a broker, as a cash position beside the bank
+ * accounts: what the net worth counts, Holdings list. The core knows no such
+ * wallet, so the ids are below every one of its own. Each stands under the
+ * depot's shown name ([names] = the `DEPOTNAMES` lines).
+ */
+internal fun depotCashWallets(bank: BankSummary, names: List<String>): List<Wallet> =
+    bank.accounts.mapNotNull { a -> a.depot?.let { DepotCashLine.shownName(it, names) to a.balance } }.mapIndexed { i, (depot, eur) ->
+        Wallet(
+            walletId = DEPOT_CASH_FIRST_ID - i, currencyType = DepotCashLine.accountOf(depot), amount = eur, isCard = true,
+            typeString = sourceText(depot) { blockingText(it) }, bankBalanceEur = eur,
+        )
+    }
+
+private const val DEPOT_CASH_FIRST_ID = -1_000
 
 /** Attaches the transactions to their wallets and posts every wallet feed. */
 private fun CoreService.postWallets(
@@ -340,7 +359,7 @@ private fun CoreService.postWallets(
     walletsFeed.post(wallets)
     outsideWalletsFeed.post(wallets.filterTo(ArrayList()) { it.isOutsideWallet })
     cardWalletsFeed.post(cardWallets)
-    val all = ArrayList(wallets + cardWallets)
+    val all = ArrayList(wallets + cardWallets + depotCashWallets(bank, if (bank.accounts.size > bank.banks.size) CoreService.query("DEPOTNAMES") else emptyList()))
     allWalletsFeed.post(all)
     walletNames.post(Array(all.size) { all[it].typeString })
     // The core keeps no balance for an outside wallet: its figures would read as 0 €.

@@ -10,7 +10,7 @@ import kotlin.test.assertNull
 class DepotFlowTest {
 
     private val labels = DepotFlow.Labels(
-        depot = "Kraken", paidIn = "In", paidOut = "Out", sales = "Sales", earlierCash = "Earlier", stillCash = "Cash",
+        depot = "Kraken", paidIn = "In", paidOut = "Out", sales = "Sales", earlierCash = "Earlier", unassigned = "Open", balance = "Cash",
         asset = { "a:$it" }, other = { "Other ($it)" },
     )
 
@@ -20,7 +20,7 @@ class DepotFlowTest {
     fun whatIsLeftOverIsStillCash() {
         val m = DepotFlow.build(500.0, listOf(DepotFlow.Trade("BTC", 350.0, 0.0), DepotFlow.Trade("ETH", 60.0, 35.0)), labels)!!
         assertEquals(listOf("In" to 500.0, "Sales" to 35.0), side(m, 0))
-        assertEquals(listOf("a:BTC" to 350.0, "a:ETH" to 60.0, "Cash" to 125.0), side(m, 2))
+        assertEquals(listOf("a:BTC" to 350.0, "a:ETH" to 60.0, "Open" to 125.0), side(m, 2))
         assertEquals(535.0, m.assetsTotal, 1e-9)
     }
 
@@ -32,10 +32,33 @@ class DepotFlowTest {
     }
 
     @Test
+    fun theKnownBalanceSplitsTheRest() {
+        val trades = listOf(DepotFlow.Trade("ETF", 9_192.0, 0.0))
+        val m = DepotFlow.build(10_200.0, trades, labels, balanceEur = 372.0)!!
+        assertEquals(listOf("a:ETF" to 9_192.0, "Cash" to 372.0, "Open" to 636.0), side(m, 2))
+        // All of the rest is there: nothing is left open.
+        assertEquals(listOf("a:ETF" to 9_192.0, "Cash" to 1_008.0), side(DepotFlow.build(10_200.0, trades, labels, 1_008.0)!!, 2))
+    }
+
+    @Test
+    fun aKnownBalanceNeedsNoTrade() {
+        val m = DepotFlow.build(700.0, emptyList(), labels, balanceEur = 372.0)!!
+        assertEquals(listOf("Cash" to 372.0, "Open" to 328.0), side(m, 2))
+    }
+
+    @Test
+    fun moreThereThanThePeriodExplainsCameFromEarlier() {
+        val m = DepotFlow.build(500.0, listOf(DepotFlow.Trade("ETF", 450.0, 0.0)), labels, balanceEur = 372.0)!!
+        assertEquals(listOf("In" to 500.0, "Earlier" to 322.0), side(m, 0))
+        assertEquals(listOf("a:ETF" to 450.0, "Cash" to 372.0), side(m, 2))
+        assertEquals(822.0, m.assetsTotal, 1e-9)
+    }
+
+    @Test
     fun aPayoutLeavesOnTheRight() {
         val m = DepotFlow.build(-40.0, listOf(DepotFlow.Trade("BTC", 0.0, 100.0)), labels)!!
         assertEquals(listOf("Sales" to 100.0), side(m, 0))
-        assertEquals(listOf("Out" to 40.0, "Cash" to 60.0), side(m, 2))
+        assertEquals(listOf("Out" to 40.0, "Open" to 60.0), side(m, 2))
     }
 
     @Test

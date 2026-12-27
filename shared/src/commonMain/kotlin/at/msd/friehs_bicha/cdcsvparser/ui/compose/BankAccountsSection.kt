@@ -3,6 +3,7 @@ package at.msd.friehs_bicha.cdcsvparser.ui.compose
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
@@ -28,6 +29,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.app.BankAccount
 import at.msd.friehs_bicha.cdcsvparser.app.BankBalanceLine
+import at.msd.friehs_bicha.cdcsvparser.app.DepotCashLine
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_save_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.bank_basis_flow
@@ -39,8 +41,13 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.bank_dialog_help
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.bank_dialog_invalid
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.bank_dialog_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.depot_cash_dialog_help
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.depot_cash_dialog_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.depot_cash_not_counted
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.entry_delete
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ok
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
+import at.msd.friehs_bicha.cdcsvparser.ui.display.sourceText
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.util.now
@@ -68,7 +75,7 @@ fun BankAccountsSection(accounts: List<BankAccount>, onChanged: () -> Unit) {
                 // An entered balance whose entry is not read yet: its dialog would open empty and overwrite it.
                 val unread = anchor == null && account.anchored
                 if (unread) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) { EntryAmountRow(account.name, account.balance?.let { StringHelper.formatAmountToString(it) }) }
+                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) { EntryAmountRow(shownAccount(account.name), account.balance?.let { StringHelper.formatAmountToString(it) }) }
                 } else if (anchor == null) {
                     Column(
                         modifier = Modifier
@@ -76,7 +83,7 @@ fun BankAccountsSection(accounts: List<BankAccount>, onChanged: () -> Unit) {
                             .clickable { editing = account.name to null }
                             .padding(vertical = 8.dp),
                     ) {
-                        EntryAmountRow(account.name, account.balance?.let { StringHelper.formatAmountToString(it) })
+                        EntryAmountRow(shownAccount(account.name), account.balance?.let { StringHelper.formatAmountToString(it) })
                         Detail(
                             stringResource(
                                 Res.string.bank_basis_flow,
@@ -86,12 +93,12 @@ fun BankAccountsSection(accounts: List<BankAccount>, onChanged: () -> Unit) {
                     }
                 } else {
                     EditableEntry(
-                        name = account.name,
+                        name = shownAccount(account.name),
                         onEdit = { editing = account.name to anchor },
                         onDelete = { section.delete(anchor) },
                         onUndo = section.lineOf(anchor)?.let(section::undoOf),
                     ) {
-                        EntryAmountRow(account.name, account.balance?.let { StringHelper.formatAmountToString(it) })
+                        EntryAmountRow(shownAccount(account.name), account.balance?.let { StringHelper.formatAmountToString(it) })
                         Detail(
                             stringResource(
                                 Res.string.bank_basis_known,
@@ -107,19 +114,20 @@ fun BankAccountsSection(accounts: List<BankAccount>, onChanged: () -> Unit) {
         section.rows.filter { row -> accounts.none { it.name == row.account } }.forEach { orphan ->
             key(orphan.id) {
                 EditableEntry(
-                    name = orphan.account,
+                    name = shownAccount(orphan.account),
                     onEdit = { editing = orphan.account to orphan },
                     onDelete = { section.delete(orphan) },
                     onUndo = section.lineOf(orphan)?.let(section::undoOf),
                 ) {
-                    EntryAmountRow(orphan.account, null)
-                    Detail(stringResource(Res.string.bank_basis_orphan))
+                    EntryAmountRow(shownAccount(orphan.account), null)
+                    Detail(stringResource(if (DepotCashLine.depotOf(orphan.account) != null) Res.string.depot_cash_not_counted else Res.string.bank_basis_orphan))
                 }
             }
         }
     }
 
     val (account, initial) = editing ?: return
+    val isDepot = DepotCashLine.depotOf(account) != null
     BankBalanceDialog(
         initial = initial,
         coreRejected = section.coreRejected,
@@ -128,12 +136,18 @@ fun BankAccountsSection(accounts: List<BankAccount>, onChanged: () -> Unit) {
             editing = null
             section.coreRejected = false
         },
+        title = if (isDepot) stringResource(Res.string.depot_cash_dialog_title, shownAccount(account)) else stringResource(Res.string.bank_dialog_title),
+        help = stringResource(if (isDepot) Res.string.depot_cash_dialog_help else Res.string.bank_dialog_help),
         onSave = { day, eur ->
-            val line = BankBalanceLine(BankBalanceLine.idFor(account), account, day, eur).toLine()
+            val line = BankBalanceLine(initial?.id ?: BankBalanceLine.idFor(account), account, day, eur).toLine()
             scope.launch { if (section.upsert(line) == true) editing = null }
         },
     )
 }
+
+/** A bank account by its name, a depot's cash by the depot's. */
+@Composable
+private fun shownAccount(account: String): String = DepotCashLine.depotOf(account)?.let { d -> sourceText(d) { stringResource(it) } } ?: account
 
 @Composable
 private fun Detail(text: String) {
@@ -142,12 +156,16 @@ private fun Detail(text: String) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BankBalanceDialog(
+internal fun BankBalanceDialog(
     initial: BankBalanceLine?,
     coreRejected: Boolean,
     /** The input changed: the core's refusal was of the old one. */
     onEdited: () -> Unit,
     onDismiss: () -> Unit,
+    title: String = stringResource(Res.string.bank_dialog_title),
+    help: String = stringResource(Res.string.bank_dialog_help),
+    /** Takes the entry back; null = not offered here. */
+    onDelete: (() -> Unit)? = null,
     onSave: (LocalDate, Double) -> Unit,
 ) {
     val today = remember { LocalDate.now() }
@@ -158,10 +176,10 @@ private fun BankBalanceDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.bank_dialog_title)) },
+        title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(Res.string.bank_dialog_help), style = MaterialTheme.typography.bodySmall)
+                Text(help, style = MaterialTheme.typography.bodySmall)
                 TextButton(onClick = { picking = true }) {
                     Text(stringResource(Res.string.bank_dialog_day, DateFormats.day(day)))
                 }
@@ -193,7 +211,12 @@ private fun BankBalanceDialog(
                 if (eur == null) invalid = true else onSave(day, eur)
             }) { Text(stringResource(Res.string.ok)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
+        dismissButton = {
+            Row {
+                if (onDelete != null) TextButton(onClick = onDelete) { Text(stringResource(Res.string.entry_delete)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
+            }
+        },
     )
 
     if (picking) {

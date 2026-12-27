@@ -323,6 +323,7 @@
     <string name="networth_title">Nettovermögen</string>
     <string name="networth_row_tracked">Depot &amp; Guthaben</string>
     <string name="networth_row_bank">davon Bankkonten</string>
+    <string name="networth_row_bank_broker">davon Bankkonten, Guthaben bei Brokern</string>
     <string name="bank_basis_flow">Aus Umsätzen seit %1$s · Tippen, um den Kontostand einzutragen</string>
     <string name="bank_basis_known">Kontostand am %1$s: %2$s</string>
     <string name="bank_basis_orphan">Keine Umsätze importiert</string>
@@ -373,7 +374,7 @@
     <string name="sankey_assets">Vermögen</string>
     <string name="sankey_shortfall">Fehlbetrag</string>
     <string name="sankey_other">Sonstige (%1$d)</string>
-    <string name="class_flow_hint">Tippen Sie auf Krypto, Wertpapiere oder Guthaben, um zu sehen, wo sie liegen.</string>
+    <string name="class_flow_hint">Tippen Sie auf Krypto, Aktien &amp; ETFs oder Guthaben, um zu sehen, wo sie liegen.</string>
     <string name="class_flow_title">%1$s: wo es liegt</string>
     <string name="class_flow_desc">%1$s nach Ort: %2$s</string>
     <string name="class_flow_missing">Fehlt</string>
@@ -1629,8 +1630,16 @@
     <string name="flows_depot_paid_out">Ausgezahlt</string>
     <string name="flows_depot_sales">Verkäufe</string>
     <string name="flows_depot_earlier">Guthaben von früher</string>
-    <string name="flows_depot_cash">Rest / Guthaben</string>
-    <string name="flows_depot_cash_hint">Rest / Guthaben: liegt noch dort oder steckt in Käufen, die keine importierte Datei enthält.</string>
+    <string name="flows_depot_unassigned">Nicht zugeordnet</string>
+    <string name="flows_depot_unassigned_hint">Nicht zugeordnet: liegt noch als Guthaben dort oder steckt in Käufen, die keine importierte Datei enthält. Tragen Sie das echte Guthaben ein, um beides zu trennen.</string>
+    <string name="flows_depot_unassigned_known">Nicht zugeordnet: ist dort auf einem Weg abgegangen, den keine importierte Datei enthält.</string>
+    <string name="depot_cash_enter">Guthaben eintragen…</string>
+    <string name="depot_cash_change">Guthaben ändern…</string>
+    <string name="depot_cash_dialog_title">Guthaben bei %1$s</string>
+    <string name="depot_cash_dialog_help">Das Guthaben, das am Ende eines Tages dort liegt, z. B. das heutige aus der App des Brokers. Spätere Zahlungen und Käufe schreiben es fort.</string>
+    <string name="depot_cash_later">Dieser Zeitraum endet vor dem Tag, deshalb fehlt das Guthaben im Diagramm.</string>
+    <string name="depot_cash_not_counted">Berichtigt nur den Geldfluss: Das Nettovermögen zählt es nicht ein zweites Mal, oder keine importierte Zeile nennt dieses Depot.</string>
+    <string name="depot_cash_booked">Berichtigt nur dieses Diagramm: Eine importierte Datei enthält das Guthaben dort schon, das Nettovermögen zählt es nicht doppelt.</string>
     <plurals name="flows_depot_unrated">
         <item quantity="one">%1$d Geschäft in einer anderen Währung fehlt: noch kein EUR-Kurs</item>
         <item quantity="other">%1$d Geschäfte in einer anderen Währung fehlen: noch kein EUR-Kurs</item>

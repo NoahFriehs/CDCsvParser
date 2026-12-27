@@ -56,6 +56,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_goal_to_go
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_goals_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_row_assets
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_row_bank
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_row_bank_broker
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_row_liabilities
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_row_net
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_row_stocks
@@ -168,7 +169,7 @@ fun NetWorthScreen(
                     if (bank.accounts.isNotEmpty()) {
                         // Part of the tracked assets above, each account editable.
                         SnapshotRow(
-                            label = stringResource(Res.string.networth_row_bank),
+                            label = stringResource(if (bank.accounts.size > bank.banks.size) Res.string.networth_row_bank_broker else Res.string.networth_row_bank),
                             amount = StringHelper.formatAmountToString(bank.balance),
                             onClick = { bankOpen = !bankOpen },
                             expanded = bankOpen,

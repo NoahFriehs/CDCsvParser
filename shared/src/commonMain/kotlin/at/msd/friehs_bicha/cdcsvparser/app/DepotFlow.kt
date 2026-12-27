@@ -10,9 +10,10 @@ import kotlinx.datetime.number
 
 /**
  * What a period's money did at one broker or exchange, as a 3-column Sankey:
- * paid in, sales and cash from earlier → the depot → each asset bought, and
- * the rest: cash still there, or trades no imported file holds. The buys of a period are not its deposits: the difference
- * is named on the side it belongs to, never stretched away. Pure.
+ * paid in, sales and cash from earlier → the depot → each asset bought, the
+ * cash the user knows is there, and the rest: trades no imported file holds.
+ * The buys of a period are not its deposits: the difference is named on the
+ * side it belongs to, never stretched away. Pure.
  */
 object DepotFlow {
 
@@ -28,7 +29,9 @@ object DepotFlow {
         val paidOut: String,
         val sales: String,
         val earlierCash: String,
-        val stillCash: String,
+        val unassigned: String,
+        /** The cash the user knows is there. */
+        val balance: String,
         /** An asset code as its name. */
         val asset: (String) -> String,
         /** "Other (n)" for the small buys folded into one. */
@@ -37,7 +40,7 @@ object DepotFlow {
 
     private const val HUB = "hub"
 
-    /** The node of the rest: cash still there, or trades not imported. */
+    /** The node of the rest: trades not imported, or cash nobody entered. */
     const val REST = "rest"
 
     /** Below this an amount is a rounding rest. */
@@ -68,10 +71,11 @@ object DepotFlow {
 
     /**
      * [paidInEur] = what the period paid in at the depot, negative when more
-     * was paid out. @return null when nothing was traced there
+     * was paid out. [balanceEur] = the cash there at the period's end, null =
+     * not known. @return null when nothing is known to have happened there
      */
-    fun build(paidInEur: Double, trades: List<Trade>, labels: Labels): SankeyModel? {
-        if (trades.isEmpty()) return null
+    fun build(paidInEur: Double, trades: List<Trade>, labels: Labels, balanceEur: Double? = null): SankeyModel? {
+        if (trades.isEmpty() && balanceEur == null) return null
         val bought = trades.filter { it.boughtEur >= CENT }.sortedByDescending { it.boughtEur }
         val sold = trades.sumOf { it.soldEur }
         val ins = mutableListOf<SankeyNode>()
@@ -82,7 +86,9 @@ object DepotFlow {
         fun target(label: String, eur: Double, kind: SankeyKind) {
             if (eur >= CENT) outs += SankeyNode("out:${outs.size}", label, eur, 2, kind)
         }
-        val rest = paidInEur + sold - bought.sumOf { it.boughtEur }
+        val balance = balanceEur?.coerceAtLeast(0.0) ?: 0.0
+        // More there than the period explains was there before it.
+        val rest = paidInEur + sold - bought.sumOf { it.boughtEur } - balance
         source(labels.paidIn, paidInEur, SankeyKind.INCOME)
         source(labels.sales, sold, SankeyKind.BACK_IN)
         source(labels.earlierCash, -rest, SankeyKind.CASH)
@@ -94,7 +100,8 @@ object DepotFlow {
         }
         target(labels.other(small.size), small.sumOf { it.boughtEur }, SankeyKind.OTHER)
         target(labels.paidOut, -paidInEur, SankeyKind.OTHER)
-        if (rest >= CENT) outs += SankeyNode(REST, labels.stillCash, rest, 2, SankeyKind.CASH)
+        target(labels.balance, balance, SankeyKind.CASH)
+        if (rest >= CENT) outs += SankeyNode(REST, labels.unassigned, rest, 2, SankeyKind.OTHER)
         val hub = SankeyNode(HUB, labels.depot, total, 1, SankeyKind.TOTAL)
         return SankeyModel(
             nodes = ins + hub + outs,

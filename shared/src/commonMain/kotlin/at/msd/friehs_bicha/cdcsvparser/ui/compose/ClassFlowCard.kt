@@ -27,6 +27,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.sankey_cash
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sankey_crypto
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sankey_other
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DepotRow
+import at.msd.friehs_bicha.cdcsvparser.ui.display.sourceText
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.blockingText
 import kotlinx.coroutines.Dispatchers
@@ -85,6 +86,7 @@ fun ClassFlowBody(name: String, model: SankeyModel?) {
             height = (rows * 26).coerceIn(140, 420).dp,
             nodeGap = 6.dp,
         ) { label, value, _ -> "$label: ${money(value)}" }
-        model.nodes.firstOrNull { it.id == ClassFlow.MISSING }?.let { TaxNote(stringResource(Res.string.depots_excess, money(it.value))) }
+        // Below a euro a sentence about it is only noise, as in Holdings.
+        model.nodes.firstOrNull { it.id == ClassFlow.MISSING && it.value >= 1.0 }?.let { TaxNote(stringResource(Res.string.depots_excess, money(it.value))) }
     }
 }

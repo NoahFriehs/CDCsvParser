@@ -15,11 +15,17 @@ data class BankAccount(
     /** true = derived from a balance the user entered ("BK"), false = from the rows alone. */
     val anchored: Boolean,
     val firstDay: LocalDate?,
-)
+) {
+    /** The depot whose cash the user entered; null = a bank account. */
+    val depot: String? get() = DepotCashLine.depotOf(name)
+}
 
 /** The `BANK` query: the accounts + whether a card scope beside them exists. */
 data class BankSummary(val accounts: List<BankAccount>, val cardRows: Int) {
     val balance: Double get() = accounts.sumOf { it.balance }
+
+    /** Without the cash at brokers: the accounts a statement was imported of. */
+    val banks: List<BankAccount> get() = accounts.filter { it.depot == null }
     val spent: Double get() = accounts.sumOf { it.spent }
     /** What the cards spent: the spending [days] (card and bank, `SPENDDAYS`) less the accounts' share. */
     fun cardSpent(days: List<Pair<LocalDate, Double>>): Double {
@@ -27,7 +33,7 @@ data class BankSummary(val accounts: List<BankAccount>, val cardRows: Int) {
         return if (kotlin.math.abs(eur) < 0.005) 0.0 else eur
     }
 
-    val anchored: Boolean get() = accounts.isNotEmpty() && accounts.all { it.anchored }
+    val anchored: Boolean get() = banks.isNotEmpty() && banks.all { it.anchored }
 
     companion object {
         val EMPTY = BankSummary(emptyList(), 0)

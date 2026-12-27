@@ -22,7 +22,8 @@ class Wallet(
     /**
      * A bank account's balance from the core, EUR: on the balance the user
      * knows, where the rows alone miss what was there before the statement.
-     * null = no bank account.
+     * null = no bank account. Also the cash the user entered at a broker, a
+     * wallet without rows.
      */
     val bankBalanceEur: Double? = null,
 ) {

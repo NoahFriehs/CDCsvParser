@@ -51,10 +51,9 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.TransactionDetailScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TransactionList
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TransactionsScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.WalletViewScreen
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.labelRes
+import at.msd.friehs_bicha.cdcsvparser.ui.display.labelRes
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parsePartSpent
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.sourceText
 import at.msd.friehs_bicha.cdcsvparser.ui.display.RowSource
 import at.msd.friehs_bicha.cdcsvparser.ui.display.UNKNOWN_VALUE
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
@@ -69,6 +68,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.rowSourceOf
 import at.msd.friehs_bicha.cdcsvparser.ui.display.shownTransactionHash
 import at.msd.friehs_bicha.cdcsvparser.ui.display.titleCaseKind
 import at.msd.friehs_bicha.cdcsvparser.ui.display.pageAmount
+import at.msd.friehs_bicha.cdcsvparser.ui.display.sourceText
 import at.msd.friehs_bicha.cdcsvparser.ui.display.toSideLabel
 import at.msd.friehs_bicha.cdcsvparser.ui.display.transactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.walletDailyValues

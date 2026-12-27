@@ -173,7 +173,8 @@ fun SankeyChart(
                 drawPath(path, tint.copy(alpha = bandAlpha))
             }
             val step = (size.width - labelRoom.toPx() - nodeWidth) / (columns - 1)
-            // A label is skipped only where it would overlap the one above it.
+            // A label is skipped only where it would overlap the one above it; the line box is taller than its letters.
+            val boxAir = 3.dp.toPx()
             val labelBottom = HashMap<Int, Float>()
             for ((id, r) in layout.rects.entries.sortedBy { it.value.top }) {
                 val node = nodeById[id] ?: continue
@@ -191,7 +192,7 @@ fun SankeyChart(
                     constraints = Constraints(maxWidth = maxWidth.toInt().coerceAtLeast(1)),
                 )
                 val y = ((r.top + r.bottom) / 2f - text.size.height / 2f).coerceAtLeast(0f)
-                if (y < (labelBottom[node.column] ?: -1f)) continue
+                if (y < (labelBottom[node.column] ?: 0f) - boxAir) continue
                 labelBottom[node.column] = y + text.size.height
                 drawText(text, topLeft = Offset(r.right + 4.dp.toPx(), y))
             }

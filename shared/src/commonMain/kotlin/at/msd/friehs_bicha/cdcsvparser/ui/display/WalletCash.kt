@@ -92,7 +92,7 @@ fun walletValueInEur(wallet: Wallet): Double {
 }
 
 /** A bank account: it rides the card ledger, but holds money instead of listing payments. */
-val Wallet.isBankAccount: Boolean get() = isCard && transactions.any { it.isBank }
+val Wallet.isBankAccount: Boolean get() = isCard && (bankBalanceEur != null || transactions.any { it.isBank })
 
 /** A bank account whose raw amount adds up more than one currency, or not EUR. */
 fun hasForeignBankRows(wallet: Wallet): Boolean = wallet.isCard && wallet.transactions.any { it.isForeignBankRow }

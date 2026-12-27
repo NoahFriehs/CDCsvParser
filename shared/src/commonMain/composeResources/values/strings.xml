@@ -332,6 +332,7 @@
     <string name="networth_title">Net worth</string>
     <string name="networth_row_tracked">Portfolio &amp; cash</string>
     <string name="networth_row_bank">of which bank accounts</string>
+    <string name="networth_row_bank_broker">of which bank accounts, cash at brokers</string>
     <string name="bank_basis_flow">From transactions since %1$s · tap to enter the balance</string>
     <string name="bank_basis_known">Balance on %1$s: %2$s</string>
     <string name="bank_basis_orphan">No transactions imported</string>
@@ -382,7 +383,7 @@
     <string name="sankey_assets">Assets</string>
     <string name="sankey_shortfall">Shortfall</string>
     <string name="sankey_other">Other (%1$d)</string>
-    <string name="class_flow_hint">Tap crypto, securities or cash to see where they lie.</string>
+    <string name="class_flow_hint">Tap crypto, stocks &amp; ETFs or cash to see where they lie.</string>
     <string name="class_flow_title">%1$s: where it lies</string>
     <string name="class_flow_desc">%1$s by place: %2$s</string>
     <string name="class_flow_missing">Missing</string>
@@ -1639,8 +1640,16 @@
     <string name="flows_depot_paid_out">Paid out</string>
     <string name="flows_depot_sales">Sales</string>
     <string name="flows_depot_earlier">Cash from earlier</string>
-    <string name="flows_depot_cash">Rest / cash</string>
-    <string name="flows_depot_cash_hint">Rest / cash: still there, or spent in trades that no imported file holds.</string>
+    <string name="flows_depot_unassigned">Not assigned</string>
+    <string name="flows_depot_unassigned_hint">Not assigned: still there as cash, or spent in trades that no imported file holds. Enter the real balance to tell the two apart.</string>
+    <string name="flows_depot_unassigned_known">Not assigned: left or was spent there in a way that no imported file holds.</string>
+    <string name="depot_cash_enter">Enter the balance…</string>
+    <string name="depot_cash_change">Change the balance…</string>
+    <string name="depot_cash_dialog_title">Cash at %1$s</string>
+    <string name="depot_cash_dialog_help">The cash that is there at the end of one day, e.g. today's from the app of the broker. Payments and trades after it move it on.</string>
+    <string name="depot_cash_later">This period ends before that day, so the balance is not in the diagram.</string>
+    <string name="depot_cash_not_counted">Only corrects the money flow: the net worth does not count it a second time, or no imported row names this depot.</string>
+    <string name="depot_cash_booked">Only corrects this diagram: an imported file already holds the cash there, so the net worth does not count it twice.</string>
     <plurals name="flows_depot_unrated">
         <item quantity="one">%1$d trade in another currency left out: no EUR rate yet</item>
         <item quantity="other">%1$d trades in another currency left out: no EUR rate yet</item>

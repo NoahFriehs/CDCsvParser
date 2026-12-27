@@ -1,6 +1,18 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.display
 
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.filter_manual
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_bank
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_bitpanda
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_blockpit
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_card
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_cdc
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_exchange
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_flatex
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_kraken
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_mapped
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_other
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.source_trade_republic
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.type_other
 import org.jetbrains.compose.resources.StringResource
 
@@ -53,6 +65,29 @@ fun depotKeyOf(source: RowSource): String =
 /** The source a depot key stands for ("kraken", "exchange"); null = the key is the place's own name. */
 fun sourceOfDepot(key: String): RowSource? =
     SOURCE_TAGS[key.substringBefore(':')] ?: RowSource.entries.firstOrNull { it.name.lowercase() == key }
+
+internal val RowSource.labelRes: StringResource
+    get() = when (this) {
+        RowSource.CDC -> Res.string.source_cdc
+        RowSource.BLOCKPIT -> Res.string.source_blockpit
+        RowSource.EXCHANGE -> Res.string.source_exchange
+        RowSource.CARD -> Res.string.source_card
+        RowSource.BANK -> Res.string.source_bank
+        RowSource.KRAKEN -> Res.string.source_kraken
+        RowSource.BITPANDA -> Res.string.source_bitpanda
+        RowSource.TRADE_REPUBLIC -> Res.string.source_trade_republic
+        RowSource.FLATEX -> Res.string.source_flatex
+        RowSource.MAPPED -> Res.string.source_mapped
+        RowSource.MANUAL -> Res.string.filter_manual
+        RowSource.OTHER -> Res.string.source_other
+    }
+
+/** The label of a core source tag ("tr", "mapped:<profile>", ...) read through [text]; else the text itself. */
+internal inline fun sourceText(tag: String, text: (StringResource) -> String): String {
+    val source = sourceOfDepot(tag) ?: return tag
+    if (source == RowSource.MAPPED && tag.contains(':')) return tag.substringAfter(':')
+    return text(source.labelRes)
+}
 
 /** The kind key of a row without a known kind (the "Other" entry of the type sheet). */
 val OTHER_KIND: StringResource get() = Res.string.type_other

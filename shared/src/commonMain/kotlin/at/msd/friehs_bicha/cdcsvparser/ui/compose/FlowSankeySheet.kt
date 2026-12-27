@@ -11,15 +11,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import at.msd.friehs_bicha.cdcsvparser.app.BankBalanceLine
+import at.msd.friehs_bicha.cdcsvparser.app.DepotCashLine
 import at.msd.friehs_bicha.cdcsvparser.app.DepotFlow
 import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
 import at.msd.friehs_bicha.cdcsvparser.app.FlowSankey
@@ -28,9 +33,14 @@ import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreAnswer
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.bank_basis_known
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.depot_cash_booked
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.depot_cash_change
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.depot_cash_dialog_help
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.depot_cash_dialog_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.depot_cash_enter
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.depot_cash_later
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_cash
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_depot_cash
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_depot_cash_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_depot_earlier
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_depot_empty
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_depot_hint
@@ -38,6 +48,9 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_depot_paid_in
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_depot_paid_out
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_depot_sales
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_depot_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_depot_unassigned
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_depot_unassigned_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_depot_unassigned_known
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_depot_unrated
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_fees
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_partial_bank
@@ -54,18 +67,19 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_sankey_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_sankey_unnamed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_save
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_sankey_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sankey_cash
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_loading
-import at.msd.friehs_bicha.cdcsvparser.ui.display.RowSource
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
-import at.msd.friehs_bicha.cdcsvparser.ui.display.sourceOfDepot
+import at.msd.friehs_bicha.cdcsvparser.ui.display.sourceText
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.blockingPlural
 import at.msd.friehs_bicha.cdcsvparser.util.blockingText
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.YearMonth
-import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -77,13 +91,6 @@ internal data class FlowSankeyPeriod(val label: String, val year: Int? = null, v
         year != null -> m.year == year
         else -> true
     }
-}
-
-/** The label of a core source tag ("tr", "mapped:<profile>", ...) read through [text]; else the text itself. */
-internal inline fun sourceText(tag: String, text: (StringResource) -> String): String {
-    val source = sourceOfDepot(tag) ?: return tag
-    if (source == RowSource.MAPPED && tag.contains(':')) return tag.substringAfter(':')
-    return text(source.labelRes)
 }
 
 /** A built Sankey, or null once built when the period holds no money in. */
@@ -198,9 +205,14 @@ private fun FlowSankeyBody(result: FlowSankey.Result, partial: Boolean, onPicked
 /** What the money paid in at [broker] from [from] to [to] did there. */
 @Composable
 private fun DepotFlowCard(broker: FlowSankey.Broker, from: YearMonth, to: YearMonth) {
-    val read by produceState<DepotFlowRead?>(null, broker, from, to) {
+    var edits by remember { mutableIntStateOf(0) }
+    val read by produceState<DepotFlowRead?>(null, broker, from, to, edits) {
         // The last broker's diagram stays until this one is read.
-        val trades = DepotFlow.parse(coreAnswer { CoreService.query(DepotFlow.query(from, to, broker.depot)) })
+        val (tradeLines, cashLines) = coreAnswer {
+            CoreService.query(DepotFlow.query(from, to, broker.depot)) to CoreService.query(DepotCashLine.query(to, broker.depot))
+        }
+        val trades = DepotFlow.parse(tradeLines)
+        val cash = DepotCashLine.parse(cashLines)
         value = withContext(Dispatchers.Default) {
             val names = Securities.fundNames(Core.walletsFeed.value.orEmpty())
             val labels = DepotFlow.Labels(
@@ -209,21 +221,54 @@ private fun DepotFlowCard(broker: FlowSankey.Broker, from: YearMonth, to: YearMo
                 paidOut = getString(Res.string.flows_depot_paid_out),
                 sales = getString(Res.string.flows_depot_sales),
                 earlierCash = getString(Res.string.flows_depot_earlier),
-                stillCash = getString(Res.string.flows_depot_cash),
+                unassigned = getString(Res.string.flows_depot_unassigned),
+                balance = getString(Res.string.sankey_cash),
                 asset = { Securities.label(it, names) },
                 other = { blockingPlural(Res.plurals.flows_sankey_other, it, it) },
             )
-            DepotFlowRead(labels.depot, DepotFlow.build(broker.paidInEur, trades.list, labels), trades.unrated)
+            DepotFlowRead(broker.depot, labels.depot, DepotFlow.build(broker.paidInEur, trades.list, labels, cash?.thenEur), trades.unrated, cash)
         }
     }
     val shown = read ?: return
-    DepotFlowBody(shown.depot, shown.model, shown.unrated)
+    var editing by remember(shown.key) { mutableStateOf(false) }
+    DepotFlowBody(shown.depot, shown.model, shown.unrated, shown.cash) { editing = true }
+    if (editing) DepotCashDialog(shown.key, shown.depot, shown.cash?.entry, onChanged = { edits++ }, onClose = { editing = false })
 }
 
-private class DepotFlowRead(val depot: String, val model: SankeyModel?, val unrated: Int)
+private class DepotFlowRead(
+    /** The depot as the core names it, and as it is shown. */
+    val key: String,
+    val depot: String,
+    val model: SankeyModel?,
+    val unrated: Int,
+    val cash: DepotCashLine?,
+)
+
+/** Enters, changes or takes back the cash the user knows is at [depot]. */
+@Composable
+private fun DepotCashDialog(key: String, depot: String, entry: BankBalanceLine?, onChanged: () -> Unit, onClose: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val section = rememberSheetSection(BankBalanceLine.KIND, BankBalanceLine::parse, { it.id }, onChanged)
+    BankBalanceDialog(
+        initial = entry,
+        coreRejected = section.coreRejected,
+        onEdited = { section.coreRejected = false },
+        onDismiss = onClose,
+        title = stringResource(Res.string.depot_cash_dialog_title, depot),
+        help = stringResource(Res.string.depot_cash_dialog_help),
+        onDelete = entry?.let { { scope.launch { if (section.delete(it) == true) onClose() } } },
+        onSave = { day, eur ->
+            scope.launch {
+                val line = entry?.copy(day = day, eur = eur)
+                    ?: DepotCashLine.entryFor(key, coreAnswer { CoreService.query("DEPOTNAMES") }, day, eur)
+                if (section.upsert(line.toLine()) == true) onClose()
+            }
+        },
+    )
+}
 
 @Composable
-fun DepotFlowBody(depot: String, model: SankeyModel?, unrated: Int) {
+fun DepotFlowBody(depot: String, model: SankeyModel?, unrated: Int, cash: DepotCashLine? = null, onEnterCash: () -> Unit = {}) {
     val money = { eur: Double -> StringHelper.formatAmountToString(eur) }
     Column(modifier = Modifier.padding(top = 16.dp)) {
         Text(stringResource(Res.string.flows_depot_title, depot), style = MaterialTheme.typography.titleSmall)
@@ -243,7 +288,17 @@ fun DepotFlowBody(depot: String, model: SankeyModel?, unrated: Int) {
                 height = (rows * 26).coerceIn(140, 420).dp,
                 nodeGap = 6.dp,
             ) { label, value, _ -> "$label: ${money(value)}" }
-            if (model.nodes.any { it.id == DepotFlow.REST }) TaxNote(stringResource(Res.string.flows_depot_cash_hint))
+            if (model.nodes.any { it.id == DepotFlow.REST }) {
+                TaxNote(stringResource(if (cash?.thenEur == null) Res.string.flows_depot_unassigned_hint else Res.string.flows_depot_unassigned_known))
+            }
+        }
+        if (cash != null) {
+            TaxNote(stringResource(Res.string.bank_basis_known, DateFormats.day(cash.entry.day), money(cash.entry.eur)))
+            if (cash.thenEur == null) TaxNote(stringResource(Res.string.depot_cash_later))
+            if (!cash.counted) TaxNote(stringResource(Res.string.depot_cash_booked))
+        }
+        TextButton(onClick = onEnterCash, modifier = Modifier.a11yTarget()) {
+            Text(stringResource(if (cash == null) Res.string.depot_cash_enter else Res.string.depot_cash_change))
         }
         if (unrated > 0) TaxNote(pluralStringResource(Res.plurals.flows_depot_unrated, unrated, unrated))
     }

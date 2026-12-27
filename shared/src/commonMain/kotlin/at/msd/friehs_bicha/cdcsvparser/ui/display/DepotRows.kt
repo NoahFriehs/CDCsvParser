@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.display
 
+import at.msd.friehs_bicha.cdcsvparser.app.DepotCashLine
 import at.msd.friehs_bicha.cdcsvparser.app.DroppedLines
 import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
@@ -58,14 +59,19 @@ data class DepotRow(
  */
 fun depotRows(holdings: List<DepotHolding>, wallets: List<WalletRow>, unitPrice: (String) -> Double): List<DepotRow> {
     val held = wallets.filter { !it.isOutside && !it.isCard }.associateBy { it.currencyType }
-    val places = holdings.groupBy { it.depot }.map { (depot, list) ->
+    val entered = wallets.mapNotNull { w -> DepotCashLine.depotOf(w.currencyType)?.let { it to w } }
+        .groupBy({ it.first }, { it.second })
+    val places = (holdings.map { it.depot } + entered.keys).distinct().map { depot ->
+        val list = holdings.filter { it.depot == depot }
         val positions = list.filter { it.amount != 0.0 }.mapNotNull { h ->
             val wallet = held[h.currency] ?: return@mapNotNull null
             DepotPosition(wallet.walletId, h.currency, wallet.title ?: wallet.name, h.amount, valueOf(h, wallet, unitPrice))
         }
-        DepotRow(depot, positions.sortedByDescending { it.valueEur ?: 0.0 })
+        // The cash the user entered lies there like any position.
+        val cash = entered[depot].orEmpty().map { DepotPosition(it.walletId, "EUR", "EUR", it.assetValue, it.assetValue) }
+        DepotRow(depot, (positions + cash).sortedByDescending { it.valueEur ?: 0.0 })
     }
-    val accounts = wallets.filter { it.isBank }.map { w ->
+    val accounts = wallets.filter { it.isBank && DepotCashLine.depotOf(it.currencyType) == null }.map { w ->
         DepotRow(w.name, listOf(DepotPosition(w.walletId, w.currencyType, w.name, w.assetValue, w.assetValue)), isBank = true)
     }
     return (places + accounts).sortedWith(compareBy<DepotRow> { it.closed }.thenByDescending { it.valueEur })
