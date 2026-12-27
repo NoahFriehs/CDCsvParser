@@ -1,6 +1,10 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import at.msd.friehs_bicha.cdcsvparser.app.Instrument
+import at.msd.friehs_bicha.cdcsvparser.app.InstrumentKind
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 
 /**
@@ -16,13 +20,29 @@ object BenchmarkChoice {
     /** Read in composition: a change recomposes every reader. */
     val symbol: String get() = state.value
 
-    fun set(symbol: String) {
-        state.value = symbol
-        UiPrefs.chartBenchmark = symbol
+    /** The picked instrument's kind and name; a preset or an older choice has neither. */
+    var kind: InstrumentKind? by mutableStateOf(storedKind())
+        private set
+    var name: String by mutableStateOf(UiPrefs.chartBenchmarkName)
+        private set
+
+    private fun storedKind() = Instrument.kindOf(UiPrefs.chartBenchmarkKind)
+
+    fun set(symbol: String) = set(Instrument(symbol))
+
+    fun set(instrument: Instrument) {
+        kind = instrument.kind
+        name = instrument.name
+        state.value = instrument.symbol
+        UiPrefs.chartBenchmarkKind = instrument.kind?.name.orEmpty()
+        UiPrefs.chartBenchmarkName = instrument.name
+        UiPrefs.chartBenchmark = instrument.symbol
     }
 
     /** Reads the stored choice again (a wipe deleted it). */
     fun reload() {
+        kind = storedKind()
+        name = UiPrefs.chartBenchmarkName
         state.value = UiPrefs.chartBenchmark
     }
 }

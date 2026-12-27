@@ -3,11 +3,21 @@ package at.msd.friehs_bicha.cdcsvparser.app
 import kotlinx.datetime.LocalDate
 
 /**
- * ONE watchlist entry of the balance sheet (`W;<id>;<symbol>;<added>`): a
- * coin or ticker the user follows without holding it. The core validates
- * and stores the line; this is the thin JVM mirror.
+ * ONE watchlist entry of the balance sheet
+ * (`W;<id>;<symbol>;<added>[;<COIN|STOCK>;<name>]`): a coin or ticker the
+ * user follows without holding it. The core validates and stores the line;
+ * this is the thin JVM mirror. Without the last two fields the entry was
+ * typed, not picked: its [kind] is guessed.
  */
-data class WatchItemLine(val id: String, val symbol: String, val added: LocalDate) {
+data class WatchItemLine(
+    val id: String,
+    val symbol: String,
+    val added: LocalDate,
+    val kind: InstrumentKind? = null,
+    val name: String = "",
+) {
+    val instrument: Instrument get() = Instrument(symbol, kind, name)
+
     companion object {
         const val KIND = "W"
         private const val MAX_SYMBOL_LENGTH = 16
@@ -17,18 +27,22 @@ data class WatchItemLine(val id: String, val symbol: String, val added: LocalDat
             symbol.isNotEmpty() && symbol.length <= MAX_SYMBOL_LENGTH &&
                 symbol.all { it in 'A'..'Z' || it in '0'..'9' || it in ".^=-" }
 
-        fun buildLine(id: String, symbol: String, added: LocalDate): String = "$KIND;$id;$symbol;$added"
+        fun buildLine(id: String, instrument: Instrument, added: LocalDate): String =
+            "$KIND;$id;${instrument.symbol};$added" +
+                instrument.kind?.let { ";${it.name};${LiabilityLine.escapeField(instrument.name)}" }.orEmpty()
 
         /** null = not a well-formed watchlist line. */
         fun parse(line: String): WatchItemLine? {
-            val f = line.split(';')
-            if (f.size != 4 || f[0] != KIND || f[1].isEmpty() || !isValidSymbol(f[2])) return null
+            val f = LiabilityLine.splitLine(line)
+            if (f.size != 4 && f.size != 6 || f[0] != KIND || f[1].isEmpty() || !isValidSymbol(f[2])) return null
             val added = try {
                 LocalDate.parse(f[3])
             } catch (e: IllegalArgumentException) {
                 return null
             }
-            return WatchItemLine(f[1], f[2], added)
+            if (f.size == 4) return WatchItemLine(f[1], f[2], added)
+            val kind = Instrument.kindOf(f[4]) ?: return null
+            return WatchItemLine(f[1], f[2], added, kind, f[5])
         }
     }
 }

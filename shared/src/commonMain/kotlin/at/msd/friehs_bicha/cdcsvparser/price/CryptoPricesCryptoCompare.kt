@@ -327,6 +327,12 @@ class CryptoPricesCryptoCompare(
         }
     }
 
+    /** CoinGecko's coins for a typed name or ticker, the largest first; null = no answer. Blocking network. */
+    fun searchCoins(query: String): List<PriceApi.CoinGeckoSearchCoin>? {
+        if (cgThrottle.skipMs() > 0) return null
+        return cgCall("Search for a coin", cgApi.search(query)) { it.body?.coins.orEmpty() }
+    }
+
     private fun searchCoinGeckoId(symbol: String): IdSearchResult {
         if (cgThrottle.skipMs() > 0) {
             FileLog.d(TAG_CG, "CoinGecko cooldown/blackout active; not searching for $symbol yet.")

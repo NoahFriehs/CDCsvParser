@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import at.msd.friehs_bicha.cdcsvparser.app.Instrument
 import at.msd.friehs_bicha.cdcsvparser.app.networth.BenchmarkComparison
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
@@ -81,7 +82,7 @@ internal fun ReturnsBlock(
     comparison: BenchmarkComparison? = null,
     estimatedBefore: Boolean = false,
     selectedBenchmark: String = "",
-    onBenchmarkPick: (String) -> Unit = {},
+    onBenchmarkPick: (Instrument) -> Unit = {},
     /** The price history still loads: a missing figure may yet come, and the window is not final. */
     loading: Boolean = false,
 ) {
@@ -149,7 +150,7 @@ internal fun ReturnsBlock(
                 val compared = comparison.benchmark
                 val you = comparison.you
                 val from = comparison.from
-                val name = if (benchmark == ChartBenchmark.MSCI_WORLD) stringResource(Res.string.benchmark_msci_world) else benchmark
+                val name = if (benchmark == ChartBenchmark.MSCI_WORLD) stringResource(Res.string.benchmark_msci_world) else BenchmarkChoice.name.ifEmpty { benchmark }
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
                 Text(
                     text = stringResource(Res.string.networth_returns_benchmark_title, name),
@@ -210,7 +211,7 @@ internal fun ReturnsBlock(
             Column(modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)) {
                 BenchmarkRow(
                     selected = selectedBenchmark,
-                    onPick = onBenchmarkPick,
+                    onPick = { onBenchmarkPick(Instrument(it)) },
                     onCustom = { customBenchmark = true },
                 )
             }
@@ -218,10 +219,11 @@ internal fun ReturnsBlock(
     }
     if (customBenchmark) {
         BenchmarkDialog(
-            initial = selectedBenchmark.takeIf { it !in ChartBenchmark.PRESETS }.orEmpty(),
+            initial = selectedBenchmark.takeIf { it.isNotEmpty() && it !in ChartBenchmark.PRESETS }
+                ?.let { Instrument(it, BenchmarkChoice.kind, BenchmarkChoice.name) },
             onDismiss = { customBenchmark = false },
-            onApply = { symbol ->
-                onBenchmarkPick(symbol)
+            onApply = { instrument ->
+                onBenchmarkPick(instrument)
                 customBenchmark = false
             },
         )

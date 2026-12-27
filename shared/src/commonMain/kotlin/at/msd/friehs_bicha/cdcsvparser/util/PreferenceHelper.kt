@@ -32,6 +32,8 @@ object PreferenceHelper {
     const val FAST_START_ENABLED = "fast_start_enabled"
     const val LOG_FILENAME = "LOG_FILENAME"
     const val CHART_BENCHMARK = "chart_benchmark"
+    const val CHART_BENCHMARK_KIND = "chart_benchmark_kind"
+    const val CHART_BENCHMARK_NAME = "chart_benchmark_name"
     const val CHART_INTERVAL = "chart_interval"
     const val CHART_PART = "chart_part"
     const val CHART_NET_WORTH_FROM = "chart_net_worth_from"

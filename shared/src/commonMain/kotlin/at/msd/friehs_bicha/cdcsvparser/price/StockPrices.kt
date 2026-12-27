@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
+import at.msd.friehs_bicha.cdcsvparser.app.Instrument
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
@@ -345,6 +346,7 @@ object StockPriceStore {
             contentGeneration++
             model = FileModel()
             file.delete()
+            unknownUntilMs.clear()
         }
         _version.value++
     }
@@ -380,6 +382,7 @@ object StockPriceStore {
         for (symbol in symbols.distinct()) {
             val old = current.stocks[symbol]
             if (old != null && nowSec - old.fetchedAtSec < TTL_SECONDS) continue
+            if (old == null && nowMs() < synchronized(lock) { unknownUntilMs[symbol] ?: 0L }) continue
             // A Yahoo throttle or network failure skips Yahoo for the rest
             // of the pass; the fallback still refreshes the current price.
             val yahooCooling = nowMs() < cooldownUntilMs
@@ -417,7 +420,13 @@ object StockPriceStore {
                 }
             }
             if (chart == null) {
-                if (old == null) continue
+                if (old == null) {
+                    // Asked with every price publish otherwise. A failure is no answer: it is asked again sooner.
+                    val answered = answer.unknown && nowMs() >= cooldownUntilMs
+                    val until = nowMs() + if (answered) UNKNOWN_MS else COOLDOWN_MS
+                    synchronized(lock) { if (generation == startGeneration) unknownUntilMs[symbol] = until }
+                    continue
+                }
                 val eur = fallbackEur(symbol, old.currentEur)
                 if (eur == null) {
                     // Nobody quotes the listing any more: its last price is shown as the estimate it is.
@@ -462,6 +471,10 @@ object StockPriceStore {
 
     /** Ticker → the onvista (kind, ISIN) that passed the plausibility check once. */
     private val onvistaIds = HashMap<String, Pair<String, String>>()
+
+    /** Symbol without any price -> until when it is not asked for again ([lock]). */
+    private val unknownUntilMs = HashMap<String, Long>()
+    private const val UNKNOWN_MS = 24 * 60 * 60 * 1000L
     @Volatile private var onvistaCooldownUntilMs = 0L
 
     /**
@@ -493,6 +506,14 @@ object StockPriceStore {
             FileLog.w(TAG, "$symbol: onvista fetch failed: $e")
             null
         }
+    }
+
+    /** Yahoo's securities for a typed name, ticker or ISIN; null = no answer. Blocking network. */
+    fun search(query: String): List<Instrument>? = if (nowMs() < cooldownUntilMs) null else try {
+        bodyOf(yahoo.search(query))?.let { InstrumentSearch.securities(it) }.orEmpty()
+    } catch (e: Exception) {
+        FileLog.w(TAG, "Yahoo search failed: $e")
+        null
     }
 
     /** The Yahoo symbol of a bare ticker via the search endpoint; null = none / failed. */

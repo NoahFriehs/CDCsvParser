@@ -21,7 +21,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import at.msd.friehs_bicha.cdcsvparser.app.Instrument
+import at.msd.friehs_bicha.cdcsvparser.app.InstrumentKind
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.price.CuratedCoinIds
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
@@ -38,6 +41,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.benchmark_msci_world
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.benchmark_no_prices
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.benchmark_off
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
+import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -84,9 +88,9 @@ internal fun BenchmarkRow(
 
 /** The comparison's result under the chart: the benchmark's change over the shown span. */
 @Composable
-internal fun BenchmarkResult(selected: String, change: Double?, loading: Boolean) {
+internal fun BenchmarkResult(selected: String, change: Double?, loading: Boolean, pickedName: String = BenchmarkChoice.name) {
     if (selected.isEmpty()) return
-    val name = if (selected == ChartBenchmark.MSCI_WORLD) stringResource(Res.string.benchmark_msci_world) else selected
+    val name = if (selected == ChartBenchmark.MSCI_WORLD) stringResource(Res.string.benchmark_msci_world) else pickedName.ifEmpty { selected }
     Text(
         text = when {
             loading -> stringResource(Res.string.benchmark_loading, name)
@@ -103,42 +107,41 @@ internal fun BenchmarkResult(selected: String, change: Double?, loading: Boolean
 }
 
 @Composable
-internal fun BenchmarkDialog(initial: String, onDismiss: () -> Unit, onApply: (String) -> Unit) {
-    var text by remember { mutableStateOf(initial) }
-    var invalid by remember { mutableStateOf(false) }
+internal fun BenchmarkDialog(initial: Instrument?, onDismiss: () -> Unit, onApply: (Instrument) -> Unit) {
+    val input = remember { InstrumentInput(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.benchmark_custom_title)) },
         text = {
-            Column {
-                TextField(
-                    value = text,
-                    onValueChange = { text = it; invalid = false },
-                    label = { Text(stringResource(Res.string.benchmark_custom_field)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                if (invalid) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        stringResource(Res.string.benchmark_custom_invalid),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-            }
+            InstrumentField(input, stringResource(Res.string.benchmark_custom_field), stringResource(Res.string.benchmark_custom_invalid))
         },
         confirmButton = {
-            TextButton(onClick = {
-                val symbol = ChartBenchmark.normalize(text)
-                if (symbol == null) invalid = true else onApply(symbol)
-            }) { Text(stringResource(Res.string.assets_save)) }
+            TextButton(onClick = { input.take()?.let(onApply) }) { Text(stringResource(Res.string.assets_save)) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
         },
     )
 }
+
+/**
+ * What a typed ticker means when the user picked none of the [hits]: a coin
+ * the app knows, else the one hit of exactly these letters, else a guess.
+ * null = it can be several things, the user has to pick.
+ */
+internal fun typedInstrument(
+    symbol: String,
+    hits: List<Instrument>,
+    isCoin: (String) -> Boolean = { pricedAsCoin(it) },
+): Instrument? {
+    val exact = hits.filter { it.symbol == symbol }
+    if (isCoin(symbol)) return exact.firstOrNull { it.kind == InstrumentKind.COIN } ?: Instrument(symbol, InstrumentKind.COIN)
+    return if (exact.size > 1) null else exact.firstOrNull() ?: Instrument(symbol)
+}
+
+/** Whether [symbol] is asked from the coin sources. */
+internal fun pricedAsCoin(symbol: String, tablePrice: (String) -> Double = CoreService::staticBaselinePrice): Boolean =
+    !ChartBenchmark.looksLikeStock(symbol) && (CuratedCoinIds.of(symbol) != null || tablePrice(symbol) > 0.0)
 
 /**
  * The benchmark's daily EUR closes: from the shared history pass when it
@@ -150,8 +153,11 @@ internal suspend fun benchmarkPrices(
     symbol: String,
     history: Map<String, PriceHistoryProvider.DailyPrices>,
     days: Int,
+    /** null = guessed from the ticker. */
+    kind: InstrumentKind? = null,
 ): List<Pair<Long, Double>>? {
-    history[symbol]?.points?.takeIf { it.isNotEmpty() }?.let { points ->
+    // A security's closes in the pass are as quoted, for quantity x price: across a split they are no course.
+    history[symbol]?.points?.takeIf { it.isNotEmpty() && kind != InstrumentKind.STOCK && !Securities.isIsin(symbol) }?.let { points ->
         // A pass that fetched a shorter range (another screen's request)
         // is extended; what it has shows until the longer one lands.
         val wantedFrom = PriceHistoryProvider.todayUtcDay() - days + 1
@@ -160,7 +166,7 @@ internal suspend fun benchmarkPrices(
         }
         return points
     }
-    if (!ChartBenchmark.looksLikeStock(symbol) && CoreService.staticBaselinePrice(symbol) > 0.0) {
+    if (kind == InstrumentKind.COIN || kind == null && pricedAsCoin(symbol)) {
         PriceHistoryPass.ensureAlso(symbol, days)
         return null
     }

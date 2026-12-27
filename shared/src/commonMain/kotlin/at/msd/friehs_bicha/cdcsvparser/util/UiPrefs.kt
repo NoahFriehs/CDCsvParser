@@ -1,5 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.util
 
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.CHART_BENCHMARK_KIND
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.CHART_BENCHMARK_NAME
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.CHART_NET_WORTH_FROM
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.ALLOCATION_EXPANDED
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.ASSISTANT_CONSENT_HOST
@@ -30,6 +32,15 @@ object UiPrefs {
     var chartBenchmark: String
         get() = PreferenceStore.str(CHART_BENCHMARK) ?: ""
         set(value) = PreferenceStore.write(CHART_BENCHMARK, value)
+
+    /** COIN / STOCK of a picked benchmark ("" = a preset, or typed: guessed). */
+    var chartBenchmarkKind: String
+        get() = PreferenceStore.str(CHART_BENCHMARK_KIND) ?: ""
+        set(value) = PreferenceStore.write(CHART_BENCHMARK_KIND, value)
+
+    var chartBenchmarkName: String
+        get() = PreferenceStore.str(CHART_BENCHMARK_NAME) ?: ""
+        set(value) = PreferenceStore.write(CHART_BENCHMARK_NAME, value)
 
     /** The main chart's interval (a TimeFrame name); null = never picked. */
     val chartInterval: String?

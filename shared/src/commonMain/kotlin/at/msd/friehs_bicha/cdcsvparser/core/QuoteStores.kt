@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
+import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.priceProvider
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
@@ -42,7 +43,7 @@ internal object CryptoQuotes : QuoteStore {
         QuoteStores.backgroundSymbols(priceProvider.cacheKeys()) { CoreService.symbolsForBackgroundPass() }
 
     override fun refreshSync(symbols: List<String>): Boolean =
-        priceProvider.refreshSync(symbols.filterNot(Securities::isIsin))
+        priceProvider.refreshSync(FiatCash.coinsOf(symbols))
 
     override fun pushToCore(core: CoreService): Map<String, Double> = pushHeld(core)
 

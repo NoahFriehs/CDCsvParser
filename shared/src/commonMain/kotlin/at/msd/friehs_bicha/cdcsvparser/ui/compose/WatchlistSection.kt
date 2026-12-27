@@ -41,6 +41,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.app.Backtest
+import at.msd.friehs_bicha.cdcsvparser.app.Instrument
 import at.msd.friehs_bicha.cdcsvparser.app.WatchItemLine
 import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
@@ -105,7 +106,8 @@ fun WatchlistSection() {
     val snackbar = LocalSnackbarHost.current
     val notSaved = stringResource(Res.string.assets_save_failed)
     var adding by remember { mutableStateOf(false) }
-    var backtest by remember { mutableStateOf<String?>(null) }
+    var backtest by remember { mutableStateOf<Instrument?>(null) }
+    var backtesting by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<WatchItemLine?>(null) }
 
     LaunchedEffect(reloadKey, rememberModelPost()) {
@@ -126,14 +128,20 @@ fun WatchlistSection() {
             key(item.id) {
                 WatchRow(
                     item = item,
-                    onClick = { backtest = item.symbol },
+                    onClick = {
+                        backtest = item.instrument
+                        backtesting = true
+                    },
                     onDelete = { removing = item },
                 )
                 Spacer(Modifier.height(8.dp))
             }
         }
         Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = { backtest = "" }, modifier = Modifier.a11yTarget()) {
+        OutlinedButton(onClick = {
+            backtest = null
+            backtesting = true
+        }, modifier = Modifier.a11yTarget()) {
             Text(stringResource(Res.string.backtest_open))
         }
     }
@@ -160,11 +168,11 @@ fun WatchlistSection() {
         WatchAddDialog(
             saving = save.saving,
             onDismiss = { adding = false },
-            onAdd = { symbol, onRejected ->
+            onAdd = { instrument, onRejected ->
                 // Already followed: a second row would only start its change at today.
-                if (items.any { it.symbol.equals(symbol, ignoreCase = true) }) adding = false else save {
+                if (items.any { it.symbol == instrument.symbol && it.kind == instrument.kind }) adding = false else save {
                     val ok = coreOrBusy {
-                        CoreService.sheetUpsert(WatchItemLine.buildLine(newId, symbol, LocalDate.now()))
+                        CoreService.sheetUpsert(WatchItemLine.buildLine(newId, instrument, LocalDate.now()))
                     } ?: return@save
                     if (ok) {
                         adding = false
@@ -176,7 +184,7 @@ fun WatchlistSection() {
             },
         )
     }
-    backtest?.let { symbol -> BacktestDialog(initialSymbol = symbol, onDismiss = { backtest = null }) }
+    if (backtesting) BacktestDialog(initial = backtest, onDismiss = { backtesting = false })
 }
 
 @Composable
@@ -189,7 +197,7 @@ private fun WatchRow(
     val closes by produceState<List<Pair<Long, Double>>?>(null, item.symbol) {
         // On this symbol's own series: every other coin of a pass would ask for an unknown ticker again.
         follow({ PriceHistoryPass.history.value[item.symbol] }) {
-            value = benchmarkPrices(item.symbol, PriceHistoryPass.history.value, days)
+            value = benchmarkPrices(item.symbol, PriceHistoryPass.history.value, days, item.kind)
         }
     }
     val last = closes?.lastOrNull { it.second > 0.0 }?.second
@@ -202,7 +210,10 @@ private fun WatchRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(item.symbol, style = MaterialTheme.typography.bodyLarge)
+                Text(item.name.ifEmpty { item.symbol }, style = MaterialTheme.typography.bodyLarge)
+                if (item.name.isNotEmpty()) {
+                    Text(item.symbol, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Text(
                     text = change?.let {
                         stringResource(Res.string.watchlist_since, StringHelper.formatTrendPercent(it), DateFormats.day(since))
@@ -222,72 +233,52 @@ private fun WatchRow(
 }
 
 @Composable
-private fun WatchAddDialog(saving: Boolean, onDismiss: () -> Unit, onAdd: (String, () -> Unit) -> Unit) {
-    var text by remember { mutableStateOf("") }
-    var invalid by remember { mutableStateOf(false) }
+private fun WatchAddDialog(saving: Boolean, onDismiss: () -> Unit, onAdd: (Instrument, () -> Unit) -> Unit) {
+    val input = remember { InstrumentInput(null) }
     AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
         title = { Text(stringResource(Res.string.watchlist_add_title)) },
         text = {
-            Column {
-                TextField(
-                    value = text,
-                    onValueChange = {
-                        text = it
-                        invalid = false
-                    },
-                    label = { Text(stringResource(Res.string.watchlist_symbol)) },
-                    singleLine = true,
-                    isError = invalid,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
-                )
-                if (invalid) {
-                    Text(
-                        stringResource(Res.string.watchlist_invalid),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-            }
+            InstrumentField(input, stringResource(Res.string.watchlist_symbol), stringResource(Res.string.watchlist_invalid))
         },
         confirmButton = {
             TextButton(onClick = {
-                val symbol = ChartBenchmark.normalize(text)
-                if (symbol == null) invalid = true else onAdd(symbol) { invalid = true }
+                input.take()?.let { onAdd(it, input::refuse) }
             }, enabled = !saving) { Text(stringResource(Res.string.assets_save)) }
         },
         dismissButton = { TextButton(onClick = onDismiss, enabled = !saving) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 
+/** The portfolio's return over the backtest's time once it was calculated; null [metrics] = its history is too short. */
+private class PortfolioRead(val metrics: ReturnsMetrics?)
+
 /**
- * The backtest calculator: an amount bought into [initialSymbol] (editable)
+ * The backtest calculator: an amount bought into [initial] (editable)
  * on a chosen day, valued at the latest close, next to the portfolio's own
  * time-weighted return over the same window (core-computed).
  */
 @OptIn(ExperimentalMaterial3Api::class)
-/** The portfolio's return over the backtest's time once it was calculated; null [metrics] = its history is too short. */
-private class PortfolioRead(val metrics: ReturnsMetrics?)
-
 @Composable
 private fun BacktestDialog(
-    initialSymbol: String,
+    initial: Instrument?,
     onDismiss: () -> Unit,
 ) {
-    var symbolText by remember { mutableStateOf(initialSymbol) }
+    val input = remember { InstrumentInput(initial) }
     var amountText by remember { mutableStateOf("1000") }
     var day by remember { mutableStateOf(LocalDate.now().minusYears(1)) }
     var picking by remember { mutableStateOf(false) }
-    val symbol = ChartBenchmark.normalize(symbolText)
+    val instrument = input.current()
+    val symbol = instrument?.symbol
     val amount = TypedNumber.parse(amountText)?.takeIf { it > 0.0 }
 
-    val closes by produceState<List<Pair<Long, Double>>?>(null, symbol, day) {
+    val closes by produceState<List<Pair<Long, Double>>?>(null, symbol, instrument?.kind, day) {
         value = null
         if (symbol != null) {
             // Every letter is a symbol of its own: only the one the typing stops at is fetched.
             delay(600)
             val days = (LocalDate.now().toEpochDays() - day.toEpochDays() + 8).toInt().coerceAtLeast(8)
-            follow({ PriceHistoryPass.history.value[symbol] }) { value = benchmarkPrices(symbol, PriceHistoryPass.history.value, days) }
+            follow({ PriceHistoryPass.history.value[symbol] }) { value = benchmarkPrices(symbol, PriceHistoryPass.history.value, days, instrument.kind) }
         }
     }
     val portfolio by produceState<PortfolioRead?>(null, day) {
@@ -304,13 +295,7 @@ private fun BacktestDialog(
         title = { Text(stringResource(Res.string.backtest_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextField(
-                    value = symbolText,
-                    onValueChange = { symbolText = it },
-                    label = { Text(stringResource(Res.string.watchlist_symbol)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
-                )
+                InstrumentField(input, stringResource(Res.string.watchlist_symbol), stringResource(Res.string.watchlist_invalid))
                 TextField(
                     value = amountText,
                     onValueChange = { amountText = it },

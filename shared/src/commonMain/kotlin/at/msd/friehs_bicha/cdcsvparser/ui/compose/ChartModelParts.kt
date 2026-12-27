@@ -171,13 +171,14 @@ internal fun rememberBenchmark(
     display: DisplayCurrency.State,
 ): BenchmarkState {
     val benchmark = BenchmarkChoice.symbol
+    val benchmarkKind = BenchmarkChoice.kind
     val benchmarkDays = (today.toEpochDays() - firstActivity.toEpochDays() + 1).toInt().coerceAtLeast(1)
     // Keyed on the benchmark's own series, not the whole map: every pass
     // publish replaces the map, and a stock ticker (never in the pass)
     // would be re-resolved on each one.
     // Named after its symbol: while the next one loads, the old closes must not stand under the new name.
-    val benchmarkRead by produceState<Pair<String, List<Pair<Long, Double>>?>?>(null, benchmark, history[benchmark], allowed) {
-        value = if (benchmark.isEmpty() || !allowed) null else benchmark to benchmarkPrices(benchmark, history, benchmarkDays)
+    val benchmarkRead by produceState<Pair<String, List<Pair<Long, Double>>?>?>(null, benchmark, benchmarkKind, history[benchmark], allowed) {
+        value = if (benchmark.isEmpty() || !allowed) null else benchmark to benchmarkPrices(benchmark, history, benchmarkDays, benchmarkKind)
     }
     val benchmarkDaily = benchmarkRead?.takeIf { it.first == benchmark }?.second
     // No closes: a coin can still arrive with the running pass, a ticker has had its answer.

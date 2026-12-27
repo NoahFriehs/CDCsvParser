@@ -130,4 +130,9 @@ class FiatCashTest {
             priced.lines,
         )
     }
+
+    @Test
+    fun foreignCashAndSecuritiesAreNoQuestionForTheCoinProviders() {
+        assertEquals(listOf("EUR", "BTC"), FiatCash.coinsOf(listOf("EUR", "USD", "BTC", "GBP", "IE00B4L5Y983")))
+    }
 }

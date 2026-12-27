@@ -536,7 +536,10 @@
     <string name="watchlist_help">Coins and tickers you follow without holding them. Tap one for a backtest.</string>
     <string name="watchlist_empty">Nothing on your watchlist yet.</string>
     <string name="watchlist_add_title">Add to the watchlist</string>
-    <string name="watchlist_symbol">Coin or ticker (BTC, EUNL.DE)</string>
+    <string name="instrument_coin">Coin</string>
+    <string name="instrument_security">Security</string>
+    <string name="instrument_ambiguous">Several things have this ticker. Pick one from the list.</string>
+    <string name="watchlist_symbol">Name or ticker (Sui, MSCI World, BTC)</string>
     <string name="watchlist_invalid">Use a coin like BTC or a ticker like EUNL.DE.</string>
     <string name="watchlist_since">%1$s since %2$s</string>
     <string name="watchlist_no_price">No price yet</string>
@@ -681,7 +684,7 @@
     <string name="benchmark_loading">Loading prices for %1$s…</string>
     <string name="benchmark_no_prices">No prices for %1$s in this span.</string>
     <string name="benchmark_custom_title">Compare with</string>
-    <string name="benchmark_custom_field">Crypto symbol or Yahoo ticker (e.g. SOL, VWCE.DE, ^GSPC)</string>
+    <string name="benchmark_custom_field">Name or ticker (Sui, MSCI World, BTC)</string>
     <string name="benchmark_custom_invalid">Letters, digits and . ^ = - only, at most 16 characters.</string>
     <string name="import_type_title">Which export is this?</string>
     <string name="import_type_help">The file's content does not tell its type. Pick it once - the app remembers it for this file.</string>

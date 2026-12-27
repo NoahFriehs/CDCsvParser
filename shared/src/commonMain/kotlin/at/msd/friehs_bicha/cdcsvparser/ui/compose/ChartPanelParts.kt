@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
+import at.msd.friehs_bicha.cdcsvparser.app.Instrument
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import kotlinx.datetime.LocalDate
 
@@ -106,10 +107,11 @@ internal fun ChartSheets(
             onWalletScopeChanged = onWalletScopeChanged,
         )
         ChartSheet.BENCHMARK -> BenchmarkDialog(
-            initial = benchmark.takeIf { it !in ChartBenchmark.PRESETS }.orEmpty(),
+            initial = benchmark.takeIf { it.isNotEmpty() && it !in ChartBenchmark.PRESETS }
+                ?.let { Instrument(it, BenchmarkChoice.kind, BenchmarkChoice.name) },
             onDismiss = state::close,
-            onApply = { symbol ->
-                BenchmarkChoice.set(symbol)
+            onApply = { instrument ->
+                BenchmarkChoice.set(instrument)
                 state.close()
             },
         )

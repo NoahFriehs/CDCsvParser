@@ -6,6 +6,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -25,6 +26,7 @@ class StockPriceStoreTest {
     private val charts = HashMap<String, String>()
     private var listing = ""
     private val asked = ArrayList<String>()
+    private var searches = 0
 
     private fun json(text: String): ApiResponse<JsonElement> = ApiResponse.success(Json.parseToJsonElement(text))
 
@@ -43,6 +45,7 @@ class StockPriceStoreTest {
             }
 
             override fun search(query: String, count: Int, newsCount: Int, userAgent: String): ApiCall<JsonElement> = ApiCall {
+                searches++
                 json("""{"quotes":[{"symbol":"$listing","exchange":"GER","quoteType":"ETF"}]}""")
             }
         }
@@ -77,6 +80,19 @@ class StockPriceStoreTest {
         assertEquals(90.0, StockPriceStore.currentPrices().getValue(isin), 0.0)
         // The closes of the old listing stay.
         assertEquals(listOf(20_000L to 79.0, 20_001L to 89.0), StockPriceStore.quotedHistory().getValue(isin))
+    }
+
+    /** The screens ask again with every price publish: a ticker nobody lists must not cost two calls each time. */
+    @Test
+    fun anUnknownTickerIsNotLookedUpAgainAtOnce() {
+        listing = "SOMETHING.ELSE"
+        repeat(3) { assertFalse(StockPriceStore.refreshSync(listOf("TAO"))) }
+        assertEquals(listOf("TAO 0"), asked)
+        assertEquals(1, searches)
+        // "Delete price caches" is a fresh start.
+        StockPriceStore.clear()
+        StockPriceStore.refreshSync(listOf("TAO"))
+        assertEquals(2, searches)
     }
 
     @Test

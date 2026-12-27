@@ -13,7 +13,7 @@ class WatchItemLineTest {
 
     @Test
     fun buildsAndParsesTheSheetLine() {
-        val line = WatchItemLine.buildLine("w1", "EUNL.DE", day(15))
+        val line = WatchItemLine.buildLine("w1", Instrument("EUNL.DE"), day(15))
         assertEquals("W;w1;EUNL.DE;2026-01-15", line)
         assertEquals(WatchItemLine("w1", "EUNL.DE", day(15)), WatchItemLine.parse(line))
         assertNull(WatchItemLine.parse("W;w1;btc;2026-01-15"))
@@ -56,5 +56,15 @@ class WatchItemLineTest {
         assertEquals(day(5), Backtest.changeFrom(day(5), closes))
         assertEquals(day(2), Backtest.changeFrom(day(1), closes))
         assertNull(Backtest.changeFrom(day(5), emptyList()))
+    }
+
+    @Test
+    fun aPickedEntryCarriesItsKindAndName() {
+        val sui = Instrument("SUI", InstrumentKind.COIN, "Sui; the coin")
+        val line = WatchItemLine.buildLine("w1", sui, day(15))
+        assertEquals("W;w1;SUI;2026-01-15;COIN;Sui;; the coin", line)
+        assertEquals(sui, WatchItemLine.parse(line)?.instrument)
+        assertNull(WatchItemLine.parse("W;w1;SUI;2026-01-15;BOND;x"))
+        assertNull(WatchItemLine.parse("W;w1;SUI;2026-01-15;COIN"))
     }
 }

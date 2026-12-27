@@ -177,6 +177,38 @@ class PriceHistoryPassOrderTest {
         assertEquals(listOf(20399L to 1.2E-5), read.getValue("SHIB").points)
     }
 
+    /**
+     * One source failed on the first pass: a delisted coin's old closes and the
+     * newest year were stored, with nothing between. The hole is asked for again.
+     */
+    @Test
+    fun `a hole inside a stored series is asked for again the next day`() = runTest {
+        val dir = tmp.newFolder().toKotlinxPath()
+        val stored = (today - 1000..today - 700).toList() + (today - 365..today - 1).toList()
+        SeriesCacheFile.write(
+            Path(dir, PriceHistoryProvider.CACHE_FILE_NAME), "d",
+            mapOf("XMR" to SeriesCacheFile.Entry(today - 1, stored.map { it to 100.0 })),
+        )
+        val source = RecordingSource(ArrayList())
+        val result = provider(dir, source).ensureAll(symbols = listOf("XMR"), days = 900, anchorDay = null)
+        assertEquals(today - 700, source.fromDays["XMR"])
+        assertTrue(result.getValue("XMR").points.any { it.first == today - 500 })
+    }
+
+    /** A weekend or a few days without a trade are no hole. */
+    @Test
+    fun `a short gap asks for the last days only`() = runTest {
+        val dir = tmp.newFolder().toKotlinxPath()
+        val stored = (today - 100..today - 50).toList() + (today - 44..today - 1).toList()
+        SeriesCacheFile.write(
+            Path(dir, PriceHistoryProvider.CACHE_FILE_NAME), "d",
+            mapOf("XMR" to SeriesCacheFile.Entry(today - 1, stored.map { it to 100.0 })),
+        )
+        val source = RecordingSource(ArrayList())
+        provider(dir, source).ensureAll(symbols = listOf("XMR"), days = 90, anchorDay = null)
+        assertEquals(today - 1, source.fromDays["XMR"])
+    }
+
     /** Fetched three days ago, but its closes end 20 days before that: the gap is asked for, not only the last days. */
     @Test
     fun `a series that ended early is continued from its last close`() = runTest {

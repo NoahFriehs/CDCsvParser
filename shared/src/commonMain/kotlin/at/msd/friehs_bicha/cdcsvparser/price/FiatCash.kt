@@ -1,5 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
+import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
+
 /**
  * Fiat cash wallets. The core books fiat in its own currency where no
  * rate existed at import (a BlockPit trade against USD, an unconverted
@@ -21,6 +23,10 @@ object FiatCash {
     }
 
     fun isFiat(currency: String): Boolean = currency in CODES
+
+    /** What the coin providers are asked for: no security, and no foreign cash (its rate comes from the FX cache). */
+    fun coinsOf(symbols: Collection<String>): List<String> =
+        symbols.filterNot { Securities.isIsin(it) || it != "EUR" && isFiat(it) }
 
     /**
      * The daily EUR closes of foreign fiat [currency] (ascending UTC epoch

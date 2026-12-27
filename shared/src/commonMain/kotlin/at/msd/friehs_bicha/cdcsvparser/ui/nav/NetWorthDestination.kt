@@ -39,6 +39,7 @@ import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.BenchmarkChoice
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.pricedPortfolio
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.FireScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.NetWorthScreen
@@ -334,7 +335,7 @@ suspend fun buildReturns(
         null
     } else {
         val days = (LocalDate.now().toEpochDays() - firstDay.toEpochDays() + 1).toInt().coerceAtLeast(1)
-        benchmarkPrices(benchmark, history, days)
+        benchmarkPrices(benchmark, history, days, BenchmarkChoice.kind)
     }
     val backed = invested.backedLines
     val lines = benchmarkDaily?.let { ReturnSeriesBuilder.withBenchmark(backed, it) } ?: backed

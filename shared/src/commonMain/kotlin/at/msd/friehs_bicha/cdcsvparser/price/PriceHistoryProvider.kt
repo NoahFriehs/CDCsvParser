@@ -132,6 +132,17 @@ class PriceHistoryProvider(
         /** Below this many shared days no source can yet be proven wrong. */
         private const val MIN_OVERLAP_DAYS = 30
 
+        /** Days without a close from which a series has a hole; shorter ones are halts and thin trading. */
+        private const val HOLE_DAYS = 7
+
+        /**
+         * The last day before the first hole inside [points]; null = none.
+         * Asked for again once a day: a source that was down then can fill
+         * it, and for a coin nobody traded in between it stays.
+         */
+        internal fun holeStart(points: List<Pair<Long, Double>>): Long? =
+            points.zipWithNext().firstOrNull { (a, b) -> b.first - a.first > HOLE_DAYS }?.first?.first
+
         /** Current UTC day (epoch days) - pass bookkeeping. */
         fun todayUtcDay(): Long = nowMs() / DAY_MS
 
@@ -309,8 +320,9 @@ class PriceHistoryProvider(
                     if (entry == null || entry.firstDay > windowStart) {
                         windowStart
                     } else {
-                        // A delisted coin's past can end long before the day it was fetched.
-                        minOf(entry.fetchedDay, entry.points.lastOrNull()?.first ?: entry.fetchedDay)
+                        // A delisted coin's past can end long before the day it was fetched, and
+                        // a source that failed on one pass can have left a hole behind it.
+                        minOf(entry.fetchedDay, entry.points.lastOrNull()?.first ?: entry.fetchedDay, holeStart(entry.points) ?: Long.MAX_VALUE)
                     }
                 val refreshed = fetchAndMerge(symbol, entry, fromDay, today)
                 asked++

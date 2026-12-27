@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import at.msd.friehs_bicha.cdcsvparser.app.Instrument
 import at.msd.friehs_bicha.cdcsvparser.app.SpendingLines
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.allocation_title
@@ -96,7 +97,7 @@ private fun CardTitle(title: String, action: String? = null, onAction: () -> Uni
 fun PerformanceSection(
     returns: NetWorthViewModel.ReturnsState,
     selectedBenchmark: String,
-    onBenchmarkPick: (String) -> Unit,
+    onBenchmarkPick: (Instrument) -> Unit,
     /** The price history still loads. */
     loading: Boolean = false,
 ) {

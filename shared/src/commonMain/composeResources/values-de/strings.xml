@@ -527,7 +527,10 @@
     <string name="watchlist_help">Coins und Ticker, die Sie verfolgen, ohne sie zu halten. Tippen Sie einen an für einen Backtest.</string>
     <string name="watchlist_empty">Noch nichts auf Ihrer Watchlist.</string>
     <string name="watchlist_add_title">Zur Watchlist hinzufügen</string>
-    <string name="watchlist_symbol">Coin oder Ticker (BTC, EUNL.DE)</string>
+    <string name="instrument_coin">Coin</string>
+    <string name="instrument_security">Wertpapier</string>
+    <string name="instrument_ambiguous">Dieses Kürzel haben mehrere. Wählen Sie eines aus der Liste.</string>
+    <string name="watchlist_symbol">Name oder Kürzel (Sui, MSCI World, BTC)</string>
     <string name="watchlist_invalid">Verwenden Sie einen Coin wie BTC oder einen Ticker wie EUNL.DE.</string>
     <string name="watchlist_since">%1$s seit %2$s</string>
     <string name="watchlist_no_price">Noch kein Kurs</string>
@@ -672,7 +675,7 @@
     <string name="benchmark_loading">Kurse für %1$s werden geladen…</string>
     <string name="benchmark_no_prices">Keine Kurse für %1$s in diesem Zeitraum.</string>
     <string name="benchmark_custom_title">Vergleichen mit</string>
-    <string name="benchmark_custom_field">Krypto-Symbol oder Yahoo-Kürzel (z. B. SOL, VWCE.DE, ^GSPC)</string>
+    <string name="benchmark_custom_field">Name oder Kürzel (Sui, MSCI World, BTC)</string>
     <string name="benchmark_custom_invalid">Nur Buchstaben, Ziffern und . ^ = -, höchstens 16 Zeichen.</string>
     <string name="import_type_title">Welcher Export ist das?</string>
     <string name="import_type_help">Der Inhalt der Datei verrät ihren Typ nicht. Wählen Sie ihn einmal - die App merkt ihn sich für diese Datei.</string>

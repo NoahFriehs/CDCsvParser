@@ -28,6 +28,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.walletNames
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.walletsFeed
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
+import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.transactions.RowKeys
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
@@ -149,7 +150,7 @@ internal fun CoreService.provideDataToActivityFromCppCore() {
     // nothing (no callback, no re-run).
     if (hasCryptoTx && !waitsForProvider) {
         // Securities are priced by the stock quotes below, never by the coin providers.
-        priceProvider.fetchPricesBulkAsync(currencies.filterNot(Securities::isIsin)) {
+        priceProvider.fetchPricesBulkAsync(FiatCash.coinsOf(currencies)) {
             submitToCore { provideDataToActivityFromCppCore() }
         }
         fetchMissingSecurityQuotes(currencies.filter { Securities.isIsin(it) && it in open })
@@ -245,7 +246,7 @@ private fun CoreService.cryptoCards(
         // A symbol the provider answered for without a price is settled
         // too: otherwise a ledger of only such coins waits forever.
         anyKnown = held.isEmpty() || unpriced.size < held.distinct().size ||
-            unpriced.any { it in priceProvider.answeredWithoutPrice },
+            unpriced.any { it in priceProvider.answeredWithoutPrice || FiatCash.isFiat(it) },
         connected = priceProvider.isConnected,
         rateLimited = priceProvider.isRateLimited(),
     )
