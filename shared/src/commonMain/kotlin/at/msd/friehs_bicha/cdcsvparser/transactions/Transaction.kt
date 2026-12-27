@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.transactions
 
+import at.msd.friehs_bicha.cdcsvparser.app.MappingProfile
 import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
 import kotlinx.datetime.LocalDateTime
 
@@ -36,7 +37,24 @@ class Transaction(
      * and null for every row that is no bank row.
      */
     val bankEur: Double? = null,
+    /** Who a bank row paid or was paid by; "" = the statement names nobody. */
+    val partner: String = "",
 ) {
+
+    /**
+     * [description] with the [partner] in front: a bank's own text can name
+     * nobody ("George-Transfer"). A text that holds the name stays as it is.
+     */
+    val shownDescription: String
+        get() {
+            fun folded(s: String) = s.lowercase().split(' ').filter { it.isNotEmpty() }.joinToString(" ")
+            return when {
+                partner.isEmpty() || folded(partner) in folded(description) -> description
+                description.isEmpty() -> partner
+                else -> "$partner \u00b7 $description"
+            }
+        }
+
 
     /** A row of a bank account (it rides the card ledger). */
     val isBank: Boolean get() = source == BANK_SOURCE
@@ -98,6 +116,13 @@ class Transaction(
                 data.notes.startsWith("EUR (") -> data.nativeAmount
                 else -> null
             },
+            partner = if (isCard && data.source == BANK_SOURCE) partnerOf(data.party) else "",
         )
+
+        /** The name in the core's `iban=…|name=…` pairs, whose values are escaped with %XX. */
+        private fun partnerOf(party: String): String =
+            party.split('|').firstOrNull { it.startsWith(NAME) }?.let { MappingProfile.decode(it.substring(NAME.length)).trim() }.orEmpty()
+
+        private const val NAME = "name="
     }
 }

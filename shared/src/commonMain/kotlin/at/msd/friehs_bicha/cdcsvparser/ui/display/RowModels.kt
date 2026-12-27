@@ -149,7 +149,7 @@ private fun transactionRow(transaction: Transaction, localeTag: String): Transac
         id = transaction.transactionId,
         date = transaction.date?.let { formatTransactionDate(it, localeTag) } ?: "",
         monthKey = transaction.date?.let { DateFormats.month(it.date.yearMonth, localeTag) } ?: "",
-        description = transaction.description,
+        description = transaction.shownDescription,
         currency = transaction.currencyType,
         nativeAmount = if (known) StringHelper.formatAmountToString(native) else UNKNOWN_VALUE,
         nativeSigned = native,

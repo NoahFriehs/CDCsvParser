@@ -219,7 +219,7 @@ fun TransactionDetailDestination(transactionId: Int, onGone: () -> Unit, onEditM
     TransactionDetailScreen(
         type = kindLabel?.let { stringResource(it) } ?: titleCaseKind(rawType),
         date = tx.date?.let(::formatTransactionDate).orEmpty(),
-        description = Privacy.maskFigures(tx.description),
+        description = Privacy.maskFigures(tx.shownDescription),
         amount = StringHelper.formatAmountToString(pageAmount(tx), 6, assetLabel(tx)),
         toAmount = tx.toAmount?.takeIf { it != 0.0 }?.let { to ->
             tx.toCurrency?.takeIf { it != "" }?.let { StringHelper.formatAmountToString(to, 6, it) }

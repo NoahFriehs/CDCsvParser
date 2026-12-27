@@ -281,6 +281,27 @@ class RowModelsTest {
         assertFalse(transactionRow(rows[2]).needsPrice)
     }
 
+    /** The bank's own text often names nobody ("George-Transfer"): who got the money comes first. */
+    @Test
+    fun aBankRowNamesItsPartner() {
+        fun shown(text: String, party: String, source: String = "bank"): String {
+            val data = TransactionData()
+            data.currencyType = "EUR"
+            data.amount = -20.0
+            data.description = text
+            data.party = party
+            data.source = source
+            return transactionRow(Transaction.fromData(data, isCard = true)).description
+        }
+        assertEquals("Erika Muster \u00b7 George-Transfer", shown("George-Transfer", "iban=AT000000000000000011|name=Erika Muster"))
+        assertEquals("Muster%Co; KG \u00b7 Miete", shown("Miete", "name=Muster%25Co%3B KG|iban=AT000000000000000011"))
+        // Named already, no partner, or no bank row: the text as it is.
+        assertEquals("\u00dcberweisung ERIKA  MUSTER", shown("\u00dcberweisung ERIKA  MUSTER", "name=Erika Muster"))
+        assertEquals("Erika Muster", shown("Erika Muster", "name=Erika Muster"))
+        assertEquals("Kontof\u00fchrung", shown("Kontof\u00fchrung", "account=AT000000000000000099"))
+        assertEquals("Billa", shown("Billa", "name=Erika Muster", source = "card"))
+    }
+
     /** The statement starts later than the account: its rows add up to less than the balance the user entered. */
     @Test
     fun aBankAccountShowsTheBalanceOfTheNetWorth() {
