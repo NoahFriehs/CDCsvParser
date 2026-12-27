@@ -1470,7 +1470,7 @@
     <string name="assistant_no_endpoint">Der Assistent antwortet über einen KI-Endpunkt Ihrer Wahl: einen lokalen Server oder Anthropic.</string>
     <string name="assistant_empty_title">Noch keine KI eingerichtet</string>
     <string name="assistant_open_ai_settings">KI-Einstellungen öffnen</string>
-    <string name="assistant_consent">Der Assistent antwortet mit dem Modell unter %1$s. Für die Antwort schlägt das Modell Ihre Zahlen nach - Vermögen, Bestände, Ausgaben, Transaktionen (höchstens 50 auf einmal), Steuern und Erträge - und diese Ergebnisse werden dorthin gesendet. Nichts wird gesendet, bevor Sie fragen. Der Chat wird in keiner Datei gespeichert: er bleibt beim Wechsel zwischen den Reitern erhalten und wird vergessen, wenn Sie diesen Bildschirm mit Zurück verlassen oder die App beendet wird.</string>
+    <string name="assistant_consent">Der Assistent antwortet mit dem Modell unter %1$s. Für die Antwort schlägt das Modell Ihre Zahlen nach - Vermögen, Bestände, Ausgaben, Transaktionen (höchstens 50 auf einmal), Steuern, Erträge, Geldflüsse mit den Namen Ihrer Gehaltszahler, Renditen, Ziele und FIRE - und diese Ergebnisse werden dorthin gesendet. Nichts wird gesendet, bevor Sie fragen. Der Chat wird in keiner Datei gespeichert: er bleibt beim Wechsel zwischen den Reitern erhalten und wird vergessen, wenn Sie diesen Bildschirm mit Zurück verlassen oder die App beendet wird.</string>
     <string name="assistant_consent_agree">Verstanden</string>
     <string name="assistant_sent_to">Antworten von %1$s</string>
     <string name="assistant_clear">Chat leeren</string>

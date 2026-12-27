@@ -88,6 +88,9 @@ import kotlinx.datetime.YearMonth
 import kotlinx.datetime.number
 import org.jetbrains.compose.resources.stringResource
 
+/** Goes up with every kind of figure the consent text gains (2 = cash flows, returns, goals, FIRE). */
+private const val CONSENT_SCOPE = "v2"
+
 /**
  * More → Assistant: questions about the user's own money, answered by the
  * configured model from the app's figures (it looks them up with read-only
@@ -128,10 +131,12 @@ fun AssistantScreen(vm: AssistantViewModel = viewModel { AssistantViewModel() },
             return@Column
         }
         // Agreed once per endpoint: another host gets the figures only after its own consent.
-        if (consentHost != host) {
+        // Agreed to the list of figures shown then: a longer list is a new question.
+        val agreement = "$host $CONSENT_SCOPE"
+        if (consentHost != agreement) {
             ConsentCard(host) {
-                consentHost = host
-                PreferenceStore.saveInBackground { UiPrefs.setAssistantConsentHost(host) }
+                consentHost = agreement
+                PreferenceStore.saveInBackground { UiPrefs.setAssistantConsentHost(agreement) }
             }
             return@Column
         }

@@ -1,9 +1,15 @@
 package at.msd.friehs_bicha.cdcsvparser.assistant
 
+import at.msd.friehs_bicha.cdcsvparser.app.GoalLine
+import at.msd.friehs_bicha.cdcsvparser.app.GoalProgress
+import at.msd.friehs_bicha.cdcsvparser.core.CoreSheet
 import at.msd.friehs_bicha.cdcsvparser.core.netWorthSnapshot
 import at.msd.friehs_bicha.cdcsvparser.core.sheetLines
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider.DailyPrices
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.missingTaxHistory
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.buildReturns
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.first
@@ -90,6 +96,27 @@ class CoreToolSource : AssistantTools.ToolSource {
         missingTaxHistory(needs, now.mapValues { it.value.points }).forEach { (coin, days) -> PriceHistoryPass.ensureAlso(coin, days) }
         runBlocking { withTimeoutOrNull(HISTORY_WAIT_MS) { snapshotFlow { PriceHistoryPass.history.value }.first(::complete) } }
     }
+
+    /** Priced once per question: returns and FIRE stand on the same series. */
+    private val build by lazy {
+        runBlocking { buildReturns(Core.chartSeriesFeed.value, PriceHistoryPass.history.value, "", CoreSheet, Dispatchers.IO) }
+    }
+
+    override fun returns(): AssistantTools.ReturnsRow? = build.state?.let {
+        AssistantTools.ReturnsRow(
+            it.firstDay, it.metrics.twrAbsolute, it.metrics.twrAnnualized, it.metrics.mwrAbsolute, it.metrics.mwrAnnualized,
+            laterThanFirstBuy = it.estimatedBefore,
+        )
+    }
+
+    override fun goals(): List<AssistantTools.GoalRow> {
+        val progress = CoreService.netWorthSnapshot().mapNotNull(GoalProgress::parse).associateBy { it.id }
+        return CoreService.sheetLines(GoalLine.KIND).mapNotNull(GoalLine::parse).mapNotNull { goal ->
+            progress[goal.id]?.let { AssistantTools.GoalRow(goal.label, goal.metric.token, it.currentEur, goal.targetEur, goal.targetDate) }
+        }
+    }
+
+    override fun fire(): List<String> = CoreSheet.fire(build.pricedLines)
 
     override fun fundLines(): String = FundSources.fcLines(FundHoldings.cached().values)
 

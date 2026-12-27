@@ -1480,7 +1480,7 @@
     <string name="assistant_no_endpoint">The Assistant answers with an AI endpoint you choose: a local server or Anthropic.</string>
     <string name="assistant_empty_title">No AI set up yet</string>
     <string name="assistant_open_ai_settings">Open AI settings</string>
-    <string name="assistant_consent">The assistant answers with the model at %1$s. To answer, the model looks up your figures - net worth, holdings, spending, transactions (at most 50 at a time), tax and income - and those results are sent there. Nothing is sent before you ask. The chat is not saved to a file: it stays while you switch between the tabs and is forgotten when you go back from this screen or the app is closed.</string>
+    <string name="assistant_consent">The assistant answers with the model at %1$s. To answer, the model looks up your figures - net worth, holdings, spending, transactions (at most 50 at a time), tax, income, cash flows with the names of who pays your salary, returns, goals and FIRE - and those results are sent there. Nothing is sent before you ask. The chat is not saved to a file: it stays while you switch between the tabs and is forgotten when you go back from this screen or the app is closed.</string>
     <string name="assistant_consent_agree">I understand</string>
     <string name="assistant_sent_to">Answers by %1$s</string>
     <string name="assistant_clear">Clear chat</string>

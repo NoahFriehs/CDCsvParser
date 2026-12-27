@@ -38,6 +38,11 @@ class AssistantTest {
                     "TDC;2025;IE00B4L5Y983;12",
                     "TOI;2022;300",
                 )
+                q == "FLOWS" -> listOf(
+                    "FM;2024-12;1000;400;1;0;100;0;499;1", "FM;2025-01;2000;900;2;50;500;0;548;1", "FM;2025-02;2000;800;0;0;700;0;500;1",
+                    "FM;2025-03;0;120;0;0;0;0;0;0", "FD;INVEST;tr;1300;3;2024-12-02;2025-02-02", "FP;k;Employer;12;24000;2000;2025-02-28",
+                    "FK;secret;INVEST;EXACT;2025-01-02;500;IBAN text;-;-;0;-;-", "FU;key;2025-01-03;20;Partner;purpose;0", "FE;2025;2;1",
+                )
                 q.startsWith("INCOME;") -> listOf("IM;2026-03;4;1.1;2.9", "IT;4;2.9;2", "II;M:2026-03;9")
                 q.startsWith("LOOKTHROUGH;REGION;") -> listOf("LT;EUROPE;100;100", "LTOT;100")
                 else -> emptyList()
@@ -55,15 +60,49 @@ class AssistantTest {
         }
         override fun priceSpec() = "FX;USD;2025-01-01;0.9"
         override fun fundLines() = "FC;IE00B4L5Y983;COUNTRY;US;70"
+        override fun returns() = AssistantTools.ReturnsRow(LocalDate(2024, 1, 2), 0.1234, 0.05, 0.2, null, laterThanFirstBuy = true)
+        override fun goals() = listOf(AssistantTools.GoalRow("House; big", "NET", 25_000.0, 100_000.0, LocalDate(2030, 1, 1)))
+        override fun fire() = listOf("FI;4;-;-;7;15;-;-;2;-;-;-;-", "FN;1000;12000;AUTO;12;300000;0.0033;500;AUTO;200;2043-02") +
+            (1..12).map { "PJ;$it;1;1;1;1;-" }
     }
 
     private val source = FakeSource()
 
     @Test
     fun catalogueIsReadOnlyAndNamed() {
-        assertEquals(12, AssistantTools.catalogue.size)
+        assertEquals(16, AssistantTools.catalogue.size)
         assertEquals(AssistantTools.catalogue.size, AssistantTools.names().size)
         assertTrue(AssistantTools.catalogue.all { it.schema["type"].toString() == "\"object\"" })
+    }
+
+    @Test
+    fun cashFlowsCarryTheirSumsAndNoSingleBankRow() {
+        val year = AssistantTools.run("cash_flows", """{"year":2025}""", source)
+        assertEquals("cash flows (2025)", year.label)
+        // The month without a bank statement says nothing about income or savings.
+        assertEquals(
+            "sum of the months with bank data: income 4000, spend 1700, fees 2, cash 50, invested 1200, saved 1048 EUR",
+            year.content.lines().first(),
+        )
+        assertFalse("FM;2024-12" in year.content)
+        assertTrue("FP;k;Employer" in year.content)
+        assertFalse("FK;" in year.content || "FU;" in year.content)
+        assertTrue("FM;2024-12" in AssistantTools.run("cash_flows", """{"year":null}""", source).content)
+        assertEquals("no bank or card data in 2019", AssistantTools.run("cash_flows", """{"year":2019}""", source).content)
+    }
+
+    @Test
+    fun returnsGoalsAndFire() {
+        assertEquals(
+            listOf(
+                "since 2024-01-02 (earlier days have no known prices)", "time-weighted 12.34 % in total, 5.00 % per year",
+                "money-weighted (IRR) 20.00 % in total, unknown per year",
+            ),
+            AssistantTools.run("returns", "{}", source).content.lines(),
+        )
+        assertEquals("House, big;NET;25000;100000;25.0;2030-01-01", AssistantTools.run("goals", "{}", source).content.lines()[1])
+        val fire = AssistantTools.run("fire", "{}", source).content
+        assertEquals(listOf("PJ;5", "PJ;10"), fire.lines().filter { it.startsWith("PJ") }.map { it.split(';').take(2).joinToString(";") })
     }
 
     @Test

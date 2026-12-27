@@ -5,6 +5,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.SpendingLines
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -33,7 +34,29 @@ object AssistantTools {
         fun priceSpec(): String
         /** The look-through's fund composition lines. */
         fun fundLines(): String
+
+        /** The return of the investments since they are priced; null = not enough history. */
+        fun returns(): ReturnsRow?
+
+        /** The goals with the core's progress. */
+        fun goals(): List<GoalRow>
+
+        /** The FIRE tracker's lines (settings, target, coast number, projection). */
+        fun fire(): List<String>
     }
+
+    /** Fractions (0.1 = 10 %) over the time from [since] to today; null = cannot be told. */
+    data class ReturnsRow(
+        val since: LocalDate,
+        val timeWeighted: Double?,
+        val timeWeightedYearly: Double?,
+        val moneyWeighted: Double?,
+        val moneyWeightedYearly: Double?,
+        /** Earlier days rest on estimated prices and are left out. */
+        val laterThanFirstBuy: Boolean,
+    )
+
+    data class GoalRow(val label: String, val metric: String, val currentEur: Double, val targetEur: Double, val targetDate: LocalDate?)
 
     data class WalletRow(val symbol: String, val name: String?, val amount: Double, val valueEur: Double?, val investedEur: Double)
 
@@ -89,6 +112,15 @@ object AssistantTools {
         tool("monthly_wrapup", "One month at a glance: spending, categories, investments, rewards, price moves.", schema(monthArg, required = listOf("month"))),
         tool("tax_year", "Austrian tax overview of a year: crypto and securities gains, dividends, interest, estimated tax.", schema(yearArg, required = listOf("year"))),
         tool("e1kv", "The E1kv form figures (Kennzahlen) of a tax year.", schema(yearArg, required = listOf("year"))),
+        tool(
+            "cash_flows",
+            "Money in and out of the bank per month: income, spending, fees, cash, invested, moved to own accounts, saved. " +
+                "Also salaries, where money was invested, and bank fees. Use it for savings and salary questions.",
+            schema(obj("year", "integer", "Only this year; omit for the last 24 months")),
+        ),
+        tool("returns", "The investments' return since the first priced day: time-weighted and money-weighted (IRR), total and per year. Cash is not in it.", schema()),
+        tool("goals", "The savings goals: target, current amount, percent reached.", schema()),
+        tool("fire", "Financial independence (FIRE): the settings, the amount needed, progress, months left and a projection.", schema()),
         tool("income", "Dividends, distributions and interest: per month, per position, last 12 months and the next 12 months estimated.", schema()),
         tool(
             "look_through",
@@ -125,6 +157,10 @@ object AssistantTools {
                 "tax_year" -> year(args).let { "tax ($it)" to taxYear(it, source) }
                 "e1kv" -> year(args).let { "E1kv ($it)" to e1kv(it, source) }
                 "income" -> "income" to income(source)
+                "cash_flows" -> optionalYear(args).let { "cash flows" + it?.let { y -> " ($y)" }.orEmpty() to cashFlows(it, source) }
+                "returns" -> "returns" to returns(source)
+                "goals" -> "goals" to goals(source)
+                "fire" -> "FIRE" to fire(source)
                 "look_through" -> args.str("dimension").orEmpty().uppercase().let { d ->
                     require(d in setOf("REGION", "COUNTRY", "SECTOR", "HOLDING")) { "dimension must be REGION, COUNTRY, SECTOR or HOLDING" }
                     "look-through (${d.lowercase()})" to lookThrough(d, source)
@@ -233,6 +269,45 @@ object AssistantTools {
         return lines(INCOME_LEGEND, rest.sortedBy { INCOME_ORDER.indexOf(it.substringBefore(';')) } + months.asReversed())
     }
 
+    private fun cashFlows(year: Int?, source: ToolSource): String {
+        val all = source.query("FLOWS").map { it to it.split(';') }
+        val months = all.filter { (_, f) -> f[0] == "FM" && (year == null || f[1].startsWith("$year-")) }.map { it.first }
+        if (months.isEmpty()) return if (year == null) "no bank or card data" else "no bank or card data in $year"
+        val shown = if (year == null) months.takeLast(MAX_FLOW_MONTHS) else months
+        fun total(field: Int) = eur(shown.filter { it.split(';').getOrNull(9) == "1" }.sumOf { it.split(';').getOrNull(field)?.toDoubleOrNull() ?: 0.0 })
+        val sums = "sum of the months with bank data: income ${total(2)}, spend ${total(3)}, fees ${total(4)}, cash ${total(5)}, " +
+            "invested ${total(6)}, saved ${total(8)} EUR"
+        fun of(kind: String, max: Int) = all.filter { it.second[0] == kind }.take(max).map { it.first }
+        // The sums lead: a long result is cut at its end, and the model must not add up the months itself.
+        return sums + "\n" + lines(FLOWS_LEGEND, shown.asReversed() + of("FP", 5) + of("FD", 10) + of("FE", 10))
+    }
+
+    private fun returns(source: ToolSource): String {
+        val r = source.returns() ?: return "not enough priced history for a return"
+        fun pct(v: Double?) = v?.let { Fmt.fixed(it * 100, 2) + " %" } ?: "unknown"
+        return "since ${r.since}" + (if (r.laterThanFirstBuy) " (earlier days have no known prices)" else "") +
+            "\ntime-weighted ${pct(r.timeWeighted)} in total, ${pct(r.timeWeightedYearly)} per year" +
+            "\nmoney-weighted (IRR) ${pct(r.moneyWeighted)} in total, ${pct(r.moneyWeightedYearly)} per year"
+    }
+
+    private fun goals(source: ToolSource): String {
+        val rows = source.goals()
+        if (rows.isEmpty()) return "no goals set"
+        return "label;measured by;currentEur;targetEur;percent;targetDate\n" + rows.joinToString("\n") {
+            val percent = if (it.targetEur > 0) Fmt.fixed(it.currentEur / it.targetEur * 100, 1) else "-"
+            listOf(it.label.replace(';', ','), it.metric, eur(it.currentEur), eur(it.targetEur), percent, it.targetDate?.toString() ?: "-").joinToString(";")
+        }
+    }
+
+    private fun fire(source: ToolSource): String {
+        // Every fifth year of the projection: the whole of it would fill the answer.
+        val picked = source.fire().filter { l ->
+            val f = l.split(';')
+            f[0] in setOf("FI", "FN", "CO") || f[0] == "PJ" && (f.getOrNull(1)?.toIntOrNull() ?: 1) % 5 == 0
+        }
+        return if (picked.none { it.startsWith("FN;") }) "no FIRE figures" else lines(FIRE_LEGEND, picked)
+    }
+
     private fun lookThrough(dimension: String, source: ToolSource): String =
         lines(
             "LT;key;eur;percent  LF;isin;eur;source(MANUAL|FETCHED|NONE|DIRECT)  LTOT;eur",
@@ -262,6 +337,15 @@ object AssistantTools {
             "DEEMED = deemed distribution missing, LEFTOUT = sales in no figure, SKIPPED = rows the rules do not cover)"
     private val INCOME_ORDER = listOf("IT", "IW", "IS", "IX")
 
+    private const val MAX_FLOW_MONTHS = 24
+    private const val FLOWS_LEGEND =
+        "FM;month;income;spend;fees;cash;invested;toOwnAccounts;saved;bankData (0 = no bank statement for the month: income and saved are unknown)  " +
+            "FP;key;salaryPartner;payments;last12m;typical;lastDay  FD;INVEST|INTERNAL|INCOME;where;eur;rows;firstDay;lastDay (all years)  FE;year;bankFees;rows"
+    private const val FIRE_LEGEND =
+        "FI;safeWithdrawalPercent;expensesMonthly;savingsMonthly;returnPercent;volatility;birthYear;retireAge;inflation;pensionMonthly;pensionAge;endAge;savingUntil  " +
+            "FN;investableEur;expensesYear;source;expenseMonths;neededEur;progress(0-1);savingsMonth;source;monthsLeft;month  " +
+            "CO;age;retireAge;coastNumberEur;reached;monthlyNeeded  PJ;year;expected;p10;p50;p90;probability (today's euros)"
+
     private const val INCOME_LEGEND =
         "IM;month;gross;tax;net  IS;source;gross12m;grossAll;payments;cadence;lastDay;projected12m  " +
             "IT;gross12m;net12m;projected12m  IX;day;source;gross (expected)  IW;code;arg"
@@ -283,6 +367,8 @@ object AssistantTools {
         val m = args.str("month") ?: throw IllegalArgumentException("month (YYYY-MM) is required")
         return runCatching { YearMonth.parse(m.trim()) }.getOrElse { throw IllegalArgumentException("month must be YYYY-MM") }
     }
+
+    private fun optionalYear(args: JsonObject): Int? = if (args["year"].let { it == null || it is JsonNull }) null else year(args)
 
     private fun year(args: JsonObject): Int {
         val y = (args["year"] as? JsonPrimitive)?.contentOrNull?.trim()?.toIntOrNull()
