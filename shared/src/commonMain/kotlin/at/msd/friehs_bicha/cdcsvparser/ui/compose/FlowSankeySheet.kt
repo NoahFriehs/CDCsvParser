@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -118,7 +119,10 @@ internal fun FlowSankeySheet(data: FlowLines.Data, period: FlowSankeyPeriod, par
         sheetState = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)),
     ) {
         Column(
+            // The full height at once: a sheet as tall as its content hangs from the bottom,
+            // and a broker's diagram opening under the first would throw that one upwards.
             modifier = Modifier
+                .fillMaxHeight()
                 .verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
         ) {
@@ -195,7 +199,7 @@ private fun FlowSankeyBody(result: FlowSankey.Result, partial: Boolean, onPicked
 @Composable
 private fun DepotFlowCard(broker: FlowSankey.Broker, from: YearMonth, to: YearMonth) {
     val read by produceState<DepotFlowRead?>(null, broker, from, to) {
-        value = null
+        // The last broker's diagram stays until this one is read.
         val trades = DepotFlow.parse(coreAnswer { CoreService.query(DepotFlow.query(from, to, broker.depot)) })
         value = withContext(Dispatchers.Default) {
             val names = Securities.fundNames(Core.walletsFeed.value.orEmpty())
