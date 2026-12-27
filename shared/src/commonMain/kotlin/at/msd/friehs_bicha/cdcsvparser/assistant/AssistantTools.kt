@@ -167,7 +167,7 @@ object AssistantTools {
                 }
                 else -> return Output(name, "unknown tool $name", isError = true)
             }
-            Output(label, cap(content))
+            Output(label, cap(withoutIbans(content)))
         } catch (e: IllegalArgumentException) {
             Output(name, e.message ?: "bad arguments", isError = true)
         } catch (e: Exception) {
@@ -278,8 +278,10 @@ object AssistantTools {
         val sums = "sum of the months with bank data: income ${total(2)}, spend ${total(3)}, fees ${total(4)}, cash ${total(5)}, " +
             "invested ${total(6)}, saved ${total(8)} EUR"
         fun of(kind: String, max: Int) = all.filter { it.second[0] == kind }.take(max).map { it.first }
+        // The partner key is an IBAN when the bank row has one: only the name goes out.
+        val salaries = of("FP", 5).map { l -> "FP;" + l.split(';').drop(2).joinToString(";") }
         // The sums lead: a long result is cut at its end, and the model must not add up the months itself.
-        return sums + "\n" + lines(FLOWS_LEGEND, shown.asReversed() + of("FP", 5) + of("FD", 10) + of("FE", 10))
+        return sums + "\n" + lines(FLOWS_LEGEND, shown.asReversed() + salaries + of("FD", 10) + of("FE", 10))
     }
 
     private fun returns(source: ToolSource): String {
@@ -340,7 +342,7 @@ object AssistantTools {
     private const val MAX_FLOW_MONTHS = 24
     private const val FLOWS_LEGEND =
         "FM;month;income;spend;fees;cash;invested;toOwnAccounts;saved;bankData (0 = no bank statement for the month: income and saved are unknown)  " +
-            "FP;key;salaryPartner;payments;last12m;typical;lastDay  FD;INVEST|INTERNAL|INCOME;where;eur;rows;firstDay;lastDay (all years)  FE;year;bankFees;rows"
+            "FP;salaryPartner;payments;last12m;typical;lastDay  FD;INVEST|INTERNAL|INCOME;where;eur;rows;firstDay;lastDay (all years)  FE;year;bankFees;rows"
     private const val FIRE_LEGEND =
         "FI;safeWithdrawalPercent;expensesMonthly;savingsMonthly;returnPercent;volatility;birthYear;retireAge;inflation;pensionMonthly;pensionAge;endAge;savingUntil  " +
             "FN;investableEur;expensesYear;source;expenseMonths;neededEur;progress(0-1);savingsMonth;source;monthsLeft;month  " +
@@ -352,6 +354,13 @@ object AssistantTools {
 
     private fun lines(legend: String, lines: List<String>): String =
         if (lines.isEmpty()) "no data" else "columns: $legend\n" + lines.joinToString("\n")
+
+    /** An IBAN in one piece (an ISIN has 12 characters, an IBAN 15 or more), or printed in groups of four. */
+    private val COMPACT_IBAN = Regex("""\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b""", RegexOption.IGNORE_CASE)
+    private val GROUPED_IBAN = Regex("""\b[A-Z]{2}\d{2}(?: [A-Z0-9]{4}){2,7}(?: [A-Z0-9]{1,3})?\b""")
+
+    /** A bank's texts can hold account numbers, and no answer needs one. */
+    private fun withoutIbans(text: String): String = text.replace(COMPACT_IBAN, "[IBAN]").replace(GROUPED_IBAN, "[IBAN]")
 
     internal fun cap(text: String): String =
         cutAtLine(text, MAX_RESULT_CHARS)

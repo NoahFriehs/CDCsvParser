@@ -18,12 +18,14 @@ class AssistantTest {
 
     private class FakeSource : AssistantTools.ToolSource {
         val queries = mutableListOf<String>()
+        var merchants = (1..15).map { "MER;Shop $it;GROCERIES;10;1;0" }
+        var description: String? = null
         override val today: LocalDate = LocalDate(2026, 6, 10)
         override fun query(q: String): List<String> {
             queries += q
             return when {
                 q == "SPEND;2026-05" -> listOf("CAT;GROCERIES;212.40;14", "CAT;DINING;80;3")
-                q == "MERCHANTS;2026-05" -> (1..15).map { "MER;Shop $it;GROCERIES;10;1;0" }
+                q == "MERCHANTS;2026-05" -> merchants
                 q.startsWith("TAX;") -> listOf(
                     "TY;2025;100;0;0;100;27.5;1;0",
                     "TY;2024;5;0;0;5;1.38;1;0",
@@ -56,7 +58,7 @@ class AssistantTest {
             AssistantTools.WalletRow("ETH", null, 0.0, 0.0, 50.0),
         )
         override fun transactions() = (1..80).map {
-            AssistantTools.TxRow(it, LocalDate(2026, 1, 1).plusDays(it.toLong()), "crypto_purchase", if (it % 2 == 0) "BTC" else "ETH", 0.001, 50.0, "Buy $it")
+            AssistantTools.TxRow(it, LocalDate(2026, 1, 1).plusDays(it.toLong()), "crypto_purchase", if (it % 2 == 0) "BTC" else "ETH", 0.001, 50.0, description ?: "Buy $it")
         }
         override fun priceSpec() = "FX;USD;2025-01-01;0.9"
         override fun fundLines() = "FC;IE00B4L5Y983;COUNTRY;US;70"
@@ -85,10 +87,30 @@ class AssistantTest {
             year.content.lines().first(),
         )
         assertFalse("FM;2024-12" in year.content)
-        assertTrue("FP;k;Employer" in year.content)
+        // The salary line names the payer, never the partner key (an IBAN when the bank row has one).
+        assertTrue("FP;Employer;12;24000;2000;2025-02-28" in year.content, year.content)
         assertFalse("FK;" in year.content || "FU;" in year.content)
         assertTrue("FM;2024-12" in AssistantTools.run("cash_flows", """{"year":null}""", source).content)
         assertEquals("no bank or card data in 2019", AssistantTools.run("cash_flows", """{"year":2019}""", source).content)
+    }
+
+    @Test
+    fun noAccountNumberLeavesWithAToolResult() {
+        val compact = "AT611904300234573201"
+        val spaced = "AT61 1904 3002 3457 3201"
+        // A bank row without a name shows its text as the partner and the merchant.
+        source.merchants = listOf("MER;Miete $spaced;RENT;700;1;0")
+        source.description = "Transfer to Erika ($compact), at61 IE00B4L5Y983 CORE MSCI WORLD"
+        val rows = AssistantTools.run("transactions", """{"limit":1}""", source).content
+        assertFalse("190430" in rows, rows)
+        // The rest of the text stays, an ISIN too.
+        assertTrue("Transfer to Erika ([IBAN]), at61 IE00B4L5Y983 CORE MSCI WORLD" in rows, rows)
+        val spending = AssistantTools.run("spending", """{"month":"2026-05"}""", source).content
+        assertTrue("MER;Miete [IBAN];RENT;700;1;0" in spending, spending)
+        source.description = "Lohn NO9386011117947 / ${compact.lowercase()}"
+        assertTrue("Lohn [IBAN] / [IBAN]" in AssistantTools.run("transactions", """{"limit":1}""", source).content)
+        // Holdings are named by their ISIN.
+        assertTrue("IE00B4L5Y983;iShares Core MSCI World" in AssistantTools.run("holdings", "{}", source).content)
     }
 
     @Test
