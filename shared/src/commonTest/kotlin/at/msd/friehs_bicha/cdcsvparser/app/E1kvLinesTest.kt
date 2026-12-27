@@ -101,6 +101,19 @@ class E1kvLinesTest {
     }
 
     @Test
+    fun rowsCsvMarksATaxFreeOldHolding() {
+        val csv = E1kvLines.rowsCsv(
+            E1kvLines.Year(2024, emptyList(), emptyList()),
+            emptyList(),
+            listOf(
+                TaxLines.SecDisposal(LocalDate(2024, 4, 1), "US0378331005", 4.0, 1500.0, 500.0, 1000.0, taxFree = true),
+                TaxLines.SecDisposal(LocalDate(2024, 4, 1), "US0378331005", 1.0, 400.0, 200.0, 200.0),
+            ),
+        )
+        assertEquals(listOf("security_sale_taxfree", "security_sale"), csv.trim().lines().drop(1).map { it.substringBefore(';') })
+    }
+
+    @Test
     fun speculationLandsOnTheE1LineAfterTheE1kvRows() {
         val year = E1kvLines.parse(listOf("KZ;2021;801;300.00;SELL:2021", "KZ;2021;994;10.00;SSELL:2021", "KN;2021;SPEC;-"))
             .getValue(2021)
@@ -150,6 +163,10 @@ class E1kvLinesTest {
         assertEquals(true, nothing("KN;2024;FREIGRENZE;5"))
         assertEquals(false, nothing("KN;2019;NOFORM;2021"))
         assertEquals(false, nothing("KN;2024;INCOMPLETE;1"))
+        // Income to declare is still missing: a fund's deemed distribution, rows left out, a sale after tax.
+        assertEquals(false, nothing("KN;2022;DEEMED;0"))
+        assertEquals(false, nothing("KN;2023;LEFTOUT;2"))
+        assertEquals(false, nothing("KN;2024;NETSALE;1"))
         assertEquals(false, nothing("KZ;2024;174;5;SELL:2024"))
     }
 }

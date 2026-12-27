@@ -255,6 +255,7 @@ class TaxLinesTest {
                 "TW;UNPAIREDIN;2024;2",
                 "TW;UNPAIREDIN;2025;1",
                 "TW;UNCOVERED;SOL;0.5",
+                "TW;UNCOVEREDIN;2024;1",
                 "TW;SKIPPED;lockup;3",
             ),
         )
@@ -268,6 +269,8 @@ class TaxLinesTest {
             ),
             TaxLines.filingChecks(o, 2024),
         )
+        // The coins were sold without a purchase in 2024: nothing in 2025 rests on it.
+        assertEquals(emptyList(), TaxLines.filingChecks(o, 2025).filterIsInstance<TaxLines.Check.Uncovered>())
     }
 
     /** Deposits alone list the year, but nothing in it is taxed: the page says so instead of showing notes only. */

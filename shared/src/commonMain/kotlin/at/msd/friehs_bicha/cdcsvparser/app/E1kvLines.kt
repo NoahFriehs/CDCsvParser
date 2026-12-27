@@ -86,9 +86,12 @@ object E1kvLines {
         else -> SaleTax.TAXABLE
     }
 
+    /** The notes that say an amount to declare may be missing: such a year is never "nothing to enter". */
+    private val OPEN_AMOUNT_NOTES = setOf("NOFORM", "INCOMPLETE", "DEEMED", "LEFTOUT", "NETSALE")
+
     /** Nothing to enter: true only when the year is mapped and complete. */
     fun nothingToEnter(year: Year?): Boolean =
-        year == null || year.kz.isEmpty() && year.notes.none { it.code == "NOFORM" || it.code == "INCOMPLETE" }
+        year == null || year.kz.isEmpty() && year.notes.none { it.code in OPEN_AMOUNT_NOTES }
 
     /** The form has no place for this year's amounts here. */
     fun unmapped(year: Year?): Boolean = year?.notes.orEmpty().any { it.code == "NOFORM" }
@@ -151,7 +154,9 @@ object E1kvLines {
             append("crypto_sale;$code;${d.date};${d.coin};${plain(d.qty)};${plain(d.proceedsEur)};${plain(d.basisEur)};${plain(d.gainEur)};\n")
         }
         securitySales.filter { it.date.year == year.year }.forEach { d ->
-            append("security_sale;;${d.date};${d.isin};${plain(d.qty)};${plain(d.proceedsEur)};${plain(d.basisEur)};${plain(d.gainEur)};\n")
+            // Bought before the tax on gains: in no total, so not to be summed with the taxed rows.
+            val section = if (d.taxFree) "security_sale_taxfree" else "security_sale"
+            append("$section;;${d.date};${d.isin};${plain(d.qty)};${plain(d.proceedsEur)};${plain(d.basisEur)};${plain(d.gainEur)};\n")
         }
     }
 

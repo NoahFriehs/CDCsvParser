@@ -156,6 +156,8 @@ object TaxLines {
         /** Year -> sales and gifts of Bitpanda shares, ETFs and metals, in no figure. */
         val leftOut: Map<Int, Int> = emptyMap(),
         val securityKinds: List<SecurityKind> = emptyList(),
+        /** The years with a sale beyond the known lots ([uncovered] has no year). */
+        val uncoveredIn: Set<Int> = emptySet(),
     ) {
         private val figureYears: Set<Int>
             get() = (years.map { it.year } + secYears.map { it.year } + deemedFunds.map { it.year } + otherIncome.keys +
@@ -186,7 +188,10 @@ object TaxLines {
             if (giftYear == null || giftYear <= year) add(Check.GiftBasis(gift.substringBeforeLast(' '), day))
         }
         o.unpairedIn[year]?.let { add(Check.UnpairedIn(it)) }
-        o.uncovered.forEach { (coin, qty) -> add(Check.Uncovered(coin, qty)) }
+        // The amounts are sums over all years: they concern the years such a sale is in.
+        if (o.uncoveredIn.isEmpty() || year in o.uncoveredIn) {
+            o.uncovered.forEach { (coin, qty) -> add(Check.Uncovered(coin, qty)) }
+        }
         o.skipped.forEach { (kind, count) -> add(Check.Skipped(kind, count)) }
     }
 
@@ -227,6 +232,7 @@ object TaxLines {
         val years = ArrayList<Year>()
         val disposals = ArrayList<Disposal>()
         val uncovered = LinkedHashMap<String, Double>()
+        val uncoveredIn = mutableSetOf<Int>()
         val missing = ArrayList<String>()
         val skipped = LinkedHashMap<String, Int>()
         val netSales = mutableMapOf<Int, Int>()
@@ -336,6 +342,7 @@ object TaxLines {
                 "TW" -> when {
                     f.size == 4 && f[1] == "DEEMED" -> f[2].toIntOrNull()?.let { deemed.add(it) }
                     f.size == 4 && f[1] == "UNCOVERED" -> f[3].toDoubleOrNull()?.let { uncovered[f[2]] = it }
+                    f.size == 4 && f[1] == "UNCOVEREDIN" -> f[2].toIntOrNull()?.let { uncoveredIn.add(it) }
                     f.size == 4 && f[1] == "NOPRICE" -> missing.add("${f[2]} ${f[3]}")
                     f.size == 4 && f[1] == "GIFTBASIS" -> giftBasis.add("${f[2]} ${f[3]}")
                     f.size == 4 && f[1] == "SKIPPED" -> f[3].toIntOrNull()?.let { skipped[f[2]] = it }
@@ -368,7 +375,7 @@ object TaxLines {
                 .sortedByDescending { it.year },
             secDisposals, deemed, deemedFunds, rows, netSales.sortedByKey(),
             incomplete.sortedByKey(), unpairedIn.sortedByKey(), otherIncome.sortedByKey(), giftBasis, combined.sortedByKey(),
-            leftOut.sortedByKey(), securityKinds,
+            leftOut.sortedByKey(), securityKinds, uncoveredIn,
         )
     }
 
