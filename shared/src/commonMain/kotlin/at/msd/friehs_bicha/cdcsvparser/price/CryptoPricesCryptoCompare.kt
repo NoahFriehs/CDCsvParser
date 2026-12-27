@@ -583,14 +583,14 @@ class CryptoPricesCryptoCompare(
          * the wrong BOOST, a 764 k€ phantom position; CoinGecko lists no
          * Cronos BOOST). GODL: CoinGecko's only GODL is a Solana namesake
          * worth ~750x the held token. xVVS is not listed. AAX: CoinGecko's
-         * only AAX is a tokenized Alcoa share. CAM (Camino), LAI (LayerAI)
-         * and GPT (QnA3): CoinGecko lists only other coins under these
-         * tickers, two of them too close in price for the guard to be sure
-         * of. NFT and CAT left
+         * only AAX is a tokenized Alcoa share. CAM (Camino), LAI (LayerAI),
+         * GPT (QnA3) and NEIRO (Neiro Ethereum, 0xee2a…2637): CoinGecko lists
+         * only other coins under these tickers, some too close in price for
+         * the guard. NFT and CAT left
          * the list for curated ids ([CuratedCoinIds]), XAU for a gram price
          * from PAX Gold (PriceUnits).
          */
-        internal val NO_LIVE_PRICE_SYMBOLS = setOf("XVVS", "BOOST", "GODL", "AAX", "CAM", "LAI", "GPT")
+        internal val NO_LIVE_PRICE_SYMBOLS = setOf("XVVS", "BOOST", "GODL", "AAX", "CAM", "LAI", "GPT", "NEIRO")
 
         /**
          * How far a searched id's price may sit from the static reference

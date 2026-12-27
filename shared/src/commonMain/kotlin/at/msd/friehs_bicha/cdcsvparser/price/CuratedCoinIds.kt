@@ -41,7 +41,7 @@ internal object CuratedCoinIds {
         "BLAZE" to "storyfire", "HAI" to "hackenai", "LL" to "lightlink",
         // Named by Bitpanda's own list, its price within 6 % (2026-12-27).
         "AI" to "sleepless-ai", "NIGHT" to "midnight-3", "NPC" to "non-playable-coin", "TAI" to "tars-protocol",
-        "EMT" to "email-token", "NEIRO" to "neiro-2",
+        "EMT" to "email-token",
         // Alkimi's ADS was swapped 1:1 into ALKIMI (August 2025); the search finds Adshares.
         "ADS" to "alkimi-2",
         // One troy ounce of gold: the quote behind XAU (grams, PriceUnits).
