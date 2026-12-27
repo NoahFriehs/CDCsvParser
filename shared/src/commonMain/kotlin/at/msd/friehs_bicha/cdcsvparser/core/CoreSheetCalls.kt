@@ -26,7 +26,37 @@ import kotlinx.coroutines.launch
 fun CoreService.Companion.sheetUpsert(line: String): Boolean = onCoreThread {
     if (!isCoreInitialized) return@onCoreThread false
     instance.ensureLiveCore()
-    codec.sheetSet(line).also { if (it) instance.storeFirstEntry() }
+    codec.sheetSet(line).also {
+        if (it) {
+            instance.storeFirstEntry()
+            afterSheetChange(line.substringBefore(';'))
+        }
+    }
+}
+
+/**
+ * The sheet kinds a posted figure (tile, chart line, widget) reads: bank
+ * balances, loans, assets, flow marks and own accounts. The one place that
+ * knows them: a screen only writes its entry.
+ */
+private val POSTED_KINDS = setOf("BK", "L", "A", "FL", "OA")
+
+/** The two-letter kinds that begin with a one-letter posted kind. */
+private val UNPOSTED_LONG_KINDS = setOf("AL", "AK")
+
+/** The kind of a delete key (kind + id) when a posted figure reads it. */
+private fun postedKindOf(kindId: String): String? =
+    if (kindId.take(2) in UNPOSTED_LONG_KINDS) null else POSTED_KINDS.firstOrNull { kindId.startsWith(it) }
+
+private val repostQueued = atomic(false)
+
+/** Queues one post for the writes that land before it runs. */
+private fun CoreService.Companion.afterSheetChange(kind: String?) {
+    if (kind !in POSTED_KINDS || !repostQueued.compareAndSet(false, true)) return
+    submitToCore {
+        repostQueued.value = false
+        repost()
+    }
 }
 
 /** [sheetUpsert] into the core an import just built: no stored state is loaded over it. */
@@ -35,7 +65,7 @@ internal fun CoreService.Companion.sheetUpsertBuilt(line: String): Boolean = onC
 fun CoreService.Companion.sheetDeleteEntry(kindId: String): Boolean = onCoreThread {
     if (!isCoreInitialized) return@onCoreThread false
     instance.ensureLiveCore()
-    codec.sheetDelete(kindId)
+    codec.sheetDelete(kindId).also { if (it) afterSheetChange(postedKindOf(kindId)) }
 }
 
 fun CoreService.Companion.sheetLines(kind: String): List<String> = onCoreThread {

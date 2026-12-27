@@ -57,7 +57,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun BankAccountsSection(accounts: List<BankAccount>, onChanged: () -> Unit) {
     val scope = rememberCoroutineScope()
-    val section = rememberSheetSection(BankBalanceLine.KIND, BankBalanceLine::parse, { it.id }, onChanged, postReads = true)
+    val section = rememberSheetSection(BankBalanceLine.KIND, BankBalanceLine::parse, { it.id }, onChanged)
     var editing by remember { mutableStateOf<Pair<String, BankBalanceLine?>?>(null) }
     val anchors = section.rows.associateBy { it.account }
 

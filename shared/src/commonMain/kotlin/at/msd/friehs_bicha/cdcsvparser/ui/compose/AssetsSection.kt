@@ -84,7 +84,7 @@ fun AssetsSection(onChanged: () -> Unit = {}) {
     val emptyText = stringResource(Res.string.assets_empty)
     val totalLabel = stringResource(Res.string.assets_total)
 
-    val section = rememberSheetSection(NonFinancialAssetLine.KIND, NonFinancialAssetLine::parse, { it.id }, onChanged, postReads = true)
+    val section = rememberSheetSection(NonFinancialAssetLine.KIND, NonFinancialAssetLine::parse, { it.id }, onChanged)
     val save = rememberSaveOnce()
     var dialog by remember { mutableStateOf<AssetDialogState?>(null) }
     val rows = section.rows

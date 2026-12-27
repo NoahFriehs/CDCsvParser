@@ -91,6 +91,7 @@ class CoreModelFlowTest {
                     flag(true)
                 }
                 CoreCodec.SHEET_SET -> flag(true).also { sheet = sheet + fields[0] }
+                CoreCodec.SHEET_DELETE -> flag(true)
                 CoreCodec.GET_FAILED_LINES -> failedLines.toString()
                 CoreCodec.GET_CURRENCIES -> list(held)
                 CoreCodec.GET_MODES -> if (rows.isEmpty()) "0" else "1"
@@ -198,6 +199,30 @@ class CoreModelFlowTest {
         core.failedLines = 3
         CoreService.onCoreThread { service.parseCombinedSelection(listOf("a.csv", "b.csv"), 0) }
         assertEquals(6, CoreService.lastFailedLines)
+    }
+
+    private fun postsAfter(write: () -> Boolean): Int {
+        core.verbs.clear()
+        assertTrue(write())
+        settle()
+        return core.verbs.count { it == CoreCodec.GET_WALLETS }
+    }
+
+    /** The posted tiles and chart lines read these entries: a write by any screen has to show there. */
+    @Test
+    fun anEntryAPostedFigureReadsPostsAgain() {
+        file("a.csv", "h", "a1")
+        ImportPrefs.modelFiles = listOf("a.csv")
+        saved(listOf("a1"))
+        start()
+        for (kind in listOf("BK", "L", "A", "FL", "OA")) {
+            assertEquals(kind, 1, postsAfter { CoreService.sheetUpsert("$kind;u1;x") })
+            assertEquals("$kind deleted", 1, postsAfter { CoreService.sheetDeleteEntry(kind + "u1") })
+        }
+        for (kind in listOf("G", "GP", "W", "AL", "AK", "BG", "CM", "MA", "MP", "FS", "FI", "TO")) {
+            assertEquals(kind, 0, postsAfter { CoreService.sheetUpsert("$kind;u1;x") })
+            assertEquals("$kind deleted", 0, postsAfter { CoreService.sheetDeleteEntry(kind + "u1") })
+        }
     }
 
     @Test

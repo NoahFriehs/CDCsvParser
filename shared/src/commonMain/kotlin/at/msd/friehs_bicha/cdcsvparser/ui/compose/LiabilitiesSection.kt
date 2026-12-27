@@ -67,7 +67,7 @@ fun LiabilitiesSection(onChanged: () -> Unit = {}) {
     val perMonth = stringResource(Res.string.liabilities_per_month)
     val totalLabel = stringResource(Res.string.liabilities_total)
 
-    val section = rememberSheetSection(LiabilityLine.KIND, LiabilityLine::parse, { it.id }, onChanged, postReads = true)
+    val section = rememberSheetSection(LiabilityLine.KIND, LiabilityLine::parse, { it.id }, onChanged)
     val save = rememberSaveOnce()
     var dialog by remember { mutableStateOf<LiabilityDialogState?>(null) }
     val rows = section.rows

@@ -21,15 +21,14 @@ import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
  * One core sheet kind as an editable list section: the lines, their parsed
  * rows and the core writes. Every core hop (a blocking join, an upsert is a
  * full state file write) runs off the main thread; a busy core keeps the
- * shown state. [onChanged] runs after each landed write; [postReads] = the
- * charts read these entries from the post, so a write posts again.
+ * shown state. [onChanged] runs after each landed write; the core host posts
+ * again itself when a posted figure reads the kind.
  */
 @Stable
 class SheetSection<T : Any>(
     private val kind: String,
     private val parse: (String) -> T?,
     private val idOf: (T) -> String,
-    private val postReads: Boolean = false,
     private val read: () -> List<String> = { CoreService.sheetLines(kind) },
     private val onChanged: () -> Unit,
 ) {
@@ -68,7 +67,6 @@ class SheetSection<T : Any>(
     private suspend fun reload() {
         load()
         onChanged()
-        if (postReads) coreOrBusy { CoreService.repost() }
     }
 
     /** Stores [line]: true = landed, false = refused by the core ([coreRejected]), null = busy. */
@@ -102,10 +100,9 @@ fun <T : Any> rememberSheetSection(
     idOf: (T) -> String,
     onChanged: () -> Unit = {},
     load: Boolean = true,
-    postReads: Boolean = false,
 ): SheetSection<T> {
     val currentOnChanged by rememberUpdatedState(onChanged)
-    val section = remember(kind) { SheetSection(kind, parse, idOf, postReads) { currentOnChanged() } }
+    val section = remember(kind) { SheetSection(kind, parse, idOf) { currentOnChanged() } }
     // A new model brings its entries.
     if (load) {
         val post = rememberModelPost()
