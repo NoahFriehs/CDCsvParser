@@ -536,6 +536,13 @@
     <string name="depots_closed_hint">Nothing is held there any more. An amount below zero means that rows are missing in the export.</string>
     <string name="depots_excess">Together the depots show %1$s more than you hold: that much is below zero at another depot, because the export lacks the transfer between them.</string>
     <string name="depot_incomplete">history incomplete</string>
+    <string name="depot_rename">Rename or join a depot</string>
+    <string name="depot_rename_action">Rename or join…</string>
+    <string name="depot_name">Name</string>
+    <string name="depot_joined">Consists of: %1$s</string>
+    <string name="depot_original">Original names again</string>
+    <string name="depot_join_with">Or join it with</string>
+    <string name="depot_name_hint">A joined depot shows as one everywhere: in Holdings, Activity and Flows. The tax keeps the places apart, so no tax figure changes.</string>
     <string name="depot_unpriced">%1$d without a price</string>
     <string name="position_where">Where it is</string>
     <plurals name="depot_positions">
@@ -1624,7 +1631,8 @@
     <string name="flows_depot_paid_out">Paid out</string>
     <string name="flows_depot_sales">Sales</string>
     <string name="flows_depot_earlier">Cash from earlier</string>
-    <string name="flows_depot_cash">Cash, or trades not imported</string>
+    <string name="flows_depot_cash">Rest / cash</string>
+    <string name="flows_depot_cash_hint">Rest / cash: still there, or spent in trades that no imported file holds.</string>
     <plurals name="flows_depot_unrated">
         <item quantity="one">%1$d trade in another currency left out: no EUR rate yet</item>
         <item quantity="other">%1$d trades in another currency left out: no EUR rate yet</item>

@@ -527,6 +527,13 @@
     <string name="depots_closed_hint">Dort liegt nichts mehr. Ein Betrag unter null heißt, dass im Export Zeilen fehlen.</string>
     <string name="depots_excess">Zusammen zeigen die Depots %1$s mehr, als Sie besitzen: So viel steht bei einem anderen Depot unter null, weil im Export die Überweisung dazwischen fehlt.</string>
     <string name="depot_incomplete">Verlauf unvollständig</string>
+    <string name="depot_rename">Depot umbenennen oder zusammenlegen</string>
+    <string name="depot_rename_action">Umbenennen oder zusammenlegen…</string>
+    <string name="depot_name">Name</string>
+    <string name="depot_joined">Besteht aus: %1$s</string>
+    <string name="depot_original">Wieder ursprüngliche Namen</string>
+    <string name="depot_join_with">Oder zusammenlegen mit</string>
+    <string name="depot_name_hint">Ein zusammengelegtes Depot erscheint überall als eines: in Bestände, Aktivität und Geldfluss. Die Steuer hält die Orte getrennt, keine Steuerzahl ändert sich.</string>
     <string name="depot_unpriced">%1$d ohne Kurs</string>
     <string name="position_where">Wo es liegt</string>
     <plurals name="depot_positions">
@@ -1614,7 +1621,8 @@
     <string name="flows_depot_paid_out">Ausgezahlt</string>
     <string name="flows_depot_sales">Verkäufe</string>
     <string name="flows_depot_earlier">Guthaben von früher</string>
-    <string name="flows_depot_cash">Guthaben oder nicht importiert</string>
+    <string name="flows_depot_cash">Rest / Guthaben</string>
+    <string name="flows_depot_cash_hint">Rest / Guthaben: liegt noch dort oder steckt in Käufen, die keine importierte Datei enthält.</string>
     <plurals name="flows_depot_unrated">
         <item quantity="one">%1$d Geschäft in einer anderen Währung fehlt: noch kein EUR-Kurs</item>
         <item quantity="other">%1$d Geschäfte in einer anderen Währung fehlen: noch kein EUR-Kurs</item>

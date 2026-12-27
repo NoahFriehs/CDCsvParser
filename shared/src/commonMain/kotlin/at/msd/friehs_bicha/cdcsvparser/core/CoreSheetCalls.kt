@@ -40,7 +40,7 @@ fun CoreService.Companion.sheetUpsert(line: String): Boolean = onCoreThread {
  * balances, loans, assets, flow marks and own accounts. The one place that
  * knows them: a screen only writes its entry.
  */
-private val POSTED_KINDS = setOf("BK", "L", "A", "FL", "OA")
+private val POSTED_KINDS = setOf("BK", "L", "A", "FL", "OA", "DP")
 
 /** The two-letter kinds that begin with a one-letter posted kind. */
 private val UNPOSTED_LONG_KINDS = setOf("AL", "AK")

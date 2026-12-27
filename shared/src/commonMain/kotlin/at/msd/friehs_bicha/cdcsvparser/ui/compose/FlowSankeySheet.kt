@@ -29,6 +29,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.coreAnswer
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_cash
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_depot_cash
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_depot_cash_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_depot_earlier
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_depot_empty
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_depot_hint
@@ -238,6 +239,7 @@ fun DepotFlowBody(depot: String, model: SankeyModel?, unrated: Int) {
                 height = (rows * 26).coerceIn(140, 420).dp,
                 nodeGap = 6.dp,
             ) { label, value, _ -> "$label: ${money(value)}" }
+            if (model.nodes.any { it.id == DepotFlow.REST }) TaxNote(stringResource(Res.string.flows_depot_cash_hint))
         }
         if (unrated > 0) TaxNote(pluralStringResource(Res.plurals.flows_depot_unrated, unrated, unrated))
     }

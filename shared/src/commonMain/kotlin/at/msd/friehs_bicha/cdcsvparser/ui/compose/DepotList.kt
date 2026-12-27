@@ -17,6 +17,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.depot_incomplete
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.depot_positions
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.depot_rename_action
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.depot_unpriced
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.depots_closed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.depots_closed_hint
@@ -78,6 +80,7 @@ fun DepotList(depots: List<DepotRow>, onWalletClick: (Int) -> Unit, header: @Com
     var open by rememberSaveable { mutableStateOf(initiallyOpen.joinToString("\n")) }
     var closedOpen by rememberSaveable { mutableStateOf(false) }
     val opened = open.split('\n').toSet()
+    var renaming by rememberSaveable { mutableStateOf<String?>(null) }
     fun toggle(key: String) {
         open = (if (key in opened) opened - key else opened + key).joinToString("\n")
     }
@@ -86,7 +89,9 @@ fun DepotList(depots: List<DepotRow>, onWalletClick: (Int) -> Unit, header: @Com
     ScrollToTopOnReselect(TopTab.HOLDINGS, listState)
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         item { header() }
-        items(active, key = DepotRow::listKey) { d -> DepotEntry(d, d.listKey in opened, { toggle(d.listKey) }, onWalletClick) }
+        items(active, key = DepotRow::listKey) { d ->
+            DepotEntry(d, d.listKey in opened, { toggle(d.listKey) }, onWalletClick) { renaming = d.depot }
+        }
         val excess = depotExcessEur(depots)
         if (excess >= 1.0) item { TaxNote(stringResource(Res.string.depots_excess, formatAmountToString(excess))) }
         if (closed.isNotEmpty()) {
@@ -103,9 +108,15 @@ fun DepotList(depots: List<DepotRow>, onWalletClick: (Int) -> Unit, header: @Com
                 }
             }
             if (closedOpen) {
-                items(closed, key = DepotRow::listKey) { d -> DepotEntry(d, d.listKey in opened, { toggle(d.listKey) }, onWalletClick) }
+                items(closed, key = DepotRow::listKey) { d ->
+                    DepotEntry(d, d.listKey in opened, { toggle(d.listKey) }, onWalletClick) { renaming = d.depot }
+                }
             }
         }
+    }
+    renaming?.let { shown ->
+        val others = depots.filter { !it.isBank && it.depot != shown }.associate { d -> depotName(d) to d.depot }
+        DepotNameDialog(shown, others, onDismiss = { renaming = null })
     }
 }
 
@@ -128,9 +139,9 @@ private fun Foldable(open: Boolean, onToggle: () -> Unit, content: @Composable (
 }
 
 @Composable
-private fun DepotEntry(depot: DepotRow, open: Boolean, onToggle: () -> Unit, onWalletClick: (Int) -> Unit) {
+private fun DepotEntry(depot: DepotRow, open: Boolean, onToggle: () -> Unit, onWalletClick: (Int) -> Unit, onRename: () -> Unit) {
     Column {
-        Foldable(open && depot.positions.isNotEmpty(), onToggle) {
+        Foldable(open, onToggle) {
             Column(modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
                 Text(depotName(depot), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val parts = listOfNotNull(
@@ -146,7 +157,14 @@ private fun DepotEntry(depot: DepotRow, open: Boolean, onToggle: () -> Unit, onW
             }
             if (!depot.closed) Text(formatAmountToString(depot.valueEur), style = MaterialTheme.typography.titleMedium, modifier = Modifier.rowValue())
         }
-        if (open) depot.positions.forEach { p -> PositionLine(p, depot.isBank) { onWalletClick(p.walletId) } }
+        if (open) {
+            depot.positions.forEach { p -> PositionLine(p, depot.isBank) { onWalletClick(p.walletId) } }
+            if (!depot.isBank) {
+                TextButton(onClick = onRename, modifier = Modifier.padding(start = 16.dp).a11yTarget()) {
+                    Text(stringResource(Res.string.depot_rename_action))
+                }
+            }
+        }
     }
 }
 

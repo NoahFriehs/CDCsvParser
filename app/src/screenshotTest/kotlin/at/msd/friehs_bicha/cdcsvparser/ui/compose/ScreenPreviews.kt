@@ -226,7 +226,7 @@ fun FlowsEmptyPreview() = Themed {
 @Composable
 fun DepotFlowPreview() = Themed {
     Column(Modifier.padding(16.dp)) {
-        val labels = DepotFlow.Labels("Kraken", "Paid in", "Paid out", "Sales", "Cash from earlier", "Cash, or trades not imported", { it }, { "Other ($it)" })
+        val labels = DepotFlow.Labels("Kraken", "Paid in", "Paid out", "Sales", "Cash from earlier", "Rest / cash", { it }, { "Other ($it)" })
         val trades = DepotFlow.parse(listOf("FB;BTC;3500;0;40;0", "FB;ETH;600;355;9;1", "FB;ADA;40;0;1;0", "FB;SOL;30;0;1;0", "FB;-;2"))
         DepotFlowBody("Kraken", DepotFlow.build(4_500.0, trades.list, labels), trades.unrated)
     }

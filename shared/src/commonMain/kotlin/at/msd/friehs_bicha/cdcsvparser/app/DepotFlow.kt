@@ -37,6 +37,9 @@ object DepotFlow {
 
     private const val HUB = "hub"
 
+    /** The node of the rest: cash still there, or trades not imported. */
+    const val REST = "rest"
+
     /** Below this an amount is a rounding rest. */
     private const val CENT = 0.005
 
@@ -91,7 +94,7 @@ object DepotFlow {
         }
         target(labels.other(small.size), small.sumOf { it.boughtEur }, SankeyKind.OTHER)
         target(labels.paidOut, -paidInEur, SankeyKind.OTHER)
-        target(labels.stillCash, rest, SankeyKind.CASH)
+        if (rest >= CENT) outs += SankeyNode(REST, labels.stillCash, rest, 2, SankeyKind.CASH)
         val hub = SankeyNode(HUB, labels.depot, total, 1, SankeyKind.TOTAL)
         return SankeyModel(
             nodes = ins + hub + outs,
