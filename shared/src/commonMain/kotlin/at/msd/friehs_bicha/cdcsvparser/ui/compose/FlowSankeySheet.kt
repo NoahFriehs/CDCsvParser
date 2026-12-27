@@ -13,13 +13,30 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import at.msd.friehs_bicha.cdcsvparser.app.DepotFlow
 import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
 import at.msd.friehs_bicha.cdcsvparser.app.FlowSankey
+import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyModel
+import at.msd.friehs_bicha.cdcsvparser.core.Core
+import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.coreAnswer
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_cash
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_depot_cash
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_depot_earlier
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_depot_empty
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_depot_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_depot_paid_in
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_depot_paid_out
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_depot_sales
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_depot_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_depot_unrated
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_fees
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_partial_bank
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_sankey_desc
@@ -37,8 +54,9 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_save
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_sankey_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_loading
 import at.msd.friehs_bicha.cdcsvparser.ui.display.RowSource
-import at.msd.friehs_bicha.cdcsvparser.ui.display.sourceOfDepot
+import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
+import at.msd.friehs_bicha.cdcsvparser.ui.display.sourceOfDepot
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.blockingPlural
 import at.msd.friehs_bicha.cdcsvparser.util.blockingText
@@ -113,14 +131,24 @@ internal fun FlowSankeySheet(data: FlowLines.Data, period: FlowSankeyPeriod, par
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(top = 8.dp),
                 )
-                else -> FlowSankeyBody(result, partial)
+                else -> {
+                    var picked by remember(result) { mutableStateOf<FlowSankey.Broker?>(null) }
+                    FlowSankeyBody(result, partial) { ids ->
+                        val broker = ids.firstNotNullOfOrNull { result.brokers[it] }
+                        // A second tap on the same broker closes it.
+                        picked = broker.takeIf { it != picked }
+                    }
+                    val months = data.flows.map { it.month }.filter { period.covers(it) }
+                    picked?.let { DepotFlowCard(it, months.min(), months.max()) }
+                        ?: if (result.brokers.isNotEmpty()) TaxNote(stringResource(Res.string.flows_depot_hint)) else Unit
+                }
             }
         }
     }
 }
 
 @Composable
-private fun FlowSankeyBody(result: FlowSankey.Result, partial: Boolean) {
+private fun FlowSankeyBody(result: FlowSankey.Result, partial: Boolean, onPicked: (List<String>) -> Unit) {
     val money = { eur: Double -> StringHelper.formatAmountToString(eur) }
     Text(
         if (result.fromSavingsEur > 0) {
@@ -153,10 +181,64 @@ private fun FlowSankeyBody(result: FlowSankey.Result, partial: Boolean) {
         modifier = Modifier.fillMaxWidth(),
         height = (rows * 26).coerceIn(220, 520).dp,
         nodeGap = 6.dp,
+        onPicked = onPicked,
     ) { label, value, _ ->
         val share = if (result.moneyInEur > 0.0) value / result.moneyInEur * 100.0 else 0.0
         stringResource(Res.string.flows_sankey_selected, label, money(value), StringHelper.formatAmountToString(share, 1, "%"))
     }
     if (result.ownEur != 0.0) TaxNote(stringResource(Res.string.flows_sankey_own, money(result.ownEur)))
     if (partial) TaxNote(stringResource(Res.string.flows_partial_bank))
+}
+
+/** What the money paid in at [broker] from [from] to [to] did there. */
+@Composable
+private fun DepotFlowCard(broker: FlowSankey.Broker, from: YearMonth, to: YearMonth) {
+    val read by produceState<DepotFlowRead?>(null, broker, from, to) {
+        value = null
+        val trades = DepotFlow.parse(coreAnswer { CoreService.query(DepotFlow.query(from, to, broker.depot)) })
+        value = withContext(Dispatchers.Default) {
+            val names = Securities.fundNames(Core.walletsFeed.value.orEmpty())
+            val labels = DepotFlow.Labels(
+                depot = sourceText(broker.depot) { blockingText(it) },
+                paidIn = getString(Res.string.flows_depot_paid_in),
+                paidOut = getString(Res.string.flows_depot_paid_out),
+                sales = getString(Res.string.flows_depot_sales),
+                earlierCash = getString(Res.string.flows_depot_earlier),
+                stillCash = getString(Res.string.flows_depot_cash),
+                asset = { Securities.label(it, names) },
+                other = { blockingPlural(Res.plurals.flows_sankey_other, it, it) },
+            )
+            DepotFlowRead(labels.depot, DepotFlow.build(broker.paidInEur, trades.list, labels), trades.unrated)
+        }
+    }
+    val shown = read ?: return
+    DepotFlowBody(shown.depot, shown.model, shown.unrated)
+}
+
+private class DepotFlowRead(val depot: String, val model: SankeyModel?, val unrated: Int)
+
+@Composable
+fun DepotFlowBody(depot: String, model: SankeyModel?, unrated: Int) {
+    val money = { eur: Double -> StringHelper.formatAmountToString(eur) }
+    Column(modifier = Modifier.padding(top = 16.dp)) {
+        Text(stringResource(Res.string.flows_depot_title, depot), style = MaterialTheme.typography.titleSmall)
+        if (model == null) {
+            TaxNote(stringResource(Res.string.flows_depot_empty))
+        } else {
+            val rows = maxOf(model.nodes.count { it.column == 0 }, model.nodes.count { it.column == 2 })
+            SankeyChart(
+                model = model,
+                columns = 3,
+                description = stringResource(
+                    Res.string.flows_sankey_desc,
+                    model.nodes.filter { it.column != 1 }.joinToString(", ") { "${it.label} ${money(it.value)}" },
+                ),
+                hint = stringResource(Res.string.networth_sankey_hint),
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                height = (rows * 26).coerceIn(140, 420).dp,
+                nodeGap = 6.dp,
+            ) { label, value, _ -> "$label: ${money(value)}" }
+        }
+        if (unrated > 0) TaxNote(pluralStringResource(Res.plurals.flows_depot_unrated, unrated, unrated))
+    }
 }

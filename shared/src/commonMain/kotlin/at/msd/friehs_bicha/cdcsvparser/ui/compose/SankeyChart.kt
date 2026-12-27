@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -88,6 +89,8 @@ fun SankeyChart(
     modifier: Modifier = Modifier,
     height: Dp = 300.dp,
     nodeGap: Dp = 12.dp,
+    /** The ids at a tapped part: a node, or both ends of a band; empty = beside everything. */
+    onPicked: (List<String>) -> Unit = {},
     selectedText: @Composable (label: String, value: Double, endId: String) -> String,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -110,6 +113,7 @@ fun SankeyChart(
     val nodeById = remember(model) { model.nodes.associateBy { it.id } }
     val measurer = rememberTextMeasurer()
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = colors.onSurface)
+    val picked by rememberUpdatedState(onPicked)
     // The tapped part: label, value, and the node it ends at.
     var selected by remember(model) { mutableStateOf<Triple<String, Double, String>?>(null) }
     // Room on the right for the last column's labels.
@@ -133,9 +137,11 @@ fun SankeyChart(
                         val node = layout.rects.entries.firstOrNull { (_, r) ->
                             tap.x in r.left - 8f..r.right + 8f && tap.y in r.top..r.bottom
                         }?.key?.let { nodeById[it] }
+                        val tapped = if (node == null) NetWorthSankey.bandAt(layout.bands, tap.x, tap.y) else null
+                        picked(listOfNotNull(node?.id, tapped?.link?.from, tapped?.link?.to))
                         selected = when {
                             node != null -> Triple(node.label, node.value, node.id)
-                            else -> NetWorthSankey.bandAt(layout.bands, tap.x, tap.y)?.let { band ->
+                            else -> tapped?.let { band ->
                                 Triple(
                                     "${nodeById[band.link.from]?.label} → ${nodeById[band.link.to]?.label}",
                                     band.link.value,

@@ -49,6 +49,9 @@ class FlowSankeyTest {
         val hub = r.model.nodes.single { it.column == 1 }
         assertEquals("Money in", hub.label)
         assertEquals(SankeyKind.TOTAL, hub.kind)
+        // A tapped broker is found by its node.
+        val broker = r.model.nodes.single { it.label == "broker:tr" }
+        assertEquals(mapOf(broker.id to FlowSankey.Broker("tr", 750.0)), r.brokers)
         // The interest (< 2 %) is the only small source: it stays itself.
         assertEquals(listOf("Employer GmbH", "Bank"), r.model.nodes.filter { it.column == 0 }.map { it.label })
         // Right: spend (largest first), fees + cash, investing, folded small parts, saved last.

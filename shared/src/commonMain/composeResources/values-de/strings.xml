@@ -1607,6 +1607,18 @@
     <string name="flows_sankey_desc">Geldfluss: %1$s</string>
     <string name="flows_sankey_selected">%1$s: %2$s · %3$s des Zuflusses</string>
     <string name="flows_sankey_own">Auf eigene Konten übertragen (Teil von Gespart, nicht gezeichnet): %1$s</string>
+    <string name="flows_depot_hint">Tippen Sie auf einen Broker oder eine Börse, um zu sehen, was dort gekauft wurde.</string>
+    <string name="flows_depot_title">%1$s: was das Geld dort gemacht hat</string>
+    <string name="flows_depot_empty">Für diesen Zeitraum sind dort keine Käufe oder Verkäufe bekannt.</string>
+    <string name="flows_depot_paid_in">Eingezahlt</string>
+    <string name="flows_depot_paid_out">Ausgezahlt</string>
+    <string name="flows_depot_sales">Verkäufe</string>
+    <string name="flows_depot_earlier">Guthaben von früher</string>
+    <string name="flows_depot_cash">Guthaben oder nicht importiert</string>
+    <plurals name="flows_depot_unrated">
+        <item quantity="one">%1$d Geschäft in einer anderen Währung fehlt: noch kein EUR-Kurs</item>
+        <item quantity="other">%1$d Geschäfte in einer anderen Währung fehlen: noch kein EUR-Kurs</item>
+    </plurals>
     <plurals name="flows_sankey_other">
         <item quantity="one">Sonstige (%1$d)</item>
         <item quantity="other">Sonstige (%1$d)</item>

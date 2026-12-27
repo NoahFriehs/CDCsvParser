@@ -1617,6 +1617,18 @@
     <string name="flows_sankey_desc">Money flow: %1$s</string>
     <string name="flows_sankey_selected">%1$s: %2$s · %3$s of the money in</string>
     <string name="flows_sankey_own">Moved to own accounts (part of Saved, not drawn): %1$s</string>
+    <string name="flows_depot_hint">Tap a broker or an exchange to see what was bought there.</string>
+    <string name="flows_depot_title">%1$s: what the money did there</string>
+    <string name="flows_depot_empty">No trades are known there for this period.</string>
+    <string name="flows_depot_paid_in">Paid in</string>
+    <string name="flows_depot_paid_out">Paid out</string>
+    <string name="flows_depot_sales">Sales</string>
+    <string name="flows_depot_earlier">Cash from earlier</string>
+    <string name="flows_depot_cash">Cash, or trades not imported</string>
+    <plurals name="flows_depot_unrated">
+        <item quantity="one">%1$d trade in another currency left out: no EUR rate yet</item>
+        <item quantity="other">%1$d trades in another currency left out: no EUR rate yet</item>
+    </plurals>
     <plurals name="flows_sankey_other">
         <item quantity="one">Other (%1$d)</item>
         <item quantity="other">Other (%1$d)</item>

@@ -15,6 +15,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.app.DeltaBasis
 import at.msd.friehs_bicha.cdcsvparser.app.FireOverview
+import at.msd.friehs_bicha.cdcsvparser.app.DepotFlow
 import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
 import at.msd.friehs_bicha.cdcsvparser.app.IncomeLines
 import at.msd.friehs_bicha.cdcsvparser.app.SpendingLines
@@ -216,6 +217,18 @@ fun IncomeEmptyPreview() = Themed {
 fun FlowsEmptyPreview() = Themed {
     Column(Modifier.verticalScroll(rememberScrollState())) {
         FlowsContent(FlowLines.parse(emptyList()), LocalDate(2026, 4, 1), onImport = {}, onChanged = {})
+    }
+}
+
+/** What the money paid in at one exchange did there: bought, sold, and some left. */
+@PreviewTest
+@LightDark
+@Composable
+fun DepotFlowPreview() = Themed {
+    Column(Modifier.padding(16.dp)) {
+        val labels = DepotFlow.Labels("Kraken", "Paid in", "Paid out", "Sales", "Cash from earlier", "Cash, or trades not imported", { it }, { "Other ($it)" })
+        val trades = DepotFlow.parse(listOf("FB;BTC;3500;0;40;0", "FB;ETH;600;355;9;1", "FB;ADA;40;0;1;0", "FB;SOL;30;0;1;0", "FB;-;2"))
+        DepotFlowBody("Kraken", DepotFlow.build(4_500.0, trades.list, labels), trades.unrated)
     }
 }
 

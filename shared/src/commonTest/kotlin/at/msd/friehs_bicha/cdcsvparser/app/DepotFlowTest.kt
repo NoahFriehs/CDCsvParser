@@ -1,0 +1,55 @@
+package at.msd.friehs_bicha.cdcsvparser.app
+
+import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyModel
+import kotlinx.datetime.YearMonth
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+/** What the money paid in at a broker bought: both sides are equal, the difference has a name. */
+class DepotFlowTest {
+
+    private val labels = DepotFlow.Labels(
+        depot = "Kraken", paidIn = "In", paidOut = "Out", sales = "Sales", earlierCash = "Earlier", stillCash = "Cash",
+        asset = { "a:$it" }, other = { "Other ($it)" },
+    )
+
+    private fun side(m: SankeyModel, column: Int) = m.nodes.filter { it.column == column }.map { it.label to it.value }
+
+    @Test
+    fun whatIsLeftOverIsStillCash() {
+        val m = DepotFlow.build(500.0, listOf(DepotFlow.Trade("BTC", 350.0, 0.0), DepotFlow.Trade("ETH", 60.0, 35.0)), labels)!!
+        assertEquals(listOf("In" to 500.0, "Sales" to 35.0), side(m, 0))
+        assertEquals(listOf("a:BTC" to 350.0, "a:ETH" to 60.0, "Cash" to 125.0), side(m, 2))
+        assertEquals(535.0, m.assetsTotal, 1e-9)
+    }
+
+    @Test
+    fun moreBoughtThanPaidInCameFromEarlierCash() {
+        val m = DepotFlow.build(100.0, listOf(DepotFlow.Trade("BTC", 350.0, 0.0)), labels)!!
+        assertEquals(listOf("In" to 100.0, "Earlier" to 250.0), side(m, 0))
+        assertEquals(listOf("a:BTC" to 350.0), side(m, 2))
+    }
+
+    @Test
+    fun aPayoutLeavesOnTheRight() {
+        val m = DepotFlow.build(-40.0, listOf(DepotFlow.Trade("BTC", 0.0, 100.0)), labels)!!
+        assertEquals(listOf("Sales" to 100.0), side(m, 0))
+        assertEquals(listOf("Out" to 40.0, "Cash" to 60.0), side(m, 2))
+    }
+
+    @Test
+    fun smallBuysFoldAndNothingTracedIsNoDiagram() {
+        val trades = listOf(DepotFlow.Trade("BTC", 980.0, 0.0), DepotFlow.Trade("A", 10.0, 0.0), DepotFlow.Trade("B", 10.0, 0.0))
+        assertEquals(listOf("a:BTC" to 980.0, "Other (2)" to 20.0), side(DepotFlow.build(1000.0, trades, labels)!!, 2))
+        assertNull(DepotFlow.build(1000.0, emptyList(), labels))
+    }
+
+    @Test
+    fun readsTheLinesAndAsksForTheDepotEscaped() {
+        val t = DepotFlow.parse(listOf("FB;BTC;350;0;2;0", "FB;ETH;60;35.5;1;1", "FB;-;3", "FB;bad"))
+        assertEquals(listOf(DepotFlow.Trade("BTC", 350.0, 0.0), DepotFlow.Trade("ETH", 60.0, 35.5)), t.list)
+        assertEquals(3, t.unrated)
+        assertEquals("FLOWBUYS;2025-01;2025-12;kraken", DepotFlow.query(YearMonth(2025, 1), YearMonth(2025, 12), "kraken"))
+    }
+}
