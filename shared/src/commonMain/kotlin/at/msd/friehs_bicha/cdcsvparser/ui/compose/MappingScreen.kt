@@ -72,6 +72,10 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_header_up
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_import
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_intro
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_kind_default
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_leave_confirm
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_leave_stay
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_leave_text
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_leave_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_name
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_section_amounts
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_section_columns
@@ -116,6 +120,9 @@ private fun profileSaver(initial: MappingProfile) = listSaver<MappingProfile, St
     restore = { draftBack(it, initial) },
 )
 
+/** Leaving asks first once the user changed something: the choices and the picked file go with the editor. */
+internal fun leaveAsks(profile: MappingProfile, initial: MappingProfile): Boolean = profile != initial
+
 /** A preview with the settings (without the name) and the lines it was read from. */
 private class ReadPreview(val profile: MappingProfile, val lines: List<String>, val preview: MappingPreview?)
 
@@ -151,6 +158,9 @@ fun MappingDialog(
     var consent by remember { mutableStateOf(false) }
     var suggesting by remember { mutableStateOf(false) }
     var suggestError by remember { mutableStateOf<String?>(null) }
+    // What the user tapped to leave, held until they confirm that the choices may go.
+    var leaving by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val leave: (() -> Unit) -> Unit = { how -> if (leaveAsks(profile, initial)) leaving = how else how() }
     val scope = rememberCoroutineScope()
     // The name changes no row: typing it does not read the file again.
     LaunchedEffect(profile.copy(name = ""), lines) {
@@ -193,13 +203,27 @@ fun MappingDialog(
         )
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = { leave(onDismiss) }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        leaving?.let { how ->
+            ConfirmDialog(
+                title = stringResource(Res.string.mapping_leave_title),
+                text = stringResource(Res.string.mapping_leave_text),
+                confirmLabel = stringResource(Res.string.mapping_leave_confirm),
+                onConfirm = {
+                    leaving = null
+                    how()
+                },
+                onDismiss = { leaving = null },
+                dismissLabel = stringResource(Res.string.mapping_leave_stay),
+                destructive = true,
+            )
+        }
         Scaffold(
             topBar = {
                 TopAppBar(
                     title = { Text(stringResource(Res.string.mapping_title)) },
                     navigationIcon = {
-                        IconButton(onClick = onDismiss) {
+                        IconButton(onClick = { leave(onDismiss) }) {
                             Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.cancel))
                         }
                     },
@@ -246,7 +270,7 @@ fun MappingDialog(
                                 Text(stringResource(if (suggesting) Res.string.mapping_suggest_running else Res.string.mapping_suggest))
                             }
                         }
-                        TextButton(onClick = onSupportedExport) { Text(stringResource(Res.string.mapping_supported)) }
+                        TextButton(onClick = { leave(onSupportedExport) }) { Text(stringResource(Res.string.mapping_supported)) }
                     }
                     if (actions.templates.isNotEmpty()) {
                         Box {

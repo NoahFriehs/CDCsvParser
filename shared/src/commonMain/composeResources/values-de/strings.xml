@@ -1158,6 +1158,10 @@
     <string name="mapping_intro">Die App kennt diese Datei noch nicht. Ordnen Sie zu, welche Spalte was enthält - die Vorschau zeigt, wie die Zeilen gebucht werden. Die Zuordnung wird gespeichert und für Dateien mit derselben Kopfzeile wieder verwendet.</string>
     <string name="mapping_edit_intro">Ändern Sie, welche Spalte was enthält. Die gespeicherte Kopfzeile listet die Spalten; die Änderung gilt ab dem nächsten Import einer Datei mit dieser Kopfzeile.</string>
     <string name="mapping_import">Importieren</string>
+    <string name="mapping_leave_title">Änderungen verwerfen?</string>
+    <string name="mapping_leave_text">Ihre Spaltenzuordnung geht dabei verloren.</string>
+    <string name="mapping_leave_confirm">Verwerfen</string>
+    <string name="mapping_leave_stay">Weiter bearbeiten</string>
     <string name="mapping_supported">Es ist ein unterstützter Export</string>
     <string name="mapping_start_from">Vorlage übernehmen…</string>
     <string name="mapping_suggest">Mit KI vorschlagen</string>

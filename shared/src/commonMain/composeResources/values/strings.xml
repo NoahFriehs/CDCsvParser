@@ -1168,6 +1168,10 @@
     <string name="mapping_intro">The app does not know this file yet. Say which column holds what - the preview shows how the rows will be booked. The mapping is saved and used again for files with the same header.</string>
     <string name="mapping_edit_intro">Change which column holds what. The saved header lists the columns; the changes apply to the next import of a file with this header.</string>
     <string name="mapping_import">Import</string>
+    <string name="mapping_leave_title">Discard your changes?</string>
+    <string name="mapping_leave_text">The column choices you made here are lost.</string>
+    <string name="mapping_leave_confirm">Discard</string>
+    <string name="mapping_leave_stay">Keep editing</string>
     <string name="mapping_supported">It is a supported export</string>
     <string name="mapping_start_from">Start from…</string>
     <string name="mapping_suggest">Suggest with AI</string>

@@ -25,6 +25,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_default_name
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.MappingActions
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.MappingDialog
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.SecureWhileShown
 import at.msd.friehs_bicha.cdcsvparser.util.TEXT_CHARSETS
 import at.msd.friehs_bicha.cdcsvparser.util.UTF8
 import at.msd.friehs_bicha.cdcsvparser.util.decodeText
@@ -57,6 +58,8 @@ fun MappingHost(
     onSupportedExport: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    // The editor and its dialogs take the flag of the window below them, whichever page that shows.
+    SecureWhileShown()
     val scope = rememberCoroutineScope()
     val bytes by produceState<ByteArray?>(null, file) {
         value = withContext(Dispatchers.IO) { ImportDispatch.originalOf(file.name) ?: runCatching { file.readBytes() }.getOrNull() ?: ByteArray(0) }
