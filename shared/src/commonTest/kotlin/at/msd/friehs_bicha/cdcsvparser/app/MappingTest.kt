@@ -379,4 +379,39 @@ class MappingTest {
         assertTrue("random" in MappingSuggest.userPrompt(lines, 0, scrambled = true))
         assertFalse("random" in MappingSuggest.userPrompt(lines, 0, scrambled = false))
     }
+
+    private val twoHeads = listOf("Datum;Betrag", "Buchungsdatum;Betrag;Art;Name", "01.02.2025;5,00;Kauf;A", "02.02.2025;7,00;Verkauf;B")
+
+    @Test
+    fun anotherHeaderLineIsGuessedAgain() {
+        val wrong = MappingGuess.guess(twoHeads, "id", "name")
+        assertEquals(0, wrong.headerRows)
+        val right = MappingGuess.reread(twoHeads, wrong, headerRows = 1)
+        assertEquals(mapOf("date" to "Buchungsdatum", "amount" to "Betrag", "kind" to "Art", "name" to "Name"), right.columns)
+        assertEquals(SignMode.BY_KIND, right.sign)
+        assertEquals(RowKind.IGNORE, right.defaultKind)
+        assertEquals(mapOf("Kauf" to RowKind.BUY, "Verkauf" to RowKind.SELL), right.kinds.toMap())
+        assertEquals(wrong, MappingGuess.reread(twoHeads, right, headerRows = 0))
+    }
+
+    @Test
+    fun whatTheUserSetStaysWhenTheHeaderLineMoves() {
+        val set = MappingGuess.guess(twoHeads, "id", "name")
+            .copy(sign = SignMode.AS_IS, target = MappingTarget.SECURITIES, defaultKind = RowKind.CARD, kinds = listOf("Kauf" to RowKind.FEE))
+            .let { it.copy(columns = it.columns + ("description" to "Name")) }
+        val moved = MappingGuess.reread(twoHeads, set, headerRows = 1)
+        assertEquals(MappingTarget.SECURITIES, moved.target)
+        assertEquals(RowKind.CARD, moved.defaultKind)
+        assertEquals("Name", moved.columns["description"])
+        assertEquals(mapOf("Kauf" to RowKind.FEE, "Verkauf" to RowKind.SELL), moved.kinds.toMap())
+    }
+
+    @Test
+    fun anotherSeparatorIsGuessedAgain() {
+        val commas = listOf("Date,Amount,Type", "2025-01-02,5.00,Buy")
+        val wrong = MappingGuess.reread(commas, MappingGuess.guess(commas, "id", "name"), delimiter = ';')
+        assertEquals(';', wrong.delimiter)
+        val right = MappingGuess.reread(commas, wrong, delimiter = ',')
+        assertEquals(MappingGuess.guess(commas, "id", "name"), right)
+    }
 }

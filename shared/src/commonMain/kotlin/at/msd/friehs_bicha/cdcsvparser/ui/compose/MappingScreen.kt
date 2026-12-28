@@ -313,7 +313,7 @@ fun MappingDialog(
                 )
 
                 val edit: ((MappingProfile) -> MappingProfile) -> Unit = { change -> profile = change(profile) }
-                FormatSection(profile, edit, editOnly, charsets, charset, onCharset, lastHeaderRow = lines.size - 1)
+                FormatSection(profile, edit, lines, editOnly, charsets, charset, onCharset, lastHeaderRow = lines.size - 1)
                 ColumnsSection(profile, edit, cells)
                 AmountsSection(profile, edit)
                 KindsSection(profile, edit, words)
@@ -333,6 +333,7 @@ fun MappingDialog(
 private fun FormatSection(
     profile: MappingProfile,
     edit: ((MappingProfile) -> MappingProfile) -> Unit,
+    lines: List<String>,
     editOnly: Boolean,
     charsets: List<String>,
     charset: String,
@@ -348,7 +349,7 @@ private fun FormatSection(
             label = Res.string.mapping_delimiter,
             options = listOf(';' to ";", ',' to ",", '\t' to stringResource(Res.string.mapping_delimiter_tab), '|' to "|"),
             selected = profile.delimiter,
-            onSelect = { edit { p -> p.copy(delimiter = it) } },
+            onSelect = { edit { p -> MappingGuess.reread(lines, p, delimiter = it) } },
         )
     }
     ChipRow(
@@ -373,12 +374,12 @@ private fun FormatSection(
                 modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
             )
             TextButton(
-                onClick = { edit { p -> p.copy(headerRows = p.headerRows - 1) } },
+                onClick = { edit { p -> MappingGuess.reread(lines, p, headerRows = p.headerRows - 1) } },
                 enabled = profile.headerRows > 0,
                 modifier = Modifier.semantics { contentDescription = headerUp },
             ) { Text("−") }
             TextButton(
-                onClick = { edit { p -> p.copy(headerRows = p.headerRows + 1) } },
+                onClick = { edit { p -> MappingGuess.reread(lines, p, headerRows = p.headerRows + 1) } },
                 enabled = profile.headerRows < minOf(20, lastHeaderRow),
                 modifier = Modifier.semantics { contentDescription = headerDown },
             ) { Text("+") }

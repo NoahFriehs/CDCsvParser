@@ -179,7 +179,36 @@ object MappingGuess {
 
     fun guess(lines: List<String>, id: String, name: String): MappingProfile {
         val delimiter = delimiterOf(lines)
-        val headerRows = headerRowOf(lines, delimiter)
+        return guessAt(lines, id, name, delimiter, headerRowOf(lines, delimiter))
+    }
+
+    /**
+     * [profile] read with another [delimiter] or header line: what still is the
+     * guess made for the old ones is guessed again, what differs from it was
+     * set by the user, a template or the suggestion and stays.
+     */
+    fun reread(lines: List<String>, profile: MappingProfile, delimiter: Char = profile.delimiter, headerRows: Int? = null): MappingProfile {
+        val old = guessAt(lines, profile.id, profile.name, profile.delimiter, profile.headerRows)
+        val row = headerRows
+            ?: if (profile.headerRows == headerRowOf(lines, profile.delimiter)) headerRowOf(lines, delimiter) else profile.headerRows
+        val new = guessAt(lines, profile.id, profile.name, delimiter, row)
+        fun <T> pick(of: (MappingProfile) -> T): T = if (of(profile) == of(old)) of(new) else of(profile)
+        val fields = profile.columns.keys + old.columns.keys + new.columns.keys
+        val oldKinds = old.kinds.toMap()
+        val setKinds = profile.kinds.filter { (word, kind) -> oldKinds[word] != kind }
+        return profile.copy(
+            delimiter = delimiter,
+            headerRows = row,
+            columns = fields.mapNotNull { field -> pick { it.columns[field] }?.let { field to it } }.toMap(),
+            kinds = new.kinds.filter { (word, _) -> setKinds.none { it.first == word } } + setKinds,
+            target = pick { it.target },
+            defaultKind = pick { it.defaultKind },
+            sign = pick { it.sign },
+            bookCash = pick { it.bookCash },
+        )
+    }
+
+    private fun guessAt(lines: List<String>, id: String, name: String, delimiter: Char, headerRows: Int): MappingProfile {
         val cells = split(lines.getOrElse(headerRows) { "" }, delimiter).filter { it.isNotEmpty() }
         val columns = columnsOf(cells)
         val target = when {
