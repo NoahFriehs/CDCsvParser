@@ -29,6 +29,32 @@ struct NfcFree {
 #if defined(__ANDROID__)
 // Android's C code always runs in the "C" locale.
 struct PlainNumbers {};
+#elif defined(_WIN32)
+// The desktop JVM's locale (see below), and a second trap: Windows starts
+// threads with the x87 unit at 53 bits, which cuts the core's long double to a
+// plain double. Both are set for this thread and this call, then put back.
+class PlainNumbers {
+public:
+    PlainNumbers() : perThread_(_configthreadlocale(_ENABLE_PER_THREAD_LOCALE)) {
+        if (const char *now = setlocale(LC_ALL, nullptr)) before_ = now;
+        setlocale(LC_ALL, "C");
+        __asm__ __volatile__("fnstcw %0" : "=m"(control_));
+        const unsigned short full = control_ | 0x0300;
+        __asm__ __volatile__("fldcw %0" : : "m"(full));
+    }
+    ~PlainNumbers() {
+        __asm__ __volatile__("fldcw %0" : : "m"(control_));
+        setlocale(LC_ALL, before_.c_str());
+        _configthreadlocale(perThread_);
+    }
+    PlainNumbers(const PlainNumbers &) = delete;
+    PlainNumbers &operator=(const PlainNumbers &) = delete;
+
+private:
+    int perThread_;
+    std::string before_ = "C";
+    unsigned short control_ = 0;
+};
 #else
 // A desktop JVM sets the user's locale for C code too: in German the core
 // would write "0,5" and read "498.09" as 498. For this thread and this call

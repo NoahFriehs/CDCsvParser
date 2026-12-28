@@ -107,6 +107,7 @@ add_library(${CMAKE_PROJECT_NAME} SHARED
         Util/CharUtil.cpp
         Util/Cents.h
         Util/Date.h
+        Util/Files.h
         Util/Date.cpp
         Util/Text.h
         Util/Text.cpp
