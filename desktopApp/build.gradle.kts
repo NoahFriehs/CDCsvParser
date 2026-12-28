@@ -38,6 +38,15 @@ compose.desktop {
     }
 }
 
+// The jars alone, with the graphics library of every system in them: the Windows package is put together from them.
+val appJars by tasks.registering(Sync::class) {
+    from(configurations.named("runtimeClasspath"), tasks.named("jar"))
+    into(layout.buildDirectory.dir("appJars"))
+    // Two libraries may call their file the same; the folder in Gradle's cache is the file's hash.
+    eachFile { name = file.parentFile.name.take(8) + "-" + name }
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+}
+
 tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(copyCore) }
 
 // The packaging task does not see a changed resource by itself: the app would keep the core of the build before.

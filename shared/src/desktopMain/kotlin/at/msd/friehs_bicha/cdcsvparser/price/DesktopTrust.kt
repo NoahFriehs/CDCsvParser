@@ -3,6 +3,7 @@ package at.msd.friehs_bicha.cdcsvparser.price
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import java.io.File
 import java.security.KeyStore
+import java.security.cert.Certificate
 import java.security.cert.CertificateFactory
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
@@ -23,19 +24,29 @@ object DesktopTrust {
         "/etc/ssl/ca-bundle.pem",
     ).map(::File)
 
-    val manager: X509TrustManager by lazy { managerFor(SYSTEM_BUNDLES) }
+    val manager: X509TrustManager by lazy { managerFor(SYSTEM_BUNDLES, windowsRoots()) }
 
     val context: SSLContext by lazy {
         SSLContext.getInstance("TLS").apply { init(null, arrayOf(manager), null) }
     }
 
-    /** Trusts Java's roots and those of the first of [bundles] (PEM) that can be read. */
-    fun managerFor(bundles: List<File>): X509TrustManager {
+    /** Trusts Java's roots, those of the first of [bundles] (PEM) that can be read, and [more]. */
+    fun managerFor(bundles: List<File>, more: Collection<Certificate> = emptyList()): X509TrustManager {
         val own = managerOf(null)
-        val system = bundles.firstNotNullOfOrNull(::read) ?: return own
+        val system = bundles.firstNotNullOfOrNull(::read).orEmpty() + more
+        if (system.isEmpty()) return own
         val store = KeyStore.getInstance(KeyStore.getDefaultType()).apply { load(null, null) }
         (own.acceptedIssuers.toList() + system).forEachIndexed { i, root -> store.setCertificateEntry("root$i", root) }
         return managerOf(store)
+    }
+
+    /** The roots in Windows' own store; empty elsewhere. */
+    private fun windowsRoots(): List<Certificate> {
+        if (!System.getProperty("os.name").startsWith("Windows")) return emptyList()
+        return runCatching {
+            val store = KeyStore.getInstance("Windows-ROOT").apply { load(null, null) }
+            store.aliases().toList().mapNotNull(store::getCertificate)
+        }.onFailure { FileLog.w(TAG, "Windows' roots are unreadable, Java's own only: $it") }.getOrDefault(emptyList())
     }
 
     private fun read(bundle: File) = if (!bundle.isFile) {
