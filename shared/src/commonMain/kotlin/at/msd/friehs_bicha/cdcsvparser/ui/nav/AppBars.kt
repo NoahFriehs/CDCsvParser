@@ -1,5 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRail
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material.icons.Icons
@@ -105,6 +107,21 @@ internal fun AppBottomBar(currentTab: TopTab, onSelect: (TopTab) -> Unit) {
     NavigationBar(windowInsets = WindowInsets(0)) {
         TopTab.entries.forEach { tab ->
             NavigationBarItem(
+                selected = tab == currentTab,
+                onClick = { onSelect(tab) },
+                icon = { Icon(painterResource(tab.icon), contentDescription = null) },
+                label = { Text(stringResource(tab.label)) },
+            )
+        }
+    }
+}
+
+/** The four tabs beside the content, where the window is wide. */
+@Composable
+internal fun AppRail(currentTab: TopTab, onSelect: (TopTab) -> Unit) {
+    NavigationRail(windowInsets = WindowInsets(0)) {
+        TopTab.entries.forEach { tab ->
+            NavigationRailItem(
                 selected = tab == currentTab,
                 onClick = { onSelect(tab) },
                 icon = { Icon(painterResource(tab.icon), contentDescription = null) },

@@ -1,5 +1,9 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
@@ -194,211 +198,220 @@ fun AppNavHost(showLoginFirst: Boolean) {
                 barState.contentOffset = 0f
             }
             val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(barState)
-            Scaffold(
-                modifier = if (largeTitle) Modifier.nestedScroll(scrollBehavior.nestedScrollConnection) else Modifier,
-                // The activity root already pads for the system bars.
-                contentWindowInsets = WindowInsets(0),
-                snackbarHost = { SnackbarHost(snackbarHostState) },
-                topBar = {
-                    AppTopBar(
-                        routeClass = routeClass,
-                        entry = backStackEntry,
-                        positionTitle = positionTitle,
-                        largeTitle = largeTitle,
-                        scrollBehavior = scrollBehavior,
-                        onUp = if (canGoUp) ({ navController.navigateUp() }) else null,
-                        onPickFile = imports.pickFile,
-                        onSankey = { flowSankeyRequest = true },
-                    )
-                },
-                bottomBar = {
-                    if (NavChrome.showsBottomBar(routeClass)) {
-                        AppBottomBar(currentTab, onSelect = ::selectTab)
-                    }
-                },
-            ) { padding ->
-                NavHost(
-                    navController = navController,
-                    startDestination = OverviewTab,
-                    // Every screen ends above the keyboard; the bottom bar it covers is not counted twice.
-                    modifier = Modifier.padding(padding).consumeWindowInsets(padding).imePadding(),
-                    enterTransition = { enter },
-                    exitTransition = { ExitTransition.None },
-                    popEnterTransition = { enter },
-                    popExitTransition = { ExitTransition.None },
-                ) {
-                    navigation<OverviewTab>(startDestination = OverviewRoute) {
-                        composable<OverviewRoute> {
-                            SecureWhileShown()
-                            OverviewDestination(
-                                snackbarHostState = snackbarHostState,
-                                imports = imports,
-                                onNetWorth = { navController.navigate(NetWorthRoute) },
-                                onHoldings = ::showHoldings,
-                                onWalletClick = { navController.navigate(AssetsFilterRoute(it)) },
-                                onSpending = { navController.navigate(SpendingRoute) },
-                                shellScope = shellScope,
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val wide = maxWidth >= RAIL_FROM
+                // The same places at every width: a resized window keeps its screens.
+                Row {
+                    if (wide && NavChrome.showsBottomBar(routeClass)) AppRail(currentTab, onSelect = ::selectTab)
+                    Scaffold(
+                        modifier = (if (largeTitle) Modifier.nestedScroll(scrollBehavior.nestedScrollConnection) else Modifier).weight(1f),
+                        // The activity root already pads for the system bars.
+                        contentWindowInsets = WindowInsets(0),
+                        snackbarHost = { SnackbarHost(snackbarHostState) },
+                        topBar = {
+                            AppTopBar(
+                                routeClass = routeClass,
+                                entry = backStackEntry,
+                                positionTitle = positionTitle,
+                                largeTitle = largeTitle,
+                                scrollBehavior = scrollBehavior,
+                                onUp = if (canGoUp) ({ navController.navigateUp() }) else null,
+                                onPickFile = imports.pickFile,
+                                onSankey = { flowSankeyRequest = true },
                             )
+                        },
+                        bottomBar = {
+                            if (!wide && NavChrome.showsBottomBar(routeClass)) {
+                                AppBottomBar(currentTab, onSelect = ::selectTab)
+                            }
+                        },
+                    ) { padding ->
+                        NavHost(
+                            navController = navController,
+                            startDestination = OverviewTab,
+                            // Every screen ends above the keyboard; the bottom bar it covers is not counted twice.
+                            // A line of text over a whole desktop window cannot be read.
+                            modifier = Modifier.padding(padding).consumeWindowInsets(padding).imePadding()
+                                .fillMaxSize().wrapContentWidth().widthIn(max = MAX_CONTENT_WIDTH),
+                            enterTransition = { enter },
+                            exitTransition = { ExitTransition.None },
+                            popEnterTransition = { enter },
+                            popExitTransition = { ExitTransition.None },
+                        ) {
+                            navigation<OverviewTab>(startDestination = OverviewRoute) {
+                                composable<OverviewRoute> {
+                                    SecureWhileShown()
+                                    OverviewDestination(
+                                        snackbarHostState = snackbarHostState,
+                                        imports = imports,
+                                        onNetWorth = { navController.navigate(NetWorthRoute) },
+                                        onHoldings = ::showHoldings,
+                                        onWalletClick = { navController.navigate(AssetsFilterRoute(it)) },
+                                        onSpending = { navController.navigate(SpendingRoute) },
+                                        shellScope = shellScope,
+                                    )
+                                }
+                            }
+                            navigation<HoldingsTab>(startDestination = HoldingsRoute) {
+                                composable<HoldingsRoute> {
+                                    SecureWhileShown()
+                                    HoldingsDestination(
+                                        request = holdingsRequest,
+                                        onRequestHandled = { holdingsRequest = null },
+                                        onWalletClick = { navController.navigate(AssetsFilterRoute(it)) },
+                                        onDepotPositionClick = { id, depot -> navController.navigate(AssetsFilterRoute(id, depot)) },
+                                        onOpenSpending = { navController.navigate(SpendingRoute) },
+                                    )
+                                }
+                                composable<AssetsFilterRoute> { entry ->
+                                    SecureWhileShown()
+                                    val route = entry.toRoute<AssetsFilterRoute>()
+                                    AssetsFilterDestination(
+                                    route.walletId,
+                                    route.depot,
+                                    onTransactionClick = { navController.navigate(TransactionDetailRoute(it)) },
+                                    onTitle = { positionTitle = it },
+                                    onGone = { navController.popBackStack() },
+                                )
+                                }
+                            }
+                            navigation<ActivityTab>(startDestination = TransactionsRoute) {
+                                composable<TransactionsRoute> {
+                                    SecureWhileShown()
+                                    TransactionsDestination(onTransactionClick = { navController.navigate(TransactionDetailRoute(it)) })
+                                }
+                            }
+                            navigation<MoreTab>(startDestination = MoreRoute) {
+                                composable<MoreRoute> {
+                                    MoreDestination(
+                                        onNetWorth = { navController.navigate(NetWorthRoute) },
+                                        onHistory = imports.openHistory,
+                                        onLoadFromDb = {
+                                            ImportDispatch.loadFromCloud()
+                                            showOverview()
+                                        },
+                                        onManual = { navController.navigate(ManualRoute) },
+                                        onSpending = { navController.navigate(SpendingRoute) },
+                                        onWrapUp = { navController.navigate(WrapUpRoute) },
+                                        onTax = { navController.navigate(TaxRoute) },
+                                        onIncome = { navController.navigate(IncomeRoute) },
+                                        onFlows = { navController.navigate(FlowsRoute) },
+                                        onAssistant = { navController.navigate(AssistantRoute) },
+                                        onSettings = { navController.navigate(SettingsRoute) },
+                                        onAbout = { navController.navigate(AboutRoute) },
+                                    )
+                                }
+                                composable<SettingsRoute> {
+                                    SettingsDestination(
+                                        snackbarHostState = snackbarHostState,
+                                        onLogin = { navController.navigate(LoginRoute) },
+                                        onSignedOut = ::backToOverview,
+                                        shellScope = shellScope,
+                                        onOpenPage = { navController.navigate(SettingsPageRoute(it.name)) },
+                                        onOpenNotifications = { navController.navigate(AlertsRoute) },
+                                    )
+                                }
+                                composable<SettingsPageRoute> { entry ->
+                                    SettingsDestination(
+                                        snackbarHostState = snackbarHostState,
+                                        onLogin = { navController.navigate(LoginRoute) },
+                                        onSignedOut = ::backToOverview,
+                                        shellScope = shellScope,
+                                        page = settingsPageOf(entry.toRoute<SettingsPageRoute>().page),
+                                    )
+                                }
+                                composable<AlertsRoute> {
+                                    SecureWhileShown()
+                                    AlertsDestination(onOpenData = { navController.navigate(SettingsPageRoute(SettingsPage.DATA.name)) })
+                                }
+                                composable<ManualRoute> {
+                                    SecureWhileShown()
+                                    ManualScreen()
+                                }
+                                composable<SpendingRoute> {
+                                    SecureWhileShown()
+                                    SpendingScreen(
+                                        onImport = imports.pickFile,
+                                        onOpenRows = { label, ids -> navController.navigate(DrillRowsRoute(label, ids)) },
+                                    )
+                                }
+                                composable<WrapUpRoute> {
+                                    SecureWhileShown()
+                                    WrapUpScreen(onImport = imports.pickFile)
+                                }
+                                composable<TaxRoute> {
+                                    SecureWhileShown()
+                                    TaxScreen(onOpenRows = { label, ids -> navController.navigate(DrillRowsRoute(label, ids.toList())) })
+                                }
+                                composable<IncomeRoute> {
+                                    SecureWhileShown()
+                                    IncomeScreen(
+                                        onOpenRows = { label, ids -> navController.navigate(DrillRowsRoute(label, ids.toList())) },
+                                        onImport = imports.pickFile,
+                                    )
+                                }
+                                composable<FlowsRoute> {
+                                    SecureWhileShown()
+                                    // A tap while the figures still load must not open the sheet on the next visit.
+                                    DisposableEffect(Unit) { onDispose { flowSankeyRequest = false } }
+                                    FlowsScreen(
+                                        onImport = imports.pickFile,
+                                        sankeyRequest = flowSankeyRequest,
+                                        onSankeyRequestHandled = { flowSankeyRequest = false },
+                                    )
+                                }
+                                composable<AssistantRoute> {
+                                    SecureWhileShown()
+                                    AssistantScreen(onOpenAiSettings = { navController.navigate(SettingsPageRoute(SettingsPage.AI.name)) })
+                                }
+                                composable<AboutRoute> { AboutDestination() }
+                            }
+                            // Shared by the Overview and More stacks.
+                            composable<NetWorthRoute> {
+                                SecureWhileShown()
+                                NetWorthDestination(
+                                    onTrackedAssetsClick = { showHoldings(HoldingsSection.WALLETS) },
+                                    onFireClick = { navController.navigate(FireRoute) },
+                                )
+                            }
+                            composable<FireRoute> { entry ->
+                                // The Net worth entry below owns the view model (and its returns series).
+                                val owner = remember(entry) {
+                                    runCatching { navController.getBackStackEntry<NetWorthRoute>() }.getOrDefault(entry)
+                                }
+                                SecureWhileShown()
+                                FireDestination(viewModel(owner) { NetWorthViewModel() })
+                            }
+                            // Shared by the Overview (empty state) and More stacks.
+                            composable<HistoryRoute> { HistoryScreen(imports) }
+                            // Pushed by Tax and Income in the More stack.
+                            composable<DrillRowsRoute> { entry ->
+                                SecureWhileShown()
+                                DrillRowsDestination(
+                                    ids = entry.toRoute<DrillRowsRoute>().ids.toSet(),
+                                    onTransactionClick = { navController.navigate(TransactionDetailRoute(it)) },
+                                )
+                            }
+                            // Shared by the Holdings, Activity and More stacks.
+                            composable<TransactionDetailRoute> { entry ->
+                                SecureWhileShown()
+                                val route = entry.toRoute<TransactionDetailRoute>()
+                                TransactionDetailDestination(
+                                    route.transactionId,
+                                    onGone = { navController.popBackStack() },
+                                    onEditManual = { navController.navigate(ManualRoute) },
+                                )
+                            }
+                            composable<LoginRoute> {
+                                LoginDestination(
+                                    snackbarHostState = snackbarHostState,
+                                    onSignUp = { navController.navigate(SignUpRoute) },
+                                    onDone = ::backToOverview,
+                                )
+                            }
+                            composable<SignUpRoute> { SignUpDestination(onDone = ::backToOverview) }
                         }
                     }
-                    navigation<HoldingsTab>(startDestination = HoldingsRoute) {
-                        composable<HoldingsRoute> {
-                            SecureWhileShown()
-                            HoldingsDestination(
-                                request = holdingsRequest,
-                                onRequestHandled = { holdingsRequest = null },
-                                onWalletClick = { navController.navigate(AssetsFilterRoute(it)) },
-                                onDepotPositionClick = { id, depot -> navController.navigate(AssetsFilterRoute(id, depot)) },
-                                onOpenSpending = { navController.navigate(SpendingRoute) },
-                            )
-                        }
-                        composable<AssetsFilterRoute> { entry ->
-                            SecureWhileShown()
-                            val route = entry.toRoute<AssetsFilterRoute>()
-                            AssetsFilterDestination(
-                            route.walletId,
-                            route.depot,
-                            onTransactionClick = { navController.navigate(TransactionDetailRoute(it)) },
-                            onTitle = { positionTitle = it },
-                            onGone = { navController.popBackStack() },
-                        )
-                        }
-                    }
-                    navigation<ActivityTab>(startDestination = TransactionsRoute) {
-                        composable<TransactionsRoute> {
-                            SecureWhileShown()
-                            TransactionsDestination(onTransactionClick = { navController.navigate(TransactionDetailRoute(it)) })
-                        }
-                    }
-                    navigation<MoreTab>(startDestination = MoreRoute) {
-                        composable<MoreRoute> {
-                            MoreDestination(
-                                onNetWorth = { navController.navigate(NetWorthRoute) },
-                                onHistory = imports.openHistory,
-                                onLoadFromDb = {
-                                    ImportDispatch.loadFromCloud()
-                                    showOverview()
-                                },
-                                onManual = { navController.navigate(ManualRoute) },
-                                onSpending = { navController.navigate(SpendingRoute) },
-                                onWrapUp = { navController.navigate(WrapUpRoute) },
-                                onTax = { navController.navigate(TaxRoute) },
-                                onIncome = { navController.navigate(IncomeRoute) },
-                                onFlows = { navController.navigate(FlowsRoute) },
-                                onAssistant = { navController.navigate(AssistantRoute) },
-                                onSettings = { navController.navigate(SettingsRoute) },
-                                onAbout = { navController.navigate(AboutRoute) },
-                            )
-                        }
-                        composable<SettingsRoute> {
-                            SettingsDestination(
-                                snackbarHostState = snackbarHostState,
-                                onLogin = { navController.navigate(LoginRoute) },
-                                onSignedOut = ::backToOverview,
-                                shellScope = shellScope,
-                                onOpenPage = { navController.navigate(SettingsPageRoute(it.name)) },
-                                onOpenNotifications = { navController.navigate(AlertsRoute) },
-                            )
-                        }
-                        composable<SettingsPageRoute> { entry ->
-                            SettingsDestination(
-                                snackbarHostState = snackbarHostState,
-                                onLogin = { navController.navigate(LoginRoute) },
-                                onSignedOut = ::backToOverview,
-                                shellScope = shellScope,
-                                page = settingsPageOf(entry.toRoute<SettingsPageRoute>().page),
-                            )
-                        }
-                        composable<AlertsRoute> {
-                            SecureWhileShown()
-                            AlertsDestination(onOpenData = { navController.navigate(SettingsPageRoute(SettingsPage.DATA.name)) })
-                        }
-                        composable<ManualRoute> {
-                            SecureWhileShown()
-                            ManualScreen()
-                        }
-                        composable<SpendingRoute> {
-                            SecureWhileShown()
-                            SpendingScreen(
-                                onImport = imports.pickFile,
-                                onOpenRows = { label, ids -> navController.navigate(DrillRowsRoute(label, ids)) },
-                            )
-                        }
-                        composable<WrapUpRoute> {
-                            SecureWhileShown()
-                            WrapUpScreen(onImport = imports.pickFile)
-                        }
-                        composable<TaxRoute> {
-                            SecureWhileShown()
-                            TaxScreen(onOpenRows = { label, ids -> navController.navigate(DrillRowsRoute(label, ids.toList())) })
-                        }
-                        composable<IncomeRoute> {
-                            SecureWhileShown()
-                            IncomeScreen(
-                                onOpenRows = { label, ids -> navController.navigate(DrillRowsRoute(label, ids.toList())) },
-                                onImport = imports.pickFile,
-                            )
-                        }
-                        composable<FlowsRoute> {
-                            SecureWhileShown()
-                            // A tap while the figures still load must not open the sheet on the next visit.
-                            DisposableEffect(Unit) { onDispose { flowSankeyRequest = false } }
-                            FlowsScreen(
-                                onImport = imports.pickFile,
-                                sankeyRequest = flowSankeyRequest,
-                                onSankeyRequestHandled = { flowSankeyRequest = false },
-                            )
-                        }
-                        composable<AssistantRoute> {
-                            SecureWhileShown()
-                            AssistantScreen(onOpenAiSettings = { navController.navigate(SettingsPageRoute(SettingsPage.AI.name)) })
-                        }
-                        composable<AboutRoute> { AboutDestination() }
-                    }
-                    // Shared by the Overview and More stacks.
-                    composable<NetWorthRoute> {
-                        SecureWhileShown()
-                        NetWorthDestination(
-                            onTrackedAssetsClick = { showHoldings(HoldingsSection.WALLETS) },
-                            onFireClick = { navController.navigate(FireRoute) },
-                        )
-                    }
-                    composable<FireRoute> { entry ->
-                        // The Net worth entry below owns the view model (and its returns series).
-                        val owner = remember(entry) {
-                            runCatching { navController.getBackStackEntry<NetWorthRoute>() }.getOrDefault(entry)
-                        }
-                        SecureWhileShown()
-                        FireDestination(viewModel(owner) { NetWorthViewModel() })
-                    }
-                    // Shared by the Overview (empty state) and More stacks.
-                    composable<HistoryRoute> { HistoryScreen(imports) }
-                    // Pushed by Tax and Income in the More stack.
-                    composable<DrillRowsRoute> { entry ->
-                        SecureWhileShown()
-                        DrillRowsDestination(
-                            ids = entry.toRoute<DrillRowsRoute>().ids.toSet(),
-                            onTransactionClick = { navController.navigate(TransactionDetailRoute(it)) },
-                        )
-                    }
-                    // Shared by the Holdings, Activity and More stacks.
-                    composable<TransactionDetailRoute> { entry ->
-                        SecureWhileShown()
-                        val route = entry.toRoute<TransactionDetailRoute>()
-                        TransactionDetailDestination(
-                            route.transactionId,
-                            onGone = { navController.popBackStack() },
-                            onEditManual = { navController.navigate(ManualRoute) },
-                        )
-                    }
-                    composable<LoginRoute> {
-                        LoginDestination(
-                            snackbarHostState = snackbarHostState,
-                            onSignUp = { navController.navigate(SignUpRoute) },
-                            onDone = ::backToOverview,
-                        )
-                    }
-                    composable<SignUpRoute> { SignUpDestination(onDone = ::backToOverview) }
                 }
             }
         }
@@ -445,6 +458,10 @@ private fun tabOf(destination: NavDestination?): TopTab? {
     val hierarchy = destination?.hierarchy ?: return null
     return TopTab.entries.firstOrNull { tab -> hierarchy.any { it.hasRoute(tab.graph::class) } }
 }
+
+/** From this width on the tabs stand at the side (Material's medium window). */
+private val RAIL_FROM = 600.dp
+private val MAX_CONTENT_WIDTH = 840.dp
 
 /** The blocking "Please wait" dialog while the file picker / import dispatch runs. */
 @Composable

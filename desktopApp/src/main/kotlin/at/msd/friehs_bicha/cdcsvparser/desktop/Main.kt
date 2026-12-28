@@ -1,0 +1,99 @@
+package at.msd.friehs_bicha.cdcsvparser.desktop
+
+import androidx.compose.foundation.draganddrop.dragAndDropTarget
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draganddrop.DragAndDropEvent
+import androidx.compose.ui.draganddrop.DragAndDropTarget
+import androidx.compose.ui.draganddrop.DragData
+import androidx.compose.ui.draganddrop.dragData
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
+import at.msd.friehs_bicha.cdcsvparser.DesktopApp
+import at.msd.friehs_bicha.cdcsvparser.core.JniCoreNative
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_brand
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.CdcsvTheme
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.AppNavHost
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.SharedFiles
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.dialogOwner
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.pickedFileOf
+import java.awt.Dimension
+import java.awt.EventQueue
+import java.io.File
+import java.net.URI
+import kotlin.system.exitProcess
+import org.jetbrains.compose.resources.painterResource
+
+/** `--data <folder>` = another folder than the user's (tests, a second set of data). */
+fun main(args: Array<String>) {
+    val folder = args.indexOf("--data").takeIf { it >= 0 }?.let { args.getOrNull(it + 1) }?.let(::File)?.absoluteFile ?: DesktopApp.defaultFolder()
+    val instance = OneInstance.of(folder)
+    if (instance == null) {
+        if (!OneInstance.knock(folder)) System.err.println("CDCsvParser already runs on $folder.")
+        exitProcess(0)
+    }
+    // Set in the packaged app only: a run from the build names the library itself.
+    System.getProperty("compose.application.resources.dir")?.let {
+        System.setProperty(JniCoreNative.LIBRARY_PATH, File(it, System.mapLibraryName("cdcsvparser")).path)
+    }
+    DesktopApp.start(folder, debug = false)
+    val place = WindowPlace(File(folder, "window.properties"))
+    application {
+        val state = rememberWindowState(size = place.size, position = place.position, placement = place.placement)
+        Window(
+            onCloseRequest = {
+                place.store(state)
+                // Closed at once for the user; the process ends when everything is stored.
+                dialogOwner?.isVisible = false
+                DesktopApp.finish()
+                instance.release()
+                exitApplication()
+            },
+            state = state,
+            title = "CDCsvParser",
+            icon = painterResource(Res.drawable.ic_brand),
+        ) {
+            DisposableEffect(window) {
+                window.minimumSize = Dimension(MIN_WIDTH, MIN_HEIGHT)
+                dialogOwner = window
+                instance.listen {
+                    EventQueue.invokeLater {
+                        state.isMinimized = false
+                        window.toFront()
+                        window.requestFocus()
+                    }
+                }
+                onDispose { dialogOwner = null }
+            }
+            CdcsvTheme { Box(Modifier.fillMaxSize().filesDropped()) { AppNavHost(showLoginFirst = false) } }
+        }
+    }
+    exitProcess(0)
+}
+
+private const val MIN_WIDTH = 360
+private const val MIN_HEIGHT = 480
+
+/** Files dropped on the window go the way of files another Android app shares: into the import. */
+@OptIn(ExperimentalComposeUiApi::class)
+@androidx.compose.runtime.Composable
+private fun Modifier.filesDropped(): Modifier {
+    val target = remember {
+        object : DragAndDropTarget {
+            override fun onDrop(event: DragAndDropEvent): Boolean {
+                val dropped = event.dragData() as? DragData.FilesList ?: return false
+                val files = dropped.readFiles().mapNotNull { runCatching { File(URI(it)) }.getOrNull() }.filter { it.isFile }
+                SharedFiles.offer(files.map(::pickedFileOf))
+                return files.isNotEmpty()
+            }
+        }
+    }
+    return dragAndDropTarget(shouldStartDragAndDrop = { it.dragData() is DragData.FilesList }, target = target)
+}
