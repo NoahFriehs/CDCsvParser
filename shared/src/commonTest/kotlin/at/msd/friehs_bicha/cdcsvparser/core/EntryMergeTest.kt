@@ -84,6 +84,36 @@ class EntryMergeTest {
         assertEquals(listOf("MA;f1;Spar;Interspar"), EntryMerge.plan(mine, file("Billa Plus|Billa Box", "Spar|Interspar")).added.map { it.line })
     }
 
+    /** The core replaces by the id: an account renamed here is no new entry of the file, whose older one would take its place. */
+    @Test
+    fun anEntryRenamedOnOneDeviceStaysOneEntry() {
+        val old = listOf("BK;x;Giro old;2025-01-31;9000", "CT;BK;x;10")
+        val renamed = listOf("BK;x;Giro new;2025-06-30;500", "CT;BK;x;20")
+        assertEquals(EntryMerge.Plan(emptyList(), emptyList(), emptyList(), 1), EntryMerge.plan(renamed, old))
+        assertEquals(EntryMerge.Plan(emptyList(), listOf(EntryMerge.Entry(renamed[0], 20)), emptyList(), 0), EntryMerge.plan(old, renamed))
+    }
+
+    /** The id is taken here by the budget the file has under another one: both are to stay. */
+    @Test
+    fun anIdTakenByAnotherEntryHereIsNotReused() {
+        val mine = listOf("BG;b1;DINING;50", "CT;BG;b1;20")
+        val plan = EntryMerge.plan(mine, listOf("BG;b1;GROCERIES;300", "CT;BG;b1;30", "BG;b2;DINING;40", "CT;BG;b2;10"))
+        assertEquals(1, plan.kept)
+        assertEquals(listOf("GROCERIES;300"), plan.added.map { it.line.substringAfter(';').substringAfter(';') })
+        assertTrue(plan.newer.isEmpty() && plan.added[0].fields[1].let { it.isNotBlank() && it != "b1" })
+        val note = "NW;${EntryMerge.noteOf(plan.added[0])};40"
+        assertEquals(1, EntryMerge.plan(mine + note, listOf("BG;b1;GROCERIES;300", "CT;BG;b1;30", "BG;b2;DINING;40")).unwanted.size)
+    }
+
+    /** Both devices merged the same names, each under an id of its own. */
+    @Test
+    fun aMerchantMergeDeletedHereIsLeftOutUnderAnyId() {
+        val mine = listOf("MA;m1;Billa Plus;Billa Shop", "MK;MA;m1;billa plus;billa")
+        val file = listOf("MA;f1;Billa Shop;Billa Plus", "MK;MA;f1;billa;billa plus")
+        val note = "NW;${EntryMerge.noteOf(EntryMerge.entryOf(mine, "MAm1")!!)};5"
+        assertEquals(0 to 1, EntryMerge.plan(listOf(note), file).let { it.added.size to it.unwanted.size })
+    }
+
     @Test
     fun theCoresOwnNotesAreNoEntries() {
         assertTrue(EntryMerge.plan(emptyList(), listOf("GA;g1;x", "SV;2026-01-01;5", "XA;AT1;tr", "BX;b;2026-01;80", "CT;G;g1;5", "ZZ;1")).isEmpty)

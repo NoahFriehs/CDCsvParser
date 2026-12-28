@@ -97,4 +97,20 @@ class DesktopCoreMergeTest {
         assertEquals(EntryMerge.Plan(emptyList(), emptyList(), emptyList(), 1), plan)
         DesktopApp.finish()
     }
+
+    /** The core replaces by the id: the older name of a copy must not bring its older balance or limit back. */
+    @Test
+    fun anEntryRenamedHereSurvivesAnOlderCopy() = runBlocking {
+        RealCore()
+        for (line in listOf("BK;x;Giro old;2025-01-31;9000", "BG;b1;GROCERIES;300")) assertEquals(listOf("1"), CoreService.query("SHEETPUT;10;$line"))
+        val theirs = CoreService.query("SHEETOF")!!
+        val here = listOf("BK;x;Giro new;2025-06-30;500", "BG;b1;DINING;50")
+        for (line in here) assertEquals(listOf("1"), CoreService.query("SHEETPUT;20;$line"))
+        val plan = EntryMerge.plan(CoreService.query("SHEETOF")!!, theirs)
+        assertEquals(EntryMerge.Plan(emptyList(), emptyList(), emptyList(), 2), plan)
+        assertEquals(here, CoreService.sheetLines("BK") + CoreService.sheetLines("BG"))
+        // The tests of a class share the core: gone without a note, which another test counts.
+        assertTrue(CoreService.onCoreThread { CoreService.codec.sheetDelete("BKx") && CoreService.codec.sheetDelete("BGb1") })
+        DesktopApp.finish()
+    }
 }

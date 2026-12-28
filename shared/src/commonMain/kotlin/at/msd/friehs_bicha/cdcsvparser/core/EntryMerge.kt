@@ -2,6 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.core
 
 import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.general.HistoryFileUtil
+import at.msd.friehs_bicha.cdcsvparser.util.randomId
 
 /**
  * The entries of a full copy beside the ones on this device. An entry only
@@ -34,8 +35,11 @@ object EntryMerge {
     data class Entry(val line: String, val changedMs: Long) {
         val fields: List<String> get() = LiabilityLine.splitLine(line)
 
-        /** `kind;key` this entry is matched by; not part of what it says, so two equal entries may differ in it. */
+        /** `kind;key` that names this entry on every device; not part of what it says, so two equal entries may differ in it. */
         internal var key: String = ""
+
+        internal fun withId(id: String): Entry =
+            copy(line = "${line.substringBefore(';')};$id;${line.substringAfter(';').substringAfter(';')}").also { it.key = key }
     }
 
     data class Conflict(val mine: Entry, val file: Entry)
@@ -58,6 +62,8 @@ object EntryMerge {
     /** [mine] and [file] = every line of both sides, as the core's `SHEETOF` writes them. */
     fun plan(mine: List<String>, file: List<String>): Plan {
         val here = entries(mine)
+        val there = entries(file)
+        val hereById = here.entries.filter { it.value.fields[0] in ONE_PER_FIELDS }.associateBy { it.value.kindId }
         val oneMerchant = mergedMerchants(mine)
         val theirKeys = merchantKeys(file)
         val added = ArrayList<Entry>()
@@ -67,12 +73,20 @@ object EntryMerge {
         val notes = mine.filter { it.startsWith("$UNWANTED;") }.map(LiabilityLine::splitLine).filter { it.size == 4 }
             .associate { "${it[1]};${it[2]}" to (it[3].toLongOrNull() ?: 0L) }
         var kept = 0
-        for ((key, theirs) in entries(file)) {
-            val own = here[key]
+        for ((key, theirs) in there) {
+            val sameId = hereById[theirs.kindId]
+            // Renamed on one of the two: the core replaces by the id, so it is that entry and no new one.
+            val own = here[key] ?: sameId?.takeIf { it.key !in there }?.value
             // The core refuses a merge of names that are one already.
             if (theirs.fields[0] == MERCHANT_MERGE && theirKeys[key]?.let { it.size == 2 && oneMerchant(it[0], it[1]) } == true) continue
             // Under the id it has here: the core replaces by it.
-            val entry = if (own == null) theirs else theirs.copy(line = withIdOf(theirs.line, own.line))
+            val entry = when {
+                theirs.fields[0] !in ONE_PER_FIELDS -> theirs
+                own != null -> theirs.withId(own.fields[1])
+                // Another entry has that id here, and is to stay.
+                sameId != null -> theirs.withId(randomId())
+                else -> theirs
+            }
             when {
                 own == null -> if ((notes[noteOf(entry)] ?: -1L) >= entry.changedMs) unwanted += entry else added += entry
                 compared(own.line) == compared(entry.line) -> Unit
@@ -104,7 +118,9 @@ object EntryMerge {
             val key = ONE_PER_FIELDS[kind]?.let { places ->
                 merchants["$kind;$id"]?.joinToString(";") ?: places.joinToString(";") { fields.getOrElse(it) { "" } }.lowercase()
             } ?: id
-            "$kind;$key" to Entry(line, changed["$kind;$id"] ?: 0L).also { it.key = "$kind;$key" }
+            // Two devices can merge the same names, in any order, under an id each.
+            val name = merchants["$kind;$id"]?.takeIf { kind == MERCHANT_MERGE }?.sorted()?.joinToString(";") ?: key
+            "$kind;$key" to Entry(line, changed["$kind;$id"] ?: 0L).also { it.key = "$kind;$name" }
         }
     }
 
@@ -131,10 +147,5 @@ object EntryMerge {
         else -> line
     }
 
-    private fun withIdOf(line: String, own: String): String {
-        val kind = line.substringBefore(';')
-        if (kind !in ONE_PER_FIELDS) return line
-        val rest = line.substringAfter(';').substringAfter(';')
-        return "$kind;${own.substringAfter(';').substringBefore(';')};$rest"
-    }
+    private val Entry.kindId: String get() = fields.let { it[0] + ";" + it.getOrElse(1) { "" } }
 }
