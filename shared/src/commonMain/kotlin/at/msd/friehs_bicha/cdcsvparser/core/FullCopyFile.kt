@@ -27,7 +27,7 @@ object FullCopyFile {
     const val FORMAT = 1
 
     /** The core's save version this build writes; it reads every older one (pinned to the core by a test). */
-    const val SAVE_VERSION = 9
+    const val SAVE_VERSION = 10
 
     const val EXTENSION = ".cdcsvcopy"
 
