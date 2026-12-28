@@ -8,4 +8,4 @@ internal actual val platformThreads: PlatformThreads = IosThreads
 
 internal actual val imageCodec: ImageCodec = SkiaImageCodec
 
-internal actual val passwordCipher: PasswordCipher? = null
+internal actual val passwordCipher: PasswordCipher? = IosPasswordCipher
