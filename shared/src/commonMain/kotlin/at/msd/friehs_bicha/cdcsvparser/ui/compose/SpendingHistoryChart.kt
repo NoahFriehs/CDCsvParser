@@ -112,7 +112,7 @@ internal fun SpendingHistoryChart(
             zoomState = rememberFitZoom(),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(180.dp)
+                .height(chartHeight(180.dp))
                 .chartTaps { at -> probe.indexAt(at.x)?.takeIf { it in months.indices }?.let { select?.invoke(it) } }
                 .clearAndSetSemantics { contentDescription = a11yDescription },
         )

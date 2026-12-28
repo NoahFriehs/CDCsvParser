@@ -232,7 +232,7 @@ private fun BridgeChart(
             zoomState = rememberFitZoom(),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(200.dp)
+                .height(chartHeight(200.dp))
                 .clearAndSetSemantics { contentDescription = a11yDescription },
         )
     }

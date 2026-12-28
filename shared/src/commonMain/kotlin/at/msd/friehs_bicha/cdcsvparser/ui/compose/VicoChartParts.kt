@@ -1,5 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import androidx.compose.ui.unit.Dp
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.pcSettings
 import kotlin.math.hypot
 import kotlin.math.roundToLong
 import kotlin.math.floor
@@ -171,6 +173,9 @@ internal class TickPlacer(indices: List<Int>) : HorizontalAxis.ItemPlacer {
         context: CartesianMeasuringContext, layerDimensions: CartesianLayerDimensions, tickThickness: Float, maxLabelWidth: Float,
     ): Float = 0f
 }
+
+/** A chart as wide as a PC window needs more height than on a phone. */
+internal fun chartHeight(phone: Dp): Dp = if (pcSettings != null) phone * 1.5f else phone
 
 /** No scrolling: the charts show all their data at once. */
 @Composable

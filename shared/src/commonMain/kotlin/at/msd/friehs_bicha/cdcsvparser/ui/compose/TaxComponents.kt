@@ -34,7 +34,7 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun TaxCard(title: String, content: @Composable () -> Unit) {
-    Card(shape = CardCorners, colors = sectionCardColors(), modifier = Modifier.fillMaxWidth()) {
+    Card(shape = CardCorners, colors = sectionCardColors(), modifier = Modifier.pageCard().fillMaxWidth()) {
         // The rows carry the touch-target height themselves: no extra gap.
         Column(modifier = Modifier.padding(16.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 4.dp))

@@ -192,12 +192,11 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
         WrapUpLines.split(if (hideSmall && minShare != null) WrapUpLines.aboveShare(list, shares, minShare, unpriced) else list)
     }
 
-    Column(
+    CardColumns(
         modifier = Modifier
             .fillMaxSize()
             .pcVerticalScroll(rememberScrollState())
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         val label = remember(month) { monthTitle(month) }
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -217,7 +216,7 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            return@Column
+            return@CardColumns
         }
         TitledCard(stringResource(Res.string.wrapup_spending)) {
             Text(
@@ -270,15 +269,18 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
         }
         if (allMovers.first.isNotEmpty()) {
             val shown = MoverSide.entries.filter { it.of(sides).isNotEmpty() }
-            shown.forEach { side ->
-                TitledCard(stringResource(side.title)) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().clickable { openSide = side },
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        side.of(sides).take(CARD_MOVERS).forEach { MoverRow(it, fundNames) }
+            // Columns of their own: the winners stand left of the losers.
+            CardColumns {
+                shown.forEach { side ->
+                    TitledCard(stringResource(side.title)) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().clickable { openSide = side },
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            side.of(sides).take(CARD_MOVERS).forEach { MoverRow(it, fundNames) }
+                        }
+                        if (side == shown.last()) MoversFilterLink(hideSmall, minShareText) { moversOptions = true }
                     }
-                    if (side == shown.last()) MoversFilterLink(hideSmall, minShareText) { moversOptions = true }
                 }
             }
             if (shown.isEmpty()) {

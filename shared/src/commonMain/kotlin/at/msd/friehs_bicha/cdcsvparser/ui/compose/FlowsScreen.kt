@@ -209,7 +209,7 @@ fun FlowsContent(
     var selected by remember(data, scale, drillYear) { mutableStateOf<Int?>(null) }
     val periods = remember(data, scale, drillYear) { periodsOf(data, scale, drillYear) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    CardColumns {
         if (data.noBank) TaxNote(stringResource(Res.string.flows_no_bank_note), onClick = onImport)
         ScaleToggle(scale, drillYear) {
             scale = it
@@ -218,32 +218,35 @@ fun FlowsContent(
         drillYear?.let { year ->
             TaxNote(stringResource(Res.string.flows_back_years, year)) { drillYear = null }
         }
-        TaxCard(stringResource(Res.string.flows_per_period)) {
-            val (violet, teal, amber) = chartSliceColors()
-            FlowBarsChart(
-                periods = periods,
-                selected = selected,
-                spendColor = amber,
-                otherColor = MaterialTheme.colorScheme.outline,
-                investColor = violet,
-                saveColor = teal,
-                labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                gridColor = MaterialTheme.colorScheme.outlineVariant,
-                a11yDescription = pluralStringResource(Res.plurals.flows_chart_a11y, periods.size, periods.size),
-                onSelect = { selected = it },
-            )
-            Legend()
-            val shown = selected?.let { periods.getOrNull(it) } ?: periods.lastOrNull()
-            shown?.let { p ->
-                val at = periods.indexOf(p)
-                PeriodSteps(
-                    label = p.label,
-                    onOlder = { selected = at - 1 }.takeIf { at > 0 },
-                    onNewer = { selected = at + 1 }.takeIf { at < periods.lastIndex },
+        // The chart is no card among others: it keeps the full width.
+        Box {
+            TaxCard(stringResource(Res.string.flows_per_period)) {
+                val (violet, teal, amber) = chartSliceColors()
+                FlowBarsChart(
+                    periods = periods,
+                    selected = selected,
+                    spendColor = amber,
+                    otherColor = MaterialTheme.colorScheme.outline,
+                    investColor = violet,
+                    saveColor = teal,
+                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    gridColor = MaterialTheme.colorScheme.outlineVariant,
+                    a11yDescription = pluralStringResource(Res.plurals.flows_chart_a11y, periods.size, periods.size),
+                    onSelect = { selected = it },
                 )
-                PeriodFigures(p, onShowFlow = { sankey = FlowSankeyPeriod(p.label, p.year, p.month) to p.partial })
-                if (scale == FlowScale.YEAR && drillYear == null) {
-                    TaxNote(stringResource(Res.string.flows_open_year, p.label)) { drillYear = p.year }
+                Legend()
+                val shown = selected?.let { periods.getOrNull(it) } ?: periods.lastOrNull()
+                shown?.let { p ->
+                    val at = periods.indexOf(p)
+                    PeriodSteps(
+                        label = p.label,
+                        onOlder = { selected = at - 1 }.takeIf { at > 0 },
+                        onNewer = { selected = at + 1 }.takeIf { at < periods.lastIndex },
+                    )
+                    PeriodFigures(p, onShowFlow = { sankey = FlowSankeyPeriod(p.label, p.year, p.month) to p.partial })
+                    if (scale == FlowScale.YEAR && drillYear == null) {
+                        TaxNote(stringResource(Res.string.flows_open_year, p.label)) { drillYear = p.year }
+                    }
                 }
             }
         }

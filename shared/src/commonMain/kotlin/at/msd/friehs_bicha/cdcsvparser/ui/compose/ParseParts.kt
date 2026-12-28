@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -132,52 +133,58 @@ internal fun MetricTiles(
         // attributionVisible), in the hero style.
         SpentTile(data, spendScope, onSpendScopeChanged, HeroValueStyle)
     } else {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            // The hero card above carries the headline; the
-            // portfolio total sits level with its neighbours.
-            MetricCard(
-                modifier = Modifier.weight(1f),
-                iconRes = Res.drawable.ic_savings_24,
-                tint = MaterialTheme.colorScheme.primary,
-                label = stringResource(Res.string.assets_value_label),
-                value = displayValue(data?.assets),
-                subline = cashSubline(data),
-            )
-            // What went into the portfolio: the base of the P/L tile below.
-            MetricCard(
-                modifier = Modifier.weight(1f),
-                iconRes = Res.drawable.ic_spending_24,
-                tint = MaterialTheme.colorScheme.secondary,
-                label = stringResource(Res.string.invested_label),
-                value = displayValue(data?.moneySpent),
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        // A model without any reward drops the tile; P/L then spans the row.
+        // A model without any reward drops its tile; P/L then spans the row.
         val showRewards = remember(dailySeries) { hasRewardActivity(dailySeries) }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            MetricCard(
-                modifier = Modifier.weight(1f),
-                iconRes = Res.drawable.ic_trending_24,
-                tint = MaterialTheme.colorScheme.tertiary,
-                label = stringResource(Res.string.profit_loss),
-                value = displayValue(data?.profitLoss),
-                valueColor = if (data?.profitLoss != null) profitLossColor else null,
-            )
-            if (showRewards) {
+        val tiles = listOfNotNull<@Composable RowScope.() -> Unit>(
+            {
+                // The hero card above carries the headline; the
+                // portfolio total sits level with its neighbours.
                 MetricCard(
                     modifier = Modifier.weight(1f),
-                    iconRes = Res.drawable.ic_rewards_24,
-                    tint = MaterialTheme.colorScheme.tertiary,
-                    label = stringResource(Res.string.rewards_earned),
-                    value = displayValue(data?.rewards),
+                    iconRes = Res.drawable.ic_savings_24,
+                    tint = MaterialTheme.colorScheme.primary,
+                    label = stringResource(Res.string.assets_value_label),
+                    value = displayValue(data?.assets),
+                    subline = cashSubline(data),
                 )
+            },
+            {
+                // What went into the portfolio: the base of the P/L tile.
+                MetricCard(
+                    modifier = Modifier.weight(1f),
+                    iconRes = Res.drawable.ic_spending_24,
+                    tint = MaterialTheme.colorScheme.secondary,
+                    label = stringResource(Res.string.invested_label),
+                    value = displayValue(data?.moneySpent),
+                )
+            },
+            {
+                MetricCard(
+                    modifier = Modifier.weight(1f),
+                    iconRes = Res.drawable.ic_trending_24,
+                    tint = MaterialTheme.colorScheme.tertiary,
+                    label = stringResource(Res.string.profit_loss),
+                    value = displayValue(data?.profitLoss),
+                    valueColor = if (data?.profitLoss != null) profitLossColor else null,
+                )
+            },
+            if (!showRewards) null else {
+                {
+                    MetricCard(
+                        modifier = Modifier.weight(1f),
+                        iconRes = Res.drawable.ic_rewards_24,
+                        tint = MaterialTheme.colorScheme.tertiary,
+                        label = stringResource(Res.string.rewards_earned),
+                        value = displayValue(data?.rewards),
+                    )
+                }
+            },
+        )
+        WideOrNot { wide ->
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                tiles.chunked(if (wide) tiles.size else 2).forEach { row ->
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { it() } }
+                }
             }
         }
         if (data != null) SpentTile(data, spendScope, onSpendScopeChanged, CardValueStyle, Modifier.padding(top = 8.dp))

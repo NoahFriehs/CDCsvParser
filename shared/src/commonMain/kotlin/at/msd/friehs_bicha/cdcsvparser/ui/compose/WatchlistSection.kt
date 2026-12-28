@@ -36,6 +36,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -205,7 +206,7 @@ private fun WatchRow(
     val change = closes?.let { Backtest.changeSince(item.added, it) }
     // A series that starts after the item was added is measured from its first close: say so.
     val since = closes?.let { Backtest.changeFrom(item.added, it) } ?: item.added
-    Card(shape = CardCorners, colors = sectionCardColors(), modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    Card(shape = CardCorners, colors = sectionCardColors(), modifier = Modifier.fillMaxWidth().clip(CardCorners).clickable(onClick = onClick)) {
         Row(
             modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,

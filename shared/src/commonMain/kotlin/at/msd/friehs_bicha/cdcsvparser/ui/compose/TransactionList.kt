@@ -137,6 +137,7 @@ private fun TransactionRowView(row: TransactionRow, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .openRow(row.id)
             .clickable(onClick = onClick)
             .padding(vertical = 4.dp)
             .semantics(mergeDescendants = true) { contentDescription = rowA11y },

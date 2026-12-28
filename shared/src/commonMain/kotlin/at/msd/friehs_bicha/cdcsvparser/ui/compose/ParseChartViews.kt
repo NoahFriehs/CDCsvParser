@@ -160,7 +160,7 @@ internal fun ChartLine(
             zoomState = rememberFitZoom(),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(180.dp)
+                .height(chartHeight(180.dp))
                 .chartTaps(drag = true) { at ->
                     probe.indexAt(at.x)?.coerceIn(points.indices)?.let { i ->
                         if (selected != i) {
@@ -261,7 +261,7 @@ internal fun ChartMultiLine(
             zoomState = rememberFitZoom(),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(180.dp)
+                .height(chartHeight(180.dp))
                 .chartTaps(drag = true) { at ->
                     val i = probe.indexAt(at.x)?.coerceIn(grid.indices) ?: return@chartTaps
                     val value = probe.valueAt(at.y)

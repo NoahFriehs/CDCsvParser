@@ -284,44 +284,55 @@ fun NetWorthScreen(
                 Spacer(Modifier.height(24.dp))
                 NetWorthOriginCard(origin, originPreliminary)
             }
-            // The goals card: hidden until the user has a goal (no goals
-            // = nothing to show, no empty-state noise on the headline
-            // screen).
-            if (!bridges.isNullOrEmpty()) {
-                Spacer(Modifier.height(24.dp))
-                NetWorthBridgeCard(bridges)
-            }
-            if (fire != null) {
-                Spacer(Modifier.height(24.dp))
-                FireSummaryCard(fire, onFireClick)
-            }
-            if (goalRows.isNotEmpty()) {
-                Spacer(Modifier.height(24.dp))
-                Text(
-                    text = goalsTitle,
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Spacer(Modifier.height(8.dp))
-                Card(
-                    shape = CardCorners,
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    ),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 8.dp),
-                    ) {
-                        goalRows.forEach { row ->
-                            GoalRowEntry(row = row)
+            // Each part brings its own space above.
+            CardColumns(spacing = 0.dp, between = 24.dp) {
+                // The goals card: hidden until the user has a goal (no goals
+                // = nothing to show, no empty-state noise on the headline
+                // screen).
+                if (!bridges.isNullOrEmpty()) {
+                    Column(Modifier.pageCard()) {
+                        Spacer(Modifier.height(24.dp))
+                        NetWorthBridgeCard(bridges)
+                    }
+                }
+                if (fire != null) {
+                    Column(Modifier.pageCard()) {
+                        Spacer(Modifier.height(24.dp))
+                        FireSummaryCard(fire, onFireClick)
+                    }
+                }
+                if (goalRows.isNotEmpty()) {
+                    Column(Modifier.pageCard()) {
+                        Spacer(Modifier.height(24.dp))
+                        Text(
+                            text = goalsTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Card(
+                            shape = CardCorners,
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            ),
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 8.dp),
+                            ) {
+                                goalRows.forEach { row ->
+                                    GoalRowEntry(row = row)
+                                }
+                            }
                         }
                     }
                 }
+                // Goal editing sits under the progress it drives.
+                Column(Modifier.pageCard()) {
+                    Spacer(Modifier.height(24.dp))
+                    GoalsSection(onChanged = onGoalsChanged)
+                }
             }
-            // Goal editing sits under the progress it drives.
-            Spacer(Modifier.height(24.dp))
-            GoalsSection(onChanged = onGoalsChanged)
             Spacer(Modifier.height(24.dp))
         }
     }

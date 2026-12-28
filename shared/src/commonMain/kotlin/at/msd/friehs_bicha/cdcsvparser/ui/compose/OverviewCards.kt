@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -191,7 +192,7 @@ fun SpendingSummaryCard(glance: SpendingLines.MonthGlance, onOpen: () -> Unit) {
     val top = glance.topCategory?.let { stringResource(Res.string.overview_spending_top, stringResource(categoryLabelRes(it))) }
     Spacer(Modifier.height(16.dp))
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen),
+        modifier = Modifier.fillMaxWidth().clip(CardCorners).clickable(onClick = onOpen),
         shape = CardCorners,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {

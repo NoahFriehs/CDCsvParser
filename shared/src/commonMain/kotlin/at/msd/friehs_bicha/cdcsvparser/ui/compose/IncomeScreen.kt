@@ -139,7 +139,7 @@ fun IncomeContent(
         SalaryCard(salaries, stringResource(Res.string.income_salary_only_note))
         return
     }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    CardColumns {
         Card(
             shape = CardCorners,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),

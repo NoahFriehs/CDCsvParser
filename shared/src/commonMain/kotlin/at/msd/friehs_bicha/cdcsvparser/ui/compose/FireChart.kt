@@ -216,7 +216,7 @@ internal fun FireChart(
             zoomState = rememberFitZoom(),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(220.dp)
+                .height(chartHeight(220.dp))
                 .clearAndSetSemantics { contentDescription = a11yDescription },
         )
     }

@@ -79,4 +79,12 @@ object NavChrome {
 
     /** The privacy eye: not on sign-in and sign-up, which show no amounts. */
     fun showsPrivacyToggle(route: KClass<*>?): Boolean = showsBottomBar(route)
+
+    /** Pages whose cards or list + detail use a wide PC window; a page of text or a form does not. */
+    fun fillsWindow(route: KClass<*>?): Boolean = route in wide
+
+    private val wide = setOf<KClass<*>?>(
+        OverviewRoute::class, NetWorthRoute::class, HoldingsRoute::class, TransactionsRoute::class,
+        SpendingRoute::class, WrapUpRoute::class, TaxRoute::class, IncomeRoute::class, FlowsRoute::class,
+    )
 }

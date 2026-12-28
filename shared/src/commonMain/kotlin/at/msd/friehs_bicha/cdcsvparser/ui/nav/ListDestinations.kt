@@ -1,6 +1,9 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
 import at.msd.friehs_bicha.cdcsvparser.core.sheetLines
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.title_transaction
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.ListDetail
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import androidx.compose.foundation.layout.fillMaxSize
@@ -109,6 +112,7 @@ fun HoldingsDestination(
     request: HoldingsSection?,
     onRequestHandled: () -> Unit,
     onWalletClick: (Int) -> Unit,
+    onTransactionClick: (Int) -> Unit,
     /** A position in the list by depot, with the depot ("" = a bank account). */
     onDepotPositionClick: (Int, String) -> Unit,
     onOpenSpending: () -> Unit,
@@ -121,7 +125,33 @@ fun HoldingsDestination(
         }
     }
     HoldingsScreen(selected = section, onSelected = { section = it }) {
-        WalletViewDestination(onWalletClick, onDepotPositionClick, onOpenSpending)
+        // The position beside the list (a wide PC window) and the depot it was picked in.
+        var openId by rememberSaveable { mutableStateOf<Int?>(null) }
+        var openDepot by rememberSaveable { mutableStateOf("") }
+        var title by remember { mutableStateOf<String?>(null) }
+        ListDetail(
+            open = openId?.let { it to openDepot },
+            rowOf = { it.first },
+            onNarrow = { (id, depot) ->
+                openId = null
+                onDepotPositionClick(id, depot)
+            },
+            onClose = { openId = null },
+            title = title,
+            list = { beside ->
+                val open = { id: Int, depot: String ->
+                    openDepot = depot
+                    openId = id
+                }
+                WalletViewDestination(
+                    if (beside) ({ open(it, "") }) else onWalletClick,
+                    if (beside) open else onDepotPositionClick,
+                    onOpenSpending,
+                )
+            },
+        ) { (id, depot) ->
+            AssetsFilterDestination(id, depot, onTransactionClick, onTitle = { title = it }, onGone = { openId = null })
+        }
     }
 }
 
@@ -168,7 +198,7 @@ fun MoreDestination(
 }
 
 @Composable
-fun TransactionsDestination(onTransactionClick: (Int) -> Unit) {
+fun TransactionsDestination(onTransactionClick: (Int) -> Unit, onEditManual: () -> Unit = {}) {
     if (!modelLoaded()) {
         NoDataHint()
         return
@@ -178,15 +208,28 @@ fun TransactionsDestination(onTransactionClick: (Int) -> Unit) {
     val allRows by viewModel.rows.collectAsStateWithLifecycle()
     val filter by viewModel.filter.collectAsStateWithLifecycle()
     val holdingValues by viewModel.holdingValues.collectAsStateWithLifecycle()
-    TransactionsScreen(
-        rows = rows,
-        allRows = allRows,
-        holdingValues = holdingValues,
-        filter = filter.copy(query = viewModel.searchText),
-        onRowClick = onTransactionClick,
-        onSearchChanged = viewModel::onSearchChanged,
-        onFilterChanged = viewModel::onFilterChanged,
-    )
+    var openId by rememberSaveable { mutableStateOf<Int?>(null) }
+    ListDetail(
+        open = openId,
+        rowOf = { it },
+        onNarrow = {
+            openId = null
+            onTransactionClick(it)
+        },
+        onClose = { openId = null },
+        title = stringResource(Res.string.title_transaction),
+        list = { beside ->
+            TransactionsScreen(
+                rows = rows,
+                allRows = allRows,
+                holdingValues = holdingValues,
+                filter = filter.copy(query = viewModel.searchText),
+                onRowClick = if (beside) ({ openId = it }) else onTransactionClick,
+                onSearchChanged = viewModel::onSearchChanged,
+                onFilterChanged = viewModel::onFilterChanged,
+            )
+        },
+    ) { TransactionDetailDestination(it, onGone = { openId = null }, onEditManual) }
 }
 
 /** The rows behind a Tax / Income figure: its own list, Back returns to the figure. */

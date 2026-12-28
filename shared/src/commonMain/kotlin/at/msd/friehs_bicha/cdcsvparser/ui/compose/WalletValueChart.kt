@@ -150,7 +150,7 @@ internal fun WalletValueChart(
             zoomState = rememberFitZoom(),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(160.dp)
+                .height(chartHeight(160.dp))
                 .then(
                     if (tappable) {
                         Modifier.chartTaps { at ->

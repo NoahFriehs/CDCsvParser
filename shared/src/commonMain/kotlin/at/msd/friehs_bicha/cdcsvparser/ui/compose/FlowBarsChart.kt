@@ -107,7 +107,7 @@ fun FlowBarsChart(
             zoomState = rememberFitZoom(),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(200.dp)
+                .height(chartHeight(200.dp))
                 .chartTaps { at -> probe.indexAt(at.x)?.takeIf { it in periods.indices }?.let(select) }
                 .clearAndSetSemantics { contentDescription = a11yDescription },
         )

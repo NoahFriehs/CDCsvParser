@@ -192,7 +192,7 @@ internal fun sectionCardColors(): CardColors = CardDefaults.cardColors(container
 /** A full-width card with an optional title over its [content] rows, [spacing] apart. */
 @Composable
 fun TitledCard(title: String?, spacing: Dp = 6.dp, content: @Composable () -> Unit) {
-    Card(shape = CardCorners, colors = sectionCardColors(), modifier = Modifier.fillMaxWidth()) {
+    Card(shape = CardCorners, colors = sectionCardColors(), modifier = Modifier.pageCard().fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(spacing)) {
             title?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
             content()

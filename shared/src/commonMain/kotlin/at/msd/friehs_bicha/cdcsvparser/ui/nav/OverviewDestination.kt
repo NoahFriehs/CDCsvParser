@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -51,6 +52,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.parsing_timeout
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.unparsable_lines_skipped
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.AllocationCard
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.BenchmarkChoice
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.CardColumns
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.HeroCard
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.HoldingsSection
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.OverviewEmptyScreen
@@ -59,6 +61,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.PerformanceSection
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SpendScope
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SpendingSummaryCard
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TopHoldingsCard
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.pageCard
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.topHoldings
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.trendDownColor
@@ -536,19 +539,26 @@ fun OverviewDestination(
             }
         },
         footer = {
-            performance.returns?.let { returns ->
-                PerformanceSection(
-                    returns = returns,
-                    selectedBenchmark = benchmark,
-                    onBenchmarkPick = BenchmarkChoice::set,
-                    loading = PriceHistoryPass.running.value,
-                )
+            // Each part brings its own space above.
+            CardColumns(spacing = 0.dp, between = 16.dp) {
+                performance.returns?.let { returns ->
+                    Column(Modifier.pageCard()) {
+                        PerformanceSection(
+                            returns = returns,
+                            selectedBenchmark = benchmark,
+                            onBenchmarkPick = BenchmarkChoice::set,
+                            loading = PriceHistoryPass.running.value,
+                        )
+                    }
+                }
+                if (top.isNotEmpty()) {
+                    Column(Modifier.pageCard()) {
+                        TopHoldingsCard(top, onRowClick = onWalletClick, onSeeAll = { onHoldings(HoldingsSection.WALLETS) })
+                    }
+                    Column(Modifier.pageCard()) { AllocationCard(walletRows, onOpen = { onHoldings(HoldingsSection.LOOK_THROUGH) }) }
+                }
+                spendingGlance?.let { Column(Modifier.pageCard()) { SpendingSummaryCard(it, onOpen = onSpending) } }
             }
-            if (top.isNotEmpty()) {
-                TopHoldingsCard(top, onRowClick = onWalletClick, onSeeAll = { onHoldings(HoldingsSection.WALLETS) })
-                AllocationCard(walletRows, onOpen = { onHoldings(HoldingsSection.LOOK_THROUGH) })
-            }
-            spendingGlance?.let { SpendingSummaryCard(it, onOpen = onSpending) }
         },
         core = Core,
     )

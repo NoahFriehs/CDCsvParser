@@ -72,6 +72,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.SpendingScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TaxScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.WrapUpScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.SecureWhileShown
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.pcSettings
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberReduceMotion
 import org.jetbrains.compose.resources.stringResource
 
@@ -232,7 +233,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                             // Every screen ends above the keyboard; the bottom bar it covers is not counted twice.
                             // A line of text over a whole desktop window cannot be read.
                             modifier = Modifier.padding(padding).consumeWindowInsets(padding).imePadding()
-                                .fillMaxSize().wrapContentWidth().widthIn(max = MAX_CONTENT_WIDTH),
+                                .fillMaxSize().wrapContentWidth().widthIn(max = if (pcSettings != null && NavChrome.fillsWindow(routeClass)) MAX_CARDS_WIDTH else MAX_CONTENT_WIDTH),
                             enterTransition = { enter },
                             exitTransition = { ExitTransition.None },
                             popEnterTransition = { enter },
@@ -259,6 +260,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                                         request = holdingsRequest,
                                         onRequestHandled = { holdingsRequest = null },
                                         onWalletClick = { navController.navigate(AssetsFilterRoute(it)) },
+                                        onTransactionClick = { navController.navigate(TransactionDetailRoute(it)) },
                                         onDepotPositionClick = { id, depot -> navController.navigate(AssetsFilterRoute(id, depot)) },
                                         onOpenSpending = { navController.navigate(SpendingRoute) },
                                     )
@@ -278,7 +280,10 @@ fun AppNavHost(showLoginFirst: Boolean) {
                             navigation<ActivityTab>(startDestination = TransactionsRoute) {
                                 composable<TransactionsRoute> {
                                     SecureWhileShown()
-                                    TransactionsDestination(onTransactionClick = { navController.navigate(TransactionDetailRoute(it)) })
+                                    TransactionsDestination(
+                                        onTransactionClick = { navController.navigate(TransactionDetailRoute(it)) },
+                                        onEditManual = { navController.navigate(ManualRoute) },
+                                    )
                                 }
                             }
                             navigation<MoreTab>(startDestination = MoreRoute) {
@@ -462,6 +467,9 @@ private fun tabOf(destination: NavDestination?): TopTab? {
 /** From this width on the tabs stand at the side (Material's medium window). */
 private val RAIL_FROM = 600.dp
 private val MAX_CONTENT_WIDTH = 840.dp
+
+/** Columns of cards and a list with its detail. */
+private val MAX_CARDS_WIDTH = 2000.dp
 
 /** The blocking "Please wait" dialog while the file picker / import dispatch runs. */
 @Composable

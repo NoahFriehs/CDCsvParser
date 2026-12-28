@@ -84,6 +84,7 @@ internal fun WalletRowView(row: WalletRow, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .openRow(row.walletId)
             .clickable(onClick = onClick)
             .padding(vertical = 6.dp)
             .semantics(mergeDescendants = true) { contentDescription = rowA11y },

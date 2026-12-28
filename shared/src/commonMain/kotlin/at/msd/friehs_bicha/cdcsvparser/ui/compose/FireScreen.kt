@@ -144,7 +144,7 @@ fun FireSummaryCard(fire: FireOverview, onClick: () -> Unit) {
     Card(
         shape = CardCorners,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().clip(CardCorners).clickable(onClick = onClick),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(stringResource(Res.string.fire_card_title), style = MaterialTheme.typography.titleMedium)

@@ -128,18 +128,17 @@ fun TaxScreen(
     // Keyed on the model post too: the wallets can land after the overview.
     val fundNames = remember(overview, model) { Securities.fundNames(Core.walletsFeed.value.orEmpty()) }
 
-    Column(
+    CardColumns(
         modifier = Modifier
             .fillMaxSize()
             .pcVerticalScroll(rememberScrollState())
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         TaxDisclaimer()
         val o = overview
         if (o == null) {
             Text(stringResource(Res.string.tax_loading), style = MaterialTheme.typography.bodyMedium)
-            return@Column
+            return@CardColumns
         }
         // A tapped figure opens its rows; a figure without rows is not tappable.
         fun open(ref: String, label: String): (() -> Unit)? =
@@ -217,7 +216,7 @@ fun TaxScreen(
                     )
                 }
                 CheckCard(taxData, ::open) { editingPrice = it }
-                return@Column
+                return@CardColumns
             }
             val missingInYear = o.incomplete[shown]
             TaxYearNotes(o, shown, ::open)

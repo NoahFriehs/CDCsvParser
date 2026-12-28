@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -158,12 +157,11 @@ fun SpendingScreen(
         }
     }
 
-    Column(
+    CardColumns(
         modifier = Modifier
             .fillMaxSize()
             .pcVerticalScroll(rememberScrollState())
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         // Without any card file there is nothing to break down: say what to import.
         if (hasCardData == false) {
@@ -178,7 +176,7 @@ fun SpendingScreen(
                 link = stringResource(Res.string.empty_how_to_get),
                 onLink = { guide = true },
             )
-            return@Column
+            return@CardColumns
         }
         MonthSelector(
             month = month,

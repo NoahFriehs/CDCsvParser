@@ -199,7 +199,7 @@ fun LookThroughContent(
     onEditSplit: (isin: String) -> Unit,
     rows: List<WalletRow> = emptyList(),
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    CardColumns {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
                 selected = dimension == null,
@@ -218,7 +218,7 @@ fun LookThroughContent(
         }
         if (dimension == null) {
             PositionShares(rows)
-            return@Column
+            return@CardColumns
         }
         if (refreshing) {
             Text(stringResource(Res.string.lookthrough_refreshing), style = MaterialTheme.typography.bodySmall)
@@ -226,14 +226,14 @@ fun LookThroughContent(
         val s = state
         if (s == null) {
             Text(stringResource(Res.string.tax_loading), style = MaterialTheme.typography.bodyMedium)
-            return@Column
+            return@CardColumns
         }
         if (s.data.unpriced.isNotEmpty()) {
             UnpricedNote(s.data.unpriced)
         }
         if (s.data.totalEur <= 0.0) {
             SectionEmpty(stringResource(Res.string.lookthrough_empty))
-            return@Column
+            return@CardColumns
         }
         TaxCard(stringResource(dimensionLabel(dimension))) {
             var shown by rememberSaveable(dimension) { mutableIntStateOf(MAX_SLICES) }
