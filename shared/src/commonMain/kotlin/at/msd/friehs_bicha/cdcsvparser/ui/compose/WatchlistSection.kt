@@ -121,6 +121,8 @@ fun WatchlistSection() {
             help = stringResource(Res.string.watchlist_help),
             addLabel = stringResource(Res.string.assets_add),
             onAdd = { adding = true },
+            // Before the list was read nobody can say whether it is on it already.
+            addEnabled = loaded != null,
         )
         if (items.isEmpty()) SectionEmpty(stringResource(if (loaded == null) Res.string.tax_loading else Res.string.watchlist_empty))
         items.forEach { item ->

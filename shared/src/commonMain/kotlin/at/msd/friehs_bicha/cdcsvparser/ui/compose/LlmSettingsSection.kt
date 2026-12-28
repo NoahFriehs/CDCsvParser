@@ -90,6 +90,8 @@ fun LlmSettingsSection() {
                     selected = provider == option,
                     onClick = {
                         probe = null
+                        // The typed key belongs to the provider before.
+                        ServicePrefs.llmKeyTyping.flush()
                         ServicePrefs.llmProvider = option
                         provider = ServicePrefs.llmProvider
                         baseUrl = ServicePrefs.llmBaseUrl
@@ -157,8 +159,16 @@ fun LlmSettingsSection() {
         ApiKeyField(
             label = stringResource(if (anthropic) Res.string.llm_key else Res.string.llm_key_optional),
             value = apiKey,
-            onValueChange = { apiKey = it; probe = null; keyStored = ServicePrefs.storeLlmApiKey(it) },
-            onClear = { apiKey = ""; probe = null; keyStored = ServicePrefs.storeLlmApiKey("") },
+            onValueChange = { typed ->
+                apiKey = typed
+                probe = null
+                ServicePrefs.llmKeyTyping.later { keyStored = ServicePrefs.storeLlmApiKey(typed) }
+            },
+            onClear = {
+                apiKey = ""
+                probe = null
+                ServicePrefs.llmKeyTyping.later { keyStored = ServicePrefs.storeLlmApiKey("") }
+            },
             stored = keyStored,
         )
         Spacer(Modifier.height(8.dp))

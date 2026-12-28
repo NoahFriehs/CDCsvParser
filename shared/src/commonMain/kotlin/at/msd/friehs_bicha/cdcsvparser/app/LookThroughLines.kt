@@ -119,6 +119,22 @@ object LookThroughLines {
         return out.toList()
     }
 
+    /** What the split editor stores: every dimension with a text, or the first one it cannot read ([invalid]). */
+    class SplitsToSave(val splits: List<Pair<Dimension, List<Pair<String, Double>>>>, val invalid: Dimension? = null)
+
+    /** [typed] = the texts the user changed, [shown] = the dimension in view with its [text]; [stored] = the ones with a split already. */
+    fun splitsToSave(
+        typed: Map<Dimension, String>,
+        shown: Dimension,
+        text: String,
+        stored: Set<Dimension>,
+        regionNames: Map<String, String>,
+    ): SplitsToSave {
+        val texts = typed.filter { (dim, t) -> t.isNotBlank() || dim in stored } + (shown to text)
+        val splits = texts.map { (dim, t) -> dim to (parseSplit(t, dim, regionNames) ?: return SplitsToSave(emptyList(), dim)) }
+        return SplitsToSave(splits)
+    }
+
     /** The editor's text of existing weights. */
     fun splitText(weights: List<Pair<String, Double>>): String =
         weights.joinToString(", ") { (k, v) -> "$k " + LiabilityLine.formatDecimal(v) }

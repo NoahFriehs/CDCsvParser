@@ -158,9 +158,11 @@ fun LookThroughSection() {
         SplitDialog(
             fundName = s.fundNames[isin] ?: isin,
             existing = { dim -> s.splits[isin to dim] },
-            onSave = { dim, weights ->
+            onSave = { splits ->
                 scope.launch {
-                    val ok = coreOrBusy { CoreService.sheetUpsert(LookThroughLines.splitLine(isin, dim, weights)) } ?: return@launch
+                    val ok = coreOrBusy {
+                        splits.map { (dim, weights) -> CoreService.sheetUpsert(LookThroughLines.splitLine(isin, dim, weights)) }.all { it }
+                    } ?: return@launch
                     // A rejected split keeps the dialog open: closing it would read as saved.
                     if (!ok) {
                         snackbar?.showSnackbar(saveFailed)
@@ -354,7 +356,7 @@ private fun FundRow(p: LookThroughLines.Position, s: LookThroughState, onEditSpl
 private fun SplitDialog(
     fundName: String,
     existing: (Dimension) -> List<Pair<String, Double>>?,
-    onSave: (Dimension, List<Pair<String, Double>>) -> Unit,
+    onSave: (List<Pair<Dimension, List<Pair<String, Double>>>>) -> Unit,
     onRemove: (Dimension) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -362,7 +364,7 @@ private fun SplitDialog(
     // One text per dimension: looking at another one keeps what was typed.
     val typed = remember { mutableStateMapOf<Dimension, String>() }
     val text = typed[dim] ?: existing(dim)?.let(LookThroughLines::splitText).orEmpty()
-    var invalid by remember(dim) { mutableStateOf(false) }
+    var invalid by remember { mutableStateOf<Dimension?>(null) }
     val regionNames = LookThroughLines.REGIONS.associateBy { regionLabel(it) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -379,10 +381,10 @@ private fun SplitDialog(
                     value = text,
                     onValueChange = {
                         typed[dim] = it
-                        invalid = false
+                        invalid = null
                     },
-                    isError = invalid,
-                    supportingText = if (invalid) {
+                    isError = invalid == dim,
+                    supportingText = if (invalid == dim) {
                         { Text(stringResource(Res.string.lookthrough_split_invalid)) }
                     } else {
                         null
@@ -393,8 +395,11 @@ private fun SplitDialog(
         },
         confirmButton = {
             TextButton(onClick = {
-                val weights = LookThroughLines.parseSplit(text, dim, regionNames)
-                if (weights == null) invalid = true else onSave(dim, weights)
+                val stored = LookThroughLines.SPLIT_DIMENSIONS.filterTo(HashSet()) { existing(it) != null }
+                val out = LookThroughLines.splitsToSave(typed, dim, text, stored, regionNames)
+                invalid = out.invalid
+                // The one that cannot be read comes into view.
+                out.invalid?.let { dim = it } ?: onSave(out.splits)
             }) { Text(stringResource(Res.string.tax_deemed_save)) }
         },
         dismissButton = {

@@ -13,6 +13,10 @@ import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.LLM_API_KEY
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.LLM_BASE_URL
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.LLM_MODEL
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.LLM_PROVIDER
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.SupervisorJob
 
 /**
  * The outside services: the price API keys, the summary model's endpoint
@@ -63,6 +67,9 @@ object ServicePrefs {
     /** The key for the summary endpoint ("" = none; a local server may need none). */
     val llmApiKey: String
         get() = SecretStore.get(ofProvider(LLM_API_KEY)).ifEmpty { secret(LLM_API_KEY) }
+
+    /** The key as it is typed in Settings: one write per key, off the main thread, also when the page is left. */
+    val llmKeyTyping = StoreAfterPause(CoroutineScope(SupervisorJob() + Dispatchers.IO))
 
     fun storeLlmApiKey(value: String): Boolean {
         if (llmProvider != null) splitSharedLlmValues()

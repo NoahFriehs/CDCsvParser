@@ -103,6 +103,13 @@ object SpendingLines {
         return months to open
     }
 
+    /** [months] with the month to show: the [picked] one while it is in the list, else the one to open on. */
+    fun openMonth(withData: List<YearMonth>, now: YearMonth, picked: YearMonth?): Pair<List<YearMonth>, Int> {
+        val (all, open) = months(withData, now)
+        val kept = all.indexOf(picked)
+        return all to if (kept >= 0) kept else open
+    }
+
     /** [months] (newest first) with [month] in it, and its index: a month of the history may have no data of its own. */
     fun showMonth(months: List<YearMonth>, month: YearMonth): Pair<List<YearMonth>, Int> {
         val all = if (month in months) months else (months + month).sortedDescending()
