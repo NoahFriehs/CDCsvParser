@@ -48,6 +48,8 @@ kotlin {
         withHostTest { isReturnDefaultValues = true }
     }
 
+    jvm("desktop")
+
     listOf(iosArm64() to "iphoneos", iosSimulatorArm64() to "iphonesimulator").forEach { (target, sysroot) ->
         target.binaries.framework {
             baseName = "Shared"
@@ -90,6 +92,21 @@ kotlin {
             // Charts.
             implementation("com.patrykandpatrick.vico:compose-m3:3.4.0")
         }
+        // Plain JVM code of Android and the desktop; Skia, which draws on iOS and the desktop. Folders, not
+        // intermediate source sets: each target compiles them with its own libraries.
+        androidMain { kotlin.srcDir("src/jvmSharedMain/kotlin") }
+        getByName("desktopMain") {
+            kotlin.srcDir("src/jvmSharedMain/kotlin")
+            kotlin.srcDir("src/skikoMain/kotlin")
+            dependencies {
+                implementation("io.ktor:ktor-client-okhttp:3.6.3")
+                implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
+                // The line of pdfbox-android, so a statement gives the same lines as on the phone.
+                implementation("org.apache.pdfbox:pdfbox:2.0.35")
+                api(compose.desktop.currentOs)
+            }
+        }
+        getByName("desktopTest").dependencies { implementation(kotlin("test-junit")) }
         androidMain.dependencies {
             implementation("io.ktor:ktor-client-okhttp:3.6.3")
             // The system pickers and the permission request of the screens.
@@ -102,6 +119,7 @@ kotlin {
         }
         iosMain {
             kotlin.srcDir(if (isMac) "src/iosCoreMain/kotlin" else "src/iosNoCoreMain/kotlin")
+            kotlin.srcDir("src/skikoMain/kotlin")
             dependencies {
                 implementation("io.ktor:ktor-client-darwin:3.6.3")
             }
@@ -115,6 +133,25 @@ kotlin {
             implementation("io.ktor:ktor-client-mock:3.6.3")
         }
     }
+}
+
+/** The C++ core with its JNI entry for this computer's JVM: the desktop app loads it by path. */
+val buildDesktopCore by tasks.registering(Exec::class) {
+    val project = rootProject.file("desktopApp/core")
+    val out = layout.buildDirectory.dir("core/desktop").get().asFile
+    inputs.dir(coreSources)
+    inputs.dir(project)
+    outputs.file(File(out, System.mapLibraryName("cdcsvparser")))
+    val cmake = providers.gradleProperty("cmake").orElse("cmake").get()
+    commandLine(
+        "bash", "-c",
+        "'$cmake' -S '$project' -B '$out' -DCMAKE_BUILD_TYPE=Release -DJAVA_HOME='${System.getProperty("java.home")}' && '$cmake' --build '$out' -j 4",
+    )
+}
+
+tasks.named<Test>("desktopTest") {
+    dependsOn(buildDesktopCore)
+    systemProperty("cdcsvparser.core", layout.buildDirectory.file("core/desktop/${System.mapLibraryName("cdcsvparser")}").get().asFile.path)
 }
 
 // CI picks an installed simulator (the runner image decides which exist).

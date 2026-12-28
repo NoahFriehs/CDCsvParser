@@ -276,7 +276,7 @@ object PreferenceStore {
     }
 
     /** Sets every key of [values] (null = back to "never set") in one write; the job ends when it is on the disk. */
-    internal fun replace(values: Map<String, Any?>): Job {
+    fun replace(values: Map<String, Any?>): Job {
         awaitLoaded()
         synchronized(cacheLock) {
             values.forEach { (key, value) ->
