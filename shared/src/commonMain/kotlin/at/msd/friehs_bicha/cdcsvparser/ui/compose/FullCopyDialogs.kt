@@ -28,6 +28,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_replace_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_save
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_save_note
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_wrong_password
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.SecureWhileShown
 import org.jetbrains.compose.resources.stringResource
 
 /** The shortest password a full copy takes: the file lies wherever the user puts it, and can be tried without end. */
@@ -39,6 +40,8 @@ internal fun FullCopySaveDialog(onSave: (password: String) -> Unit, onDismiss: (
     // Plain remember: the saveable one would write the password into the activity's saved state.
     var password by remember { mutableStateOf("") }
     var again by remember { mutableStateOf("") }
+    // From the start, not with "Show": a dialog takes the flag over only when it is composed as a whole.
+    SecureWhileShown()
     val problem = when {
         password.length < MIN_COPY_PASSWORD -> Res.string.full_copy_password_short
         again.isNotEmpty() && again != password -> Res.string.full_copy_password_differs
@@ -72,6 +75,7 @@ internal fun FullCopySaveDialog(onSave: (password: String) -> Unit, onDismiss: (
 @Composable
 internal fun FullCopyOpenDialog(day: String, wrongPassword: Boolean, onOpen: (password: String) -> Unit, onDismiss: () -> Unit) {
     var password by remember { mutableStateOf("") }
+    SecureWhileShown()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.full_copy_replace_title)) },

@@ -1798,5 +1798,5 @@
     <string name="full_copy_wrong_password">Falsches Passwort, oder die Datei ist beschädigt.</string>
     <string name="full_copy_opened">Die Datei wurde geöffnet.</string>
     <string name="full_copy_not_opened">Die Datei konnte nicht geöffnet werden. Es wurde nichts geändert.</string>
-    <string name="full_copy_use_settings">Das ist eine gesicherte Kopie der ganzen App. Öffnen Sie sie unter Einstellungen › Daten.</string>
+    <string name="full_copy_use_settings">Das ist eine gesicherte Kopie der ganzen App. Öffnen Sie sie unter Einstellungen › Daten &amp; Sicherung.</string>
 </resources>

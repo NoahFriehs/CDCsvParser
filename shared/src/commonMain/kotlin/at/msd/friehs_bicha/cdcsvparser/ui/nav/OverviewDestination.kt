@@ -138,6 +138,9 @@ class OverviewViewModel(private val core: CoreSource = Core) : ViewModel() {
     var chartWalletScope by mutableStateOf(UiPrefs.chartScope.ifEmpty { null })
         private set
 
+    /** An opened copy brought its own choice. */
+    fun readChartScope() { chartWalletScope = UiPrefs.chartScope.ifEmpty { null } }
+
     fun showInChart(currency: String?) {
         chartWalletScope = currency
         UiPrefs.chartScope = currency.orEmpty()
@@ -468,6 +471,11 @@ fun OverviewDestination(
     val newestHistoryFile by ImportDispatch.newestHistoryFile.collectAsState()
     val fxUnconverted by CoreFx.unconverted.collectAsState()
 
+    // Outside the empty page: that one is gone as soon as the opened copy's figures arrive, before the outcome is told.
+    val fullCopy = rememberFullCopy(snackbarHostState, shellScope, onOpened = {
+        hero.onResume()
+        viewModel.readChartScope()
+    })
     if (viewModel.data == null && !viewModel.isParsing) {
         OverviewEmptyScreen(
             summary = hero.summary,
@@ -477,7 +485,7 @@ fun OverviewDestination(
             onHistoryClick = imports.openHistory,
             onLoadFromDbClick = ImportDispatch::loadFromCloud,
             onNetWorthClick = onNetWorth,
-            onOpenCopyClick = rememberFullCopy(snackbarHostState, shellScope)?.onOpen,
+            onOpenCopyClick = fullCopy?.onOpen,
         )
         return
     }

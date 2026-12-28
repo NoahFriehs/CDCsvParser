@@ -56,6 +56,10 @@ object ServicePrefs {
         get() = llmText(LLM_MODEL)
         set(value) = setLlmText(LLM_MODEL, value)
 
+    /** Every provider's own address and model, by their stored keys (never an API key). */
+    val llmTextKeys: Set<String> = LlmSummary.Provider.entries
+        .flatMap { provider -> listOf(LLM_BASE_URL, LLM_MODEL).map { ofProvider(it, provider) } }.toSet()
+
     /** The key for the summary endpoint ("" = none; a local server may need none). */
     val llmApiKey: String
         get() = SecretStore.get(ofProvider(LLM_API_KEY)).ifEmpty { secret(LLM_API_KEY) }

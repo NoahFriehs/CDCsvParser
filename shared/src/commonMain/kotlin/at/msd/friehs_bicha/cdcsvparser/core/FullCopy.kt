@@ -2,6 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.core
 
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.CcDeepLedger
+import at.msd.friehs_bicha.cdcsvparser.price.DisplayRates
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ImportDispatch
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
@@ -9,6 +10,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import at.msd.friehs_bicha.cdcsvparser.util.PasswordCipher
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceStore
+import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
 import at.msd.friehs_bicha.cdcsvparser.util.deleteRecursively
 import at.msd.friehs_bicha.cdcsvparser.util.exists
 import at.msd.friehs_bicha.cdcsvparser.util.isFile
@@ -78,7 +80,7 @@ object FullCopy {
         PreferenceHelper.LLM_PROVIDER, PreferenceHelper.LLM_BASE_URL, PreferenceHelper.LLM_MODEL,
         PreferenceHelper.COMBINED_SELECTION, PreferenceHelper.MODEL_FILES, PreferenceHelper.FILE_TYPES, PreferenceHelper.FILE_PROFILES,
         PreferenceHelper.PARTIAL_IMPORT_FILES,
-    )
+    ) + ServicePrefs.llmTextKeys
 
     /** What stays as it is on the device that opens a copy. */
     internal val KEPT_SETTINGS = setOf(
@@ -214,6 +216,8 @@ object FullCopy {
         CoreService.forgetLastParse()
         QuoteStores.rereadAll()
         PriceHistoryPass.reset()
+        // Before the post: its texts are formatted in the copy's currency.
+        DisplayRates.applySaved()
         CoreService.isRunning = true
         core.checkAndSetModes()
         core.provideDataToActivity()

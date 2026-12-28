@@ -1808,5 +1808,5 @@
     <string name="full_copy_wrong_password">Wrong password, or the file is damaged.</string>
     <string name="full_copy_opened">The file was opened.</string>
     <string name="full_copy_not_opened">The file could not be opened. Nothing was changed.</string>
-    <string name="full_copy_use_settings">This is a saved copy of the whole app. Open it in Settings › Data.</string>
+    <string name="full_copy_use_settings">This is a saved copy of the whole app. Open it in Settings › Data &amp; backup.</string>
 </resources>

@@ -1,6 +1,15 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
+import at.msd.friehs_bicha.cdcsvparser.app.LlmSummary
 import at.msd.friehs_bicha.cdcsvparser.core.CoreCodec.Companion.RS
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_opened
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_save_failed
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_saved
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.FullCopyViewModel
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.SaveTarget
+import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
+import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ImportDispatch
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
@@ -11,7 +20,15 @@ import at.msd.friehs_bicha.cdcsvparser.util.SessionFiles
 import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.passwordCipher
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.files.Path
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -30,6 +47,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 
 /** The full copy's file, and the exchange of what is on the device over a core that keeps its rows in the save files. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class FullCopyTest {
 
     @get:Rule
@@ -183,7 +201,7 @@ class FullCopyTest {
         val keys = Regex("""const val (\w+) = "([^"]+)"""")
             .findAll(File("src/commonMain/kotlin/at/msd/friehs_bicha/cdcsvparser/util/PreferenceHelper.kt").readText())
             .associate { it.groupValues[1] to it.groupValues[2] } - "PREFS_NAME"
-        assertEquals(keys.values.toSet(), FullCopy.COPIED_SETTINGS + FullCopy.KEPT_SETTINGS)
+        assertEquals(keys.values.toSet(), FullCopy.COPIED_SETTINGS + FullCopy.KEPT_SETTINGS - ServicePrefs.llmTextKeys)
         assertEquals(emptySet<String>(), FullCopy.COPIED_SETTINGS intersect FullCopy.KEPT_SETTINGS)
         // A copy never holds a secret or loosens what protects the device that opens it.
         listOf("key", "password", "privacy", "secure", "keep_no").forEach { word ->
@@ -244,6 +262,85 @@ class FullCopyTest {
         }
         val closed = "closed, old file there: true"
         assertEquals(listOf(closed, "open, start over: false", closed, "open, start over: true"), calls)
+    }
+
+    /** A place that stores what [kept] makes of the bytes. */
+    private fun place(kept: (ByteArray) -> ByteArray = { it }) = object : SaveTarget {
+        var bytes = ByteArray(0)
+        override fun write(bytes: ByteArray) { this.bytes = kept(bytes) }
+        override fun read() = bytes
+    }
+
+    @Test
+    fun aChosenPlaceAlwaysGetsAnAnswer() = runBlocking {
+        assertNull("cancelled", FullCopyViewModel().writeCopy(null))
+        // The process ended behind the system's save page: the place is there, the copy is not.
+        assertEquals(Res.string.full_copy_save_failed, FullCopyViewModel().writeCopy(place()))
+    }
+
+    @Test
+    fun aCopyThatWasNotStoredWholeIsNotCalledSaved() = runBlocking {
+        suspend fun saveTo(target: SaveTarget) = FullCopyViewModel().let { vm ->
+            assertNull(vm.makeCopy("correct horse"))
+            vm.writeCopy(target)
+        }
+        assertEquals(Res.string.full_copy_saved, saveTo(place()))
+        assertEquals(Res.string.full_copy_save_failed, saveTo(place { it.copyOf(it.size / 2) }))
+        val unreadable = object : SaveTarget {
+            override fun write(bytes: ByteArray) = Unit
+            override fun read(): ByteArray = throw java.io.IOException("write only")
+        }
+        assertEquals(Res.string.full_copy_save_failed, saveTo(unreadable))
+    }
+
+    /** A new font size recreates the activity while the core exchanges the files. */
+    @Test
+    fun anOpeningOutlivesTheScreenThatAskedForIt() = runBlocking {
+        Dispatchers.setMain(Dispatchers.Unconfined)
+        try {
+            val vm = FullCopyViewModel()
+            val screen = launch(Dispatchers.Default, start = CoroutineStart.LAZY) { vm.openCopy(header(write()), "correct horse") }
+            core.onLoad = { screen.cancel() }
+            screen.join()
+            withTimeoutOrNull(10_000) { while (vm.copyStep != null) delay(10) }
+            assertNull("still waiting", vm.copyStep)
+            assertEquals(listOf("goal"), core.sheet)
+            assertEquals(Res.string.full_copy_opened, vm.outcome)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun theCopiedCurrencyShowsAtOnce() = runBlocking {
+        val c = copy()
+        val settings = JsonObject(c.settings + (PreferenceHelper.DISPLAY_CURRENCY to JsonPrimitive("USD")))
+        val rate = entry("stock_prices.json", """{"fx":{"USD":{"currentEur":0.9,"fetchedAtSec":1700000000,"daily":{"19675":0.9}}}}""")
+        try {
+            assertEquals(FullCopy.Opened.DONE, FullCopy.open(FullCopyFile.Content(c.modes, settings, c.files + rate)))
+            assertEquals("USD", DisplayCurrency.code)
+        } finally {
+            DisplayCurrency.apply("EUR", null, emptyList())
+        }
+    }
+
+    @Test
+    fun aCopyNamesTheAssistantsServerButNotItsKey() = runBlocking {
+        ServicePrefs.llmProvider = LlmSummary.Provider.LOCAL
+        ServicePrefs.llmBaseUrl = "http://10.0.0.2:8080"
+        ServicePrefs.llmModel = "qwen"
+        val read = FullCopyFile.open(header(FullCopy.create("correct horse", cipher)!!), "correct horse", cipher)!!
+        assertEquals(setOf("LOCAL", "http://10.0.0.2:8080", "qwen"),
+            read.settings.filterKeys { it.startsWith("llm_") }.values.map { (it as JsonPrimitive).content }.toSet())
+    }
+
+    @Test
+    fun theHintNamesThePageByItsTitle() {
+        for (values in listOf("values", "values-de")) {
+            val text = File("src/commonMain/composeResources/$values/strings.xml").readText()
+            fun of(name: String) = Regex("<string name=\"$name\">(.*?)</string>").find(text)!!.groupValues[1]
+            assertTrue(values, of("settings_page_data") in of("full_copy_use_settings"))
+        }
     }
 
     @Test
