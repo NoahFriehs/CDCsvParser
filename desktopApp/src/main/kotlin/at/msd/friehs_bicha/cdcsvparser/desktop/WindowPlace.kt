@@ -11,12 +11,15 @@ import java.io.File
 import java.util.Properties
 
 /** Where the window stood when the app was closed; a place no screen shows any more is forgotten. */
-class WindowPlace(private val file: File) {
+class WindowPlace(private val file: File, scale: Float = 1f) {
+    /** The content is drawn larger than Java knows: a first window grows with it. */
+    val scale = scale.coerceAtLeast(1f)
+
     private val stored = Properties().apply { runCatching { file.inputStream().use(::load) } }
 
     private fun number(key: String) = stored.getProperty(key)?.toFloatOrNull()?.takeIf { it.isFinite() }
 
-    val size: DpSize = DpSize((number("width") ?: 1100f).coerceIn(360f, 8000f).dp, (number("height") ?: 800f).coerceIn(480f, 8000f).dp)
+    val size: DpSize = DpSize((number("width") ?: (1100f * this.scale)).coerceIn(360f, 8000f).dp, (number("height") ?: (800f * this.scale)).coerceIn(480f, 8000f).dp)
 
     val placement: WindowPlacement = if (stored.getProperty("maximized") == "true") WindowPlacement.Maximized else WindowPlacement.Floating
 

@@ -3,6 +3,7 @@ package at.msd.friehs_bicha.cdcsvparser.desktop
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -11,6 +12,8 @@ import androidx.compose.ui.draganddrop.DragAndDropEvent
 import androidx.compose.ui.draganddrop.DragAndDropTarget
 import androidx.compose.ui.draganddrop.DragData
 import androidx.compose.ui.draganddrop.dragData
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
@@ -26,6 +29,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.platform.dialogOwner
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.pickedFileOf
 import java.awt.Dimension
 import java.awt.EventQueue
+import java.awt.GraphicsEnvironment
 import java.io.File
 import java.net.URI
 import kotlin.system.exitProcess
@@ -40,7 +44,7 @@ fun main(args: Array<String>) {
         System.setProperty(JniCoreNative.LIBRARY_PATH, File(it, System.mapLibraryName("cdcsvparser")).path)
     }
     DesktopApp.start(folder, debug = false)
-    val place = WindowPlace(File(folder, "window.properties"))
+    val place = WindowPlace(File(folder, "window.properties"), DesktopScale.factor / javaScale())
     application {
         val state = rememberWindowState(size = place.size, position = place.position, placement = place.placement)
         Window(
@@ -62,7 +66,7 @@ fun main(args: Array<String>) {
             icon = painterResource(Res.drawable.ic_brand),
         ) {
             DisposableEffect(window) {
-                window.minimumSize = Dimension(MIN_WIDTH, MIN_HEIGHT)
+                window.minimumSize = Dimension((MIN_WIDTH * place.scale).toInt(), (MIN_HEIGHT * place.scale).toInt())
                 dialogOwner = window
                 val comeForward = {
                     EventQueue.invokeLater {
@@ -75,11 +79,19 @@ fun main(args: Array<String>) {
                 DesktopApp.notifier.onClick = comeForward
                 onDispose { dialogOwner = null }
             }
-            CdcsvTheme { Box(Modifier.fillMaxSize().filesDropped()) { AppNavHost(showLoginFirst = false) } }
+            val java = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(maxOf(java.density, DesktopScale.factor), java.fontScale)) {
+                CdcsvTheme { Box(Modifier.fillMaxSize().filesDropped()) { AppNavHost(showLoginFirst = false) } }
+            }
         }
     }
     exitProcess(0)
 }
+
+/** What Java scales windows by on its own. */
+private fun javaScale(): Float = runCatching {
+    GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.defaultConfiguration.defaultTransform.scaleX.toFloat()
+}.getOrDefault(1f)
 
 private const val MIN_WIDTH = 360
 private const val MIN_HEIGHT = 480
