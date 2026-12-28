@@ -517,6 +517,33 @@ class FullCopyTest {
         assertOld()
     }
 
+    /** With coin prices in the cache the pass never asks for the symbols: its first question loads the save. */
+    @Test
+    fun anyFirstQuestionReadsTheSaveAfterTheRepair() {
+        for (ask in listOf<() -> Unit>({ CoreService.query("OPEN") }, { CoreService.sheetLines("L") }, { CoreService.instance.init("", CoreService.savePath) })) {
+            interrupted("swap", aside = 5, placed = 5)
+            core.rows = emptyList()
+            core.sheet = emptyList()
+            CoreService.isRunning = false
+            CoreService.onCoreThread(ask)
+            assertEquals(listOf("old1", "old2"), core.rows)
+            assertEquals(listOf("loan"), core.sheet)
+            assertOld()
+        }
+    }
+
+    /** Killed before the new save was in place: there is no save to see, and the repair must still come first. */
+    @Test
+    fun aSaveThatIsStillAsideIsPutBackBeforeAnEmptyCoreStarts() {
+        interrupted("swap", aside = 5, placed = 0)
+        core.rows = emptyList()
+        core.sheet = emptyList()
+        CoreService.isRunning = false
+        CoreService.query("OPEN")
+        assertEquals(listOf("old1", "old2"), core.rows)
+        assertOld()
+    }
+
     @Test
     fun halfWrittenNewFilesAreThrownAway() {
         f("copy_new/save").mkdirs()
