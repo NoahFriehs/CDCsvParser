@@ -33,6 +33,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.donutSlices
 import at.msd.friehs_bicha.cdcsvparser.ui.display.formatTransactionDate
 import at.msd.friehs_bicha.cdcsvparser.ui.display.partSummaries
 import at.msd.friehs_bicha.cdcsvparser.ui.display.positionShares
+import at.msd.friehs_bicha.cdcsvparser.ui.display.sliceName
 import at.msd.friehs_bicha.cdcsvparser.ui.display.priceRows
 import at.msd.friehs_bicha.cdcsvparser.ui.display.rowKindLabel
 import at.msd.friehs_bicha.cdcsvparser.ui.display.shownTransactionHash
@@ -711,6 +712,14 @@ class RowModelsTest {
         assertEquals(listOf(3, 2), shares.map { it.walletId })
         assertEquals(listOf(75.0, 25.0), shares.map { it.percent })
         assertTrue(positionShares(emptyList()).isEmpty())
+    }
+
+    @Test
+    fun theDonutNamesAFundNotItsIsin() {
+        val fund = walletRow(Wallet(1, "IE0003XJA0J9", 1.0)).copy(title = "Amundi Prime All Country World UCITS ETF Acc", assetValue = 10.0)
+        assertTrue(fund.sliceName.startsWith("Amundi Prime"), fund.sliceName)
+        assertEquals(fund.sliceName, positionShares(listOf(fund)).single().name)
+        assertEquals("BTC", walletRow(Wallet(2, "BTC", 1.0)).sliceName)
     }
 
     private fun giro(eur: Double) =
