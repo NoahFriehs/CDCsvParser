@@ -3,8 +3,6 @@ package at.msd.friehs_bicha.cdcsvparser.ui.compose
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -15,10 +13,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.app.networth.NetWorthBridge
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
@@ -43,7 +38,6 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_bridge_title
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
-import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.data.CandlestickCartesianLayerModel
 import com.patrykandpatrick.vico.compose.cartesian.data.CartesianChartModel
 import com.patrykandpatrick.vico.compose.cartesian.layer.CandlestickCartesianLayer
@@ -225,15 +219,6 @@ private fun BridgeChart(
             "${bars[i].label}: ${amountText(if (bars[i].total) to else to - from)}"
         },
     ) {
-        CartesianChartHost(
-            chart = chart,
-            model = model,
-            scrollState = rememberFixedScroll(),
-            zoomState = rememberFitZoom(),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(chartHeight(200.dp))
-                .clearAndSetSemantics { contentDescription = a11yDescription },
-        )
+        FixedChart(chart, model, height = 200.dp, description = a11yDescription)
     }
 }

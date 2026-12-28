@@ -1,7 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -12,14 +10,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
-import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.axis.Axis
 import com.patrykandpatrick.vico.compose.cartesian.axis.HorizontalAxis
 import com.patrykandpatrick.vico.compose.cartesian.data.CartesianChartModel
@@ -153,24 +148,16 @@ internal fun ChartLine(
             probe.indexAt(at.x)?.coerceIn(points.indices)?.let { points[it] }?.let { "${bucketLabel(it.key, timeFrame)}: ${amountText(it.value)}" }
         }, line = true,
     ) {
-        CartesianChartHost(
-            chart = chart,
-            model = model,
-            scrollState = rememberFixedScroll(),
-            zoomState = rememberFitZoom(),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(chartHeight(180.dp))
-                .chartTaps(drag = true) { at ->
-                    probe.indexAt(at.x)?.coerceIn(points.indices)?.let { i ->
-                        if (selected != i) {
-                            selected = i
-                            select(points[i])
-                        }
+        FixedChart(
+            chart, model, height = 180.dp, description = a11yDescription,
+            taps = Modifier.chartTaps(drag = true) { at ->
+                probe.indexAt(at.x)?.coerceIn(points.indices)?.let { i ->
+                    if (selected != i) {
+                        selected = i
+                        select(points[i])
                     }
                 }
-                // The summary rides the chart node (TalkBack reads it on focus).
-                .clearAndSetSemantics { contentDescription = a11yDescription },
+            },
         )
     }
 }
@@ -254,26 +241,19 @@ internal fun ChartMultiLine(
             (listOf(bucketLabel(grid[i], timeFrame)) + lines.map { "${seriesNames[it.series]}: ${amountText(it.values[i])}" }).joinToString("\n")
         }, line = true,
     ) {
-        CartesianChartHost(
-            chart = chart,
-            model = model,
-            scrollState = rememberFixedScroll(),
-            zoomState = rememberFitZoom(),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(chartHeight(180.dp))
-                .chartTaps(drag = true) { at ->
-                    val i = probe.indexAt(at.x)?.coerceIn(grid.indices) ?: return@chartTaps
-                    val value = probe.valueAt(at.y)
-                    val hit = drawn.filter { i < it.values.size }.minByOrNull { abs(it.values[i] - value) }
-                        ?: return@chartTaps
-                    val pick = series.indexOf(hit) to i
-                    if (selected != pick) {
-                        selected = pick
-                        select(hit.series to ChartPoint(grid[i], hit.values[i]))
-                    }
+        FixedChart(
+            chart, model, height = 180.dp, description = a11yDescription,
+            taps = Modifier.chartTaps(drag = true) { at ->
+                val i = probe.indexAt(at.x)?.coerceIn(grid.indices) ?: return@chartTaps
+                val value = probe.valueAt(at.y)
+                val hit = drawn.filter { i < it.values.size }.minByOrNull { abs(it.values[i] - value) }
+                    ?: return@chartTaps
+                val pick = series.indexOf(hit) to i
+                if (selected != pick) {
+                    selected = pick
+                    select(hit.series to ChartPoint(grid[i], hit.values[i]))
                 }
-                .clearAndSetSemantics { contentDescription = a11yDescription },
+            },
         )
     }
 }

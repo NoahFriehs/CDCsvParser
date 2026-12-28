@@ -96,18 +96,7 @@ fun LiabilitiesSection(onChanged: () -> Unit = {}) {
     }
 
     val openDialog = dialog ?: return
-    LiabilityDialog(
-        state = openDialog,
-        coreRejected = section.coreRejected,
-        onCoreRejectedChange = { section.coreRejected = it },
-        onDismiss = {
-            dialog = null
-            section.coreRejected = false
-        },
-        // A refused line keeps the dialog open with the input intact.
-        saving = save.saving,
-        onSave = { line: String -> save { if (section.upsert(line) == true) dialog = null } },
-    )
+    LiabilityDialog(state = openDialog, entry = EntryDialogCalls(section, save) { dialog = null })
 }
 
 @Composable
@@ -148,11 +137,7 @@ private fun LiabilityEntryRow(
 @Composable
 private fun LiabilityDialog(
     state: LiabilityDialogState,
-    coreRejected: Boolean,
-    onCoreRejectedChange: (Boolean) -> Unit,
-    onDismiss: () -> Unit,
-    saving: Boolean,
-    onSave: (String) -> Unit,
+    entry: EntryDialogCalls,
 ) {
     val labelPlaceholder = stringResource(Res.string.liabilities_field_label)
     val principalPlaceholder = stringResource(Res.string.liabilities_field_principal)
@@ -181,13 +166,13 @@ private fun LiabilityDialog(
 
     fun clearFlag() {
         error = null
-        onCoreRejectedChange(false)
+        entry.edited()
     }
 
     // One id per dialog: a save the core answered too late may still have landed.
     val id = remember(initial) { initial?.id ?: randomId() }
     AlertDialog(
-        onDismissRequest = { if (!saving) onDismiss() },
+        onDismissRequest = { if (!entry.saving) entry.dismiss() },
         title = { Text(stringResource(Res.string.liability_dialog_title)) },
         text = {
             Column(modifier = Modifier.pcVerticalScroll(rememberScrollState())) {
@@ -252,7 +237,7 @@ private fun LiabilityDialog(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
-                } else if (coreRejected) {
+                } else if (entry.coreRejected) {
                     Spacer(Modifier.height(8.dp))
                     Text(
                         text = stringResource(Res.string.liabilities_save_failed),
@@ -264,7 +249,7 @@ private fun LiabilityDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = !saving,
+                enabled = !entry.saving,
                 onClick = {
                     // The thin app-side pre-check of the core's contract
                     // (which field to point at), then the exact line the
@@ -286,7 +271,7 @@ private fun LiabilityDialog(
                                 decimalOf(payment)
                             },
                         )
-                        onSave(line)
+                        entry.save(line)
                     }
                 },
                 modifier = Modifier.a11yTarget(),
@@ -295,7 +280,7 @@ private fun LiabilityDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !saving, modifier = Modifier.a11yTarget()) {
+            TextButton(onClick = entry::dismiss, enabled = !entry.saving, modifier = Modifier.a11yTarget()) {
                 Text(cancelLabel)
             }
         },

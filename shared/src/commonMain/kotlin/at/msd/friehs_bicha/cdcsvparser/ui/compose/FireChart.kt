@@ -1,15 +1,10 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -18,7 +13,6 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.plusMonths
 import at.msd.friehs_bicha.cdcsvparser.util.plusYears
-import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.axis.HorizontalAxis
 import com.patrykandpatrick.vico.compose.cartesian.axis.rememberAxisLabelComponent
 import com.patrykandpatrick.vico.compose.cartesian.data.CartesianChartModel
@@ -209,16 +203,7 @@ internal fun FireChart(
             way.minByOrNull { abs(it.first - x) }?.let { (month, value) -> "${DateFormats.month(series.start.plusMonths(month.toLong()))}: ${amountText(value)}" }
         }, line = true,
     ) {
-        CartesianChartHost(
-            chart = chart,
-            model = model,
-            scrollState = rememberFixedScroll(),
-            zoomState = rememberFitZoom(),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(chartHeight(220.dp))
-                .clearAndSetSemantics { contentDescription = a11yDescription },
-        )
+        FixedChart(chart, model, height = 220.dp, description = a11yDescription)
     }
 }
 

@@ -1,7 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -11,15 +9,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.chart_series_summary
 import at.msd.friehs_bicha.cdcsvparser.ui.display.investedStepIndexes
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
-import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.data.CartesianChartModel
 import com.patrykandpatrick.vico.compose.cartesian.data.LineCartesianLayerModel
 import com.patrykandpatrick.vico.compose.cartesian.layer.LineCartesianLayer
@@ -143,28 +138,19 @@ internal fun WalletValueChart(
             probe.indexAt(at.x)?.coerceIn(points.indices)?.let { "${bucketLabel(points[it].first.toString(), TimeFrame.DAY)}: ${amountText(values[it])}" }
         }, line = true,
     ) {
-        CartesianChartHost(
-            chart = chart,
-            model = model,
-            scrollState = rememberFixedScroll(),
-            zoomState = rememberFitZoom(),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(chartHeight(160.dp))
-                .then(
-                    if (tappable) {
-                        Modifier.chartTaps { at ->
-                            // Near the dot itself: a savings plan's dots stand so close that their columns cover the plot.
-                            val near = currentMarkers.filter { it in currentValues.indices }
-                                .map { it to probe.distance(it, currentValues[it], at.x, at.y) }.minByOrNull { it.second }
-                            val hit = near?.takeIf { it.second <= hitPx }?.first
-                            hit?.let { currentPoints.getOrNull(it)?.first }?.let { markerTap?.invoke(it) }
-                        }
-                    } else {
-                        Modifier
-                    },
-                )
-                .clearAndSetSemantics { contentDescription = described },
+        FixedChart(
+            chart, model, height = 160.dp, description = described,
+            taps = if (tappable) {
+                Modifier.chartTaps { at ->
+                    // Near the dot itself: a savings plan's dots stand so close that their columns cover the plot.
+                    val near = currentMarkers.filter { it in currentValues.indices }
+                        .map { it to probe.distance(it, currentValues[it], at.x, at.y) }.minByOrNull { it.second }
+                    val hit = near?.takeIf { it.second <= hitPx }?.first
+                    hit?.let { currentPoints.getOrNull(it)?.first }?.let { markerTap?.invoke(it) }
+                }
+            } else {
+                Modifier
+            },
         )
     }
 }

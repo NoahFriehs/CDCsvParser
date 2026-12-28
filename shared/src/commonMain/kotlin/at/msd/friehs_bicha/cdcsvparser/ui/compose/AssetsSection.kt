@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -24,7 +23,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.app.AssetCategory
 import at.msd.friehs_bicha.cdcsvparser.app.NonFinancialAssetLine
@@ -113,18 +111,7 @@ fun AssetsSection(onChanged: () -> Unit = {}) {
     }
 
     val openDialog = dialog ?: return
-    AssetDialog(
-        state = openDialog,
-        coreRejected = section.coreRejected,
-        onCoreRejectedChange = { section.coreRejected = it },
-        onDismiss = {
-            dialog = null
-            section.coreRejected = false
-        },
-        // A refused line keeps the dialog open with the input intact.
-        saving = save.saving,
-        onSave = { line: String -> save { if (section.upsert(line) == true) dialog = null } },
-    )
+    AssetDialog(state = openDialog, entry = EntryDialogCalls(section, save) { dialog = null })
 }
 
 @Composable
@@ -160,11 +147,7 @@ private fun AssetEntryRow(
 @Composable
 private fun AssetDialog(
     state: AssetDialogState,
-    coreRejected: Boolean,
-    onCoreRejectedChange: (Boolean) -> Unit,
-    onDismiss: () -> Unit,
-    saving: Boolean,
-    onSave: (String) -> Unit,
+    entry: EntryDialogCalls,
 ) {
     val labelPlaceholder = stringResource(Res.string.assets_field_label)
     val categoryPlaceholder = stringResource(Res.string.assets_field_category)
@@ -186,17 +169,17 @@ private fun AssetDialog(
 
     fun clearFlag() {
         error = null
-        onCoreRejectedChange(false)
+        entry.edited()
     }
 
     // One id per dialog: a save the core answered too late may still have landed.
     val id = remember(initial) { initial?.id ?: randomId() }
     AlertDialog(
-        onDismissRequest = { if (!saving) onDismiss() },
+        onDismissRequest = { if (!entry.saving) entry.dismiss() },
         title = { Text(stringResource(Res.string.asset_dialog_title)) },
         text = {
             Column(modifier = Modifier.pcVerticalScroll(rememberScrollState())) {
-                AssetLabeledField(
+                LabeledField(
                     label = labelPlaceholder,
                     value = label,
                     onValueChange = {
@@ -239,7 +222,7 @@ private fun AssetDialog(
                         }
                     }
                 }
-                AssetLabeledField(
+                LabeledField(
                     label = valuePlaceholder,
                     value = value,
                     onValueChange = {
@@ -248,7 +231,7 @@ private fun AssetDialog(
                     },
                     numeric = true,
                 )
-                AssetLabeledField(
+                LabeledField(
                     label = notePlaceholder,
                     value = note,
                     onValueChange = {
@@ -264,7 +247,7 @@ private fun AssetDialog(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
-                } else if (coreRejected) {
+                } else if (entry.coreRejected) {
                     Spacer(Modifier.height(8.dp))
                     Text(
                         text = stringResource(Res.string.assets_save_failed),
@@ -276,7 +259,7 @@ private fun AssetDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = !saving,
+                enabled = !entry.saving,
                 onClick = {
                     // The thin app-side pre-check of the core's contract
                     // (which field to point at), then the exact line the
@@ -298,7 +281,7 @@ private fun AssetDialog(
                                 note.trim()
                             },
                         )
-                        onSave(line)
+                        entry.save(line)
                     }
                 },
                 modifier = Modifier.a11yTarget(),
@@ -307,7 +290,7 @@ private fun AssetDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !saving, modifier = Modifier.a11yTarget()) {
+            TextButton(onClick = entry::dismiss, enabled = !entry.saving, modifier = Modifier.a11yTarget()) {
                 Text(cancelLabel)
             }
         },
@@ -341,22 +324,3 @@ internal fun assetCategoryLabelRes(category: AssetCategory): StringResource =
         AssetCategory.Commodity -> Res.string.asset_category_commodity
         AssetCategory.Other -> Res.string.asset_category_other
     }
-
-@Composable
-private fun AssetLabeledField(
-    label: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    numeric: Boolean = false,
-    singleLine: Boolean = true,
-) {
-    TextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(label) },
-        singleLine = singleLine,
-        keyboardOptions = KeyboardOptions(keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text),
-        modifier = Modifier.fillMaxWidth(),
-    )
-}
-

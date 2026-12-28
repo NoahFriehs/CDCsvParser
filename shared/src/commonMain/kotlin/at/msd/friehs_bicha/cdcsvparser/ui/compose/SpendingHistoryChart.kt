@@ -1,7 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -9,13 +7,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChart
-import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.data.CartesianChartModel
 import com.patrykandpatrick.vico.compose.cartesian.data.ColumnCartesianLayerModel
 import com.patrykandpatrick.vico.compose.cartesian.decoration.HorizontalLine
@@ -105,16 +100,9 @@ internal fun SpendingHistoryChart(
             probe.indexAt(at.x)?.takeIf { it in months.indices }?.let { "${DateFormats.month(months[it].first)}: ${amountText(shown[it])}" }
         },
     ) {
-        CartesianChartHost(
-            chart = chart,
-            model = model,
-            scrollState = rememberFixedScroll(),
-            zoomState = rememberFitZoom(),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(chartHeight(180.dp))
-                .chartTaps { at -> probe.indexAt(at.x)?.takeIf { it in months.indices }?.let { select?.invoke(it) } }
-                .clearAndSetSemantics { contentDescription = a11yDescription },
+        FixedChart(
+            chart, model, height = 180.dp, description = a11yDescription,
+            taps = Modifier.chartTaps { at -> probe.indexAt(at.x)?.takeIf { it in months.indices }?.let { select?.invoke(it) } },
         )
     }
 }

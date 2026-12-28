@@ -58,19 +58,13 @@ internal fun DeemedDialog(
     onDismiss: () -> Unit,
     onChanged: () -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
     var text by remember(fund) { mutableStateOf(fund.eur?.let { TypedNumber.editText(it) }.orEmpty()) }
     var day by remember(fund) { mutableStateOf(fund.day?.toString().orEmpty()) }
     var dayInvalid by remember { mutableStateOf(false) }
     var invalid by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
 
-    fun write(block: () -> Boolean) {
-        scope.launch {
-            val ok = coreOrBusy { block() } ?: return@launch
-            if (ok) onChanged() else failed = true
-        }
-    }
+    val write = rememberCoreWrite(onLanded = onChanged, onRefused = { failed = true })
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -144,13 +138,7 @@ internal fun DeemedDialog(
 @Composable
 internal fun SecurityKindDialog(security: TaxLines.SecurityKind, label: String, onDismiss: () -> Unit, onChanged: () -> Unit) {
     var failed by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    fun write(block: () -> Boolean) {
-        scope.launch {
-            val ok = coreOrBusy { block() } ?: return@launch
-            if (ok) onChanged() else failed = true
-        }
-    }
+    val write = rememberCoreWrite(onLanded = onChanged, onRefused = { failed = true })
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(label) },
@@ -181,13 +169,7 @@ internal fun ForeignTaxDialog(year: Int, current: Double?, onDismiss: () -> Unit
     var text by remember { mutableStateOf(current?.let { E1kvLines.formAmount(it) }.orEmpty()) }
     var invalid by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    fun write(block: () -> Boolean) {
-        scope.launch {
-            val ok = coreOrBusy { block() } ?: return@launch
-            if (ok) onChanged() else failed = true
-        }
-    }
+    val write = rememberCoreWrite(onLanded = onChanged, onRefused = { failed = true })
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.e1kv_wht_title, year)) },
@@ -242,13 +224,7 @@ internal fun TaxPriceDialog(
     var text by remember { mutableStateOf(current?.let { TypedNumber.editText(it) }.orEmpty()) }
     var invalid by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    fun write(block: () -> Boolean) {
-        scope.launch {
-            val ok = coreOrBusy { block() } ?: return@launch
-            if (ok) onChanged() else failed = true
-        }
-    }
+    val write = rememberCoreWrite(onLanded = onChanged, onRefused = { failed = true })
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.tax_price_title, symbol, dayText(day))) },
@@ -288,6 +264,18 @@ internal fun TaxPriceDialog(
             }
         },
     )
+}
+
+/** Runs a write in the core; one that finds the core busy changes nothing here. */
+@Composable
+private fun rememberCoreWrite(onLanded: () -> Unit, onRefused: () -> Unit): (() -> Boolean) -> Unit {
+    val scope = rememberCoroutineScope()
+    return { block ->
+        scope.launch {
+            val ok = coreOrBusy { block() } ?: return@launch
+            if (ok) onLanded() else onRefused()
+        }
+    }
 }
 
 /** Why the typed amount was not saved: it is no amount, or the core refused it. */

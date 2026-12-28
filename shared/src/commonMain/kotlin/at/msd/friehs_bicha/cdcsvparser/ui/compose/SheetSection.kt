@@ -119,3 +119,28 @@ fun <T : Any> rememberSheetSection(
     }
     return section
 }
+
+/**
+ * What the add / edit dialog of a [section] asks of it. A refused line keeps
+ * the dialog open with the input intact; [close] takes it off the screen.
+ */
+class EntryDialogCalls(
+    private val section: SheetSection<*>,
+    private val once: SaveOnce,
+    private val close: () -> Unit,
+) {
+    val coreRejected: Boolean get() = section.coreRejected
+    val saving: Boolean get() = once.saving
+
+    /** The input changed: the refusal was about the old one. */
+    fun edited() {
+        section.coreRejected = false
+    }
+
+    fun dismiss() {
+        close()
+        section.coreRejected = false
+    }
+
+    fun save(line: String) = once { if (section.upsert(line) == true) close() }
+}

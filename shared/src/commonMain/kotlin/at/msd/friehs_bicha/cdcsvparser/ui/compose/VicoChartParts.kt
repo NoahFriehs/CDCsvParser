@@ -11,6 +11,8 @@ import kotlin.math.floor
 import com.patrykandpatrick.vico.compose.cartesian.axis.BaseAxis
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -22,11 +24,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
+import com.patrykandpatrick.vico.compose.cartesian.CartesianChart
+import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.CartesianDrawingContext
 import com.patrykandpatrick.vico.compose.cartesian.layer.CartesianLayerDimensions
 import com.patrykandpatrick.vico.compose.cartesian.CartesianMeasuringContext
@@ -36,6 +42,7 @@ import com.patrykandpatrick.vico.compose.cartesian.axis.HorizontalAxis
 import com.patrykandpatrick.vico.compose.cartesian.axis.VerticalAxis
 import com.patrykandpatrick.vico.compose.cartesian.axis.rememberAxisGuidelineComponent
 import com.patrykandpatrick.vico.compose.cartesian.axis.rememberAxisLabelComponent
+import com.patrykandpatrick.vico.compose.cartesian.data.CartesianChartModel
 import com.patrykandpatrick.vico.compose.cartesian.data.CartesianLayerRangeProvider
 import com.patrykandpatrick.vico.compose.cartesian.data.CartesianValueFormatter
 import com.patrykandpatrick.vico.compose.cartesian.layer.LineCartesianLayer
@@ -189,13 +196,36 @@ internal fun roomyWindow(): Boolean {
 @Composable
 internal fun chartHeight(phone: Dp): Dp = if (roomyWindow()) phone * 1.5f else phone
 
+/** A chart that neither scrolls nor zooms; [description] is all TalkBack reads of it. */
+@Composable
+internal fun FixedChart(
+    chart: CartesianChart,
+    model: CartesianChartModel,
+    height: Dp,
+    description: String,
+    taps: Modifier = Modifier,
+) {
+    CartesianChartHost(
+        chart = chart,
+        model = model,
+        scrollState = rememberFixedScroll(),
+        zoomState = rememberFitZoom(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(chartHeight(height))
+            .then(taps)
+            // The summary rides the chart node (TalkBack reads it on focus).
+            .clearAndSetSemantics { contentDescription = description },
+    )
+}
+
 /** No scrolling: the charts show all their data at once. */
 @Composable
-internal fun rememberFixedScroll() = rememberVicoScrollState(scrollEnabled = false)
+private fun rememberFixedScroll() = rememberVicoScrollState(scrollEnabled = false)
 
 /** No zoom: the content is fitted to the chart width. */
 @Composable
-internal fun rememberFitZoom() =
+private fun rememberFitZoom() =
     rememberVicoZoomState(zoomEnabled = false, initialZoom = Zoom.Content, minZoom = Zoom.Content, maxZoom = Zoom.Content)
 
 /**

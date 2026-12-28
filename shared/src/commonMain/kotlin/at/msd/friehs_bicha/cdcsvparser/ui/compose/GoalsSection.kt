@@ -96,18 +96,7 @@ fun GoalsSection(onChanged: () -> Unit = {}) {
     }
 
     val openDialog = dialog ?: return
-    GoalDialog(
-        state = openDialog,
-        coreRejected = section.coreRejected,
-        onCoreRejectedChange = { section.coreRejected = it },
-        onDismiss = {
-            dialog = null
-            section.coreRejected = false
-        },
-        // A refused line keeps the dialog open with the input intact.
-        saving = save.saving,
-        onSave = { line: String -> save { if (section.upsert(line) == true) dialog = null } },
-    )
+    GoalDialog(state = openDialog, entry = EntryDialogCalls(section, save) { dialog = null })
 }
 
 @Composable
@@ -146,11 +135,7 @@ private fun GoalEntryRow(
 @Composable
 private fun GoalDialog(
     state: GoalDialogState,
-    coreRejected: Boolean,
-    onCoreRejectedChange: (Boolean) -> Unit,
-    onDismiss: () -> Unit,
-    saving: Boolean,
-    onSave: (String) -> Unit,
+    entry: EntryDialogCalls,
 ) {
     val labelPlaceholder = stringResource(Res.string.goals_field_label)
     val targetPlaceholder = stringResource(Res.string.goals_field_target)
@@ -174,13 +159,13 @@ private fun GoalDialog(
 
     fun clearFlag() {
         error = false
-        onCoreRejectedChange(false)
+        entry.edited()
     }
 
     // One id per dialog: a save the core answered too late may still have landed.
     val id = remember(initial) { initial?.id ?: randomId() }
     AlertDialog(
-        onDismissRequest = { if (!saving) onDismiss() },
+        onDismissRequest = { if (!entry.saving) entry.dismiss() },
         title = { Text(stringResource(Res.string.goal_dialog_title)) },
         text = {
             Column(modifier = Modifier.pcVerticalScroll(rememberScrollState())) {
@@ -252,7 +237,7 @@ private fun GoalDialog(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
-                } else if (coreRejected) {
+                } else if (entry.coreRejected) {
                     Spacer(Modifier.height(8.dp))
                     Text(
                         text = stringResource(Res.string.goals_save_failed),
@@ -264,7 +249,7 @@ private fun GoalDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = !saving,
+                enabled = !entry.saving,
                 onClick = {
                     // The thin app-side pre-check of the core's contract,
                     // then the exact line the core parses.
@@ -278,7 +263,7 @@ private fun GoalDialog(
                             targetDate = if (date.isBlank()) null else LocalDate.parse(date),
                             metric = metric,
                         )
-                        onSave(line)
+                        entry.save(line)
                     }
                 },
                 modifier = Modifier.a11yTarget(),
@@ -287,7 +272,7 @@ private fun GoalDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !saving, modifier = Modifier.a11yTarget()) {
+            TextButton(onClick = entry::dismiss, enabled = !entry.saving, modifier = Modifier.a11yTarget()) {
                 Text(cancelLabel)
             }
         },
