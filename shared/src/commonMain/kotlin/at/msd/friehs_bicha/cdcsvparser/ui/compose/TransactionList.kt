@@ -25,7 +25,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.a11y_transaction_row
@@ -156,18 +155,14 @@ private fun TransactionRowView(row: TransactionRow, onClick: () -> Unit) {
                     .weight(1f)
                     .padding(start = 12.dp, end = 12.dp),
             ) {
-                Text(
+                CutText(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
-                Text(
+                CutText(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
 

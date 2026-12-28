@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
@@ -40,7 +39,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.general.HistoryFileUtil
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
@@ -334,7 +332,7 @@ private fun SelectionBar(count: Int, onEnd: () -> Unit, onCombine: () -> Unit, o
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onEnd) {
+        HintIconButton(stringResource(Res.string.history_selection_end), onClick = onEnd) {
             Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.history_selection_end))
         }
         Text(
@@ -348,7 +346,8 @@ private fun SelectionBar(count: Int, onEnd: () -> Unit, onCombine: () -> Unit, o
             enabled = count >= 2,
             modifier = Modifier.a11yTarget(),
         ) { Text(stringResource(Res.string.history_combine)) }
-        IconButton(
+        HintIconButton(
+            stringResource(Res.string.entry_delete),
             onClick = onDelete,
             enabled = count > 0,
         ) {
@@ -404,7 +403,7 @@ private fun HistoryRow(
                 .padding(horizontal = 16.dp),
         ) {
             Text(text = title, style = MaterialTheme.typography.titleMedium)
-            Text(
+            CutText(
                 text = listOf(
                     stringResource(Res.string.history_imported_at, importedAt(file.name)),
                     formatSize(file.length()),
@@ -412,8 +411,6 @@ private fun HistoryRow(
                 ).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
             if (partial) {
                 // The partial-import marker: an error-toned

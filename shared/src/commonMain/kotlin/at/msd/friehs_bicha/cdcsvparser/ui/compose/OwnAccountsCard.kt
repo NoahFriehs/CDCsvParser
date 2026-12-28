@@ -8,7 +8,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -211,7 +210,8 @@ internal fun IbanLine(iban: String) {
     val failed = stringResource(Res.string.log_copy_failed)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(iban, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        IconButton(
+        HintIconButton(
+            stringResource(Res.string.flows_iban_copy, iban),
             onClick = {
                 val text = if (copy("IBAN", iban)) copied else failed
                 scope.launch { snackbar?.showNow(text) }

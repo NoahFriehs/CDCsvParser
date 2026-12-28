@@ -138,27 +138,33 @@ internal fun WalletValueChart(
             },
         )
     }
-    CartesianChartHost(
-        chart = chart,
-        model = model,
-        scrollState = rememberFixedScroll(),
-        zoomState = rememberFitZoom(),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(160.dp)
-            .then(
-                if (tappable) {
-                    Modifier.chartTaps { at ->
-                        // Near the dot itself: a savings plan's dots stand so close that their columns cover the plot.
-                        val near = currentMarkers.filter { it in currentValues.indices }
-                            .map { it to probe.distance(it, currentValues[it], at.x, at.y) }.minByOrNull { it.second }
-                        val hit = near?.takeIf { it.second <= hitPx }?.first
-                        hit?.let { currentPoints.getOrNull(it)?.first }?.let { markerTap?.invoke(it) }
-                    }
-                } else {
-                    Modifier
-                },
-            )
-            .clearAndSetSemantics { contentDescription = described },
-    )
+    PcHover(
+        { at, _ ->
+            probe.indexAt(at.x)?.coerceIn(points.indices)?.let { "${bucketLabel(points[it].first.toString(), TimeFrame.DAY)}: ${amountText(values[it])}" }
+        }, line = true,
+    ) {
+        CartesianChartHost(
+            chart = chart,
+            model = model,
+            scrollState = rememberFixedScroll(),
+            zoomState = rememberFitZoom(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(160.dp)
+                .then(
+                    if (tappable) {
+                        Modifier.chartTaps { at ->
+                            // Near the dot itself: a savings plan's dots stand so close that their columns cover the plot.
+                            val near = currentMarkers.filter { it in currentValues.indices }
+                                .map { it to probe.distance(it, currentValues[it], at.x, at.y) }.minByOrNull { it.second }
+                            val hit = near?.takeIf { it.second <= hitPx }?.first
+                            hit?.let { currentPoints.getOrNull(it)?.first }?.let { markerTap?.invoke(it) }
+                        }
+                    } else {
+                        Modifier
+                    },
+                )
+                .clearAndSetSemantics { contentDescription = described },
+        )
+    }
 }

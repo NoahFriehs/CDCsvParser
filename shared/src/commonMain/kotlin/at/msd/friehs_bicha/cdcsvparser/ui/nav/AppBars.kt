@@ -8,7 +8,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -26,6 +25,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_account_tree_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_file_open_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.navigate_up
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.upload_file
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.HintIconButton
 import kotlin.reflect.KClass
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -59,7 +59,7 @@ internal fun AppTopBar(
     }
     val barNavigation: @Composable () -> Unit = {
         onUp?.let { up ->
-            IconButton(onClick = up) {
+            HintIconButton(stringResource(Res.string.navigate_up), onClick = up) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = stringResource(Res.string.navigate_up),
@@ -70,12 +70,12 @@ internal fun AppTopBar(
     val barActions: @Composable RowScope.() -> Unit = {
         if (NavChrome.showsPrivacyToggle(routeClass)) PrivacyToggle()
         if (routeClass == OverviewRoute::class) {
-            IconButton(onClick = onPickFile) {
+            HintIconButton(stringResource(Res.string.upload_file), onClick = onPickFile) {
                 Icon(painterResource(Res.drawable.ic_file_open_24), contentDescription = stringResource(Res.string.upload_file))
             }
         }
         if (routeClass == FlowsRoute::class) {
-            IconButton(onClick = onSankey) {
+            HintIconButton(stringResource(Res.string.flows_sankey_action), onClick = onSankey) {
                 Icon(
                     painterResource(Res.drawable.ic_account_tree_24),
                     contentDescription = stringResource(Res.string.flows_sankey_action),

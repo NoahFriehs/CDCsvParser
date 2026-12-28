@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.display
 
 import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.pcSettings
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 
@@ -49,12 +50,14 @@ object Securities {
      * [name] cut at a word boundary to fit a chip; "…" marks a cut. A
      * leading issuer ("Amundi Index Solutions - Amundi Core Stoxx …") is
      * dropped first: two funds of one issuer would otherwise both shorten
-     * to the issuer.
+     * to the issuer. A PC window has room for the whole name.
      */
     fun shortName(name: String, max: Int = 22): String {
         val fund = name.substringAfter(" - ", "").ifBlank { name }
-        return cut(fund, max)
+        return cut(fund, if (pcSettings != null) maxOf(max, PC_NAME) else max)
     }
+
+    private const val PC_NAME = 60
 
     private fun cut(name: String, max: Int): String {
         if (name.length <= max) return name

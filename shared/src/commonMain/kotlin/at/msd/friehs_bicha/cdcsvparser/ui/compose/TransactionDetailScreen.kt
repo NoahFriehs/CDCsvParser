@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -19,7 +18,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_copy_24
@@ -103,7 +101,8 @@ fun TransactionDetailScreen(
                     label = stringResource(Res.string.transaction_hash),
                     value = txHash,
                     trailing = {
-                        IconButton(
+                        HintIconButton(
+                            stringResource(Res.string.tx_hash_copy),
                             onClick = {
                                 if (copy("hash", txHash)) scope.launch { snackbar?.showNow(copied) }
                             },
@@ -132,7 +131,7 @@ private fun DetailLine(label: String, value: String?, trailing: (@Composable () 
     if (value == null) return
     ListItem(
         overlineContent = { Text(label) },
-        headlineContent = { Text(value, maxLines = 4, overflow = TextOverflow.Ellipsis) },
+        headlineContent = { CutText(value, maxLines = 4) },
         trailingContent = trailing,
     )
 }

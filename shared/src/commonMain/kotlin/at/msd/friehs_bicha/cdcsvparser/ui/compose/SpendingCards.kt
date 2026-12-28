@@ -14,7 +14,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -81,7 +80,7 @@ internal fun MonthSelector(
     val monthLabel = remember(month) { monthTitle(month) }
     val label = if (allMonths) stringResource(Res.string.spending_all_months) else monthLabel
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onOlder, enabled = canGoOlder && !allMonths) {
+        HintIconButton(stringResource(Res.string.spending_older_month), onClick = onOlder, enabled = canGoOlder && !allMonths) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(Res.string.spending_older_month))
         }
         Text(
@@ -89,7 +88,7 @@ internal fun MonthSelector(
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.weight(1f),
         )
-        IconButton(onClick = onNewer, enabled = canGoNewer && !allMonths) {
+        HintIconButton(stringResource(Res.string.spending_newer_month), onClick = onNewer, enabled = canGoNewer && !allMonths) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(Res.string.spending_newer_month))
         }
         if (onAllMonths != null) {

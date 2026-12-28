@@ -17,6 +17,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
+import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.axis.Axis
 import com.patrykandpatrick.vico.compose.cartesian.axis.HorizontalAxis
@@ -33,6 +35,7 @@ import com.patrykandpatrick.vico.compose.common.component.rememberLineComponent
 import com.patrykandpatrick.vico.compose.common.component.rememberShapeComponent
 import com.patrykandpatrick.vico.compose.common.component.rememberTextComponent
 import kotlin.math.abs
+import org.jetbrains.compose.resources.stringResource
 
 /** At most this many buckets draw a per-point circle: on a
  *  dense series the circles are pure clutter - the line and the selection
@@ -145,25 +148,31 @@ internal fun ChartLine(
             },
         )
     }
-    CartesianChartHost(
-        chart = chart,
-        model = model,
-        scrollState = rememberFixedScroll(),
-        zoomState = rememberFitZoom(),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(180.dp)
-            .chartTaps(drag = true) { at ->
-                probe.indexAt(at.x)?.coerceIn(points.indices)?.let { i ->
-                    if (selected != i) {
-                        selected = i
-                        select(points[i])
+    PcHover(
+        { at, _ ->
+            probe.indexAt(at.x)?.coerceIn(points.indices)?.let { points[it] }?.let { "${bucketLabel(it.key, timeFrame)}: ${amountText(it.value)}" }
+        }, line = true,
+    ) {
+        CartesianChartHost(
+            chart = chart,
+            model = model,
+            scrollState = rememberFixedScroll(),
+            zoomState = rememberFitZoom(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(180.dp)
+                .chartTaps(drag = true) { at ->
+                    probe.indexAt(at.x)?.coerceIn(points.indices)?.let { i ->
+                        if (selected != i) {
+                            selected = i
+                            select(points[i])
+                        }
                     }
                 }
-            }
-            // The summary rides the chart node (TalkBack reads it on focus).
-            .clearAndSetSemantics { contentDescription = a11yDescription },
-    )
+                // The summary rides the chart node (TalkBack reads it on focus).
+                .clearAndSetSemantics { contentDescription = a11yDescription },
+        )
+    }
 }
 
 /**
@@ -190,6 +199,7 @@ internal fun ChartMultiLine(
     if (grid.isEmpty() || drawn.isEmpty()) return
     val select by rememberUpdatedState(onPointSelected)
     var selected by remember(grid, series) { mutableStateOf<Pair<Int, Int>?>(null) }
+    val seriesNames = drawn.associate { it.series to stringResource(it.series.labelRes) }
     val range = remember(drawn) { YRange.of(drawn.flatMap { it.values }, lines = 5) }
 
     // Per series: its estimated prefix (if any), then the solid rest.
@@ -237,27 +247,35 @@ internal fun ChartMultiLine(
             },
         )
     }
-    CartesianChartHost(
-        chart = chart,
-        model = model,
-        scrollState = rememberFixedScroll(),
-        zoomState = rememberFitZoom(),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(180.dp)
-            .chartTaps(drag = true) { at ->
-                val i = probe.indexAt(at.x)?.coerceIn(grid.indices) ?: return@chartTaps
-                val value = probe.valueAt(at.y)
-                val hit = drawn.filter { i < it.values.size }.minByOrNull { abs(it.values[i] - value) }
-                    ?: return@chartTaps
-                val pick = series.indexOf(hit) to i
-                if (selected != pick) {
-                    selected = pick
-                    select(hit.series to ChartPoint(grid[i], hit.values[i]))
+    PcHover(
+        { at, _ ->
+            val i = probe.indexAt(at.x)?.coerceIn(grid.indices) ?: return@PcHover null
+            val lines = drawn.filter { i < it.values.size }
+            (listOf(bucketLabel(grid[i], timeFrame)) + lines.map { "${seriesNames[it.series]}: ${amountText(it.values[i])}" }).joinToString("\n")
+        }, line = true,
+    ) {
+        CartesianChartHost(
+            chart = chart,
+            model = model,
+            scrollState = rememberFixedScroll(),
+            zoomState = rememberFitZoom(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(180.dp)
+                .chartTaps(drag = true) { at ->
+                    val i = probe.indexAt(at.x)?.coerceIn(grid.indices) ?: return@chartTaps
+                    val value = probe.valueAt(at.y)
+                    val hit = drawn.filter { i < it.values.size }.minByOrNull { abs(it.values[i] - value) }
+                        ?: return@chartTaps
+                    val pick = series.indexOf(hit) to i
+                    if (selected != pick) {
+                        selected = pick
+                        select(hit.series to ChartPoint(grid[i], hit.values[i]))
+                    }
                 }
-            }
-            .clearAndSetSemantics { contentDescription = a11yDescription },
-    )
+                .clearAndSetSemantics { contentDescription = a11yDescription },
+        )
+    }
 }
 
 /** The dashed, faded line of an estimated prefix. */
@@ -303,3 +321,6 @@ internal fun markerSlots(markers: List<Pair<Int, String>>, pointCount: Int): Lis
         VLine(index, label.takeIf { row >= 0 }, top = row <= 0, left = left)
     }
 }
+
+/** An amount as the axis shows it: the values are in the display currency already. */
+internal fun amountText(value: Double): String = StringHelper.formatAmountToString(value, 2, DisplayCurrency.symbol)

@@ -26,7 +26,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -196,7 +195,7 @@ fun WalletViewScreen(
                                 modifier = Modifier.weight(1f),
                             )
                         } else {
-                            IconButton(onClick = { searchOpen = true }) {
+                            HintIconButton(stringResource(Res.string.filter_coin_list), onClick = { searchOpen = true }) {
                                 Icon(Icons.Filled.Search, contentDescription = stringResource(Res.string.filter_coin_list))
                             }
                             Spacer(Modifier.weight(1f))

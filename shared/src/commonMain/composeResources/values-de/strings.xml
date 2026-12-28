@@ -1607,6 +1607,7 @@
     <string name="tax_other_income_hint">Einkommensteuer zu Ihrem persönlichen Satz, nicht KESt: nicht in der Schätzung oben.</string>
     <string name="tax_gift_basis">Geschenk %1$s am %2$s: die Kosten des Schenkenden fehlen - mit 0 € gerechnet. Geben Sie sie bei der Transaktion ein.</string>
     <string name="cancel">Abbrechen</string>
+    <string name="close">Schließen</string>
     <!-- Cash flows (Mehr › Geldfluss) -->
     <string name="flows_title">Geldfluss</string>
     <string name="flows_sources">Woher es kommt</string>

@@ -14,13 +14,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -43,6 +39,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.guides_title
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportGuides
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportSource
 import at.msd.friehs_bicha.cdcsvparser.ui.display.monthTitle
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.pcSettings
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringArrayResource
@@ -58,20 +55,20 @@ import org.jetbrains.compose.resources.stringResource
 fun ExportGuideSheet(start: ExportSource? = null, onDismiss: () -> Unit) {
     var open by remember { mutableStateOf(start) }
     val scope = rememberCoroutineScope()
-    val sheet = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
-    ModalBottomSheet(
-        onDismissRequest = {
+    val sheet = rememberFullSheet()
+    AppSheet(
+        onDismiss = {
             if (open != null && start == null) {
                 // Back from a guide returns to the list, as its arrow does. The
                 // sheet has hidden itself by now: unless shown again it stays
                 // over the page, invisible, and takes the taps.
                 open = null
-                scope.launch { sheet.show() }
+                if (pcSettings == null) scope.launch { sheet.show() }
             } else {
                 onDismiss()
             }
         },
-        sheetState = sheet,
+        state = sheet,
     ) {
         Column(
             modifier = Modifier
@@ -127,7 +124,7 @@ fun ExportGuide(source: ExportSource, onBack: (() -> Unit)?) {
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) {
-                IconButton(onClick = onBack) {
+                HintIconButton(stringResource(Res.string.guide_back), onClick = onBack) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = stringResource(Res.string.guide_back),

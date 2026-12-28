@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -237,7 +236,7 @@ internal fun ChartPanel(
                     ChartSelectionCaption(null, state.selectedPoint?.let { touched -> points.firstOrNull { it.key == touched.key } ?: touched }, timeFrame)
                 }
             }
-            IconButton(onClick = { state.open(ChartSheet.OPTIONS) }) {
+            HintIconButton(stringResource(Res.string.chart_options), onClick = { state.open(ChartSheet.OPTIONS) }) {
                 Icon(painterResource(Res.drawable.ic_tune_24), contentDescription = stringResource(Res.string.chart_options))
             }
         }

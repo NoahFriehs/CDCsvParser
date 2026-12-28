@@ -12,6 +12,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_fees_cash
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_invest
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_save
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_spend
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChart
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
@@ -23,6 +28,7 @@ import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
 import com.patrykandpatrick.vico.compose.common.Fill
 import com.patrykandpatrick.vico.compose.common.component.rememberLineComponent
 import com.patrykandpatrick.vico.compose.common.data.ExtraStore
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The flows per period as stacked bars: spending, fees + cash, investing and
@@ -70,6 +76,7 @@ fun FlowBarsChart(
         rangeProvider = range.provider,
     )
     val probe = remember { XProbe() }
+    val names = listOf(Res.string.flows_spend, Res.string.flows_fees_cash, Res.string.flows_invest, Res.string.flows_save).map { stringResource(it) }
     val band = remember(labelColor) { SelectionBand(labelColor.copy(alpha = 0.16f)) }
     val persistent: (CartesianChart.PersistentMarkerScope.(ExtraStore) -> Unit)? =
         remember(selected, band) { selected?.let { index -> { band at index } } }
@@ -85,15 +92,24 @@ fun FlowBarsChart(
     val model = remember(series) {
         CartesianChartModel(ColumnCartesianLayerModel.build { series.forEach { series(it) } })
     }
-    CartesianChartHost(
-        chart = chart,
-        model = model,
-        scrollState = rememberFixedScroll(),
-        zoomState = rememberFitZoom(),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(200.dp)
-            .chartTaps { at -> probe.indexAt(at.x)?.takeIf { it in periods.indices }?.let(select) }
-            .clearAndSetSemantics { contentDescription = a11yDescription },
-    )
+    PcHover(
+        { at, _ ->
+            val i = probe.indexAt(at.x)?.takeIf { it in periods.indices } ?: return@PcHover null
+            // The saved rest is unknown without bank data.
+            val parts = names.indices.filter { it < 3 || periods[i].bank }.map { "${names[it]}: ${amountText(series[it][i])}" }
+            (listOf(periods[i].label) + parts).joinToString("\n")
+        },
+    ) {
+        CartesianChartHost(
+            chart = chart,
+            model = model,
+            scrollState = rememberFixedScroll(),
+            zoomState = rememberFitZoom(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(200.dp)
+                .chartTaps { at -> probe.indexAt(at.x)?.takeIf { it in periods.indices }?.let(select) }
+                .clearAndSetSemantics { contentDescription = a11yDescription },
+        )
+    }
 }

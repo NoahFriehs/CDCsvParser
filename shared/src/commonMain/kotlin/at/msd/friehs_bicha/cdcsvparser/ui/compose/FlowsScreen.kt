@@ -18,7 +18,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -339,10 +338,10 @@ private fun money(eur: Double): String = StringHelper.formatAmountToString(eur)
 private fun PeriodSteps(label: String, onOlder: (() -> Unit)?, onNewer: (() -> Unit)?) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-        IconButton(onClick = { onOlder?.invoke() }, enabled = onOlder != null) {
+        HintIconButton(stringResource(Res.string.flows_older_period), onClick = { onOlder?.invoke() }, enabled = onOlder != null) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(Res.string.flows_older_period))
         }
-        IconButton(onClick = { onNewer?.invoke() }, enabled = onNewer != null) {
+        HintIconButton(stringResource(Res.string.flows_newer_period), onClick = { onNewer?.invoke() }, enabled = onNewer != null) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(Res.string.flows_newer_period))
         }
     }

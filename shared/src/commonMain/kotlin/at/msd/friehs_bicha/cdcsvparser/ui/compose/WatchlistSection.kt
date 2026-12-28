@@ -17,7 +17,6 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SelectableDates
@@ -227,7 +226,7 @@ private fun WatchRow(
             if (last != null) {
                 Text(StringHelper.formatPrice(last), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.rowValue())
             }
-            IconButton(onClick = onDelete) {
+            HintIconButton(stringResource(Res.string.watchlist_remove, item.symbol), onClick = onDelete) {
                 Icon(Icons.Filled.Delete, contentDescription = stringResource(Res.string.watchlist_remove, item.symbol))
             }
         }

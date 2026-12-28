@@ -21,6 +21,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
@@ -28,6 +29,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.app.networth.NetWorthSankey
 import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyKind
@@ -127,78 +129,79 @@ fun SankeyChart(
     // A dark surface swallows thin tints: the bands need more body there.
     val bandAlpha = if (isSystemInDarkTheme()) 0.55f else 0.3f
 
-    Column(modifier) {
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(if (onPc) height * PC_HEIGHT else height)
-                .semantics { contentDescription = description }
-                .pointerInput(model) {
-                    detectTapGestures { tap ->
-                        val layout = NetWorthSankey.layout(
-                            model, size.width - labelRoom.toPx(), size.height.toFloat(), 10.dp.toPx(),
-                            nodeGap.toPx(), holdingGap.toPx(), columns,
-                        )
-                        val node = layout.rects.entries.firstOrNull { (_, r) ->
-                            tap.x in r.left - 8f..r.right + 8f && tap.y in r.top..r.bottom
-                        }?.key?.let { nodeById[it] }
-                        val tapped = if (node == null) NetWorthSankey.bandAt(layout.bands, tap.x, tap.y) else null
-                        picked(listOfNotNull(node?.id, tapped?.link?.from, tapped?.link?.to))
-                        selected = when {
-                            node != null -> Triple(node.label, node.value, node.id)
-                            else -> tapped?.let { band ->
-                                Triple(
-                                    "${nodeById[band.link.from]?.label} → ${nodeById[band.link.to]?.label}",
-                                    band.link.value,
-                                    band.link.to,
-                                )
-                            }
-                        }
-                    }
-                },
-        ) {
-            val nodeWidth = 10.dp.toPx()
-            val layout = NetWorthSankey.layout(
-                model, size.width - labelRoom.toPx(), size.height, nodeWidth, nodeGap.toPx(), holdingGap.toPx(),
-                columns,
+    val density = LocalDensity.current
+    // The part under a finger or the mouse; null = beside everything.
+    fun partAt(at: Offset, size: IntSize): SankeyPart? {
+        val layout = with(density) {
+            NetWorthSankey.layout(
+                model, size.width - labelRoom.toPx(), size.height.toFloat(), 10.dp.toPx(),
+                nodeGap.toPx(), holdingGap.toPx(), columns,
             )
-            for (band in layout.bands) {
-                val from = kindOf[band.link.from] ?: SankeyKind.TOTAL
-                val tint = colorOf(if (from == SankeyKind.TOTAL) kindOf[band.link.to] ?: from else from)
-                val half = band.thickness / 2f
-                val mid = (band.x0 + band.x1) / 2f
-                val path = Path().apply {
-                    moveTo(band.x0, band.y0 - half)
-                    cubicTo(mid, band.y0 - half, mid, band.y1 - half, band.x1, band.y1 - half)
-                    lineTo(band.x1, band.y1 + half)
-                    cubicTo(mid, band.y1 + half, mid, band.y0 + half, band.x0, band.y0 + half)
-                    close()
-                }
-                drawPath(path, tint.copy(alpha = bandAlpha))
-            }
-            val step = (size.width - labelRoom.toPx() - nodeWidth) / (columns - 1)
-            // A label is skipped only where it would overlap the one above it; the line box is taller than its letters.
-            val boxAir = 3.dp.toPx()
-            val labelBottom = HashMap<Int, Float>()
-            for ((id, r) in layout.rects.entries.sortedBy { it.value.top }) {
-                val node = nodeById[id] ?: continue
-                drawRect(colorOf(node.kind), Offset(r.left, r.top), Size(r.right - r.left, r.bottom - r.top))
-                val maxWidth = if (node.column == columns - 1) {
-                    labelRoom.toPx() - 4.dp.toPx()
-                } else {
-                    step - nodeWidth - 4.dp.toPx()
-                }
-                val text = measurer.measure(
-                    node.label,
-                    style = labelStyle,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    constraints = Constraints(maxWidth = maxWidth.toInt().coerceAtLeast(1)),
+        }
+        val node = layout.rects.entries.firstOrNull { (_, r) -> at.x in r.left - 8f..r.right + 8f && at.y in r.top..r.bottom }?.key?.let { nodeById[it] }
+        if (node != null) return SankeyPart(listOf(node.id), node.label, node.value, node.id)
+        val link = NetWorthSankey.bandAt(layout.bands, at.x, at.y)?.link ?: return null
+        return SankeyPart(listOf(link.from, link.to), "${nodeById[link.from]?.label} → ${nodeById[link.to]?.label}", link.value, link.to)
+    }
+
+    Column(modifier) {
+        PcHover({ at, size -> partAt(at, size)?.let { "${it.label}: ${StringHelper.formatAmountToString(it.value)}" } }) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(if (onPc) height * PC_HEIGHT else height)
+                    .semantics { contentDescription = description }
+                    .pointerInput(model) {
+                        detectTapGestures { tap ->
+                            val part = partAt(tap, size)
+                            picked(part?.ids.orEmpty())
+                            selected = part?.let { Triple(it.label, it.value, it.endId) }
+                        }
+                    },
+            ) {
+                val nodeWidth = 10.dp.toPx()
+                val layout = NetWorthSankey.layout(
+                    model, size.width - labelRoom.toPx(), size.height, nodeWidth, nodeGap.toPx(), holdingGap.toPx(),
+                    columns,
                 )
-                val y = ((r.top + r.bottom) / 2f - text.size.height / 2f).coerceAtLeast(0f)
-                if (y < (labelBottom[node.column] ?: 0f) - boxAir) continue
-                labelBottom[node.column] = y + text.size.height
-                drawText(text, topLeft = Offset(r.right + 4.dp.toPx(), y))
+                for (band in layout.bands) {
+                    val from = kindOf[band.link.from] ?: SankeyKind.TOTAL
+                    val tint = colorOf(if (from == SankeyKind.TOTAL) kindOf[band.link.to] ?: from else from)
+                    val half = band.thickness / 2f
+                    val mid = (band.x0 + band.x1) / 2f
+                    val path = Path().apply {
+                        moveTo(band.x0, band.y0 - half)
+                        cubicTo(mid, band.y0 - half, mid, band.y1 - half, band.x1, band.y1 - half)
+                        lineTo(band.x1, band.y1 + half)
+                        cubicTo(mid, band.y1 + half, mid, band.y0 + half, band.x0, band.y0 + half)
+                        close()
+                    }
+                    drawPath(path, tint.copy(alpha = bandAlpha))
+                }
+                val step = (size.width - labelRoom.toPx() - nodeWidth) / (columns - 1)
+                // A label is skipped only where it would overlap the one above it; the line box is taller than its letters.
+                val boxAir = 3.dp.toPx()
+                val labelBottom = HashMap<Int, Float>()
+                for ((id, r) in layout.rects.entries.sortedBy { it.value.top }) {
+                    val node = nodeById[id] ?: continue
+                    drawRect(colorOf(node.kind), Offset(r.left, r.top), Size(r.right - r.left, r.bottom - r.top))
+                    val maxWidth = if (node.column == columns - 1) {
+                        labelRoom.toPx() - 4.dp.toPx()
+                    } else {
+                        step - nodeWidth - 4.dp.toPx()
+                    }
+                    val text = measurer.measure(
+                        node.label,
+                        style = labelStyle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        constraints = Constraints(maxWidth = maxWidth.toInt().coerceAtLeast(1)),
+                    )
+                    val y = ((r.top + r.bottom) / 2f - text.size.height / 2f).coerceAtLeast(0f)
+                    if (y < (labelBottom[node.column] ?: 0f) - boxAir) continue
+                    labelBottom[node.column] = y + text.size.height
+                    drawText(text, topLeft = Offset(r.right + 4.dp.toPx(), y))
+                }
             }
         }
         Spacer(Modifier.height(4.dp))
@@ -210,5 +213,8 @@ fun SankeyChart(
         )
     }
 }
+
+/** A node or a band: the [ids] it touches, its name and value, and the node it ends at. */
+private class SankeyPart(val ids: List<String>, val label: String, val value: Double, val endId: String)
 
 private const val PC_HEIGHT = 1.7f

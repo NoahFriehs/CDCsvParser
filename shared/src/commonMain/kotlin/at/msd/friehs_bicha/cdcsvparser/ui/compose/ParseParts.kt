@@ -20,7 +20,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -309,7 +308,7 @@ private fun MovementsNote(text: String, movements: List<TransferCost.Movement>) 
     var open by rememberSaveable { mutableStateOf(false) }
     val show = stringResource(Res.string.transfer_cost_show)
     NoteLine("$text $show", Modifier.clickable(onClickLabel = show, role = Role.Button) { open = true }.a11yTarget())
-    if (open) ModalBottomSheet(onDismissRequest = { open = false }) { MovementsList(text, movements) }
+    if (open) AppSheet({ open = false }) { MovementsList(text, movements) }
 }
 
 /** Coin, day, amount and - where there is an estimate - the value of each movement, the newest first. */

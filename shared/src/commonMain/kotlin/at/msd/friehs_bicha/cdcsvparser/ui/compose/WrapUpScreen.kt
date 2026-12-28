@@ -1,8 +1,11 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_loading
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.pcSettings
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_hidden
 import androidx.compose.foundation.clickable
@@ -22,9 +25,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -200,11 +201,11 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
     ) {
         val label = remember(month) { monthTitle(month) }
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { back++ }, enabled = back < WRAP_UP_MONTHS) {
+            HintIconButton(stringResource(Res.string.spending_older_month), onClick = { back++ }, enabled = back < WRAP_UP_MONTHS) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(Res.string.spending_older_month))
             }
             Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            IconButton(onClick = { back-- }, enabled = back > 0) {
+            HintIconButton(stringResource(Res.string.spending_newer_month), onClick = { back-- }, enabled = back > 0) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(Res.string.spending_newer_month))
             }
         }
@@ -291,7 +292,7 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
                 }
             }
             openSide?.let { side ->
-                MoversSheet(side, side.of(sides), fundNames, onDismiss = { openSide = null }) {
+                MoversSheet(side, sides, fundNames, onDismiss = { openSide = null }) {
                     MoversFilterLink(hideSmall, minShareText) { moversOptions = true }
                 }
             }
@@ -364,34 +365,50 @@ private enum class MoverSide(val title: StringResource, val of: (WrapUpLines.Sid
     Losers(Res.string.wrapup_losers, { it.losers }),
 }
 
-/** Every move of one direction in the month. */
+/** Every move of [side] in the month; a PC window has room for both directions beside each other. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MoversSheet(
     side: MoverSide,
-    movers: List<WrapUpLines.Mover>,
+    sides: WrapUpLines.Sides,
     fundNames: Map<String, String>,
     onDismiss: () -> Unit,
     filter: @Composable () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        LazyColumn(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            item { Text(stringResource(side.title), style = MaterialTheme.typography.titleMedium) }
-            item { filter() }
-            if (movers.isEmpty()) {
-                item {
-                    Text(
-                        stringResource(Res.string.wrapup_movers_none_above),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+    AppSheet(onDismiss, pcWidth = 960.dp) {
+        if (pcSettings == null) {
+            MoversList(side, side.of(sides), fundNames, Modifier.fillMaxWidth().padding(horizontal = 16.dp), filter)
+        } else {
+            Row(Modifier.padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+                MoverSide.entries.forEach { MoversList(it, it.of(sides), fundNames, Modifier.weight(1f)) }
             }
-            items(movers, key = { it.currency }) { MoverRow(it, fundNames) }
+            Box(Modifier.padding(horizontal = 12.dp)) { filter() }
         }
+    }
+}
+
+@Composable
+private fun MoversList(
+    side: MoverSide,
+    movers: List<WrapUpLines.Mover>,
+    fundNames: Map<String, String>,
+    modifier: Modifier,
+    filter: (@Composable () -> Unit)? = null,
+) {
+    val state = rememberLazyListState()
+    LazyColumn(modifier.pcScrollBar(state), state, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item { Text(stringResource(side.title), style = MaterialTheme.typography.titleMedium) }
+        if (filter != null) item { filter() }
+        if (movers.isEmpty()) {
+            item {
+                Text(
+                    stringResource(Res.string.wrapup_movers_none_above),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        items(movers, key = { it.currency }) { MoverRow(it, fundNames, Modifier.padding(end = if (pcSettings == null) 0.dp else 16.dp)) }
     }
 }
 
@@ -407,12 +424,13 @@ private fun MoversFilterLink(hideSmall: Boolean, minPercent: String, onClick: ()
 }
 
 @Composable
-private fun MoverRow(mover: WrapUpLines.Mover, fundNames: Map<String, String>) {
+private fun MoverRow(mover: WrapUpLines.Mover, fundNames: Map<String, String>, modifier: Modifier = Modifier) {
     val percent = StringHelper.formatTrendPercent(mover.change)
     ValueRow(
         Securities.label(mover.currency, fundNames),
         mover.eur?.let { "$percent · ${StringHelper.formatAmountToString(it, 2, "€", true)}" } ?: percent,
         warn = mover.change < 0.0,
+        modifier = modifier,
     )
 }
 
@@ -490,8 +508,8 @@ private fun SummaryCard(recaps: Recaps, month: YearMonth, endpoint: LlmSummary.E
 }
 
 @Composable
-private fun ValueRow(label: String, value: String, warn: Boolean = false) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+private fun ValueRow(label: String, value: String, warn: Boolean = false, modifier: Modifier = Modifier) {
+    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         Text(
             value,

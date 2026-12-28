@@ -1617,6 +1617,7 @@
     <string name="tax_other_income_hint">Income tax at your personal rate, not KESt: not in the estimate above.</string>
     <string name="tax_gift_basis">Gift of %1$s on %2$s: the donor's cost is missing - counted as 0 €. Enter it on the transaction.</string>
     <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
     <!-- Cash flows (More › Cash flow) -->
     <string name="flows_title">Cash flow</string>
     <string name="flows_sources">Where it comes from</string>

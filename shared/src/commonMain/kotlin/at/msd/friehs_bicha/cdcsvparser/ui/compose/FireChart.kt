@@ -14,6 +14,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.app.FireOverview
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.plusMonths
 import at.msd.friehs_bicha.cdcsvparser.util.plusYears
@@ -31,6 +32,7 @@ import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
 import com.patrykandpatrick.vico.compose.common.DashedShape
 import com.patrykandpatrick.vico.compose.common.Fill
 import com.patrykandpatrick.vico.compose.common.component.rememberLineComponent
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlinx.datetime.YearMonth
 import kotlinx.datetime.number
@@ -168,8 +170,9 @@ internal fun FireChart(
         thickness = 1.5.dp,
         shape = DashedShape(dashLength = 10.dp, gapLength = 6.dp),
     )
-    val decorations = remember(target, targetLine) {
-        if (target == null) emptyList() else listOf(HorizontalLine(y = { target }, line = targetLine))
+    val probe = remember { XProbe() }
+    val decorations = remember(target, targetLine, probe) {
+        listOfNotNull(probe, target?.let { HorizontalLine(y = { target }, line = targetLine) })
     }
     val maxX = parts.maxOfOrNull { (points, _) -> points.maxOf { it.first } } ?: 0f
     val yearStep = ceil(maxX / 12.0 / YEAR_LABELS).toInt().coerceAtLeast(1) * 12
@@ -198,16 +201,25 @@ internal fun FireChart(
             },
         )
     }
-    CartesianChartHost(
-        chart = chart,
-        model = model,
-        scrollState = rememberFixedScroll(),
-        zoomState = rememberFitZoom(),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(220.dp)
-            .clearAndSetSemantics { contentDescription = a11yDescription },
-    )
+    // The one line from the past through the projection; its points stand a year apart there.
+    val way = remember(shown) { shown.history + shown.expected + shown.afterExpected }
+    PcHover(
+        { at, _ ->
+            val x = probe.indexAt(at.x) ?: return@PcHover null
+            way.minByOrNull { abs(it.first - x) }?.let { (month, value) -> "${DateFormats.month(series.start.plusMonths(month.toLong()))}: ${amountText(value)}" }
+        }, line = true,
+    ) {
+        CartesianChartHost(
+            chart = chart,
+            model = model,
+            scrollState = rememberFixedScroll(),
+            zoomState = rememberFitZoom(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(220.dp)
+                .clearAndSetSemantics { contentDescription = a11yDescription },
+        )
+    }
 }
 
 /** Every line of [this] in the display currency (today's rate). */

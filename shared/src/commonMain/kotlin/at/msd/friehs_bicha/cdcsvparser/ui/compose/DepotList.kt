@@ -29,7 +29,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.depot_incomplete
@@ -146,7 +145,7 @@ private fun DepotEntry(depot: DepotRow, open: Boolean, onToggle: () -> Unit, onP
     Column {
         Foldable(open, onToggle) {
             Column(modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
-                Text(depotName(depot), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                CutText(depotName(depot), style = MaterialTheme.typography.titleMedium)
                 val parts = listOfNotNull(
                     if (depot.isBank) stringResource(Res.string.source_bank)
                     else pluralStringResource(Res.plurals.depot_positions, depot.positions.size, depot.positions.size),
@@ -186,7 +185,7 @@ private fun PositionLine(p: DepotPosition, isBank: Boolean, onClick: () -> Unit)
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-            Text(p.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            CutText(p.name, style = MaterialTheme.typography.bodyLarge)
             if (!isBank) {
                 Text(
                     amountOf(p.currency, p.name, p.amount) + if (missing) " · " + stringResource(Res.string.depot_incomplete) else "",
@@ -241,7 +240,7 @@ fun DepotScopeChips(scope: DepotScope, holding: Boolean) {
                 FilterChip(
                     selected = scope.only == only,
                     onClick = { scope.onChange(only) },
-                    label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { CutText(label) },
                     modifier = Modifier.weight(1f, fill = false).a11yTarget(),
                 )
             }

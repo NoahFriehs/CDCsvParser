@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
@@ -43,7 +44,9 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.sliceName
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
 import kotlin.math.PI
+import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -117,40 +120,45 @@ fun AllocationDonut(rows: List<WalletRow>, modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.size(150.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.size(150.dp)) {
-                val outer = min(size.width, size.height) / 2f
-                val ring = outer * (1f - HOLE)
-                val mid = outer - ring / 2f
-                val arcSize = Size(mid * 2f, mid * 2f)
-                val topLeft = Offset(center.x - mid, center.y - mid)
-                // Clockwise from 12 o'clock.
-                var start = -90f
-                slices.forEachIndexed { i, slice ->
-                    val share = if (total > 0) slice.assetValue / total else 0.0
-                    val sweep = (share * 360.0).toFloat()
-                    drawArc(
-                        color = colorOf(i),
-                        startAngle = start,
-                        sweepAngle = sweep,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = arcSize,
-                        style = Stroke(width = ring),
-                    )
-                    if (share >= LABEL_MIN_SHARE) {
-                        val angle = (start + sweep / 2f) * PI.toFloat() / 180f
-                        val layout = measurer.measure(Fmt.percent(share, 1, localeTag), labelStyle)
-                        val bg = colorOf(i)
-                        drawText(
-                            textLayoutResult = layout,
-                            color = if (bg.luminance() > 0.4f) Color.Black else Color.White,
-                            topLeft = Offset(
-                                center.x + mid * cos(angle) - layout.size.width / 2f,
-                                center.y + mid * sin(angle) - layout.size.height / 2f,
-                            ),
+            PcHover({ at, size ->
+                sliceAt(at, size, slices.map { it.assetValue })?.let { slices[it] }
+                    ?.let { "${it.sliceName}: ${formatAmountToString(it.assetValue)} · ${Fmt.percent(it.assetValue / total, 1, localeTag)}" }
+            }) {
+                Canvas(Modifier.size(150.dp)) {
+                    val outer = min(size.width, size.height) / 2f
+                    val ring = outer * (1f - HOLE)
+                    val mid = outer - ring / 2f
+                    val arcSize = Size(mid * 2f, mid * 2f)
+                    val topLeft = Offset(center.x - mid, center.y - mid)
+                    // Clockwise from 12 o'clock.
+                    var start = -90f
+                    slices.forEachIndexed { i, slice ->
+                        val share = if (total > 0) slice.assetValue / total else 0.0
+                        val sweep = (share * 360.0).toFloat()
+                        drawArc(
+                            color = colorOf(i),
+                            startAngle = start,
+                            sweepAngle = sweep,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(width = ring),
                         )
+                        if (share >= LABEL_MIN_SHARE) {
+                            val angle = (start + sweep / 2f) * PI.toFloat() / 180f
+                            val layout = measurer.measure(Fmt.percent(share, 1, localeTag), labelStyle)
+                            val bg = colorOf(i)
+                            drawText(
+                                textLayoutResult = layout,
+                                color = if (bg.luminance() > 0.4f) Color.Black else Color.White,
+                                topLeft = Offset(
+                                    center.x + mid * cos(angle) - layout.size.width / 2f,
+                                    center.y + mid * sin(angle) - layout.size.height / 2f,
+                                ),
+                            )
+                        }
+                        start += sweep
                     }
-                    start += sweep
                 }
             }
             // The display currency, like the a11y description of the same chart.
@@ -194,4 +202,17 @@ fun AllocationDonut(rows: List<WalletRow>, modifier: Modifier = Modifier) {
             }
         }
     }
+}
+
+/** The slice of [values] at [at] of a ring drawn clockwise from 12 o'clock into [size]; null = in the hole or beside it. */
+internal fun sliceAt(at: Offset, size: IntSize, values: List<Double>): Int? {
+    val total = values.sum()
+    if (total <= 0.0) return null
+    val outer = min(size.width, size.height) / 2f
+    val x = at.x - size.width / 2f
+    val y = at.y - size.height / 2f
+    if (hypot(x, y) !in outer * HOLE..outer) return null
+    val turn = ((atan2(x, -y) / (2 * PI)) + 1.0) % 1.0
+    var end = 0.0
+    return values.indexOfFirst { v -> end += v / total; turn < end }.takeIf { it >= 0 }
 }

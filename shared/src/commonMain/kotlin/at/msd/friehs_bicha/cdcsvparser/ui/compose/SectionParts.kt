@@ -22,7 +22,6 @@ import androidx.compose.material3.CardColors
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -161,7 +160,7 @@ fun EditableEntry(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Column(modifier = Modifier.weight(1f), content = content)
-        IconButton(onClick = { confirm = true }) {
+        HintIconButton(stringResource(Res.string.entry_delete), onClick = { confirm = true }) {
             Icon(
                 Icons.Filled.Delete,
                 contentDescription = stringResource(Res.string.entry_delete),

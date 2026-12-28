@@ -100,15 +100,21 @@ internal fun SpendingHistoryChart(
     val model = remember(shown) {
         CartesianChartModel(ColumnCartesianLayerModel.build { series(shown) })
     }
-    CartesianChartHost(
-        chart = chart,
-        model = model,
-        scrollState = rememberFixedScroll(),
-        zoomState = rememberFitZoom(),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(180.dp)
-            .chartTaps { at -> probe.indexAt(at.x)?.takeIf { it in months.indices }?.let { select?.invoke(it) } }
-            .clearAndSetSemantics { contentDescription = a11yDescription },
-    )
+    PcHover(
+        { at, _ ->
+            probe.indexAt(at.x)?.takeIf { it in months.indices }?.let { "${DateFormats.month(months[it].first)}: ${amountText(shown[it])}" }
+        },
+    ) {
+        CartesianChartHost(
+            chart = chart,
+            model = model,
+            scrollState = rememberFixedScroll(),
+            zoomState = rememberFitZoom(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(180.dp)
+                .chartTaps { at -> probe.indexAt(at.x)?.takeIf { it in months.indices }?.let { select?.invoke(it) } }
+                .clearAndSetSemantics { contentDescription = a11yDescription },
+        )
+    }
 }

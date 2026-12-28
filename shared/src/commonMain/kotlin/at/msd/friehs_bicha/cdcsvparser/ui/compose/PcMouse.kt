@@ -17,7 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -132,7 +131,7 @@ internal fun PcDeleteOnHover(enabled: Boolean = true, onDelete: () -> Unit, cont
     Row(Modifier.background(MaterialTheme.colorScheme.surface).hoverable(row), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) { content() }
         // Its place is always taken: the text must not jump under the mouse.
-        IconButton(onClick = onDelete, enabled = enabled, modifier = Modifier.alpha(if (enabled && (hovered || focused)) 1f else 0f), interactionSource = bin) {
+        HintIconButton(stringResource(Res.string.entry_delete), onClick = onDelete, enabled = enabled, modifier = Modifier.alpha(if (enabled && (hovered || focused)) 1f else 0f), interactionSource = bin) {
             Icon(Icons.Filled.Delete, contentDescription = stringResource(Res.string.entry_delete), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

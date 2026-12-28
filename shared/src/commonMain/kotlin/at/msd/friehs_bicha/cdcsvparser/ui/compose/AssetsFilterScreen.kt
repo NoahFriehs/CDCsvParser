@@ -15,7 +15,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -235,7 +234,7 @@ private fun WalletHeader(
                 }
                 if (wallets.size > 1) {
                     Box {
-                        IconButton(onClick = { switcherOpen = true }) {
+                        HintIconButton(stringResource(Res.string.choose_asset), onClick = { switcherOpen = true }) {
                             Icon(Icons.Filled.ArrowDropDown, contentDescription = stringResource(Res.string.choose_asset))
                         }
                         DropdownMenu(expanded = switcherOpen, onDismissRequest = { switcherOpen = false }) {

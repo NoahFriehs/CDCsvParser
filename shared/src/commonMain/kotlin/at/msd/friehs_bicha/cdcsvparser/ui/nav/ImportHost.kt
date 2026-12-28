@@ -8,7 +8,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -45,6 +44,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_unreadable_count
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_unrecognized_count
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ExportGuideSheet
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.HintIconButton
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportGuides
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportSource
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberFilePicker
@@ -195,7 +195,7 @@ private fun ImportTypeDialog(onDismiss: () -> Unit, onPick: (AppType) -> Unit) {
                         )
                         // Unsure which export it is: the guide says where each comes from.
                         ExportGuides.forType(type).firstOrNull()?.let { source ->
-                            IconButton(onClick = { guide = source }) {
+                            HintIconButton(stringResource(Res.string.guides_picker_link, name), onClick = { guide = source }) {
                                 Icon(
                                     imageVector = Icons.Outlined.Info,
                                     contentDescription = stringResource(Res.string.guides_picker_link, name),

@@ -28,10 +28,8 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -339,7 +337,7 @@ private fun <K> FilterSheetContent(
     searchable: Boolean = false,
 ) {
     var query by remember { mutableStateOf("") }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    AppSheet(onDismiss) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -379,7 +377,7 @@ private fun <K> ChoiceSheet(
     onPick: (K) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    AppSheet(onDismiss) {
         Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp))
         LazyColumn(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
             items(options.size) { i ->
@@ -428,7 +426,7 @@ private fun SearchField(value: String, onChange: (String) -> Unit, hint: StringR
         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
         trailingIcon = if (value.isNotEmpty()) {
             {
-                IconButton(onClick = { onChange("") }) {
+                HintIconButton(stringResource(Res.string.search_clear), onClick = { onChange("") }) {
                     Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.search_clear))
                 }
             }

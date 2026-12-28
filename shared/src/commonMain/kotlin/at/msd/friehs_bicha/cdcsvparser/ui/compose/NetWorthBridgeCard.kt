@@ -195,6 +195,7 @@ private fun BridgeChart(
             override fun getWidestCandle(key: Any, extraStore: ExtraStore) = total
         }
     }
+    val probe = remember { XProbe() }
     val chart = rememberCartesianChart(
         rememberCandlestickCartesianLayer(
             candleProvider = candles,
@@ -205,6 +206,7 @@ private fun BridgeChart(
         bottomAxis = rememberIndexBottomAxis(labelColor, bars.size, xLabels = bars.size, key = bars) { i ->
             bars.getOrNull(i)?.label.orEmpty()
         },
+        decorations = remember(probe) { listOf(probe) },
     )
     val model = remember(shown) {
         CartesianChartModel(
@@ -216,14 +218,22 @@ private fun BridgeChart(
             ),
         )
     }
-    CartesianChartHost(
-        chart = chart,
-        model = model,
-        scrollState = rememberFixedScroll(),
-        zoomState = rememberFitZoom(),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(200.dp)
-            .clearAndSetSemantics { contentDescription = a11yDescription },
-    )
+    PcHover(
+        { at, _ ->
+            val i = probe.indexAt(at.x)?.takeIf { it in bars.indices } ?: return@PcHover null
+            val (from, to) = shown[i]
+            "${bars[i].label}: ${amountText(if (bars[i].total) to else to - from)}"
+        },
+    ) {
+        CartesianChartHost(
+            chart = chart,
+            model = model,
+            scrollState = rememberFixedScroll(),
+            zoomState = rememberFitZoom(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(200.dp)
+                .clearAndSetSemantics { contentDescription = a11yDescription },
+        )
+    }
 }
