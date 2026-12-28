@@ -79,6 +79,8 @@ internal fun ReturnsBlock(
     returns: ReturnsMetrics,
     firstDay: LocalDate,
     benchmark: String = "",
+    /** The name [benchmark] was picked under when these figures were computed. */
+    benchmarkName: String = "",
     comparison: BenchmarkComparison? = null,
     estimatedBefore: Boolean = false,
     selectedBenchmark: String = "",
@@ -150,7 +152,7 @@ internal fun ReturnsBlock(
                 val compared = comparison.benchmark
                 val you = comparison.you
                 val from = comparison.from
-                val name = if (benchmark == ChartBenchmark.MSCI_WORLD) stringResource(Res.string.benchmark_msci_world) else BenchmarkChoice.name.ifEmpty { benchmark }
+                val name = benchmarkLabel(benchmark, benchmarkName)
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
                 Text(
                     text = stringResource(Res.string.networth_returns_benchmark_title, name),

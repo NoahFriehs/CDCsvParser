@@ -3,11 +3,13 @@ package at.msd.friehs_bicha.cdcsvparser.ui.nav
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import at.msd.friehs_bicha.cdcsvparser.core.CoreBusyException
 import at.msd.friehs_bicha.cdcsvparser.core.FullCopy
@@ -37,6 +39,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.localDateTimeOf
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import at.msd.friehs_bicha.cdcsvparser.util.passwordCipher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
@@ -59,10 +62,14 @@ class FullCopyViewModel : ViewModel() {
     }
 
     var copyStep by mutableStateOf<CopyStep?>(null); private set
+
+    /** How the last opening ended, until the screen has told it ([outcomeTold]). */
+    var outcome by mutableStateOf<StringResource?>(null); private set
     private var pendingCopy: ByteArray? = null
 
     fun askNewCopy() { copyStep = CopyStep.AskNew }
     fun closeCopy() { copyStep = null }
+    fun outcomeTold() { outcome = null }
 
     /** Builds the copy, kept for [writeCopy]; null = it waits for a place, else what to tell. */
     suspend fun makeCopy(password: String): StringResource? {
@@ -83,12 +90,19 @@ class FullCopyViewModel : ViewModel() {
 
     /** null = the user chose no place. */
     suspend fun writeCopy(target: SaveTarget?): StringResource? {
-        val bytes = pendingCopy ?: return null
+        val bytes = pendingCopy
         pendingCopy = null
         if (target == null) return null
+        // The process ended behind the system's save page, which has made an empty file: the password is gone, so is the copy.
+        if (bytes == null) return Res.string.full_copy_save_failed
         return try {
-            withContext(Dispatchers.IO) { target.write(bytes) }
-            Res.string.full_copy_saved
+            // Read again: it may be the only backup, and a cloud folder can store less than it was given.
+            val whole = withContext(Dispatchers.IO) {
+                target.write(bytes)
+                target.read().contentEquals(bytes)
+            }
+            if (!whole) FileLog.e("Settings-Copy", "The written copy reads back differently.")
+            if (whole) Res.string.full_copy_saved else Res.string.full_copy_save_failed
         } catch (e: Exception) {
             FileLog.e("Settings-Copy", "Writing the copy failed: ${e.message}")
             Res.string.full_copy_save_failed
@@ -107,22 +121,29 @@ class FullCopyViewModel : ViewModel() {
         }
     }
 
-    /** null = wrong password: the dialog asks again. */
-    suspend fun openCopy(header: FullCopyFile.Header, password: String): StringResource? {
+    /** Ends in [outcome], or asks again after a wrong password. Here, not in the screen: a new font size replaces that one meanwhile. */
+    fun openCopy(header: FullCopyFile.Header, password: String) {
         copyStep = CopyStep.Working
-        val content = withContext(Dispatchers.Default) { passwordCipher?.let { FullCopyFile.open(header, password, it) } }
-        if (content == null) {
-            copyStep = CopyStep.AskOpen(header, wrongPassword = true)
-            return null
+        viewModelScope.launch {
+            var next: CopyStep? = null
+            try {
+                val content = withContext(Dispatchers.Default) { passwordCipher?.let { FullCopyFile.open(header, password, it) } }
+                if (content == null) next = CopyStep.AskOpen(header, wrongPassword = true) else outcome = exchange(content)
+            } catch (e: CoreBusyException) {
+                outcome = Res.string.core_busy
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                FileLog.e("Settings-Copy", "Opening the copy failed: ${e::class.simpleName}: ${e.message}")
+                outcome = Res.string.full_copy_not_opened
+            } finally {
+                copyStep = next
+            }
         }
-        val opened = try {
-            FullCopy.open(content)
-        } catch (e: CoreBusyException) {
-            copyStep = null
-            return Res.string.core_busy
-        }
-        copyStep = null
-        if (opened == FullCopy.Opened.NOTHING_CHANGED) return Res.string.full_copy_not_opened
+    }
+
+    private suspend fun exchange(content: FullCopyFile.Content): StringResource {
+        if (FullCopy.open(content) == FullCopy.Opened.NOTHING_CHANGED) return Res.string.full_copy_not_opened
         BenchmarkChoice.reload()
         return Res.string.full_copy_opened
     }
@@ -131,7 +152,7 @@ class FullCopyViewModel : ViewModel() {
 /**
  * The two halves of a full copy with their pickers and dialogs, for the screen
  * that offers them. null = not offered: the platform has no cipher, or no data
- * is kept (nothing is stored to copy, and nothing may be). [shellScope] outlives the screen: an exchange goes on when it is left.
+ * is kept (nothing is stored to copy, and nothing may be). [shellScope] outlives the screen: a copy is written on when it is left.
  */
 @Composable
 fun rememberFullCopy(snackbarHostState: SnackbarHostState, shellScope: CoroutineScope, onOpened: () -> Unit = {}): FullCopyActions? {
@@ -144,6 +165,12 @@ fun rememberFullCopy(snackbarHostState: SnackbarHostState, shellScope: Coroutine
     }
     val pick = rememberFilePicker { files ->
         files.firstOrNull()?.let { file -> shellScope.launch { viewModel.lookAtCopy(file)?.let { tell(it) } } }
+    }
+    LaunchedEffect(viewModel.outcome) {
+        val outcome = viewModel.outcome ?: return@LaunchedEffect
+        if (outcome == Res.string.full_copy_opened) onOpened()
+        shellScope.launch { tell(outcome) }
+        viewModel.outcomeTold()
     }
     when (val step = viewModel.copyStep) {
         null -> Unit
@@ -160,13 +187,7 @@ fun rememberFullCopy(snackbarHostState: SnackbarHostState, shellScope: Coroutine
         is FullCopyViewModel.CopyStep.AskOpen -> FullCopyOpenDialog(
             day = DateFormats.dayTime(localDateTimeOf(step.header.createdMs)),
             wrongPassword = step.wrongPassword,
-            onOpen = { password ->
-                shellScope.launch {
-                    val answer = viewModel.openCopy(step.header, password) ?: return@launch
-                    if (answer == Res.string.full_copy_opened) onOpened()
-                    tell(answer)
-                }
-            },
+            onOpen = { password -> viewModel.openCopy(step.header, password) },
             onDismiss = viewModel::closeCopy,
         )
     }

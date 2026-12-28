@@ -256,6 +256,9 @@ object StockPriceStore {
 
     private val json = Json { ignoreUnknownKeys = true }
 
+    /** Now, epoch ms; a test moves it. */
+    internal var clock: () -> Long = ::nowMs
+
     /** The endpoints; a test sets its own. */
     internal var yahoo: PriceApi.YahooApi = PriceApi.yahoo
     internal var onvista: PriceApi.OnvistaApi = PriceApi.onvista
@@ -325,11 +328,11 @@ object StockPriceStore {
 
     /** Refreshes the [currency] rate when older than the TTL. Blocking network; true = it changed. */
     fun refreshFxSync(currency: String): Boolean = synchronized(passLock) {
-        if (nowMs() < cooldownUntilMs) return false
+        if (clock() < cooldownUntilMs) return false
         val startGeneration = synchronized(lock) { generation }
         val current = loaded()
         val old = current.fx[currency]
-        val fx = fxEntry(current, currency, nowMs() / 1000) ?: return false
+        val fx = fxEntry(current, currency, clock() / 1000) ?: return false
         if (fx === old) return false
         val next = current.copy(fx = current.fx + (currency to fx))
         store(next, startGeneration)
@@ -387,29 +390,35 @@ object StockPriceStore {
 
     private fun refreshLocked(symbols: Collection<String>): Boolean {
         if (symbols.isEmpty()) return false
-        val nowSec = nowMs() / 1000
+        val nowSec = clock() / 1000
         val startGeneration = synchronized(lock) { generation }
         var current = loaded()
         var changed = false
         for (symbol in symbols.distinct()) {
             val old = current.stocks[symbol]
             if (old != null && nowSec - old.fetchedAtSec < TTL_SECONDS) continue
-            if (old == null && nowMs() < synchronized(lock) { unknownUntilMs[symbol] ?: 0L }) continue
+            if (old == null && clock() < synchronized(lock) { unknownUntilMs[symbol] ?: 0L }) continue
             // A Yahoo throttle or network failure skips Yahoo for the rest
             // of the pass; the fallback still refreshes the current price.
-            val yahooCooling = nowMs() < cooldownUntilMs
+            val yahooCooling = clock() < cooldownUntilMs
             val listing = current.resolved[symbol] ?: symbol
             val answer = if (yahooCooling) Fetched(null) else fetch(listing, period1(old, nowSec), nowSec)
             var chart = answer.chart
+            // Until the search, or the listing it finds, fails to answer: an ISIN is always unknown to the chart.
+            var nobodyHasIt = answer.unknown
             // A ticker entered without its venue (WEBN for Xetra's WEBN.DE)
             // is unknown to the chart endpoint: resolve it by search. So is a
             // listing Yahoo renamed or dropped: its ISIN lives on under another.
             if (chart == null && (answer.unknown || old == null && symbol !in current.resolved) && !symbol.contains('.') &&
-                nowMs() >= cooldownUntilMs
+                clock() >= cooldownUntilMs
             ) {
-                val yahooSymbol = resolve(symbol)
+                val found = listings(symbol)
+                if (found == null) nobodyHasIt = false
+                val yahooSymbol = found?.firstOrNull()
                 if (yahooSymbol != null && yahooSymbol != listing) {
-                    chart = fetch(yahooSymbol, 0L, nowSec).chart
+                    val other = fetch(yahooSymbol, 0L, nowSec)
+                    chart = other.chart
+                    nobodyHasIt = other.unknown
                     if (chart != null) {
                         current = current.copy(resolved = current.resolved + (symbol to yahooSymbol))
                         FileLog.d(TAG, "$symbol resolved to $yahooSymbol")
@@ -419,10 +428,10 @@ object StockPriceStore {
             // A pick without daily closes (a fund line) cannot draw a chart:
             // an ISIN looks once per pass for a listing that has them.
             if (chart != null && chart.closes.isEmpty() && Securities.isIsin(symbol) &&
-                nowMs() >= cooldownUntilMs
+                clock() >= cooldownUntilMs
             ) {
                 val tried = current.resolved[symbol] ?: symbol
-                for (better in listings(symbol).filter { it != tried }.take(MAX_OTHER_LISTINGS)) {
+                for (better in listings(symbol).orEmpty().filter { it != tried }.take(MAX_OTHER_LISTINGS)) {
                     val alt = fetch(better, 0L, nowSec).chart ?: continue
                     if (alt.closes.isEmpty()) continue
                     chart = alt
@@ -434,8 +443,8 @@ object StockPriceStore {
             if (chart == null) {
                 if (old == null) {
                     // Asked with every price publish otherwise. A failure is no answer: it is asked again sooner.
-                    val answered = answer.unknown && nowMs() >= cooldownUntilMs
-                    val until = nowMs() + if (answered) UNKNOWN_MS else COOLDOWN_MS
+                    val answered = nobodyHasIt && clock() >= cooldownUntilMs
+                    val until = clock() + if (answered) UNKNOWN_MS else COOLDOWN_MS
                     synchronized(lock) { if (generation == startGeneration) unknownUntilMs[symbol] = until }
                     continue
                 }
@@ -498,7 +507,7 @@ object StockPriceStore {
     private const val MAX_OTHER_LISTINGS = 3
 
     private fun fallbackEur(symbol: String, reference: Double): Double? {
-        if (nowMs() < onvistaCooldownUntilMs) return null
+        if (clock() < onvistaCooldownUntilMs) return null
         return try {
             val known = onvistaIds[symbol]
             val candidates = if (known != null) {
@@ -514,31 +523,28 @@ object StockPriceStore {
                     ?.also { onvistaIds[symbol] = id }
             }.also { if (it == null) FileLog.w(TAG, "$symbol: no plausible onvista quote") }
         } catch (e: Exception) {
-            onvistaCooldownUntilMs = nowMs() + COOLDOWN_MS
+            onvistaCooldownUntilMs = clock() + COOLDOWN_MS
             FileLog.w(TAG, "$symbol: onvista fetch failed: $e")
             null
         }
     }
 
     /** Yahoo's securities for a typed name, ticker or ISIN; null = no answer. Blocking network. */
-    fun search(query: String): List<Instrument>? = if (nowMs() < cooldownUntilMs) null else try {
+    fun search(query: String): List<Instrument>? = if (clock() < cooldownUntilMs) null else try {
         bodyOf(yahoo.search(query))?.let { InstrumentSearch.securities(it) }.orEmpty()
     } catch (e: Exception) {
         FileLog.w(TAG, "Yahoo search failed: $e")
         null
     }
 
-    /** The Yahoo symbol of a bare ticker via the search endpoint; null = none / failed. */
-    private fun resolve(symbol: String): String? = listings(symbol).firstOrNull()
-
-    /** The Yahoo listings of [symbol], the best first; empty = none / failed. */
-    private fun listings(symbol: String): List<String> = try {
-        bodyOf(yahoo.search(symbol))?.let { StockPriceMath.yahooSymbolsFor(it, symbol) }.orEmpty()
-            .also { if (it.isEmpty()) FileLog.w(TAG, "$symbol: no Yahoo listing found") }
+    /** The Yahoo listings of [symbol], the best first; empty = none, null = the search did not answer. */
+    private fun listings(symbol: String): List<String>? = try {
+        bodyOf(yahoo.search(symbol))?.let { StockPriceMath.yahooSymbolsFor(it, symbol) }
+            .also { if (it.isNullOrEmpty()) FileLog.w(TAG, "$symbol: no Yahoo listing found") }
     } catch (e: Exception) {
-        cooldownUntilMs = nowMs() + COOLDOWN_MS
+        cooldownUntilMs = clock() + COOLDOWN_MS
         FileLog.w(TAG, "$symbol: Yahoo search failed: $e")
-        emptyList()
+        null
     }
 
     /**
@@ -578,7 +584,7 @@ object StockPriceStore {
                 200 -> response.body?.let { StockPriceMath.parseChart(it) }
                     .also { if (it == null) FileLog.w(TAG, "$symbol: unusable chart reply") }
                 429 -> {
-                    cooldownUntilMs = nowMs() + COOLDOWN_MS
+                    cooldownUntilMs = clock() + COOLDOWN_MS
                     FileLog.w(TAG, "Yahoo throttled (HTTP 429); stock prices cool down.")
                     null
                 }
@@ -589,7 +595,7 @@ object StockPriceStore {
                 }
             }
         } catch (e: Exception) {
-            cooldownUntilMs = nowMs() + COOLDOWN_MS
+            cooldownUntilMs = clock() + COOLDOWN_MS
             FileLog.w(TAG, "$symbol: Yahoo fetch failed: $e")
             null
         }

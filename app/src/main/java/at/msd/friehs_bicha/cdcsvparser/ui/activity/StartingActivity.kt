@@ -42,6 +42,8 @@ class StartingActivity : ComponentActivity() {
             RequestedScreen.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_SCREEN) }?.let(ScreenRequest::open)
             shared = SharedIntent.take(intent, packageName)
         }
+        // Turned while the start screen shows: the intent was read already.
+        savedInstanceState?.getStringArrayList(STATE_SHARED)?.let { files -> shared = files.map(Uri::parse) }
 
         if (StartupPrefs.fastStartEnabled ||
             !StartupPrefs.isFirstStart
@@ -58,6 +60,11 @@ class StartingActivity : ComponentActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (shared.isNotEmpty()) outState.putStringArrayList(STATE_SHARED, shared.mapTo(ArrayList()) { it.toString() })
+    }
+
     /**
      * Always the single-activity host: it shows the login screen itself when
      * the user is not signed in.
@@ -70,6 +77,7 @@ class StartingActivity : ComponentActivity() {
     companion object {
         /** A [RequestedScreen]'s name: where a tapped notification leads. */
         const val EXTRA_SCREEN = "screen"
+        private const val STATE_SHARED = "shared"
     }
 
     private fun fastStart() {

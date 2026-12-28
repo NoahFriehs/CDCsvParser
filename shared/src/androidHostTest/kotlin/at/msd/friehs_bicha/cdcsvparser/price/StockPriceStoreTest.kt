@@ -25,6 +25,10 @@ class StockPriceStoreTest {
     /** Symbol -> its chart reply; a symbol without one is unknown (404). */
     private val charts = HashMap<String, String>()
     private var listing = ""
+
+    /** Symbols whose chart answers with a server error. */
+    private val failing = HashSet<String>()
+    private var searchCode = 200
     private val asked = ArrayList<String>()
     private var searches = 0
 
@@ -41,11 +45,13 @@ class StockPriceStoreTest {
         StockPriceStore.yahoo = object : PriceApi.YahooApi {
             override fun chart(symbol: String, period1: Long, period2: Long, interval: String, userAgent: String): ApiCall<JsonElement> = ApiCall {
                 asked += "$symbol $period1"
+                if (symbol in failing) return@ApiCall ApiResponse.error(502, "")
                 charts[symbol]?.let(::json) ?: ApiResponse.error(404, "{}")
             }
 
             override fun search(query: String, count: Int, newsCount: Int, userAgent: String): ApiCall<JsonElement> = ApiCall {
                 searches++
+                if (searchCode != 200) return@ApiCall ApiResponse.error(searchCode, "")
                 json("""{"quotes":[{"symbol":"$listing","exchange":"GER","quoteType":"ETF"}]}""")
             }
         }
@@ -93,6 +99,31 @@ class StockPriceStoreTest {
         StockPriceStore.clear()
         StockPriceStore.refreshSync(listOf("TAO"))
         assertEquals(2, searches)
+    }
+
+    /** An ISIN is always unknown to the chart; the listing found for it failing once says nothing about the fund. */
+    @Test
+    fun aListingThatFailsOnceIsAskedAgainSoon() {
+        var now = 1_800_000_000_000L
+        StockPriceStore.clock = { now }
+        try {
+            listing = "FUND.DE"
+            failing += "FUND.DE"
+            assertFalse(StockPriceStore.refreshSync(listOf(isin)))
+            failing.clear()
+            charts["FUND.DE"] = chart(80.0, 20_000L to 79.0)
+            now += 16 * 60_000
+            assertTrue(StockPriceStore.refreshSync(listOf(isin)))
+            // Refused searches are no "nobody lists it" either.
+            StockPriceStore.clear()
+            searchCode = 401
+            assertFalse(StockPriceStore.refreshSync(listOf(isin)))
+            searchCode = 200
+            now += 16 * 60_000
+            assertTrue(StockPriceStore.refreshSync(listOf(isin)))
+        } finally {
+            StockPriceStore.clock = System::currentTimeMillis
+        }
     }
 
     @Test

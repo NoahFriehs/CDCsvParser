@@ -2,6 +2,8 @@ package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 import kotlin.math.roundToLong
 import kotlinx.datetime.LocalDate
+import at.msd.friehs_bicha.cdcsvparser.app.InstrumentKind
+import at.msd.friehs_bicha.cdcsvparser.price.IntradayHistory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -74,5 +76,15 @@ class ChartBenchmarkTest {
         assertNull(ChartBenchmark.normalize(""))
         assertEquals(true, ChartBenchmark.looksLikeStock("^GSPC"))
         assertEquals(false, ChartBenchmark.looksLikeStock("BTC"))
+    }
+
+    /** SUI is a coin and a company: the pass holds the coin's candles. */
+    @Test
+    fun aShareGetsNoCoinsIntradayPrices() {
+        val candles = listOf(1_700_000_000L to 3.0)
+        val intraday = mapOf("SUI" to IntradayHistory.IntradayData(0, candles))
+        assertEquals(candles, benchmarkIntraday("SUI", InstrumentKind.COIN, intraday))
+        assertEquals(emptyList(), benchmarkIntraday("SUI", InstrumentKind.STOCK, intraday))
+        assertEquals(emptyList(), benchmarkIntraday("IE00B4L5Y983", null, mapOf("IE00B4L5Y983" to IntradayHistory.IntradayData(0, candles))))
     }
 }

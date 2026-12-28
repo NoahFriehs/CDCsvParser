@@ -82,7 +82,8 @@ class ChartTimeAxisTest {
         val daily = listOf(LocalDate(2026, 12, 20).toEpochDays() to 10.0, LocalDate(2026, 12, 21).toEpochDays() to 99.0)
         val noon = toEpochSecond(keys[2])
         val line = ChartBenchmark.line(values, daily, TimeFrame.HOURS_6, fine = listOf(noon - 60 to 12.0, noon + 3600 to 15.0))
-        assertEquals(listOf<Double?>(100.0, 100.0, 120.0, 150.0), line)
+        // Like the portfolio, at each window's end.
+        assertEquals(listOf<Double?>(100.0, 120.0, 150.0, 150.0), line)
         // A ticker without intraday prices keeps the last close, never one from later that day.
         assertEquals(List<Double?>(4) { 100.0 }, ChartBenchmark.line(values, daily, TimeFrame.HOURS_6))
     }

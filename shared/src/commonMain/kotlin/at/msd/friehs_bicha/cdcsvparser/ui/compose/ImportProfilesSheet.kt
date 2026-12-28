@@ -105,7 +105,8 @@ fun ImportProfilesSheet(onDismiss: () -> Unit) {
     fun save(profile: MappingProfile, after: () -> Unit = {}) {
         saveOnce {
             val ok = coreOrBusy { CoreService.sheetUpsert(profile.toLine()) } ?: return@saveOnce
-            if (ok) after() else message = invalid
+            after()
+            if (!ok) message = invalid
             version++
         }
     }
@@ -194,10 +195,12 @@ fun ImportProfilesSheet(onDismiss: () -> Unit) {
         TextDialog(
             title = stringResource(Res.string.profiles_rename),
             initial = profile.name,
+            // Open until the core answered: another save may still run, and the typed name would be gone.
+            saving = saveOnce.saving,
             onDismiss = { renaming = null },
             onConfirm = { name ->
-                renaming = null
-                if (name.isNotBlank()) save(profile.copy(name = MappingProfile.clippedName(name.trim())))
+                if (name.isBlank()) renaming = null
+                else save(profile.copy(name = MappingProfile.clippedName(name.trim()))) { renaming = null }
             },
         )
     }
@@ -205,16 +208,22 @@ fun ImportProfilesSheet(onDismiss: () -> Unit) {
         TextDialog(
             title = stringResource(Res.string.profiles_paste),
             initial = "",
+            saving = saveOnce.saving,
             onDismiss = { pasting = false },
             onConfirm = { text ->
-                pasting = false
                 val profile = MappingProfile.fromLine(text.trim())
                 message = null
                 when {
-                    profile == null -> message = invalid
+                    profile == null -> {
+                        pasting = false
+                        message = invalid
+                    }
                     // Its id names the stored one: saving would replace that without a word.
-                    user.any { it.id == profile.id } -> pasted = profile
-                    else -> save(profile)
+                    user.any { it.id == profile.id } -> {
+                        pasting = false
+                        pasted = profile
+                    }
+                    else -> save(profile) { pasting = false }
                 }
             },
         )
@@ -225,16 +234,10 @@ fun ImportProfilesSheet(onDismiss: () -> Unit) {
             title = { Text(stringResource(Res.string.profiles_paste)) },
             text = { Text(stringResource(Res.string.profiles_paste_exists, user.firstOrNull { it.id == profile.id }?.name.orEmpty())) },
             confirmButton = {
-                TextButton(onClick = {
-                    pasted = null
-                    save(profile.copy(id = "u${nowMs()}"))
-                }) { Text(stringResource(Res.string.profiles_paste_add)) }
+                TextButton(enabled = !saveOnce.saving, onClick = { save(profile.copy(id = "u${nowMs()}")) { pasted = null } }) { Text(stringResource(Res.string.profiles_paste_add)) }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    pasted = null
-                    save(profile)
-                }) { Text(stringResource(Res.string.profiles_paste_replace)) }
+                TextButton(enabled = !saveOnce.saving, onClick = { save(profile) { pasted = null } }) { Text(stringResource(Res.string.profiles_paste_replace)) }
             },
         )
     }
@@ -277,7 +280,7 @@ private fun ProfileRow(profile: MappingProfile, builtIn: Boolean, actions: @Comp
 }
 
 @Composable
-private fun TextDialog(title: String, initial: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+private fun TextDialog(title: String, initial: String, saving: Boolean, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     var text by remember { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -285,7 +288,7 @@ private fun TextDialog(title: String, initial: String, onDismiss: () -> Unit, on
         text = {
             TextField(value = text, onValueChange = { text = it }, modifier = Modifier.fillMaxWidth())
         },
-        confirmButton = { TextButton(onClick = { onConfirm(text) }) { Text(stringResource(Res.string.ok)) } },
+        confirmButton = { TextButton(enabled = !saving, onClick = { onConfirm(text) }) { Text(stringResource(Res.string.ok)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }

@@ -87,6 +87,10 @@ class Transaction(
             return if (swap) given else ""
         }
 
+    /** The coin or security a cash row bought ("EUR -> BTC", booked under the cash), "" for any other row. */
+    val bought: String
+        get() = toCurrency.orEmpty().takeIf { !isCard && it.isNotEmpty() && !FiatCash.isFiat(it) && FiatCash.isFiat(currencyType) && (toAmount ?: 0.0) > 0.0 }.orEmpty()
+
     /** The type as shown: a card row's merchant text, else the type constant. */
     fun getTxTypeString(): String = if (isCard) transactionTypeString else transactionType.toString()
 

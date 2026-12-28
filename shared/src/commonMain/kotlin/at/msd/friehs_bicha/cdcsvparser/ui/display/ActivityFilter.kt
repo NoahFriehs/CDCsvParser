@@ -113,8 +113,8 @@ data class ActivityFilter(
     fun matches(row: TransactionRow): Boolean {
         val q = query.trim().lowercase()
         return (q.isEmpty() || row.description.lowercase().contains(q) || row.currency.lowercase().contains(q) ||
-            row.swappedFrom.lowercase().contains(q)) &&
-            (assets.isEmpty() || row.currency in assets || row.swappedFrom in assets) &&
+            row.swappedFrom.lowercase().contains(q) || row.bought.lowercase().contains(q)) &&
+            (assets.isEmpty() || row.currency in assets || row.swappedFrom in assets || row.bought in assets) &&
             (kinds.isEmpty() || row.kindKey in kinds) &&
             (depots.isEmpty() || row.depot in depots) &&
             (!manualOnly || row.source == RowSource.MANUAL) &&
@@ -141,7 +141,7 @@ data class ActivityFilter(
 
     companion object {
         fun options(rows: List<TransactionRow>): Options = Options(
-            assets = rows.map { it.currency }.distinct(),
+            assets = rows.flatMap { listOf(it.currency, it.bought) }.filter { it.isNotEmpty() }.distinct(),
             kinds = rows.map { it.kindKey }.distinct().sortedBy { if (it == OTHER_KIND) 1 else 0 },
             // The places with the most rows first.
             depots = rows.groupingBy { it.depot }.eachCount().entries.sortedByDescending { it.value }.map { it.key },

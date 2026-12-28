@@ -187,6 +187,11 @@ class FlowLinesTest {
         }
         assertNull(FlowLines.parseOwnAccount("OA;oa-1;$iban;-;SPARE"))
         assertEquals(FlowLines.ownId(iban), FlowLines.ownId("at00 0000 0000 0000 0055"))
+        // An edited IBAN is another account: under the old id a later answer for the old one would replace it.
+        val before = FlowLines.OwnAccount(FlowLines.ownId(iban), iban, "Giro", FlowLines.OwnUse.OWN)
+        assertEquals(before.id, FlowLines.idAfterEdit(before, "at00 0000 0000 0000 0055"))
+        assertEquals(FlowLines.ownId("AT000000000000000077"), FlowLines.idAfterEdit(before, "AT000000000000000077"))
+        assertEquals(before.id, FlowLines.idAfterEdit(null, iban))
     }
 
     @Test

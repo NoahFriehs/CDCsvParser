@@ -55,8 +55,8 @@ object KrakenSync {
         val trades = pull(source.cursor, source.backfill, { cursor, end, ofs ->
             post(KrakenApi.TRADES_PATH, key, cursor, end, ofs, withLedgers = true)?.let(KrakenApi::parseTrades)
         }) { rows, cursor, backfill ->
-            SyncStore.store(source.id, tradesFile, KrakenApi.TRADES_HEADER, rows).also {
-                SyncStore.update(source.id) { it.copy(cursor = cursor, backfill = backfill) }
+            SyncStore.store(source, tradesFile, KrakenApi.TRADES_HEADER, rows).also {
+                SyncStore.update(source) { it.copy(cursor = cursor, backfill = backfill) }
             }
         }
         // The call counter is used up: the ledger waits until the trades are through.
@@ -65,8 +65,8 @@ object KrakenSync {
         val ledger = pull(source.cursor2, source.backfill2, { cursor, end, ofs ->
             post(KrakenApi.LEDGERS_PATH, key, cursor, end, ofs, withLedgers = false)?.let(KrakenApi::parseLedger)
         }) { rows, cursor, backfill ->
-            SyncStore.store(source.id, ledgerFile, KrakenApi.LEDGER_HEADER, rows).also {
-                SyncStore.update(source.id) { it.copy(cursor2 = cursor, backfill2 = backfill) }
+            SyncStore.store(source, ledgerFile, KrakenApi.LEDGER_HEADER, rows).also {
+                SyncStore.update(source) { it.copy(cursor2 = cursor, backfill2 = backfill) }
             }
         }
         val added = trades.added + ledger.added

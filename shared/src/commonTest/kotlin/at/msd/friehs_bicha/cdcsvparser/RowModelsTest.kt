@@ -255,6 +255,17 @@ class RowModelsTest {
     }
 
     @Test
+    fun aCoinBoughtFromCashIsFoundByTheAssetFilter() {
+        val buy = transactionRow(swapRow("EUR", -99.0, "CRO", 282.0, TransactionType.viban_purchase))
+        assertTrue(ActivityFilter(assets = setOf("CRO")).matches(buy))
+        assertTrue(ActivityFilter(assets = setOf("EUR")).matches(buy))
+        assertTrue(ActivityFilter(query = "cro").matches(buy))
+        // Offered too: it may be the only way the coin was ever bought.
+        assertEquals(listOf("EUR", "CRO"), ActivityFilter.options(listOf(buy)).assets)
+        assertEquals("", transactionRow(swapRow("BTC", -0.1, "EUR", 500.0, TransactionType.crypto_purchase)).bought)
+    }
+
+    @Test
     fun aRowWithoutTwoCoinsIsNoSwap() {
         val str = TransactionType.STRING
         assertEquals("", swapRow("BTC", 0.1, "EUR", 500.0, TransactionType.crypto_purchase).swappedFrom)

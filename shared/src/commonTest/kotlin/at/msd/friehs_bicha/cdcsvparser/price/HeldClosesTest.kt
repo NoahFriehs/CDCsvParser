@@ -32,6 +32,15 @@ class HeldClosesTest {
     }
 
     @Test
+    fun aPassWithoutAllAnswersIsNotTodays() {
+        assertEquals(
+            listOf("BTC") to 900,
+            PriceHistoryPass.closesRequest(listOf("BTC"), listOf("BTC"), 900, today, today, retryDue = true),
+        )
+        assertNull(PriceHistoryPass.closesRequest(emptyList(), emptyList(), 0, -1L, today, retryDue = true))
+    }
+
+    @Test
     fun nothingHeldAsksForNothing() {
         assertNull(request(emptyList(), emptyList(), 0, -1L))
     }

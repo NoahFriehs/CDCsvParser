@@ -85,18 +85,26 @@ actual fun rememberFileSaver(mimeType: String, onTarget: (SaveTarget?) -> Unit):
             forExportingURLs = listOf(NSURL.fileURLWithPath(placeholder.toString())),
             asCopy = false,
         )
-        controller.show(picker) { urls -> target(urls.firstOrNull()?.let { url -> SaveTarget { write(it, url) } }) }
+        controller.show(picker) { urls -> target(urls.firstOrNull()?.let(::UrlTarget)) }
     }
 }
 
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
-private fun write(bytes: ByteArray, url: NSURL) {
-    val scoped = url.startAccessingSecurityScopedResource()
-    try {
+private class UrlTarget(private val url: NSURL) : SaveTarget {
+    override fun write(bytes: ByteArray) = accessed {
         // In place: the app may write this file, not a second one beside it.
         if (!bytes.toNSData().writeToURL(url, options = 0uL, error = null)) throw IOException("The file could not be written")
-    } finally {
-        if (scoped) url.stopAccessingSecurityScopedResource()
+    }
+
+    override fun read(): ByteArray = accessed { url.filePath().readBytes() }
+
+    private fun <T> accessed(block: () -> T): T {
+        val scoped = url.startAccessingSecurityScopedResource()
+        try {
+            return block()
+        } finally {
+            if (scoped) url.stopAccessingSecurityScopedResource()
+        }
     }
 }
 

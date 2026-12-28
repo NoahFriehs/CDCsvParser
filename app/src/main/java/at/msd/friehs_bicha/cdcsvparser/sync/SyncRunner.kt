@@ -56,14 +56,20 @@ object SyncRunner {
         for (id in ids) {
             // Read now: a sync before this one moved its cursor, or it is gone.
             val source = SyncStore.sources().firstOrNull { it.id == id } ?: continue
-            val result = runCatching { syncOne(source) }
-                .getOrElse { Outcome(0, if (it is IOException) "network" else it.javaClass.simpleName) }
+            val result = runCatching { syncOne(source) }.getOrElse {
+                // Its files belong to an opened copy (or are gone): neither to be written nor deleted here.
+                if (it is SyncStore.ReplacedException) null else Outcome(0, if (it is IOException) "network" else it.javaClass.simpleName)
+            }
             if (origin.wiped || SyncStore.sources().none { it.id == source.id }) {
                 // Removed or wiped while it synced (the worker's pass): what it wrote must not come back.
                 SyncStore.deleteFiles(source)
                 continue
             }
-            SyncStore.update(source.id) {
+            if (result == null) {
+                FileLog.i(TAG, "Sync: the history files were replaced, the sync of ${source.kind} ended")
+                continue
+            }
+            SyncStore.update(id) {
                 it.copy(lastSyncMs = System.currentTimeMillis(), lastAdded = result.added, error = result.error, partial = result.partial)
             }
             for (file in SyncStore.sources().firstOrNull { it.id == id }?.toImport.orEmpty()) {

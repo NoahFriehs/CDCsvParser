@@ -25,6 +25,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.Instrument
 import at.msd.friehs_bicha.cdcsvparser.app.InstrumentKind
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.price.CuratedCoinIds
+import at.msd.friehs_bicha.cdcsvparser.price.IntradayHistory
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
@@ -86,11 +87,16 @@ internal fun BenchmarkRow(
     }
 }
 
+/** What the benchmark [symbol] is called: the preset's text, the [name] it was picked under, else the symbol. */
+@Composable
+internal fun benchmarkLabel(symbol: String, name: String): String =
+    if (symbol == ChartBenchmark.MSCI_WORLD) stringResource(Res.string.benchmark_msci_world) else name.ifEmpty { symbol }
+
 /** The comparison's result under the chart: the benchmark's change over the shown span. */
 @Composable
 internal fun BenchmarkResult(selected: String, change: Double?, loading: Boolean, pickedName: String = BenchmarkChoice.name) {
     if (selected.isEmpty()) return
-    val name = if (selected == ChartBenchmark.MSCI_WORLD) stringResource(Res.string.benchmark_msci_world) else pickedName.ifEmpty { selected }
+    val name = benchmarkLabel(selected, pickedName)
     Text(
         text = when {
             loading -> stringResource(Res.string.benchmark_loading, name)
@@ -142,6 +148,14 @@ internal fun typedInstrument(
 /** Whether [symbol] is asked from the coin sources. */
 internal fun pricedAsCoin(symbol: String, tablePrice: (String) -> Double = CoreService::staticBaselinePrice): Boolean =
     !ChartBenchmark.looksLikeStock(symbol) && (CuratedCoinIds.of(symbol) != null || tablePrice(symbol) > 0.0)
+
+/** The benchmark's own intraday prices in the pass; a security has none there. */
+internal fun benchmarkIntraday(
+    symbol: String,
+    kind: InstrumentKind?,
+    intraday: Map<String, IntradayHistory.IntradayData>,
+): List<Pair<Long, Double>> =
+    if (kind == InstrumentKind.STOCK || Securities.isIsin(symbol)) emptyList() else intraday[symbol]?.points.orEmpty()
 
 /**
  * The benchmark's daily EUR closes: from the shared history pass when it

@@ -310,8 +310,8 @@ private fun CoreService.restoreFromExport(export: String): Boolean {
     }
     // The core keeps a non-empty local sheet over the document's (it may be
     // newer): read before the import whether that will happen, to say so.
-    val sheetKept = OwnExportSheet.lines(export).isNotEmpty() &&
-        OwnExportSheet.lines(CoreService.csvExport().orEmpty()).isNotEmpty()
+    val sheetKept = OwnExportSheet.userEntries(export).isNotEmpty() &&
+        OwnExportSheet.userEntries(CoreService.csvExport().orEmpty()).isNotEmpty()
     ImportPrefs.setFileType(CLOUD_EXPORT_FILE, AppType.OwnExport)
     val restored = handleImport(null, CLOUD_EXPORT_FILE, AppType.OwnExport.ordinal)
     if (!restored) {

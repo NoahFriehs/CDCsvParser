@@ -33,6 +33,8 @@ private const val TAG = "CoreService"
  * fast start in the same process would take as initialized.
  */
 internal fun CoreService.loadFromSaveForBackground(): Boolean {
+    // The worker's process: this job can run before the one that repairs at a normal start.
+    if (!FullCopy.finishInterrupted()) return false
     if (!Path(savePath, "state").exists()) return false
     if (!init(logFilePath, savePath)) return false
     isRunning = true
@@ -49,7 +51,7 @@ internal fun CoreService.loadFromSaveForBackground(): Boolean {
  * core.
  */
 internal fun CoreService.keepStoredSheet() {
-    if (!isRunning && Path(savePath, "state").exists() && init(logFilePath, savePath)) {
+    if (!isRunning && FullCopy.finishInterrupted() && Path(savePath, "state").exists() && init(logFilePath, savePath)) {
         FileLog.d(TAG, "Stored state loaded before the import; its balance sheet is kept.")
     }
 }

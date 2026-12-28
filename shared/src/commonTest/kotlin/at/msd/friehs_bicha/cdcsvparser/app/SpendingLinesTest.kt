@@ -176,4 +176,16 @@ class SpendingLinesTest {
             SpendingLines.showMonth(months, YearMonth(2026, 4)),
         )
     }
+
+    /** Back from a merchant's payments the screen is built anew: on the month it was left on. */
+    @Test
+    fun thePickedMonthIsOpenedAgain() {
+        val data = listOf(YearMonth(2026, 3), YearMonth(2026, 4), YearMonth(2026, 5))
+        val now = YearMonth(2026, 6)
+        fun open(picked: YearMonth?) = SpendingLines.openMonth(data, now, picked).let { (all, i) -> all[i] }
+        assertEquals(YearMonth(2026, 3), open(YearMonth(2026, 3)))
+        assertEquals(YearMonth(2026, 5), open(null))
+        // Of a model that is gone.
+        assertEquals(YearMonth(2026, 5), open(YearMonth(2020, 1)))
+    }
 }

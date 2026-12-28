@@ -270,6 +270,7 @@ class SettingsViewModel(
         // A key still waiting to be stored would come back after the wipe.
         cgSave?.cancel()
         ccSave?.cancel()
+        ServicePrefs.llmKeyTyping.drop()
         val result = coreOrBusy { CoreService.deleteAllData() } ?: return Res.string.core_busy
         readPreferences()
         BenchmarkChoice.reload()

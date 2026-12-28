@@ -105,6 +105,26 @@ class KrakenPassTest {
         assertTrue(stored(0).isEmpty() && stored(1).isEmpty())
     }
 
+    /** The same for a copy opened in the middle of a pass: its files hold fewer rows than the pass believes. */
+    @Test
+    fun aPassUnderAnOpenedCopyDoesNotSkipRows() {
+        for (list in listOf(KrakenApi.TRADES_PATH, KrakenApi.LEDGERS_PATH)) {
+            var opened = false
+            KrakenSync.transport = { path, body, _ ->
+                if (path == list && !opened) {
+                    opened = true
+                    source().files.forEach { File(dir.root, it).writeText("header\n") }
+                    SyncStore.forgetProgress()
+                }
+                answer(path, body)
+            }
+            runCatching { KrakenSync.sync(source(), key) }
+            assertEquals(list, 0L to 0L, source().cursor to source().cursor2)
+            KrakenSync.sync(source(), key)
+            assertEquals(list, 3000 to 1, stored(0).size to stored(1).size)
+        }
+    }
+
     @Test
     fun aKeystoreThatDoesNotAnswerIsNoLostKey() {
         val stored = SyncStore.keySource

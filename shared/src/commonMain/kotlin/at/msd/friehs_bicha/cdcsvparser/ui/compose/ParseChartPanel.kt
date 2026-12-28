@@ -150,7 +150,7 @@ internal fun ChartPanel(
     val labels = ChartSeries.entries.associateWith { series ->
         stringResource(series.labelRes).let { if (series.isFlow && state.spentCumulative) "$it ($runningTotal)" else it }
     }
-    val benchmarkName = if (benchmark == ChartBenchmark.MSCI_WORLD) stringResource(Res.string.benchmark_msci_world) else benchmark
+    val benchmarkName = benchmarkLabel(benchmark, BenchmarkChoice.name)
     // Offline, and no price history to value the stock series from: nothing to show, nor to read out
     // (a cached history is still drawable offline).
     val unvalued = noInternet && visibleStock && history.isEmpty()
@@ -203,7 +203,7 @@ internal fun ChartPanel(
             stringResource(timeFrame.labelRes)
         },
         benchmark.takeIf { benchmarkAllowed && it.isNotEmpty() }?.let {
-            stringResource(Res.string.chart_vs, if (it == ChartBenchmark.MSCI_WORLD) stringResource(Res.string.benchmark_msci_world) else it)
+            stringResource(Res.string.chart_vs, benchmarkName)
         },
         state.customRange?.let { stringResource(Res.string.range_active, shortDate(it.first), shortDate(it.second)) },
     ).joinToString(" · ")

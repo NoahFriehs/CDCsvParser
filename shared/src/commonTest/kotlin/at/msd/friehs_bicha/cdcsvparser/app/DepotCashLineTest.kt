@@ -32,6 +32,19 @@ class DepotCashLineTest {
         assertEquals("DEPOTCASH;2026-02;A;;B", DepotCashLine.query(YearMonth(2026, 2), "A;B"))
     }
 
+    /** Two depots with an entered balance each, joined by name: one sum, and an edit replaces both. */
+    @Test
+    fun aJoinedDepotShowsTheSumOfItsEntries() {
+        val a = "DC;bk-1;depot:flatex;2026-03-13;10;232;1"
+        val line = DepotCashLine.parse(listOf(a, "DC;bk-2;depot:manual;2026-04-01;500;200;0"))!!
+        assertEquals(BankBalanceLine("bk-1", "depot:flatex", LocalDate(2026, 4, 1), 510.0), line.entry)
+        assertEquals(432.0 to true, line.thenEur to line.counted)
+        assertEquals(listOf("bk-2"), line.others.map { it.id })
+        // One of them says nothing about that month: neither does the sum.
+        assertNull(DepotCashLine.parse(listOf(a, "DC;bk-2;depot:manual;2026-04-01;500;-;1"))!!.thenEur)
+        assertEquals(emptyList(), DepotCashLine.parse(listOf(a))!!.others)
+    }
+
     @Test
     fun aRenamedDepotKeepsItsKey() {
         assertEquals("depot:flatex", DepotCashLine.entryFor("My broker", names, day, 1.0).account)

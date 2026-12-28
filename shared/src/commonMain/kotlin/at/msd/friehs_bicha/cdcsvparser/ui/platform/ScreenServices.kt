@@ -7,9 +7,12 @@ fun interface PickedFile {
     fun readBytes(): ByteArray
 }
 
-/** Where the user wants a file written; the write blocks (off the main thread) and throws when it fails. */
-fun interface SaveTarget {
+/** Where the user wants a file written; both calls block (off the main thread) and throw when they fail. */
+interface SaveTarget {
     fun write(bytes: ByteArray)
+
+    /** What lies there now. */
+    fun read(): ByteArray
 }
 
 /** Opens the system's file picker (several files, any type); an empty list = cancelled. */

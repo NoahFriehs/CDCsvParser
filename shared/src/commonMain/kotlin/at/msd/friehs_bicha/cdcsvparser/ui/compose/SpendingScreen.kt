@@ -83,7 +83,10 @@ fun SpendingScreen(
     val save = rememberSaveOnce()
     val scope = rememberCoroutineScope()
     val model = rememberModelPost()
-    var months by remember { mutableStateOf(listOf(YearMonth.now())) }
+    // As text, and saved: opening a merchant's payments takes this page off the screen.
+    var picked by rememberSaveable { mutableStateOf<String?>(null) }
+    fun pickedMonth() = picked?.let { runCatching { YearMonth.parse(it) }.getOrNull() }
+    var months by remember { mutableStateOf(listOf(pickedMonth() ?: YearMonth.now())) }
     var monthIndex by remember { mutableIntStateOf(0) }
     // Each read carries what it was read for: a new title never stands over old figures.
     var read by remember { mutableStateOf<MonthRead<SpendingState>?>(null) }
@@ -92,21 +95,26 @@ fun SpendingScreen(
     var readAll by remember { mutableStateOf<SpendingState?>(null) }
     var dialog by remember { mutableStateOf<SpendingDialog?>(null) }
     var reloadKey by remember { mutableIntStateOf(0) }
-    var historyCategory by remember { mutableStateOf<String?>(null) }
+    var historyCategory by rememberSaveable { mutableStateOf<String?>(null) }
     var historyRead by remember { mutableStateOf<Pair<String?, SpendingLines.SpendHistory>?>(null) }
     val month = months.getOrElse(monthIndex) { YearMonth.now() }
     val state = if (allMonths) readAll else read.of(month)
+    fun show(all: List<YearMonth>, index: Int) {
+        months = all
+        monthIndex = index
+        picked = all.getOrNull(index)?.toString()
+    }
+
     /** null = not read yet; false = the model has no spending at all. */
     var hasCardData by remember { mutableStateOf<Boolean?>(null) }
 
     LaunchedEffect(model) {
         val withData = coreAnswer { CoreService.query("MONTHS") }
             .mapNotNull { runCatching { YearMonth.parse(it) }.getOrNull() }
-        val (all, open) = SpendingLines.months(withData, YearMonth.now())
-        // A later post keeps the picked month.
-        val kept = if (hasCardData == true) all.indexOf(month) else -1
+        // A later post keeps the month in view.
+        val (all, open) = SpendingLines.openMonth(withData, YearMonth.now(), pickedMonth() ?: month.takeIf { hasCardData == true })
         months = all
-        monthIndex = if (kept >= 0) kept else open
+        monthIndex = open
         hasCardData = withData.isNotEmpty()
     }
     LaunchedEffect(month, allMonths, reloadKey, model) {
@@ -177,8 +185,8 @@ fun SpendingScreen(
             month = month,
             canGoOlder = monthIndex < months.lastIndex,
             canGoNewer = monthIndex > 0,
-            onOlder = { monthIndex++ },
-            onNewer = { monthIndex-- },
+            onOlder = { show(months, monthIndex + 1) },
+            onNewer = { show(months, monthIndex - 1) },
             allMonths = allMonths,
             onAllMonths = { allMonths = it },
         )
@@ -201,8 +209,7 @@ fun SpendingScreen(
             month = month.takeUnless { allMonths },
             onMonth = { tapped ->
                 val (all, index) = SpendingLines.showMonth(months, tapped)
-                months = all
-                monthIndex = index
+                show(all, index)
                 allMonths = false
             },
         )

@@ -93,6 +93,8 @@ class NetWorthViewModel(
         val estimatedBefore: Boolean = false,
         /** The benchmark's TWR / IRR next to the portfolio's; null = none (yet). */
         val comparison: BenchmarkComparison? = null,
+        /** The picked name of [benchmark], "" = none: a newer pick must not name these figures. */
+        val benchmarkName: String = "",
     )
 
     var snapshot by mutableStateOf<NetWorthSnapshot?>(null)
@@ -376,6 +378,7 @@ suspend fun buildReturns(
     sheet: SheetSource,
     io: CoroutineDispatcher,
     memo: PricedMemo = PricedMemo(),
+    benchmarkName: String = BenchmarkChoice.name,
 ): ReturnsBuild = withContext(io) {
     // All of it off the main thread: the price pass re-runs this every few
     // hundred ms, and a benchmark switch walks every day of the ledger.
@@ -414,7 +417,7 @@ suspend fun buildReturns(
     }
     val state = firstDay?.let {
         metrics?.let {
-            NetWorthViewModel.ReturnsState(it, firstDay, if (benchmarkDaily != null) benchmark else "", estimatedBefore, comparison)
+            NetWorthViewModel.ReturnsState(it, firstDay, if (benchmarkDaily != null) benchmark else "", estimatedBefore, comparison, benchmarkName)
         }
     }
     ReturnsBuild(state, priced)

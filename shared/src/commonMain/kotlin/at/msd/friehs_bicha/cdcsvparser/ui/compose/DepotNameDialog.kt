@@ -57,6 +57,7 @@ internal fun DepotNameDialog(shown: String, others: Map<String, String>, onDismi
         others = others.keys.toList(),
         renamed = given.isNotEmpty(),
         rejected = section.coreRejected,
+        onEdited = { section.coreRejected = false },
         onDismiss = onDismiss,
         onSave = { typed ->
             val lines = DepotNames.linesFor(members, typed, others)
@@ -69,8 +70,8 @@ internal fun DepotNameDialog(shown: String, others: Map<String, String>, onDismi
         },
         onOriginal = {
             scope.launch {
-                given.forEach { section.delete(it) }
-                onDismiss()
+                // Still open = still renamed.
+                if (given.all { section.delete(it) == true }) onDismiss()
             }
         },
     )
@@ -83,6 +84,7 @@ private fun DepotNameContent(
     others: List<String>,
     renamed: Boolean,
     rejected: Boolean,
+    onEdited: () -> Unit,
     onDismiss: () -> Unit,
     onSave: (String) -> Unit,
     onOriginal: () -> Unit,
@@ -93,7 +95,10 @@ private fun DepotNameContent(
         title = { Text(stringResource(Res.string.depot_rename)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
-                OutlinedTextField(value = text, onValueChange = { text = it }, label = { Text(stringResource(Res.string.depot_name)) }, singleLine = true)
+                OutlinedTextField(value = text, onValueChange = {
+                    text = it
+                    onEdited()
+                }, label = { Text(stringResource(Res.string.depot_name)) }, singleLine = true)
                 if (renamed) {
                     Text(stringResource(Res.string.depot_joined, members.joinToString(", ")), style = MaterialTheme.typography.bodySmall)
                     TextButton(onClick = onOriginal) { Text(stringResource(Res.string.depot_original)) }

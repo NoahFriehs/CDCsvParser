@@ -39,7 +39,7 @@ object ChartBenchmark {
         estimatedCount: Int = 0,
         fine: List<Pair<Long, Double>> = emptyList(),
     ): List<Double?> {
-        val prices = if (timeFrame.intradayFrame != null) intradayPrices(values, daily, fine) else prices(values, daily, timeFrame)
+        val prices = timeFrame.intradayFrame?.let { intradayPrices(values, daily, fine, it.windowSeconds.toLong()) } ?: prices(values, daily, timeFrame)
         val plByKey = pl?.associate { it.key to it.value }.orEmpty()
         val paid = values.indices.map { i ->
             val now = plByKey[values[i].key]
@@ -60,8 +60,13 @@ object ChartBenchmark {
         }
     }
 
-    /** The last price known at each window's start: an intraday one, else the close of an earlier day. */
-    private fun intradayPrices(values: List<ChartPoint>, daily: List<Pair<Long, Double>>, fine: List<Pair<Long, Double>>): List<Double?> {
+    /** The last price known at each window's end, like the portfolio's ([flattenIntraday]): an intraday one, else the close of an earlier day. */
+    private fun intradayPrices(
+        values: List<ChartPoint>,
+        daily: List<Pair<Long, Double>>,
+        fine: List<Pair<Long, Double>>,
+        windowSeconds: Long,
+    ): List<Double?> {
         // A close stands from the end of its day on.
         val known = (daily.map { (day, close) -> (day + 1) * SECONDS_PER_DAY to close } + fine)
             .filter { it.second > 0.0 && it.second.isFinite() }
@@ -69,7 +74,7 @@ object ChartBenchmark {
         var k = 0
         var price: Double? = null
         return values.map { point ->
-            val at = toEpochSecond(point.key)
+            val at = toEpochSecond(point.key) + windowSeconds - 1
             while (k < known.size && known[k].first <= at) price = known[k++].second
             price
         }

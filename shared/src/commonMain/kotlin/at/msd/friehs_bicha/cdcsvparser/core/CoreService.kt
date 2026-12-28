@@ -258,7 +258,7 @@ class CoreService private constructor() {
         val sync = cloudSync ?: return
         val changes = CloudBackup.changes
         val hasRows = getModes() > 0
-        val hasSheet = hasRows || OwnExportSheet.lines(csvExport().orEmpty()).isNotEmpty()
+        val hasSheet = hasRows || OwnExportSheet.userEntries(csvExport().orEmpty()).isNotEmpty()
         if (CloudSaveRule.mayUpload(landed, hasRows, hasSheet, emptiedByUser)) {
             val result = sync.save(this, replace)
             CloudBackup.saved(result, canAdd = CloudBackup.filesToAdd(ImportPrefs.modelFiles) { typeOfFile(it) } != null, changes)
@@ -275,6 +275,8 @@ class CoreService private constructor() {
      */
     internal fun ensureLiveCore() {
         if (isRunning) return
+        // Before the look at the save: it can still wait aside.
+        FullCopy.finishInterrupted()
         if (Path(savePath, "state").exists()) {
             if (init(logFilePath, savePath)) {
                 isRunning = true
@@ -353,6 +355,8 @@ class CoreService private constructor() {
     }
 
     fun init(logFilePath: String, savePath: String): Boolean {
+        // Every load of the save comes through here, whichever job is the first of its process.
+        if (savePath.isNotEmpty() && !isRunning) FullCopy.finishInterrupted()
         tellCoreToKeep()
         return codec.init(logFilePath, savePath)
     }

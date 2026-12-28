@@ -55,10 +55,15 @@ actual fun rememberFileSaver(mimeType: String, onTarget: (SaveTarget?) -> Unit):
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(mimeType)) { uri: Uri? ->
         onTarget(
             uri?.let {
-                SaveTarget { bytes ->
-                    // "wt": plain "w" keeps the tail of a longer file it overwrites.
-                    app.contentResolver.openOutputStream(it, "wt")?.use { out -> out.write(bytes) }
-                        ?: throw IOException("no output stream")
+                object : SaveTarget {
+                    override fun write(bytes: ByteArray) {
+                        // "wt": plain "w" keeps the tail of a longer file it overwrites.
+                        app.contentResolver.openOutputStream(it, "wt")?.use { out -> out.write(bytes) }
+                            ?: throw IOException("no output stream")
+                    }
+
+                    override fun read(): ByteArray =
+                        app.contentResolver.openInputStream(it)?.use { input -> input.readBytes() } ?: throw IOException("no input stream")
                 }
             },
         )

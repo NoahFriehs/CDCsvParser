@@ -93,4 +93,22 @@ class LookThroughLinesTest {
         assertEquals(weights, written)
         assertEquals("S1 14.285", LookThroughLines.splitText(written.take(1)))
     }
+
+    /** Countries typed, then sectors: Save stores both, not only the one in view. */
+    @Test
+    fun theEditorStoresEveryDimensionThatWasTyped() {
+        val country = LookThroughLines.Dimension.COUNTRY
+        val sector = LookThroughLines.Dimension.SECTOR
+        fun save(typed: Map<LookThroughLines.Dimension, String>, text: String, stored: Set<LookThroughLines.Dimension> = emptySet()) =
+            LookThroughLines.splitsToSave(typed, sector, text, stored, emptyMap())
+        val both = save(mapOf(country to "US 65, JP 6", sector to "Energy 20"), "Energy 20")
+        assertEquals(setOf(country, sector), both.splits.map { it.first }.toSet())
+        // One that cannot be read stops all: the editor shows it.
+        val bad = save(mapOf(country to "nonsense", sector to "Energy 20"), "Energy 20")
+        assertEquals(country to emptyList(), bad.invalid to bad.splits)
+        // Typed and erased again: nothing to store, unless a stored split stands there.
+        assertEquals(listOf(sector), save(mapOf(country to " "), "Energy 20").splits.map { it.first })
+        assertEquals(country, save(mapOf(country to " "), "Energy 20", setOf(country)).invalid)
+        assertEquals(sector, save(emptyMap(), "").invalid)
+    }
 }

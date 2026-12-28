@@ -77,7 +77,11 @@ internal fun OwnAccountsCard(suggested: List<FlowLines.Suggested>, found: List<F
     var refused by remember { mutableStateOf(false) }
     TaxCard(stringResource(Res.string.flows_own)) {
         SuggestedAccounts(suggested, refused) { lines ->
-            scope.launch { section.upsertAll(lines)?.let { refused = !it } }
+            scope.launch {
+                section.upsertAll(lines)?.let { refused = !it }
+                // Told in the list; the dialog has not asked yet.
+                section.coreRejected = false
+            }
         }
         FoundAccounts(found) { a, name ->
             editing = FlowLines.OwnAccount(FlowLines.ownId(a.iban), a.iban, name, FlowLines.OwnUse.INVEST)
@@ -113,8 +117,13 @@ internal fun OwnAccountsCard(suggested: List<FlowLines.Suggested>, found: List<F
             section.coreRejected = false
         },
         onSave = { iban, label, use ->
-            val line = FlowLines.ownAccountLine(initial?.id ?: FlowLines.ownId(iban), iban, label, use)
-            scope.launch { if (section.upsert(line) == true) close() }
+            val id = FlowLines.idAfterEdit(initial, iban)
+            scope.launch {
+                if (section.upsert(FlowLines.ownAccountLine(id, iban, label, use)) != true) return@launch
+                // The IBAN was edited: the entry of the old one is no account any more.
+                val old = section.rows.firstOrNull { it.id == initial?.id && it.id != id }
+                if (old == null || section.delete(old) == true) close()
+            }
         },
     )
 }

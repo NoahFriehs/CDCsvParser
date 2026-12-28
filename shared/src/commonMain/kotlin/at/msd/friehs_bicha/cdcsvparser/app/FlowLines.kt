@@ -346,6 +346,10 @@ object FlowLines {
     /** A stable sheet id per IBAN: a second answer replaces the first. */
     fun ownId(iban: String): String = "oa-" + (normalizeIban(iban) ?: iban).hashCode().toUInt().toString(16)
 
+    /** The id an own account is stored under once its IBAN was edited to [iban]. */
+    fun idAfterEdit(before: OwnAccount?, iban: String): String =
+        before?.takeIf { (normalizeIban(it.iban) ?: it.iban) == (normalizeIban(iban) ?: iban) }?.id ?: ownId(iban)
+
     /**
      * `OA;<id>;<IBAN>;<label|->[;<INVEST|CARD|NONE>]`; the IBAN must pass
      * [normalizeIban]. A plain own account has no fifth field: older builds read it.
