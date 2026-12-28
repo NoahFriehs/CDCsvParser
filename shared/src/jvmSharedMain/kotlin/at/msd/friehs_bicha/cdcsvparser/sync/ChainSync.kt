@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.sync
 
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import kotlinx.serialization.json.JsonObject
 import okhttp3.Request
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -22,6 +23,7 @@ object ChainSync {
     /** Waits after a rate-limit reply before the next try. */
     private val BACKOFF_MS = longArrayOf(10_000L, 30_000L)
     private const val BLOCKCHAIR_PACE_MS = 2_500L
+    private const val MAX_ETH_PAGES = 10
 
     private val client = syncHttpClient()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -215,45 +217,62 @@ object ChainSync {
 
     // ---- Ethereum ------------------------------------------------------------------
 
-    private fun ethereum(source: SyncStore.Source): Result {
-        val own = source.address.trim().lowercase()
+    /**
+     * The three lists of an address. Each keeps its own cursor and stores its
+     * own rows: they are read one after the other, so what one of them shows
+     * says nothing about the block another one reached.
+     */
+    private fun ethereum(given: SyncStore.Source): Result {
+        val own = given.address.trim().lowercase()
         require(Regex("^0x[0-9a-f]{40}$").matches(own)) { "not an Ethereum address" }
+        // Fixed before the native list moves the cursor both lists shared.
+        val source = if (given.cursorTokens != SyncStore.SHARED) given else given.copy(cursorTokens = given.cursor)
+        if (source != given) SyncStore.update(source) { it.copy(cursorTokens = source.cursorTokens) }
+        var added = 0
+        var error: String? = null
+        for (list in EthList.entries) {
+            val read = readList(list, own, list.cursor(source))
+            added += write(source, read.rows, null)
+            // After the rows: a kill in between reads them again instead of losing them.
+            if (read.newest > list.cursor(source)) SyncStore.update(source) { list.moved(it, read.newest) }
+            if (read.error != null) error = error ?: read.error
+            // Without a connection or calls left the others fail as well, each after its long waits.
+            if (read.error != null && read.error != "reply") break
+        }
+        return Result(added, error)
+    }
+
+    private enum class EthList(
+        val action: String,
+        val render: (List<JsonObject>, String) -> List<String>,
+        val cursor: (SyncStore.Source) -> Long,
+        val moved: (SyncStore.Source, Long) -> SyncStore.Source,
+    ) {
+        NATIVE("txlist", ChainApi::renderEth, { it.cursor }, { s, to -> s.copy(cursor = maxOf(s.cursor, to)) }),
+        TOKENS("tokentx", ChainApi::renderTokens, { it.cursorTokens }, { s, to -> s.copy(cursorTokens = maxOf(s.cursorTokens, to)) }),
+        INTERNAL("txlistinternal", ChainApi::renderInternal, { it.cursor2 }, { s, to -> s.copy(cursor2 = maxOf(s.cursor2, to)) }),
+    }
+
+    /** What was read of a list, oldest first, up to the block [newest]; [error] = why it ended early. */
+    private class EthRead(val rows: List<String>, val newest: Long, val error: String?)
+
+    /** Up to [MAX_ETH_PAGES] pages from the block [start] on (inclusive, the file skips the overlap); the next sync goes on at the last one. */
+    private fun readList(list: EthList, own: String, start: Long): EthRead {
         val rows = ArrayList<String>()
-        // Per list: the newest block read and whether the page cap stopped it.
-        val reached = HashMap<String, Pair<Long, Boolean>>()
-        for (action in listOf("txlist", "tokentx", "txlistinternal")) {
-            // The internal transfers keep their own cursor: a source synced before they were read starts them at block 0.
-            val start = if (action == "txlistinternal") source.cursor2 else source.cursor
-            var newest = start
-            var page = 1
-            var capped = false
-            while (true) {
-                if (page > 10) {
-                    capped = true
-                    break
-                }
+        var newest = start
+        try {
+            for (page in 1..MAX_ETH_PAGES) {
                 pace(PACE_MS)
-                val items = ChainApi.blockscoutRows(get(ChainApi.blockscoutUrl(action, own, start, page)))
+                val items = ChainApi.blockscoutRows(get(ChainApi.blockscoutUrl(list.action, own, start, page)))
                     ?: unreadable("Blockscout")
-                rows += when (action) {
-                    "txlist" -> ChainApi.renderEth(items, own)
-                    "tokentx" -> ChainApi.renderTokens(items, own)
-                    else -> ChainApi.renderInternal(items, own)
-                }
+                rows += list.render(items, own)
                 items.mapNotNull { it["blockNumber"]?.toString()?.trim('"')?.toLongOrNull() }.maxOrNull()?.let { newest = maxOf(newest, it) }
                 if (items.size < 1000) break
-                page++
             }
-            reached[action] = newest to capped
+        } catch (e: ExplorerException) {
+            return EthRead(rows, newest, e.message)
         }
-        // A capped list resumes at its last block (inclusive, the file skips the overlap); the other list waits for it.
-        val main = listOf("txlist", "tokentx").map(reached::getValue)
-        val newestBlock = main.filter { it.second }.minOfOrNull { it.first } ?: main.maxOf { it.first }
-        val added = write(source, rows, newestBlock)
-        // After the rows: a kill in between reads them again instead of losing them.
-        val (internal, _) = reached.getValue("txlistinternal")
-        if (internal > source.cursor2) SyncStore.update(source) { it.copy(cursor2 = maxOf(it.cursor2, internal)) }
-        return Result(added, null)
+        return EthRead(rows, newest, null)
     }
 
     // ---- common --------------------------------------------------------------------

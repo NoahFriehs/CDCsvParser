@@ -233,6 +233,77 @@ class ChainSyncTest {
         assertEquals("3,c", file.readLines().last())
     }
 
+    private fun ethRows(rows: List<String>) =
+        if (rows.isEmpty()) """{"message":"No transactions found","result":[]}""" else """{"message":"OK","result":[${rows.joinToString(",")}]}"""
+
+    private fun native(block: Int) =
+        """{"hash":"h$block","from":"0xbb","to":"$ethAddress","timeStamp":"${1_700_000_000 + block}","value":"5","blockNumber":"$block"}"""
+
+    private fun token(block: Int) =
+        """{"hash":"t$block","from":"0xbb","to":"$ethAddress","timeStamp":"${1_700_000_000 + block}","value":"5","blockNumber":"$block",
+           "tokenSymbol":"DAI","tokenDecimal":"2","contractAddress":"0x6b175474e89094c44da98b954eedeac495271d0f","logIndex":"1"}"""
+
+    private fun hashes(source: SyncStore.Source) = rows(source).map { ChainApi.idOf(it).substringBefore(':') }.sorted()
+
+    /** Two transactions arrive while the lists are read one after the other. */
+    @Test
+    fun aPaymentMinedBetweenTheListsIsNotSkipped() {
+        var natives = listOf(10)
+        var tokens = emptyList<Int>()
+        ChainSync.transport = { url ->
+            val start = url.substringAfter("startblock=").substringBefore('&').toInt()
+            when {
+                "action=txlist&" in url -> ethRows(natives.filter { it >= start }.map(::native)).also {
+                    natives = listOf(10, 11)
+                    tokens = listOf(12)
+                }
+                "action=tokentx&" in url -> ethRows(tokens.filter { it >= start }.map(::token))
+                else -> ethRows(emptyList())
+            }
+        }
+        val source = connect(SyncStore.Kind.ETH, ethAddress)
+        repeat(2) { ChainSync.sync(SyncStore.sources().single()) }
+        assertEquals(listOf("h10", "h11", "t12"), hashes(source))
+    }
+
+    @Test
+    fun anEthereumListThatFailsKeepsTheOthersRows() {
+        for (broken in listOf("txlist&", "tokentx&", "txlistinternal&")) {
+            SyncStore.sources().forEach { SyncStore.remove(it.id) }
+            val source = connect(SyncStore.Kind.ETH, ethAddress)
+            fun explorer(failing: Boolean): (String) -> String = { url ->
+                when {
+                    failing && "action=$broken" in url -> "<html>maintenance</html>"
+                    "action=txlist&" in url -> ethRows(listOf(native(10)))
+                    "action=tokentx&" in url -> ethRows(listOf(token(12)))
+                    else -> ethRows(emptyList())
+                }
+            }
+            ChainSync.transport = explorer(failing = true)
+            assertEquals(broken, "reply", ChainSync.sync(source).error)
+            assertEquals(broken, listOf("h10", "t12").filterNot { (it == "h10" && broken == "txlist&") || (it == "t12" && broken == "tokentx&") }, hashes(source))
+            ChainSync.transport = explorer(failing = false)
+            assertNull(ChainSync.sync(SyncStore.sources().single()).error)
+            assertEquals(broken, listOf("h10", "t12"), hashes(source))
+        }
+    }
+
+    /** A source synced before the token transfers had a cursor of their own goes on where both stood. */
+    @Test
+    fun anOlderEthereumSourceContinuesBothLists() {
+        val source = connect(SyncStore.Kind.ETH, ethAddress)
+        SyncStore.update(source.id) { it.copy(cursor = 900) }
+        val asked = ArrayList<String>()
+        ChainSync.transport = { url -> asked += url; if ("action=txlist&" in url) ethRows(listOf(native(950))) else "<html>" }
+        SyncStore.appendRows(source.files.first(), ChainApi.HEADER, listOf("2023-11-14 22:13:20,in,ETH,1,old,ethereum"))
+        ChainSync.sync(SyncStore.sources().single())
+        assertTrue("startblock=900&" in asked.first { "tokentx" in it })
+        asked.clear()
+        ChainSync.sync(SyncStore.sources().single())
+        assertTrue("startblock=950&" in asked.first { "action=txlist&" in it })
+        assertTrue("startblock=900&" in asked.first { "tokentx" in it })
+    }
+
     @Test
     fun bitcoinCashKeepsWhatItReadBeforeAFailure() {
         val own = "qpm2qsznhks23z7629mms6s4cwef74vcwvy22gdx6a"

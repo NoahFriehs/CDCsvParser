@@ -20,7 +20,7 @@ class KeyFileCipher(private val keyFile: File) : SecretCipher {
 
     override fun seal(plain: ByteArray): ByteArray {
         val iv = ByteArray(IV).also { SecureRandom().nextBytes(it) }
-        return iv + cipher(Cipher.ENCRYPT_MODE, key() ?: create(), iv).doFinal(plain)
+        return iv + cipher(Cipher.ENCRYPT_MODE, key() ?: firstKey(), iv).doFinal(plain)
     }
 
     override fun open(sealed: ByteArray): ByteArray {
@@ -39,6 +39,9 @@ class KeyFileCipher(private val keyFile: File) : SecretCipher {
     // An unreadable file throws: "not now", never "make a new one".
     private fun key(): ByteArray? = if (keyFile.exists()) keyFile.readBytes().takeIf { it.size == KEY } else null
 
+    /** Two stores share the file, each with a cipher of its own: the first of them makes the key. */
+    private fun firstKey(): ByteArray = synchronized(FIRST_KEY) { key() ?: create() }
+
     private fun create(): ByteArray {
         val key = ByteArray(KEY).also { SecureRandom().nextBytes(it) }
         val temp = File(keyFile.path + TEMP_SUFFIX)
@@ -51,6 +54,7 @@ class KeyFileCipher(private val keyFile: File) : SecretCipher {
     }
 
     companion object {
+        private val FIRST_KEY = Any()
         private const val IV = 12
         private const val KEY = 32
 

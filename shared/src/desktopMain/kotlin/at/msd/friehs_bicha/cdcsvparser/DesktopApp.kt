@@ -60,8 +60,8 @@ import kotlinx.io.files.Path
 
 /**
  * The desktop app's process start: what `App` and `MainActivity` do on
- * Android. The cloud backup, the connected sources and the widgets stay
- * unset - their entries are hidden.
+ * Android. The cloud backup and the widgets stay unset - their entries are
+ * hidden.
  */
 object DesktopApp {
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)

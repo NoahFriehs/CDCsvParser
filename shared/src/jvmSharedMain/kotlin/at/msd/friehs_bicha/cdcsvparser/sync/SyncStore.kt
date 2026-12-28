@@ -28,6 +28,9 @@ object SyncStore {
     /** The device key Android seals the Kraken key with. */
     const val KEY_ALIAS = "cdcsv_sync_key"
 
+    /** No cursor of its own yet. */
+    const val SHARED = -1L
+
     enum class Kind { KRAKEN, BTC, ETH, BCH }
 
     @Serializable
@@ -39,8 +42,10 @@ object SyncStore {
         val address: String = "",
         /** Kraken: the newest synced trade time (epoch s); BTC / BCH: the newest synced block time; ETH: the newest block number. */
         val cursor: Long = 0,
-        /** Kraken: the newest synced ledger time. */
+        /** Kraken: the newest synced ledger time; ETH: the newest block of the internal transfers. */
         val cursor2: Long = 0,
+        /** ETH: the newest block of the token transfers; [SHARED] = [cursor] stood for them too (an older source). */
+        val cursorTokens: Long = SHARED,
         /** Kraken: an unfinished first pass over a long trade history (older rows still to fetch). */
         val backfill: Backfill? = null,
         /** Kraken: the same for the ledger. */
@@ -163,7 +168,7 @@ object SyncStore {
         val now = sources().firstOrNull { it.id == source.id } ?: return source
         val missing = now.files.map { !File(dir(), it).exists() }
         var next = now
-        if (missing.first()) next = next.copy(cursor = 0, backfill = null)
+        if (missing.first()) next = next.copy(cursor = 0, cursorTokens = SHARED, backfill = null)
         // A chain source keeps both cursors over its one file.
         if (missing.last()) next = next.copy(cursor2 = 0, backfill2 = null)
         next = next.copy(toImport = next.toImport.filterNot { missing[now.files.indexOf(it)] })
@@ -175,13 +180,13 @@ object SyncStore {
     fun forgetProgress() = synchronized(lock) {
         fileSet++
         val all = sources()
-        if (all.isNotEmpty()) save(all.map { it.copy(cursor = 0, cursor2 = 0, backfill = null, backfill2 = null, lastAdded = 0, toImport = emptyList()) })
+        if (all.isNotEmpty()) save(all.map { it.copy(cursor = 0, cursor2 = 0, cursorTokens = SHARED, backfill = null, backfill2 = null, lastAdded = 0, toImport = emptyList()) })
     }
 
     /** Every source fetches from the beginning again; the stored rows no import has read stay noted. */
     fun resetCursors() = synchronized(lock) {
         val all = sources()
-        if (all.isNotEmpty()) save(all.map { it.copy(cursor = 0, cursor2 = 0, backfill = null, backfill2 = null) })
+        if (all.isNotEmpty()) save(all.map { it.copy(cursor = 0, cursor2 = 0, cursorTokens = SHARED, backfill = null, backfill2 = null) })
     }
 
     /** Removes [id], its history files and (for Kraken) the key. */
