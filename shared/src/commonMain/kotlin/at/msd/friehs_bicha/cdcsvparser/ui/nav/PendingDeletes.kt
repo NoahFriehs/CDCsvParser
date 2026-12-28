@@ -25,6 +25,11 @@ class PendingDeletes {
         synchronized(lock) { names.remove(name) }
     }
 
+    /** The model they belong to is gone. */
+    fun callOffAll() {
+        synchronized(lock) { names.clear() }
+    }
+
     /** The undo time is over: true = delete the file now, false = it was called off. */
     fun due(name: String): Boolean = synchronized(lock) { names.remove(name) }
 }

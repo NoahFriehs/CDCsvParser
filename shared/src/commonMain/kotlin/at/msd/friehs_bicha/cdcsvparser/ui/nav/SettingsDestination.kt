@@ -76,7 +76,6 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.no
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.user_deleted
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.user_needs_to_autheticate
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.yes
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.BenchmarkChoice
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ConfirmDialog
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.KeepNothingDialog
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SettingsPage
@@ -258,7 +257,6 @@ class SettingsViewModel(
         ServicePrefs.dropTypedKeys()
         val result = coreOrBusy { CoreService.deleteAllData() } ?: return Res.string.core_busy
         readPreferences()
-        BenchmarkChoice.reload()
         return if (result.failed.isEmpty()) Res.string.all_data_deleted else Res.string.all_data_left
     }
 

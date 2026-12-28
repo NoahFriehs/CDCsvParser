@@ -97,6 +97,7 @@ internal suspend fun CoreService.handleLoadFromCloud(onArrived: () -> Unit): Boo
     // import set the file record and saved); one without restored rows only.
     if (restoredFromExport) return true
     replaceClearsCombinedState()
+    ModelReplaced.follow(ModelReplaced.Reason.CLOUD)
     provideDataToActivity()
     // The restored model is the fast-start state from now on: without the
     // save the next cold start loads the model it replaced.

@@ -24,7 +24,6 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_opened
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_save_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_saved
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_too_new
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.BenchmarkChoice
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.FullCopyActions
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.FullCopyOpenDialog
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.FullCopySaveDialog
@@ -150,7 +149,6 @@ class FullCopyViewModel : ViewModel() {
         if (FullCopy.open(content) == FullCopy.Opened.NOTHING_CHANGED) return Res.string.full_copy_not_opened
         // The entries are the copy's now, as old as it is.
         StartupPrefs.lastEditMs = createdMs
-        BenchmarkChoice.reload()
         return Res.string.full_copy_opened
     }
 }

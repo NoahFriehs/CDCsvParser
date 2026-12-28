@@ -8,6 +8,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.SessionFiles
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.AssetLogos
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
+import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.TEMP_SUFFIX
 import at.msd.friehs_bicha.cdcsvparser.util.delete
 import at.msd.friehs_bicha.cdcsvparser.util.exists
@@ -106,6 +107,14 @@ suspend fun CoreService.Companion.deleteAllData(): DataWipe.Result = withContext
                 }
 
             DataWipe.Step.WIDGET_SNAPSHOT -> withContext(Dispatchers.IO) { wipeHooks?.clearWidgets() ?: true }
+
+            DataWipe.Step.FOLLOWERS -> {
+                val shown = DisplayCurrency.state.value
+                val followed = ModelReplaced.follow(ModelReplaced.Reason.WIPE)
+                // The emptied state was posted by the first step, in the currency of before.
+                if (DisplayCurrency.state.value != shown) orBusy { repostForDisplay() }
+                followed
+            }
 
             DataWipe.Step.LOGS -> withContext(Dispatchers.IO) { emptyLogs() }
         }

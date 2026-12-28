@@ -26,6 +26,7 @@ class DataWipeTest {
             DataWipe.Step.HISTORY_FILES,
             DataWipe.Step.WIDGET_SNAPSHOT,
             DataWipe.Step.SYNC_SOURCES,
+            DataWipe.Step.FOLLOWERS,
             DataWipe.Step.LOGS,
         )
         assertEquals(expected, DataWipe.STEPS.toSet())

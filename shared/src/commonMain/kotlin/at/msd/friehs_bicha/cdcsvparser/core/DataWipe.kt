@@ -62,6 +62,8 @@ object DataWipe {
         WIDGET_SNAPSHOT,
         /** The connected sources: their state and the Kraken key (their history files go with HISTORY_FILES). */
         SYNC_SOURCES,
+        /** What the process still holds of the settings and the model ([ModelReplaced]). */
+        FOLLOWERS,
         /** The app log and the core log (they name imported rows). Last, so the wipe's own lines go too. */
         LOGS,
     }
@@ -77,6 +79,7 @@ object DataWipe {
         Step.HISTORY_FILES,
         Step.WIDGET_SNAPSHOT,
         Step.SYNC_SOURCES,
+        Step.FOLLOWERS,
         Step.LOGS,
     )
 

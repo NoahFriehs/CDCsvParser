@@ -2,9 +2,6 @@ package at.msd.friehs_bicha.cdcsvparser.core
 
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.CcDeepLedger
-import at.msd.friehs_bicha.cdcsvparser.price.DisplayRates
-import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
-import at.msd.friehs_bicha.cdcsvparser.ui.nav.ImportDispatch
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import at.msd.friehs_bicha.cdcsvparser.util.PasswordCipher
@@ -216,14 +213,7 @@ object FullCopy {
         }
         // The copy is the truth from here on: what fails now is finished at the next start.
         runCatching { finish() }.onFailure { FileLog.e(TAG, "The opened copy was not finished: $it") }
-        JobOrigin.modelReplaced()
-        // Of the model before: a deletion that waits for its undo time, and what the last import had to say.
-        files.forEach { ImportDispatch.pendingDeletes.callOff(it.name) }
-        CoreService.forgetLastParse()
-        QuoteStores.rereadAll()
-        PriceHistoryPass.reset()
-        // Before the post: its texts are formatted in the copy's currency.
-        DisplayRates.applySaved()
+        ModelReplaced.follow(ModelReplaced.Reason.COPY)
         CoreService.isRunning = true
         core.checkAndSetModes()
         core.provideDataToActivity()
