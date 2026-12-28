@@ -37,7 +37,7 @@ import org.jetbrains.compose.resources.painterResource
 
 /** `--data <folder>` = another folder than the user's (tests, a second set of data). */
 fun main(args: Array<String>) {
-    val folder = args.indexOf("--data").takeIf { it >= 0 }?.let { args.getOrNull(it + 1) }?.let(::File)?.absoluteFile ?: DesktopApp.defaultFolder()
+    val folder = args.indexOf("--data").takeIf { it >= 0 }?.let { args.getOrNull(it + 1) }?.let(::File)?.absoluteFile?.let(DesktopApp::dataFolder) ?: DesktopApp.defaultFolder()
     val instance = OneInstance.ofOrShown(folder) ?: exitProcess(0)
     // Set in the packaged app only: a run from the build names the library itself.
     System.getProperty("compose.application.resources.dir")?.let {

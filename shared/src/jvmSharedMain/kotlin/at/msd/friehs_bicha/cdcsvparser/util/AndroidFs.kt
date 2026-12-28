@@ -11,6 +11,14 @@ object AndroidFs : PlatformFs {
     override fun setLastModified(path: Path, epochMs: Long): Boolean = File(path.toString()).setLastModified(epochMs)
 
     override fun sync(path: Path) = RandomAccessFile(path.toString(), "rw").use { it.fd.sync() }
+
+    /** Windows refuses to replace a file that a scanner or an indexer has open. */
+    private val isWindows = System.getProperty("os.name").orEmpty().startsWith("Windows")
+
+    override fun waitForBusyFile(attempt: Int): Boolean = (isWindows && attempt <= BUSY_TRIES).also { if (it) Thread.sleep(BUSY_WAIT_MS) }
+
+    private const val BUSY_TRIES = 5
+    private const val BUSY_WAIT_MS = 200L
 }
 
 /** The same file as a kotlinx-io [Path], for the Android-only callers (sync, widget, screens). */

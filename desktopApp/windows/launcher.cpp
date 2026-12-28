@@ -43,8 +43,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR arguments, int) {
         MessageBoxW(nullptr, (L"Not found or not startable:\n" + java).c_str(), L"CDCsvParser", MB_ICONERROR);
         return 1;
     }
-    // The first window of the new process may come to the front.
-    AllowSetForegroundWindow(process.dwProcessId);
+    // The window may come to the front: the new process's, or that of the one already running, which it knocks at.
+    AllowSetForegroundWindow(ASFW_ANY);
     WaitForSingleObject(process.hProcess, INFINITE);
     DWORD code = 1;
     GetExitCodeProcess(process.hProcess, &code);

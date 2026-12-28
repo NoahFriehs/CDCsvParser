@@ -35,6 +35,9 @@ interface PlatformFs {
 
     /** Returns once the file's bytes are on the disk. */
     fun sync(path: Path)
+
+    /** After the [attempt]th failed move: true, after a short wait, where another program may hold a file for a moment. */
+    fun waitForBusyFile(attempt: Int): Boolean = false
 }
 
 // The file operations the app does, over kotlinx-io. Shaped like
@@ -85,7 +88,7 @@ fun Path.deleteRecursively(): Boolean {
 }
 
 /** Moves the file to [target] in the same file system, over a file that is there; throws when it cannot. Never for an import file of a session without storage. */
-fun Path.moveTo(target: Path) = fs.atomicMove(this, target)
+fun Path.moveTo(target: Path) = whileBusy(platform::waitForBusyFile) { fs.atomicMove(this, target) }
 
 /** The directory's entries; null when this is no directory. */
 fun Path.listFiles(): List<Path>? =
@@ -126,9 +129,21 @@ fun Path.writeAtomic(bytes: ByteArray, tempDir: Path? = null, durable: Boolean =
     try {
         tmp.writeBytes(bytes)
         if (durable) platform.sync(tmp)
-        fs.atomicMove(tmp, this)
+        tmp.moveTo(this)
     } finally {
         tmp.delete()
+    }
+}
+
+/** [move], tried again as long as [wait] says so; the last failure is thrown. */
+internal fun whileBusy(wait: (attempt: Int) -> Boolean, move: () -> Unit) {
+    var attempt = 1
+    while (true) {
+        try {
+            return move()
+        } catch (e: IOException) {
+            if (!wait(attempt++)) throw e
+        }
     }
 }
 

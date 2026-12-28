@@ -1,7 +1,9 @@
 package at.msd.friehs_bicha.cdcsvparser.util
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.IOException
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -13,6 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -135,6 +138,17 @@ object PreferenceStore {
         if (!loadDone.value) loadWaiters += block
     }
 
+    /** Runs [block] over [ds] in the place of the app's store (tests). */
+    internal suspend fun withStoreForTest(ds: DataStore<Preferences>, block: suspend () -> Unit) {
+        val before = dataStore
+        dataStore = ds
+        try {
+            block()
+        } finally {
+            dataStore = before
+        }
+    }
+
     /** Back to the not-loaded state with an empty cache (JVM tests). */
     internal fun resetForTest() {
         synchronized(cacheLock) {
@@ -231,7 +245,7 @@ object PreferenceStore {
         // In the write lane: a write queued before the switch must not land after this.
         writes.launch {
             try {
-                ds.edit { prefs -> dataKeys.forEach { prefs.remove(stringPreferencesKey(it)) } }
+                ds.editPatiently { prefs -> dataKeys.forEach { prefs.remove(stringPreferencesKey(it)) } }
             } catch (e: Exception) {
                 FileLog.e(TAG, "dropping the stored file names failed: $e")
             }
@@ -249,7 +263,7 @@ object PreferenceStore {
         val ds = dataStore ?: return
         writes.launch {
             try {
-                ds.edit { prefs ->
+                ds.editPatiently { prefs ->
                     when (value) {
                         is Boolean -> prefs[booleanPreferencesKey(key)] = value
                         is Int -> prefs[intPreferencesKey(key)] = value
@@ -288,7 +302,7 @@ object PreferenceStore {
         return writes.launch {
             if (ds == null) return@launch
             try {
-                ds.edit { prefs ->
+                ds.editPatiently { prefs ->
                     // A key can sit there under another type: the old value goes either way.
                     prefs.asMap().keys.filter { it.name in values }.forEach { prefs.remove(it) }
                     values.forEach { (key, value) ->
@@ -331,7 +345,7 @@ object PreferenceStore {
         val ds = dataStore ?: return
         writes.launch {
             try {
-                ds.edit { it.remove(stringPreferencesKey(key)) }
+                ds.editPatiently { it.remove(stringPreferencesKey(key)) }
             } catch (e: Exception) {
                 FileLog.e(TAG, "remove $key failed: $e")
             }
@@ -364,7 +378,7 @@ object PreferenceStore {
         // In the write lane: a write queued before the wipe must not land after it.
         return writes.async {
             val storeCleared = cleared("the settings") {
-                store.edit { it.clear() }
+                store.editPatiently { it.clear() }
                 true
             }
             // On its own: the one failing must not leave the other behind.
@@ -380,6 +394,22 @@ object PreferenceStore {
         false
     }
 
+    /** On Windows another program can hold the file for a moment, and nothing would write the value again. */
+    private suspend fun DataStore<Preferences>.editPatiently(change: suspend (MutablePreferences) -> Unit) {
+        var attempt = 1
+        while (true) {
+            try {
+                edit(change)
+                return
+            } catch (e: IOException) {
+                if (attempt++ > EDIT_TRIES) throw e
+                delay(EDIT_WAIT_MS)
+            }
+        }
+    }
+
+    private const val EDIT_TRIES = 5
+    private const val EDIT_WAIT_MS = 200L
     private const val TAG = "PreferenceStore"
 }
 

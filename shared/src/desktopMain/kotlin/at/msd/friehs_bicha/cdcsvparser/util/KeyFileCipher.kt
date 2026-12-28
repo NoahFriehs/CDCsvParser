@@ -12,8 +12,9 @@ import javax.crypto.spec.SecretKeySpec
 
 /**
  * [SecretCipher] under a random key in [keyFile], readable by the user only.
- * It keeps the API keys out of a copied settings folder and off other
- * accounts; a program that runs as the user can read both files, as it can the save.
+ * It keeps the API keys off other accounts and out of the settings file; both
+ * files are in the data folder, so a copy of that folder holds the keys, and a
+ * program that runs as the user can read them, as it can the save.
  */
 class KeyFileCipher(private val keyFile: File) : SecretCipher {
 

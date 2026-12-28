@@ -71,6 +71,18 @@ object ServicePrefs {
     /** The key as it is typed in Settings: one write per key, off the main thread, also when the page is left. */
     val llmKeyTyping = StoreAfterPause(CoroutineScope(SupervisorJob() + Dispatchers.IO))
 
+    /** The same for the two price sources. */
+    val coinGeckoKeyTyping = StoreAfterPause(CoroutineScope(SupervisorJob() + Dispatchers.IO))
+    val cryptoCompareKeyTyping = StoreAfterPause(CoroutineScope(SupervisorJob() + Dispatchers.IO))
+
+    private val keyTypings = listOf(llmKeyTyping, coinGeckoKeyTyping, cryptoCompareKeyTyping)
+
+    /** Stores a key typed just now: the process ends. */
+    fun storeTypedKeys() = keyTypings.forEach { it.flush() }
+
+    /** Drops what is still waiting: the keys were wiped. */
+    fun dropTypedKeys() = keyTypings.forEach { it.drop() }
+
     fun storeLlmApiKey(value: String): Boolean {
         if (llmProvider != null) splitSharedLlmValues()
         return setSecret(ofProvider(LLM_API_KEY), value)

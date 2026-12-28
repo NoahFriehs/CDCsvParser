@@ -91,6 +91,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.ExportFileNaming
 import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
 import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
+import at.msd.friehs_bicha.cdcsvparser.util.StoreAfterPause
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.delete
 import at.msd.friehs_bicha.cdcsvparser.util.exists
@@ -101,8 +102,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDateTime
@@ -148,8 +147,6 @@ class SettingsViewModel(
     var logFilterIndex by mutableIntStateOf(0); private set
     var logLines by mutableStateOf<List<String>>(emptyList()); private set
 
-    private var cgSave: Job? = null
-    private var ccSave: Job? = null
 
     init {
         readPreferences()
@@ -195,26 +192,16 @@ class SettingsViewModel(
     fun changeDeltaBasis30d(value: Boolean) { deltaBasis30d = value; UiPrefs.deltaBasis30d = value }
     fun changeCgKey(key: String) {
         cgKey = key
-        cgSave = storeAfterPause(cgSave) { cgKeyStored = ServicePrefs.storeCoinGeckoApiKey(key) }
+        storeAfterPause(ServicePrefs.coinGeckoKeyTyping) { cgKeyStored = ServicePrefs.storeCoinGeckoApiKey(key) }
     }
 
     fun changeCcKey(key: String) {
         ccKey = key
-        ccSave = storeAfterPause(ccSave) { ccKeyStored = ServicePrefs.storeCryptoCompareApiKey(key) }
+        storeAfterPause(ServicePrefs.cryptoCompareKeyTyping) { ccKeyStored = ServicePrefs.storeCryptoCompareApiKey(key) }
     }
 
     /** Every write seals and rewrites the secrets file: once per typed key, off the main thread, also when the page closes. */
-    private fun storeAfterPause(before: Job?, store: () -> Unit): Job? {
-        before?.cancel()
-        if (keyPauseMs == 0L) {
-            store()
-            return null
-        }
-        return keyScope.launch {
-            delay(keyPauseMs)
-            store()
-        }
-    }
+    private fun storeAfterPause(typing: StoreAfterPause, store: () -> Unit) = if (keyPauseMs == 0L) store() else typing.later(store)
 
     /**
      * The device key takes over at once; the password option is a choice
@@ -268,9 +255,7 @@ class SettingsViewModel(
     /** The wipe; the result for the snackbar. Busy = nothing was deleted (the core's step runs first). */
     suspend fun deleteAllData(): StringResource {
         // A key still waiting to be stored would come back after the wipe.
-        cgSave?.cancel()
-        ccSave?.cancel()
-        ServicePrefs.llmKeyTyping.drop()
+        ServicePrefs.dropTypedKeys()
         val result = coreOrBusy { CoreService.deleteAllData() } ?: return Res.string.core_busy
         readPreferences()
         BenchmarkChoice.reload()
@@ -371,7 +356,6 @@ class SettingsViewModel(
     private companion object {
         const val LOG_TAIL_LINES = 2000
         const val KEY_PAUSE_MS = 600L
-        val keyScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }
 }
 

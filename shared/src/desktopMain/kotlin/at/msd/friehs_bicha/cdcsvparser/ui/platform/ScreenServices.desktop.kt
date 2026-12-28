@@ -9,8 +9,11 @@ import java.awt.Frame
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.net.URI
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /** Far above any export or statement. */
 private const val MAX_PICK_BYTES = 100L * 1024 * 1024
@@ -36,8 +39,36 @@ actual fun rememberFileSaver(mimeType: String, onTarget: (SaveTarget?) -> Unit):
     onTarget(dialog.files.firstOrNull()?.let(::FileTarget))
 }
 
-private class FileTarget(private val file: File) : SaveTarget {
-    override fun write(bytes: ByteArray) = file.writeBytes(bytes)
+/** The old file stays until the new one is whole: it may be the only backup. */
+internal class FileTarget(chosen: File) : SaveTarget {
+    // Through a link: the file it leads to is replaced, not the link.
+    private val file = chosen.canonicalFile
+
+    override fun write(bytes: ByteArray) {
+        if (!file.exists()) return file.writeBytes(bytes)
+        val new = File(file.parentFile, ".${file.name}.${System.nanoTime()}.part")
+        val out = try {
+            FileOutputStream(new)
+        } catch (_: IOException) {
+            // No new file may be made there, only this one written.
+            return file.writeBytes(bytes)
+        }
+        try {
+            out.use {
+                it.write(bytes)
+                it.fd.sync()
+            }
+            try {
+                Files.move(new.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            } catch (_: IOException) {
+                // Held by another program, or a place that replaces nothing. There was room for the whole of it.
+                file.writeBytes(bytes)
+            }
+        } finally {
+            new.delete()
+        }
+    }
+
     override fun read(): ByteArray = file.readBytes()
 }
 

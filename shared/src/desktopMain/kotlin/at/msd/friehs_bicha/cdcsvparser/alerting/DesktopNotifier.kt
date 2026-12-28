@@ -6,6 +6,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.nav.RequestedScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ScreenRequest
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /**
@@ -34,7 +35,13 @@ class DesktopNotifier(
     }
 
     internal fun post(message: AlertMessage): Boolean {
-        val command = commandFor(message, program?.path ?: return false, shown[keyOf(message)])
+        val path = program?.path ?: return false
+        // An older program knows neither the id nor the click: better a plain notification than none.
+        return run(commandFor(message, path, shown[keyOf(message)]), message) || run(plainCommandFor(message, path), message)
+    }
+
+    /** false = the program ended with an error: the core does not report a crossing twice, so it must not count as sent. */
+    private fun run(command: List<String>, message: AlertMessage): Boolean {
         val process = runCatching { start(command) }.onFailure { FileLog.w(TAG, "No notification: $it") }.getOrNull() ?: return false
         // It lives as long as the notification: the first line is the id, a second one the click.
         thread(isDaemon = true, name = "notification") {
@@ -46,7 +53,10 @@ class DesktopNotifier(
                 }
             }
         }
-        return true
+        // One that waits for the click is still running: it was shown.
+        val failed = process.waitFor(ANSWER_MS, TimeUnit.MILLISECONDS) && process.exitValue() != 0
+        if (failed) FileLog.w(TAG, "The notification program ended with ${process.exitValue()}.")
+        return !failed
     }
 
     private fun clicked(screen: RequestedScreen?) {
@@ -57,6 +67,7 @@ class DesktopNotifier(
     companion object {
         private const val TAG = "AlertNotifier"
         private const val CLICKED = "default"
+        private const val ANSWER_MS = 1_000L
 
         private fun keyOf(message: AlertMessage) = message.kind + message.alertId
 
@@ -65,8 +76,13 @@ class DesktopNotifier(
 
         internal fun commandFor(message: AlertMessage, program: String, replaces: String?): List<String> =
             listOf(program, "--app-name=CDCsvParser", "--print-id", "--action=$CLICKED=CDCsvParser") +
-                listOfNotNull(replaces?.let { "--replace-id=$it" }) +
-                // After "--" a name that begins with a dash is no option; the text is read as markup.
-                listOf("--", message.title, message.body.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+                listOfNotNull(replaces?.let { "--replace-id=$it" }) + textsOf(message)
+
+        internal fun plainCommandFor(message: AlertMessage, program: String): List<String> =
+            listOf(program, "--app-name=CDCsvParser") + textsOf(message)
+
+        // After "--" a name that begins with a dash is no option; the text is read as markup.
+        private fun textsOf(message: AlertMessage): List<String> =
+            listOf("--", message.title, message.body.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
     }
 }

@@ -13,6 +13,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.clearStoredData
 import at.msd.friehs_bicha.cdcsvparser.core.refreshPricesIfStale
 import at.msd.friehs_bicha.cdcsvparser.core.wipeHooks
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.logging.hasTerminal
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.price.DisplayRates
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DisplayLocale
@@ -31,7 +32,9 @@ import at.msd.friehs_bicha.cdcsvparser.util.PreferenceStore
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.SecretStore
 import at.msd.friehs_bicha.cdcsvparser.util.SecureScreens
+import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
+import at.msd.friehs_bicha.cdcsvparser.util.nowMs
 import at.msd.friehs_bicha.cdcsvparser.util.stepCatching
 import at.msd.friehs_bicha.cdcsvparser.util.sweepTempFiles
 import at.msd.friehs_bicha.cdcsvparser.util.toKotlinxPath
@@ -41,6 +44,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -71,15 +75,16 @@ object DesktopApp {
         return folder == usual || content.isEmpty() || PreferenceStore.DATASTORE_FILE in content
     }
 
+    /** Where the data goes when `--data` names [folder]: a folder of its own in one that holds other files, which a wipe would take for the app's. */
+    fun dataFolder(folder: File, usual: File = defaultFolder()): File = if (isOurs(folder, usual)) folder else File(folder, "CDCsvParser")
+
     /** What the process has put there before [start]. */
     private val STARTED_WITH = setOf("instance.lock", "app.sock")
 
-    /** Runs once per process, before the window opens. [folder] holds everything the app stores. */
+    /** Runs once per process, before the window opens. [folder] holds everything the app stores, and nothing else ([dataFolder]). */
     fun start(folder: File, debug: Boolean) {
         // No app sandbox here: other accounts of the computer stay out.
-        if (isOurs(folder)) KeyFileCipher.ownerOnly(folder.also { it.mkdirs() })
-        else System.err.println("$folder holds other files too: its access rights stay as they are, and with them who can read the app's data.")
-        folder.mkdirs()
+        KeyFileCipher.ownerOnly(folder.also { it.mkdirs() })
         installCrashHook()
         val files = folder.toKotlinxPath()
         AppDirs.init(files)
@@ -96,6 +101,7 @@ object DesktopApp {
         LocalData.load()
         FileLog.init()
         CoreService.isInitialized
+        if (!hasTerminal) CoreService.codec.query("CONSOLE;0")
         applyStoredFlags()
         // A slow start read the defaults above.
         PreferenceHelper.whenLoaded(::applyStoredFlags)
@@ -107,12 +113,20 @@ object DesktopApp {
         background.launch {
             // The start's own price pass goes first.
             delay(FIRST_CHECK_MS)
+            var lastDone = 0L
+            var lastTry = 0L
             while (true) {
-                stepCatching {
-                    BackgroundPass.run(refresh = { QuoteStores.refreshAll() || AssetValue.getInstance().hasFreshPrices() }, send = notifier::send)
-                    CoreService.refreshPricesIfStale()
-                }.onFailure { FileLog.w("DesktopApp", "Price refresh failed: $it") }
-                delay(PRICE_REFRESH_MS)
+                if (checkIsDue(nowMs(), lastDone, lastTry)) {
+                    lastTry = nowMs()
+                    stepCatching {
+                        if (BackgroundPass.run(refresh = { QuoteStores.refreshAll() || AssetValue.getInstance().hasFreshPrices() }, send = notifier::send)) {
+                            lastDone = nowMs()
+                        }
+                        CoreService.refreshPricesIfStale()
+                    }.onFailure { FileLog.w("DesktopApp", "Price refresh failed: $it") }
+                }
+                // Short waits by the clock on the wall: a long one stands still while the PC sleeps.
+                delay(LOOK_MS)
             }
         }
     }
@@ -125,7 +139,19 @@ object DesktopApp {
     /** A window can stay open for days without being touched: its prices and alerts follow like a phone's in the background. */
     private const val PRICE_REFRESH_MS = 6 * 60 * 60 * 1000L
 
-    private val systemLocale: Locale = Locale.getDefault()
+    private const val PRICE_RETRY_MS = 15 * 60 * 1000L
+    private const val LOOK_MS = 60_000L
+
+    /** Whether prices and alerts are to be checked: [PRICE_REFRESH_MS] after the last time it worked, [PRICE_RETRY_MS] after one that did not. A clock set back counts as due. */
+    internal fun checkIsDue(now: Long, lastDone: Long, lastTry: Long): Boolean =
+        (now - lastDone).let { it >= PRICE_REFRESH_MS || it < 0 } && (now - lastTry).let { it >= PRICE_RETRY_MS || it < 0 }
+
+    private val systemLocale: Locale = localeOf(Locale.getDefault(), Locale.getDefault(Locale.Category.FORMAT))
+
+    /** The system's language with the region its numbers and dates are written for: English texts in Austria read "1 234,50". */
+    internal fun localeOf(display: Locale, format: Locale): Locale =
+        if (format.country.isEmpty()) display
+        else runCatching { Locale.Builder().setLocale(display).setRegion(format.country).build() }.getOrDefault(display)
 
     /** The app's own language when one is chosen, with the region of the system where that speaks it. */
     internal fun localeFor(language: String, system: Locale): Locale = when (language) {
@@ -142,9 +168,10 @@ object DesktopApp {
         // Not a child of the wait: a blocked thread cannot be cancelled, and its late failure would end up here.
         // The core's jobs run in order: behind this one everything asked for before is stored.
         val core = background.launch { stepCatching(awaitCore).onFailure { FileLog.w("DesktopApp", "The core did not finish: $it") } }
+        val keys = background.launch { stepCatching { ServicePrefs.storeTypedKeys() }.onFailure { FileLog.w("DesktopApp", "A typed key was not stored: $it") } }
         runCatching {
             runBlocking {
-                withTimeoutOrNull(limitMs) { core.join() }
+                withTimeoutOrNull(limitMs) { joinAll(core, keys) }
                 withTimeoutOrNull(SETTINGS_WAIT_MS) { PreferenceStore.replace(emptyMap()).join() }
             }
         }.onFailure { FileLog.w("DesktopApp", "The settings were not awaited: $it") }
