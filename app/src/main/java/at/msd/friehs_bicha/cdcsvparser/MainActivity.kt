@@ -71,7 +71,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Files shared with the app go the way of picked ones. */
     private fun takeShared(intent: Intent) =
-        SharedFiles.offer(SharedIntent.take(intent).map { pickedFileOf(applicationContext, it) })
+        SharedFiles.offer(SharedIntent.take(intent, packageName).map { pickedFileOf(applicationContext, it) })
 
     /**
      * A switch between light and dark keeps the activity (an open dialog and

@@ -40,7 +40,7 @@ class StartingActivity : ComponentActivity() {
         val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         if (savedInstanceState == null && !fromHistory) {
             RequestedScreen.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_SCREEN) }?.let(ScreenRequest::open)
-            shared = SharedIntent.take(intent)
+            shared = SharedIntent.take(intent, packageName)
         }
 
         if (StartupPrefs.fastStartEnabled ||
