@@ -31,4 +31,13 @@ class DepotNamesTest {
         assertEquals(emptyList(), DepotNames.linesFor(listOf("kraken"), "  ", others))
         assertNull(DepotNames.parse("DP;x;kraken"))
     }
+
+    @Test
+    fun itsOwnNameTypedAgainTakesTheRenameBack() {
+        val members = listOf("Bitcoin Cold", "kraken")   // both show as "Vault"
+        assertEquals("Bitcoin Cold", DepotNames.backToItself(members, " Bitcoin Cold ", emptyMap()))
+        assertEquals("Bitcoin Cold", DepotNames.parse(DepotNames.linesFor(members, "Bitcoin Cold", emptyMap()).single())!!.name)
+        assertNull(DepotNames.backToItself(members, "Safe", emptyMap()))
+        assertNull(DepotNames.backToItself(members, "", emptyMap()))
+    }
 }

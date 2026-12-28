@@ -24,7 +24,11 @@ object SharedIntent {
             IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty().filterNotNull()
         Intent.ACTION_VIEW -> listOfNotNull(intent.data)
         else -> emptyList()
-    }.filter { it.scheme == "content" && it.authority?.startsWith(ownPackage) == false }
+    }.filter { fromAnotherApp(it.scheme, it.authority, ownPackage) }
+
+    /** The user an authority can carry in front ("0@name") does not hide whose it is. */
+    internal fun fromAnotherApp(scheme: String?, authority: String?, ownPackage: String): Boolean =
+        scheme == "content" && authority?.substringAfterLast('@')?.startsWith(ownPackage) == false
 
     /**
      * Hands [files] on with [to]: the right to read them ends with the
@@ -44,10 +48,10 @@ object SharedIntent {
         to.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 
-    /** The files [passOn] put into [intent], once. */
-    fun take(intent: Intent): List<Uri> {
+    /** The files [passOn] put into [intent], once. Checked again: any app can start the start screen with a list of its own. */
+    fun take(intent: Intent, ownPackage: String): List<Uri> {
         val files = intent.getStringArrayListExtra(EXTRA_SHARED) ?: return emptyList()
         intent.removeExtra(EXTRA_SHARED)
-        return files.map(Uri::parse)
+        return files.map(Uri::parse).filter { fromAnotherApp(it.scheme, it.authority, ownPackage) }
     }
 }

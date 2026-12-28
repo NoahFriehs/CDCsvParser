@@ -60,7 +60,12 @@ internal fun DepotNameDialog(shown: String, others: Map<String, String>, onDismi
         onDismiss = onDismiss,
         onSave = { typed ->
             val lines = DepotNames.linesFor(members, typed, others)
-            scope.launch { if (lines.isEmpty() || section.upsertAll(lines) == true) onDismiss() }
+            val itself = DepotNames.backToItself(members, typed, others)
+            scope.launch {
+                // First: with its rename still there the others would follow it to the old name.
+                val back = given.filter { it.depot == itself }.all { section.delete(it) == true }
+                if (back && (lines.isEmpty() || section.upsertAll(lines) == true)) onDismiss()
+            }
         },
         onOriginal = {
             scope.launch {

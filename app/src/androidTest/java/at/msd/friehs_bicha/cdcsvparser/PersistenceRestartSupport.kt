@@ -73,12 +73,8 @@ internal abstract class PersistenceRestartSupport(private val wipesAtStart: Bool
     protected val coreLog: File
         get() = File(target.filesDir, "log/core.log")
 
-    /** Byte offset of the app log right before this leg launches the app. */
-    protected var appLogAtLaunch: Long = 0L
-        private set
-
-    /** Byte offset of the core log right before this leg launches the app. */
-    protected var coreLogAtLaunch: Long = 0L
+    /** The time right before this leg launches the app: what the logs hold since then is its own. */
+    protected lateinit var launchedAt: String
         private set
 
     protected lateinit var scenario: ActivityScenario<StartingActivity>
@@ -100,8 +96,7 @@ internal abstract class PersistenceRestartSupport(private val wipesAtStart: Bool
      */
     @Before
     fun setUp() {
-        appLogAtLaunch = logOffset(appLog)
-        coreLogAtLaunch = logOffset(coreLog)
+        launchedAt = logNow()
         if (wipesAtStart) {
             wipeSessionState()
             seedSettingsBaseline()
@@ -260,16 +255,13 @@ internal abstract class PersistenceRestartSupport(private val wipesAtStart: Bool
 
     protected data class SwitchInfo(val bounds: IntArray, val checked: Boolean)
 
-    /** The on-disk byte offset of [logFile] (0 when absent). */
-    protected fun logOffset(logFile: File): Long = if (logFile.exists()) logFile.length() else 0L
-
-    /** Polls [logFile] from [fromByte] until [marker] lands (429-cooldown budget). */
-    protected fun waitForLogMarker(logFile: File, fromByte: Long, marker: String): List<String> {
+    /** Polls [logFile] since the launch until [marker] lands (429-cooldown budget). */
+    protected fun waitForLogMarker(logFile: File, marker: String): List<String> {
         val deadline = System.currentTimeMillis() + 180_000
-        var lines = readLogTail(logFile, fromByte)
+        var lines = logLinesSince(logFile, launchedAt)
         while (System.currentTimeMillis() < deadline && lines.none { it.contains(marker) }) {
             sleep(1_000)
-            lines = readLogTail(logFile, fromByte)
+            lines = logLinesSince(logFile, launchedAt)
         }
         return lines
     }
@@ -428,33 +420,11 @@ internal abstract class PersistenceRestartSupport(private val wipesAtStart: Bool
         openFromMore(Res.string.history)
     }
 
-    /** Lines of [logFile] from byte [fromByte] on (ASCII markers only). */
-    protected fun readLogTail(logFile: File, fromByte: Long): List<String> {
-        if (!logFile.exists()) return emptyList()
-        val bytes = logFile.readBytes()
-        if (bytes.size < fromByte) {
-            // Shrunk since the offset was taken: the core's log init keeps
-            // only the newest CORE_LOG_TRIM_KEEP lines of a long log, and
-            // everything after those was written since. (The app log trims
-            // by size at process start, before any offset is taken.)
-            val lines = bytes.decodeToString().lineSequence().toList()
-            val fresh = if (logFile.name == "core.log") lines.drop(CORE_LOG_TRIM_KEEP) else lines
-            return fresh.filter { it.isNotBlank() }
-        }
-        val from = fromByte.toInt().coerceIn(0, bytes.size)
-        return bytes.copyOfRange(from, bytes.size).decodeToString()
-            .lineSequence()
-            .filter { it.isNotBlank() }
-            .toList()
-    }
-
     companion object {
         const val TIMEOUT_MS = 10_000L
 
         /** The DataStore write settle before the host kills the process. */
         const val DATASTORE_COMMIT_TIMEOUT_MS = 15_000L
-        /** The core's FileLog init trims a log of more than 1000 lines to its newest 500. */
-        const val CORE_LOG_TRIM_KEEP = 500
 
         const val FIXTURE_NAME = "2026-03-05-08-00-00.csv"
 

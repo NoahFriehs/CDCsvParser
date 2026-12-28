@@ -32,15 +32,23 @@ object DepotNames {
     /** The keys that show as [shown]: the depot itself and the ones joined to it. */
     fun members(shown: String, names: Map<String, String>): List<String> = names.filterValues { it == shown }.keys.sorted()
 
+    /** The member whose own name [typed] is: its stored rename has to go. null = none. */
+    fun backToItself(members: List<String>, typed: String, others: Map<String, String>): String? =
+        nameFor(typed, others)?.takeIf { it in members }
+
     /**
      * What to store so that [members] show as [typed]. A text that is another
      * depot's label ([others]: label to the name it shows under) joins that one,
      * however it is spelled.
      */
     fun linesFor(members: List<String>, typed: String, others: Map<String, String>): List<String> {
-        val text = typed.trim()
-        if (text.isEmpty()) return emptyList()
-        val name = others.entries.firstOrNull { it.key.equals(text, ignoreCase = true) }?.value ?: text
+        val name = nameFor(typed, others) ?: return emptyList()
         return members.filter { it != name }.map { line(it, name) }
+    }
+
+    /** The name to store for [typed]; null = nothing typed. */
+    private fun nameFor(typed: String, others: Map<String, String>): String? {
+        val text = typed.trim().ifEmpty { return null }
+        return others.entries.firstOrNull { it.key.equals(text, ignoreCase = true) }?.value ?: text
     }
 }

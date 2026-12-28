@@ -67,8 +67,8 @@ object ClassFlow {
             }
             .filter { it.eur >= CENT }
         val excess = total - positions.sumOf { it.eur }
-        val overdrawn = held.filter { it.first.isBank }
-            .sumOf { (_, list) -> list.sumOf { (-(it.valueEur ?: 0.0)).coerceAtLeast(0.0) } }
+        val overdrawn = held
+            .sumOf { (place, list) -> list.filter { place.isBank || it.entered }.sumOf { (-(it.valueEur ?: 0.0)).coerceAtLeast(0.0) } }
             .coerceIn(0.0, excess.coerceAtLeast(0.0))
         val ins = folded(sources, total, labels.other).mapIndexed { i, p -> SankeyNode("place:$i", p.label, p.eur, 0, kind) }
         val outs = folded(positions, total, labels.other).mapIndexed { i, p -> SankeyNode("position:$i", p.label, p.eur, 2, kind) } +

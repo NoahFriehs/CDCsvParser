@@ -880,11 +880,11 @@ class ComposeUiTest {
         // the provider pass has no suspension points — and both wrote the
         // same counter, which is what the markers below would expose).
         sleep(2_000)
-        // Log offset AFTER this pass is guaranteed to have started — any
+        // The time AFTER this pass is guaranteed to have started — any
         // other test's pass line lands before it (its symbols never match
         // this file's, so a still-live one was superseded, not completed,
         // by this pass start).
-        val logStart = logFile.length()
+        val logStart = logNow()
         tap(waitText(str(Res.string.tab_activity)))
         // The transactions screen is up.
         waitFor(transactionRow("UI Pass Wallet"), "no 'UI Pass Wallet' row")
@@ -897,7 +897,7 @@ class ComposeUiTest {
         val deadline = System.currentTimeMillis() + 180_000
         var lines: List<String> = emptyList()
         while (System.currentTimeMillis() < deadline) {
-            lines = readLogTail(logFile, logStart)
+            lines = logLinesSince(logFile, logStart)
             if (lines.any { it.contains(HISTORY_PASS_COMPLETE_MARKER) }) break
             sleep(2_000)
         }
@@ -1091,7 +1091,6 @@ class ComposeUiTest {
         closeChartOptions()
     }
 
-    /** Lines of [logFile] from byte [fromByte] on (ASCII markers only). */
     /**
      * A CSV no parser knows, picked through the system picker: the mapping
      * editor opens with the core's preview; cancelling leaves no history
@@ -1186,28 +1185,7 @@ class ComposeUiTest {
         tap(row)
     }
 
-    private fun readLogTail(logFile: File, fromByte: Long): List<String> {
-        if (!logFile.exists()) return emptyList()
-        val bytes = logFile.readBytes()
-        if (bytes.size < fromByte) {
-            // Shrunk since the offset was taken: the core's log init keeps
-            // only the newest CORE_LOG_TRIM_KEEP lines of a long log, and
-            // everything after those was written since. (The app log trims
-            // by size at process start, before any offset is taken.)
-            val lines = bytes.decodeToString().lineSequence().toList()
-            val fresh = if (logFile.name == "core.log") lines.drop(CORE_LOG_TRIM_KEEP) else lines
-            return fresh.filter { it.isNotBlank() }
-        }
-        val from = fromByte.toInt().coerceIn(0, bytes.size)
-        return bytes.copyOfRange(from, bytes.size).decodeToString()
-            .lineSequence()
-            .filter { it.isNotBlank() }
-            .toList()
-    }
-
     private companion object {
-        /** The core's FileLog init trims a log of more than 1000 lines to its newest 500. */
-        const val CORE_LOG_TRIM_KEEP = 500
         const val TIMEOUT_MS = 10_000L
     }
 }
