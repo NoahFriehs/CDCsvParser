@@ -50,7 +50,7 @@ internal class PersistenceRestartSetupTest : PersistenceRestartSupport(wipesAtSt
 
         // The marker is set right after the first posted overview:
         // wait on its own log line instead of assuming it happened.
-        val saveLines = waitForLogMarker(appLog, appLogAtLaunch, FAST_START_MARKER)
+        val saveLines = waitForLogMarker(appLog, FAST_START_MARKER)
         assertTrue(
             "fast-start marker never logged; app log tail: ${saveLines.takeLast(15)}",
             saveLines.any { it.contains(FAST_START_MARKER) },

@@ -57,8 +57,8 @@ internal class PersistenceRestartAssertTest : PersistenceRestartSupport(wipesAtS
         // import (the C-side marker in the core log). The background
         // rebuild is a KOTLIN log line (it re-parses and re-posts from
         // the core; the daily series only exist after that re-post).
-        val coreTail = readLogTail(coreLog, coreLogAtLaunch)
-        val appTail = readLogTail(appLog, appLogAtLaunch)
+        val coreTail = logLinesSince(coreLog, launchedAt)
+        val appTail = logLinesSince(appLog, launchedAt)
         assertTrue(
             "C++ fast start did not load the persisted state; core log tail: " +
                 coreTail.takeLast(15),
