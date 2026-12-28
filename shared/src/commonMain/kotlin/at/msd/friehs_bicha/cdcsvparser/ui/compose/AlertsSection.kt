@@ -270,7 +270,7 @@ private fun AlertEntryRow(
  * The (en+de) string resource of a direction token - the display channel
  * of the core's vocabulary.
  */
-private fun alertDirectionLabelRes(direction: AlertDirection): StringResource =
+internal fun alertDirectionLabelRes(direction: AlertDirection): StringResource =
     when (direction) {
         AlertDirection.Above -> Res.string.alert_direction_above
         AlertDirection.Below -> Res.string.alert_direction_below

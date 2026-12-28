@@ -1822,6 +1822,9 @@
     <string name="merge_done">Die Einträge wurden übernommen.</string>
     <string name="merge_done_partly">Einige Einträge passen nicht zu denen hier und wurden ausgelassen. Die anderen wurden übernommen.</string>
     <string name="merge_failed">Die Einträge konnten nicht übernommen werden.</string>
+    <string name="merge_no_match">Keine Zuordnung</string>
+    <string name="merge_price">Preis</string>
+    <string name="merge_rate">Wechselkurs</string>
     <string name="merge_kind_l">Kredit</string>
     <string name="merge_kind_a">Sachwert</string>
     <string name="merge_kind_g">Ziel</string>
@@ -1847,7 +1850,7 @@
     <string name="full_copy_save">Alles in eine Datei sichern</string>
     <string name="full_copy_save_hint">Dateien, Einträge, Einstellungen und Kurse, mit einem Passwort verschlüsselt. Für ein anderes Gerät oder als Sicherung ohne Cloud</string>
     <string name="full_copy_open">Gesicherte Datei öffnen</string>
-    <string name="full_copy_open_hint">Ersetzt alles in der App durch den Inhalt der Datei</string>
+    <string name="full_copy_open_hint">Ersetzt alles in der App durch den Inhalt der Datei oder fügt nur die von Hand gemachten Einträge hinzu</string>
     <string name="full_copy_password">Passwort</string>
     <string name="full_copy_password_again">Passwort wiederholen</string>
     <string name="full_copy_password_short">Mindestens 8 Zeichen</string>

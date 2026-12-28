@@ -1,7 +1,11 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.chosenEntries
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.entryText
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.*
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.EntryPart
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.entryParts
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.stateNames
+import kotlinx.datetime.LocalDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -92,6 +96,30 @@ class EntryMergeTest {
             listOf("G;g1;Bike;2;-;ASSETS", "G;g2;Car;2;-;ASSETS", "G;g3;Boat;3;-;ASSETS", "G;g4;Trip;4;-;ASSETS"),
         )
         assertEquals(listOf("G;g4;Trip;4;-;ASSETS", "G;g2;Car;2;-;ASSETS"), chosenEntries(plan, dropped = setOf(0), fromFile = setOf(1)).map { it.line })
-        assertEquals("Trip · 4 · ASSETS", entryText(plan.added[1]))
+        assertEquals(
+            listOf(EntryPart("Trip"), EntryPart("4"), EntryPart("ASSETS", Res.string.goal_metric_assets)),
+            entryParts(plan.added[1]),
+        )
+    }
+
+    /** Every word the core writes into an entry reads in the app's language; what the user typed stays. */
+    @Test
+    fun noWordOfTheCoreIsShown() {
+        fun words(line: String) = entryParts(EntryMerge.Entry(line, 0)).mapNotNull { it.word }
+        val one = listOf(
+            "A;a;House;REAL_ESTATE;1;2025-06-15T14:05:09;-", "G;g;ASSETS;1;-;NET_WORTH", "AL;x;BTC;BELOW;1;0;-", "T;t;2025-01-01T00:00:00;TRANSFER_IN;BTC;1;2;-",
+            "CM;c;Shop;DINING", "BG;b;CASH;300", "W;w;ABC;2026-01-01;STOCK;Abc", "OA;o;AT1;SAVINGS;INVEST", "AK;k;AT0000000001;SHARE", "FL;f;bank;-;NONE", "FL;f;bank;-;SPEND",
+            "GI;g;BTC;2026-01-01 10:00;1;GIFT;-;-", "TO;n2026;2026;NEUFIRST", "TP;p;FX;USD;2026-01-01;0.9", "FS;s;AT0000000001;SECTOR;A=1",
+        )
+        assertEquals(one.map { it to 1 }, one.map { it to words(it).size })
+        assertEquals(emptyList(), words("DP;d;ASSETS;BUY") + words("MA;m;CASH;SELL") + words("L;l;BUY;1;2;2025-01-01;-;-;bal;5"))
+        assertEquals(4, entryParts(EntryMerge.Entry("L;l;Loan;1;2;2025-01-01;-;-;bal;5", 0)).size)
+    }
+
+    @Test
+    fun statesOfOneMinuteAreToldApart() {
+        val names = stateNames(listOf(LocalDateTime(2026, 12, 28, 17, 3, 41), LocalDateTime(2026, 12, 28, 17, 3, 5), LocalDateTime(2026, 12, 21, 9, 0, 0)), "de")
+        assertEquals(3, names.toSet().size)
+        assertEquals(listOf(true, true, false), names.map { it.endsWith(" s)") })
     }
 }

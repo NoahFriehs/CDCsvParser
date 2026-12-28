@@ -24,9 +24,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import at.msd.friehs_bicha.cdcsvparser.app.AlertDirection
+import at.msd.friehs_bicha.cdcsvparser.app.AssetCategory
+import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
+import at.msd.friehs_bicha.cdcsvparser.app.GoalMetric
+import at.msd.friehs_bicha.cdcsvparser.app.Instrument
+import at.msd.friehs_bicha.cdcsvparser.app.InstrumentKind
+import at.msd.friehs_bicha.cdcsvparser.app.ManualTxLine
+import at.msd.friehs_bicha.cdcsvparser.app.TaxLines
 import at.msd.friehs_bicha.cdcsvparser.core.EntryMerge
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.instrument_coin
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.instrument_security
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_dim_country
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_dim_region
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.lookthrough_dim_sector
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.merge_added
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.merge_asked
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.merge_file
@@ -55,9 +68,17 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.merge_kind_tp
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.merge_kind_w
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.merge_mine
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.merge_newer
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.merge_no_match
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.merge_price
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.merge_rate
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.merge_take
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.merge_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.received_gift
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.received_payment
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_neu_first
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
+import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
+import at.msd.friehs_bicha.cdcsvparser.ui.display.goalMetricLabelRes
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import kotlinx.datetime.LocalDate
@@ -162,16 +183,62 @@ private fun kindTitle(kind: String): StringResource = when (kind) {
 }
 
 /** What tells the entry from another: its own fields without the id, the balance the core adds and a profile's settings. */
-internal fun entryText(entry: EntryMerge.Entry): String {
+@Composable
+private fun entryText(entry: EntryMerge.Entry): String {
+    // Not inside the join: a resource is read in composition only.
+    val texts = ArrayList<String>()
+    for (part in entryParts(entry)) texts += part.word?.let { stringResource(it) } ?: part.text
+    return texts.joinToString(" · ")
+}
+
+/** One field: a [word] of the core's vocabulary in the app's language, else the [text] as it is shown. */
+internal data class EntryPart(val text: String, val word: StringResource? = null)
+
+internal fun entryParts(entry: EntryMerge.Entry): List<EntryPart> {
     val fields = entry.fields
     val shown = when (fields[0]) {
-        "FI" -> fields.drop(1)
-        "MP" -> fields.drop(2).take(1)
-        "AL" -> fields.drop(2).take(3)
-        else -> fields.drop(2).takeWhile { it != "bal" }
+        "FI" -> 1 until fields.size
+        "MP" -> 2..2
+        "AL" -> 2..4
+        else -> 2 until fields.drop(2).indexOf("bal").let { if (it < 0) fields.size else it + 2 }
     }
-    return shown.filter { it.isNotBlank() && it != "-" }
-        .joinToString(" · ", transform = ::fieldText)
+    return shown.filter { it < fields.size && fields[it].isNotBlank() && fields[it] != "-" }
+        .map { EntryPart(fieldText(fields[it]), wordAt(fields[0], it, fields[it])) }
+}
+
+/** By place, not by text: a goal can be named "ASSETS". null = no word, or one this build does not know. */
+private fun wordAt(kind: String, place: Int, field: String): StringResource? = when ("$kind$place") {
+    "A3" -> AssetCategory.fromToken(field)?.let(::assetCategoryLabelRes)
+    "G5" -> GoalMetric.fromToken(field)?.let(::goalMetricLabelRes)
+    "AL3" -> AlertDirection.fromToken(field)?.let(::alertDirectionLabelRes)
+    "T3" -> ManualTxLine.Type.fromToken(field)?.let(::typeLabelRes)
+    "CM3", "BG2" -> categoryLabelRes(field)
+    "W4" -> when (Instrument.kindOf(field)) {
+        InstrumentKind.COIN -> Res.string.instrument_coin
+        InstrumentKind.STOCK -> Res.string.instrument_security
+        null -> null
+    }
+    "OA4" -> FlowLines.OwnUse.entries.firstOrNull { it.name == field }?.let(::useLabel)
+    "AK3" -> TaxLines.AssetKind.entries.firstOrNull { it.name == field }?.let { kindLabel(it) }
+    "FL4" -> if (field == "NONE") Res.string.merge_no_match else FlowLines.Kind.entries.firstOrNull { it.name == field }?.let { kindLabel(it) }
+    "GI5" -> when (field) {
+        "GIFT" -> Res.string.received_gift
+        "INCOME" -> Res.string.received_payment
+        else -> null
+    }
+    "TO3" -> if (field == "NEUFIRST") Res.string.tax_neu_first else null
+    "TP2" -> when (field) {
+        "PX" -> Res.string.merge_price
+        "FX" -> Res.string.merge_rate
+        else -> null
+    }
+    "FS3" -> when (field) {
+        "REGION" -> Res.string.lookthrough_dim_region
+        "COUNTRY" -> Res.string.lookthrough_dim_country
+        "SECTOR" -> Res.string.lookthrough_dim_sector
+        else -> null
+    }
+    else -> null
 }
 
 /** Days and amounts as the app writes them everywhere; a year stays one, and so does a code. */

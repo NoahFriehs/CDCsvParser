@@ -72,6 +72,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.now
 import at.msd.friehs_bicha.cdcsvparser.util.randomId
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.format
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** The dialog state: [initial] = null is an add, a parsed row is an edit. */
@@ -180,7 +181,9 @@ fun ManualAddDialog(onDone: () -> Unit) {
 }
 
 @Composable
-private fun typeLabel(type: ManualTxLine.Type): String = stringResource(
+private fun typeLabel(type: ManualTxLine.Type): String = stringResource(typeLabelRes(type))
+
+internal fun typeLabelRes(type: ManualTxLine.Type): StringResource =
     when (type) {
         ManualTxLine.Type.BUY -> Res.string.manual_type_buy
         ManualTxLine.Type.SELL -> Res.string.manual_type_sell
@@ -188,8 +191,7 @@ private fun typeLabel(type: ManualTxLine.Type): String = stringResource(
         ManualTxLine.Type.TRANSFER_IN -> Res.string.manual_type_transfer_in
         ManualTxLine.Type.TRANSFER_OUT -> Res.string.manual_type_transfer_out
         ManualTxLine.Type.SPEND -> Res.string.manual_type_spend
-    },
-)
+    }
 
 @Composable
 private fun rowLabel(row: ManualTxLine): String = when {

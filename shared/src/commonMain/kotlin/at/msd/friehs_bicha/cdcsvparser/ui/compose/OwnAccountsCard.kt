@@ -242,7 +242,7 @@ private fun LabelField(label: String, onChange: (String) -> Unit) {
     OutlinedTextField(value = label, onValueChange = onChange, label = { Text(stringResource(Res.string.flows_own_label)) }, singleLine = true)
 }
 
-private fun useLabel(use: FlowLines.OwnUse): StringResource = when (use) {
+internal fun useLabel(use: FlowLines.OwnUse): StringResource = when (use) {
     FlowLines.OwnUse.OWN -> Res.string.flows_use_own
     FlowLines.OwnUse.INVEST -> Res.string.flows_use_invest
     FlowLines.OwnUse.CARD -> Res.string.flows_use_card

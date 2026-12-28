@@ -411,7 +411,7 @@ private fun PartnerList(list: List<FlowLines.Destination>) {
     if (!all && list.size > LIST_PREVIEW) TaxNote(stringResource(Res.string.flows_show_all, list.size)) { all = true }
 }
 
-private fun kindLabel(kind: FlowLines.Kind): StringResource = when (kind) {
+internal fun kindLabel(kind: FlowLines.Kind): StringResource = when (kind) {
     FlowLines.Kind.INVEST -> Res.string.flows_kind_invest
     FlowLines.Kind.INTERNAL -> Res.string.flows_kind_internal
     FlowLines.Kind.SPEND -> Res.string.flows_kind_spend

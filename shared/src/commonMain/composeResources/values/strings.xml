@@ -1832,6 +1832,9 @@
     <string name="merge_done">The entries were taken over.</string>
     <string name="merge_done_partly">Some entries do not fit the ones here and were left out. The others were taken over.</string>
     <string name="merge_failed">The entries could not be taken over.</string>
+    <string name="merge_no_match">No match</string>
+    <string name="merge_price">Price</string>
+    <string name="merge_rate">Exchange rate</string>
     <string name="merge_kind_l">Loan</string>
     <string name="merge_kind_a">Asset</string>
     <string name="merge_kind_g">Goal</string>
@@ -1857,7 +1860,7 @@
     <string name="full_copy_save">Save everything to a file</string>
     <string name="full_copy_save_hint">Files, entries, settings and prices, encrypted with a password. For another device or as a backup without the cloud</string>
     <string name="full_copy_open">Open a saved file</string>
-    <string name="full_copy_open_hint">Replaces everything in the app with the content of the file</string>
+    <string name="full_copy_open_hint">Replaces everything in the app with the content of the file, or adds only the entries made by hand</string>
     <string name="full_copy_password">Password</string>
     <string name="full_copy_password_again">Password again</string>
     <string name="full_copy_password_short">At least 8 characters</string>

@@ -134,7 +134,7 @@ private fun AssetEntryRow(
     onDelete: suspend () -> Boolean?,
     onUndo: (suspend () -> Boolean?)?,
 ) {
-    val categoryLabel = stringResource(categoryLabelRes(row.category))
+    val categoryLabel = stringResource(assetCategoryLabelRes(row.category))
     EditableEntry(name = row.label, onEdit = onEdit, onDelete = onDelete, onUndo = onUndo) {
         EntryAmountRow(row.label, StringHelper.formatAmountToString(row.valueEur))
         val detail = buildString {
@@ -208,7 +208,7 @@ private fun AssetDialog(
                 // The category picker: the six core tokens, rendered from
                 // the (en+de) string resources - the core is the
                 // vocabulary owner, this is the display channel.
-                val categoryLabel = stringResource(categoryLabelRes(category))
+                val categoryLabel = stringResource(assetCategoryLabelRes(category))
                 ExposedDropdownMenuBox(
                     expanded = categoryExpanded,
                     onExpandedChange = { categoryExpanded = it },
@@ -229,7 +229,7 @@ private fun AssetDialog(
                     ) {
                         AssetCategory.entries.forEach { entry ->
                             DropdownMenuItem(
-                                text = { Text(stringResource(categoryLabelRes(entry))) },
+                                text = { Text(stringResource(assetCategoryLabelRes(entry))) },
                                 onClick = {
                                     category = entry
                                     categoryExpanded = false
@@ -332,7 +332,7 @@ private enum class AssetInvalidField { Label, Number }
  * The (en+de) string resource of a category token - the display channel
  * of the core-owned vocabulary (the serde tokens stay the tokens).
  */
-private fun categoryLabelRes(category: AssetCategory): StringResource =
+internal fun assetCategoryLabelRes(category: AssetCategory): StringResource =
     when (category) {
         AssetCategory.RealEstate -> Res.string.asset_category_real_estate
         AssetCategory.Vehicle -> Res.string.asset_category_vehicle

@@ -41,7 +41,9 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_save_note
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_wrong_password
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.merge_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.merge_open
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.SecureWhileShown
+import kotlinx.datetime.LocalDateTime
 import org.jetbrains.compose.resources.stringResource
 
 /** The shortest password a full copy takes: the file lies wherever the user puts it, and can be tried without end. */
@@ -128,6 +130,12 @@ internal fun FullCopyOpenDialog(
             }
         },
     )
+}
+
+/** When each state was made; the seconds only where two would read the same. */
+internal fun stateNames(times: List<LocalDateTime>, localeTag: String? = null): List<String> {
+    val names = times.map { DateFormats.dayTime(it, localeTag) }
+    return names.mapIndexed { i, name -> if (names.count { it == name } > 1) "$name (${times[i].second} s)" else name }
 }
 
 /** Asks which of [days] (the newest first) to go back to. */

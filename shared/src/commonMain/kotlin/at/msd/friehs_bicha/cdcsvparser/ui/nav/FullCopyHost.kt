@@ -39,6 +39,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.EntryMergeDialog
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.FullCopyActions
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.FullCopyOpenDialog
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.FullCopySaveDialog
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.stateNames
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.PickedFile
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.buildName
@@ -289,7 +290,7 @@ fun rememberFullCopy(snackbarHostState: SnackbarHostState, shellScope: Coroutine
         )
         is FullCopyViewModel.CopyStep.AskMerge -> EntryMergeDialog(step.plan, onTake = viewModel::takeEntries, onDismiss = viewModel::closeCopy)
         is FullCopyViewModel.CopyStep.AskEarlier -> EarlierStateDialog(
-            days = step.states.map { DateFormats.dayTime(localDateTimeOf(it.takenMs)) },
+            days = stateNames(step.states.map { localDateTimeOf(it.takenMs) }),
             onGoBack = { viewModel.goBackTo(step.states[it]) },
             onDismiss = viewModel::closeCopy,
         )
