@@ -154,15 +154,22 @@ tasks.named<Test>("desktopTest") {
     // The shared tests read numbers in English, as on Android.
     systemProperty("user.language", "en")
     systemProperty("user.country", "US")
-    exclude("**/DesktopCoreTest*")
+    exclude("**/DesktopCore*Test*")
 }
 
-/** The whole app with the real core: a process of its own, since it fills the app's singletons. */
+/** The whole app with the real core: a process per class, since each fills the app's singletons. */
 val desktopAppTest by tasks.registering(Test::class) {
     val all = tasks.named<Test>("desktopTest").get()
     testClassesDirs = all.testClassesDirs
     classpath = all.classpath
-    include("**/DesktopCoreTest*")
+    include("**/DesktopCore*Test*")
+    forkEvery = 1
+    maxParallelForks = 3
+    // A proxy nobody listens at: a price that arrives in the middle would change the figures.
+    listOf("http", "https").forEach {
+        systemProperty("$it.proxyHost", "127.0.0.1")
+        systemProperty("$it.proxyPort", "9")
+    }
     dependsOn(buildDesktopCore)
     // The JVM hands the user's locale to C code: a decimal comma there would reach the core.
     environment("LC_ALL", "de_AT.UTF-8")
