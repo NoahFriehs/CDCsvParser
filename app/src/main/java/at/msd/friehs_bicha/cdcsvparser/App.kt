@@ -14,6 +14,7 @@ import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ConnectedSourcesSection
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.connectedSourcesPage
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.homeWidgets
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.buildName
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.isDebugBuild
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.runPriceCheckNow
 import at.msd.friehs_bicha.cdcsvparser.util.AndroidPdfText
@@ -105,6 +106,7 @@ class App : Application() {
         homeWidgets = AndroidHomeWidgets(this)
         connectedSourcesPage = { ConnectedSourcesSection() }
         isDebugBuild = BuildConfig.DEBUG
+        buildName = BuildConfig.BUILD_NAME
         if (BuildConfig.DEBUG) runPriceCheckNow = { PriceRefreshWorker.runOnceNow(this) }
         // Before the log: it reads its stored level and name, and a read waits for the load.
         AndroidPreferences.init(this)
@@ -114,6 +116,7 @@ class App : Application() {
         // A widget drawn before that took privacy mode as off.
         PreferenceStore.whenLoadedLate { cloudScope.launch { homeWidgets?.redraw() } }
         FileLog.init()
+        FileLog.i("App", "Build $buildName")
         CoreService.isInitialized // init core service companion to check for .so
     }
 

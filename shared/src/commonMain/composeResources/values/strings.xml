@@ -144,6 +144,7 @@
     <string name="given_amount">Given</string>
     <string name="transaction_hash">Transaction hash</string>
     <string name="about_us">About</string>
+    <string name="about_build">Version</string>
     <string name="about_developer">Developer</string>
     <string name="about_former_contributors">Former contributors</string>
     <string name="about_support">Support</string>
@@ -1809,6 +1810,13 @@
     <string name="cloud_backup_ask">The cloud holds a backup from another device. Tap to decide what happens to it.</string>
     <string name="cloud_backup_failed">The last save did not work. Tap to try again.</string>
     <string name="cloud_backup_too_large">Your data is too large for one cloud backup. The backup in the cloud stays as it was.</string>
+    <string name="earlier_state">Go back to an earlier state</string>
+    <string name="earlier_state_hint">The app keeps the last four states of your data on this device: one a week, and one before an update that stores it differently</string>
+    <string name="earlier_state_note">Transactions and entries become what they were at the chosen time. Imported files, prices and settings stay. What the app holds now is kept as an earlier state too, so you can come back.</string>
+    <string name="earlier_state_go">Go back</string>
+    <string name="earlier_state_none">No earlier state is kept yet. The first one is made at the next start of the app.</string>
+    <string name="earlier_state_opened">The earlier state is back.</string>
+    <string name="earlier_state_not_opened">The earlier state could not be opened. Nothing was changed.</string>
     <string name="full_copy_save">Save everything to a file</string>
     <string name="full_copy_save_hint">Files, entries, settings and prices, encrypted with a password. For another device or as a backup without the cloud</string>
     <string name="full_copy_open">Open a saved file</string>

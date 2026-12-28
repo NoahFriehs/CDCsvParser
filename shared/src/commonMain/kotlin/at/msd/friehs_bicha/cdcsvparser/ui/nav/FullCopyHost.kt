@@ -14,9 +14,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import at.msd.friehs_bicha.cdcsvparser.core.CoreBusyException
 import at.msd.friehs_bicha.cdcsvparser.core.FullCopy
 import at.msd.friehs_bicha.cdcsvparser.core.FullCopyFile
+import at.msd.friehs_bicha.cdcsvparser.core.SaveHistory
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.core_busy
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.earlier_state_none
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.earlier_state_not_opened
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.earlier_state_opened
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_not_one
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_not_opened
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_nothing
@@ -24,11 +28,13 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_opened
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_save_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_saved
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_too_new
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.EarlierStateDialog
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.FullCopyActions
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.FullCopyOpenDialog
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.FullCopySaveDialog
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.PickedFile
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.buildName
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.SaveTarget
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberFilePicker
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberFileSaver
@@ -57,6 +63,9 @@ class FullCopyViewModel : ViewModel() {
         data object AskNew : CopyStep
         data object Working : CopyStep
 
+        /** Which of [states] to go back to. */
+        class AskEarlier(val states: List<SaveHistory.State>) : CopyStep
+
         /** The password of the picked copy [header]. */
         class AskOpen(val header: FullCopyFile.Header, val wrongPassword: Boolean = false) : CopyStep {
             /** When this device was last edited by hand, if that is not in the copy. */
@@ -72,6 +81,39 @@ class FullCopyViewModel : ViewModel() {
 
     fun askNewCopy() { copyStep = CopyStep.AskNew }
     fun closeCopy() { copyStep = null }
+
+    /** null = there is a state to choose, else what to tell. */
+    suspend fun askEarlier(): StringResource? {
+        val states = withContext(Dispatchers.IO) { SaveHistory.states() }
+        if (states.isEmpty()) return Res.string.earlier_state_none
+        copyStep = CopyStep.AskEarlier(states)
+        return null
+    }
+
+    /** Ends in [outcome]. */
+    fun goBackTo(state: SaveHistory.State) {
+        copyStep = CopyStep.Working
+        viewModelScope.launch {
+            outcome = try {
+                if (FullCopy.goBackTo(state) == FullCopy.Opened.DONE) {
+                    StartupPrefs.lastEditMs = state.takenMs
+                    Res.string.earlier_state_opened
+                } else {
+                    Res.string.earlier_state_not_opened
+                }
+            } catch (e: CoreBusyException) {
+                Res.string.core_busy
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                FileLog.e("Settings-Copy", "Going back failed: ${e::class.simpleName}: ${e.message}")
+                Res.string.earlier_state_not_opened
+            } finally {
+                copyStep = null
+            }
+        }
+    }
+
     fun outcomeTold() { outcome = null }
 
     /** Builds the copy, kept for [writeCopy]; null = it waits for a place, else what to tell. */
@@ -118,7 +160,10 @@ class FullCopyViewModel : ViewModel() {
             runCatching { FullCopyFile.look(file.readBytes()) }.getOrDefault(FullCopyFile.Look.NoCopy)
         }
         return when (look) {
-            is FullCopyFile.Look.Ok -> null.also { copyStep = CopyStep.AskOpen(look.header) }
+            is FullCopyFile.Look.Ok -> null.also {
+                FileLog.i("Settings-Copy", "The picked copy was made by build ${look.header.build.ifEmpty { "unknown" }}, this is ${buildName.ifEmpty { "unknown" }}.")
+                copyStep = CopyStep.AskOpen(look.header)
+            }
             FullCopyFile.Look.TooNew -> Res.string.full_copy_too_new
             FullCopyFile.Look.NoCopy -> Res.string.full_copy_not_one
         }
@@ -172,7 +217,7 @@ fun rememberFullCopy(snackbarHostState: SnackbarHostState, shellScope: Coroutine
     }
     LaunchedEffect(viewModel.outcome) {
         val outcome = viewModel.outcome ?: return@LaunchedEffect
-        if (outcome == Res.string.full_copy_opened) onOpened()
+        if (outcome == Res.string.full_copy_opened || outcome == Res.string.earlier_state_opened) onOpened()
         shellScope.launch { tell(outcome) }
         viewModel.outcomeTold()
     }
@@ -188,6 +233,11 @@ fun rememberFullCopy(snackbarHostState: SnackbarHostState, shellScope: Coroutine
             },
             onDismiss = viewModel::closeCopy,
         )
+        is FullCopyViewModel.CopyStep.AskEarlier -> EarlierStateDialog(
+            days = step.states.map { DateFormats.dayTime(localDateTimeOf(it.takenMs)) },
+            onGoBack = { viewModel.goBackTo(step.states[it]) },
+            onDismiss = viewModel::closeCopy,
+        )
         is FullCopyViewModel.CopyStep.AskOpen -> FullCopyOpenDialog(
             day = DateFormats.dayTime(localDateTimeOf(step.header.createdMs)),
             editedSince = step.editedSinceMs?.let { DateFormats.dayTime(localDateTimeOf(it)) },
@@ -196,5 +246,5 @@ fun rememberFullCopy(snackbarHostState: SnackbarHostState, shellScope: Coroutine
             onDismiss = viewModel::closeCopy,
         )
     }
-    return FullCopyActions(viewModel::askNewCopy, pick)
+    return FullCopyActions(viewModel::askNewCopy, pick, onGoBack = { shellScope.launch { viewModel.askEarlier()?.let { tell(it) } } })
 }

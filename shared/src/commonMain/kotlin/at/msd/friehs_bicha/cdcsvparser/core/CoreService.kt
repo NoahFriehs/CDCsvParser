@@ -361,8 +361,11 @@ class CoreService private constructor() {
         // Every load of the save comes through here, whichever job is the first of its process.
         tellCoreToKeep()
         // A save that is not whole loads without an error and shows wrong figures.
-        if (savePath.isNotEmpty() && !isRunning && !FullCopy.finishInterrupted()) return false
-        return codec.init(logFilePath, savePath)
+        val loads = savePath.isNotEmpty() && !isRunning
+        if (loads && !FullCopy.finishInterrupted()) return false
+        // Before the load: the next save is written in this build's format.
+        if (loads) SaveHistory.beforeLoad()
+        return codec.init(logFilePath, savePath).also { if (loads) SaveHistory.afterLoad(it, if (it) getModes() else 0) }
     }
 
     /** The core writes its saves and its log only while the user keeps data here. */

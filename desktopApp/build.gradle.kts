@@ -23,6 +23,17 @@ val copyCore by tasks.registering(Copy::class) {
     into(coreFiles.map { it.dir("common") })
 }
 
+// Only what is packaged names its commit; a run from the build is "dev".
+val buildNameFile by tasks.registering(WriteProperties::class) {
+    destinationFile = layout.buildDirectory.file("buildName/build.properties")
+    @Suppress("UNCHECKED_CAST")
+    property("name", rootProject.extra["buildName"] as Provider<String>)
+}
+val copyBuildName by tasks.registering(Copy::class) {
+    from(buildNameFile)
+    into(coreFiles.map { it.dir("common") })
+}
+
 compose.desktop {
     application {
         mainClass = "at.msd.friehs_bicha.cdcsvparser.desktop.MainKt"
@@ -47,7 +58,7 @@ val appJars by tasks.registering(Sync::class) {
     duplicatesStrategy = DuplicatesStrategy.FAIL
 }
 
-tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(copyCore) }
+tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(copyCore, copyBuildName) }
 
 // The packaging task does not see a changed resource by itself: the app would keep the core of the build before.
 tasks.matching { it.name.startsWith("create") && it.name.endsWith("DistributableImpl") }.configureEach { inputs.dir(coreFiles).withPropertyName("core") }

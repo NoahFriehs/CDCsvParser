@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.buildName
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.PasswordCipher
 import kotlinx.io.Buffer
@@ -47,7 +48,7 @@ object FullCopyFile {
     class Content(val modes: Int, val settings: JsonObject, val files: List<Entry>)
 
     /** What the header tells before any password is asked for. */
-    class Header(val createdMs: Long, internal val salt: ByteArray, internal val iterations: Int, internal val raw: ByteArray, internal val sealed: ByteArray)
+    class Header(val createdMs: Long, internal val salt: ByteArray, internal val iterations: Int, val build: String, internal val raw: ByteArray, internal val sealed: ByteArray)
 
     sealed interface Look {
         class Ok(val header: Header) : Look
@@ -63,6 +64,7 @@ object FullCopyFile {
             put("format", FORMAT)
             put("save", SAVE_VERSION)
             put("created", createdMs)
+            put("build", buildName)
             put("salt", Base64.encode(salt))
             put("iterations", iterations)
         }.toString().encodeToByteArray()
@@ -92,7 +94,7 @@ object FullCopyFile {
             val iterations = number("iterations")?.takeIf { it in 1..MAX_ITERATIONS } ?: return Look.NoCopy
             val salt = Base64.decode(json["salt"]?.jsonPrimitive?.content ?: return Look.NoCopy)
             if (salt.isEmpty()) return Look.NoCopy
-            Look.Ok(Header(json["created"]?.jsonPrimitive?.longOrNull ?: 0L, salt, iterations, raw, source.readByteArray()))
+            Look.Ok(Header(json["created"]?.jsonPrimitive?.longOrNull ?: 0L, salt, iterations, build = json["build"]?.jsonPrimitive?.content.orEmpty(), raw = raw, sealed = source.readByteArray()))
         } catch (_: EOFException) {
             Look.NoCopy
         } catch (_: IllegalArgumentException) {

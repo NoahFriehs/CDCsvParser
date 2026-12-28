@@ -84,6 +84,7 @@ android {
         release {
             // Always keyless (the debug key must never ship).
             buildConfigField "String", "CG_API_KEY", "\"\""
+            buildConfigField "String", "BUILD_NAME", "\"${rootProject.ext.buildName.get()}\""
             buildConfigField "String", "CC_API_KEY", "\"\""
             // Signed with the keystore from local.properties when present,
             // unsigned otherwise (debug/dev machines without the facts).
@@ -94,6 +95,8 @@ android {
         }
         debug {
             buildConfigField "String", "CG_API_KEY", "\"$cgApiKey\""
+            // Always the same: a new commit must not compile and test everything again.
+            buildConfigField "String", "BUILD_NAME", "\"dev\""
             buildConfigField "String", "CC_API_KEY", "\"$ccApiKey\""
             jniDebuggable true
             debuggable true

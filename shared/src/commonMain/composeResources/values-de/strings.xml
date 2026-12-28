@@ -139,6 +139,7 @@
     <string name="given_amount">Abgegeben</string>
     <string name="transaction_hash">Transaktions-Hash</string>
     <string name="about_us">Über uns</string>
+    <string name="about_build">Version</string>
     <string name="about_developer">Entwickler</string>
     <string name="about_former_contributors">Ehemalige Mitwirkende</string>
     <string name="about_support">Unterstützung</string>
@@ -1799,6 +1800,13 @@
     <string name="cloud_backup_ask">In der Cloud liegt eine Sicherung von einem anderen Gerät. Tippen Sie, um zu entscheiden, was damit geschieht.</string>
     <string name="cloud_backup_failed">Das letzte Speichern hat nicht geklappt. Tippen Sie, um es erneut zu versuchen.</string>
     <string name="cloud_backup_too_large">Ihre Daten sind zu groß für eine Cloud-Sicherung. Die Sicherung in der Cloud bleibt, wie sie war.</string>
+    <string name="earlier_state">Zu einem früheren Stand zurück</string>
+    <string name="earlier_state_hint">Die App behält die letzten vier Stände Ihrer Daten auf diesem Gerät: einen pro Woche und einen vor einem Update, das sie anders speichert</string>
+    <string name="earlier_state_note">Transaktionen und Einträge sind wieder so wie zum gewählten Zeitpunkt. Importierte Dateien, Preise und Einstellungen bleiben. Was die App jetzt enthält, wird ebenfalls als früherer Stand behalten, Sie können also zurück.</string>
+    <string name="earlier_state_go">Zurückgehen</string>
+    <string name="earlier_state_none">Es gibt noch keinen früheren Stand. Der erste entsteht beim nächsten Start der App.</string>
+    <string name="earlier_state_opened">Der frühere Stand ist wieder da.</string>
+    <string name="earlier_state_not_opened">Der frühere Stand konnte nicht geöffnet werden. Es wurde nichts geändert.</string>
     <string name="full_copy_save">Alles in eine Datei sichern</string>
     <string name="full_copy_save_hint">Dateien, Einträge, Einstellungen und Kurse, mit einem Passwort verschlüsselt. Für ein anderes Gerät oder als Sicherung ohne Cloud</string>
     <string name="full_copy_open">Gesicherte Datei öffnen</string>

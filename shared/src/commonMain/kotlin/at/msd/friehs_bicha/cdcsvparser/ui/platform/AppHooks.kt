@@ -38,6 +38,10 @@ var connectedSourcesPage: (@Composable () -> Unit)? = null
 @Volatile
 var runPriceCheckNow: (() -> Unit)? = null
 
+/** The commit and its day, "019dd1ac 2026-12-28"; "dev" = built while working on it, "" = the platform does not say. */
+@Volatile
+var buildName: String = ""
+
 /** A development build shows its diagnostic switches. */
 @Volatile
 var isDebugBuild: Boolean = false

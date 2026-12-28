@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.about_build
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.about_contact
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.about_developer
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.about_former_contributors
@@ -31,6 +32,9 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.former_contributor_names
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.hope_useful_string
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.problem_contact_string
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.support_string
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.buildName
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -49,6 +53,11 @@ fun AboutScreen(onMailClick: () -> Unit) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (buildName.isNotEmpty()) {
+            SectionHeader(stringResource(Res.string.about_build))
+            SelectionContainer { Paragraph(shownBuildName(buildName)) }
+            Spacer(Modifier.height(16.dp))
+        }
         SectionHeader(stringResource(Res.string.about_developer))
         Paragraph(stringResource(Res.string.developer_name))
         Link(
@@ -80,6 +89,12 @@ fun AboutScreen(onMailClick: () -> Unit) {
             onClick = onMailClick,
         )
     }
+}
+
+/** "019dd1ac 2026-12-28" with its day as the user writes one; anything else as it is. */
+internal fun shownBuildName(name: String): String {
+    val day = runCatching { LocalDate.parse(name.substringAfterLast(' ')) }.getOrNull() ?: return name
+    return "${name.substringBeforeLast(' ')} (${DateFormats.day(day)})"
 }
 
 @Composable

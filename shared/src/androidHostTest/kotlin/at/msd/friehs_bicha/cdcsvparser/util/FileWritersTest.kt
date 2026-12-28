@@ -14,6 +14,7 @@ class FileWritersTest {
 
     private val gated = setOf(
         "Fs.kt", "SessionFiles.kt", "ImportDispatch.kt", "MappingHost.kt", "CoreCloud.kt",   // import files
+        "SaveHistory.kt",   // nothing is kept, and both wipes drop it
         "FullCopy.kt",   // neither made nor opened while no data is kept
         "PreferenceStore.kt", "LogFileWriter.kt", "FileLog.kt",
         "WidgetStore.kt", "MonthWidgetStore.kt",

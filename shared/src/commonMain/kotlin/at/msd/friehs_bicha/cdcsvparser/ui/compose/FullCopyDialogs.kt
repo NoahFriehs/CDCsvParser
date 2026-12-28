@@ -2,9 +2,15 @@ package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -12,10 +18,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.earlier_state
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.earlier_state_go
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.earlier_state_note
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_continue
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_edited_since
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_password
@@ -103,6 +114,40 @@ internal fun FullCopyOpenDialog(
         confirmButton = {
             TextButton(onClick = { onOpen(password) }, enabled = password.isNotEmpty(), modifier = Modifier.a11yTarget()) {
                 Text(stringResource(Res.string.full_copy_replace), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.a11yTarget()) { Text(stringResource(Res.string.cancel)) } },
+    )
+}
+
+/** Asks which of [days] (the newest first) to go back to. */
+@Composable
+internal fun EarlierStateDialog(days: List<String>, onGoBack: (index: Int) -> Unit, onDismiss: () -> Unit) {
+    var chosen by remember { mutableStateOf(0) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.earlier_state)) },
+        text = {
+            Column(Modifier.pcVerticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(Res.string.earlier_state_note))
+                Column(Modifier.selectableGroup()) {
+                    days.forEachIndexed { index, day ->
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                .selectable(selected = index == chosen, role = Role.RadioButton, onClick = { chosen = index }),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = index == chosen, onClick = null)
+                            Text(day, Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onGoBack(chosen) }, modifier = Modifier.a11yTarget()) {
+                Text(stringResource(Res.string.earlier_state_go), color = MaterialTheme.colorScheme.error)
             }
         },
         dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.a11yTarget()) { Text(stringResource(Res.string.cancel)) } },

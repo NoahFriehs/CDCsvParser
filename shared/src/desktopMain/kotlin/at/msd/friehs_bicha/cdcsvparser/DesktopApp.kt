@@ -19,6 +19,7 @@ import at.msd.friehs_bicha.cdcsvparser.price.DisplayRates
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DisplayLocale
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.AppStart
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.PcSettings
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.buildName
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.isDebugBuild
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.pcSettings
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
@@ -100,6 +101,7 @@ object DesktopApp {
         PreferenceStore.init(settings, NoLegacyPrefs)
         LocalData.load()
         FileLog.init()
+        FileLog.i("DesktopApp", "Build $buildName")
         CoreService.isInitialized
         if (!hasTerminal) CoreService.codec.query("CONSOLE;0")
         applyStoredFlags()

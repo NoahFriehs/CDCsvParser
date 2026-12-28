@@ -48,6 +48,8 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.delete_price_caches
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.delete_price_caches_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.export_data
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.export_data_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.earlier_state
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.earlier_state_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_open
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_open_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_save
@@ -311,8 +313,8 @@ private fun LanguageSection() {
     }
 }
 
-/** The two halves of a full copy. */
-class FullCopyActions(val onSave: () -> Unit, val onOpen: () -> Unit)
+/** The two halves of a full copy, and the way back to an earlier state of the save. */
+class FullCopyActions(val onSave: () -> Unit, val onOpen: () -> Unit, val onGoBack: () -> Unit)
 
 /** What stays on the device, the export, the full copy, the import profiles and the price caches. */
 @Composable
@@ -363,6 +365,11 @@ internal fun DataPage(
             title = stringResource(Res.string.full_copy_open),
             supporting = stringResource(Res.string.full_copy_open_hint),
             onClick = fullCopy.onOpen,
+        )
+        SettingsAction(
+            title = stringResource(Res.string.earlier_state),
+            supporting = stringResource(Res.string.earlier_state_hint),
+            onClick = fullCopy.onGoBack,
         )
     }
     SettingsAction(

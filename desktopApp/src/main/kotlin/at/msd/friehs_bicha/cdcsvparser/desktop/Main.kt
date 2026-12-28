@@ -25,6 +25,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_brand
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.CdcsvTheme
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.AppNavHost
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.SharedFiles
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.buildName
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.dialogOwner
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.pickedFileOf
 import java.awt.Dimension
@@ -32,8 +33,14 @@ import java.awt.EventQueue
 import java.awt.GraphicsEnvironment
 import java.io.File
 import java.net.URI
+import java.util.Properties
 import kotlin.system.exitProcess
 import org.jetbrains.compose.resources.painterResource
+
+/** The name the packaging left beside the core. */
+internal fun buildNameIn(folder: File): String? = runCatching {
+    File(folder, "build.properties").inputStream().use { Properties().apply { load(it) } }.getProperty("name")
+}.getOrNull()
 
 /** `--data <folder>` = another folder than the user's (tests, a second set of data). */
 fun main(args: Array<String>) {
@@ -43,6 +50,7 @@ fun main(args: Array<String>) {
     System.getProperty("compose.application.resources.dir")?.let {
         System.setProperty(JniCoreNative.LIBRARY_PATH, File(it, System.mapLibraryName("cdcsvparser")).path)
     }
+    buildName = System.getProperty("compose.application.resources.dir")?.let { buildNameIn(File(it)) } ?: "dev"
     DesktopApp.start(folder, debug = false)
     val place = WindowPlace(File(folder, "window.properties"), DesktopScale.factor / javaScale())
     application {

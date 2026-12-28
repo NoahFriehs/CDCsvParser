@@ -9,13 +9,14 @@ root=$PWD; out=$root/desktopApp/build/windows; app=$out/CDCsvParser
 : "${WIN_JDK:?an unpacked Windows x64 JDK 17}"; : "${JAVA_HOME:?a JDK 17}"
 [ -f "$WIN_JDK/include/win32/jni_md.h" ] || { echo "$WIN_JDK is no Windows JDK" >&2; exit 1; }
 
-./gradlew :desktopApp:appJars ${GRADLE_ARGS:-}
+./gradlew :desktopApp:appJars :desktopApp:copyBuildName ${GRADLE_ARGS:-}
 ${IN_MINGW:-} mingw64-cmake -G Ninja -S "$root/desktopApp/windows" -B "$out/native" -DCMAKE_BUILD_TYPE=Release -DJNI_HOME="$WIN_JDK"
 ${IN_MINGW:-} ninja -j "${JOBS:-4}" -C "$out/native"
 
 rm -rf "$app"; mkdir -p "$app/app/resources"
 cp "$root"/desktopApp/build/appJars/*.jar "$app/app/"
 cp "$out/native/cdcsvparser.dll" "$app/app/resources/"
+cp "$root/desktopApp/build/coreFiles/common/build.properties" "$app/app/resources/"
 cp "$out/native/CDCsvParser.exe" "$app/"
 # The modules of the Linux package (desktopApp/build.gradle.kts) and Windows' certificate store.
 "$JAVA_HOME/bin/jlink" --module-path "$WIN_JDK/jmods" --output "$app/runtime" --strip-debug --no-header-files --no-man-pages --compress=1 \

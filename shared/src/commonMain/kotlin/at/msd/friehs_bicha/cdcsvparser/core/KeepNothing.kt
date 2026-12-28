@@ -60,7 +60,7 @@ suspend fun CoreService.Companion.setKeepNothing(on: Boolean): Boolean = withCon
  * file, a widget figure or a log is still there.
  */
 suspend fun CoreService.Companion.clearStoredData(): Boolean = withContext(NonCancellable + Dispatchers.IO) {
-    val savesGone = listOf(FullCopy.forget(), deleteFilesIn(Path(savePath))).all { it }
+    val savesGone = listOf(FullCopy.forget(), SaveHistory.forget(), deleteFilesIn(Path(savePath))).all { it }
     val importsGone = SessionFiles.deleteFromDisk()
     PreferenceStore.dropStoredData()
     wipeHooks?.deleteLegacyDatabase()

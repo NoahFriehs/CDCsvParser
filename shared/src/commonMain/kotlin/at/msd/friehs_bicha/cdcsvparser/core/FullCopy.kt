@@ -105,6 +105,34 @@ object FullCopy {
         FullCopyFile.write(content, password, nowMs(), cipher)
     }
 
+    /**
+     * Puts [state] in the place of the present save, which is kept as an earlier state itself. The imported
+     * files, the prices and the other settings stay as they are. @throws CoreBusyException
+     */
+    suspend fun goBackTo(state: SaveHistory.State): Opened = withContext(Dispatchers.IO) {
+        val content = CoreService.onCoreThread {
+            // An emptied model has nothing worth keeping, and is a good reason to go back.
+            val present = collect()
+            // Read first: the present one can push it out.
+            val earlier = SaveHistory.contentOf(state, present ?: FullCopyFile.Content(0, settings(), present().map(::entryOf)))
+            earlier?.takeIf { present == null || SaveHistory.keepNow(present.modes) }
+        } ?: return@withContext Opened.NOTHING_CHANGED
+        open(content)
+    }
+
+    private fun entryOf(path: Path) = FullCopyFile.Entry(path.name, path.lastModified(), path.readBytes())
+
+    private fun settings(): JsonObject = JsonObject(
+        PreferenceStore.values(COPIED_SETTINGS).mapNotNull { (key, value) ->
+            when (value) {
+                is Boolean -> key to JsonPrimitive(value)
+                is Number -> key to JsonPrimitive(value)
+                is String -> key to JsonPrimitive(value)
+                else -> null
+            }
+        }.toMap(),
+    )
+
     private fun collect(): FullCopyFile.Content? {
         if (!LocalData.keeps || !CoreService.isCoreInitialized) return null
         val core = CoreService.instance
@@ -118,16 +146,8 @@ object FullCopy {
         }
         fun entry(name: String, path: Path) = FullCopyFile.Entry(name, path.lastModified(), path.readBytes())
         val files = saveFiles.map { entry("$SAVE/$it", Path(saveDir, it)) } +
-            present().map { entry(it.name, it) }
-        val settings = PreferenceStore.values(COPIED_SETTINGS).mapNotNull { (key, value) ->
-            when (value) {
-                is Boolean -> key to JsonPrimitive(value)
-                is Number -> key to JsonPrimitive(value)
-                is String -> key to JsonPrimitive(value)
-                else -> null
-            }
-        }
-        return FullCopyFile.Content(modes, JsonObject(settings.toMap()), files)
+            present().map(::entryOf)
+        return FullCopyFile.Content(modes, settings(), files)
     }
 
     /** The imported files and the price caches on the device. */
