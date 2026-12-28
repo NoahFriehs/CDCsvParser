@@ -34,6 +34,9 @@ class DesktopCoreTest {
         CoreService.onCoreThread { }
         val rows = Core.transactionsFeed.value.orEmpty()
         assertEquals(16, rows.size)
+        // The user's language says how numbers are shown, never how the core reads and writes them.
+        val balances = CoreService.query("DEPOTS").map { it.split(';')[3] }
+        assertTrue(balances.any { '.' in it } && balances.none { ',' in it }, balances.toString())
         assertTrue(File(folder, "save/state").length() > 0)
         val out = File("build/desktop-overview.png")
         runBlocking(Dispatchers.Main) {

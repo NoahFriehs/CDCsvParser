@@ -151,6 +151,8 @@ val buildDesktopCore by tasks.registering(Exec::class) {
 
 tasks.named<Test>("desktopTest") {
     dependsOn(buildDesktopCore)
+    // The JVM hands the user's locale to C code: a decimal comma there would reach the core.
+    environment("LC_ALL", "de_AT.UTF-8")
     systemProperty("cdcsvparser.core", layout.buildDirectory.file("core/desktop/${System.mapLibraryName("cdcsvparser")}").get().asFile.path)
 }
 

@@ -39,3 +39,6 @@ compose.desktop {
 }
 
 tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(copyCore) }
+
+// The packaging task does not see a changed resource by itself: the app would keep the core of the build before.
+tasks.matching { it.name.startsWith("create") && it.name.endsWith("DistributableImpl") }.configureEach { inputs.dir(coreFiles).withPropertyName("core") }
