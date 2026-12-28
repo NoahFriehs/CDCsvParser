@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import at.msd.friehs_bicha.cdcsvparser.util.deviceTimeZone
 import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
@@ -86,7 +87,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -215,7 +215,7 @@ private fun SourceCard(source: SyncStore.Source, syncing: Boolean, onSync: () ->
                 source.lastSyncMs > 0 -> pluralStringResource(
                     Res.plurals.sync_status,
                     source.lastAdded,
-                    DateFormats.dayTime(Instant.fromEpochMilliseconds(source.lastSyncMs).toLocalDateTime(TimeZone.currentSystemDefault())),
+                    DateFormats.dayTime(Instant.fromEpochMilliseconds(source.lastSyncMs).toLocalDateTime(deviceTimeZone)),
                     source.lastAdded,
                 )
                 else -> stringResource(Res.string.sync_never)

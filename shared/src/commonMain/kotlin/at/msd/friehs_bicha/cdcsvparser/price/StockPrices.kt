@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
+import kotlinx.datetime.TimeZoneContext
 import at.msd.friehs_bicha.cdcsvparser.app.Instrument
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
@@ -61,7 +62,7 @@ object StockPriceMath {
         val currency = meta["currency"]!!.jsonPrimitive.content
         val price = meta["regularMarketPrice"]!!.jsonPrimitive.double
         val zone = meta["exchangeTimezoneName"]?.jsonPrimitive?.contentOrNull
-            ?.let { runCatching { TimeZone.of(it) }.getOrNull() } ?: TimeZone.UTC
+            ?.let { TimeZoneContext.System.getOrNull(it) } ?: TimeZone.UTC
         fun dayOf(stamp: Long): Long = Instant.fromEpochSeconds(stamp).toLocalDateTime(zone).date.toEpochDays()
         val stamps = result["timestamp"]?.jsonArray?.map { it.jsonPrimitive.long } ?: emptyList()
         val closes = result["indicators"]?.jsonObject?.get("quote")?.jsonArray?.firstOrNull()

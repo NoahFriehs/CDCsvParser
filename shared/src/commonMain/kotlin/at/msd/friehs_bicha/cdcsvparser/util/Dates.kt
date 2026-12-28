@@ -1,5 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.util
 
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -20,19 +22,28 @@ import kotlinx.datetime.yearMonth
 /** The wall clock in epoch milliseconds. */
 fun nowMs(): Long = Clock.System.now().toEpochMilliseconds()
 
+/** The device's zone as it is now: the user can travel while the app runs. */
+val deviceTimeZone: TimeZone get() = TimeZoneContext.System.currentTimeZone()
+
+/**
+ * The moment of a wall-clock time on this device. In the hour a clock change
+ * skips it moves on by that hour, in the hour that comes twice it is the first one.
+ */
+fun LocalDateTime.onThisDevice(): Instant = toInstant(deviceTimeZone, TransitionHandler.USE_OFFSET_BEFORE)
+
 /** Today in the device's time zone. */
-fun LocalDate.Companion.now(): LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault())
+fun LocalDate.Companion.now(): LocalDate = Clock.System.todayIn(deviceTimeZone)
 
 /** The current month in the device's time zone. */
 fun YearMonth.Companion.now(): YearMonth = LocalDate.now().yearMonth
 
 /** [epochMs] on the device's wall clock. */
 fun localDateTimeOf(epochMs: Long): LocalDateTime =
-    Instant.fromEpochMilliseconds(epochMs).toLocalDateTime(TimeZone.currentSystemDefault())
+    Instant.fromEpochMilliseconds(epochMs).toLocalDateTime(deviceTimeZone)
 
 /** The device's wall clock now. */
 fun LocalDateTime.Companion.now(): LocalDateTime =
-    Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+    Clock.System.now().toLocalDateTime(deviceTimeZone)
 
 fun LocalDate.plusDays(days: Long): LocalDate = plus(days, DateTimeUnit.DAY)
 fun LocalDate.plusDays(days: Int): LocalDate = plusDays(days.toLong())
