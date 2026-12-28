@@ -19,13 +19,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.RememberObserver
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -33,9 +33,14 @@ import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.close
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.pc_pick_entry
@@ -75,7 +80,21 @@ internal fun <K : Any> ListDetail(
         val window = maxWidth
         val beside = window >= BESIDE_FROM
         val hand by rememberUpdatedState(onNarrow)
-        LaunchedEffect(beside) { if (!beside && open != null) hand(open) }
+        val picked by rememberUpdatedState(open)
+        // A preview has no page to keep them.
+        val models = if (LocalViewModelStoreOwner.current == null) remember { PaneModels() } else viewModel { PaneModels() }
+        // Kept here too: this page is measured narrow while it leaves, and the detail is gone before its place was saved.
+        val saved = rememberSaveableStateHolder()
+        DisposableEffect(open) {
+            models.keepOnly(open)
+            // Another entry, not the page's end: that one saves what the holder has.
+            onDispose { if (open != null && picked != open) saved.removeState(open.toString()) }
+        }
+        val page = LocalLifecycleOwner.current
+        // Only while this page is on show: under a page that opens over it, it is measured once more with that one's width.
+        LaunchedEffect(beside, page) {
+            page.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { if (!beside) picked?.let(hand) }
+        }
         // Back closes what stands beside the list before it leaves the page.
         BackHandler(beside && open != null) { onClose() }
         // The list at the same place at every width: it keeps where it was scrolled to.
@@ -103,7 +122,9 @@ internal fun <K : Any> ListDetail(
                                     Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.close))
                                 }
                             }
-                            key(open) { OwnViewModels { detail(open) } }
+                            saved.SaveableStateProvider(open.toString()) {
+                                CompositionLocalProvider(LocalViewModelStoreOwner provides remember { models.of(open) }) { detail(open) }
+                            }
                         }
                     }
                 }
@@ -112,18 +133,26 @@ internal fun <K : Any> ListDetail(
     }
 }
 
-/** The view models of [content] live as long as it is shown: the list beside it uses some of the same kinds. */
-@Composable
-private fun OwnViewModels(content: @Composable () -> Unit) {
-    val owner = remember { PaneOwner() }
-    CompositionLocalProvider(LocalViewModelStoreOwner provides owner, content = content)
+/**
+ * The view models of what stands beside the list, apart from the list's own of
+ * the same kinds. They live with the page, not with what is drawn: Back from a
+ * transaction finds the rows, and with them the place scrolled to.
+ */
+private class PaneModels : ViewModel() {
+    private val owners = HashMap<Any, PaneOwner>()
+
+    fun of(entry: Any): ViewModelStoreOwner = owners.getOrPut(entry) { PaneOwner() }
+
+    /** Lets go of every entry but [open]. */
+    fun keepOnly(open: Any?) {
+        (owners.keys - setOfNotNull(open)).forEach { owners.remove(it)?.viewModelStore?.clear() }
+    }
+
+    override fun onCleared() = keepOnly(null)
 }
 
-private class PaneOwner : ViewModelStoreOwner, RememberObserver {
+private class PaneOwner : ViewModelStoreOwner {
     override val viewModelStore = ViewModelStore()
-    override fun onRemembered() = Unit
-    override fun onForgotten() = viewModelStore.clear()
-    override fun onAbandoned() = viewModelStore.clear()
 }
 
 /** Marks the row whose detail stands beside the list. */
