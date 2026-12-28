@@ -73,6 +73,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.minusMonths
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -395,6 +396,8 @@ fun OverviewDestination(
     onHoldings: (HoldingsSection) -> Unit = {},
     onWalletClick: (Int) -> Unit = {},
     onSpending: () -> Unit = {},
+    /** Outlives this page: the opening of a full copy goes on when it is left. */
+    shellScope: CoroutineScope = rememberCoroutineScope(),
 ) {
     val viewModel: OverviewViewModel = viewModel { OverviewViewModel() }
     val hero: HeroViewModel = viewModel { HeroViewModel() }
@@ -474,6 +477,7 @@ fun OverviewDestination(
             onHistoryClick = imports.openHistory,
             onLoadFromDbClick = ImportDispatch::loadFromCloud,
             onNetWorthClick = onNetWorth,
+            onOpenCopyClick = rememberFullCopy(snackbarHostState, shellScope)?.onOpen,
         )
         return
     }

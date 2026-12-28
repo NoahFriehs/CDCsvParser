@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.app.DeltaBasis
 import at.msd.friehs_bicha.cdcsvparser.app.SummaryDelta
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_open
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.guides_overview_link
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_text
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_file_open_24
@@ -88,6 +89,8 @@ fun OverviewEmptyScreen(
     onHistoryClick: () -> Unit,
     onLoadFromDbClick: () -> Unit,
     onNetWorthClick: () -> Unit,
+    /** Opens a full copy (a new phone); null = not offered. */
+    onOpenCopyClick: (() -> Unit)? = null,
 ) {
     Scaffold { padding ->
         // Fills the screen, and scrolls where the screen is lower than its content (landscape, split screen).
@@ -135,6 +138,12 @@ fun OverviewEmptyScreen(
                         .size(20.dp),
                 )
                 Text(stringResource(Res.string.upload_file))
+            }
+            if (onOpenCopyClick != null) {
+                TextButton(
+                    onClick = onOpenCopyClick,
+                    modifier = Modifier.align(Alignment.CenterHorizontally).a11yTarget(),
+                ) { Text(stringResource(Res.string.full_copy_open)) }
             }
 
             AnimatedVisibility(

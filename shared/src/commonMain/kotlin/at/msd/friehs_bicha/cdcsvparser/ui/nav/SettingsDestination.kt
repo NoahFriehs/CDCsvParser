@@ -19,11 +19,8 @@ import at.msd.friehs_bicha.cdcsvparser.core.CloudAccount
 import at.msd.friehs_bicha.cdcsvparser.core.CloudBackup
 import at.msd.friehs_bicha.cdcsvparser.core.CloudKey
 import at.msd.friehs_bicha.cdcsvparser.core.Core
-import at.msd.friehs_bicha.cdcsvparser.core.CoreBusyException
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.DataWipe
-import at.msd.friehs_bicha.cdcsvparser.core.FullCopy
-import at.msd.friehs_bicha.cdcsvparser.core.FullCopyFile
 import at.msd.friehs_bicha.cdcsvparser.core.QuoteStores
 import at.msd.friehs_bicha.cdcsvparser.core.WipeEpoch
 import at.msd.friehs_bicha.cdcsvparser.core.cloudAccount
@@ -58,13 +55,6 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.delete_account
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.export_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.export_not_ready
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.export_written
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_not_one
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_not_opened
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_nothing
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_opened
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_save_failed
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_saved
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_too_new
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_nothing_off_done
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_nothing_off_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_nothing_on_done
@@ -88,18 +78,13 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.user_needs_to_autheticat
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.yes
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.BenchmarkChoice
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ConfirmDialog
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.FullCopyActions
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.FullCopyOpenDialog
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.FullCopySaveDialog
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.KeepNothingDialog
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SettingsPage
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.SettingsScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
-import at.msd.friehs_bicha.cdcsvparser.ui.platform.PickedFile
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.SaveTarget
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.connectedSourcesPage
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberClipboard
-import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberFilePicker
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberFileSaver
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 import at.msd.friehs_bicha.cdcsvparser.util.ExportFileNaming
@@ -111,7 +96,6 @@ import at.msd.friehs_bicha.cdcsvparser.util.delete
 import at.msd.friehs_bicha.cdcsvparser.util.exists
 import at.msd.friehs_bicha.cdcsvparser.util.localDateTimeOf
 import at.msd.friehs_bicha.cdcsvparser.util.now
-import at.msd.friehs_bicha.cdcsvparser.util.passwordCipher
 import at.msd.friehs_bicha.cdcsvparser.util.readLines
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -309,86 +293,6 @@ class SettingsViewModel(
 
     private var pendingExport: String? = null
 
-    /** What the full copy asks for or does. */
-    sealed interface CopyStep {
-        /** The password of a new copy. */
-        data object AskNew : CopyStep
-        data object Working : CopyStep
-
-        /** The password of the picked copy [header]. */
-        class AskOpen(val header: FullCopyFile.Header, val wrongPassword: Boolean = false) : CopyStep
-    }
-
-    var copyStep by mutableStateOf<CopyStep?>(null); private set
-    private var pendingCopy: ByteArray? = null
-
-    fun askNewCopy() { copyStep = CopyStep.AskNew }
-    fun closeCopy() { copyStep = null }
-
-    /** Builds the copy, kept for [writeCopy]; null = it waits for a place, else what to tell. */
-    suspend fun makeCopy(password: String): StringResource? {
-        copyStep = CopyStep.Working
-        pendingCopy = try {
-            passwordCipher?.let { FullCopy.create(password, it) }
-        } catch (e: CoreBusyException) {
-            copyStep = null
-            return Res.string.core_busy
-        } catch (e: Exception) {
-            FileLog.e("Settings-Copy", "Building the copy failed: ${e::class.simpleName}: ${e.message}")
-            copyStep = null
-            return Res.string.full_copy_save_failed
-        }
-        copyStep = null
-        return if (pendingCopy == null) Res.string.full_copy_nothing else null
-    }
-
-    /** null = the user chose no place. */
-    suspend fun writeCopy(target: SaveTarget?): StringResource? {
-        val bytes = pendingCopy ?: return null
-        pendingCopy = null
-        if (target == null) return null
-        return try {
-            withContext(Dispatchers.IO) { target.write(bytes) }
-            Res.string.full_copy_saved
-        } catch (e: Exception) {
-            FileLog.e("Settings-Copy", "Writing the copy failed: ${e.message}")
-            Res.string.full_copy_save_failed
-        }
-    }
-
-    /** Looks at the picked file and asks for its password, or answers why not. */
-    suspend fun lookAtCopy(file: PickedFile): StringResource? {
-        val look = withContext(Dispatchers.IO) {
-            runCatching { FullCopyFile.look(file.readBytes()) }.getOrDefault(FullCopyFile.Look.NoCopy)
-        }
-        return when (look) {
-            is FullCopyFile.Look.Ok -> null.also { copyStep = CopyStep.AskOpen(look.header) }
-            FullCopyFile.Look.TooNew -> Res.string.full_copy_too_new
-            FullCopyFile.Look.NoCopy -> Res.string.full_copy_not_one
-        }
-    }
-
-    /** null = wrong password: the dialog asks again. */
-    suspend fun openCopy(header: FullCopyFile.Header, password: String): StringResource? {
-        copyStep = CopyStep.Working
-        val content = withContext(Dispatchers.Default) { passwordCipher?.let { FullCopyFile.open(header, password, it) } }
-        if (content == null) {
-            copyStep = CopyStep.AskOpen(header, wrongPassword = true)
-            return null
-        }
-        val opened = try {
-            FullCopy.open(content)
-        } catch (e: CoreBusyException) {
-            copyStep = null
-            return Res.string.core_busy
-        }
-        copyStep = null
-        if (opened == FullCopy.Opened.NOTHING_CHANGED) return Res.string.full_copy_not_opened
-        readPreferences()
-        BenchmarkChoice.reload()
-        return Res.string.full_copy_opened
-    }
-
     /** The picker was cancelled: the kept export is not needed. */
     fun dropPendingExport() { pendingExport = null }
 
@@ -500,12 +404,7 @@ fun SettingsDestination(
     val exportDocument = rememberFileSaver("text/csv") { target ->
         if (target != null) scope.launch { viewModel.exportTo(target)?.let { snack(it) } } else viewModel.dropPendingExport()
     }
-    val saveCopy = rememberFileSaver("application/octet-stream") { target ->
-        shellScope.launch { viewModel.writeCopy(target)?.let { snackbarHostState.showSnackbar(getString(it), duration = SnackbarDuration.Long) } }
-    }
-    val pickCopy = rememberFilePicker { files ->
-        files.firstOrNull()?.let { file -> scope.launch { viewModel.lookAtCopy(file)?.let { snack(it, long = true) } } }
-    }
+    val fullCopy = rememberFullCopy(snackbarHostState, shellScope, onOpened = viewModel::readPreferences)
     LifecycleStartEffect(viewModel) {
         viewModel.onStart()
         onStopOrDispose { }
@@ -601,39 +500,13 @@ fun SettingsDestination(
         },
         onClearLog = { confirm = SettingsConfirm.CLEAR_LOG },
         onExportData = ::export,
-        // Without stored data there is nothing to copy, and nothing may be stored.
-        fullCopy = if (passwordCipher != null && keepsData) FullCopyActions(viewModel::askNewCopy, pickCopy) else null,
+        fullCopy = fullCopy,
         onLogin = onLogin,
         onLogout = { confirm = SettingsConfirm.LOGOUT },
         onDeleteAccount = { confirm = SettingsConfirm.DELETE_ACCOUNT },
         accountAvailable = cloudAccount != null,
         connectedSources = connectedSourcesPage,
     )
-
-    when (val step = viewModel.copyStep) {
-        null -> Unit
-        SettingsViewModel.CopyStep.Working -> ProgressDialog()
-        SettingsViewModel.CopyStep.AskNew -> FullCopySaveDialog(
-            onSave = { password ->
-                scope.launch {
-                    val problem = viewModel.makeCopy(password)
-                    if (problem != null) snack(problem, long = true) else saveCopy(ExportFileNaming.copyName(LocalDateTime.now()))
-                }
-            },
-            onDismiss = viewModel::closeCopy,
-        )
-        is SettingsViewModel.CopyStep.AskOpen -> FullCopyOpenDialog(
-            day = DateFormats.dayTime(localDateTimeOf(step.header.createdMs)),
-            wrongPassword = step.wrongPassword,
-            // The exchange goes on when the page is left.
-            onOpen = { password ->
-                shellScope.launch {
-                    viewModel.openCopy(step.header, password)?.let { snackbarHostState.showSnackbar(getString(it), duration = SnackbarDuration.Long) }
-                }
-            },
-            onDismiss = viewModel::closeCopy,
-        )
-    }
 
     if (confirm == SettingsConfirm.KEEP_NOTHING) {
         KeepNothingDialog(

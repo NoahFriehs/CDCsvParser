@@ -237,6 +237,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                                 onHoldings = ::showHoldings,
                                 onWalletClick = { navController.navigate(AssetsFilterRoute(it)) },
                                 onSpending = { navController.navigate(SpendingRoute) },
+                                shellScope = shellScope,
                             )
                         }
                     }
