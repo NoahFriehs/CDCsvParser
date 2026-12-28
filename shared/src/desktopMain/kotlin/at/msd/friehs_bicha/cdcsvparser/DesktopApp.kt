@@ -3,13 +3,17 @@ package at.msd.friehs_bicha.cdcsvparser
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import at.msd.friehs_bicha.cdcsvparser.alerting.DesktopNotifier
+import at.msd.friehs_bicha.cdcsvparser.core.BackgroundPass
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.QuoteStores
 import at.msd.friehs_bicha.cdcsvparser.core.WipeHooks
 import at.msd.friehs_bicha.cdcsvparser.core.clearStoredData
 import at.msd.friehs_bicha.cdcsvparser.core.refreshPricesIfStale
 import at.msd.friehs_bicha.cdcsvparser.core.wipeHooks
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
+import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.price.DisplayRates
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DisplayLocale
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.AppStart
@@ -61,11 +65,21 @@ object DesktopApp {
         return File(base, "CDCsvParser")
     }
 
+    /** Whether [folder] is the app's alone: its usual place, a new one, or one it has stored its settings in. `--data` can name any folder. */
+    internal fun isOurs(folder: File, usual: File = defaultFolder()): Boolean {
+        val content = folder.list().orEmpty().filterNot { it in STARTED_WITH }
+        return folder == usual || content.isEmpty() || PreferenceStore.DATASTORE_FILE in content
+    }
+
+    /** What the process has put there before [start]. */
+    private val STARTED_WITH = setOf("instance.lock", "app.sock")
+
     /** Runs once per process, before the window opens. [folder] holds everything the app stores. */
     fun start(folder: File, debug: Boolean) {
-        folder.mkdirs()
         // No app sandbox here: other accounts of the computer stay out.
-        KeyFileCipher.ownerOnly(folder)
+        if (isOurs(folder)) KeyFileCipher.ownerOnly(folder.also { it.mkdirs() })
+        else System.err.println("$folder holds other files too: its access rights stay as they are, and with them who can read the app's data.")
+        folder.mkdirs()
         installCrashHook()
         val files = folder.toKotlinxPath()
         AppDirs.init(files)
@@ -75,7 +89,7 @@ object DesktopApp {
         SecretStore.cipherProvider = { KeyFileCipher(File(folder, "secrets.key")) }
         PdfText.extractor = DesktopPdfText
         isDebugBuild = debug
-        pcSettings = PcSettings(folder.path)
+        pcSettings = PcSettings(folder.path, notifies = notifier.available)
         val settings = PreferenceDataStoreFactory.create(PreferenceStore.onCorruption) { File(folder, PreferenceStore.DATASTORE_FILE) }
         wipeHooks = DesktopWipeHooks(settings)
         PreferenceStore.init(settings, NoLegacyPrefs)
@@ -91,14 +105,24 @@ object DesktopApp {
         background.launch { DisplayRates.loadAndRefresh() }
         AppStart.ensureStarted(Core)
         background.launch {
+            // The start's own price pass goes first.
+            delay(FIRST_CHECK_MS)
             while (true) {
+                stepCatching {
+                    BackgroundPass.run(refresh = { QuoteStores.refreshAll() || AssetValue.getInstance().hasFreshPrices() }, send = notifier::send)
+                    CoreService.refreshPricesIfStale()
+                }.onFailure { FileLog.w("DesktopApp", "Price refresh failed: $it") }
                 delay(PRICE_REFRESH_MS)
-                stepCatching { CoreService.refreshPricesIfStale() }.onFailure { FileLog.w("DesktopApp", "Price refresh failed: $it") }
             }
         }
     }
 
-    /** A window can stay open for days without being touched: its prices follow like a phone's in the background. */
+    /** Shows the alerts that check fires; the window sets what a click does. */
+    val notifier by lazy { DesktopNotifier() }
+
+    private const val FIRST_CHECK_MS = 90_000L
+
+    /** A window can stay open for days without being touched: its prices and alerts follow like a phone's in the background. */
     private const val PRICE_REFRESH_MS = 6 * 60 * 60 * 1000L
 
     private val systemLocale: Locale = Locale.getDefault()

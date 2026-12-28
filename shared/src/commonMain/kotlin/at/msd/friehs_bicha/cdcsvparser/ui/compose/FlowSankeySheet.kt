@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -131,7 +130,7 @@ internal fun FlowSankeySheet(data: FlowLines.Data, period: FlowSankeyPeriod, par
             // and a broker's diagram opening under the first would throw that one upwards.
             modifier = Modifier
                 .fillMaxHeight()
-                .verticalScroll(rememberScrollState())
+                .pcVerticalScroll(rememberScrollState())
                 .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
         ) {
             Text(stringResource(Res.string.flows_sankey_title, period.label), style = MaterialTheme.typography.titleMedium)

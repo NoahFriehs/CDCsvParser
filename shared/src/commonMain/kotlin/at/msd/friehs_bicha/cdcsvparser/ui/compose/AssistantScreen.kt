@@ -14,7 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -124,7 +123,7 @@ fun AssistantScreen(vm: AssistantViewModel = viewModel { AssistantViewModel() },
         val host = remember(e) { e?.let { LlmSummary.request(it, "", "").getOrNull() }?.let { LlmSummary.hostOf(it.url) } }
         if (e == null || host == null) {
             EmptyState(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
+                modifier = Modifier.pcVerticalScroll(rememberScrollState()),
                 icon = Res.drawable.ic_auto_awesome_24,
                 title = stringResource(Res.string.assistant_empty_title),
                 text = stringResource(Res.string.assistant_no_endpoint),
@@ -207,7 +206,7 @@ fun AssistantContent(
         Column(
             modifier = Modifier
                 .weight(1f, fill = false)
-                .verticalScroll(scroll),
+                .pcVerticalScroll(scroll),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (entries.isEmpty()) {
@@ -256,7 +255,7 @@ fun AssistantContent(
                 Text(
                     used.content,
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    modifier = Modifier.pcVerticalScroll(rememberScrollState()),
                 )
             },
             confirmButton = { TextButton(onClick = { shown = null }) { Text(stringResource(Res.string.assistant_close)) } },
@@ -375,7 +374,7 @@ private fun Note(text: String) {
 
 @Composable
 private fun ConsentCard(host: String, onAgree: () -> Unit) {
-    Card(shape = CardCorners, colors = sectionCardColors(), modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+    Card(shape = CardCorners, colors = sectionCardColors(), modifier = Modifier.fillMaxWidth().pcVerticalScroll(rememberScrollState())) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(Res.string.assistant_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(Res.string.assistant_consent, host), style = MaterialTheme.typography.bodyMedium)

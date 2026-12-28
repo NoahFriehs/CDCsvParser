@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -158,7 +157,7 @@ fun FlowsScreen(onImport: () -> Unit = {}, sankeyRequest: Boolean = false, onSan
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .pcVerticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -505,7 +504,7 @@ private fun LinkDialog(link: FlowLines.Link, onDone: () -> Unit, onDismiss: () -
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.flows_link_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.pcVerticalScroll(rememberScrollState())) {
                 Text(Privacy.maskFigures(link.text) + " · " + DateFormats.day(link.day) + " · " + money(link.eur))
                 Text(stringResource(kindLabel(link.kind)) + " · " + stringResource(howLabel(link.how)))
                 link.otherDay?.let { otherDay ->

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -110,7 +109,7 @@ internal fun InstrumentField(input: InstrumentInput, label: String, invalidText:
             )
         }
         input.picked?.name?.ifEmpty { null }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-        Column(modifier = Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
+        Column(modifier = Modifier.heightIn(max = 280.dp).pcVerticalScroll(rememberScrollState())) {
             input.hits.forEach { hit ->
                 Column(
                     modifier = Modifier

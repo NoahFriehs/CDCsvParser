@@ -33,7 +33,12 @@ actual fun rememberFilePicker(onPicked: (List<PickedFile>) -> Unit): () -> Unit 
 @Composable
 actual fun rememberFileSaver(mimeType: String, onTarget: (SaveTarget?) -> Unit): (suggestedName: String) -> Unit = { name ->
     val dialog = FileDialog(dialogOwner, "", FileDialog.SAVE).apply { file = name; isVisible = true }
-    onTarget(dialog.files.firstOrNull()?.let { file -> SaveTarget { file.writeBytes(it) } })
+    onTarget(dialog.files.firstOrNull()?.let(::FileTarget))
+}
+
+private class FileTarget(private val file: File) : SaveTarget {
+    override fun write(bytes: ByteArray) = file.writeBytes(bytes)
+    override fun read(): ByteArray = file.readBytes()
 }
 
 /** The desktop asks for no permission; its system settings are not ours to open. */

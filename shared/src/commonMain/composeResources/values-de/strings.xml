@@ -474,6 +474,7 @@
     <!-- Balance sheet (Preis- und Zielalarme) -->
     <string name="alerts_section">Kurs- &amp; Zielalarme</string>
     <string name="alerts_help">Ein Alarm löst einmal aus, wenn ein gehaltener Coin seinen Schwellenwert überquert, und einmal, wenn ein Ziel erreicht wird. Kurse werden etwa alle 6 Stunden geprüft: Ein kurzer Ausschlag dazwischen kann unbemerkt bleiben.</string>
+    <string name="pc_alerts_help">Ein Alarm löst einmal aus, wenn ein gehaltener Coin seinen Schwellenwert überquert, und einmal, wenn ein Ziel erreicht wird. Am PC wird geprüft, solange die App offen ist: kurz nach dem Start, danach alle 6 Stunden.</string>
     <string name="alerts_help_open_only">Ein Alarm löst einmal aus, wenn ein gehaltener Coin seinen Schwellenwert überquert, und einmal, wenn ein Ziel erreicht wird. Geprüft wird nur, solange die App offen ist. Für Prüfungen bei geschlossener App schalten Sie „Mit den letzten Daten starten“ ein.</string>
     <string name="alerts_empty">Noch keine Alarme. Jedes Ziel bekommt seinen Ziel-Erreichungs-Alarm automatisch.</string>
     <string name="alerts_add">Hinzufügen</string>

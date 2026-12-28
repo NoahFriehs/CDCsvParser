@@ -34,11 +34,7 @@ import org.jetbrains.compose.resources.painterResource
 /** `--data <folder>` = another folder than the user's (tests, a second set of data). */
 fun main(args: Array<String>) {
     val folder = args.indexOf("--data").takeIf { it >= 0 }?.let { args.getOrNull(it + 1) }?.let(::File)?.absoluteFile ?: DesktopApp.defaultFolder()
-    val instance = OneInstance.of(folder)
-    if (instance == null) {
-        if (!OneInstance.knock(folder)) System.err.println("CDCsvParser already runs on $folder.")
-        exitProcess(0)
-    }
+    val instance = OneInstance.ofOrShown(folder) ?: exitProcess(0)
     // Set in the packaged app only: a run from the build names the library itself.
     System.getProperty("compose.application.resources.dir")?.let {
         System.setProperty(JniCoreNative.LIBRARY_PATH, File(it, System.mapLibraryName("cdcsvparser")).path)
@@ -52,6 +48,7 @@ fun main(args: Array<String>) {
                 place.store(state)
                 // Closed at once for the user; the process ends when everything is stored.
                 dialogOwner?.isVisible = false
+                instance.stopListening()
                 try {
                     DesktopApp.finish()
                 } finally {
@@ -67,13 +64,15 @@ fun main(args: Array<String>) {
             DisposableEffect(window) {
                 window.minimumSize = Dimension(MIN_WIDTH, MIN_HEIGHT)
                 dialogOwner = window
-                instance.listen {
+                val comeForward = {
                     EventQueue.invokeLater {
                         state.isMinimized = false
                         window.toFront()
                         window.requestFocus()
                     }
                 }
+                instance.listen(comeForward)
+                DesktopApp.notifier.onClick = comeForward
                 onDispose { dialogOwner = null }
             }
             CdcsvTheme { Box(Modifier.fillMaxSize().filesDropped()) { AppNavHost(showLoginFirst = false) } }

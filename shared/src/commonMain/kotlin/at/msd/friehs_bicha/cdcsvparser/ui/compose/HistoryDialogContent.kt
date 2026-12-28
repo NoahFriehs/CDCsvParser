@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -267,12 +268,16 @@ fun HistoryDialogContent(
                     .a11yTarget(),
             )
         }
-        LazyColumn(modifier = modifier.fillMaxWidth()) {
+        val listState = rememberLazyListState()
+        LazyColumn(state = listState, modifier = modifier.fillMaxWidth().pcScrollBar(listState)) {
             itemsIndexed(files, key = { _, f -> f.name }) { index, file ->
                 val isSelected = file.name in selectedNames
                 val state = rememberDismissState()
                 val title = rowTitle(providers[file.name], ranges[file.name], file.name)
                 val deletedText = stringResource(Res.string.entry_deleted, undoName(title, title in sharedTitles, file.name))
+                fun delete() {
+                    if (undoDeletes && snackbar != null) deleteWithUndo(file, deletedText) else toConfirmDelete = listOf(file)
+                }
                 StaggeredListAppear(index, settleStartedAt) {
                     SwipeToDismissBox(
                         state = state,
@@ -287,29 +292,31 @@ fun HistoryDialogContent(
                         modifier = Modifier.fillMaxWidth(),
                         onDismiss = {
                             scope.launch { state.reset() }
-                            if (undoDeletes && snackbar != null) deleteWithUndo(file, deletedText) else toConfirmDelete = listOf(file)
+                            delete()
                         },
                     ) {
-                        HistoryRow(
-                            file = file,
-                            title = title,
-                            selecting = selecting,
-                            isSelected = isSelected,
-                            partial = file.name in partialNames,
-                            inUse = file.name in inUseNames,
-                            onClick = {
-                                if (selecting) {
-                                    selectedNames = if (isSelected) selectedNames - file.name else selectedNames + file.name
-                                    if (selectedNames.isEmpty()) selecting = false
-                                } else {
-                                    onSelect(file)
-                                }
-                            },
-                            onLongClick = {
-                                selecting = true
-                                selectedNames = selectedNames + file.name
-                            },
-                        )
+                        PcDeleteOnHover(enabled = !selecting, onDelete = ::delete) {
+                            HistoryRow(
+                                file = file,
+                                title = title,
+                                selecting = selecting,
+                                isSelected = isSelected,
+                                partial = file.name in partialNames,
+                                inUse = file.name in inUseNames,
+                                onClick = {
+                                    if (selecting) {
+                                        selectedNames = if (isSelected) selectedNames - file.name else selectedNames + file.name
+                                        if (selectedNames.isEmpty()) selecting = false
+                                    } else {
+                                        onSelect(file)
+                                    }
+                                },
+                                onLongClick = {
+                                    selecting = true
+                                    selectedNames = selectedNames + file.name
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -379,6 +386,7 @@ private fun HistoryRow(
                 onLongClick = onLongClick,
                 onLongClickLabel = stringResource(Res.string.history_select),
             )
+            .pcRightClick(onLongClick)
             .semantics { if (selecting) selected = isSelected }
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

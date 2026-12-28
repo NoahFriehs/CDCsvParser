@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -273,7 +272,7 @@ private fun OwnAccountDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.flows_own_add)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.pcVerticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = iban,
                     onValueChange = { iban = it },

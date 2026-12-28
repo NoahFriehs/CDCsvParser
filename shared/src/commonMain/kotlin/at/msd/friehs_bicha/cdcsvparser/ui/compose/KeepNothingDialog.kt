@@ -2,7 +2,6 @@ package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -25,7 +24,7 @@ fun KeepNothingDialog(onExport: () -> Unit, onConfirm: () -> Unit, onDismiss: ()
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.keep_nothing_question_title)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            Column(Modifier.pcVerticalScroll(rememberScrollState())) {
                 Text(stringResource(Res.string.keep_nothing_question))
                 OutlinedButton(onClick = onExport, modifier = Modifier.a11yTarget()) {
                     Text(stringResource(Res.string.keep_nothing_export))

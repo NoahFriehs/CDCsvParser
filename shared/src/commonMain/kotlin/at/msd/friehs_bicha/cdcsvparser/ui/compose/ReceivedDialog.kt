@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -177,7 +176,7 @@ private fun ReceivedDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.received_title)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            Column(Modifier.pcVerticalScroll(rememberScrollState())) {
                 SenderOption(stringResource(Res.string.received_own), sender == Sender.OWN) { select(Sender.OWN) }
                 SenderOption(stringResource(Res.string.received_gift), sender == Sender.GIFT) { select(Sender.GIFT) }
                 if (sender == Sender.GIFT) {

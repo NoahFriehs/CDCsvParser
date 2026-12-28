@@ -143,6 +143,7 @@ fun WalletViewScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .pcScrollBar(listState)
                 .padding(horizontal = 16.dp),
         ) {
             item {

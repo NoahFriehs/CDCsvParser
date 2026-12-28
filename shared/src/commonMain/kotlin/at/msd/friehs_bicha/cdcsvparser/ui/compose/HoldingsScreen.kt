@@ -4,7 +4,6 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
@@ -63,7 +62,7 @@ fun HoldingsScreen(selected: HoldingsSection, onSelected: (HoldingsSection) -> U
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(scroll)
+                .pcVerticalScroll(scroll)
                 .padding(16.dp),
         ) {
             saved.SaveableStateProvider(selected.name) {

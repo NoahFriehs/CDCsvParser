@@ -13,7 +13,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -72,7 +71,7 @@ internal fun BudgetDialog(
         onDismissRequest = { if (!saving) onDismiss() },
         title = { Text(stringResource(Res.string.spending_budget_title)) },
         text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.pcVerticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (initialCategory == null) {
                     CategoryChips(category) { category = it; invalid = false }
                 } else {
@@ -144,7 +143,7 @@ internal fun CategoryPickerDialog(
         title = { Text(merchant.merchant) },
         text = {
             Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
+                modifier = Modifier.pcVerticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 TextButton(onClick = onPayments, modifier = Modifier.a11yTarget()) {

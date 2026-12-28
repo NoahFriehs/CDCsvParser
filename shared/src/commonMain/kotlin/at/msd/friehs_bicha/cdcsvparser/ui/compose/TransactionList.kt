@@ -82,7 +82,7 @@ fun TransactionList(
     // MOD 2.6: rows stagger in during the initial settle only.
     val settleStartedAt = rememberListSettleStart()
     LazyColumn(
-        modifier = modifier,
+        modifier = modifier.pcScrollBar(state),
         state = state,
         contentPadding = PaddingValues(bottom = bottomRoom),
     ) {

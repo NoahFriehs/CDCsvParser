@@ -90,7 +90,7 @@ fun DepotList(depots: List<DepotRow>, onPositionClick: (walletId: Int, depot: St
     val (closed, active) = depots.partition { it.closed }
     val listState = rememberLazyListState()
     ScrollToTopOnReselect(TopTab.HOLDINGS, listState)
-    LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    LazyColumn(state = listState, modifier = Modifier.fillMaxSize().pcScrollBar(listState).padding(horizontal = 16.dp)) {
         item { header() }
         items(active, key = DepotRow::listKey) { d ->
             DepotEntry(d, d.listKey in opened, { toggle(d.listKey) }, onPositionClick) { renaming = d.depot }

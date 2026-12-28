@@ -483,6 +483,7 @@
     <!-- Balance sheet (price & goal alerts) -->
     <string name="alerts_section">Price &amp; goal alerts</string>
     <string name="alerts_help">An alert fires once when a coin you hold crosses its threshold, and once when a goal is reached. Prices are checked about every 6 hours: a short spike in between can be missed.</string>
+    <string name="pc_alerts_help">An alert fires once when a coin you hold crosses its threshold, and once when a goal is reached. On a PC they are checked while the app is open: shortly after the start, then every 6 hours.</string>
     <string name="alerts_help_open_only">An alert fires once when a coin you hold crosses its threshold, and once when a goal is reached. They are checked only while the app is open. For checks while it is closed, switch on “Open with my last data”.</string>
     <string name="alerts_empty">No alerts yet. Every goal gets its goal-achieved alert automatically.</string>
     <string name="alerts_add">Add</string>

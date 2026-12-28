@@ -3,7 +3,6 @@ package at.msd.friehs_bicha.cdcsvparser.ui.compose
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -93,7 +92,7 @@ private fun RecipientDialog(r: FlowLines.Recipient, payments: List<FlowLines.Unm
         onDismissRequest = onDismiss,
         title = { Text(Privacy.maskFigures(r.name)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.pcVerticalScroll(rememberScrollState())) {
                 Text(detailOf(r) + " · " + StringHelper.formatAmountToString(r.eur), style = MaterialTheme.typography.bodySmall)
                 Text(stringResource(Res.string.flows_who_category), style = MaterialTheme.typography.labelLarge)
                 CategoryChips(category) {
@@ -140,7 +139,7 @@ private fun TeachDialog(row: FlowLines.Unmatched, onDone: () -> Unit, onDismiss:
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.flows_teach_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.pcVerticalScroll(rememberScrollState())) {
                 Text(Privacy.maskFigures(listOf(row.partner, row.purpose).filter { it.isNotEmpty() }.distinct().joinToString(" · ")))
                 Text(DateFormats.day(row.day) + " · " + StringHelper.formatAmountToString(row.eur), style = MaterialTheme.typography.bodySmall)
                 RulingChoices(row.bankKey, onDone)

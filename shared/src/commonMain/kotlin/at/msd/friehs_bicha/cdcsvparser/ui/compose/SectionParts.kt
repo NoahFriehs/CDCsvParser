@@ -309,17 +309,19 @@ private fun SwipeEntry(
         },
         onDismiss = onDismiss,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surface)
-                .clickable(onClick = onEdit)
-                .padding(vertical = 8.dp)
-                .semantics {
-                    customActions = listOf(CustomAccessibilityAction(deleteLabel) { delete(); true })
-                },
-            content = content,
-        )
+        PcDeleteOnHover(onDelete = ::delete) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .clickable(onClick = onEdit)
+                    .padding(vertical = 8.dp)
+                    .semantics {
+                        customActions = listOf(CustomAccessibilityAction(deleteLabel) { delete(); true })
+                    },
+                content = content,
+            )
+        }
     }
 }
 

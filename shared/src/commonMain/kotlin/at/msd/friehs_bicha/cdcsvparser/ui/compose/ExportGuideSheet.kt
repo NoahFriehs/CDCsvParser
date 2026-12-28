@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -76,7 +75,7 @@ fun ExportGuideSheet(start: ExportSource? = null, onDismiss: () -> Unit) {
     ) {
         Column(
             modifier = Modifier
-                .verticalScroll(key(open) { rememberScrollState() })
+                .pcVerticalScroll(key(open) { rememberScrollState() })
                 .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
         ) {
             val source = open

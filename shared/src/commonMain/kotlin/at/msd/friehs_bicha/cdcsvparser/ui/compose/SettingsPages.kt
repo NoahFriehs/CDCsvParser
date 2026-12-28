@@ -139,8 +139,8 @@ internal fun SettingsHome(
         if (shown) {
             CategoryRow(entry.icon, stringResource(entry.title), summaries.getValue(entry)) { onOpenPage(entry) }
         }
-        // A PC delivers none yet, and nothing checks the alerts there.
-        if (entry == SettingsPage.SOURCES && pcSettings == null) {
+        // Only where they can be delivered.
+        if (entry == SettingsPage.SOURCES && pcSettings?.notifies != false) {
             CategoryRow(
                 Res.drawable.ic_notifications_24,
                 stringResource(Res.string.settings_page_notifications),

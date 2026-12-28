@@ -13,7 +13,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SecureTextField
@@ -150,7 +149,7 @@ internal fun LogSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(280.dp)
-                    .verticalScroll(logScroll),
+                    .pcVerticalScroll(logScroll),
             ) {
                 Text(
                     text = if (lines.isEmpty()) {

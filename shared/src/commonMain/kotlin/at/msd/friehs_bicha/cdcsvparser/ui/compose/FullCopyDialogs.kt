@@ -3,7 +3,6 @@ package at.msd.friehs_bicha.cdcsvparser.ui.compose
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -51,7 +50,7 @@ internal fun FullCopySaveDialog(onSave: (password: String) -> Unit, onDismiss: (
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.full_copy_save)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.pcVerticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(Res.string.full_copy_save_note))
                 ApiKeyField(stringResource(Res.string.full_copy_password), password, { password = it }, { password = "" })
                 ApiKeyField(stringResource(Res.string.full_copy_password_again), again, { again = it }, { again = "" })
@@ -80,7 +79,7 @@ internal fun FullCopyOpenDialog(day: String, wrongPassword: Boolean, onOpen: (pa
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.full_copy_replace_title)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.pcVerticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(Res.string.full_copy_replace_note, day))
                 ApiKeyField(stringResource(Res.string.full_copy_password), password, { password = it }, { password = "" })
                 if (wrongPassword) {

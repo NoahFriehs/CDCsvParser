@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -191,7 +190,7 @@ private fun LiabilityDialog(
         onDismissRequest = { if (!saving) onDismiss() },
         title = { Text(stringResource(Res.string.liability_dialog_title)) },
         text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+            Column(modifier = Modifier.pcVerticalScroll(rememberScrollState())) {
                 LabeledField(
                     label = labelPlaceholder,
                     value = label,

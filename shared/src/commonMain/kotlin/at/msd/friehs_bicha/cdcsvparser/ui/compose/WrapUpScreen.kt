@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -131,7 +130,7 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
     if (model.isNullOrEmpty()) {
         // No model at all: an empty state, not a month of zeros.
         EmptyState(
-            modifier = Modifier.verticalScroll(rememberScrollState()),
+            modifier = Modifier.pcVerticalScroll(rememberScrollState()),
             icon = Res.drawable.ic_file_open_24,
             title = stringResource(Res.string.wrapup_empty_title),
             text = stringResource(Res.string.wrapup_empty),
@@ -195,7 +194,7 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .pcVerticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -88,7 +87,7 @@ internal fun FireDialog(initial: FireSettings, onDismiss: () -> Unit, onSave: su
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.fire_dialog_title)) },
         text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+            Column(modifier = Modifier.pcVerticalScroll(rememberScrollState())) {
                 FireField(stringResource(Res.string.fire_field_expenses), expenses) { expenses = it; error = false }
                 FireField(stringResource(Res.string.fire_field_savings), savings) { savings = it; error = false }
                 // The whole row toggles, so the label is the switch's accessible name.

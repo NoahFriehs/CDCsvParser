@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -52,6 +51,8 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.needs_kept_data
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings_page_data
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.pc_alerts_help
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.pcSettings
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberNotificationAccess
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.runPriceCheckNow
 import at.msd.friehs_bicha.cdcsvparser.util.LocalData
@@ -147,7 +148,7 @@ fun AlertsSection(
             onAdd = { requestAdd() },
             addEnabled = heldSymbols.isNotEmpty() || (dialog != null),
         )
-        if (!closedChecks) {
+        if (!closedChecks && pcSettings == null) {
             TextButton(onClick = onOpenData, modifier = Modifier.a11yTarget()) { Text(stringResource(Res.string.settings_page_data)) }
         }
         if (!notificationsEnabled) {
@@ -223,7 +224,9 @@ fun AlertsSection(
  * What the page promises: checks around the clock need a model a closed app
  * can load ([closedChecks]); an app that keeps no data at all has none.
  */
-internal fun alertsHelp(keepsData: Boolean, closedChecks: Boolean): StringResource = when {
+internal fun alertsHelp(keepsData: Boolean, closedChecks: Boolean, onPc: Boolean = pcSettings != null): StringResource = when {
+    // Its process ends with the window; nothing in the settings changes that.
+    onPc -> Res.string.pc_alerts_help
     !keepsData -> Res.string.needs_kept_data
     closedChecks -> Res.string.alerts_help
     else -> Res.string.alerts_help_open_only
@@ -279,7 +282,7 @@ fun AlertsScreen(onOpenData: () -> Unit = {}) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .pcVerticalScroll(rememberScrollState())
             .padding(16.dp),
     ) {
         AlertsSection(onOpenData)
