@@ -72,7 +72,6 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ScrollToTopOnReselect
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.TopTab
-import at.msd.friehs_bicha.cdcsvparser.util.StringHelper.formatAmountToString
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import org.jetbrains.compose.resources.stringResource
 
@@ -113,17 +112,6 @@ fun WalletViewScreen(
     }
     val holdings = part == WalletPart.CRYPTO || part == WalletPart.SECURITIES
 
-    val sortValues = listOf(
-        stringResource(Res.string.sort_amount),
-        stringResource(Res.string.sort_amount_asset),
-        stringResource(Res.string.sort_percent),
-        stringResource(Res.string.sort_transactions),
-    )
-    val directions = listOf(
-        stringResource(Res.string.sort_desc),
-        stringResource(Res.string.sort_asc),
-    )
-
     val listState = rememberLazyListState()
     // Held above the list: an item scrolled away forgets it and would spring in again.
     val revealed = remember { mutableStateOf(false) }
@@ -153,22 +141,7 @@ fun WalletViewScreen(
                 // reduce motion).
                 SpatialReveal(revealed) {
                     if (summaries.size > 1) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
-                                .padding(top = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            summaries.forEach { s ->
-                                FilterChip(
-                                    selected = s.part == part,
-                                    onClick = { onPartChanged(s.part) },
-                                    label = { Text(stringResource(partLabel(s.part)) + " · " + (if (s.valueEstimated) APPROX_PREFIX else "") + s.valueText) },
-                                    modifier = Modifier.a11yTarget(),
-                                )
-                            }
-                        }
+                        PartChips(summaries, part, onPartChanged)
                     }
                     summaries.firstOrNull { it.part == part }?.let { PartSummaryCard(it) }
                     // Filter, sort key and direction share one row, so the
@@ -200,94 +173,21 @@ fun WalletViewScreen(
                             }
                             Spacer(Modifier.weight(1f))
                         }
-                        // One chip says how the list is sorted and opens every list option.
-                        Box {
-                            FilterChip(
-                                selected = sortKeyExpanded,
-                                onClick = { sortKeyExpanded = true },
-                                label = { Text(sortValues[sortKey] + if (sortDirection == 0) " ↓" else " ↑") },
-                                modifier = Modifier.a11yTarget(),
-                            )
-                            DropdownMenu(
-                                expanded = sortKeyExpanded,
-                                onDismissRequest = { sortKeyExpanded = false },
-                            ) {
-                                sortValues.forEachIndexed { index, label ->
-                                    DropdownMenuItem(
-                                        modifier = Modifier.semantics { selected = index == sortKey },
-                                        text = { Text(label) },
-                                        leadingIcon = if (index == sortKey) {
-                                            { Icon(Icons.Filled.Check, contentDescription = null) }
-                                        } else {
-                                            null
-                                        },
-                                        onClick = {
-                                            if (index != sortKey) onSortKeySelected(index)
-                                            sortKeyExpanded = false
-                                        },
-                                    )
-                                }
-                                HorizontalDivider()
-                                // 0 = descending, 1 = ascending (the view model's index).
-                                directions.forEachIndexed { index, label ->
-                                    DropdownMenuItem(
-                                        modifier = Modifier.semantics { selected = index == sortDirection },
-                                        text = { Text(label) },
-                                        leadingIcon = if (index == sortDirection) {
-                                            { Icon(Icons.Filled.Check, contentDescription = null) }
-                                        } else {
-                                            null
-                                        },
-                                        onClick = {
-                                            if (index != sortDirection) onSortDirectionSelected(index)
-                                            sortKeyExpanded = false
-                                        },
-                                    )
-                                }
-                                if (hasOutside) {
-                                    HorizontalDivider()
-                                    DropdownMenuItem(
-                                        modifier = Modifier.semantics {
-                                            role = Role.Checkbox
-                                            toggleableState = ToggleableState(outsideShown)
-                                        },
-                                        text = { Text(stringResource(Res.string.wallets_show_outside)) },
-                                        leadingIcon = { Checkbox(checked = outsideShown, onCheckedChange = null) },
-                                        onClick = {
-                                            onOutsideShown(!outsideShown)
-                                            sortKeyExpanded = false
-                                        },
-                                    )
-                                }
-                            }
-                        }
+                        SortChip(
+                            expanded = sortKeyExpanded,
+                            onExpandedChange = { sortKeyExpanded = it },
+                            sortKey = sortKey,
+                            sortDirection = sortDirection,
+                            onSortKeySelected = onSortKeySelected,
+                            onSortDirectionSelected = onSortDirectionSelected,
+                            outsideShown = outsideShown.takeIf { hasOutside },
+                            onOutsideShown = onOutsideShown,
+                        )
                     }
 
                     // The donut folds away (remembered): the list is the point
                     // here. Holdings only: card and cash have no allocation.
-                    if (holdings) Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 8.dp)
-                            .semantics {
-                                if (allocationOpen) collapse { toggleAllocation(); true } else expand { toggleAllocation(); true }
-                            }
-                            .clickable(role = Role.Button) {
-                                toggleAllocation()
-                            }
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            if (allocationOpen) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                        )
-                        Text(
-                            text = stringResource(Res.string.allocation_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.padding(start = 4.dp),
-                        )
-                    }
+                    if (holdings) AllocationFold(allocationOpen, ::toggleAllocation)
                     if (allocationOpen && holdings) {
                         val inPart = allRows.filter { it.part == part && !it.isOutside }
                         AllocationDonut(rows = inPart)
@@ -303,6 +203,134 @@ fun WalletViewScreen(
                 WalletRowView(row) { onWalletClick(row.walletId) }
             }
         }
+    }
+}
+
+/** One chip per part of the holdings, each with its value. */
+@Composable
+private fun PartChips(summaries: List<PartSummary>, part: WalletPart, onPartChanged: (WalletPart) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(top = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        summaries.forEach { s ->
+            FilterChip(
+                selected = s.part == part,
+                onClick = { onPartChanged(s.part) },
+                label = { Text(stringResource(partLabel(s.part)) + " · " + (if (s.valueEstimated) APPROX_PREFIX else "") + s.valueText) },
+                modifier = Modifier.a11yTarget(),
+            )
+        }
+    }
+}
+
+/** One chip says how the list is sorted and opens every list option. */
+@Composable
+private fun SortChip(
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    sortKey: Int,
+    sortDirection: Int,
+    onSortKeySelected: (Int) -> Unit,
+    onSortDirectionSelected: (Int) -> Unit,
+    /** null = there are no outside wallets to show. */
+    outsideShown: Boolean?,
+    onOutsideShown: (Boolean) -> Unit,
+) {
+    val sortValues = listOf(
+        stringResource(Res.string.sort_amount),
+        stringResource(Res.string.sort_amount_asset),
+        stringResource(Res.string.sort_percent),
+        stringResource(Res.string.sort_transactions),
+    )
+    // 0 = descending, 1 = ascending (the view model's index).
+    val directions = listOf(
+        stringResource(Res.string.sort_desc),
+        stringResource(Res.string.sort_asc),
+    )
+    Box {
+        FilterChip(
+            selected = expanded,
+            onClick = { onExpandedChange(true) },
+            label = { Text(sortValues[sortKey] + if (sortDirection == 0) " ↓" else " ↑") },
+            modifier = Modifier.a11yTarget(),
+        )
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { onExpandedChange(false) },
+        ) {
+            sortValues.forEachIndexed { index, label ->
+                SortMenuItem(label, picked = index == sortKey) {
+                    if (index != sortKey) onSortKeySelected(index)
+                    onExpandedChange(false)
+                }
+            }
+            HorizontalDivider()
+            directions.forEachIndexed { index, label ->
+                SortMenuItem(label, picked = index == sortDirection) {
+                    if (index != sortDirection) onSortDirectionSelected(index)
+                    onExpandedChange(false)
+                }
+            }
+            if (outsideShown != null) {
+                HorizontalDivider()
+                DropdownMenuItem(
+                    modifier = Modifier.semantics {
+                        role = Role.Checkbox
+                        toggleableState = ToggleableState(outsideShown)
+                    },
+                    text = { Text(stringResource(Res.string.wallets_show_outside)) },
+                    leadingIcon = { Checkbox(checked = outsideShown, onCheckedChange = null) },
+                    onClick = {
+                        onOutsideShown(!outsideShown)
+                        onExpandedChange(false)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SortMenuItem(label: String, picked: Boolean, onClick: () -> Unit) {
+    DropdownMenuItem(
+        modifier = Modifier.semantics { selected = picked },
+        text = { Text(label) },
+        leadingIcon = if (picked) {
+            { Icon(Icons.Filled.Check, contentDescription = null) }
+        } else {
+            null
+        },
+        onClick = onClick,
+    )
+}
+
+/** The title row that folds the allocation away. */
+@Composable
+private fun AllocationFold(open: Boolean, onToggle: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+            .semantics {
+                if (open) collapse { onToggle(); true } else expand { onToggle(); true }
+            }
+            .clickable(role = Role.Button, onClick = onToggle)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            if (open) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+        )
+        Text(
+            text = stringResource(Res.string.allocation_title),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(start = 4.dp),
+        )
     }
 }
 

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider.DailyPrices
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_hidden_pc
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_loading
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.pcSettings
@@ -54,7 +55,6 @@ import at.msd.friehs_bicha.cdcsvparser.app.networth.ReturnsMetrics
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreAnswer
-import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_file_open_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ok
@@ -128,7 +128,6 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
     val now = remember { YearMonth.now() }
     var back by rememberSaveable { mutableIntStateOf(0) }
     val month = now.minusMonths(back.toLong())
-    val history = PriceHistoryPass.history.value
 
     val model = rememberModelPost()
     if (model.isNullOrEmpty()) {
@@ -167,22 +166,12 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
     val minShare = typedShare ?: WrapUpLines.parsePercent(UiPrefs.wrapUpMinPercent)
     val minShareText = if (typedShare != null) minPercentText else UiPrefs.wrapUpMinPercent
     // Parsed off the main thread: every price publish re-runs it.
-    val allMovers by produceState(Triple(emptyList<WrapUpLines.Mover>(), emptyMap<String, Double>(), emptySet<String>()), month, wrap, history, model) {
-        val walletSeries = Core.chartSeriesFeed.value?.wallet
-        value = withContext(Dispatchers.Default) {
-            val wallets = walletSeries?.let { parseWalletSeries(it) }.orEmpty()
-            // Held at the month's start or end, or moved in it: a coin sold a year ago neither won nor lost.
-            val startDay = month.onDay(1).toEpochDays() - 1
-            val lastDay = minOf(month.lastDay, LocalDate.now()).toEpochDays()
-            val held = wallets.filterValues { days ->
-                listOf(startDay, lastDay).any { at -> (days.lastOrNull { it.date.toEpochDays() <= at }?.balance ?: 0.0) != 0.0 }
-            }.keys
-            val coins = priceHistoryCodes(held + wrap?.moved?.keys.orEmpty()).toSet()
-            val closes = history.mapValues { it.value.points }
-            val endDay = minOf(month.lastDay, LocalDate.now()).toEpochDays()
-            val balances = wallets.mapValues { (_, days) -> days.map { it.date.toEpochDays() to it.balance } }
-            val movers = WrapUpLines.movers(month, coins, closes, LocalDate.now(), balances)
-            Triple(movers, WrapUpLines.sharesOn(endDay, balances, closes), WrapUpLines.unpricedOn(endDay, balances, closes))
+    val allMovers by produceState(MonthMovers(), month, wrap, model) {
+        followHistory { history ->
+            val walletSeries = Core.chartSeriesFeed.value?.wallet
+            value = withContext(Dispatchers.Default) {
+                readMovers(month, walletSeries, wrap?.moved?.keys.orEmpty(), history)
+            }
         }
     }
     // Searches the trades' texts for the fund's name: off the main thread, once per model.
@@ -191,8 +180,8 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
     }
     var openSide by remember { mutableStateOf<MoverSide?>(null) }
     val sides = remember(allMovers, hideSmall, minShare) {
-        val (list, shares, unpriced) = allMovers
-        WrapUpLines.split(if (hideSmall && minShare != null) WrapUpLines.aboveShare(list, shares, minShare, unpriced) else list)
+        val list = allMovers.list
+        WrapUpLines.split(if (hideSmall && minShare != null) WrapUpLines.aboveShare(list, allMovers.shares, minShare, allMovers.unpriced) else list)
     }
 
     CardColumns(
@@ -202,15 +191,7 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
             .padding(16.dp),
     ) {
         val label = remember(month) { monthTitle(month) }
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            HintIconButton(stringResource(Res.string.spending_older_month), onClick = { back++ }, enabled = back < WRAP_UP_MONTHS) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(Res.string.spending_older_month))
-            }
-            Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            HintIconButton(stringResource(Res.string.spending_newer_month), onClick = { back-- }, enabled = back > 0) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(Res.string.spending_newer_month))
-            }
-        }
+        MonthHeader(label, back) { back = it }
         val w = wrap
         if (w == null) {
             // There is a model: the month is still being read.
@@ -221,80 +202,11 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
             )
             return@CardColumns
         }
-        TitledCard(stringResource(Res.string.wrapup_spending)) {
-            Text(
-                pluralStringResource(Res.plurals.wrapup_spent, w.payments, StringHelper.formatAmountToString(w.spentEur), w.payments),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            // A month that still runs is no match for a full one.
-            if (w.previousSpentEur > 0.0 && month != now) {
-                Text(
-                    stringResource(Res.string.wrapup_vs_previous, StringHelper.formatTrendPercent(w.spentEur / w.previousSpentEur - 1.0)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            w.categories.take(3).forEach { c ->
-                ValueRow(stringResource(categoryLabelRes(c.category)), StringHelper.formatAmountToString(c.eur))
-            }
-            w.budgets.forEach { b ->
-                ValueRow(
-                    stringResource(Res.string.wrapup_budget, stringResource(categoryLabelRes(b.category))),
-                    stringResource(
-                        Res.string.wrapup_budget_value,
-                        StringHelper.formatAmountToString(b.spentEur),
-                        StringHelper.formatAmountToString(b.limitEur),
-                    ),
-                    warn = b.percent >= 100.0,
-                )
-            }
-        }
-        TitledCard(stringResource(Res.string.wrapup_portfolio)) {
-            // No figure for a month the prices do not cover yet: unknown, not a partial month.
-            val pnl = portfolio?.pnlEur
-            if (pnl != null) {
-                ValueRow(stringResource(Res.string.wrapup_pnl), StringHelper.formatAmountToString(pnl, 2, "€", true), warn = pnl < 0.0)
-            } else {
-                ValueRow(stringResource(Res.string.wrapup_pnl), stringResource(Res.string.value_unknown))
-            }
-            ValueRow(stringResource(Res.string.wrapup_invested), StringHelper.formatAmountToString(w.investedEur))
-            ValueRow(
-                pluralStringResource(Res.plurals.wrapup_rewards, w.rewards, w.rewards),
-                StringHelper.formatAmountToString(w.rewardsEur),
-            )
-            if (w.skipped.isNotEmpty()) {
-                Text(
-                    pluralStringResource(Res.plurals.wrapup_skipped, w.skipped.size, w.skipped.size, w.skipped.joinToString(", ")),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-        }
-        if (allMovers.first.isNotEmpty()) {
-            val shown = MoverSide.entries.filter { it.of(sides).isNotEmpty() }
-            // Columns of their own: the winners stand left of the losers.
-            CardColumns {
-                shown.forEach { side ->
-                    TitledCard(stringResource(side.title)) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().clickable { openSide = side },
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            side.of(sides).take(CARD_MOVERS).forEach { MoverRow(it, fundNames) }
-                        }
-                        if (side == shown.last()) MoversFilterLink(hideSmall, minShareText) { moversOptions = true }
-                    }
-                }
-            }
-            if (shown.isEmpty()) {
-                TitledCard(stringResource(Res.string.wrapup_winners)) {
-                    Text(
-                        stringResource(Res.string.wrapup_movers_none_above),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    MoversFilterLink(hideSmall, minShareText) { moversOptions = true }
-                }
+        MonthSpendingCard(w, running = month == now)
+        MonthPortfolioCard(w, portfolio?.pnlEur)
+        if (allMovers.list.isNotEmpty()) {
+            MoversCards(sides, fundNames, onOpen = { openSide = it }) {
+                MoversFilterLink(hideSmall, minShareText) { moversOptions = true }
             }
             openSide?.let { side ->
                 MoversSheet(side, sides, fundNames, onDismiss = { openSide = null }) {
@@ -303,44 +215,19 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
             }
         }
         if (moversOptions) {
-            AlertDialog(
-                onDismissRequest = { moversOptions = false },
-                title = { Text(stringResource(Res.string.wrapup_hide_small)) },
-                text = {
-                    Column {
-                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                stringResource(Res.string.wrapup_hide_small),
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Switch(
-                                checked = hideSmall,
-                                onCheckedChange = {
-                                    hideSmall = it
-                                    UiPrefs.wrapUpHideSmall = it
-                                },
-                            )
-                        }
-                        if (hideSmall) {
-                            OutlinedTextField(
-                                value = minPercentText,
-                                onValueChange = {
-                                    minPercentText = it
-                                    if (WrapUpLines.parsePercent(it) != null) UiPrefs.wrapUpMinPercent = it
-                                },
-                                label = { Text(stringResource(Res.string.wrapup_min_percent)) },
-                                isError = typedShare == null,
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                    }
+            MoversOptionsDialog(
+                hideSmall = hideSmall,
+                onHideSmall = {
+                    hideSmall = it
+                    UiPrefs.wrapUpHideSmall = it
                 },
-                confirmButton = {
-                    TextButton(onClick = { moversOptions = false }) { Text(stringResource(Res.string.ok)) }
+                minPercentText = minPercentText,
+                onMinPercent = {
+                    minPercentText = it
+                    if (WrapUpLines.parsePercent(it) != null) UiPrefs.wrapUpMinPercent = it
                 },
+                invalid = typedShare == null,
+                onDismiss = { moversOptions = false },
             )
         }
         val endpoint = remember { LlmClient.configured() }
@@ -363,6 +250,181 @@ fun WrapUpScreen(onImport: () -> Unit = {}) {
             SummaryCard(recaps, month, endpoint, facts)
         }
     }
+}
+
+/** The month's moves, the holdings' shares of the total and the coins without a price: what the movers filter needs. */
+private data class MonthMovers(
+    val list: List<WrapUpLines.Mover> = emptyList(),
+    val shares: Map<String, Double> = emptyMap(),
+    val unpriced: Set<String> = emptySet(),
+)
+
+/** The movers of [month] among the wallets of [walletSeries] and the coins that [moved] in it. */
+private fun readMovers(month: YearMonth, walletSeries: List<String>?, moved: Set<String>, history: Map<String, DailyPrices>): MonthMovers {
+    val wallets = walletSeries?.let { parseWalletSeries(it) }.orEmpty()
+    // Held at the month's start or end, or moved in it: a coin sold a year ago neither won nor lost.
+    val startDay = month.onDay(1).toEpochDays() - 1
+    val lastDay = minOf(month.lastDay, LocalDate.now()).toEpochDays()
+    val held = wallets.filterValues { days ->
+        listOf(startDay, lastDay).any { at -> (days.lastOrNull { it.date.toEpochDays() <= at }?.balance ?: 0.0) != 0.0 }
+    }.keys
+    val coins = priceHistoryCodes(held + moved).toSet()
+    val closes = history.mapValues { it.value.points }
+    val endDay = minOf(month.lastDay, LocalDate.now()).toEpochDays()
+    val balances = wallets.mapValues { (_, days) -> days.map { it.date.toEpochDays() to it.balance } }
+    val movers = WrapUpLines.movers(month, coins, closes, LocalDate.now(), balances)
+    return MonthMovers(movers, WrapUpLines.sharesOn(endDay, balances, closes), WrapUpLines.unpricedOn(endDay, balances, closes))
+}
+
+/** The month's name between the steps to the one before and the one after. */
+@Composable
+private fun MonthHeader(label: String, back: Int, onBack: (Int) -> Unit) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        HintIconButton(stringResource(Res.string.spending_older_month), onClick = { onBack(back + 1) }, enabled = back < WRAP_UP_MONTHS) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(Res.string.spending_older_month))
+        }
+        Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        HintIconButton(stringResource(Res.string.spending_newer_month), onClick = { onBack(back - 1) }, enabled = back > 0) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(Res.string.spending_newer_month))
+        }
+    }
+}
+
+/** What was spent, on what, and against which budgets. */
+@Composable
+private fun MonthSpendingCard(w: WrapUpLines.Month, running: Boolean) {
+    TitledCard(stringResource(Res.string.wrapup_spending)) {
+        Text(
+            pluralStringResource(Res.plurals.wrapup_spent, w.payments, StringHelper.formatAmountToString(w.spentEur), w.payments),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        // A month that still runs is no match for a full one.
+        if (w.previousSpentEur > 0.0 && !running) {
+            Text(
+                stringResource(Res.string.wrapup_vs_previous, StringHelper.formatTrendPercent(w.spentEur / w.previousSpentEur - 1.0)),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        w.categories.take(3).forEach { c ->
+            ValueRow(stringResource(categoryLabelRes(c.category)), StringHelper.formatAmountToString(c.eur))
+        }
+        w.budgets.forEach { b ->
+            ValueRow(
+                stringResource(Res.string.wrapup_budget, stringResource(categoryLabelRes(b.category))),
+                stringResource(
+                    Res.string.wrapup_budget_value,
+                    StringHelper.formatAmountToString(b.spentEur),
+                    StringHelper.formatAmountToString(b.limitEur),
+                ),
+                warn = b.percent >= 100.0,
+            )
+        }
+    }
+}
+
+/** The portfolio's month; [pnl] null = the prices do not cover the month yet: unknown, not a partial month. */
+@Composable
+private fun MonthPortfolioCard(w: WrapUpLines.Month, pnl: Double?) {
+    TitledCard(stringResource(Res.string.wrapup_portfolio)) {
+        if (pnl != null) {
+            ValueRow(stringResource(Res.string.wrapup_pnl), StringHelper.formatAmountToString(pnl, 2, "€", true), warn = pnl < 0.0)
+        } else {
+            ValueRow(stringResource(Res.string.wrapup_pnl), stringResource(Res.string.value_unknown))
+        }
+        ValueRow(stringResource(Res.string.wrapup_invested), StringHelper.formatAmountToString(w.investedEur))
+        ValueRow(
+            pluralStringResource(Res.plurals.wrapup_rewards, w.rewards, w.rewards),
+            StringHelper.formatAmountToString(w.rewardsEur),
+        )
+        if (w.skipped.isNotEmpty()) {
+            Text(
+                pluralStringResource(Res.plurals.wrapup_skipped, w.skipped.size, w.skipped.size, w.skipped.joinToString(", ")),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+}
+
+/** The first winners and losers; a tap opens all of that side. */
+@Composable
+private fun MoversCards(
+    sides: WrapUpLines.Sides,
+    fundNames: Map<String, String>,
+    onOpen: (MoverSide) -> Unit,
+    filter: @Composable () -> Unit,
+) {
+    val shown = MoverSide.entries.filter { it.of(sides).isNotEmpty() }
+    // Columns of their own: the winners stand left of the losers.
+    CardColumns {
+        shown.forEach { side ->
+            TitledCard(stringResource(side.title)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().clickable { onOpen(side) },
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    side.of(sides).take(CARD_MOVERS).forEach { MoverRow(it, fundNames) }
+                }
+                if (side == shown.last()) filter()
+            }
+        }
+    }
+    if (shown.isEmpty()) {
+        TitledCard(stringResource(Res.string.wrapup_winners)) {
+            Text(
+                stringResource(Res.string.wrapup_movers_none_above),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            filter()
+        }
+    }
+}
+
+/** Hide the moves of small holdings, and what counts as small. */
+@Composable
+private fun MoversOptionsDialog(
+    hideSmall: Boolean,
+    onHideSmall: (Boolean) -> Unit,
+    minPercentText: String,
+    onMinPercent: (String) -> Unit,
+    invalid: Boolean,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.wrapup_hide_small)) },
+        text = {
+            Column {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(Res.string.wrapup_hide_small),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Switch(
+                        checked = hideSmall,
+                        onCheckedChange = onHideSmall,
+                    )
+                }
+                if (hideSmall) {
+                    OutlinedTextField(
+                        value = minPercentText,
+                        onValueChange = onMinPercent,
+                        label = { Text(stringResource(Res.string.wrapup_min_percent)) },
+                        isError = invalid,
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.ok)) }
+        },
+    )
 }
 
 private enum class MoverSide(val title: StringResource, val of: (WrapUpLines.Sides) -> List<WrapUpLines.Mover>) {

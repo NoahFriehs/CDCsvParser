@@ -141,7 +141,6 @@ fun HistoryDialogContent(
     var selecting by remember { mutableStateOf(initialSelected.isNotEmpty()) }
     LaunchedEffect(selectedNames, selecting) { onCheckedCount(if (selecting) maxOf(selectedNames.size, 1) else 0) }
 
-    val scope = rememberCoroutineScope()
     val snackbar = LocalSnackbarHost.current
     val undoText = stringResource(Res.string.entry_undo)
     val deleteFailed = stringResource(Res.string.history_delete_failed)
@@ -255,69 +254,85 @@ fun HistoryDialogContent(
             )
         }
         if (showPurge) {
-            Text(
-                text = stringResource(Res.string.history_purge_all_old),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { purgeToConfirm = true }
-                    .padding(horizontal = 24.dp, vertical = 8.dp)
-                    .a11yTarget(),
-            )
+            PurgeLink { purgeToConfirm = true }
         }
         val listState = rememberLazyListState()
         LazyColumn(state = listState, modifier = modifier.fillMaxWidth().pcScrollBar(listState)) {
             itemsIndexed(files, key = { _, f -> f.name }) { index, file ->
                 val isSelected = file.name in selectedNames
-                val state = rememberDismissState()
                 val title = rowTitle(providers[file.name], ranges[file.name], file.name)
                 val deletedText = stringResource(Res.string.entry_deleted, undoName(title, title in sharedTitles, file.name))
                 fun delete() {
                     if (undoDeletes && snackbar != null) deleteWithUndo(file, deletedText) else toConfirmDelete = listOf(file)
                 }
                 StaggeredListAppear(index, settleStartedAt) {
-                    SwipeToDismissBox(
-                        state = state,
-                        enableDismissFromStartToEnd = false,
-                        enableDismissFromEndToStart = !selecting,
-                        backgroundContent = {
-                            BoxCenter(
-                                background = MaterialTheme.colorScheme.errorContainer,
-                                tint = MaterialTheme.colorScheme.onErrorContainer,
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        onDismiss = {
-                            scope.launch { state.reset() }
-                            delete()
-                        },
-                    ) {
-                        PcDeleteOnHover(enabled = !selecting, onDelete = ::delete) {
-                            HistoryRow(
-                                file = file,
-                                title = title,
-                                selecting = selecting,
-                                isSelected = isSelected,
-                                partial = file.name in partialNames,
-                                inUse = file.name in inUseNames,
-                                onClick = {
-                                    if (selecting) {
-                                        selectedNames = if (isSelected) selectedNames - file.name else selectedNames + file.name
-                                        if (selectedNames.isEmpty()) selecting = false
-                                    } else {
-                                        onSelect(file)
-                                    }
-                                },
-                                onLongClick = {
-                                    selecting = true
-                                    selectedNames = selectedNames + file.name
-                                },
-                            )
-                        }
+                    SwipeFileRow(swipes = !selecting, onDelete = ::delete) {
+                        HistoryRow(
+                            file = file,
+                            title = title,
+                            selecting = selecting,
+                            isSelected = isSelected,
+                            partial = file.name in partialNames,
+                            inUse = file.name in inUseNames,
+                            onClick = {
+                                if (selecting) {
+                                    selectedNames = if (isSelected) selectedNames - file.name else selectedNames + file.name
+                                    if (selectedNames.isEmpty()) selecting = false
+                                } else {
+                                    onSelect(file)
+                                }
+                            },
+                            onLongClick = {
+                                selecting = true
+                                selectedNames = selectedNames + file.name
+                            },
+                        )
                     }
                 }
             }
+        }
+    }
+}
+
+/** Deletes every file older than the limit, after a confirm. */
+@Composable
+private fun PurgeLink(onClick: () -> Unit) {
+    Text(
+        text = stringResource(Res.string.history_purge_all_old),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 24.dp, vertical = 8.dp)
+            .a11yTarget(),
+    )
+}
+
+/** A row that a swipe (on a PC a button on hover) deletes; it springs back, the list takes it out. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SwipeFileRow(swipes: Boolean, onDelete: () -> Unit, content: @Composable () -> Unit) {
+    val state = rememberDismissState()
+    val scope = rememberCoroutineScope()
+    SwipeToDismissBox(
+        state = state,
+        enableDismissFromStartToEnd = false,
+        enableDismissFromEndToStart = swipes,
+        backgroundContent = {
+            BoxCenter(
+                background = MaterialTheme.colorScheme.errorContainer,
+                tint = MaterialTheme.colorScheme.onErrorContainer,
+            )
+        },
+        modifier = Modifier.fillMaxWidth(),
+        onDismiss = {
+            scope.launch { state.reset() }
+            onDelete()
+        },
+    ) {
+        PcDeleteOnHover(enabled = swipes, onDelete = onDelete) {
+            content()
         }
     }
 }

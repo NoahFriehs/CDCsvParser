@@ -1,10 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.Card
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,7 +22,6 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.coreAnswer
 import at.msd.friehs_bicha.cdcsvparser.core.coreOrBusy
 import at.msd.friehs_bicha.cdcsvparser.core.sheetDeleteEntry
-import at.msd.friehs_bicha.cdcsvparser.core.sheetLines
 import at.msd.friehs_bicha.cdcsvparser.core.sheetUpsert
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_save_failed
@@ -118,16 +115,7 @@ fun SpendingScreen(
     LaunchedEffect(month, allMonths, reloadKey, model) {
         val all = allMonths
         val fresh = coreAnswer {
-            val ym = if (all) SpendingLines.ALL_MONTHS else month.toString()
-            SpendingState(
-                categories = CoreService.query("SPEND;$ym").mapNotNull { SpendingLines.parseCategory(it) },
-                // A budget is a limit per month: it says nothing about all of them.
-                budgets = if (all) emptyList() else CoreService.query("BUDGETS;$ym").mapNotNull { SpendingLines.parseBudget(it) },
-                merchants = CoreService.query("MERCHANTS;$ym").mapNotNull { SpendingLines.parseMerchant(it) },
-                recurring = CoreService.query("RECURRING").mapNotNull { SpendingLines.parseRecurring(it) },
-                merges = CoreService.query("MERGES").mapNotNull { SpendingLines.parseMerge(it) },
-                allMerchants = CoreService.query("MERCHANTS;ALL").mapNotNull { SpendingLines.parseMerchant(it)?.merchant },
-            )
+            readSpending(month.takeUnless { all })
         }
         if (all) readAll = fresh else read = MonthRead(month, fresh)
     }
@@ -165,17 +153,7 @@ fun SpendingScreen(
     ) {
         // Without any card file there is nothing to break down: say what to import.
         if (hasCardData == false) {
-            var guide by remember { mutableStateOf(false) }
-            if (guide) ExportGuideSheet(start = ExportSource.Curve, onDismiss = { guide = false })
-            EmptyState(
-                icon = Res.drawable.ic_spending_24,
-                title = stringResource(Res.string.spending_empty_title),
-                text = stringResource(Res.string.spending_no_card_data),
-                action = stringResource(Res.string.empty_import_card),
-                onAction = onImport,
-                link = stringResource(Res.string.empty_how_to_get),
-                onLink = { guide = true },
-            )
+            NoSpendingYet(onImport)
             return@CardColumns
         }
         MonthSelector(
@@ -216,51 +194,101 @@ fun SpendingScreen(
         }
     }
 
+    SpendingDialogs(
+        dialog = dialog,
+        onDialog = { dialog = it },
+        state = state,
+        saving = save.saving,
+        onEdit = ::edit,
+        onPayments = { merchant ->
+            scope.launch {
+                val ids = coreOrBusy {
+                    SpendingLines.parseMerchantRows(CoreService.query(SpendingLines.merchantRowsQuery(merchant)))
+                } ?: return@launch
+                dialog = null
+                onOpenRows(merchant, ids)
+            }
+        },
+    )
+}
+
+/** The figures of [month], null = of all months. A core read. */
+private fun readSpending(month: YearMonth?): SpendingState {
+    val ym = month?.toString() ?: SpendingLines.ALL_MONTHS
+    return SpendingState(
+        categories = CoreService.query("SPEND;$ym").mapNotNull { SpendingLines.parseCategory(it) },
+        // A budget is a limit per month: it says nothing about all of them.
+        budgets = if (month == null) emptyList() else CoreService.query("BUDGETS;$ym").mapNotNull { SpendingLines.parseBudget(it) },
+        merchants = CoreService.query("MERCHANTS;$ym").mapNotNull { SpendingLines.parseMerchant(it) },
+        recurring = CoreService.query("RECURRING").mapNotNull { SpendingLines.parseRecurring(it) },
+        merges = CoreService.query("MERGES").mapNotNull { SpendingLines.parseMerge(it) },
+        allMerchants = CoreService.query("MERCHANTS;ALL").mapNotNull { SpendingLines.parseMerchant(it)?.merchant },
+    )
+}
+
+/** Nothing to break down yet: what to import, and how to get it. */
+@Composable
+private fun NoSpendingYet(onImport: () -> Unit) {
+    var guide by remember { mutableStateOf(false) }
+    if (guide) ExportGuideSheet(start = ExportSource.Curve, onDismiss = { guide = false })
+    EmptyState(
+        icon = Res.drawable.ic_spending_24,
+        title = stringResource(Res.string.spending_empty_title),
+        text = stringResource(Res.string.spending_no_card_data),
+        action = stringResource(Res.string.empty_import_card),
+        onAction = onImport,
+        link = stringResource(Res.string.empty_how_to_get),
+        onLink = { guide = true },
+    )
+}
+
+/** The open [dialog]; its writes go through [onEdit] (a line to store, the entries to delete). */
+@Composable
+private fun SpendingDialogs(
+    dialog: SpendingDialog?,
+    onDialog: (SpendingDialog?) -> Unit,
+    state: SpendingState?,
+    saving: Boolean,
+    onEdit: (String?, List<String>) -> Unit,
+    onPayments: (merchant: String) -> Unit,
+) {
     val budgets = state?.budgets.orEmpty()
     when (val d = dialog) {
         is SpendingDialog.Budget -> BudgetDialog(
             initialCategory = d.category,
             current = d.current,
-            onDismiss = { dialog = null },
+            onDismiss = { onDialog(null) },
             budgets = budgets,
-            saving = save.saving,
+            saving = saving,
             // A second budget of the category (older versions stored one) goes with the edit.
             onSave = { category, line ->
                 val kept = SpendingLines.budgetIdFor(category, budgets)
-                edit(line, budgets.filter { it.category == category && it.id != kept }.map { SpendingLines.KIND_BUDGET + it.id })
+                onEdit(line, budgets.filter { it.category == category && it.id != kept }.map { SpendingLines.KIND_BUDGET + it.id })
             },
             onRemove = d.current?.let { cur ->
-                { edit(null, budgets.filter { it.category == cur.category }.map { SpendingLines.KIND_BUDGET + it.id }) }
+                { onEdit(null, budgets.filter { it.category == cur.category }.map { SpendingLines.KIND_BUDGET + it.id }) }
             },
         )
         is SpendingDialog.Merchant -> CategoryPickerDialog(
             merchant = d.merchant,
             onAutomatic = overrideIds(d.merchant).takeIf { it.isNotEmpty() }?.let { ids ->
-                { edit(null, ids.map { SpendingLines.KIND_OVERRIDE + it }) }
+                { onEdit(null, ids.map { SpendingLines.KIND_OVERRIDE + it }) }
             },
             merges = state?.merges.orEmpty().filter { it.group == d.merchant.merchant },
-            onDismiss = { dialog = null },
+            onDismiss = { onDialog(null) },
             onPick = { category ->
-                edit(SpendingLines.overrideLine(randomId(), d.merchant.merchant, category))
+                onEdit(SpendingLines.overrideLine(randomId(), d.merchant.merchant, category), emptyList())
             },
-            onMerge = { dialog = SpendingDialog.Merge(d.merchant) },
-            onPayments = {
-                scope.launch {
-                    val ids = coreOrBusy {
-                        SpendingLines.parseMerchantRows(CoreService.query(SpendingLines.merchantRowsQuery(d.merchant.merchant)))
-                    } ?: return@launch
-                    dialog = null
-                    onOpenRows(d.merchant.merchant, ids)
-                }
-            },
-            onUndoMerge = { merge -> edit(null, listOf(SpendingLines.KIND_MERGE + merge.id)) },
+            onMerge = { onDialog(SpendingDialog.Merge(d.merchant)) },
+            onPayments = { onPayments(d.merchant.merchant) },
+            onUndoMerge = { merge -> onEdit(null, listOf(SpendingLines.KIND_MERGE + merge.id)) },
         )
         is SpendingDialog.Merge -> MergePickerDialog(
             merchant = d.merchant.merchant,
             all = state?.allMerchants.orEmpty(),
-            onDismiss = { dialog = null },
+            onDismiss = { onDialog(null) },
             onPick = { other ->
-                edit(SpendingLines.mergeLine(randomId(), d.merchant.merchant, other))
+                onEdit(SpendingLines.mergeLine(randomId(), d.merchant.merchant, other), emptyList())
             },
         )
         null -> Unit

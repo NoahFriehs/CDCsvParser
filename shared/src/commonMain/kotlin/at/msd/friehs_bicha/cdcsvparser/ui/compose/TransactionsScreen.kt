@@ -83,7 +83,6 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.ActivityRange
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ChipOrder
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.RangePreset
-import at.msd.friehs_bicha.cdcsvparser.ui.display.RowSource
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.TransactionRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.sourceText
@@ -138,8 +137,13 @@ fun TransactionsScreen(
         holdTop = true
         onFilterChanged(next)
     }
-    val kindLabels = options.kinds.associateWith { stringResource(it) }
-    val depotLabels = options.depots.associateWith { key -> sourceText(key) { stringResource(it) } }
+    val choices = FilterChoices(
+        options = options,
+        assets = assets,
+        fundNames = fundNames,
+        kindLabels = options.kinds.associateWith { stringResource(it) },
+        depotLabels = options.depots.associateWith { key -> sourceText(key) { stringResource(it) } },
+    )
 
     Scaffold(
         floatingActionButton = {
@@ -156,55 +160,7 @@ fun TransactionsScreen(
                 .padding(padding),
         ) {
             SearchField(filter.query, ::search)
-            // One row of dropdown chips; each opens a multi-select sheet.
-            Row(
-                modifier = Modifier
-                    .horizontalScroll(rememberScrollState())
-                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                DropdownChip(
-                    label = filter.range?.let { rangeLabel(it) } ?: stringResource(Res.string.filter_time),
-                    selected = filter.range != null,
-                    onClick = { sheet = FilterSheet.RANGE },
-                )
-                DropdownChip(
-                    label = chipLabel(stringResource(Res.string.filter_asset), assets.filter { it in filter.assets }.map { Securities.label(it, fundNames) }),
-                    selected = filter.assets.isNotEmpty(),
-                    onClick = { sheet = FilterSheet.ASSET },
-                )
-                DropdownChip(
-                    label = chipLabel(
-                        stringResource(Res.string.filter_type),
-                        options.kinds.filter { it in filter.kinds }.map { kindLabels.getValue(it) },
-                    ),
-                    selected = filter.kinds.isNotEmpty(),
-                    onClick = { sheet = FilterSheet.TYPE },
-                )
-                if (options.depots.size > 1) {
-                    DropdownChip(
-                        label = chipLabel(
-                            stringResource(Res.string.filter_depot),
-                            options.depots.filter { it in filter.depots }.map { depotLabels.getValue(it) },
-                        ),
-                        selected = filter.depots.isNotEmpty(),
-                        onClick = { sheet = FilterSheet.DEPOT },
-                    )
-                }
-                if (options.hasManual) {
-                    FilterChip(
-                        selected = filter.manualOnly,
-                        onClick = { applyFilter(filter.copy(manualOnly = !filter.manualOnly)) },
-                        label = { Text(stringResource(Res.string.filter_manual)) },
-                        modifier = Modifier.a11yTarget(),
-                    )
-                }
-                DropdownChip(
-                    label = stringResource(filter.order.labelRes),
-                    selected = filter.order != ActivityOrder.NEWEST,
-                    onClick = { sheet = FilterSheet.ORDER },
-                )
-            }
+            FilterChipRow(filter, choices, onOpen = { sheet = it }, onFilter = ::applyFilter)
             if (filter.active || filter.query.isNotBlank()) {
                 Text(
                     pluralStringResource(Res.plurals.wallet_transactions, rows.size, rows.size),
@@ -239,28 +195,110 @@ fun TransactionsScreen(
         }
     }
 
+    FilterSheets(sheet, onSheet = { sheet = it }, filter, choices, allRows, onFilter = ::applyFilter)
+    if (adding) ManualAddDialog(onDone = { adding = false })
+}
+
+/** What the filter can pick from, with the names it is shown under. */
+private class FilterChoices(
+    val options: ActivityFilter.Options,
+    /** The most valuable holding first. */
+    val assets: List<String>,
+    val fundNames: Map<String, String>,
+    val kindLabels: Map<StringResource, String>,
+    val depotLabels: Map<String, String>,
+)
+
+/** One row of dropdown chips; each opens a multi-select sheet. */
+@Composable
+private fun FilterChipRow(
+    filter: ActivityFilter,
+    choices: FilterChoices,
+    onOpen: (FilterSheet) -> Unit,
+    onFilter: (ActivityFilter) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .horizontalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        DropdownChip(
+            label = filter.range?.let { rangeLabel(it) } ?: stringResource(Res.string.filter_time),
+            selected = filter.range != null,
+            onClick = { onOpen(FilterSheet.RANGE) },
+        )
+        DropdownChip(
+            label = chipLabel(stringResource(Res.string.filter_asset), choices.assets.filter { it in filter.assets }.map { Securities.label(it, choices.fundNames) }),
+            selected = filter.assets.isNotEmpty(),
+            onClick = { onOpen(FilterSheet.ASSET) },
+        )
+        DropdownChip(
+            label = chipLabel(
+                stringResource(Res.string.filter_type),
+                choices.options.kinds.filter { it in filter.kinds }.map { choices.kindLabels.getValue(it) },
+            ),
+            selected = filter.kinds.isNotEmpty(),
+            onClick = { onOpen(FilterSheet.TYPE) },
+        )
+        if (choices.options.depots.size > 1) {
+            DropdownChip(
+                label = chipLabel(
+                    stringResource(Res.string.filter_depot),
+                    choices.options.depots.filter { it in filter.depots }.map { choices.depotLabels.getValue(it) },
+                ),
+                selected = filter.depots.isNotEmpty(),
+                onClick = { onOpen(FilterSheet.DEPOT) },
+            )
+        }
+        if (choices.options.hasManual) {
+            FilterChip(
+                selected = filter.manualOnly,
+                onClick = { onFilter(filter.copy(manualOnly = !filter.manualOnly)) },
+                label = { Text(stringResource(Res.string.filter_manual)) },
+                modifier = Modifier.a11yTarget(),
+            )
+        }
+        DropdownChip(
+            label = stringResource(filter.order.labelRes),
+            selected = filter.order != ActivityOrder.NEWEST,
+            onClick = { onOpen(FilterSheet.ORDER) },
+        )
+    }
+}
+
+/** The open filter [sheet]; null = none. */
+@Composable
+private fun FilterSheets(
+    sheet: FilterSheet?,
+    onSheet: (FilterSheet?) -> Unit,
+    filter: ActivityFilter,
+    choices: FilterChoices,
+    allRows: List<TransactionRow>,
+    onFilter: (ActivityFilter) -> Unit,
+) {
     when (sheet) {
         FilterSheet.ASSET -> FilterSheetContent(
             title = stringResource(Res.string.filter_asset),
-            options = assets.map { it to Securities.listLabel(it, fundNames) },
+            options = choices.assets.map { it to Securities.listLabel(it, choices.fundNames) },
             selected = filter.assets,
-            searchable = assets.size >= ASSET_SHEET_SEARCH_FROM,
-            onChange = { applyFilter(filter.copy(assets = it)) },
-            onDismiss = { sheet = null },
+            searchable = choices.assets.size >= ASSET_SHEET_SEARCH_FROM,
+            onChange = { onFilter(filter.copy(assets = it)) },
+            onDismiss = { onSheet(null) },
         )
         FilterSheet.TYPE -> FilterSheetContent(
             title = stringResource(Res.string.filter_type),
-            options = options.kinds.map { it to kindLabels.getValue(it) },
+            options = choices.options.kinds.map { it to choices.kindLabels.getValue(it) },
             selected = filter.kinds,
-            onChange = { applyFilter(filter.copy(kinds = it)) },
-            onDismiss = { sheet = null },
+            onChange = { onFilter(filter.copy(kinds = it)) },
+            onDismiss = { onSheet(null) },
         )
         FilterSheet.DEPOT -> FilterSheetContent(
             title = stringResource(Res.string.filter_depot),
-            options = options.depots.map { it to depotLabels.getValue(it) },
+            options = choices.options.depots.map { it to choices.depotLabels.getValue(it) },
             selected = filter.depots,
-            onChange = { applyFilter(filter.copy(depots = it)) },
-            onDismiss = { sheet = null },
+            onChange = { onFilter(filter.copy(depots = it)) },
+            onDismiss = { onSheet(null) },
         )
         FilterSheet.RANGE -> ChoiceSheet(
             title = stringResource(Res.string.filter_time),
@@ -268,13 +306,13 @@ fun TransactionsScreen(
             selected = filter.range?.preset,
             onPick = { preset ->
                 if (preset == RangePreset.CUSTOM) {
-                    sheet = FilterSheet.CUSTOM_RANGE
+                    onSheet(FilterSheet.CUSTOM_RANGE)
                 } else {
-                    applyFilter(filter.copy(range = preset?.let { ActivityRange.of(it, LocalDate.now()) }))
-                    sheet = null
+                    onFilter(filter.copy(range = preset?.let { ActivityRange.of(it, LocalDate.now()) }))
+                    onSheet(null)
                 }
             },
-            onDismiss = { sheet = null },
+            onDismiss = { onSheet(null) },
         )
         FilterSheet.CUSTOM_RANGE -> {
             val today = remember { LocalDate.now() }
@@ -282,10 +320,10 @@ fun TransactionsScreen(
                 today = today,
                 minDate = remember(allRows) { allRows.mapNotNull { it.day }.minOrNull()?.coerceAtMost(today) ?: today },
                 initial = filter.range?.takeIf { it.preset == RangePreset.CUSTOM }?.let { it.from to it.to },
-                onDismiss = { sheet = null },
+                onDismiss = { onSheet(null) },
                 onApply = { (from, to) ->
-                    applyFilter(filter.copy(range = ActivityRange.custom(from, to)))
-                    sheet = null
+                    onFilter(filter.copy(range = ActivityRange.custom(from, to)))
+                    onSheet(null)
                 },
             )
         }
@@ -294,14 +332,13 @@ fun TransactionsScreen(
             options = ActivityOrder.entries.map { it to stringResource(it.labelRes) },
             selected = filter.order,
             onPick = {
-                applyFilter(filter.copy(order = it))
-                sheet = null
+                onFilter(filter.copy(order = it))
+                onSheet(null)
             },
-            onDismiss = { sheet = null },
+            onDismiss = { onSheet(null) },
         )
         null -> Unit
     }
-    if (adding) ManualAddDialog(onDone = { adding = false })
 }
 
 /** A chip's text: its name when nothing is picked, else the pick ("ETH", "ETH +1"). */

@@ -25,8 +25,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -120,17 +123,11 @@ fun NetWorthScreen(
     /** What lies at which place: read when a class of the diagram is opened. */
     places: suspend () -> List<DepotRow> = { emptyList() },
 ) {
-    val trackedLabel = stringResource(Res.string.networth_row_tracked)
-    val assetsLabel = stringResource(Res.string.networth_row_assets)
-    val liabilitiesLabel = stringResource(Res.string.networth_row_liabilities)
-    val netLabel = stringResource(Res.string.networth_row_net)
-    val stocksLabel = stringResource(Res.string.networth_row_stocks)
-    val emptyText = stringResource(Res.string.networth_empty)
-    val goalsTitle = stringResource(Res.string.networth_goals_title)
     // The balance-sheet editors open in place under their row.
-    var assetsOpen by rememberSaveable { mutableStateOf(false) }
-    var liabilitiesOpen by rememberSaveable { mutableStateOf(false) }
-    var bankOpen by rememberSaveable { mutableStateOf(false) }
+    val assetsOpen = rememberSaveable { mutableStateOf(false) }
+    val liabilitiesOpen = rememberSaveable { mutableStateOf(false) }
+    val bankOpen = rememberSaveable { mutableStateOf(false) }
+    val open = remember { OpenEditors(assets = assetsOpen, liabilities = liabilitiesOpen, bank = bankOpen) }
     // The class of the diagram opened under it, by name; "" = none.
     var classOpen by rememberSaveable { mutableStateOf("") }
 
@@ -148,7 +145,7 @@ fun NetWorthScreen(
                 // The core has no live state yet (the not-ready window):
                 // the screen itself is fine, there is just nothing to show.
                 Text(
-                    text = emptyText,
+                    text = stringResource(Res.string.networth_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -156,132 +153,12 @@ fun NetWorthScreen(
             }
             // The breakdown ends in the net worth itself (bold): the overview's
             // hero already showed the number, it is not repeated above.
-            Card(
-                shape = CardCorners,
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                ),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp),
-                ) {
-                    SnapshotRow(
-                        label = trackedLabel,
-                        amount = StringHelper.formatAmountToString(snapshot.trackedAssetsEur),
-                        onClick = onTrackedAssetsClick,
-                    )
-                    if (bank.accounts.isNotEmpty()) {
-                        // Part of the tracked assets above, each account editable.
-                        SnapshotRow(
-                            label = stringResource(if (bank.accounts.size > bank.banks.size) Res.string.networth_row_bank_broker else Res.string.networth_row_bank),
-                            amount = StringHelper.formatAmountToString(bank.balance),
-                            onClick = { bankOpen = !bankOpen },
-                            expanded = bankOpen,
-                        )
-                        ExpandSection(bankOpen) {
-                            BankAccountsSection(accounts = bank.accounts, onChanged = onGoalsChanged)
-                        }
-                    }
-                    SnapshotRow(
-                        label = assetsLabel,
-                        amount = StringHelper.formatAmountToString(snapshot.nonFinancialEur),
-                        onClick = { assetsOpen = !assetsOpen },
-                        expanded = assetsOpen,
-                    )
-                    ExpandSection(assetsOpen) {
-                        AssetsSection(onChanged = onGoalsChanged)
-                    }
-                    SnapshotRow(
-                        // Shown as a negative (a liability reduces the net
-                        // worth); the row label says which side it sits on.
-                        label = liabilitiesLabel,
-                        // 0.0 - x, not -x: no liabilities must not render as "-0 €".
-                        amount = StringHelper.formatAmountToString(0.0 - snapshot.liabilitiesEur),
-                        onClick = { liabilitiesOpen = !liabilitiesOpen },
-                        expanded = liabilitiesOpen,
-                    )
-                    ExpandSection(liabilitiesOpen) {
-                        LiabilitiesSection(onChanged = onGoalsChanged)
-                    }
-                    SnapshotRow(
-                        label = netLabel,
-                        amount = StringHelper.formatAmountToString(snapshot.netWorthEur),
-                        bold = true,
-                        negative = snapshot.netWorthEur < 0,
-                        onClick = null,
-                    )
-                }
-            }
+            BreakdownCard(snapshot, bank, open, onTrackedAssetsClick, onChanged = onGoalsChanged)
             if (!residue.isEmpty) {
                 Spacer(Modifier.height(4.dp))
                 UnpricedResidueNote(residue)
             }
-            // The composition: where the net worth comes from.
-            val sankeyLabels = NetWorthSankey.Labels(
-                crypto = stringResource(Res.string.sankey_crypto),
-                stocks = stocksLabel,
-                cash = stringResource(Res.string.sankey_cash),
-                otherAssets = stringResource(Res.string.sankey_other_assets),
-                assets = stringResource(Res.string.sankey_assets),
-                netWorth = netLabel,
-                shortfall = stringResource(Res.string.sankey_shortfall),
-                other = otherFormat(),
-            )
-            val sankey = sankeyInputs?.let {
-                NetWorthSankey.build(
-                    trackedAssetsEur = snapshot.trackedAssetsEur,
-                    cashEur = it.cashEur,
-                    cryptoValues = it.cryptoValues,
-                    stocks = it.stocks,
-                    otherAssets = it.otherAssets,
-                    liabilities = it.liabilities,
-                    labels = sankeyLabels,
-                )
-            }
-            if (snapshot.netWorthEur < 0) {
-                // Debt above the assets: two bars say it at a glance, where a
-                // flow diagram needs a made-up "shortfall" node.
-                Spacer(Modifier.height(24.dp))
-                Text(
-                    text = stringResource(Res.string.networth_sankey_title),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Spacer(Modifier.height(8.dp))
-                val bars = assetsAgainstDebt(snapshot, bank.balance)
-                AssetsVsDebtBars(
-                    assetsEur = bars.assetsEur,
-                    debtEur = bars.debtEur,
-                    assetsLabel = stringResource(Res.string.sankey_assets),
-                    debtLabel = liabilitiesLabel,
-                )
-            } else if (sankey != null) {
-                Spacer(Modifier.height(24.dp))
-                Text(
-                    text = stringResource(Res.string.networth_sankey_title),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Spacer(Modifier.height(8.dp))
-                NetWorthSankeyChart(model = sankey, modifier = Modifier.fillMaxWidth()) { ids ->
-                    // A second tap on the same class closes it.
-                    classOpen = ClassFlow.kindOf(ids)?.name?.takeIf { it != classOpen }.orEmpty()
-                }
-                sankeyInputs.unratedCash?.takeIf { it.isNotEmpty() }?.let { unrated ->
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(Res.string.networth_sankey_unrated, unrated.joinToString(", ")),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                val opened = SankeyKind.entries.firstOrNull { it.name == classOpen }
-                if (opened != null) {
-                    ClassFlowCard(opened, sankeyInputs, places)
-                } else if (sankey.nodes.any { ClassFlow.kindOf(listOf(it.id)) != null }) {
-                    TaxNote(stringResource(tapText(Res.string.class_flow_hint, Res.string.class_flow_hint_pc)))
-                }
-            }
+            CompositionPart(snapshot, sankeyInputs, bank, places, classOpen) { classOpen = it }
             if (origin != null) {
                 Spacer(Modifier.height(24.dp))
                 NetWorthOriginCard(origin, originPreliminary)
@@ -306,27 +183,7 @@ fun NetWorthScreen(
                 if (goalRows.isNotEmpty()) {
                     Column(Modifier.pageCard()) {
                         Spacer(Modifier.height(24.dp))
-                        Text(
-                            text = goalsTitle,
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Card(
-                            shape = CardCorners,
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                            ),
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 8.dp),
-                            ) {
-                                goalRows.forEach { row ->
-                                    GoalRowEntry(row = row)
-                                }
-                            }
-                        }
+                        GoalsProgress(goalRows)
                     }
                 }
                 // Goal editing sits under the progress it drives.
@@ -336,6 +193,184 @@ fun NetWorthScreen(
                 }
             }
             Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+/** Which rows of the breakdown show their editor. */
+@Stable
+private class OpenEditors(assets: MutableState<Boolean>, liabilities: MutableState<Boolean>, bank: MutableState<Boolean>) {
+    var assets by assets
+    var liabilities by liabilities
+    var bank by bank
+}
+
+/** What the net worth is made of, row by row; the balance-sheet rows open their editor in place. */
+@Composable
+private fun BreakdownCard(
+    snapshot: NetWorthSnapshot,
+    bank: BankSummary,
+    open: OpenEditors,
+    onTrackedAssetsClick: () -> Unit,
+    onChanged: () -> Unit,
+) {
+    Card(
+        shape = CardCorners,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp),
+        ) {
+            SnapshotRow(
+                label = stringResource(Res.string.networth_row_tracked),
+                amount = StringHelper.formatAmountToString(snapshot.trackedAssetsEur),
+                onClick = onTrackedAssetsClick,
+            )
+            if (bank.accounts.isNotEmpty()) {
+                // Part of the tracked assets above, each account editable.
+                SnapshotRow(
+                    label = stringResource(if (bank.accounts.size > bank.banks.size) Res.string.networth_row_bank_broker else Res.string.networth_row_bank),
+                    amount = StringHelper.formatAmountToString(bank.balance),
+                    onClick = { open.bank = !open.bank },
+                    expanded = open.bank,
+                )
+                ExpandSection(open.bank) {
+                    BankAccountsSection(accounts = bank.accounts, onChanged = onChanged)
+                }
+            }
+            SnapshotRow(
+                label = stringResource(Res.string.networth_row_assets),
+                amount = StringHelper.formatAmountToString(snapshot.nonFinancialEur),
+                onClick = { open.assets = !open.assets },
+                expanded = open.assets,
+            )
+            ExpandSection(open.assets) {
+                AssetsSection(onChanged = onChanged)
+            }
+            SnapshotRow(
+                // Shown as a negative (a liability reduces the net
+                // worth); the row label says which side it sits on.
+                label = stringResource(Res.string.networth_row_liabilities),
+                // 0.0 - x, not -x: no liabilities must not render as "-0 €".
+                amount = StringHelper.formatAmountToString(0.0 - snapshot.liabilitiesEur),
+                onClick = { open.liabilities = !open.liabilities },
+                expanded = open.liabilities,
+            )
+            ExpandSection(open.liabilities) {
+                LiabilitiesSection(onChanged = onChanged)
+            }
+            SnapshotRow(
+                label = stringResource(Res.string.networth_row_net),
+                amount = StringHelper.formatAmountToString(snapshot.netWorthEur),
+                bold = true,
+                negative = snapshot.netWorthEur < 0,
+                onClick = null,
+            )
+        }
+    }
+}
+
+/** The composition: where the net worth comes from, and the class of it that is opened ([classOpen], "" = none). */
+@Composable
+private fun CompositionPart(
+    snapshot: NetWorthSnapshot,
+    sankeyInputs: SankeyInputs?,
+    bank: BankSummary,
+    places: suspend () -> List<DepotRow>,
+    classOpen: String,
+    onClassOpen: (String) -> Unit,
+) {
+    val sankeyLabels = NetWorthSankey.Labels(
+        crypto = stringResource(Res.string.sankey_crypto),
+        stocks = stringResource(Res.string.networth_row_stocks),
+        cash = stringResource(Res.string.sankey_cash),
+        otherAssets = stringResource(Res.string.sankey_other_assets),
+        assets = stringResource(Res.string.sankey_assets),
+        netWorth = stringResource(Res.string.networth_row_net),
+        shortfall = stringResource(Res.string.sankey_shortfall),
+        other = otherFormat(),
+    )
+    val sankey = sankeyInputs?.let {
+        NetWorthSankey.build(
+            trackedAssetsEur = snapshot.trackedAssetsEur,
+            cashEur = it.cashEur,
+            cryptoValues = it.cryptoValues,
+            stocks = it.stocks,
+            otherAssets = it.otherAssets,
+            liabilities = it.liabilities,
+            labels = sankeyLabels,
+        )
+    }
+    if (snapshot.netWorthEur < 0) {
+        // Debt above the assets: two bars say it at a glance, where a
+        // flow diagram needs a made-up "shortfall" node.
+        Spacer(Modifier.height(24.dp))
+        Text(
+            text = stringResource(Res.string.networth_sankey_title),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Spacer(Modifier.height(8.dp))
+        val bars = assetsAgainstDebt(snapshot, bank.balance)
+        AssetsVsDebtBars(
+            assetsEur = bars.assetsEur,
+            debtEur = bars.debtEur,
+            assetsLabel = stringResource(Res.string.sankey_assets),
+            debtLabel = stringResource(Res.string.networth_row_liabilities),
+        )
+    } else if (sankey != null) {
+        Spacer(Modifier.height(24.dp))
+        Text(
+            text = stringResource(Res.string.networth_sankey_title),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Spacer(Modifier.height(8.dp))
+        NetWorthSankeyChart(model = sankey, modifier = Modifier.fillMaxWidth()) { ids ->
+            // A second tap on the same class closes it.
+            onClassOpen(ClassFlow.kindOf(ids)?.name?.takeIf { it != classOpen }.orEmpty())
+        }
+        sankeyInputs.unratedCash?.takeIf { it.isNotEmpty() }?.let { unrated ->
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = stringResource(Res.string.networth_sankey_unrated, unrated.joinToString(", ")),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        val opened = SankeyKind.entries.firstOrNull { it.name == classOpen }
+        if (opened != null) {
+            ClassFlowCard(opened, sankeyInputs, places)
+        } else if (sankey.nodes.any { ClassFlow.kindOf(listOf(it.id)) != null }) {
+            TaxNote(stringResource(tapText(Res.string.class_flow_hint, Res.string.class_flow_hint_pc)))
+        }
+    }
+}
+
+/** The progress of every goal. */
+@Composable
+private fun GoalsProgress(goalRows: List<GoalProgressRow>) {
+    Text(
+        text = stringResource(Res.string.networth_goals_title),
+        style = MaterialTheme.typography.titleMedium,
+    )
+    Spacer(Modifier.height(8.dp))
+    Card(
+        shape = CardCorners,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp),
+        ) {
+            goalRows.forEach { row ->
+                GoalRowEntry(row = row)
+            }
         }
     }
 }
