@@ -8,6 +8,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.BackgroundPass
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.QuoteStores
+import at.msd.friehs_bicha.cdcsvparser.core.SaveHistory
 import at.msd.friehs_bicha.cdcsvparser.core.WipeHooks
 import at.msd.friehs_bicha.cdcsvparser.core.clearStoredData
 import at.msd.friehs_bicha.cdcsvparser.core.refreshPricesIfStale
@@ -117,6 +118,7 @@ object DesktopApp {
             delay(FIRST_CHECK_MS)
             var lastDone = 0L
             var lastTry = 0L
+            var lastKept = nowMs()
             while (true) {
                 if (checkIsDue(nowMs(), lastDone, lastTry)) {
                     lastTry = nowMs()
@@ -126,6 +128,11 @@ object DesktopApp {
                         }
                         CoreService.refreshPricesIfStale()
                     }.onFailure { FileLog.w("DesktopApp", "Price refresh failed: $it") }
+                }
+                // A window open for weeks: no start makes its earlier states.
+                if (keepIsDue(nowMs(), lastKept)) {
+                    lastKept = nowMs()
+                    stepCatching { SaveHistory.keepWhileOpen() }.onFailure { FileLog.w("DesktopApp", "No earlier state was made: $it") }
                 }
                 // Short waits by the clock on the wall: a long one stands still while the PC sleeps.
                 delay(LOOK_MS)
@@ -143,6 +150,10 @@ object DesktopApp {
 
     private const val PRICE_RETRY_MS = 15 * 60 * 1000L
     private const val LOOK_MS = 60_000L
+    private const val KEEP_LOOK_MS = 60 * 60 * 1000L
+
+    /** Whether to look for a due earlier state: hourly, it reads the save. */
+    internal fun keepIsDue(now: Long, last: Long): Boolean = (now - last).let { it >= KEEP_LOOK_MS || it < 0 }
 
     /** Whether prices and alerts are to be checked: [PRICE_REFRESH_MS] after the last time it worked, [PRICE_RETRY_MS] after one that did not. A clock set back counts as due. */
     internal fun checkIsDue(now: Long, lastDone: Long, lastTry: Long): Boolean =

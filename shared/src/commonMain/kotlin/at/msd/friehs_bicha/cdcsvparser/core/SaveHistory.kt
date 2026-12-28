@@ -28,7 +28,8 @@ import kotlinx.serialization.json.put
  * no other source, and a save that reads well can still be wrong: a deletion
  * by mistake, a fault of an update. [KEPT] sets of the three files, one a
  * week and one before a build changes the format, taken before the first load
- * of a process and kept only when that load worked. Core thread.
+ * of a process and kept only when that load worked; a process that stays open
+ * makes the weekly one itself ([keepWhileOpen]). Core thread.
  */
 object SaveHistory {
     private const val TAG = "SaveHistory"
@@ -62,11 +63,8 @@ object SaveHistory {
         Path(home, STAGED).deleteRecursively()
         if (!LocalData.keeps || FullCopy.waits || files.any { !Path(save, it).exists() }) return@guarded
         val state = Path(save, "state").readBytes()
-        // A state of a clock that ran ahead must not stop them until that day comes.
-        val newest = states().firstOrNull { it.takenMs <= now }?.takenMs
-        val due = newest == null || now - newest >= EVERY_MS
         // A start reads the save without writing it: the same files again would push out other states.
-        if ((due || versionOf(state) < FullCopyFile.SAVE_VERSION) && folders().none(::holdsTheSave)) stage()
+        if ((isDue(now) || versionOf(state) < FullCopyFile.SAVE_VERSION) && folders().none(::holdsTheSave)) stage()
     }
 
     /** After that load: [loaded] false = the save was damaged and no state to go back to. */
@@ -83,6 +81,21 @@ object SaveHistory {
         }
         return State(now) in states()
     }
+
+    /**
+     * The weekly state of a process that stays open. An import or an edit is one job of the core thread and
+     * ends in a save: between two jobs the files on the disk are whole. An unchanged save is not kept again.
+     */
+    internal fun keepIfDue(modes: Int, now: Long = nowMs()): Boolean =
+        LocalData.keeps && !FullCopy.waits && isDue(now) && files.all { Path(save, it).exists() } && folders().none(::holdsTheSave) && keepNow(modes, now)
+
+    /** [keepIfDue] for the model that is open. @throws CoreBusyException */
+    fun keepWhileOpen(): Boolean = CoreService.onCoreThread {
+        CoreService.isCoreInitialized && CoreService.isRunning && keepIfDue(CoreService.instance.getModes())
+    }
+
+    /** A state of a clock that ran ahead must not stop them until that day comes. */
+    private fun isDue(now: Long): Boolean = states().firstOrNull { it.takenMs <= now }.let { it == null || now - it.takenMs >= EVERY_MS }
 
     private fun holdsTheSave(folder: Path): Boolean =
         files.all { name -> Path(folder, name).let { it.exists() && it.readBytes().contentEquals(Path(save, name).readBytes()) } }

@@ -118,6 +118,23 @@ class SaveHistoryTest {
         assertEquals(listOf(1021L, 14L, 7L, 0L), kept())
     }
 
+    /** Nobody starts it again for weeks: the open app makes the weekly one, of a changed save only. */
+    @Test
+    fun anOpenAppKeepsOneAWeekToo() {
+        save("at the start")
+        load(start)
+        save("day 3")
+        assertFalse(SaveHistory.keepIfDue(1, start + 3 * day))
+        save("day 7")
+        assertTrue(SaveHistory.keepIfDue(1, start + 7 * day))
+        assertFalse(SaveHistory.keepIfDue(1, start + 7 * day + 1))
+        assertFalse(SaveHistory.keepIfDue(1, start + 14 * day))
+        assertEquals(listOf(7L, 0L), kept())
+        save("private")
+        LocalData.set(false)
+        assertFalse(SaveHistory.keepIfDue(1, start + 21 * day))
+    }
+
     @Test
     fun oneSaveIsKeptOnceHoweverOftenItIsRead() {
         for (w in 0..3L) {
