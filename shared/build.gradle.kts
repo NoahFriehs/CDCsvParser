@@ -150,6 +150,18 @@ val buildDesktopCore by tasks.registering(Exec::class) {
 }
 
 tasks.named<Test>("desktopTest") {
+    // The shared tests read numbers in English, as on Android.
+    systemProperty("user.language", "en")
+    systemProperty("user.country", "US")
+    exclude("**/DesktopCoreTest*")
+}
+
+/** The whole app with the real core: a process of its own, since it fills the app's singletons. */
+val desktopAppTest by tasks.registering(Test::class) {
+    val all = tasks.named<Test>("desktopTest").get()
+    testClassesDirs = all.testClassesDirs
+    classpath = all.classpath
+    include("**/DesktopCoreTest*")
     dependsOn(buildDesktopCore)
     // The JVM hands the user's locale to C code: a decimal comma there would reach the core.
     environment("LC_ALL", "de_AT.UTF-8")
