@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
 import at.msd.friehs_bicha.cdcsvparser.core.CoreCodec.Companion.RS
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.ImportDispatch
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.LocalData
@@ -36,6 +37,7 @@ class FullCopyTest {
     private class FileCore(private val dir: () -> File) : CoreNative {
         var rows = emptyList<String>()
         var sheet = emptyList<String>()
+        var onLoad: () -> Unit = {}
         override fun staticPrice(symbol: String) = 0.0
 
         private fun read(): Boolean {
@@ -59,7 +61,7 @@ class FullCopyTest {
             val fields = payload.decodeToString().split(RS)
             return when (verb) {
                 CoreCodec.INIT -> if (fields[1].isEmpty() || read()) "1" else "0"
-                CoreCodec.LOAD -> "OK".also { read() }
+                CoreCodec.LOAD -> "OK".also { read(); onLoad() }
                 CoreCodec.SAVE -> "1".also { save() }
                 // Like the core: entries are stored as they change, wherever the save lies.
                 CoreCodec.SHEET_CLEAR -> "OK".also { sheet = emptyList(); if (dir().exists()) save() }
@@ -219,6 +221,28 @@ class FullCopyTest {
         assertFalse(UiPrefs.allocationExpanded)
         assertTrue(UiPrefs.secureScreens)
         assertNothingLeft()
+    }
+
+    @Test
+    fun nothingOfTheModelBeforeFollowsTheCopy() = runBlocking {
+        // Swiped away with the undo note still up: its timer must not take the copy's file of that name.
+        ImportDispatch.pendingDeletes.add("new.csv")
+        CoreService.lastFailedLines = 3
+        assertEquals(FullCopy.Opened.DONE, FullCopy.open(copy()))
+        assertFalse(ImportDispatch.pendingDeletes.due("new.csv"))
+        assertEquals(0, CoreService.lastFailedLines)
+    }
+
+    @Test
+    fun aRollbackThatFailsIsAnAnswerNotACrash() = runBlocking {
+        // The old files cannot return: a folder stands where one of them belongs, and it is not empty.
+        core.onLoad = { File(tmp.root, "old.csv/x").mkdirs() }
+        assertEquals(FullCopy.Opened.NOTHING_CHANGED, FullCopy.open(copy(state = "BROKEN")))
+        core.onLoad = {}
+        // What is needed to try again at the next start is still there.
+        File(tmp.root, "old.csv").deleteRecursively()
+        FullCopy.finishInterrupted()
+        assertOld()
     }
 
     @Test

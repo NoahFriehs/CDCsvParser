@@ -613,7 +613,7 @@ class CoreService private constructor() {
         }
 
         /** What the last parse said of its file: nothing of it holds for an emptied model. */
-        private fun forgetLastParse() {
+        internal fun forgetLastParse() {
             lastFailedLines = 0
             lastParseBudgetCut = false
             lastParseUnprocessedRows = 0

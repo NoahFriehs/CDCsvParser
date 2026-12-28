@@ -3,6 +3,7 @@ package at.msd.friehs_bicha.cdcsvparser.core
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.CcDeepLedger
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
+import at.msd.friehs_bicha.cdcsvparser.ui.nav.ImportDispatch
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import at.msd.friehs_bicha.cdcsvparser.util.PasswordCipher
@@ -32,6 +33,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * "Save everything to a file" and "Open a saved file": the core's save, the
@@ -59,6 +61,7 @@ object FullCopy {
     private const val DONE = "done"
 
     private const val SETTINGS_WAIT_MS = 5_000L
+    private val EXCHANGE_LIMIT = 9.minutes
 
     private val saveFiles = setOf("wallets", "cardWallets", "state")
     // The month's count of paid calls belongs to this device's key.
@@ -141,7 +144,8 @@ object FullCopy {
         val files = content.files.filter { known(it.name) }
         if (files.size < content.files.size) FileLog.w(TAG, "${content.files.size - files.size} unknown file(s) of the copy left out.")
         if (!LocalData.keeps || saveFiles.any { name -> files.none { it.name == "$SAVE/$name" } }) return@withContext Opened.NOTHING_CHANGED
-        val opened = CoreService.onCoreThread { replaceWith(content, files) }
+        // Not the short limit of a screen's read: given up while it runs, it would replace everything after "nothing changed".
+        val opened = CoreThread.run(EXCHANGE_LIMIT) { replaceWith(content, files) }
         if (opened == Opened.DONE) runCatching { wipeHooks?.forgetSyncProgress() }.onFailure { FileLog.w(TAG, "The connected sources did not start over: $it") }
         opened
     }
@@ -174,8 +178,14 @@ object FullCopy {
         }
         if (!loaded) {
             FileLog.e(TAG, "The copy did not load; the files from before are put back.")
-            CoreService.codec.sheetClear()
-            putBack()
+            try {
+                CoreService.codec.sheetClear()
+                putBack()
+            } catch (e: Exception) {
+                // The state stays: the next start tries again.
+                FileLog.e(TAG, "Putting the files back failed: $e")
+                return Opened.NOTHING_CHANGED
+            }
             QuoteStores.rereadAll()
             core.load(CoreService.savePath)
             CoreService.isRunning = wasRunning
@@ -186,6 +196,9 @@ object FullCopy {
         mark(DONE)
         finish()
         JobOrigin.modelReplaced()
+        // Of the model before: a deletion that waits for its undo time, and what the last import had to say.
+        files.forEach { ImportDispatch.pendingDeletes.callOff(it.name) }
+        CoreService.forgetLastParse()
         QuoteStores.rereadAll()
         PriceHistoryPass.reset()
         CoreService.isRunning = true
