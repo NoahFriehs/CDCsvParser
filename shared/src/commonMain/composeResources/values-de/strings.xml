@@ -1091,6 +1091,12 @@
     <string name="settings_summary_advanced">Schlüssel der Kursdienste, Protokoll</string>
     <string name="settings_signed_in">Angemeldet: Ihre Daten können in der Cloud gesichert werden.</string>
     <string name="settings_sign_in_hint">Optional. Melden Sie sich an, um Ihre Daten in der Cloud zu sichern. Um sie auf einem anderen Gerät wiederherzustellen, schützen Sie die Sicherung mit einem Passwort.</string>
+    <string name="language_title">Sprache</string>
+    <string name="language_hint">Gilt ab dem nächsten Start der App</string>
+    <string name="language_system">Wie das System</string>
+    <string name="pc_data_folder">Ihre Daten liegen unverschlüsselt in %1$s. Andere Benutzerkonten dieses Computers können sie nicht lesen, Programme, die Sie starten, schon – auch gespeicherte API-Schlüssel.</string>
+    <string name="pc_keep_data_local_hint">Zeigt Ihre letzten Daten sofort</string>
+    <string name="pc_keep_nothing_hint">Ihre Daten sind weg, sobald die App geschlossen wird</string>
     <string name="settings_display_privacy">Anzeige und Privatsphäre</string>
     <string name="export_data_hint">Eine CSV mit allem Importierten und Erfassten, zum Aufbewahren oder erneuten Import</string>
     <string name="delete_price_caches_hint">Kurse werden beim nächsten Bedarf neu geladen</string>
@@ -1778,7 +1784,7 @@
     <string name="cloud_backup_failed">Das letzte Speichern hat nicht geklappt. Tippen Sie, um es erneut zu versuchen.</string>
     <string name="cloud_backup_too_large">Ihre Daten sind zu groß für eine Cloud-Sicherung. Die Sicherung in der Cloud bleibt, wie sie war.</string>
     <string name="full_copy_save">Alles in eine Datei sichern</string>
-    <string name="full_copy_save_hint">Dateien, Einträge, Einstellungen und Kurse, mit einem Passwort verschlüsselt. Für ein anderes Handy oder als Sicherung ohne Cloud</string>
+    <string name="full_copy_save_hint">Dateien, Einträge, Einstellungen und Kurse, mit einem Passwort verschlüsselt. Für ein anderes Gerät oder als Sicherung ohne Cloud</string>
     <string name="full_copy_open">Gesicherte Datei öffnen</string>
     <string name="full_copy_open_hint">Ersetzt alles in der App durch den Inhalt der Datei</string>
     <string name="full_copy_password">Passwort</string>

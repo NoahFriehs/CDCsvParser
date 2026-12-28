@@ -83,7 +83,7 @@ object FullCopy {
     /** What stays as it is on the device that opens a copy. */
     internal val KEPT_SETTINGS = setOf(
         PreferenceHelper.IS_DATA_LOCAL, PreferenceHelper.KEEP_NOTHING, PreferenceHelper.FAST_START_ENABLED,
-        PreferenceHelper.PRIVACY_MODE, PreferenceHelper.SECURE_SCREENS, PreferenceHelper.ASSISTANT_CONSENT_HOST,
+        PreferenceHelper.PRIVACY_MODE, PreferenceHelper.SECURE_SCREENS, PreferenceHelper.LANGUAGE, PreferenceHelper.ASSISTANT_CONSENT_HOST,
         PreferenceHelper.LOG_FILENAME, PreferenceHelper.MAX_LOG_LEVEL, PreferenceHelper.IS_FIRST_START, PreferenceHelper.OPEN_PICK,
         PreferenceHelper.CG_API_KEY, PreferenceHelper.CC_API_KEY, PreferenceHelper.LLM_API_KEY,
         PreferenceHelper.CLOUD_KEY_MODEL, PreferenceHelper.CLOUD_PASSWORD, PreferenceHelper.CLOUD_REVISIONS,

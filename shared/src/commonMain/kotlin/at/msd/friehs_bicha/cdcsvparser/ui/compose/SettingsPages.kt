@@ -21,6 +21,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -57,8 +59,14 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_data_local_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_nothing
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_nothing_blocks_start
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_nothing_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.language_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.language_system
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.language_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.logout
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.more_alerts_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.pc_data_folder
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.pc_keep_data_local_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.pc_keep_nothing_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.privacy_mode_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.privacy_mode_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.profiles_hint
@@ -80,6 +88,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings_summary_sources
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.summary_delta_basis_30d_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.summary_delta_basis_30d_title
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.setPrivacy
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.pcSettings
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceStore
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
@@ -130,7 +139,8 @@ internal fun SettingsHome(
         if (shown) {
             CategoryRow(entry.icon, stringResource(entry.title), summaries.getValue(entry)) { onOpenPage(entry) }
         }
-        if (entry == SettingsPage.SOURCES) {
+        // A PC delivers none yet, and nothing checks the alerts there.
+        if (entry == SettingsPage.SOURCES && pcSettings == null) {
             CategoryRow(
                 Res.drawable.ic_notifications_24,
                 stringResource(Res.string.settings_page_notifications),
@@ -249,16 +259,19 @@ internal fun DisplayPage(deltaBasis30d: Boolean, onDeltaBasis30dChange: (Boolean
         enabled = true,
         onCheckedChange = { setPrivacy(it) },
     )
-    SwitchRow(
-        label = stringResource(Res.string.secure_screens_title),
-        supporting = stringResource(Res.string.secure_screens_hint),
-        checked = SecureScreens.enabled,
-        enabled = true,
-        onCheckedChange = { on ->
-            SecureScreens.set(on)
-            PreferenceStore.saveInBackground { UiPrefs.secureScreens = on }
-        },
-    )
+    // No desktop system keeps a window out of screenshots.
+    if (pcSettings == null) {
+        SwitchRow(
+            label = stringResource(Res.string.secure_screens_title),
+            supporting = stringResource(Res.string.secure_screens_hint),
+            checked = SecureScreens.enabled,
+            enabled = true,
+            onCheckedChange = { on ->
+                SecureScreens.set(on)
+                PreferenceStore.saveInBackground { UiPrefs.secureScreens = on }
+            },
+        )
+    }
     SwitchRow(
         label = stringResource(Res.string.summary_delta_basis_30d_title),
         supporting = stringResource(Res.string.summary_delta_basis_30d_hint),
@@ -268,6 +281,35 @@ internal fun DisplayPage(deltaBasis30d: Boolean, onDeltaBasis30dChange: (Boolean
     )
     Spacer(Modifier.height(16.dp))
     DisplayCurrencySection()
+    if (pcSettings != null) LanguageSection()
+}
+
+/** The app's language on a PC: a phone has this in its own settings. */
+@Composable
+private fun LanguageSection() {
+    var chosen by remember { mutableStateOf(UiPrefs.language) }
+    val options = listOf("" to stringResource(Res.string.language_system), "de" to "Deutsch", "en" to "English")
+    Spacer(Modifier.height(16.dp))
+    Text(stringResource(Res.string.language_title), style = MaterialTheme.typography.bodyLarge)
+    Text(
+        text = stringResource(Res.string.language_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(8.dp))
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+        options.forEachIndexed { index, (tag, label) ->
+            SegmentedButton(
+                selected = tag == chosen,
+                onClick = {
+                    chosen = tag
+                    PreferenceStore.saveInBackground { UiPrefs.language = tag }
+                },
+                shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                modifier = Modifier.a11yTarget(),
+            ) { Text(label) }
+        }
+    }
 }
 
 /** The two halves of a full copy. */
@@ -289,7 +331,11 @@ internal fun DataPage(
     SwitchRow(
         label = stringResource(Res.string.keep_data_local),
         supporting = stringResource(
-            if (keepNothing) Res.string.keep_nothing_blocks_start else Res.string.keep_data_local_hint,
+            when {
+                keepNothing -> Res.string.keep_nothing_blocks_start
+                pcSettings != null -> Res.string.pc_keep_data_local_hint
+                else -> Res.string.keep_data_local_hint
+            },
         ),
         checked = keepLocal && !keepNothing,
         enabled = !keepNothing,
@@ -297,7 +343,7 @@ internal fun DataPage(
     )
     SwitchRow(
         label = stringResource(Res.string.keep_nothing),
-        supporting = stringResource(Res.string.keep_nothing_hint),
+        supporting = stringResource(if (pcSettings != null) Res.string.pc_keep_nothing_hint else Res.string.keep_nothing_hint),
         checked = keepNothing,
         enabled = true,
         onCheckedChange = onKeepNothingChange,
@@ -330,6 +376,14 @@ internal fun DataPage(
         supporting = stringResource(Res.string.delete_price_caches_hint),
         onClick = onDeletePriceCaches,
     )
+    pcSettings?.let {
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = stringResource(Res.string.pc_data_folder, it.dataFolder),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
 
 /** The price providers' keys, entered at run time. */

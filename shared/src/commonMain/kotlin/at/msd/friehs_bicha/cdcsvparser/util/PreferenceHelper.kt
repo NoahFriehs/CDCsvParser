@@ -45,6 +45,7 @@ object PreferenceHelper {
     const val ASSISTANT_CONSENT_HOST = "assistant_consent_host"
     const val SECURE_SCREENS = "secure_screens"
     const val DISPLAY_CURRENCY = "display_currency"
+    const val LANGUAGE = "language"
     const val MAX_LOG_LEVEL = "MAX_LOG_LEVEL"
     const val IS_FIRST_START = "IS_FIRST_START"
     // User-supplied price API keys (Settings -> API keys).

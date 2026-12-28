@@ -7,12 +7,15 @@ import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.WipeHooks
 import at.msd.friehs_bicha.cdcsvparser.core.clearStoredData
+import at.msd.friehs_bicha.cdcsvparser.core.refreshPricesIfStale
 import at.msd.friehs_bicha.cdcsvparser.core.wipeHooks
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.DisplayRates
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DisplayLocale
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.AppStart
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.PcSettings
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.isDebugBuild
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.pcSettings
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 import at.msd.friehs_bicha.cdcsvparser.util.DesktopPdfText
 import at.msd.friehs_bicha.cdcsvparser.util.KeyFileCipher
@@ -25,12 +28,15 @@ import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.SecretStore
 import at.msd.friehs_bicha.cdcsvparser.util.SecureScreens
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
+import at.msd.friehs_bicha.cdcsvparser.util.stepCatching
 import at.msd.friehs_bicha.cdcsvparser.util.sweepTempFiles
 import at.msd.friehs_bicha.cdcsvparser.util.toKotlinxPath
 import java.io.File
+import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -69,6 +75,7 @@ object DesktopApp {
         SecretStore.cipherProvider = { KeyFileCipher(File(folder, "secrets.key")) }
         PdfText.extractor = DesktopPdfText
         isDebugBuild = debug
+        pcSettings = PcSettings(folder.path)
         val settings = PreferenceDataStoreFactory.create(PreferenceStore.onCorruption) { File(folder, PreferenceStore.DATASTORE_FILE) }
         wipeHooks = DesktopWipeHooks(settings)
         PreferenceStore.init(settings, NoLegacyPrefs)
@@ -83,6 +90,24 @@ object DesktopApp {
         DisplayLocale.refresh()
         background.launch { DisplayRates.loadAndRefresh() }
         AppStart.ensureStarted(Core)
+        background.launch {
+            while (true) {
+                delay(PRICE_REFRESH_MS)
+                stepCatching { CoreService.refreshPricesIfStale() }.onFailure { FileLog.w("DesktopApp", "Price refresh failed: $it") }
+            }
+        }
+    }
+
+    /** A window can stay open for days without being touched: its prices follow like a phone's in the background. */
+    private const val PRICE_REFRESH_MS = 6 * 60 * 60 * 1000L
+
+    private val systemLocale: Locale = Locale.getDefault()
+
+    /** The app's own language when one is chosen, with the region of the system where that speaks it. */
+    internal fun localeFor(language: String, system: Locale): Locale = when (language) {
+        "", system.language -> system
+        "de" -> Locale("de", "AT")
+        else -> Locale.forLanguageTag(language)
     }
 
     /** Before the process ends: what is still being written, at most [limitMs]. */
@@ -97,6 +122,8 @@ object DesktopApp {
     private fun applyStoredFlags() {
         Privacy.set(UiPrefs.privacyMode)
         SecureScreens.set(UiPrefs.secureScreens)
+        Locale.setDefault(localeFor(UiPrefs.language, systemLocale))
+        DisplayLocale.refresh()
     }
 
     /** Leaves an uncaught exception's stack in the app log. */

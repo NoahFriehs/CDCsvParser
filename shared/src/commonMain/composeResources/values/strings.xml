@@ -1101,6 +1101,12 @@
     <string name="settings_summary_advanced">Price API keys, logs</string>
     <string name="settings_signed_in">Signed in: your data can be backed up to the cloud.</string>
     <string name="settings_sign_in_hint">Optional. Sign in to back up your data to the cloud. To restore it on another device, protect the backup with a password.</string>
+    <string name="language_title">Language</string>
+    <string name="language_hint">Applies the next time you start the app</string>
+    <string name="language_system">As the system</string>
+    <string name="pc_data_folder">Your data lies in %1$s, not encrypted. Other accounts of this computer cannot read it; programs that you run can, stored API keys included.</string>
+    <string name="pc_keep_data_local_hint">Shows your last data at once</string>
+    <string name="pc_keep_nothing_hint">Your data is gone when the app closes</string>
     <string name="settings_display_privacy">Display and privacy</string>
     <string name="export_data_hint">A CSV of everything imported and entered, to keep or import again</string>
     <string name="delete_price_caches_hint">Prices are fetched again the next time they are needed</string>
@@ -1788,7 +1794,7 @@
     <string name="cloud_backup_failed">The last save did not work. Tap to try again.</string>
     <string name="cloud_backup_too_large">Your data is too large for one cloud backup. The backup in the cloud stays as it was.</string>
     <string name="full_copy_save">Save everything to a file</string>
-    <string name="full_copy_save_hint">Files, entries, settings and prices, encrypted with a password. For another phone or as a backup without the cloud</string>
+    <string name="full_copy_save_hint">Files, entries, settings and prices, encrypted with a password. For another device or as a backup without the cloud</string>
     <string name="full_copy_open">Open a saved file</string>
     <string name="full_copy_open_hint">Replaces everything in the app with the content of the file</string>
     <string name="full_copy_password">Password</string>

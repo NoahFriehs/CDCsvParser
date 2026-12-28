@@ -12,6 +12,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.CHART_SCOPE
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.CHART_VIEW
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.DELTA_BASIS_30D
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.DISPLAY_CURRENCY
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.LANGUAGE
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.PRIVACY_MODE
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.RAISE_ALERTS
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.SECURE_SCREENS
@@ -100,6 +101,11 @@ object UiPrefs {
     var raiseAlerts: Boolean
         get() = PreferenceStore.bool(RAISE_ALERTS, false)
         set(value) = PreferenceStore.write(RAISE_ALERTS, value)
+
+    /** The language of the app on a PC ("de", "en"); "" = the system's. Read at the start. */
+    var language: String
+        get() = PreferenceStore.str(LANGUAGE) ?: ""
+        set(value) = PreferenceStore.write(LANGUAGE, value)
 
     /** The currency amounts are shown in (ISO code; "EUR" = the core's own). */
     var displayCurrency: String
