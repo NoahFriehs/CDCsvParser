@@ -31,9 +31,11 @@ import at.msd.friehs_bicha.cdcsvparser.ui.platform.pickedFileOf
 import java.awt.Dimension
 import java.awt.EventQueue
 import java.awt.GraphicsEnvironment
+import java.awt.image.BufferedImage
 import java.io.File
 import java.net.URI
 import java.util.Properties
+import javax.imageio.ImageIO
 import kotlin.system.exitProcess
 import org.jetbrains.compose.resources.painterResource
 
@@ -76,6 +78,7 @@ fun main(args: Array<String>) {
             DisposableEffect(window) {
                 window.minimumSize = Dimension((MIN_WIDTH * place.scale).toInt(), (MIN_HEIGHT * place.scale).toInt())
                 dialogOwner = window
+                DesktopApp.trayPicture = trayPicture()
                 val comeForward = {
                     EventQueue.invokeLater {
                         state.isMinimized = false
@@ -95,6 +98,11 @@ fun main(args: Array<String>) {
     }
     exitProcess(0)
 }
+
+/** The program's own icon beside the clock; Windows scales it. */
+private fun trayPicture(): BufferedImage? = runCatching {
+    Thread.currentThread().contextClassLoader.getResourceAsStream("tray.png")?.use(ImageIO::read)
+}.getOrNull()
 
 /** What Java scales windows by on its own. */
 private fun javaScale(): Float = runCatching {

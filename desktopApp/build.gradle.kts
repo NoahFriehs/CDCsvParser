@@ -15,6 +15,9 @@ dependencies {
 
 kotlin { jvmToolchain(17) }
 
+// The picture beside the clock on Windows.
+tasks.processResources { from("icons/icon.png") { rename { "tray.png" } } }
+
 // The core's library travels in the package and is loaded by its place there.
 val coreFiles = layout.buildDirectory.dir("coreFiles")
 val copyCore by tasks.registering(Copy::class) {

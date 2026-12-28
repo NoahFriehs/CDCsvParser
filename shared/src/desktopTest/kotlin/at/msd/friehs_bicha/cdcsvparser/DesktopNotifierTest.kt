@@ -2,6 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser
 
 import at.msd.friehs_bicha.cdcsvparser.alerting.AlertMessage
 import at.msd.friehs_bicha.cdcsvparser.alerting.DesktopNotifier
+import at.msd.friehs_bicha.cdcsvparser.alerting.WindowsBalloon
 import at.msd.friehs_bicha.cdcsvparser.logging.TerminalLog
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.RequestedScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ScreenRequest
@@ -50,6 +51,25 @@ class DesktopNotifierTest {
         assertNull(DesktopNotifier.find(Files.createTempDirectory("empty").toString()))
         val none = DesktopNotifier(null) { error("nothing to start") }
         assertFalse(none.available || none.post(message))
+    }
+
+    /** Windows has no notify-send: its own way is asked first, and a refusal is no sent alert. */
+    @Test
+    fun windowsGetsItsOwnNotification() {
+        val seen = mutableListOf<AlertMessage>()
+        var click = {}
+        val notifier = DesktopNotifier(null, balloon = { m, clicked -> seen += m; click = clicked; true }) { error("no program there") }
+        var forward = 0
+        notifier.onClick = { forward++ }
+        assertTrue(notifier.available && notifier.post(message))
+        assertEquals(listOf(message), seen)
+        click()
+        assertEquals(1 to RequestedScreen.NET_WORTH, forward to ScreenRequest.screen.value)
+        ScreenRequest.done(RequestedScreen.NET_WORTH)
+        assertFalse(DesktopNotifier(null, balloon = { _, _ -> false }) { error("no program there") }.post(message))
+        assertFalse(WindowsBalloon.available("Linux") { true } || WindowsBalloon.available("Windows 11") { false } || !WindowsBalloon.available("Windows 11") { true })
+        assertEquals("a".repeat(62) + "\u2026", WindowsBalloon.cut("a".repeat(64), WindowsBalloon.TITLE))
+        assertEquals("a".repeat(63), WindowsBalloon.cut("a".repeat(63), WindowsBalloon.TITLE))
     }
 
     @Test

@@ -10,15 +10,17 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /**
- * The core's alerts as notifications of the Linux desktop, through its
- * `notify-send`: the JVM's own way (a tray icon) shows nothing under Wayland.
- * null [program] = this system has none, and the alerts page is not offered.
+ * The core's alerts as notifications of the desktop: on Linux through its
+ * `notify-send` (the JVM's own way, a tray icon, shows nothing under Wayland),
+ * on Windows through [balloon]. Neither = the alerts page is not offered.
  */
 class DesktopNotifier(
     private val program: File? = find(),
+    /** Shows one and calls back on a click; false = refused. */
+    private val balloon: ((AlertMessage, () -> Unit) -> Boolean)? = null,
     private val start: (List<String>) -> Process = { ProcessBuilder(it).redirectError(ProcessBuilder.Redirect.DISCARD).start() },
 ) {
-    val available: Boolean get() = program != null
+    val available: Boolean get() = program != null || balloon != null
 
     /** Brings the window forward once a notification was clicked. */
     @Volatile
@@ -35,6 +37,7 @@ class DesktopNotifier(
     }
 
     internal fun post(message: AlertMessage): Boolean {
+        balloon?.let { show -> return show(message) { clicked(message.screen) } }
         val path = program?.path ?: return false
         // An older program knows neither the id nor the click: better a plain notification than none.
         return run(commandFor(message, path, shown[keyOf(message)]), message) || run(plainCommandFor(message, path), message)

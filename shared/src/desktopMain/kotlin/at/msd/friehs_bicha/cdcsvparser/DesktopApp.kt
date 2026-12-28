@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import at.msd.friehs_bicha.cdcsvparser.alerting.DesktopNotifier
+import at.msd.friehs_bicha.cdcsvparser.alerting.WindowsBalloon
 import at.msd.friehs_bicha.cdcsvparser.core.BackgroundPass
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
@@ -40,6 +41,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.nowMs
 import at.msd.friehs_bicha.cdcsvparser.util.stepCatching
 import at.msd.friehs_bicha.cdcsvparser.util.sweepTempFiles
 import at.msd.friehs_bicha.cdcsvparser.util.toKotlinxPath
+import java.awt.image.BufferedImage
 import java.io.File
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
@@ -141,7 +143,14 @@ object DesktopApp {
     }
 
     /** Shows the alerts that check fires; the window sets what a click does. */
-    val notifier by lazy { DesktopNotifier() }
+    val notifier by lazy {
+        DesktopNotifier(balloon = if (WindowsBalloon.available()) WindowsBalloon(trayIcon)::show else null)
+    }
+
+    /** The picture beside the clock on Windows; the window sets it before the first alert. */
+    @Volatile
+    var trayPicture: BufferedImage? = null
+    private val trayIcon = { trayPicture ?: BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB) }
 
     private const val FIRST_CHECK_MS = 90_000L
 
