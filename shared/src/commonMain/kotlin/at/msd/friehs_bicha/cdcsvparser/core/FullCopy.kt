@@ -179,7 +179,8 @@ object FullCopy {
         if (!loaded) {
             FileLog.e(TAG, "The copy did not load; the files from before are put back.")
             try {
-                CoreService.codec.sheetClear()
+                // Only while every old file waits aside: one still in its place must not be stored over.
+                if (state() == SWAP) CoreService.codec.sheetClear()
                 putBack()
             } catch (e: Exception) {
                 // The state stays: the next start tries again.
@@ -223,6 +224,9 @@ object FullCopy {
         Path(new, SETTINGS).writeAtomic(content.settings.toString().encodeToByteArray(), durable = true)
     }
 
+    /** How far an exchange got; null = none has begun. */
+    private fun state(): String? = Path(home, OLD, STATE).let { if (it.exists()) it.readText() else null }
+
     private fun mark(state: String) = Path(home, OLD, STATE).writeAtomic(state.encodeToByteArray(), durable = true)
 
     private fun putAside() {
@@ -239,7 +243,9 @@ object FullCopy {
 
     /** What came in goes, what was put aside returns. Can be ended anywhere and started again. */
     private fun putBack() {
-        if (Path(home, OLD, STATE).readText() == SWAP) {
+        // Without a state nothing has left its place.
+        val state = state() ?: return clean()
+        if (state == SWAP) {
             (present() + saveDir.listFiles().orEmpty()).forEach { it.deleteRecursively() }
             mark(ASIDE)
         }
@@ -276,9 +282,8 @@ object FullCopy {
     /** Puts an exchange right that its process did not survive. The first core job of a process, before anything reads the save. */
     internal fun finishInterrupted() {
         if (!AppDirs.ready) return
-        val state = Path(home, OLD, STATE)
         try {
-            when (if (state.exists()) state.readText() else null) {
+            when (state()) {
                 null -> if (Path(home, NEW).exists() || Path(home, OLD).exists()) clean()
                 DONE -> {
                     FileLog.w(TAG, "Finishing the opening of a copy that was interrupted.")

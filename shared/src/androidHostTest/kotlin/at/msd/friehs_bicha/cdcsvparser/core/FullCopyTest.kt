@@ -12,6 +12,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.passwordCipher
 import kotlinx.coroutines.runBlocking
 import kotlinx.io.files.Path
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.After
@@ -241,6 +242,29 @@ class FullCopyTest {
         core.onLoad = {}
         // What is needed to try again at the next start is still there.
         File(tmp.root, "old.csv").deleteRecursively()
+        FullCopy.finishInterrupted()
+        assertOld()
+    }
+
+    @Test
+    fun anExchangeThatCannotBeginKeepsTheEntries() = runBlocking {
+        // The new files are written, then nothing more can be created: the old ones never left their places.
+        val settings = copy().settings
+        val lastWritten = object : Map<String, JsonElement> by settings {
+            override val entries get() = settings.entries.also { tmp.root.setWritable(false) }
+        }
+        core.onLoad = { tmp.root.setWritable(true) }
+        try {
+            val content = copy().let { FullCopyFile.Content(it.modes, JsonObject(lastWritten), it.files) }
+            assertEquals(FullCopy.Opened.NOTHING_CHANGED, FullCopy.open(content))
+        } finally {
+            tmp.root.setWritable(true)
+            core.onLoad = {}
+        }
+        repeat(4) { CoreService.onCoreThread { } }
+        assertEquals(listOf("loan"), core.sheet)
+        // The next save writes what the core holds.
+        CoreService.instance.save(CoreService.savePath)
         FullCopy.finishInterrupted()
         assertOld()
     }
