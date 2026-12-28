@@ -57,6 +57,7 @@ add_library(${CMAKE_PROJECT_NAME} SHARED
         Wallet/Wallet.cpp
         Util/Util.h
         DataHolder.cpp
+        DataHolderQueries.cpp
         E1kv.cpp
         Income.cpp
         LookThrough.cpp
@@ -70,6 +71,7 @@ add_library(${CMAKE_PROJECT_NAME} SHARED
         TransactionManager.cpp
         TransactionManagerAppend.cpp
         TransactionManagerBrokers.cpp
+        TransactionManagerMapped.cpp
         TransactionManagerLedger.cpp
         TransactionManagerRestore.cpp
         TransactionManagerSeries.cpp
