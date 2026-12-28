@@ -54,7 +54,13 @@ object NetWorthOrigin {
     )
 
     /** The nodes carry their [Part]'s name as id and label: the screen names them, so they follow its language. */
-    fun build(f: Figures): Origin? {
+    fun build(figures: Figures): Origin? {
+        // More tax than dividends (an accumulating fund), or rewards taken back: no source of money and no part of
+        // the right side either, so it lowers the price result, which holds what nothing else names.
+        val f = figures.copy(
+            incomeEur = figures.incomeEur.coerceAtLeast(0.0),
+            rewards = figures.rewards.takeIf { it.total >= 0.0 } ?: Split(0.0, 0.0, 0.0),
+        )
         val own = f.putIn.copy(cashEur = f.putIn.cashEur - f.incomeEur)
         val result = f.portfolioEur - own.total - f.rewards.total - f.incomeEur - f.unknownEur
         val crypto = f.cryptoEur - f.putIn.cryptoEur - f.rewards.cryptoEur

@@ -18,6 +18,18 @@ class NetWorthOriginTest {
     private fun build(f: NetWorthOrigin.Figures) = NetWorthOrigin.build(f)
     private fun side(o: NetWorthOrigin.Origin, column: Int) = o.model.nodes.filter { it.column == column }.associate { it.label to it.value }
 
+    @Test
+    fun taxAboveTheDividendsAndRewardsTakenBackKeepBothSidesEqual() {
+        // An accumulating fund: tax withheld, nothing paid out.
+        val taxed = build(figures.copy(incomeEur = -36.01))!!
+        assertBalanced(taxed)
+        assertEquals(null, side(taxed, 0)["INCOME"])
+        assertEquals(600.0 + 400.0 + 100.0, taxed.own.total, 1e-9)
+        assertBalanced(build(figures.copy(rewards = Split(-20.0, 0.0, 0.0)))!!)
+        // The split of the price result adds up to the node.
+        assertEquals(side(taxed, 0).getValue("GAIN"), taxed.prices.total, 1e-9)
+    }
+
     private fun assertBalanced(o: NetWorthOrigin.Origin) {
         assertEquals(side(o, 0).values.sum(), side(o, 2).values.sum(), 1e-6)
         assertEquals(o.model.assetsTotal, side(o, 0).values.sum(), 1e-6)
