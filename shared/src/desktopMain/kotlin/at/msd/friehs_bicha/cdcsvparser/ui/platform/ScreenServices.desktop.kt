@@ -29,14 +29,16 @@ var dialogOwner: Frame? = null
 
 @Composable
 actual fun rememberFilePicker(onPicked: (List<PickedFile>) -> Unit): () -> Unit = {
-    val dialog = FileDialog(dialogOwner, "", FileDialog.LOAD).apply { isMultipleMode = true; isVisible = true }
-    onPicked(dialog.files.map(::pickedFileOf))
+    val files = WindowsFileDialog.show(dialogOwner, suggestedName = null)
+        ?: FileDialog(dialogOwner, "", FileDialog.LOAD).apply { isMultipleMode = true; isVisible = true }.files.asList()
+    onPicked(files.map(::pickedFileOf))
 }
 
 @Composable
 actual fun rememberFileSaver(mimeType: String, onTarget: (SaveTarget?) -> Unit): (suggestedName: String) -> Unit = { name ->
-    val dialog = FileDialog(dialogOwner, "", FileDialog.SAVE).apply { file = name; isVisible = true }
-    onTarget(dialog.files.firstOrNull()?.let(::FileTarget))
+    val files = WindowsFileDialog.show(dialogOwner, name)
+        ?: FileDialog(dialogOwner, "", FileDialog.SAVE).apply { file = name; isVisible = true }.files.asList()
+    onTarget(files.firstOrNull()?.let(::FileTarget))
 }
 
 /** The old file stays until the new one is whole: it may be the only backup. */
