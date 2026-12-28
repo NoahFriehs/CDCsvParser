@@ -13,6 +13,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import at.msd.friehs_bicha.cdcsvparser.core.CoreBusyException
 import at.msd.friehs_bicha.cdcsvparser.core.FullCopy
+import at.msd.friehs_bicha.cdcsvparser.core.EntryMerge
 import at.msd.friehs_bicha.cdcsvparser.core.FullCopyFile
 import at.msd.friehs_bicha.cdcsvparser.core.SaveHistory
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
@@ -28,7 +29,13 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_opened
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_save_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_saved
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_too_new
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.merge_done
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.merge_done_partly
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.merge_failed
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.merge_nothing
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.merge_nothing_taken
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.EarlierStateDialog
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.EntryMergeDialog
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.FullCopyActions
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.FullCopyOpenDialog
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.FullCopySaveDialog
@@ -62,6 +69,9 @@ class FullCopyViewModel : ViewModel() {
         /** The password of a new copy. */
         data object AskNew : CopyStep
         data object Working : CopyStep
+
+        /** What to take over of a copy's entries. */
+        class AskMerge(val plan: EntryMerge.Plan) : CopyStep
 
         /** Which of [states] to go back to. */
         class AskEarlier(val states: List<SaveHistory.State>) : CopyStep
@@ -190,6 +200,50 @@ class FullCopyViewModel : ViewModel() {
         }
     }
 
+    /** Compares the copy's entries with this device's; asks what to take, or ends in [outcome]. */
+    fun compareEntries(header: FullCopyFile.Header, password: String) = work(Res.string.full_copy_not_opened) {
+        val content = withContext(Dispatchers.Default) { passwordCipher?.let { FullCopyFile.open(header, password, it) } }
+        if (content == null) {
+            CopyStep.AskOpen(header, wrongPassword = true)
+        } else {
+            val plan = FullCopy.compareEntries(content)
+            when {
+                plan == null -> null.also { outcome = Res.string.full_copy_not_opened }
+                plan.isEmpty -> null.also { outcome = Res.string.merge_nothing }
+                else -> CopyStep.AskMerge(plan)
+            }
+        }
+    }
+
+    fun takeEntries(entries: List<EntryMerge.Entry>) = work(Res.string.merge_failed) {
+        outcome = when {
+            entries.isEmpty() -> Res.string.merge_nothing_taken
+            FullCopy.takeEntries(entries) == 0 -> Res.string.merge_done
+            else -> Res.string.merge_done_partly
+        }
+        null
+    }
+
+    /** Runs [step] behind the progress dialog; it answers the next step, null = done. */
+    private fun work(failed: StringResource, step: suspend () -> CopyStep?) {
+        copyStep = CopyStep.Working
+        viewModelScope.launch {
+            var next: CopyStep? = null
+            try {
+                next = step()
+            } catch (e: CoreBusyException) {
+                outcome = Res.string.core_busy
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                FileLog.e("Settings-Copy", "Merging the copy failed: ${e::class.simpleName}: ${e.message}")
+                outcome = failed
+            } finally {
+                copyStep = next
+            }
+        }
+    }
+
     private suspend fun exchange(content: FullCopyFile.Content, createdMs: Long): StringResource {
         if (FullCopy.open(content) == FullCopy.Opened.NOTHING_CHANGED) return Res.string.full_copy_not_opened
         // The entries are the copy's now, as old as it is.
@@ -233,6 +287,7 @@ fun rememberFullCopy(snackbarHostState: SnackbarHostState, shellScope: Coroutine
             },
             onDismiss = viewModel::closeCopy,
         )
+        is FullCopyViewModel.CopyStep.AskMerge -> EntryMergeDialog(step.plan, onTake = viewModel::takeEntries, onDismiss = viewModel::closeCopy)
         is FullCopyViewModel.CopyStep.AskEarlier -> EarlierStateDialog(
             days = step.states.map { DateFormats.dayTime(localDateTimeOf(it.takenMs)) },
             onGoBack = { viewModel.goBackTo(step.states[it]) },
@@ -243,6 +298,7 @@ fun rememberFullCopy(snackbarHostState: SnackbarHostState, shellScope: Coroutine
             editedSince = step.editedSinceMs?.let { DateFormats.dayTime(localDateTimeOf(it)) },
             wrongPassword = step.wrongPassword,
             onOpen = { password -> viewModel.openCopy(step.header, password) },
+            onMerge = { password -> viewModel.compareEntries(step.header, password) },
             onDismiss = viewModel::closeCopy,
         )
     }

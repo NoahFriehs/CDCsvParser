@@ -39,6 +39,8 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_replace_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_save
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_save_note
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_wrong_password
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.merge_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.merge_open
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.SecureWhileShown
 import org.jetbrains.compose.resources.stringResource
 
@@ -90,6 +92,8 @@ internal fun FullCopyOpenDialog(
     editedSince: String?,
     wrongPassword: Boolean,
     onOpen: (password: String) -> Unit,
+    /** Only the entries made by hand, beside the ones here. */
+    onMerge: (password: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var password by remember { mutableStateOf("") }
@@ -101,6 +105,7 @@ internal fun FullCopyOpenDialog(
             Column(Modifier.pcVerticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(Res.string.full_copy_replace_note, day))
                 if (editedSince != null) Text(stringResource(Res.string.full_copy_edited_since, editedSince), color = MaterialTheme.colorScheme.error)
+                Text(stringResource(Res.string.merge_hint))
                 ApiKeyField(stringResource(Res.string.full_copy_password), password, { password = it }, { password = "" })
                 if (wrongPassword) {
                     Text(
@@ -116,7 +121,12 @@ internal fun FullCopyOpenDialog(
                 Text(stringResource(Res.string.full_copy_replace), color = MaterialTheme.colorScheme.error)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.a11yTarget()) { Text(stringResource(Res.string.cancel)) } },
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.a11yTarget()) { Text(stringResource(Res.string.cancel)) }
+            TextButton(onClick = { onMerge(password) }, enabled = password.isNotEmpty(), modifier = Modifier.a11yTarget()) {
+                Text(stringResource(Res.string.merge_open))
+            }
+        },
     )
 }
 

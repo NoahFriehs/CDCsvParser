@@ -8,6 +8,8 @@ import at.msd.friehs_bicha.cdcsvparser.util.PasswordCipher
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceStore
 import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
+import at.msd.friehs_bicha.cdcsvparser.util.TEMP_SUFFIX
+import at.msd.friehs_bicha.cdcsvparser.util.delete
 import at.msd.friehs_bicha.cdcsvparser.util.deleteRecursively
 import at.msd.friehs_bicha.cdcsvparser.util.exists
 import at.msd.friehs_bicha.cdcsvparser.util.isFile
@@ -20,6 +22,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.readBytes
 import at.msd.friehs_bicha.cdcsvparser.util.readText
 import at.msd.friehs_bicha.cdcsvparser.util.setLastModified
 import at.msd.friehs_bicha.cdcsvparser.util.writeAtomic
+import at.msd.friehs_bicha.cdcsvparser.util.writeBytes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.NonCancellable
@@ -118,6 +121,38 @@ object FullCopy {
             earlier?.takeIf { present == null || SaveHistory.keepNow(present.modes) }
         } ?: return@withContext Opened.NOTHING_CHANGED
         open(content)
+    }
+
+    /** The entries of [content] beside this device's; null = its save cannot be read. @throws CoreBusyException */
+    suspend fun compareEntries(content: FullCopyFile.Content): EntryMerge.Plan? = withContext(Dispatchers.IO) {
+        val state = content.files.firstOrNull { it.name == "$SAVE/state" } ?: return@withContext null
+        CoreService.onCoreThread {
+            if (!CoreService.isCoreInitialized) return@onCoreThread null
+            CoreService.instance.ensureLiveCore()
+            // Its name ends like every unfinished file: what a killed process leaves is swept.
+            val file = Path(home, "merge$TEMP_SUFFIX")
+            try {
+                file.writeBytes(state.bytes)
+                val theirs = CoreService.codec.query("SHEETOF;$file") ?: return@onCoreThread EntryMerge.plan(emptyList(), emptyList())
+                if (theirs.firstOrNull() == "UNREADABLE") return@onCoreThread null
+                EntryMerge.plan(CoreService.codec.query("SHEETOF").orEmpty(), theirs)
+            } finally {
+                file.delete()
+            }
+        }
+    }
+
+    /** Stores [entries] beside or over this device's, whose present state is kept first; how many the core refused. @throws CoreBusyException */
+    suspend fun takeEntries(entries: List<EntryMerge.Entry>): Int = withContext(NonCancellable + Dispatchers.IO) {
+        CoreService.onCoreThread {
+            val core = CoreService.instance
+            core.ensureLiveCore()
+            if (core.save(CoreService.savePath)) SaveHistory.keepNow(core.getModes())
+            val refused = entries.count { CoreService.codec.query("SHEETPUT;${it.changedMs};${it.line}")?.firstOrNull() != "1" }
+            // Stores and posts once: manual transactions among them are rows of the model.
+            core.afterManualChange()
+            refused
+        }
     }
 
     private fun entryOf(path: Path) = FullCopyFile.Entry(path.name, path.lastModified(), path.readBytes())
