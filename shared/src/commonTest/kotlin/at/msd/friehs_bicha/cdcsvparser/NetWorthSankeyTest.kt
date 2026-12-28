@@ -2,6 +2,9 @@ package at.msd.friehs_bicha.cdcsvparser
 
 import at.msd.friehs_bicha.cdcsvparser.app.networth.NetWorthSankey
 import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyKind
+import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyLink
+import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyModel
+import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyNode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -119,13 +122,39 @@ class NetWorthSankeyTest {
         assertEquals(layout.rects.getValue("class:CRYPTO").top, layout.rects.getValue("holding:CRYPTO:0").top, 0.01f)
     }
 
+    /** A part drawn thinner than its value, or a node its bands do not fill, reads as missing money. */
+    private fun assertDrawnInFull(m: SankeyModel, columns: Int, height: Float = 200f) {
+        val layout = NetWorthSankey.layout(m, 300f, height, 10f, gap = 12f, holdingGap = 8f, columns = columns)
+        val scale = m.nodes.first { it.column == 1 }.let { n -> layout.rects.getValue(n.id).let { it.bottom - it.top } / n.value.toFloat() }
+        for (n in m.nodes) {
+            val r = layout.rects.getValue(n.id)
+            assertEquals(n.value.toFloat() * scale, r.bottom - r.top, 0.01f, n.id)
+            assertTrue(r.bottom <= height + 0.01f, "${n.id} leaves the canvas: ${r.bottom}")
+            val into = layout.bands.filter { it.link.to == n.id }
+            if (into.isNotEmpty()) assertEquals(r.bottom - r.top, into.sumOf { it.thickness.toDouble() }.toFloat(), 0.01f, "into ${n.id}")
+        }
+        val left = m.nodes.filter { it.column == 0 }.map { layout.rects.getValue(it.id) }.sortedBy { it.top }
+        left.zipWithNext { above, below -> assertTrue(below.top >= above.bottom + 7.99f, "parts overlap") }
+    }
+
     @Test
-    fun holdingsWithGapsStayInsideTheirClass() {
-        val m = build(tracked = 100.0, crypto = mapOf("BTC" to 90.0, "ETH" to 10.0))!!
-        val layout = NetWorthSankey.layout(m, 300f, 200f, 10f, gap = 12f, holdingGap = 8f)
-        val cls = layout.rects.getValue("class:CRYPTO")
-        val last = layout.rects.values.filter { it.left == 0f }.maxOf { it.bottom }
-        assertTrue(last <= cls.bottom + 0.01f, "holdings overflow the class: $last > ${cls.bottom}")
+    fun theLeftSideIsAsThickAsWhatItFlowsInto() {
+        // Seven sources into one node, as in "Where it came from".
+        val parts = (1..7).map { SankeyNode("in$it", "in$it", it * 10.0, 0, SankeyKind.INCOME) }
+        val hub = SankeyNode("hub", "hub", 280.0, 1, SankeyKind.TOTAL)
+        val net = SankeyNode("net", "net", 280.0, 2, SankeyKind.NET)
+        val links = parts.map { SankeyLink(it.id, "hub", it.value) } + SankeyLink("hub", "net", 280.0)
+        assertDrawnInFull(SankeyModel(parts + hub + net, links, 280.0), columns = 3)
+    }
+
+    @Test
+    fun holdingsOfSeveralClassesKeepTheirThicknessAndDoNotOverlap() {
+        val coins = (1..6).associate { "C$it" to 10.0 }
+        val m = build(
+            tracked = 160.0, cash = 40.0, crypto = coins, stocks = (1..6).map { "S$it" to 10.0 },
+            other = listOf("Car" to 30.0, "Flat" to 50.0), loans = listOf("Loan" to 50.0),
+        )!!
+        assertDrawnInFull(m, columns = 4)
     }
 
     @Test

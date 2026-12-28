@@ -147,7 +147,9 @@ class FlowSankeyTest {
         assertTrue(layout.rects.values.all { it.bottom <= 240.01f })
         val sources = r.model.nodes.filter { it.column == 0 }.map { layout.rects.getValue(it.id) }
         assertEquals(hub.top, sources.first().top, 0.01f)
-        assertTrue(sources.last().bottom <= hub.bottom + 0.01f)
+        // As thick together as the hub: only the gaps between them reach below it.
+        assertEquals(hub.bottom - hub.top, sources.map { it.bottom - it.top }.sum(), 0.01f)
+        assertEquals(hub.bottom + 4f * (sources.size - 1), sources.last().bottom, 0.01f)
         assertEquals(r.model.links.size, layout.bands.size)
     }
 }

@@ -171,10 +171,11 @@ object NetWorthSankey {
 
     /**
      * Places the nodes in [columns] columns of [width] × [height] px: every
-     * column shares one value→px scale (so a band is as thick at both ends),
-     * nodes stack top-down with [gap] px between them; holdings start at
-     * the top of their class node, [holdingGap] px apart. Column 0 always
-     * hugs the node it flows into (the money-flow sources hug the money in).
+     * column shares one value→px scale (so a band is as thick at both ends
+     * and the bands fill the node they lead into), nodes stack top-down with
+     * [gap] px between them. Column 0 starts at the top of the node it flows
+     * into, [holdingGap] px apart, or below the parts of the node before it:
+     * the gaps make it taller than what it flows into, never thinner.
      */
     fun layout(
         model: SankeyModel,
@@ -186,11 +187,12 @@ object NetWorthSankey {
         columns: Int = 4,
     ): SankeyLayout {
         val byColumn = model.nodes.groupBy { it.column }
-        val scale = (0 until columns).mapNotNull { col ->
+        val holdingLinks = model.links.filter { link -> model.nodes.first { it.id == link.from }.column == 0 }
+        val scale = ((1 until columns).mapNotNull { col ->
             val nodes = byColumn[col].orEmpty()
-            val sum = nodes.sumOf { it.value }
-            if (sum <= 0.0) null else ((height - gap * (nodes.size - 1)).coerceAtLeast(1f) / sum).toFloat()
-        }.minOrNull() ?: return SankeyLayout(emptyMap(), emptyList())
+            scaleFor(nodes.sumOf { it.value }, height - gap * (nodes.size - 1))
+        } + holdingScales(byColumn[1].orEmpty(), holdingLinks, height, gap, holdingGap))
+            .minOrNull() ?: return SankeyLayout(emptyMap(), emptyList())
         val step = (width - nodeWidth) / (columns - 1)
         val rects = LinkedHashMap<String, SankeyRect>()
         for (col in 1 until columns) {
@@ -201,31 +203,19 @@ object NetWorthSankey {
                 y += h + gap
             }
         }
-        // Holdings sit next to their class, [holdingGap] apart, shrunk so
-        // the group (gaps included) spans exactly the class node.
-        val holdingLinks = model.links.filter { link -> model.nodes.first { it.id == link.from }.column == 0 }
-        val groupShrink = holdingLinks.groupBy { it.to }.mapValues { (classId, links) ->
-            val classRect = rects[classId] ?: return@mapValues 1f
-            val classH = classRect.bottom - classRect.top
-            val sum = links.sumOf { it.value * scale }.toFloat()
-            if (sum <= 0f) 1f else ((classH - holdingGap * (links.size - 1)).coerceAtLeast(0f) / sum).coerceAtMost(1f)
-        }
-        val nextY = HashMap<String, Float>()
-        val holdingThickness = HashMap<String, Float>()
+        var nextY = 0f
         for (link in holdingLinks) {
-            val classRect = rects[link.to] ?: continue
-            val y = nextY[link.to] ?: classRect.top
-            val h = (link.value * scale).toFloat() * (groupShrink[link.to] ?: 1f)
+            val y = maxOf(nextY, rects[link.to]?.top ?: continue)
+            val h = (link.value * scale).toFloat()
             rects[link.from] = SankeyRect(0f, y, nodeWidth, y + h)
-            holdingThickness[link.from] = h
-            nextY[link.to] = y + h + holdingGap
+            nextY = y + h + holdingGap
         }
         val outOffset = HashMap<String, Float>()
         val inOffset = HashMap<String, Float>()
         val bands = model.links.mapNotNull { link ->
             val a = rects[link.from] ?: return@mapNotNull null
             val b = rects[link.to] ?: return@mapNotNull null
-            val t = holdingThickness[link.from] ?: (link.value * scale).toFloat()
+            val t = (link.value * scale).toFloat()
             val y0 = a.top + (outOffset[link.from] ?: 0f) + t / 2f
             val y1 = b.top + (inOffset[link.to] ?: 0f) + t / 2f
             outOffset[link.from] = (outOffset[link.from] ?: 0f) + t
@@ -234,6 +224,22 @@ object NetWorthSankey {
         }
         return SankeyLayout(rects, bands)
     }
+
+    /** The scale at which [sum] fills [room] px; null = nothing to place. */
+    private fun scaleFor(sum: Double, room: Float): Float? = if (sum <= 0.0) null else (room.coerceAtLeast(1f) / sum).toFloat()
+
+    /**
+     * The scales at which column 0 ends inside [height]. Its lowest part ends
+     * where a run of touching parts does, and such a run starts at the top of
+     * one of [targets]: one scale per possible start.
+     */
+    private fun holdingScales(targets: List<SankeyNode>, links: List<SankeyLink>, height: Float, gap: Float, holdingGap: Float): List<Float> =
+        targets.indices.mapNotNull { i ->
+            val above = targets.take(i)
+            val run = links.filter { link -> above.none { it.id == link.to } }
+            if (run.isEmpty()) null
+            else scaleFor(above.sumOf { it.value } + run.sumOf { it.value }, height - gap * i - holdingGap * (run.size - 1))
+        }
 
     /**
      * The band under a tap, if any. The bands are cubic curves with both
