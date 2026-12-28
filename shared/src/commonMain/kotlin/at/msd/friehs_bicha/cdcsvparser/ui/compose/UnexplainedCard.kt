@@ -29,11 +29,14 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_show_all
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_teach_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_unmatched
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_unmatched_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_unmatched_hint_pc
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_who_account
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_who_category
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_who_payments
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_who_payments_pc
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ok
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.tapText
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.randomId
@@ -49,7 +52,7 @@ internal fun UnexplainedCard(data: FlowLines.Data, onChanged: () -> Unit) {
     var all by remember { mutableStateOf(false) }
     var open by remember { mutableStateOf<FlowLines.Recipient?>(null) }
     TaxCard(stringResource(Res.string.flows_unmatched)) {
-        TaxNote(stringResource(Res.string.flows_unmatched_hint))
+        TaxNote(stringResource(tapText(Res.string.flows_unmatched_hint, Res.string.flows_unmatched_hint_pc)))
         (if (all) list else list.take(LIST_PREVIEW)).forEach { r ->
             TaxRow("${Privacy.maskFigures(r.name)}\n${detailOf(r)}", StringHelper.formatAmountToString(r.eur), onClick = { open = r })
         }
@@ -108,7 +111,7 @@ private fun RecipientDialog(r: FlowLines.Recipient, payments: List<FlowLines.Unm
                     }
                 }
                 if (rejected) Text(stringResource(Res.string.flows_rejected), color = MaterialTheme.colorScheme.error)
-                Text(stringResource(Res.string.flows_who_payments), style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(tapText(Res.string.flows_who_payments, Res.string.flows_who_payments_pc)), style = MaterialTheme.typography.labelLarge)
                 (if (all) payments else payments.take(LIST_PREVIEW)).forEach { p ->
                     val purpose = p.purpose.takeIf { it.isNotEmpty() && it != r.name }?.let { "\n" + Privacy.maskFigures(it) }.orEmpty()
                     TaxRow(DateFormats.day(p.day) + purpose, StringHelper.formatAmountToString(p.eur), onClick = { single = p })

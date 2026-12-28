@@ -23,11 +23,13 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.class_flow_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.depots_excess
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_row_stocks
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_sankey_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_sankey_hint_pc
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sankey_cash
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sankey_crypto
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sankey_other
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DepotRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.sourceText
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.tapText
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.blockingText
 import kotlinx.coroutines.Dispatchers
@@ -81,7 +83,7 @@ fun ClassFlowBody(name: String, model: SankeyModel?) {
                 name,
                 model.nodes.filter { it.column != 1 }.joinToString(", ") { "${it.label} ${money(it.value)}" },
             ),
-            hint = stringResource(Res.string.networth_sankey_hint),
+            hint = stringResource(tapText(Res.string.networth_sankey_hint, Res.string.networth_sankey_hint_pc)),
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             height = (rows * 26).coerceIn(140, 420).dp,
             nodeGap = 6.dp,

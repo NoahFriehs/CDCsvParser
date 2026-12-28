@@ -1,6 +1,9 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.pcSettings
 import kotlin.math.hypot
 import kotlin.math.roundToLong
@@ -174,8 +177,17 @@ internal class TickPlacer(indices: List<Int>) : HorizontalAxis.ItemPlacer {
     ): Float = 0f
 }
 
-/** A chart as wide as a PC window needs more height than on a phone. */
-internal fun chartHeight(phone: Dp): Dp = if (pcSettings != null) phone * 1.5f else phone
+/** Room for tall charts and long names: a PC, or a tablet held sideways. A phone held sideways is wide but low. */
+@Composable
+internal fun roomyWindow(): Boolean {
+    if (pcSettings != null) return true
+    val window = LocalWindowInfo.current.containerSize
+    return with(LocalDensity.current) { window.width.toDp() >= 900.dp && window.height.toDp() >= 600.dp }
+}
+
+/** A chart as wide as a whole window needs more height than on a phone. */
+@Composable
+internal fun chartHeight(phone: Dp): Dp = if (roomyWindow()) phone * 1.5f else phone
 
 /** No scrolling: the charts show all their data at once. */
 @Composable

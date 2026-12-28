@@ -40,6 +40,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_cash
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_depot_earlier
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_depot_empty
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_depot_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_depot_hint_pc
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_depot_paid_in
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_depot_paid_out
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_depot_sales
@@ -63,6 +64,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_sankey_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_sankey_unnamed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_save
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_sankey_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_sankey_hint_pc
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sankey_cash
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_loading
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_kind_tax_withheld
@@ -70,6 +72,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
 import at.msd.friehs_bicha.cdcsvparser.ui.display.sourceText
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.tapText
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.blockingPlural
 import at.msd.friehs_bicha.cdcsvparser.util.blockingText
@@ -147,7 +150,7 @@ internal fun FlowSankeySheet(data: FlowLines.Data, period: FlowSankeyPeriod, par
                     }
                     val months = data.flows.map { it.month }.filter { period.covers(it) }
                     picked?.let { DepotFlowCard(it, months.min(), months.max()) }
-                        ?: if (result.brokers.isNotEmpty()) TaxNote(stringResource(Res.string.flows_depot_hint)) else Unit
+                        ?: if (result.brokers.isNotEmpty()) TaxNote(stringResource(tapText(Res.string.flows_depot_hint, Res.string.flows_depot_hint_pc))) else Unit
                 }
             }
         }
@@ -184,7 +187,7 @@ private fun FlowSankeyBody(result: FlowSankey.Result, partial: Boolean, onPicked
             Res.string.flows_sankey_desc,
             result.model.nodes.filter { it.column != 1 }.joinToString(", ") { "${it.label} ${money(it.value)}" },
         ),
-        hint = stringResource(Res.string.networth_sankey_hint),
+        hint = stringResource(tapText(Res.string.networth_sankey_hint, Res.string.networth_sankey_hint_pc)),
         modifier = Modifier.fillMaxWidth(),
         height = (rows * 26).coerceIn(220, 520).dp,
         nodeGap = 6.dp,
@@ -280,7 +283,7 @@ fun DepotFlowBody(depot: String, model: SankeyModel?, unrated: Int, cash: DepotC
                     Res.string.flows_sankey_desc,
                     model.nodes.filter { it.column != 1 }.joinToString(", ") { "${it.label} ${money(it.value)}" },
                 ),
-                hint = stringResource(Res.string.networth_sankey_hint),
+                hint = stringResource(tapText(Res.string.networth_sankey_hint, Res.string.networth_sankey_hint_pc)),
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 height = (rows * 26).coerceIn(140, 420).dp,
                 nodeGap = 6.dp,

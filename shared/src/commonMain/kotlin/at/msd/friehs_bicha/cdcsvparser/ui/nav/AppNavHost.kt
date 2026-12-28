@@ -72,7 +72,6 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.SpendingScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.TaxScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.WrapUpScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.SecureWhileShown
-import at.msd.friehs_bicha.cdcsvparser.ui.platform.pcSettings
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberReduceMotion
 import org.jetbrains.compose.resources.stringResource
 
@@ -233,7 +232,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                             // Every screen ends above the keyboard; the bottom bar it covers is not counted twice.
                             // A line of text over a whole desktop window cannot be read.
                             modifier = Modifier.padding(padding).consumeWindowInsets(padding).imePadding()
-                                .fillMaxSize().wrapContentWidth().widthIn(max = if (pcSettings != null && NavChrome.fillsWindow(routeClass)) MAX_CARDS_WIDTH else MAX_CONTENT_WIDTH),
+                                .fillMaxSize().wrapContentWidth().widthIn(max = if (NavChrome.fillsWindow(routeClass)) MAX_CARDS_WIDTH else MAX_CONTENT_WIDTH),
                             enterTransition = { enter },
                             exitTransition = { ExitTransition.None },
                             popEnterTransition = { enter },

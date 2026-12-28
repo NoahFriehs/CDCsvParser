@@ -37,9 +37,10 @@ import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyModel
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_sankey_desc
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_sankey_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_sankey_hint_pc
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_sankey_selected
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_sankey_selected_debt
-import at.msd.friehs_bicha.cdcsvparser.ui.platform.pcSettings
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.tapText
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import org.jetbrains.compose.resources.stringResource
 
@@ -62,7 +63,7 @@ fun NetWorthSankeyChart(model: SankeyModel, modifier: Modifier = Modifier, onPic
             model.nodes.filter { it.column == 1 || it.column == 3 }
                 .joinToString(", ") { "${it.label} ${StringHelper.formatAmountToString(it.value)}" },
         ),
-        hint = stringResource(Res.string.networth_sankey_hint),
+        hint = stringResource(tapText(Res.string.networth_sankey_hint, Res.string.networth_sankey_hint_pc)),
         modifier = modifier,
         onPicked = onPicked,
     ) { label, value, endId ->
@@ -116,15 +117,15 @@ fun SankeyChart(
     val kindOf = remember(model) { model.nodes.associate { it.id to it.kind } }
     val nodeById = remember(model) { model.nodes.associateBy { it.id } }
     val measurer = rememberTextMeasurer()
-    // A PC window has the room a phone lacks: taller, and names of any usual length whole.
-    val onPc = pcSettings != null
+    // A large window has the room a phone lacks: taller, and names of any usual length whole.
+    val roomy = roomyWindow()
     val typography = MaterialTheme.typography
-    val labelStyle = (if (onPc) typography.labelMedium else typography.labelSmall).copy(color = colors.onSurface)
+    val labelStyle = (if (roomy) typography.labelMedium else typography.labelSmall).copy(color = colors.onSurface)
     val picked by rememberUpdatedState(onPicked)
     // The tapped part: label, value, and the node it ends at.
     var selected by remember(model) { mutableStateOf<Triple<String, Double, String>?>(null) }
     // Room on the right for the last column's labels.
-    val labelRoom = if (onPc) 176.dp else 96.dp
+    val labelRoom = if (roomy) 176.dp else 96.dp
     val holdingGap = 4.dp
     // A dark surface swallows thin tints: the bands need more body there.
     val bandAlpha = if (isSystemInDarkTheme()) 0.55f else 0.3f
@@ -149,7 +150,7 @@ fun SankeyChart(
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(if (onPc) height * PC_HEIGHT else height)
+                    .height(if (roomy) height * ROOMY_HEIGHT else height)
                     .semantics { contentDescription = description }
                     .pointerInput(model) {
                         detectTapGestures { tap ->
@@ -217,4 +218,4 @@ fun SankeyChart(
 /** A node or a band: the [ids] it touches, its name and value, and the node it ends at. */
 private class SankeyPart(val ids: List<String>, val label: String, val value: Double, val endId: String)
 
-private const val PC_HEIGHT = 1.7f
+private const val ROOMY_HEIGHT = 1.7f

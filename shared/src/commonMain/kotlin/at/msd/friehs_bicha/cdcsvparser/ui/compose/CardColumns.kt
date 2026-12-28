@@ -1,6 +1,5 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
@@ -14,7 +13,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.ui.platform.pcSettings
 
 /** From this width on cards stand beside each other. */
 private val TWO_FROM = 900.dp
@@ -29,16 +27,12 @@ internal fun cardColumnCount(width: Dp): Int = when {
 
 /**
  * The cards of a page [spacing] apart ([between] columns): one below the other on a phone; in a
- * wide PC window the ones marked [pageCard] that follow each other fill
+ * wide window (PC, tablet) the ones marked [pageCard] that follow each other fill
  * columns. Everything else (titles, switches, notes) keeps the full width, and so
  * does a card that stands alone.
  */
 @Composable
 internal fun CardColumns(modifier: Modifier = Modifier, spacing: Dp = 12.dp, between: Dp = spacing, content: @Composable () -> Unit) {
-    if (pcSettings == null) {
-        Column(modifier, verticalArrangement = Arrangement.spacedBy(spacing)) { content() }
-        return
-    }
     val runs = remember { HashMap<Int, IntArray>() }
     Layout(content, modifier) { measurables, constraints ->
         val width = constraints.maxWidth
@@ -47,7 +41,8 @@ internal fun CardColumns(modifier: Modifier = Modifier, spacing: Dp = 12.dp, bet
         val columns = cardColumnCount(width.toDp())
         val placed = ArrayList<Triple<Placeable, Int, Int>>(measurables.size)
         var y = 0
-        fun below(height: Int) = if (y > 0 && height > 0) y + gap else y
+        // In one column an empty part keeps its gap, as in a Column.
+        fun below(height: Int) = if (placed.isNotEmpty() && (columns == 1 || y > 0 && height > 0)) y + gap else y
         var i = 0
         while (i < measurables.size) {
             var end = i
@@ -78,10 +73,10 @@ internal fun CardColumns(modifier: Modifier = Modifier, spacing: Dp = 12.dp, bet
     }
 }
 
-/** Tells [content] whether it stands in a PC window wide enough for cards beside each other. */
+/** Tells [content] whether it stands in a window wide enough for cards beside each other. */
 @Composable
 internal fun WideOrNot(content: @Composable (wide: Boolean) -> Unit) {
-    if (pcSettings == null) content(false) else BoxWithConstraints { content(cardColumnCount(maxWidth) > 1) }
+    BoxWithConstraints { content(cardColumnCount(maxWidth) > 1) }
 }
 
 /** Each card's column: always the one that ends first, so the first cards stay at the top. */

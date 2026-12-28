@@ -53,6 +53,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_empty_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_forgot_earlier
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_hidden
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_hidden_pc
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_intro
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_limit
@@ -73,6 +74,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_thinking
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_used
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_auto_awesome_24
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.tapText
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceStore
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
@@ -310,7 +312,7 @@ private fun EntryView(
                             SelectionContainer { Text(remember(o.text) { markedText(o.text) }, style = MaterialTheme.typography.bodyMedium) }
                         } else {
                             Text(
-                                stringResource(Res.string.assistant_hidden),
+                                stringResource(tapText(Res.string.assistant_hidden, Res.string.assistant_hidden_pc)),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.clickable { revealed = true }.a11yTarget(),

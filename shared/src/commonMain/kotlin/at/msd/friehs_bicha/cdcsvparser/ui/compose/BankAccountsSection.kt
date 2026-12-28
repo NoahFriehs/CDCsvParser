@@ -33,6 +33,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.DepotCashLine
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_save_failed
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.bank_basis_flow
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.bank_basis_flow_pc
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.bank_basis_known
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.bank_basis_orphan
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.bank_dialog_amount
@@ -48,6 +49,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.entry_delete
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ok
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.sourceText
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.tapText
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.util.now
@@ -86,7 +88,7 @@ fun BankAccountsSection(accounts: List<BankAccount>, onChanged: () -> Unit) {
                         EntryAmountRow(shownAccount(account.name), account.balance?.let { StringHelper.formatAmountToString(it) })
                         Detail(
                             stringResource(
-                                Res.string.bank_basis_flow,
+                                tapText(Res.string.bank_basis_flow, Res.string.bank_basis_flow_pc),
                                 account.firstDay?.let { DateFormats.day(it) } ?: "–",
                             ),
                         )

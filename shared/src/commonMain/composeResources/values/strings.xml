@@ -334,6 +334,7 @@
     <string name="networth_row_bank">of which bank accounts</string>
     <string name="networth_row_bank_broker">of which bank accounts, cash at brokers</string>
     <string name="bank_basis_flow">From transactions since %1$s · tap to enter the balance</string>
+    <string name="bank_basis_flow_pc">From transactions since %1$s · click to enter the balance</string>
     <string name="bank_basis_known">Balance on %1$s: %2$s</string>
     <string name="bank_basis_orphan">No transactions imported</string>
     <string name="bank_dialog_title">Account balance</string>
@@ -374,6 +375,7 @@
     </plurals>
     <string name="networth_unrated_cash_residue">Cash without an exchange rate is not counted: %1$s</string>
     <string name="networth_sankey_hint">Tap a part to see its value.</string>
+    <string name="networth_sankey_hint_pc">Click a part to see its value.</string>
     <string name="networth_sankey_selected">%1$s: %2$s · %3$s of the assets</string>
     <string name="networth_sankey_selected_debt">%1$s: %2$s · %3$s of liabilities + net worth</string>
     <string name="networth_sankey_desc">Net worth composition: %1$s</string>
@@ -384,6 +386,7 @@
     <string name="sankey_shortfall">Shortfall</string>
     <string name="sankey_other">Other (%1$d)</string>
     <string name="class_flow_hint">Tap crypto, stocks &amp; ETFs or cash to see where they lie.</string>
+    <string name="class_flow_hint_pc">Click crypto, stocks &amp; ETFs or cash to see where they lie.</string>
     <string name="class_flow_title">%1$s: where it lies</string>
     <string name="class_flow_desc">%1$s by place: %2$s</string>
     <string name="class_flow_missing">Missing</string>
@@ -578,6 +581,7 @@
     <string name="holdings_tab_watchlist">Watchlist</string>
     <string name="watchlist_title">Watchlist</string>
     <string name="watchlist_help">Coins and tickers you follow without holding them. Tap one for a backtest.</string>
+    <string name="watchlist_help_pc">Coins and tickers you follow without holding them. Click one for a backtest.</string>
     <string name="watchlist_empty">Nothing on your watchlist yet.</string>
     <string name="watchlist_add_title">Add to the watchlist</string>
     <string name="instrument_coin">Coin</string>
@@ -634,6 +638,7 @@
     <string name="spending_budget_progress">%1$s of %2$s (%3$d %)</string>
     <string name="spending_merchants">Merchants</string>
     <string name="spending_merchants_help">Tap a merchant for its payments or for another category, which then applies to all its payments.</string>
+    <string name="spending_merchants_help_pc">Click a merchant for its payments or for another category, which then applies to all its payments.</string>
     <string name="spending_category_set_by_you">%1$s (set by you)</string>
     <string name="spending_history">Over time</string>
     <string name="spending_history_all">All</string>
@@ -824,6 +829,7 @@
     <string name="tax_deemed_estimate_flat">Upper bound: the flat rule for funds without reports (90 % of the year's price gain, at least 10 % of the year-end price)</string>
     <string name="tax_deemed_estimate_none">No estimate: no price at the year's ends - enter the amount from the OeKB report.</string>
     <string name="tax_price_missing_entry">%1$s on %2$s: no price - tap to enter it</string>
+    <string name="tax_price_missing_entry_pc">%1$s on %2$s: no price - click to enter it</string>
     <string name="tax_price_entered">%1$s on %2$s: %3$s per unit (entered)</string>
     <string name="tax_price_entered_unused">%1$s on %2$s: %3$s per unit (entered, not used - the price history has this day)</string>
     <string name="tax_price_entered_unneeded">%1$s on %2$s: %3$s per unit (entered, not needed - no row asks for this price)</string>
@@ -838,6 +844,7 @@
     <string name="tax_deemed_not_held">No units held on %1$s: not counted.</string>
     <string name="tax_kind_title">What your securities count as</string>
     <string name="tax_kind_hint">Read off the name. It decides the Kennzahl and whether deemed distributions apply - tap one to correct it.</string>
+    <string name="tax_kind_hint_pc">Read off the name. It decides the Kennzahl and whether deemed distributions apply - click one to correct it.</string>
     <string name="tax_kind_share">Share</string>
     <string name="tax_kind_fund">Fund / ETF</string>
     <string name="tax_kind_derivative">Certificate / warrant</string>
@@ -1548,6 +1555,7 @@
     <string name="assistant_again">Try again</string>
     <string name="assistant_thinking">Looking it up…</string>
     <string name="assistant_hidden">Answer hidden (privacy mode) - tap to show</string>
+    <string name="assistant_hidden_pc">Answer hidden (privacy mode) - click to show</string>
     <string name="assistant_limited">Limited answer: this model cannot look things up, it only got a summary of your figures.</string>
     <string name="assistant_limit">The lookup limit was reached; the answer uses what was found so far.</string>
     <string name="assistant_forgot_earlier">The chat is long: the earliest questions are no longer sent with the next one.</string>
@@ -1660,6 +1668,7 @@
     <string name="flows_sankey_selected">%1$s: %2$s · %3$s of the money in</string>
     <string name="flows_sankey_own">Moved to own accounts (part of Saved, not drawn): %1$s</string>
     <string name="flows_depot_hint">Tap a broker or an exchange to see what was bought there.</string>
+    <string name="flows_depot_hint_pc">Click a broker or an exchange to see what was bought there.</string>
     <string name="flows_depot_title">%1$s: what the money did there</string>
     <string name="flows_depot_empty">No trades are known there for this period.</string>
     <string name="flows_depot_paid_in">Paid in</string>
@@ -1713,9 +1722,11 @@
     <string name="flows_how_taught">set by you</string>
     <string name="flows_unmatched">Unexplained outflows</string>
     <string name="flows_unmatched_hint">Counted as spending, but without a category. Tap a recipient to say what it was: the answer covers all payments to them, later ones too.</string>
+    <string name="flows_unmatched_hint_pc">Counted as spending, but without a category. Click a recipient to say what it was: the answer covers all payments to them, later ones too.</string>
     <string name="flows_who_category">What was it spent on?</string>
     <string name="flows_who_account">Or is it an account of yours?</string>
     <string name="flows_who_payments">Payments (tap one to answer only for it)</string>
+    <string name="flows_who_payments_pc">Payments (click one to answer only for it)</string>
     <string name="flows_iban_copy">Copy IBAN %1$s</string>
     <string name="flows_iban_copied">IBAN copied</string>
     <string name="flows_recurring">recurring</string>

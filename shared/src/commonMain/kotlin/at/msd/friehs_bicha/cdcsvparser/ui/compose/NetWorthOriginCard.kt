@@ -19,6 +19,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_row_liabilities
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_row_net
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_row_stocks
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_sankey_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_sankey_hint_pc
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.origin_bank
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.origin_desc
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.origin_estimated
@@ -35,6 +36,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.origin_total
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.origin_unknown
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sankey_cash
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sankey_crypto
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.tapText
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -74,7 +76,7 @@ fun NetWorthOriginCard(origin: NetWorthOrigin.Origin, preliminary: Boolean = fal
                 Res.string.origin_desc,
                 model.nodes.filter { it.column != 1 }.joinToString(", ") { "${it.label} ${money(it.value)}" },
             ),
-            hint = stringResource(Res.string.networth_sankey_hint),
+            hint = stringResource(tapText(Res.string.networth_sankey_hint, Res.string.networth_sankey_hint_pc)),
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             height = (rows * 34).coerceIn(180, 300).dp,
             nodeGap = 8.dp,

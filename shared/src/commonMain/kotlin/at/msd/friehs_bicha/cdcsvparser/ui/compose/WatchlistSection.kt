@@ -71,6 +71,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_loading
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.watchlist_add_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.watchlist_empty
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.watchlist_help
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.watchlist_help_pc
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.watchlist_invalid
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.watchlist_no_price
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.watchlist_remove
@@ -79,6 +80,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.watchlist_symbol
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.watchlist_title
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.rememberModelPost
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.tapText
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.TypedNumber
 import at.msd.friehs_bicha.cdcsvparser.util.minusYears
@@ -118,7 +120,7 @@ fun WatchlistSection() {
     Column(modifier = Modifier.fillMaxWidth()) {
         SectionHeader(
             title = stringResource(Res.string.watchlist_title),
-            help = stringResource(Res.string.watchlist_help),
+            help = stringResource(tapText(Res.string.watchlist_help, Res.string.watchlist_help_pc)),
             addLabel = stringResource(Res.string.assets_add),
             onAdd = { adding = true },
             // Before the list was read nobody can say whether it is on it already.

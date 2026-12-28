@@ -55,6 +55,17 @@ class StringKeysParityTest {
     }
 
     @Test
+    fun aTextThatSaysTapHasOneThatSaysClick() {
+        // The export guides speak of apps on the phone; no PC has the cloud backup.
+        fun phoneOnly(key: String) = key.startsWith("guide") || key.startsWith("cloud_")
+        val tap = Regex("\\b(tap|tippen|antippen)\\b", RegexOption.IGNORE_CASE)
+        for (texts in listOf(en, de)) {
+            val taps = texts.filter { (key, e) -> !phoneOnly(key) && e.kind != "string-array" && e.texts.any(tap::containsMatchIn) }.keys
+            assertEquals("without a text for the mouse", emptySet<String>(), taps.filter { it + "_pc" !in texts }.toSet())
+        }
+    }
+
+    @Test
     fun bothLanguagesUseTheSamePlaceholders() {
         for ((key, e) in de) {
             val enArgs = en.getValue(key).texts.flatMap { placeholders(it) }.toSet()

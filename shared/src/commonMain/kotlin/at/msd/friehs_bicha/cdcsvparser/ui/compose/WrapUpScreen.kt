@@ -4,8 +4,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_hidden_pc
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_loading
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.pcSettings
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.tapText
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_hidden
 import androidx.compose.foundation.clickable
@@ -469,7 +471,7 @@ private fun SummaryCard(recaps: Recaps, month: YearMonth, endpoint: LlmSummary.E
                 Text(remember(r.text) { markedText(r.text) }, style = MaterialTheme.typography.bodyMedium)
             } else {
                 Text(
-                    stringResource(Res.string.assistant_hidden),
+                    stringResource(tapText(Res.string.assistant_hidden, Res.string.assistant_hidden_pc)),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.clickable { revealed = true }.a11yTarget(),

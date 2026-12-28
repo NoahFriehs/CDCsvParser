@@ -27,7 +27,9 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
@@ -37,7 +39,6 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.close
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.pc_pick_entry
-import at.msd.friehs_bicha.cdcsvparser.ui.platform.pcSettings
 import org.jetbrains.compose.resources.stringResource
 
 /** From this width on what a list opens stands beside it. */
@@ -53,11 +54,12 @@ private val ALONE_MAX = 840.dp
 internal val LocalOpenRow = compositionLocalOf<Int?> { null }
 
 /**
- * A [list] and, in a wide PC window, the [detail] of its [open] entry beside
+ * A [list] and, in a wide window (PC, tablet), the [detail] of its [open] entry beside
  * it. The list is told whether a click opens beside it or a page of its own.
  * A window that gets too narrow hands the open entry to [onNarrow], which
  * shows it as that page.
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun <K : Any> ListDetail(
     open: K?,
@@ -69,12 +71,13 @@ internal fun <K : Any> ListDetail(
     list: @Composable (beside: Boolean) -> Unit,
     detail: @Composable (K) -> Unit,
 ) {
-    if (pcSettings == null) return list(false)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val window = maxWidth
         val beside = window >= BESIDE_FROM
         val hand by rememberUpdatedState(onNarrow)
         LaunchedEffect(beside) { if (!beside && open != null) hand(open) }
+        // Back closes what stands beside the list before it leaves the page.
+        BackHandler(beside && open != null) { onClose() }
         // The list at the same place at every width: it keeps where it was scrolled to.
         Row(Modifier.fillMaxSize()) {
             Box(if (beside) Modifier.width(listWidth(window)) else Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {

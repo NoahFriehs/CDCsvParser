@@ -11,27 +11,10 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ListDetail
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.LocalOpenRow
-import at.msd.friehs_bicha.cdcsvparser.ui.platform.PcSettings
-import at.msd.friehs_bicha.cdcsvparser.ui.platform.pcSettings
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class DesktopListDetailTest {
-    private var before: PcSettings? = null
-
-    @BeforeTest
-    fun onAPc() {
-        before = pcSettings
-        pcSettings = PcSettings("/nowhere")
-    }
-
-    @AfterTest
-    fun asItWas() {
-        pcSettings = before
-    }
-
     @Test
     fun aWindowThatGetsTooNarrowOpensTheEntryAsItsOwnPage() {
         var open by mutableStateOf<Int?>(7)

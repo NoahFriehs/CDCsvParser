@@ -2,6 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -187,12 +188,12 @@ fun FireScreen(
     var editing by remember { mutableStateOf(false) }
     // Above the null check: a reload must not flip the choice back to today's euros.
     var nominal by rememberSaveable { mutableStateOf(false) }
-    Column(
+    CardColumns(
         modifier = Modifier
             .fillMaxSize()
             .pcVerticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        spacing = 16.dp,
     ) {
         if (fire == null) {
             Text(
@@ -200,7 +201,7 @@ fun FireScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            return@Column
+            return@CardColumns
         }
         val shown = remember(fire, nominal) { fire.shown(YearMonth.now(), nominal) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -212,7 +213,8 @@ fun FireScreen(
         InputsCard(fire, shown, nominal, onEdit = { editing = true })
         CoastCard(fire, nominal)
         fire.withdrawal?.let { AfterFireCard(it, shown, nominal) }
-        if (fire.projection.isNotEmpty()) ProjectionCard(fire, nominal)
+        // The chart keeps the full width.
+        if (fire.projection.isNotEmpty()) Box { ProjectionCard(fire, nominal) }
         Text(
             stringResource(Res.string.fire_footnote),
             style = MaterialTheme.typography.bodySmall,

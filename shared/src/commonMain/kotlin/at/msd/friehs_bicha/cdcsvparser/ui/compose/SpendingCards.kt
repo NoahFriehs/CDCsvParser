@@ -42,6 +42,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_history_budget
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_history_empty
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_merchants
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_merchants_help
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_merchants_help_pc
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_newer_month
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_older_month
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_payments
@@ -58,6 +59,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.spending_recurring_total
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
 import at.msd.friehs_bicha.cdcsvparser.ui.display.monthTitle
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.tapText
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import kotlinx.datetime.LocalDate
@@ -270,7 +272,7 @@ internal fun MerchantsCard(
     if (merchants.isEmpty()) return
     TitledCard(stringResource(Res.string.spending_merchants), spacing = 8.dp) {
         Text(
-            stringResource(Res.string.spending_merchants_help),
+            stringResource(tapText(Res.string.spending_merchants_help, Res.string.spending_merchants_help_pc)),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

@@ -325,6 +325,7 @@
     <string name="networth_row_bank">davon Bankkonten</string>
     <string name="networth_row_bank_broker">davon Bankkonten, Guthaben bei Brokern</string>
     <string name="bank_basis_flow">Aus Umsätzen seit %1$s · Tippen, um den Kontostand einzutragen</string>
+    <string name="bank_basis_flow_pc">Aus Umsätzen seit %1$s · Klicken, um den Kontostand einzutragen</string>
     <string name="bank_basis_known">Kontostand am %1$s: %2$s</string>
     <string name="bank_basis_orphan">Keine Umsätze importiert</string>
     <string name="bank_dialog_title">Kontostand</string>
@@ -365,6 +366,7 @@
     </plurals>
     <string name="networth_unrated_cash_residue">Bargeld ohne Wechselkurs ist nicht mitgezählt: %1$s</string>
     <string name="networth_sankey_hint">Tippen Sie auf einen Teil, um seinen Wert zu sehen.</string>
+    <string name="networth_sankey_hint_pc">Klicken Sie auf einen Teil, um seinen Wert zu sehen.</string>
     <string name="networth_sankey_selected">%1$s: %2$s · %3$s des Vermögens</string>
     <string name="networth_sankey_selected_debt">%1$s: %2$s · %3$s von Schulden + Nettovermögen</string>
     <string name="networth_sankey_desc">Zusammensetzung des Nettovermögens: %1$s</string>
@@ -375,6 +377,7 @@
     <string name="sankey_shortfall">Fehlbetrag</string>
     <string name="sankey_other">Sonstige (%1$d)</string>
     <string name="class_flow_hint">Tippen Sie auf Krypto, Aktien &amp; ETFs oder Guthaben, um zu sehen, wo sie liegen.</string>
+    <string name="class_flow_hint_pc">Klicken Sie auf Krypto, Aktien &amp; ETFs oder Guthaben, um zu sehen, wo sie liegen.</string>
     <string name="class_flow_title">%1$s: wo es liegt</string>
     <string name="class_flow_desc">%1$s nach Ort: %2$s</string>
     <string name="class_flow_missing">Fehlt</string>
@@ -569,6 +572,7 @@
     <string name="holdings_tab_watchlist">Watchlist</string>
     <string name="watchlist_title">Watchlist</string>
     <string name="watchlist_help">Coins und Ticker, die Sie verfolgen, ohne sie zu halten. Tippen Sie einen an für einen Backtest.</string>
+    <string name="watchlist_help_pc">Coins und Ticker, die Sie verfolgen, ohne sie zu halten. Klicken Sie einen an für einen Backtest.</string>
     <string name="watchlist_empty">Noch nichts auf Ihrer Watchlist.</string>
     <string name="watchlist_add_title">Zur Watchlist hinzufügen</string>
     <string name="instrument_coin">Coin</string>
@@ -625,6 +629,7 @@
     <string name="spending_budget_progress">%1$s von %2$s (%3$d %)</string>
     <string name="spending_merchants">Händler</string>
     <string name="spending_merchants_help">Tippen Sie auf einen Händler für seine Zahlungen oder für eine andere Kategorie; sie gilt dann für alle seine Zahlungen.</string>
+    <string name="spending_merchants_help_pc">Klicken Sie auf einen Händler für seine Zahlungen oder für eine andere Kategorie; sie gilt dann für alle seine Zahlungen.</string>
     <string name="spending_category_set_by_you">%1$s (von Ihnen gewählt)</string>
     <string name="spending_history">Verlauf</string>
     <string name="spending_history_all">Alle</string>
@@ -815,6 +820,7 @@
     <string name="tax_deemed_estimate_flat">Obergrenze: Pauschalregel für Fonds ohne Meldung (90 % des Kursgewinns im Jahr, mindestens 10 % des Kurses zum Jahresende)</string>
     <string name="tax_deemed_estimate_none">Keine Schätzung: kein Kurs zu den Jahresenden - tragen Sie den Betrag laut OeKB-Meldung ein.</string>
     <string name="tax_price_missing_entry">%1$s am %2$s: kein Preis - tippen zum Eintragen</string>
+    <string name="tax_price_missing_entry_pc">%1$s am %2$s: kein Preis - klicken zum Eintragen</string>
     <string name="tax_price_entered">%1$s am %2$s: %3$s je Einheit (eingetragen)</string>
     <string name="tax_price_entered_unused">%1$s am %2$s: %3$s je Einheit (eingetragen, nicht verwendet - der Kursverlauf hat diesen Tag)</string>
     <string name="tax_price_entered_unneeded">%1$s am %2$s: %3$s je Einheit (eingetragen, nicht benötigt - keine Buchung braucht diesen Preis)</string>
@@ -829,6 +835,7 @@
     <string name="tax_deemed_not_held">Am %1$s keine Anteile gehalten: nicht gezählt.</string>
     <string name="tax_kind_title">Als was Ihre Wertpapiere zählen</string>
     <string name="tax_kind_hint">Aus dem Namen gelesen. Davon hängen die Kennzahl und die ausschüttungsgleichen Erträge ab - zum Korrigieren antippen.</string>
+    <string name="tax_kind_hint_pc">Aus dem Namen gelesen. Davon hängen die Kennzahl und die ausschüttungsgleichen Erträge ab - zum Korrigieren anklicken.</string>
     <string name="tax_kind_share">Aktie</string>
     <string name="tax_kind_fund">Fonds / ETF</string>
     <string name="tax_kind_derivative">Zertifikat / Optionsschein</string>
@@ -1538,6 +1545,7 @@
     <string name="assistant_again">Erneut versuchen</string>
     <string name="assistant_thinking">Wird nachgeschlagen…</string>
     <string name="assistant_hidden">Antwort verborgen (Privatsphäre-Modus) - zum Anzeigen tippen</string>
+    <string name="assistant_hidden_pc">Antwort verborgen (Privatsphäre-Modus) - zum Anzeigen klicken</string>
     <string name="assistant_limited">Eingeschränkte Antwort: dieses Modell kann nichts nachschlagen, es bekam nur eine Zusammenfassung Ihrer Zahlen.</string>
     <string name="assistant_limit">Das Nachschlage-Limit wurde erreicht; die Antwort nutzt, was bis dahin gefunden wurde.</string>
     <string name="assistant_forgot_earlier">Der Chat ist lang: Die ersten Fragen werden mit der nächsten nicht mehr mitgeschickt.</string>
@@ -1650,6 +1658,7 @@
     <string name="flows_sankey_selected">%1$s: %2$s · %3$s des Zuflusses</string>
     <string name="flows_sankey_own">Auf eigene Konten übertragen (Teil von Gespart, nicht gezeichnet): %1$s</string>
     <string name="flows_depot_hint">Tippen Sie auf einen Broker oder eine Börse, um zu sehen, was dort gekauft wurde.</string>
+    <string name="flows_depot_hint_pc">Klicken Sie auf einen Broker oder eine Börse, um zu sehen, was dort gekauft wurde.</string>
     <string name="flows_depot_title">%1$s: was das Geld dort gemacht hat</string>
     <string name="flows_depot_empty">Für diesen Zeitraum sind dort keine Käufe oder Verkäufe bekannt.</string>
     <string name="flows_depot_paid_in">Eingezahlt</string>
@@ -1703,9 +1712,11 @@
     <string name="flows_how_taught">von Ihnen festgelegt</string>
     <string name="flows_unmatched">Ungeklärte Abflüsse</string>
     <string name="flows_unmatched_hint">Als Ausgaben gezählt, aber ohne Kategorie. Tippen Sie auf einen Empfänger, um festzulegen, was es war: Die Antwort gilt für alle Zahlungen an ihn, auch für spätere.</string>
+    <string name="flows_unmatched_hint_pc">Als Ausgaben gezählt, aber ohne Kategorie. Klicken Sie auf einen Empfänger, um festzulegen, was es war: Die Antwort gilt für alle Zahlungen an ihn, auch für spätere.</string>
     <string name="flows_who_category">Wofür wurde es ausgegeben?</string>
     <string name="flows_who_account">Oder ist es ein Konto von Ihnen?</string>
     <string name="flows_who_payments">Zahlungen (tippen Sie auf eine, um nur diese festzulegen)</string>
+    <string name="flows_who_payments_pc">Zahlungen (klicken Sie auf eine, um nur diese festzulegen)</string>
     <string name="flows_iban_copy">IBAN %1$s kopieren</string>
     <string name="flows_iban_copied">IBAN kopiert</string>
     <string name="flows_recurring">regelmäßig</string>

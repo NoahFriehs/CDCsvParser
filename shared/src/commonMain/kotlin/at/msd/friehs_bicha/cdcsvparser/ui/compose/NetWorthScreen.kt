@@ -48,6 +48,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyKind
 import at.msd.friehs_bicha.cdcsvparser.app.networth.UnpricedResidue
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.class_flow_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.class_flow_hint_pc
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.goals_by_date
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_empty
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_goal_no_target
@@ -75,6 +76,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.sankey_shortfall
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DepotRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.goalMetricLabelRes
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.tapText
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.fillArgs
 import org.jetbrains.compose.resources.pluralStringResource
@@ -277,7 +279,7 @@ fun NetWorthScreen(
                 if (opened != null) {
                     ClassFlowCard(opened, sankeyInputs, places)
                 } else if (sankey.nodes.any { ClassFlow.kindOf(listOf(it.id)) != null }) {
-                    TaxNote(stringResource(Res.string.class_flow_hint))
+                    TaxNote(stringResource(tapText(Res.string.class_flow_hint, Res.string.class_flow_hint_pc)))
                 }
             }
             if (origin != null) {

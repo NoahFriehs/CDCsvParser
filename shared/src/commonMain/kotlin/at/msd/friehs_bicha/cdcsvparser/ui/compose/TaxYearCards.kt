@@ -61,6 +61,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_interest
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_kind_derivative
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_kind_fund
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_kind_hint
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_kind_hint_pc
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_kind_share
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_kind_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_left_out
@@ -80,6 +81,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_price_entered
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_price_entered_unneeded
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_price_entered_unused
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_price_missing_entry
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_price_missing_entry_pc
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_rewards
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_sale_label
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_sales
@@ -101,6 +103,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_unpaired_label
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_withheld
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.tapText
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.LocalDate
@@ -407,7 +410,7 @@ internal fun DeemedFundsCard(o: TaxLines.Overview, shown: Int, fundNames: Map<St
 internal fun SecurityKindsCard(o: TaxLines.Overview, fundNames: Map<String, String>, onEdit: (TaxLines.SecurityKind) -> Unit) {
     if (o.securityKinds.isEmpty()) return
     TaxCard(stringResource(Res.string.tax_kind_title)) {
-        TaxNote(stringResource(Res.string.tax_kind_hint))
+        TaxNote(stringResource(tapText(Res.string.tax_kind_hint, Res.string.tax_kind_hint_pc)))
         Stepped(o.securityKinds, "KINDS") { s ->
             TaxRow(
                 fundNames[s.isin]?.let { "${Securities.shortName(it, 28)} (${s.isin})" } ?: s.isin,
@@ -464,7 +467,7 @@ internal fun CheckCard(
                 val needs = data.needs
                 Stepped(o.missingPrices.mapNotNull { TaxPriceLine.needOf(it, needs) }, "NOPRICE") { need ->
                     TaxNote(
-                        stringResource(Res.string.tax_price_missing_entry, need.second, dayText(need.third)),
+                        stringResource(tapText(Res.string.tax_price_missing_entry, Res.string.tax_price_missing_entry_pc), need.second, dayText(need.third)),
                         onClick = { onEditPrice(need) },
                     )
                 }
