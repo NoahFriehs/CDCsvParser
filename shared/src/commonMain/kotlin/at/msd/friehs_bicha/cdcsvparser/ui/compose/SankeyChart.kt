@@ -130,12 +130,14 @@ fun SankeyChart(
     // A dark surface swallows thin tints: the bands need more body there.
     val bandAlpha = if (isSystemInDarkTheme()) 0.55f else 0.3f
 
-    val density = LocalDensity.current
+    // Read when the tap comes: they change when the window is turned or resized, and the running gesture does not end with that.
+    val density by rememberUpdatedState(LocalDensity.current)
+    val roomNow by rememberUpdatedState(labelRoom)
     // The part under a finger or the mouse; null = beside everything.
     fun partAt(at: Offset, size: IntSize): SankeyPart? {
         val layout = with(density) {
             NetWorthSankey.layout(
-                model, size.width - labelRoom.toPx(), size.height.toFloat(), 10.dp.toPx(),
+                model, size.width - roomNow.toPx(), size.height.toFloat(), 10.dp.toPx(),
                 nodeGap.toPx(), holdingGap.toPx(), columns,
             )
         }

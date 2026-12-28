@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.sync
 
+import at.msd.friehs_bicha.cdcsvparser.core.WipeEpoch
 import at.msd.friehs_bicha.cdcsvparser.sync.ChainKeys.Script
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 import at.msd.friehs_bicha.cdcsvparser.util.LocalData
@@ -162,6 +163,34 @@ class ChainSyncTest {
         ChainSync.transport = ethExplorer(10)
         ChainSync.sync(SyncStore.sources().single())
         assertEquals(1, rows(source).size)
+    }
+
+    /** "Delete all data", then a full copy that holds a file of the same name, all while a sync still waits for the network. */
+    @Test
+    fun aSyncFromBeforeAWipeLeavesTheCopysFileAlone() {
+        val source = connect(SyncStore.Kind.ETH, ethAddress)
+        val file = File(dir.root, source.files.first())
+        ChainSync.transport = ethExplorer(10) {
+            WipeEpoch.bumpData()
+            File(dir.root, SyncStore.STATE_FILE).delete()
+            SyncStore.close()
+            file.writeText("the copy's rows")
+            SyncStore.reopen(startOver = true)
+        }
+        SyncRunner.syncAll()
+        assertEquals("the copy's rows", file.readText())
+    }
+
+    @Test
+    fun aResetOfTheCursorsForgetsNoFileThatWaitsForItsImport() {
+        val source = connect(SyncStore.Kind.ETH, ethAddress)
+        ChainSync.transport = ethExplorer(10)
+        ChainSync.sync(source)
+        assertEquals(10L, SyncStore.sources().single().cursor)
+        SyncStore.resetCursors()
+        val after = SyncStore.sources().single()
+        assertEquals(0L, after.cursor)
+        assertEquals(source.files, after.toImport)
     }
 
     private fun keepData(keep: Boolean) {

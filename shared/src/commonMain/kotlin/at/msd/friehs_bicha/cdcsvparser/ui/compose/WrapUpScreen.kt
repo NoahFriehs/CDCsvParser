@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -383,12 +384,18 @@ private fun MoversSheet(
         if (pcSettings == null) {
             MoversList(side, side.of(sides), fundNames, Modifier.fillMaxWidth().padding(horizontal = 16.dp), filter)
         } else {
-            Row(Modifier.padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-                MoverSide.entries.forEach { MoversList(it, it.of(sides), fundNames, Modifier.weight(1f)) }
-            }
-            Box(Modifier.padding(horizontal = 12.dp)) { filter() }
+            MoversBeside(sides, fundNames, filter)
         }
     }
+}
+
+/** Both directions, and the [filter] below them however long they are. */
+@Composable
+internal fun ColumnScope.MoversBeside(sides: WrapUpLines.Sides, fundNames: Map<String, String>, filter: @Composable () -> Unit) {
+    Row(Modifier.weight(1f, fill = false).padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+        MoverSide.entries.forEach { MoversList(it, it.of(sides), fundNames, Modifier.weight(1f)) }
+    }
+    Box(Modifier.padding(horizontal = 12.dp)) { filter() }
 }
 
 @Composable

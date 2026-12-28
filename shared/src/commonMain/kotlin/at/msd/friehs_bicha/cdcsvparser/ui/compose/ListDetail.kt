@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,6 +31,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
@@ -55,8 +60,11 @@ internal fun listWidth(window: Dp): Dp = (window * 0.4f).coerceIn(440.dp, 640.dp
 /** What a list alone takes: over a whole window its amounts stand far from their names. */
 private val ALONE_MAX = 840.dp
 
-/** The id of the row whose detail stands beside the list; null = none. */
-internal val LocalOpenRow = compositionLocalOf<Int?> { null }
+/** A row whose detail stands beside the list; by depot one position has a row in each ([depot]). */
+internal data class OpenRow(val id: Int, val depot: String = "")
+
+/** null = nothing stands beside the list. */
+internal val LocalOpenRow = compositionLocalOf<OpenRow?> { null }
 
 /**
  * A [list] and, in a wide window (PC, tablet), the [detail] of its [open] entry beside
@@ -68,8 +76,8 @@ internal val LocalOpenRow = compositionLocalOf<Int?> { null }
 @Composable
 internal fun <K : Any> ListDetail(
     open: K?,
-    /** The row [open] belongs to. */
-    rowOf: (K) -> Int,
+    /** The row [open] belongs to now: the detail can move on to another one by itself. */
+    rowOf: (K) -> OpenRow,
     onNarrow: (K) -> Unit,
     onClose: () -> Unit,
     title: String?,
@@ -155,7 +163,12 @@ private class PaneOwner : ViewModelStoreOwner {
     override val viewModelStore = ViewModelStore()
 }
 
-/** Marks the row whose detail stands beside the list. */
+/** Marks the row whose detail stands beside the list, for a screen reader too. [depot] = the one this row is in; null = any. */
 @Composable
-internal fun Modifier.openRow(id: Int): Modifier =
-    if (LocalOpenRow.current == id) background(MaterialTheme.colorScheme.secondaryContainer) else this
+internal fun Modifier.openRow(id: Int, depot: String? = null): Modifier {
+    val open = LocalOpenRow.current
+    return if (open?.id == id && (depot == null || open.depot == depot)) background(openRowColor(MaterialTheme.colorScheme)).semantics { selected = true } else this
+}
+
+/** Paler than the container: a gain's green has to stay readable on it. */
+internal fun openRowColor(scheme: ColorScheme): Color = scheme.secondaryContainer.copy(alpha = 0.5f).compositeOver(scheme.surface)

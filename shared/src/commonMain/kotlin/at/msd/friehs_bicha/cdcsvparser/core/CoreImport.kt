@@ -43,6 +43,7 @@ fun CoreService.replaceClearsCombinedState() {
  * False = refused or failed; the live model is the one from before.
  */
 internal fun CoreService.handleFileImport(fileName: String, mode: Int): Boolean {
+    if (refusedByUnfinishedCopy()) return false
     val dir = AppDirs.filesDir
     val model = ImportPrefs.modelFiles.filter { Path(dir, it).exists() }
     val types = (model + fileName).filterNot { it.startsWith(SYNC_FILE_PREFIX) }.associateWith { typeOfFile(it) }
@@ -58,6 +59,13 @@ internal fun CoreService.handleFileImport(fileName: String, mode: Int): Boolean 
     if (files.size < 2) return handleImport(null, fileName, mode)
     FileLog.i(TAG, "Import of $fileName keeps ${files.size - 1} other file(s): combined model")
     return parseCombinedSelection(files, mode)
+}
+
+/** The files from before a failed opening still wait to be put back, which would undo an import: true = said so, no import. */
+internal fun CoreService.refusedByUnfinishedCopy(): Boolean {
+    if (FullCopy.finishInterrupted()) return false
+    importFailed(ImportProblem.CopyUnfinished)
+    return true
 }
 
 /** Reports a model file no import can read any more; true = refuse, the live model stays. */

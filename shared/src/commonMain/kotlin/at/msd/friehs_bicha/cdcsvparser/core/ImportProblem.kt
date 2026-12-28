@@ -13,4 +13,7 @@ sealed interface ImportProblem {
 
     /** A start could not read this file of the model again; the saved model stays. */
     data class NotReadAgain(val fileName: String) : ImportProblem
+
+    /** The files from before an opening that failed cannot be put back yet; until then nothing is read or stored. */
+    data object CopyUnfinished : ImportProblem
 }

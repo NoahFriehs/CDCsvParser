@@ -36,9 +36,9 @@ class ForeignCash(
 
     val firstDay: LocalDate? get() = rated.values.mapNotNull { it.firstOrNull()?.date }.minOrNull()
 
-    /** What they were worth in EUR at the end of [day]. */
+    /** What they were worth in EUR at the end of [day]; below zero (a deposit no file holds) counts 0, as in the headline. */
     fun eurAt(day: LocalDate): Double = rated.entries.sumOf { (currency, rows) ->
-        val balance = rows.lastOrNull { it.date <= day }?.balance ?: 0.0
+        val balance = rows.lastOrNull { it.date <= day }?.balance?.coerceAtLeast(0.0) ?: 0.0
         if (balance == 0.0) 0.0 else balance * (rates.getValue(currency).priceAt(day.toEpochDays()) ?: 0.0)
     }
 }

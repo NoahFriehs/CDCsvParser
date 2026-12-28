@@ -160,7 +160,7 @@ private fun DepotEntry(depot: DepotRow, open: Boolean, onToggle: () -> Unit, onP
             if (!depot.closed) Text(formatAmountToString(depot.valueEur), style = MaterialTheme.typography.titleMedium, modifier = Modifier.rowValue())
         }
         if (open) {
-            depot.positions.forEach { p -> PositionLine(p, depot.isBank) { onPositionClick(p.walletId, if (depot.isBank) "" else depot.depot) } }
+            depot.positions.forEach { p -> PositionLine(p, if (depot.isBank) "" else depot.depot, depot.isBank) { onPositionClick(p.walletId, if (depot.isBank) "" else depot.depot) } }
             if (!depot.isBank) {
                 TextButton(onClick = onRename, modifier = Modifier.padding(start = 16.dp).a11yTarget()) {
                     Text(stringResource(Res.string.depot_rename_action))
@@ -174,11 +174,12 @@ private fun DepotEntry(depot: DepotRow, open: Boolean, onToggle: () -> Unit, onP
 private fun depotName(depot: DepotRow): String = if (depot.isBank) depot.depot else sourceText(depot.depot) { stringResource(it) }
 
 @Composable
-private fun PositionLine(p: DepotPosition, isBank: Boolean, onClick: () -> Unit) {
+private fun PositionLine(p: DepotPosition, depot: String, isBank: Boolean, onClick: () -> Unit) {
     val missing = p.incomplete && !isBank
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .openRow(p.walletId, depot)
             .clickable(onClick = onClick)
             .semantics(mergeDescendants = true) {}
             .padding(start = 28.dp, top = 8.dp, bottom = 8.dp),

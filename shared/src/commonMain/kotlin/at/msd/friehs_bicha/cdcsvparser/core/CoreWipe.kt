@@ -53,8 +53,9 @@ suspend fun CoreService.Companion.deleteAllData(): DataWipe.Result = withContext
 
             // The whole fast-start save dir (the core writes exactly its
             // three state files there; deleting the directory content
-            // covers any of them present).
-            DataWipe.Step.CORE_SAVE_FILES -> withContext(Dispatchers.IO) { deleteFilesIn(Path(savePath)) }
+            // covers any of them present), and the older set a failed
+            // opening of a copy keeps for the next start.
+            DataWipe.Step.CORE_SAVE_FILES -> withContext(Dispatchers.IO) { listOf(FullCopy.forget(), deleteFilesIn(Path(savePath))).all { it } }
 
             // The call ledger is written back on purpose, with the month's count only.
             DataWipe.Step.PRICE_CACHE_FILES ->

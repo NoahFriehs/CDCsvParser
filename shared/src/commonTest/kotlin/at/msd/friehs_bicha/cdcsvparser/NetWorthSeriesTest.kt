@@ -96,4 +96,14 @@ class NetWorthSeriesTest {
         )
         assertEquals(listOf(900.0, 810.0, 410.0), line.points.map { it.value })
     }
+
+    /** A coin bought with dollars whose deposit no file holds. */
+    @Test
+    fun foreignCashBelowZeroCountsNothing() {
+        val foreign = ForeignCash(
+            mapOf("USD" to listOf(WalletDay(d(5, 1), -100.0, 0.0), WalletDay(d(5, 2), 50.0, 0.0))),
+            mapOf("USD" to listOf(d(5, 1).toEpochDays() to 0.9)),
+        )
+        assertEquals(listOf(0.0, 45.0), listOf(foreign.eurAt(d(5, 1)), foreign.eurAt(d(5, 2))))
+    }
 }

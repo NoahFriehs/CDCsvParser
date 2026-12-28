@@ -86,7 +86,7 @@ object FullCopy {
     internal val KEPT_SETTINGS = setOf(
         PreferenceHelper.IS_DATA_LOCAL, PreferenceHelper.KEEP_NOTHING, PreferenceHelper.FAST_START_ENABLED,
         PreferenceHelper.PRIVACY_MODE, PreferenceHelper.SECURE_SCREENS, PreferenceHelper.LANGUAGE, PreferenceHelper.ASSISTANT_CONSENT_HOST,
-        PreferenceHelper.LOG_FILENAME, PreferenceHelper.MAX_LOG_LEVEL, PreferenceHelper.IS_FIRST_START, PreferenceHelper.OPEN_PICK,
+        PreferenceHelper.LOG_FILENAME, PreferenceHelper.MAX_LOG_LEVEL, PreferenceHelper.IS_FIRST_START, PreferenceHelper.OPEN_PICK, PreferenceHelper.LAST_EDIT,
         PreferenceHelper.CG_API_KEY, PreferenceHelper.CC_API_KEY, PreferenceHelper.LLM_API_KEY,
         PreferenceHelper.CLOUD_KEY_MODEL, PreferenceHelper.CLOUD_PASSWORD, PreferenceHelper.CLOUD_REVISIONS,
         PreferenceHelper.CLOUD_BACKUP_STATE, PreferenceHelper.CLOUD_BACKUP_AT, PreferenceHelper.CLOUD_MIGRATED_ACCOUNTS,
@@ -188,7 +188,13 @@ object FullCopy {
             putInPlace()
             core.load(CoreService.savePath)
             // Also "not loaded": without the mark the next start would put the old files back under a model that is open.
-            (core.getModes() == content.modes).also { if (it) mark(DONE) }
+            (core.getModes() == content.modes).also {
+                if (it) {
+                    // Before the mark: a process that ends after it never comes back to them, and rows would be skipped.
+                    wipeHooks?.resetSyncCursors()
+                    mark(DONE)
+                }
+            }
         } catch (e: Exception) {
             FileLog.e(TAG, "Exchanging the files failed: $e")
             false
@@ -301,6 +307,15 @@ object FullCopy {
         Path(home, OLD, STATE).deleteRecursively()
         Path(home, OLD).deleteRecursively()
         Path(home, NEW).deleteRecursively()
+    }
+
+    /** The files from before an exchange still wait to be put back; what is stored now would be lost with that. */
+    internal val waits: Boolean get() = AppDirs.ready && state().let { it != null && it != DONE }
+
+    /** Drops what an exchange left, for a wipe; false = some of it is still there. */
+    internal fun forget(): Boolean {
+        runCatching { clean() }.onFailure { FileLog.w(TAG, "What an exchange left could not be deleted: $it") }
+        return !Path(home, OLD).exists() && !Path(home, NEW).exists()
     }
 
     /**

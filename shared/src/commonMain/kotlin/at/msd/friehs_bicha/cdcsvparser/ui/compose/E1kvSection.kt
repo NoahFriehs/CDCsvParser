@@ -64,6 +64,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_noform
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_notaxrow
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_oldreward
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_opt2022
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_own_proof
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_opt2022_on
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_spec
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.e1kv_note_spec_frei
@@ -269,6 +270,7 @@ internal inline fun noteText(
     "FREIGRENZE" -> string(Res.string.e1kv_note_freigrenze, arrayOf(noteAmount(note.arg, masked)))
     "INCOMPLETE" -> string(Res.string.e1kv_note_incomplete, emptyArray())
     "DEEMED" -> string(Res.string.e1kv_note_deemed, emptyArray())
+    "OWN_PROOF" -> string(Res.string.e1kv_note_own_proof, emptyArray())
     "NETSALE" -> string(Res.string.e1kv_note_netsale, emptyArray())
     "LEFTOUT" -> note.arg?.toIntOrNull()?.let { plural(Res.plurals.e1kv_note_leftout, it) }
     "UNCOVERED" -> note.arg?.toIntOrNull()?.let { plural(Res.plurals.e1kv_note_uncovered, it) }

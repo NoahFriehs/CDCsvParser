@@ -185,6 +185,7 @@
     <string name="import_model_file_unreadable">Nichts importiert: Die Zuordnung Ihrer Datei vom %1$s fehlt. Wählen Sie diese Datei erneut aus, um sie zuzuordnen.</string>
     <string name="import_file_left_out">Die Datei vom %1$s hat keine Zeilen ergeben und wurde ausgelassen</string>
     <string name="import_file_not_read_again">Ihre Datei vom %1$s ließ sich nicht erneut lesen. Sie sehen Ihre zuletzt gespeicherten Daten.</string>
+    <string name="import_copy_unfinished">Eine gespeicherte Datei ließ sich nicht öffnen, und ein anderes Programm verhindert, dass Ihre Daten zurückkommen. Schließen Sie es und diese App und starten Sie sie dann neu.</string>
     <string name="import_two_own_exports">Bitte nur einen Export dieser App auswählen: Jeder ist eine vollständige Sicherung</string>
     <string name="error_while_parsing">Fehler beim Analysieren</string>
     <string name="error_saving_data">Fehler beim Speichern der Daten</string>
@@ -1415,6 +1416,7 @@
     <string name="e1kv_note_freigrenze">Alle Kapitaleinkünfte des Jahres, %1$s €, liegen nicht über 22 €: Es ist nichts zu erklären.</string>
     <string name="e1kv_note_incomplete">Einige Kurse dieses Jahres fehlen: Die Beträge sind unvollständig.</string>
     <string name="e1kv_note_deemed">Für einen in diesem Jahr gehaltenen Fonds fehlen die ausschüttungsgleichen Erträge (Reiter Übersicht).</string>
+    <string name="e1kv_note_own_proof">Ab 2026 fragt das Formular unter den ausschüttungsgleichen Erträgen (KZ 936 / 937), ob ihnen Selbstnachweise zugrunde liegen, die nicht die OeKB veröffentlicht hat: Kreuzen Sie das Feld an, wenn ein Betrag nicht von der OeKB stammt.</string>
     <string name="e1kv_note_netsale">Einige Verkäufe zeigen den Gewinn eventuell nach Steuer (Kontoauszug): bitte prüfen.</string>
     <plurals name="e1kv_note_uncovered">
         <item quantity="one">%1$d Verkauf war größer als die bekannten Käufe: Der Teil ohne Kauf zählt zur Gänze als Gewinn. Bitte die fehlenden Käufe oder Überweisungen importieren.</item>
@@ -1809,6 +1811,7 @@
     <string name="full_copy_continue">Sichern</string>
     <string name="full_copy_replace_title">Alles ersetzen?</string>
     <string name="full_copy_replace_note">Die Datei ist vom %1$s. Alles, was jetzt in der App ist, wird ersetzt: importierte Dateien, von Hand erfasste Einträge und Einstellungen. API-Schlüssel, Privatsphäre-Einstellungen und Ihre Anmeldung bleiben.</string>
+    <string name="full_copy_edited_since">Hier wurden am %1$s Einträge erfasst, geändert oder gelöscht, nachdem diese Datei gespeichert wurde. Das ist nicht in der Datei.</string>
     <string name="full_copy_replace">Ersetzen</string>
     <string name="full_copy_nothing">Es gibt noch nichts zu sichern.</string>
     <string name="full_copy_saved">Alles wurde in die Datei gesichert.</string>

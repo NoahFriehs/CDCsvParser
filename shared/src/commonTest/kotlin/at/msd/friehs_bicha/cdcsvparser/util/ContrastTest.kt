@@ -1,5 +1,9 @@
 package at.msd.friehs_bicha.cdcsvparser.util
 
+import androidx.compose.ui.graphics.toArgb
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.DarkColors
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.LightColors
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.openRowColor
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -16,6 +20,17 @@ class ContrastTest {
     fun extremes() {
         assertEquals(21.0, Contrast.ratio(0xFF000000.toInt(), 0xFFFFFFFF.toInt()), 0.05)
         assertEquals(1.0, Contrast.ratio(0xFF808080.toInt(), 0xFF808080.toInt()), 0.001)
+    }
+
+    /** Gains and losses stand on the marked row of a list beside its detail. */
+    @Test
+    fun aMarkedRowKeepsItsFiguresReadable() {
+        for ((scheme, colors) in listOf(LightColors to listOf(0xFF1B7F3B, 0xFFBA1A1A), DarkColors to listOf(0xFF7DD48A, 0xFFF2B8B5))) {
+            for (figure in colors) {
+                val ratio = Contrast.ratio(figure.toInt(), openRowColor(scheme).toArgb())
+                assertTrue(ratio >= Contrast.MIN_TEXT_RATIO, "${figure.toString(16)}: $ratio")
+            }
+        }
     }
 
     @Test

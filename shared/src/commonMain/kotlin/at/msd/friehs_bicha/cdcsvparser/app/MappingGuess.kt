@@ -73,9 +73,15 @@ object MappingGuess {
         return DELIMITERS.maxByOrNull { d -> sample.sumOf { line -> split(line, d).size - 1 } } ?: ','
     }
 
-    /** The first of the leading lines with the most cells: a title block above it is skipped. */
+    /**
+     * The first of the leading lines that names a date and another column, else
+     * the first with the most cells: a title block above it is skipped, and
+     * rows with a cell more than their header do not pass for it.
+     */
     fun headerRowOf(lines: List<String>, delimiter: Char): Int {
         val head = lines.take(15)
+        val named = head.indexOfFirst { line -> columnsOf(split(line, delimiter).filter { it.isNotEmpty() }).let { "date" in it && it.size > 1 } }
+        if (named >= 0) return named
         val widest = head.maxOfOrNull { split(it, delimiter).size } ?: return 0
         return head.indexOfFirst { split(it, delimiter).size == widest }.coerceAtLeast(0)
     }
@@ -206,7 +212,8 @@ object MappingGuess {
         if (index < 0) return false
         return lines.drop(profile.headerRows + 1).any { line ->
             val cell = split(line, profile.delimiter).getOrNull(index).orEmpty()
-            cell.any { it == '-' || it == '\u2212' } || cell.startsWith('(')
+            // A dash alone stands for "no amount".
+            cell.any { it.isDigit() } && (cell.any { it == '-' || it == '\u2212' } || cell.startsWith('('))
         }
     }
 }

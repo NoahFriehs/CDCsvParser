@@ -10,7 +10,9 @@ import at.msd.friehs_bicha.cdcsvparser.ui.platform.homeWidgets
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.LocalData
+import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.exists
+import at.msd.friehs_bicha.cdcsvparser.util.nowMs
 import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.minutes
@@ -199,6 +201,7 @@ class CoreService private constructor() {
      * it waiting, and the next start uploads it. Core thread.
      */
     internal fun backUpSoon() {
+        if (LocalData.keeps) StartupPrefs.lastEditMs = nowMs()
         if (!cloudSignedIn()) return
         CloudBackup.changedHere()
         val origin = JobOrigin.now()
@@ -275,8 +278,8 @@ class CoreService private constructor() {
      */
     internal fun ensureLiveCore() {
         if (isRunning) return
-        // Before the look at the save: it can still wait aside.
-        FullCopy.finishInterrupted()
+        // Before the look at the save: it can still wait aside. Without a live core nothing is read or stored.
+        if (!FullCopy.finishInterrupted()) return
         if (Path(savePath, "state").exists()) {
             if (init(logFilePath, savePath)) {
                 isRunning = true
@@ -356,8 +359,9 @@ class CoreService private constructor() {
 
     fun init(logFilePath: String, savePath: String): Boolean {
         // Every load of the save comes through here, whichever job is the first of its process.
-        if (savePath.isNotEmpty() && !isRunning) FullCopy.finishInterrupted()
         tellCoreToKeep()
+        // A save that is not whole loads without an error and shows wrong figures.
+        if (savePath.isNotEmpty() && !isRunning && !FullCopy.finishInterrupted()) return false
         return codec.init(logFilePath, savePath)
     }
 
@@ -383,7 +387,7 @@ class CoreService private constructor() {
     fun getDuplicateSkips(): Long = codec.duplicateSkips()
 
     /** True without a write while the user keeps no data here. */
-    fun save(savePath: String): Boolean = !LocalData.keeps || codec.save(savePath)
+    fun save(savePath: String): Boolean = !LocalData.keeps || !FullCopy.waits && codec.save(savePath)
     fun load(savePath: String) = codec.load(savePath)
 
     fun getModes(): Int = codec.modes()
@@ -782,11 +786,11 @@ class CoreService private constructor() {
         /**
          * [importFile], waiting for it (a background sync: the process may end
          * right after). [origin] = when the work that wrote the file began: a
-         * wipe since then drops the import.
+         * wipe since then drops the import, and so does [wanted], asked when its turn comes.
          */
-        fun importFileBlocking(fileName: String, mode: Int, origin: JobOrigin = JobOrigin.now()): Boolean {
+        fun importFileBlocking(fileName: String, mode: Int, origin: JobOrigin = JobOrigin.now(), wanted: () -> Boolean = { true }): Boolean {
             return CoreThread.run(IMPORT_TIMEOUT) {
-                if (origin.wiped) return@run false
+                if (origin.wiped || !wanted()) return@run false
                 FileLog.i(TAG, "Core dispatch: file import $fileName (sync)")
                 instance.handleFileImport(fileName, mode)
             }

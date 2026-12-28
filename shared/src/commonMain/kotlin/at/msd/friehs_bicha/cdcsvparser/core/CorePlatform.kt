@@ -37,6 +37,9 @@ interface WipeHooks {
     /** The connected sources start over: their fetched rows are gone from this device. */
     suspend fun forgetSyncProgress() = Unit
 
+    /** Every source fetches from the beginning next time; what it still has to import stays noted. */
+    fun resetSyncCursors() = Unit
+
     /** Other files take the place of the synced ones: a sync that runs ends and writes nothing more, until [reopenSync]. */
     fun closeSync() = Unit
 

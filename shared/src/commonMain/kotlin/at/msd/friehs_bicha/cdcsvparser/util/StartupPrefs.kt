@@ -6,6 +6,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.FAST_START_ENABLED
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.IS_APPMODEL_SAVED_LOCAL
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.IS_DATA_LOCAL
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.IS_FIRST_START
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.LAST_EDIT
 
 /** How the app starts: the local model, fast start, the first start, the one-shot cloud check. */
 object StartupPrefs {
@@ -22,6 +23,11 @@ object StartupPrefs {
     var keepNothing: Boolean
         get() = PreferenceStore.bool(KEEP_NOTHING, false)
         set(value) = PreferenceStore.write(KEEP_NOTHING, value)
+
+    /** When an entry was last made, changed or deleted by hand on this device (epoch ms); 0 = never. */
+    var lastEditMs: Long
+        get() = PreferenceStore.str(LAST_EDIT)?.toLongOrNull() ?: 0L
+        set(value) = PreferenceStore.write(LAST_EDIT, value.toString())
 
     /**
      * One Settings switch sets both flags, and fast start needs the local

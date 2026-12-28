@@ -35,6 +35,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberFilePicker
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberFileSaver
 import at.msd.friehs_bicha.cdcsvparser.util.ExportFileNaming
 import at.msd.friehs_bicha.cdcsvparser.util.LocalData
+import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.localDateTimeOf
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import at.msd.friehs_bicha.cdcsvparser.util.passwordCipher
@@ -58,7 +59,10 @@ class FullCopyViewModel : ViewModel() {
         data object Working : CopyStep
 
         /** The password of the picked copy [header]. */
-        class AskOpen(val header: FullCopyFile.Header, val wrongPassword: Boolean = false) : CopyStep
+        class AskOpen(val header: FullCopyFile.Header, val wrongPassword: Boolean = false) : CopyStep {
+            /** When this device was last edited by hand, if that is not in the copy. */
+            val editedSinceMs: Long? = StartupPrefs.lastEditMs.takeIf { it > header.createdMs }
+        }
     }
 
     var copyStep by mutableStateOf<CopyStep?>(null); private set
@@ -128,7 +132,7 @@ class FullCopyViewModel : ViewModel() {
             var next: CopyStep? = null
             try {
                 val content = withContext(Dispatchers.Default) { passwordCipher?.let { FullCopyFile.open(header, password, it) } }
-                if (content == null) next = CopyStep.AskOpen(header, wrongPassword = true) else outcome = exchange(content)
+                if (content == null) next = CopyStep.AskOpen(header, wrongPassword = true) else outcome = exchange(content, header.createdMs)
             } catch (e: CoreBusyException) {
                 outcome = Res.string.core_busy
             } catch (e: CancellationException) {
@@ -142,8 +146,10 @@ class FullCopyViewModel : ViewModel() {
         }
     }
 
-    private suspend fun exchange(content: FullCopyFile.Content): StringResource {
+    private suspend fun exchange(content: FullCopyFile.Content, createdMs: Long): StringResource {
         if (FullCopy.open(content) == FullCopy.Opened.NOTHING_CHANGED) return Res.string.full_copy_not_opened
+        // The entries are the copy's now, as old as it is.
+        StartupPrefs.lastEditMs = createdMs
         BenchmarkChoice.reload()
         return Res.string.full_copy_opened
     }
@@ -186,6 +192,7 @@ fun rememberFullCopy(snackbarHostState: SnackbarHostState, shellScope: Coroutine
         )
         is FullCopyViewModel.CopyStep.AskOpen -> FullCopyOpenDialog(
             day = DateFormats.dayTime(localDateTimeOf(step.header.createdMs)),
+            editedSince = step.editedSinceMs?.let { DateFormats.dayTime(localDateTimeOf(it)) },
             wrongPassword = step.wrongPassword,
             onOpen = { password -> viewModel.openCopy(step.header, password) },
             onDismiss = viewModel::closeCopy,

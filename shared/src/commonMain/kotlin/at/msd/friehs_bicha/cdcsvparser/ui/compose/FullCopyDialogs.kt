@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.cancel
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_continue
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_edited_since
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_password
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_password_again
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.full_copy_password_differs
@@ -72,7 +73,14 @@ internal fun FullCopySaveDialog(onSave: (password: String) -> Unit, onDismiss: (
 
 /** Asks for the password of a picked copy of [day] and names what opening it replaces. */
 @Composable
-internal fun FullCopyOpenDialog(day: String, wrongPassword: Boolean, onOpen: (password: String) -> Unit, onDismiss: () -> Unit) {
+internal fun FullCopyOpenDialog(
+    day: String,
+    /** When this device was last edited by hand after the copy was made; null = it was not. */
+    editedSince: String?,
+    wrongPassword: Boolean,
+    onOpen: (password: String) -> Unit,
+    onDismiss: () -> Unit,
+) {
     var password by remember { mutableStateOf("") }
     SecureWhileShown()
     AlertDialog(
@@ -81,6 +89,7 @@ internal fun FullCopyOpenDialog(day: String, wrongPassword: Boolean, onOpen: (pa
         text = {
             Column(Modifier.pcVerticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(Res.string.full_copy_replace_note, day))
+                if (editedSince != null) Text(stringResource(Res.string.full_copy_edited_since, editedSince), color = MaterialTheme.colorScheme.error)
                 ApiKeyField(stringResource(Res.string.full_copy_password), password, { password = it }, { password = "" })
                 if (wrongPassword) {
                     Text(

@@ -194,6 +194,7 @@
     <string name="import_model_file_unreadable">Nothing was imported: the mapping of your file from %1$s is missing. Pick that file again to map it.</string>
     <string name="import_file_left_out">The file from %1$s added no rows and was left out</string>
     <string name="import_file_not_read_again">Your file from %1$s could not be read again. You see your last saved data.</string>
+    <string name="import_copy_unfinished">A saved file could not be opened, and another program keeps your data from being put back. Close that program and this app, then start it again.</string>
     <string name="import_two_own_exports">Select only one export of this app: each one is a complete backup</string>
     <string name="error_while_parsing">Error while parsing</string>
     <string name="error_saving_data">Error saving data</string>
@@ -1425,6 +1426,7 @@
     <string name="e1kv_note_freigrenze">All capital income of the year, %1$s €, is not above 22 €: nothing needs declaring.</string>
     <string name="e1kv_note_incomplete">Some prices of this year are missing: the amounts are incomplete.</string>
     <string name="e1kv_note_deemed">A fund held in this year has no deemed distribution entered (Overview tab).</string>
+    <string name="e1kv_note_own_proof">From 2026 on the form asks below the deemed distributions (KZ 936 / 937) whether they rest on proofs the OeKB did not publish: tick that box if you did not take an amount from the OeKB.</string>
     <string name="e1kv_note_netsale">Some sales may show a gain after tax (statement rows): check them.</string>
     <plurals name="e1kv_note_uncovered">
         <item quantity="one">%1$d sale was larger than the known purchases: the part without a purchase counts as gain in full. Import the missing purchases or transfers.</item>
@@ -1819,6 +1821,7 @@
     <string name="full_copy_continue">Save</string>
     <string name="full_copy_replace_title">Replace everything?</string>
     <string name="full_copy_replace_note">The file is from %1$s. Everything now in the app is replaced: imported files, entries made by hand and settings. API keys, privacy settings and your sign-in stay.</string>
+    <string name="full_copy_edited_since">Entries were made, changed or deleted here on %1$s, after this file was saved. The file does not hold that.</string>
     <string name="full_copy_replace">Replace</string>
     <string name="full_copy_nothing">There is nothing to save yet.</string>
     <string name="full_copy_saved">Everything was saved to the file.</string>

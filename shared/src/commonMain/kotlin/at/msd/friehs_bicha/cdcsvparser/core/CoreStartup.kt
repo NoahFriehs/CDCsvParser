@@ -144,7 +144,18 @@ internal fun CoreService.rebuildModel(savedModel: Boolean = true, atStart: Boole
             FileLog.i(TAG, "Fast start (C++): an import landed before the rebuild; its model stays.")
             return@launchUnlessWiped
         }
+        if (refusedByUnfinishedCopy()) return@launchUnlessWiped
         val files = modelFilesOnDisk()
+        // Without one of its files the rebuild is a smaller model than the save.
+        val missing = ImportPrefs.modelFiles - files.toSet()
+        if (savedModel && files.isNotEmpty() && missing.isNotEmpty()) {
+            FileLog.w(TAG, "${missing.size} file(s) of the model are gone; the saved model stays.")
+            if (atStart) {
+                CoreService.importFailed(ImportProblem.NotReadAgain(missing.first()))
+                followUpNativeFx()
+            }
+            return@launchUnlessWiped
+        }
         // The newest CSV only stands in when no record exists: a
         // model from no file (a cloud restore) or from a deleted file
         // must not be replaced by an unrelated history file.

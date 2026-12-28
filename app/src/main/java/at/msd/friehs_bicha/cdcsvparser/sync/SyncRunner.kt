@@ -60,13 +60,13 @@ object SyncRunner {
                 // Its files belong to an opened copy (or are gone): neither to be written nor deleted here.
                 if (it is SyncStore.ReplacedException) null else Outcome(0, if (it is IOException) "network" else it.javaClass.simpleName)
             }
+            if (result == null) {
+                FileLog.i(TAG, "Sync: the history files were replaced, the sync of ${source.kind} ended")
+                continue
+            }
             if (origin.wiped || SyncStore.sources().none { it.id == source.id }) {
                 // Removed or wiped while it synced (the worker's pass): what it wrote must not come back.
                 SyncStore.deleteFiles(source)
-                continue
-            }
-            if (result == null) {
-                FileLog.i(TAG, "Sync: the history files were replaced, the sync of ${source.kind} ended")
                 continue
             }
             SyncStore.update(id) {
@@ -79,9 +79,9 @@ object SyncRunner {
                 // A busy core (a long import) must not fail the whole sync: the import is
                 // queued behind the long one. The file stays marked until an import is
                 // known to have read it, so a process that ends first loses nothing.
-                val imported = orBusy { CoreService.importFileBlocking(file, mode, origin) }
+                val imported = orBusy { CoreService.importFileBlocking(file, mode, origin) { SyncStore.isCurrent(source) } }
                 if (imported == true) SyncStore.update(id) { it.copy(toImport = it.toImport - file) }
-                if (imported == null && !origin.wiped) {
+                if (imported == null && !origin.wiped && SyncStore.isCurrent(source)) {
                     FileLog.w(TAG, "Sync: core busy, $file import queued")
                     CoreService.importFile(file, mode)
                 }

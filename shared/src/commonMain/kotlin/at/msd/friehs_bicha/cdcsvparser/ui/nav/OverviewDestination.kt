@@ -41,6 +41,7 @@ import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.duplicates_skipped
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_while_parsing
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_copy_unfinished
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_file_left_out
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_file_not_read_again
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_model_file_unreadable
@@ -234,6 +235,7 @@ class OverviewViewModel(private val core: CoreSource = Core) : ViewModel() {
                 OverviewNote(Res.string.import_file_left_out, ImportDispatch.displayName(problem.fileName), long = true)
             is ImportProblem.NotReadAgain ->
                 OverviewNote(Res.string.import_file_not_read_again, ImportDispatch.displayName(problem.fileName), long = true)
+            ImportProblem.CopyUnfinished -> OverviewNote(Res.string.import_copy_unfinished, long = true)
             null -> OverviewNote(Res.string.error_while_parsing, long = true)
         }
         events.trySend(note)

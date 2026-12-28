@@ -99,6 +99,9 @@ object SyncStore {
         if (closed || source.fileSet != fileSet) throw ReplacedException()
     }
 
+    /** Whether [source] was read beside the history files that are in place now. */
+    fun isCurrent(source: Source): Boolean = synchronized(lock) { !closed && source.fileSet == fileSet }
+
     /** Ends every running sync before other files take the place of these; nothing is written until [reopen]. */
     fun close() = synchronized(lock) {
         closed = true
@@ -174,6 +177,12 @@ object SyncStore {
         if (all.isNotEmpty()) save(all.map { it.copy(cursor = 0, cursor2 = 0, backfill = null, backfill2 = null, lastAdded = 0, toImport = emptyList()) })
     }
 
+    /** Every source fetches from the beginning again; the stored rows no import has read stay noted. */
+    fun resetCursors() = synchronized(lock) {
+        val all = sources()
+        if (all.isNotEmpty()) save(all.map { it.copy(cursor = 0, cursor2 = 0, backfill = null, backfill2 = null) })
+    }
+
     /** Removes [id], its history files and (for Kraken) the key. */
     fun remove(id: String) {
         synchronized(lock) {
@@ -184,9 +193,9 @@ object SyncStore {
         }
     }
 
-    /** Deletes [source]'s history files. */
+    /** Deletes [source]'s history files, unless others took their place: a copy's bear the same names. */
     fun deleteFiles(source: Source) = synchronized(lock) {
-        source.files.forEach { File(dir(), it).delete() }
+        if (isCurrent(source)) source.files.forEach { File(dir(), it).delete() }
     }
 
     /** false = not stored: the Keystore or the disk did not answer. */

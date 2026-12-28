@@ -54,6 +54,7 @@ internal fun CoreService.parseCombinedSelection(
     settingsMode: Int,
     savedModel: Boolean = false,
 ): Boolean {
+    if (refusedByUnfinishedCopy()) return false
     if (!isCoreInitialized) {
         FileLog.w(TAG, "Combined selection needs the C++ core path; refusing ${selection.size} file(s).")
         errorCounter.post(errorCounter.value?.plus(1) ?: 1)

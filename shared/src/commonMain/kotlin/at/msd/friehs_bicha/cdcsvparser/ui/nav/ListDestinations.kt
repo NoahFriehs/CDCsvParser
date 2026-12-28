@@ -1,9 +1,11 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.nav
 
+import androidx.compose.runtime.rememberUpdatedState
 import at.msd.friehs_bicha.cdcsvparser.core.sheetLines
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.title_transaction
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ListDetail
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.OpenRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import androidx.compose.foundation.layout.fillMaxSize
@@ -128,20 +130,26 @@ fun HoldingsDestination(
         // The position beside the list (a wide PC window) and the depot it was picked in.
         var openId by rememberSaveable { mutableStateOf<Int?>(null) }
         var openDepot by rememberSaveable { mutableStateOf("") }
+        // What the pane shows by now: its picker chose another one, or an import gave it a new id.
+        var shownId by rememberSaveable { mutableStateOf<Int?>(null) }
+        // Counts the clicks that open something: the row the pane was opened with opens again after it moved on.
+        var opening by rememberSaveable { mutableIntStateOf(0) }
         var title by remember { mutableStateOf<String?>(null) }
         ListDetail(
-            open = openId?.let { it to openDepot },
-            rowOf = { it.first },
-            onNarrow = { (id, depot) ->
+            open = openId?.let { Triple(it, openDepot, opening) },
+            rowOf = { OpenRow(shownId ?: it.first, it.second) },
+            onNarrow = { (id, depot, _) ->
                 openId = null
-                onDepotPositionClick(id, depot)
+                onDepotPositionClick(shownId ?: id, depot)
             },
             onClose = { openId = null },
             title = title,
             list = { beside ->
                 val open = { id: Int, depot: String ->
+                    if (openId == null || shownId != id || openDepot != depot) opening++
                     openDepot = depot
                     openId = id
+                    shownId = id
                 }
                 WalletViewDestination(
                     if (beside) ({ open(it, "") }) else onWalletClick,
@@ -149,8 +157,8 @@ fun HoldingsDestination(
                     onOpenSpending,
                 )
             },
-        ) { (id, depot) ->
-            AssetsFilterDestination(id, depot, onTransactionClick, onTitle = { title = it }, onGone = { openId = null })
+        ) { (id, depot, _) ->
+            AssetsFilterDestination(id, depot, onTransactionClick, onTitle = { title = it }, onGone = { openId = null }, onShown = { shownId = it })
         }
     }
 }
@@ -209,12 +217,14 @@ fun TransactionsDestination(onTransactionClick: (Int) -> Unit, onEditManual: () 
     val filter by viewModel.filter.collectAsStateWithLifecycle()
     val holdingValues by viewModel.holdingValues.collectAsStateWithLifecycle()
     var openId by rememberSaveable { mutableStateOf<Int?>(null) }
+    // The open row's id by now: an import renumbers the rows.
+    var shownId by rememberSaveable { mutableStateOf<Int?>(null) }
     ListDetail(
         open = openId,
-        rowOf = { it },
+        rowOf = { OpenRow(shownId ?: it) },
         onNarrow = {
             openId = null
-            onTransactionClick(it)
+            onTransactionClick(shownId ?: it)
         },
         onClose = { openId = null },
         title = stringResource(Res.string.title_transaction),
@@ -224,12 +234,12 @@ fun TransactionsDestination(onTransactionClick: (Int) -> Unit, onEditManual: () 
                 allRows = allRows,
                 holdingValues = holdingValues,
                 filter = filter.copy(query = viewModel.searchText),
-                onRowClick = if (beside) ({ openId = it }) else onTransactionClick,
+                onRowClick = if (beside) ({ if (it != shownId || openId == null) { openId = it; shownId = it } }) else onTransactionClick,
                 onSearchChanged = viewModel::onSearchChanged,
                 onFilterChanged = viewModel::onFilterChanged,
             )
         },
-    ) { TransactionDetailDestination(it, onGone = { openId = null }, onEditManual) }
+    ) { TransactionDetailDestination(it, onGone = { openId = null }, onEditManual, onShown = { id -> shownId = id }) }
 }
 
 /** The rows behind a Tax / Income figure: its own list, Back returns to the figure. */
@@ -246,10 +256,13 @@ fun DrillRowsDestination(ids: Set<Int>, onTransactionClick: (Int) -> Unit) {
 }
 
 @Composable
-fun TransactionDetailDestination(transactionId: Int, onGone: () -> Unit, onEditManual: () -> Unit = {}) {
+fun TransactionDetailDestination(transactionId: Int, onGone: () -> Unit, onEditManual: () -> Unit = {}, onShown: (Int) -> Unit = {}) {
     val viewModel: TransactionDetailViewModel =
         viewModel(factory = TransactionDetailViewModel.factory(transactionId))
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val tellShown by rememberUpdatedState(onShown)
+    val shown = (state as? TransactionDetailState.Found)?.transaction?.transactionId
+    LaunchedEffect(shown) { shown?.let { tellShown(it) } }
     LaunchedEffect(state) {
         if (state is TransactionDetailState.Missing) {
             FileLog.e("TransactionDetail", "No transaction found for id $transactionId")
@@ -380,6 +393,8 @@ fun AssetsFilterDestination(
     onTransactionClick: (Int) -> Unit,
     onTitle: (String?) -> Unit = {},
     onGone: () -> Unit = {},
+    /** The position on show, whenever it becomes another one. */
+    onShown: (Int) -> Unit = {},
 ) {
     val walletsViewModel: WalletsViewModel = viewModel { WalletsViewModel() }
     val transactionsViewModel: TransactionsViewModel = viewModel { TransactionsViewModel() }
@@ -387,6 +402,8 @@ fun AssetsFilterDestination(
     // The navigation argument picks the wallet once; later wallet re-posts
     // (price passes) keep whatever the user selected since.
     var selectedId by rememberSaveable { mutableIntStateOf(initialWalletId) }
+    val tellShown by rememberUpdatedState(onShown)
+    LaunchedEffect(selectedId) { if (selectedId != NO_WALLET) tellShown(selectedId) }
     // The picker lists one part (crypto or cash): the one the wallet is in.
     LaunchedEffect(Unit) { walletsViewModel.showPartOf(selectedId) }
     // An import gives the wallets new ids: the position is found again by what it holds, or it is gone.

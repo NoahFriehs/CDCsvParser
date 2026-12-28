@@ -88,8 +88,8 @@ object MappingSuggest {
             RowKind.of((v as? JsonPrimitive)?.contentOrNull.orEmpty())?.takeIf { word.isNotBlank() }?.let { word to it }
         }.orEmpty().toMap()
         return base.copy(
-            delimiter = (read ?: format).delimiter,
-            headerRows = (read ?: format).headerRows,
+            delimiter = (read ?: base).delimiter,
+            headerRows = (read ?: base).headerRows,
             decimal = when (str("decimal")) {
                 "," -> ','
                 "." -> '.'

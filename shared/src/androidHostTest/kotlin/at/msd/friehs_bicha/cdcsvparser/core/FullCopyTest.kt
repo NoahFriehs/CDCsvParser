@@ -253,6 +253,8 @@ class FullCopyTest {
             override suspend fun clearWidgets() = true
             override fun closeSync() { calls += "closed, old file there: ${f("old.csv").exists()}" }
             override fun reopenSync(startOver: Boolean) { calls += "open, start over: $startOver" }
+            // A process that ends after "done" never comes back to it.
+            override fun resetSyncCursors() { calls += "cursors reset at ${f("copy_old/STATE").readText()}" }
         }
         try {
             FullCopy.open(copy(state = "BROKEN"))
@@ -261,7 +263,7 @@ class FullCopyTest {
             wipeHooks = null
         }
         val closed = "closed, old file there: true"
-        assertEquals(listOf(closed, "open, start over: false", closed, "open, start over: true"), calls)
+        assertEquals(listOf(closed, "open, start over: false", closed, "cursors reset at swap", "open, start over: true"), calls)
     }
 
     /** A place that stores what [kept] makes of the bytes. */
@@ -542,6 +544,68 @@ class FullCopyTest {
         CoreService.query("OPEN")
         assertEquals(listOf("old1", "old2"), core.rows)
         assertOld()
+    }
+
+    /** What cannot return: a folder stands where the old file belongs, and it is not empty. */
+    private fun blockedRepair() {
+        interrupted("swap", aside = 5, placed = 5)
+        File(tmp.root, "old.csv/x").mkdirs()
+        core.rows = emptyList()
+        core.sheet = emptyList()
+        CoreService.isRunning = false
+    }
+
+    @Test
+    fun aSaveThatIsNotWholeIsNeitherLoadedNorWritten() {
+        blockedRepair()
+        assertFalse(CoreService.onCoreThread { CoreService.instance.init("", CoreService.savePath) })
+        CoreService.query("OPEN")
+        assertEquals(emptyList<String>(), core.rows)
+        assertFalse(CoreService.isRunning)
+        assertFalse(CoreService.instance.save(CoreService.savePath))
+        val errors = CoreService.errorCounter.value ?: 0
+        assertFalse(CoreService.onCoreThread { CoreService.instance.handleFileImport("new.csv", 0) })
+        assertEquals(ImportProblem.CopyUnfinished, CoreService.importProblemAt(errors + 1))
+        // The other program let go: everything is back.
+        File(tmp.root, "old.csv").deleteRecursively()
+        CoreService.query("OPEN")
+        assertEquals(listOf("old1", "old2"), core.rows)
+        assertOld()
+    }
+
+    @Test
+    fun aWipeTakesWhatAFailedOpeningKept() = runBlocking {
+        for (wipe in listOf<suspend () -> Unit>({ CoreService.deleteAllData() }, { CoreService.clearStoredData() })) {
+            interrupted("aside", aside = 5, placed = 0)
+            wipe()
+            assertNothingLeft()
+            FullCopy.finishInterrupted()
+            assertFalse(f("old.csv").exists() || f("save/state").exists())
+            setUp()
+        }
+    }
+
+    @Test
+    fun aRebuildWithoutOneOfItsFilesKeepsTheSave() {
+        ImportPrefs.modelFiles = listOf("old.csv", "gone.csv")
+        val errors = CoreService.errorCounter.value ?: 0
+        CoreService.instance.rebuildModel(savedModel = true, atStart = true)
+        repeat(4) { CoreService.onCoreThread { } }
+        assertEquals("old1,old2#loan", f("save/state").readText())
+        assertEquals(ImportProblem.NotReadAgain("gone.csv"), CoreService.importProblemAt(errors + 1))
+        assertEquals(listOf("old.csv", "gone.csv"), ImportPrefs.modelFiles)
+    }
+
+    @Test
+    fun entriesMadeAfterTheCopyAreNamedBeforeItReplacesThem() = runBlocking {
+        val header = header(write())
+        fun asked() = FullCopyViewModel.CopyStep.AskOpen(header).editedSinceMs
+        assertNull(asked())
+        StartupPrefs.lastEditMs = header.createdMs + 1
+        assertEquals(header.createdMs + 1, asked())
+        StartupPrefs.lastEditMs = 0
+        CoreService.onCoreThread { CoreService.instance.backUpSoon() }
+        assertTrue(asked()!! > header.createdMs)
     }
 
     @Test

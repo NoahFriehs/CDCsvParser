@@ -22,7 +22,7 @@ object E1kvLines {
     /** The notes that only explain a settled figure. */
     private val INFORMATION = setOf(
         "NOFORM", "WITHHELD", "WHT_CAPPED", "CRYPTO_INCOME", "FREIGRENZE", "SPEC", "SPEC_FREI", "SPEC_LOSS", "OPT2022", "OPT2022ON",
-        "WHT_LOSS", "LOSS_OFFSET",
+        "WHT_LOSS", "LOSS_OFFSET", "OWN_PROOF",
     )
 
     /** The form order of the Kennzahlen this app fills. */

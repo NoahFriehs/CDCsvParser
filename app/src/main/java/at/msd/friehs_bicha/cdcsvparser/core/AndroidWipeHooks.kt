@@ -39,6 +39,8 @@ class AndroidWipeHooks(private val context: Context) : WipeHooks {
 
     override suspend fun forgetSyncProgress() = SyncStore.forgetProgress()
 
+    override fun resetSyncCursors() = SyncStore.resetCursors()
+
     override fun closeSync() = SyncStore.close()
 
     override fun reopenSync(startOver: Boolean) = SyncStore.reopen(startOver)

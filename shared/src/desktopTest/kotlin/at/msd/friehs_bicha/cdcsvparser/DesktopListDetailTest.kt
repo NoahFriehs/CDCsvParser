@@ -24,6 +24,7 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ListDetail
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.LocalOpenRow
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.OpenRow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -33,6 +34,7 @@ import kotlinx.coroutines.runBlocking
 
 class DesktopListDetailTest {
     private var open by mutableStateOf<Int?>(7)
+    private var movedTo by mutableStateOf<Int?>(null)
     private val pages = mutableListOf<Int>()
     private var beside: Boolean? = null
     private var marked: Int? = null
@@ -63,16 +65,16 @@ class DesktopListDetailTest {
                 detail = null
                 ListDetail(
                     open = open,
-                    rowOf = { it },
+                    rowOf = { OpenRow(movedTo ?: it) },
                     onNarrow = {
-                        pages += it
+                        pages += movedTo ?: it
                         open = null
                     },
                     onClose = { open = null },
                     title = "",
                     list = {
                         beside = it
-                        marked = LocalOpenRow.current
+                        marked = LocalOpenRow.current?.id
                         Box(Modifier.fillMaxSize())
                     },
                 ) {
@@ -98,6 +100,17 @@ class DesktopListDetailTest {
         // Wide again: nothing comes back by itself.
         settle(1200)
         assertEquals(listOf<Any?>(true, null, 1), listOf(beside, marked, pages.size))
+    }
+
+    @Test
+    fun aDetailThatMovedOnIsMarkedAndHandedOverAsWhatItShows() = scene {
+        settle(1200)
+        movedTo = 9
+        settle(1200)
+        // The same pane, another row.
+        assertEquals(listOf<Any?>(9, 7), listOf(marked, detail))
+        settle(800)
+        assertEquals(listOf(9), pages)
     }
 
     @Test
@@ -156,7 +169,7 @@ class DesktopListDetailTest {
         var rows: Rows? = null
         val scene = ImageComposeScene(1200, 800, Density(1f)) {
             CompositionLocalProvider(LocalLifecycleOwner provides page, LocalViewModelStoreOwner provides entry) {
-                if (shown) ListDetail(open, { it }, onNarrow = {}, onClose = { open = null }, title = "", list = {}) { rows = viewModel { Rows() } }
+                if (shown) ListDetail(open, { OpenRow(it) }, onNarrow = {}, onClose = { open = null }, title = "", list = {}) { rows = viewModel { Rows() } }
             }
         }
         try {

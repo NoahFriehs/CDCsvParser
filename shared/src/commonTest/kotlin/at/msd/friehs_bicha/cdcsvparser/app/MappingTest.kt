@@ -311,8 +311,8 @@ class MappingTest {
     @Test
     fun aReplyThatCorrectsTheHeaderLineKeepsItsColumns() {
         val lines = listOf("Datum;Betrag;Art", "02.06.2025;5,00;Kauf;", "03.06.2025;6,00;Kauf;")
-        val base = MappingGuess.guess(lines, "u1", "Mine")
-        assertEquals(1, base.headerRows)
+        // As if the header line had been set by hand to the first booking.
+        val base = MappingGuess.guess(lines, "u1", "Mine").copy(headerRows = 1, columns = emptyMap())
         val p = MappingSuggest.parseReply(
             """{"delimiter": ";", "headerRows": 0, "columns": {"date": "Datum", "amount": "Betrag", "kind": "Art"}}""", base, lines,
         )!!
@@ -323,6 +323,24 @@ class MappingTest {
         val q = MappingSuggest.parseReply("""{"headerRows": 2, "columns": {"date": "Datum", "amount": "Betrag"}}""", right, lines)!!
         assertEquals(0, q.headerRows)
         assertEquals(mapOf("date" to "Datum", "amount" to "Betrag"), q.columns)
+    }
+
+    @Test
+    fun rowsWithACellMoreThanTheHeaderDoNotPassForIt() {
+        val p = MappingGuess.guess(listOf("Datum;Betrag;Art", "02.06.2025;5,00;Kauf;", "03.06.2025;6,00;Kauf;"), "u1", "Mine")
+        assertEquals(0, p.headerRows)
+        assertEquals(mapOf("date" to "Datum", "amount" to "Betrag", "kind" to "Art"), p.columns)
+        assertEquals(listOf("Kauf"), MappingGuess.kindWords(listOf("Datum;Betrag;Art", "02.06.2025;5,00;Kauf;"), p))
+        // A title that names a day is no header.
+        assertEquals(1, MappingGuess.guess(listOf("Kontoauszug Datum: 01.06.2025", "Datum;Betrag;Art", "02.06.2025;5,00;Kauf"), "u1", "Mine").headerRows)
+    }
+
+    @Test
+    fun aReplyThatFitsNoHeaderLeavesTheFormatAlone() {
+        val lines = listOf("Datum;Betrag;Art", "02.06.2025;5,00;Kauf")
+        val base = MappingGuess.guess(lines, "u1", "Mine")
+        val p = MappingSuggest.parseReply("""{"delimiter": ",", "headerRows": 1, "columns": {"date": "Date"}}""", base, lines)!!
+        assertEquals(listOf<Any?>(';', 0, base.columns), listOf(p.delimiter, p.headerRows, p.columns))
     }
 
     @Test
@@ -349,7 +367,7 @@ class MappingTest {
         for (amount in listOf("-5", "5-", "(5)", "€ -12,00", "\u221212,00", "EUR \u22125")) {
             assertTrue(MappingGuess.hasNegativeAmounts(listOf("Date;Amount", "2026-01-01;$amount"), profile), amount)
         }
-        for (amount in listOf("5", "€ 12,00", "")) {
+        for (amount in listOf("5", "€ 12,00", "", "-", "\u2212")) {
             assertFalse(MappingGuess.hasNegativeAmounts(listOf("Date;Amount", "2026-01-01;$amount"), profile), amount)
         }
     }
