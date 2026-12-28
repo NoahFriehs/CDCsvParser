@@ -42,12 +42,13 @@ class DesktopCoreMergeTest {
         val rows = CoreService.onCoreThread { CoreService.codec.transactions()!!.size }
 
         val plan = FullCopy.compareEntries(copy)!!
-        assertEquals(setOf("L", "T"), plan.added.map { it.fields[0] }.toSet())
+        assertEquals(setOf("L", "T"), plan.unwanted.map { it.fields[0] }.toSet(), "deleted here after the copy")
+        assertTrue(plan.added.isEmpty())
         assertEquals(listOf("Newer there"), plan.newer.map { it.fields[2] })
         assertEquals(listOf("Unknown here" to "Same"), plan.asked.map { it.mine.fields[2] to it.file.fields[2] })
         assertEquals(1, plan.kept)
 
-        assertEquals(0, FullCopy.takeEntries(plan.added + plan.newer + plan.asked.map(EntryMerge.Conflict::file)))
+        assertEquals(0, FullCopy.takeEntries(plan.unwanted + plan.newer + plan.asked.map(EntryMerge.Conflict::file)))
         app.settle()
         assertEquals(setOf("Same", "Newer here", "Newer there"), CoreService.sheetLines("G").map { it.split(';')[2] }.toSet())
         assertEquals(1, CoreService.sheetLines("L").size)
@@ -56,6 +57,26 @@ class DesktopCoreMergeTest {
         assertEquals(EntryMerge.Plan(emptyList(), emptyList(), emptyList(), 1), FullCopy.compareEntries(copy))
         assertEquals(1, SaveHistory.states().size, "the state before is kept")
         assertTrue(app.folder.list()!!.none { it.startsWith("merge") })
+        DesktopApp.finish()
+    }
+
+    /** Unticked once is asked once, also after a restart of the save, until the other device changes it. */
+    @Test
+    fun whatWasDeclinedIsNotOfferedAgain() = runBlocking {
+        RealCore()
+        // An app without any entry has no save yet.
+        assertTrue(CoreService.sheetUpsert("G;here;Mine;1;-;ASSETS"))
+        val theirs = listOf("G;g1;Boat;3;-;ASSETS", "CT;G;g1;50")
+        fun plan(file: List<String>) = EntryMerge.plan(CoreService.query("SHEETOF")!!, file)
+        assertEquals(0, FullCopy.takeEntries(emptyList(), plan(theirs).added))
+        assertEquals(0 to 1, plan(theirs).let { it.added.size to it.unwanted.size })
+        val saved = CoreService.query("SHEETOF;${CoreService.savePath}state")!!
+        assertEquals(1, saved.count { it.startsWith("NW;") })
+        val later = System.currentTimeMillis() + 60_000
+        assertEquals(1 to 0, plan(listOf(theirs[0], "CT;G;g1;$later")).let { it.added.size to it.unwanted.size })
+        assertEquals(listOf("Mine"), CoreService.sheetLines("G").map { it.split(';')[2] })
+        // The tests of a class share the core.
+        assertTrue(CoreService.sheetDeleteEntry("Ghere"))
         DesktopApp.finish()
     }
 

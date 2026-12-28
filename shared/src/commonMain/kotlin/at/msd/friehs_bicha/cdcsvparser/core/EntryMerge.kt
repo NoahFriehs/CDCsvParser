@@ -1,10 +1,12 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
 import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
+import at.msd.friehs_bicha.cdcsvparser.general.HistoryFileUtil
 
 /**
  * The entries of a full copy beside the ones on this device. An entry only
- * the file has may be new there or deleted here: the user is asked. One that
+ * the file has is new there, and the user is asked; one deleted or declined
+ * here is left out unless the file's device changed it later. One that
  * differs goes by the later change; without both times the user is asked too.
  */
 object EntryMerge {
@@ -21,6 +23,9 @@ object EntryMerge {
 
     private const val CHANGED = "CT"
 
+    /** `NW;<kind>;<hash of the key>;<ms>`: deleted or declined on this device. The core keeps it and does not read the hash. */
+    private const val UNWANTED = "NW"
+
     /** The core's keys of the merchants an entry names; two spellings with one key are one merchant to it. */
     private const val MERCHANT_KEYS = "MK"
     private const val MERCHANT_MERGE = "MA"
@@ -28,6 +33,9 @@ object EntryMerge {
     /** [line] as it is to be stored here, [changedMs] = when the file's device changed it, 0 = not known. */
     data class Entry(val line: String, val changedMs: Long) {
         val fields: List<String> get() = LiabilityLine.splitLine(line)
+
+        /** `kind;key` this entry is matched by; not part of what it says, so two equal entries may differ in it. */
+        internal var key: String = ""
     }
 
     data class Conflict(val mine: Entry, val file: Entry)
@@ -41,8 +49,10 @@ object EntryMerge {
         val asked: List<Conflict>,
         /** Changed later here: they stay. */
         val kept: Int,
+        /** Only in the file, but deleted or declined here since. */
+        val unwanted: List<Entry> = emptyList(),
     ) {
-        val isEmpty: Boolean get() = added.isEmpty() && newer.isEmpty() && asked.isEmpty()
+        val isEmpty: Boolean get() = added.isEmpty() && newer.isEmpty() && asked.isEmpty() && unwanted.isEmpty()
     }
 
     /** [mine] and [file] = every line of both sides, as the core's `SHEETOF` writes them. */
@@ -53,6 +63,9 @@ object EntryMerge {
         val added = ArrayList<Entry>()
         val newer = ArrayList<Entry>()
         val asked = ArrayList<Conflict>()
+        val unwanted = ArrayList<Entry>()
+        val notes = mine.filter { it.startsWith("$UNWANTED;") }.map(LiabilityLine::splitLine).filter { it.size == 4 }
+            .associate { "${it[1]};${it[2]}" to (it[3].toLongOrNull() ?: 0L) }
         var kept = 0
         for ((key, theirs) in entries(file)) {
             val own = here[key]
@@ -61,15 +74,24 @@ object EntryMerge {
             // Under the id it has here: the core replaces by it.
             val entry = if (own == null) theirs else theirs.copy(line = withIdOf(theirs.line, own.line))
             when {
-                own == null -> added += entry
+                own == null -> if ((notes[noteOf(entry)] ?: -1L) >= entry.changedMs) unwanted += entry else added += entry
                 compared(own.line) == compared(entry.line) -> Unit
                 own.changedMs <= 0 || entry.changedMs <= 0 || own.changedMs == entry.changedMs -> asked += Conflict(own, entry)
                 entry.changedMs > own.changedMs -> newer += entry
                 else -> kept++
             }
         }
-        return Plan(added, newer, asked, kept)
+        return Plan(added, newer, asked, kept, unwanted)
     }
+
+    /** `kind;hash`: what the core notes of an entry that is not wanted. Hashed: a deleted name or IBAN must not stay readable. */
+    fun noteOf(entry: Entry): String = entry.key.let { "${it.substringBefore(';')};${HistoryFileUtil.sha256(it.encodeToByteArray()).take(NOTE_LENGTH)}" }
+
+    /** The entry a delete key (kind + id) names among [lines]; null = none a copy could bring back. */
+    fun entryOf(lines: List<String>, kindId: String): Entry? =
+        entries(lines).values.filter { it.fields[0] + it.fields.getOrElse(1) { "" } == kindId }.maxByOrNull { it.fields[0].length }
+
+    private const val NOTE_LENGTH = 32
 
     private fun entries(lines: List<String>): Map<String, Entry> {
         val changed = lines.map(LiabilityLine::splitLine).filter { it.size == 4 && it[0] == CHANGED }
@@ -82,7 +104,7 @@ object EntryMerge {
             val key = ONE_PER_FIELDS[kind]?.let { places ->
                 merchants["$kind;$id"]?.joinToString(";") ?: places.joinToString(";") { fields.getOrElse(it) { "" } }.lowercase()
             } ?: id
-            "$kind;$key" to Entry(line, changed["$kind;$id"] ?: 0L)
+            "$kind;$key" to Entry(line, changed["$kind;$id"] ?: 0L).also { it.key = "$kind;$key" }
         }
     }
 

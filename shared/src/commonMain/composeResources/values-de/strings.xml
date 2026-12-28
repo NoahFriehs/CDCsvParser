@@ -1810,7 +1810,9 @@
     <string name="merge_open">Einträge hinzufügen</string>
     <string name="merge_hint">„Einträge hinzufügen“ übernimmt nur, was von Hand eingegeben wurde, und ersetzt nichts, ohne es zu zeigen. Importierte Dateien bleiben hier, wie sie sind.</string>
     <string name="merge_title">Einträge übernehmen</string>
-    <string name="merge_added">Nur in der Datei. Sie sind dort neu oder wurden hier gelöscht: Wählen Sie ab, was Sie nicht möchten.</string>
+    <string name="merge_added">Nur in der Datei. Sie sind dort neu: Wählen Sie ab, was Sie nicht möchten, es wird nicht wieder angeboten.</string>
+    <string name="merge_unwanted">Hier früher gelöscht oder abgewählt, ausgelassen: %1$d</string>
+    <string name="merge_unwanted_show">Anzeigen</string>
     <string name="merge_newer">In der Datei später geändert, wird übernommen</string>
     <string name="merge_asked">Verschieden, und es ist nicht bekannt, was neuer ist</string>
     <string name="merge_kept">Hier später geändert, diese bleiben: %1$d</string>

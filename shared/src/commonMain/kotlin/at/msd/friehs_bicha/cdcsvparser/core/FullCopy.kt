@@ -151,18 +151,24 @@ object FullCopy {
     }
 
     /**
-     * Stores [entries] beside or over this device's, whose present state is kept first; how many the core refused,
+     * Stores [entries] beside or over this device's, whose present state is kept first, and notes the [declined]
+     * ones, which no copy offers again until they change there; how many the core refused,
      * null = that state could not be kept and nothing was changed. @throws CoreBusyException
      */
-    suspend fun takeEntries(entries: List<EntryMerge.Entry>): Int? = withContext(NonCancellable + Dispatchers.IO) {
+    suspend fun takeEntries(entries: List<EntryMerge.Entry>, declined: List<EntryMerge.Entry> = emptyList()): Int? = withContext(NonCancellable + Dispatchers.IO) {
         CoreService.onCoreThread {
             val core = CoreService.instance
             core.ensureLiveCore()
+            if (entries.isEmpty()) {
+                declined.forEach(CoreService::noteUnwanted)
+                return@onCoreThread 0
+            }
             if (!core.save(CoreService.savePath) || !SaveHistory.keepNow(core.getModes())) {
                 FileLog.w(TAG, "No entry was taken over: the present state could not be kept.")
                 return@onCoreThread null
             }
             val refused = entries.count { CoreService.codec.query("SHEETPUT;${it.changedMs};${it.line}")?.firstOrNull() != "1" }
+            declined.forEach(CoreService::noteUnwanted)
             // Stores and posts once: manual transactions among them are rows of the model.
             core.afterManualChange()
             refused

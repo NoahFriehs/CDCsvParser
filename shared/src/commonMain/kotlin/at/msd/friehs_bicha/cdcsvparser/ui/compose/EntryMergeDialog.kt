@@ -73,6 +73,8 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.merge_price
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.merge_rate
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.merge_take
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.merge_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.merge_unwanted
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.merge_unwanted_show
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.received_gift
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.received_payment
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_neu_first
@@ -87,9 +89,11 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Which entries of a copy to take: new ones are ticked, of two different ones the one here is chosen. */
 @Composable
-internal fun EntryMergeDialog(plan: EntryMerge.Plan, onTake: (List<EntryMerge.Entry>) -> Unit, onDismiss: () -> Unit) {
+internal fun EntryMergeDialog(plan: EntryMerge.Plan, onTake: (taken: List<EntryMerge.Entry>, declined: List<EntryMerge.Entry>) -> Unit, onDismiss: () -> Unit) {
     var dropped by remember(plan) { mutableStateOf(emptySet<Int>()) }
     var fromFile by remember(plan) { mutableStateOf(emptySet<Int>()) }
+    var showUnwanted by remember(plan) { mutableStateOf(false) }
+    var wantedAgain by remember(plan) { mutableStateOf(emptySet<Int>()) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.merge_title)) },
@@ -126,11 +130,25 @@ internal fun EntryMergeDialog(plan: EntryMerge.Plan, onTake: (List<EntryMerge.En
                     Text(stringResource(Res.string.merge_newer))
                     plan.newer.forEach { Text(entryTitle(it) + ": " + entryText(it), style = MaterialTheme.typography.bodyMedium) }
                 }
+                if (plan.unwanted.isNotEmpty()) {
+                    Text(stringResource(Res.string.merge_unwanted, plan.unwanted.size))
+                    if (!showUnwanted) {
+                        TextButton(onClick = { showUnwanted = true }, modifier = Modifier.a11yTarget()) { Text(stringResource(Res.string.merge_unwanted_show)) }
+                    } else {
+                        plan.unwanted.forEachIndexed { index, entry ->
+                            val taken = index in wantedAgain
+                            ChoiceRow(
+                                Modifier.toggleable(taken, role = Role.Checkbox) { wantedAgain = if (it) wantedAgain + index else wantedAgain - index },
+                                entryTitle(entry) + ": " + entryText(entry),
+                            ) { Checkbox(checked = taken, onCheckedChange = null) }
+                        }
+                    }
+                }
                 if (plan.kept > 0) Text(stringResource(Res.string.merge_kept, plan.kept))
             }
         },
         confirmButton = {
-            TextButton(onClick = { onTake(chosenEntries(plan, dropped, fromFile)) }, modifier = Modifier.a11yTarget()) {
+            TextButton(onClick = { onTake(chosenEntries(plan, dropped, fromFile, wantedAgain), plan.added.filterIndexed { index, _ -> index in dropped }) }, modifier = Modifier.a11yTarget()) {
                 Text(stringResource(Res.string.merge_take))
             }
         },
@@ -138,9 +156,10 @@ internal fun EntryMergeDialog(plan: EntryMerge.Plan, onTake: (List<EntryMerge.En
     )
 }
 
-/** [dropped] = places in [EntryMerge.Plan.added] not wanted, [fromFile] = places in `asked` where the file's one is. */
-internal fun chosenEntries(plan: EntryMerge.Plan, dropped: Set<Int>, fromFile: Set<Int>): List<EntryMerge.Entry> =
-    plan.added.filterIndexed { index, _ -> index !in dropped } + plan.newer + plan.asked.filterIndexed { index, _ -> index in fromFile }.map { it.file }
+/** [dropped] = places in [EntryMerge.Plan.added] not wanted, [fromFile] = places in `asked` where the file's one is, [wantedAgain] = places in `unwanted`. */
+internal fun chosenEntries(plan: EntryMerge.Plan, dropped: Set<Int>, fromFile: Set<Int>, wantedAgain: Set<Int> = emptySet()): List<EntryMerge.Entry> =
+    plan.unwanted.filterIndexed { index, _ -> index in wantedAgain } +
+        plan.added.filterIndexed { index, _ -> index !in dropped } + plan.newer + plan.asked.filterIndexed { index, _ -> index in fromFile }.map { it.file }
 
 @Composable
 private fun ChoiceRow(modifier: Modifier, text: String, control: @Composable () -> Unit) {

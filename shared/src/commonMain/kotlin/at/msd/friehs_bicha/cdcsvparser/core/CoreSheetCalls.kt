@@ -4,6 +4,7 @@ import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.app.ManualTxLine
 import at.msd.friehs_bicha.cdcsvparser.app.MappingPreview
 import at.msd.friehs_bicha.cdcsvparser.app.MappingProfile
+import at.msd.friehs_bicha.cdcsvparser.util.nowMs
 import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.launch
 
@@ -63,10 +64,20 @@ private fun CoreService.Companion.afterSheetChange(kind: String?) {
 /** [sheetUpsert] into the core an import just built: no stored state is loaded over it. */
 internal fun CoreService.Companion.sheetUpsertBuilt(line: String): Boolean = onCoreThread { codec.sheetSet(line) }
 
+/** Deletes an entry and notes that: an older copy does not offer it again. */
+private fun CoreService.Companion.deleteAndNote(kindId: String): Boolean {
+    val entry = EntryMerge.entryOf(codec.query("SHEETOF").orEmpty(), kindId)
+    return codec.sheetDelete(kindId).also { if (it && entry != null) noteUnwanted(entry) }
+}
+
+internal fun CoreService.Companion.noteUnwanted(entry: EntryMerge.Entry) {
+    codec.query("SHEETNOT;${nowMs()};${EntryMerge.noteOf(entry)}")
+}
+
 fun CoreService.Companion.sheetDeleteEntry(kindId: String): Boolean = onCoreThread {
     if (!isCoreInitialized) return@onCoreThread false
     instance.ensureLiveCore()
-    codec.sheetDelete(kindId).also {
+    deleteAndNote(kindId).also {
         if (it) {
             instance.backUpSoon()
             afterSheetChange(postedKindOf(kindId))
@@ -103,7 +114,7 @@ fun CoreService.Companion.manualUpsert(line: String): Boolean = onCoreThread {
 fun CoreService.Companion.manualDelete(id: String): Boolean = onCoreThread {
     if (!isCoreInitialized) return@onCoreThread false
     instance.ensureLiveCore()
-    codec.sheetDelete(ManualTxLine.KIND + id).also { if (it) instance.afterManualChange() }
+    deleteAndNote(ManualTxLine.KIND + id).also { if (it) instance.afterManualChange() }
 }
 
 /**
@@ -142,5 +153,5 @@ fun CoreService.Companion.deleteProfile(id: String): Boolean = onCoreThread {
     if (!isCoreInitialized) return@onCoreThread false
     instance.ensureLiveCore()
     MappedImport.keepForModelFiles(id)
-    codec.sheetDelete("MP$id").also { if (it) instance.backUpSoon() }
+    deleteAndNote("MP$id").also { if (it) instance.backUpSoon() }
 }

@@ -1820,7 +1820,9 @@
     <string name="merge_open">Add entries</string>
     <string name="merge_hint">"Add entries" takes over only what was entered by hand and replaces nothing without a word. Imported files stay as they are here.</string>
     <string name="merge_title">Take over entries</string>
-    <string name="merge_added">Only in the file. They are new there, or were deleted here: untick what you do not want.</string>
+    <string name="merge_added">Only in the file. They are new there: untick what you do not want, it will not be offered again.</string>
+    <string name="merge_unwanted">Deleted or not wanted here before, left out: %1$d</string>
+    <string name="merge_unwanted_show">Show them</string>
     <string name="merge_newer">Changed later in the file, will be taken over</string>
     <string name="merge_asked">Different, and it is not known which is newer</string>
     <string name="merge_kept">Changed later here, these stay: %1$d</string>

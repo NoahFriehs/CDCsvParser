@@ -89,6 +89,21 @@ class EntryMergeTest {
         assertTrue(EntryMerge.plan(emptyList(), listOf("GA;g1;x", "SV;2026-01-01;5", "XA;AT1;tr", "BX;b;2026-01;80", "CT;G;g1;5", "ZZ;1")).isEmpty)
     }
 
+    /** By the thing, not the id: another device made the same budget under an id of its own. */
+    @Test
+    fun whatIsNotWantedHereIsLeftOutUntilItChangesThere() {
+        val file = listOf("BG;b2;GROCERIES;400", "CT;BG;b2;20", "G;g1;Bike;1;-;ASSETS")
+        fun note(line: String, ms: Long) = EntryMerge.entryOf(listOf(line), line.split(';').let { it[0] + it[1] })!!.let { "NW;${EntryMerge.noteOf(it)};$ms" }
+        val notes = listOf(note("BG;b1;GROCERIES;300", 30), note("G;g1;Bike;1;-;ASSETS", 5))
+        val plan = EntryMerge.plan(notes, file)
+        assertEquals(listOf("BG;b2;GROCERIES;400", "G;g1;Bike;1;-;ASSETS"), plan.unwanted.map { it.line })
+        assertTrue(plan.added.isEmpty() && !plan.isEmpty)
+        assertEquals(listOf("BG"), EntryMerge.plan(notes, file.map { it.replace("b2;20", "b2;31") }).added.map { it.fields[0] })
+        assertEquals(listOf(plan.unwanted[1]), chosenEntries(plan, emptySet(), emptySet(), setOf(1)))
+        assertTrue(notes.none { "GROCERIES" in it || "g1" in it.split(';') }, "a deleted entry leaves no text")
+        assertEquals(null, EntryMerge.entryOf(file, "Gg9"))
+    }
+
     @Test
     fun theChoiceIsWhatIsTaken() {
         val plan = EntryMerge.plan(
