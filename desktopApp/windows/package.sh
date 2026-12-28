@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Puts the Windows app together on Linux: build/windows/CDCsvParser (a folder that runs as it is) and CDCsvParser-windows.zip.
+# Puts the Windows app together on Linux: build/windows/CDCsvParser (a folder that runs as it is), CDCsvParser-windows.zip and CDCsvParser-setup.exe.
 #   WIN_JDK=<an unpacked Windows x64 JDK 17>  package.sh
-# The core and the launcher are cross-built with MinGW; IN_MINGW is put before those commands where MinGW lives in a container
+# The core and the launcher are cross-built with MinGW, the installer is made by NSIS; IN_MINGW is put before those commands where MinGW lives in a container
 # (it must see the project and WIN_JDK under their own paths). The local jlink builds the Windows runtime out of WIN_JDK's modules.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -22,4 +22,6 @@ cp "$out/native/CDCsvParser.exe" "$app/"
 "$JAVA_HOME/bin/jlink" --module-path "$WIN_JDK/jmods" --output "$app/runtime" --strip-debug --no-header-files --no-man-pages --compress=1 \
   --add-modules java.base,java.desktop,java.logging,java.naming,java.prefs,java.sql,jdk.crypto.ec,jdk.crypto.mscapi,jdk.localedata,jdk.unsupported
 ( cd "$out" && "$JAVA_HOME/bin/jar" --create --no-manifest --file CDCsvParser-windows.zip CDCsvParser )
-du -sh "$app" "$out/CDCsvParser-windows.zip"
+name=$(sed -n 's/^name=//p' "$app/app/resources/build.properties")
+${IN_MINGW:-} makensis -V2 -DSOURCE="$app" -DOUT="$out/CDCsvParser-setup.exe" -DNAME="$name" "$root/desktopApp/windows/installer.nsi"
+du -sh "$app" "$out/CDCsvParser-windows.zip" "$out/CDCsvParser-setup.exe"
