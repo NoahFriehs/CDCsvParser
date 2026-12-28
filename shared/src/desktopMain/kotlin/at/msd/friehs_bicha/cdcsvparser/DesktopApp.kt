@@ -18,11 +18,11 @@ import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.logging.hasTerminal
 import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.price.DisplayRates
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.settings.ConnectedSourcesSection
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DisplayLocale
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.AppStart
 import at.msd.friehs_bicha.cdcsvparser.sync.SyncRunner
 import at.msd.friehs_bicha.cdcsvparser.sync.SyncStore
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.ConnectedSourcesSection
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.PcSettings
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.connectedSourcesPage
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.buildName

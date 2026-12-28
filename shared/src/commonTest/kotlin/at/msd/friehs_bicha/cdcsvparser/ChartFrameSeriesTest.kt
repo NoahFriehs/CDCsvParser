@@ -1,12 +1,12 @@
 package at.msd.friehs_bicha.cdcsvparser
 
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.ChartPoint
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.ChartSeries
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.DailyPoint
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.HistoricalSeries
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.TimeFrame
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.aggregateFrameSeries
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.walletFrameLine
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.ChartPoint
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.ChartSeries
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.DailyPoint
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.HistoricalSeries
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.TimeFrame
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.aggregateFrameSeries
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.walletFrameLine
 import at.msd.friehs_bicha.cdcsvparser.util.plusDays
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test

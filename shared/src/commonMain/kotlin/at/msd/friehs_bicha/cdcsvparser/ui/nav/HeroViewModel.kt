@@ -19,7 +19,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreSheet
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSource
 import at.msd.friehs_bicha.cdcsvparser.core.SheetSource
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.parseWalletSeries
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.HomeWidgets
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.homeWidgets
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs

@@ -19,8 +19,8 @@ import androidx.glance.material3.ColorProviders
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import at.msd.friehs_bicha.cdcsvparser.ui.activity.StartingActivity
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.DarkColors
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.LightColors
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.common.DarkColors
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.common.LightColors
 
 /** The app's scheme for the home-screen widgets. */
 internal val WidgetColors = ColorProviders(light = LightColors, dark = DarkColors)

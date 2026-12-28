@@ -1,7 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.ui
 
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.undoName
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.withRestored
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.importing.undoName
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.importing.withRestored
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals

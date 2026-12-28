@@ -76,10 +76,10 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.no
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.user_deleted
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.user_needs_to_autheticate
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.yes
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.ConfirmDialog
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.KeepNothingDialog
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.SettingsPage
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.SettingsScreen
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.common.ConfirmDialog
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.settings.KeepNothingDialog
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.settings.SettingsPage
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.settings.SettingsScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.SaveTarget
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.connectedSourcesPage

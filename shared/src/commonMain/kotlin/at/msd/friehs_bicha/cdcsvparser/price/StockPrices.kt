@@ -121,7 +121,7 @@ object StockPriceMath {
     ): List<Pair<Long, Double>> {
         if (fx == null) return closes.map { it.first to it.second * unit }
         if (fx.isEmpty()) return emptyList()
-        val rates = at.msd.friehs_bicha.cdcsvparser.ui.compose.PriceSeries(fx)
+        val rates = at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.PriceSeries(fx)
         return closes.mapNotNull { (day, close) ->
             rates.priceAt(day)?.let { day to close * unit * it }
         }

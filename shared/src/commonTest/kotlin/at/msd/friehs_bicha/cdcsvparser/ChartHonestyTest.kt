@@ -1,12 +1,12 @@
 package at.msd.friehs_bicha.cdcsvparser
 
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.ChartBenchmark
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.ChartPoint
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.TimeFrame
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.compactEuro
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.netWorthSeries
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.windowKeyOf
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.windowedSpentFlow
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.ChartBenchmark
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.ChartPoint
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.TimeFrame
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.compactEuro
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.windowKeyOf
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.windowedSpentFlow
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.networth.netWorthSeries
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals

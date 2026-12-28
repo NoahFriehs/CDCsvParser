@@ -43,8 +43,8 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_kraken
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_type_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_unreadable_count
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.import_unrecognized_count
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.ExportGuideSheet
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.HintIconButton
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.common.HintIconButton
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.importing.ExportGuideSheet
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportGuides
 import at.msd.friehs_bicha.cdcsvparser.ui.display.ExportSource
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.rememberFilePicker

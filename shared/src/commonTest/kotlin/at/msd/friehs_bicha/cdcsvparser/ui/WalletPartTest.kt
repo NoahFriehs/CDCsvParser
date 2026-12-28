@@ -1,6 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui
 
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.WalletDay
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.WalletDay
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow

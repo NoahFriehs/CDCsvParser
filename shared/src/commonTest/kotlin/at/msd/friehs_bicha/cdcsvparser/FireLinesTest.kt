@@ -1,12 +1,12 @@
 package at.msd.friehs_bicha.cdcsvparser
 
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.ageNeedsBirthYear
 import at.msd.friehs_bicha.cdcsvparser.app.FireOverview
 import at.msd.friehs_bicha.cdcsvparser.app.FireSettings
 import at.msd.friehs_bicha.cdcsvparser.app.FireSource
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.fireChartSeries
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.fireSettingsFrom
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.fireStopFrom
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.networth.ageNeedsBirthYear
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.networth.fireChartSeries
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.networth.fireSettingsFrom
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.networth.fireStopFrom
 import kotlin.math.pow
 import kotlinx.datetime.YearMonth
 import kotlin.test.Test

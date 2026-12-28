@@ -1,9 +1,9 @@
 package at.msd.friehs_bicha.cdcsvparser
 
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.ChartPoint
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.bucketEndDay
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.compactEuro
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.inDisplayCurrency
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.ChartPoint
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.bucketEndDay
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.compactEuro
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.inDisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import kotlinx.datetime.LocalDate

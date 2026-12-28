@@ -1,8 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser
 
 import at.msd.friehs_bicha.cdcsvparser.app.NetWorthSnapshot
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.AssetsAgainstDebt
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.assetsAgainstDebt
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.networth.AssetsAgainstDebt
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.networth.assetsAgainstDebt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

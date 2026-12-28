@@ -15,11 +15,11 @@ import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerButtons
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.dp
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.CdcsvTheme
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.PcDeleteOnHover
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.Thumb
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.pcRightClick
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.pcVerticalScroll
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.common.CdcsvTheme
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.common.PcDeleteOnHover
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.common.Thumb
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.common.pcRightClick
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.common.pcVerticalScroll
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.PcSettings
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.pcSettings
 import kotlin.test.AfterTest

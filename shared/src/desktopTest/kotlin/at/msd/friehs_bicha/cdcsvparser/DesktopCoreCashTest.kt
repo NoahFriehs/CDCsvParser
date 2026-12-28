@@ -2,10 +2,10 @@ package at.msd.friehs_bicha.cdcsvparser
 
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.netWorthSnapshot
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.TimeFrame
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.netWorthInputsOf
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.netWorthSeries
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.TimeFrame
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.netWorthInputsOf
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.parseWalletSeries
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.networth.netWorthSeries
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
 import at.msd.friehs_bicha.cdcsvparser.ui.display.cashOnExchange
 import at.msd.friehs_bicha.cdcsvparser.ui.display.partSummaries

@@ -3,7 +3,7 @@ package at.msd.friehs_bicha.cdcsvparser.core
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.price.DisplayRates
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.BenchmarkChoice
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.BenchmarkChoice
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ImportDispatch
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.SecureScreens

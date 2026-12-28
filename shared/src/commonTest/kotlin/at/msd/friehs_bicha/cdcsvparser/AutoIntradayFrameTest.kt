@@ -1,8 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser
 
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.ChartRange
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.TimeFrame
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.autoIntradayFrame
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.ChartRange
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.TimeFrame
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.autoIntradayFrame
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

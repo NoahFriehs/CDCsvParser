@@ -1,8 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser
 
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.YRange
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.compactEuro
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.widestAxisLabel
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.YRange
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.compactEuro
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.widestAxisLabel
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import kotlin.test.AfterTest

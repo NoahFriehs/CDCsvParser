@@ -6,7 +6,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.FullCopyFile
 import at.msd.friehs_bicha.cdcsvparser.core.QuoteStores
 import at.msd.friehs_bicha.cdcsvparser.core.deleteAllData
 import at.msd.friehs_bicha.cdcsvparser.price.DisplayRates
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.BenchmarkChoice
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.BenchmarkChoice
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ImportDispatch
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy

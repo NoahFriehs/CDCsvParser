@@ -25,8 +25,8 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_signup_failed_plai
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_signup_pw_empty
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.error_signup_pw_to_short
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.password_reset_email_sent
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.LoginScreen
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.SignUpScreen
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.settings.LoginScreen
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.settings.SignUpScreen
 import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource

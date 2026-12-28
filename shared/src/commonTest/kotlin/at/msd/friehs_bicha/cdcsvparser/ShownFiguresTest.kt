@@ -7,8 +7,8 @@ import at.msd.friehs_bicha.cdcsvparser.app.SummaryDelta
 import at.msd.friehs_bicha.cdcsvparser.assistant.CoreToolSource
 import at.msd.friehs_bicha.cdcsvparser.core.Core
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.noteAmount
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.walletCosts
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.walletCosts
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.tax.noteAmount
 import at.msd.friehs_bicha.cdcsvparser.ui.display.pageAmount
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.startCharset
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy

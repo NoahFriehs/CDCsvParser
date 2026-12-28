@@ -1,6 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui
 
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.topHoldings
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.overview.topHoldings
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.investedLine

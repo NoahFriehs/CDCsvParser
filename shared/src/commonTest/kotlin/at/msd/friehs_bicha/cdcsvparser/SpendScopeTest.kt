@@ -1,8 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser
 
 import at.msd.friehs_bicha.cdcsvparser.core.ParseData
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.SpendCard
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.SpendScope
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.SpendCard
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.SpendScope
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

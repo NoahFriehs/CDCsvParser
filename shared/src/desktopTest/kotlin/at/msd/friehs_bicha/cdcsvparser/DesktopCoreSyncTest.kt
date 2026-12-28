@@ -13,7 +13,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.wipeHooks
 import at.msd.friehs_bicha.cdcsvparser.sync.ChainSync
 import at.msd.friehs_bicha.cdcsvparser.sync.SyncRunner
 import at.msd.friehs_bicha.cdcsvparser.sync.SyncStore
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.CdcsvTheme
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.common.CdcsvTheme
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.connectedSourcesPage
 import java.io.File
 import kotlin.test.Test

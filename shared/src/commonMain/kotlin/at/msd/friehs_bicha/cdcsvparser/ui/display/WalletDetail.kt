@@ -1,6 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.display
 
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.WalletDay
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.WalletDay
 import at.msd.friehs_bicha.cdcsvparser.util.plusDays
 import kotlinx.datetime.LocalDate
 

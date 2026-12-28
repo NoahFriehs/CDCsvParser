@@ -1,9 +1,9 @@
 package at.msd.friehs_bicha.cdcsvparser.util
 
 import androidx.compose.ui.graphics.toArgb
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.DarkColors
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.LightColors
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.openRowColor
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.common.DarkColors
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.common.LightColors
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.common.openRowColor
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

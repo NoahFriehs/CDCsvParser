@@ -38,8 +38,8 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_empty
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_import_file
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_supported
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_file_open_24
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.ExportGuideSheet
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.HistoryDialogContent
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.importing.ExportGuideSheet
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.importing.HistoryDialogContent
 import at.msd.friehs_bicha.cdcsvparser.ui.display.providerLabel
 import at.msd.friehs_bicha.cdcsvparser.util.ImportPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.delete

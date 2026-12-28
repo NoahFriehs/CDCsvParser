@@ -1,11 +1,11 @@
 package at.msd.friehs_bicha.cdcsvparser
 
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.ChartPart
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.DailyPoint
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.chartAggregateWallets
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.chartPartWallets
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.hasBothChartParts
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.parsePartSpent
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.ChartPart
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.DailyPoint
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.chartAggregateWallets
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.chartPartWallets
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.hasBothChartParts
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.parsePartSpent
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals

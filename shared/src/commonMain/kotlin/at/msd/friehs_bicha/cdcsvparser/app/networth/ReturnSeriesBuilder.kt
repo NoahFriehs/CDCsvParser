@@ -1,9 +1,9 @@
 package at.msd.friehs_bicha.cdcsvparser.app.networth
 
 import at.msd.friehs_bicha.cdcsvparser.price.FiatCash
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.PriceSeries
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.parsePartSpent
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.PriceSeries
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.parsePartSpent
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.parseWalletSeries
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
 import at.msd.friehs_bicha.cdcsvparser.util.plusDays

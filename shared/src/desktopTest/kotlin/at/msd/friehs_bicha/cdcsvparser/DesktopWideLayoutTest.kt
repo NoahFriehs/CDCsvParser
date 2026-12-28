@@ -25,9 +25,9 @@ import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyKind
 import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyLink
 import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyModel
 import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyNode
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.CdcsvTheme
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.MoversBeside
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.SankeyChart
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.SankeyChart
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.common.CdcsvTheme
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.spending.MoversBeside
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.coroutines.Dispatchers

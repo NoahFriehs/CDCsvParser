@@ -1,7 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser
 
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.YRange
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.niceStep
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.YRange
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.niceStep
 import kotlin.math.roundToLong
 import kotlin.test.Test
 import kotlin.test.assertEquals

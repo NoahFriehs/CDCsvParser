@@ -4,11 +4,11 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_help
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_help_open_only
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.needs_kept_data
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.ChartSeries
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.alertsHelp
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.changeFigure
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.resultRange
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.returnText
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.ChartSeries
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.changeFigure
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.holdings.alertsHelp
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.holdings.resultRange
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.overview.returnText
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import kotlin.test.Test
 import kotlin.test.assertEquals

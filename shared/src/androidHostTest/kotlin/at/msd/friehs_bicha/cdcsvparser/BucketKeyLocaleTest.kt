@@ -1,8 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser
 
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.TimeFrame
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.bucketKey
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.bucketStartDate
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.TimeFrame
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.bucketKey
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.bucketStartDate
 import java.util.Locale
 import org.junit.After
 import org.junit.Assert.assertEquals

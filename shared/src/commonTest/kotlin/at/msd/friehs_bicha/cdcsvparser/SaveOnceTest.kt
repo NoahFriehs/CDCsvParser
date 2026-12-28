@@ -1,6 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser
 
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.SaveOnce
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.common.SaveOnce
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

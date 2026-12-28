@@ -1,7 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.price
 
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.parseWalletSeries
 import kotlin.math.abs
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
 import at.msd.friehs_bicha.cdcsvparser.core.repostIfQuotesMoved
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import androidx.compose.runtime.MutableState

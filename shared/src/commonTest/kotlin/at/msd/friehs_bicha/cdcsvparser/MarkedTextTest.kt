@@ -1,7 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser
 
 import androidx.compose.ui.text.font.FontWeight
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.markedText
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.common.markedText
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

@@ -23,8 +23,8 @@ import at.msd.friehs_bicha.cdcsvparser.core.userProfiles
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_default_name
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.MappingActions
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.MappingDialog
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.importing.MappingActions
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.importing.MappingDialog
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.SecureWhileShown
 import at.msd.friehs_bicha.cdcsvparser.util.TEXT_CHARSETS
 import at.msd.friehs_bicha.cdcsvparser.util.UTF8

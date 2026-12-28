@@ -1,8 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.PriceSeries
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.WalletDay
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.PriceSeries
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.WalletDay
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.parseWalletSeries
 import at.msd.friehs_bicha.cdcsvparser.util.minusDays
 import at.msd.friehs_bicha.cdcsvparser.util.plusDays
 import kotlin.math.abs

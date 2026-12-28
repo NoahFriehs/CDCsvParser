@@ -1,6 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.fieldLabel
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.importing.fieldLabel
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals

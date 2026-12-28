@@ -1,9 +1,9 @@
 package at.msd.friehs_bicha.cdcsvparser
 
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.ChartPoint
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.ChartValueSeries
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.chartSeriesStats
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.donutStats
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.ChartPoint
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.ChartValueSeries
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.chartSeriesStats
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.donutStats
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

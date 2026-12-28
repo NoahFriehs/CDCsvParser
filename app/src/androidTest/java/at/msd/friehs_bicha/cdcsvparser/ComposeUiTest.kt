@@ -104,7 +104,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_empty
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_spending
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_title
 import at.msd.friehs_bicha.cdcsvparser.ui.activity.StartingActivity
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.assistantAgreement
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.settings.assistantAgreement
 import at.msd.friehs_bicha.cdcsvparser.util.AppTypePrefs
 import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs

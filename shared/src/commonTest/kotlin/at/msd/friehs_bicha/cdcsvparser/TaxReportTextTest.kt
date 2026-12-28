@@ -1,6 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser
 
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.saleText
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.tax.saleText
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertTrue

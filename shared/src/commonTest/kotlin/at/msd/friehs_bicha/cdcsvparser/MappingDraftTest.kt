@@ -5,8 +5,8 @@ import at.msd.friehs_bicha.cdcsvparser.app.MappingProfile
 import at.msd.friehs_bicha.cdcsvparser.app.MappingTarget
 import at.msd.friehs_bicha.cdcsvparser.app.RowKind
 import at.msd.friehs_bicha.cdcsvparser.app.SignMode
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.draftBack
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.draftOf
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.importing.draftBack
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.importing.draftOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

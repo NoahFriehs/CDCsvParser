@@ -22,7 +22,7 @@ import at.msd.friehs_bicha.cdcsvparser.DesktopApp
 import at.msd.friehs_bicha.cdcsvparser.core.JniCoreNative
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_brand
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.CdcsvTheme
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.common.CdcsvTheme
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.AppNavHost
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.SharedFiles
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.buildName

@@ -2,7 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser
 
 import at.msd.friehs_bicha.cdcsvparser.sync.ChainApi
 import at.msd.friehs_bicha.cdcsvparser.sync.SyncStore
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.isValidAddress
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.settings.isValidAddress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

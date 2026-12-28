@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.incomeLines
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.spending.incomeLines
+
 
 /**
  * The balance-sheet surface of the core: the net-worth snapshot, the

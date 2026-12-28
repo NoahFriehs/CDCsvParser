@@ -1,7 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser
 
 import androidx.compose.ui.window.ComposeUIViewController
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.CdcsvTheme
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.common.CdcsvTheme
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.AppNavHost
 import platform.UIKit.UIViewController
 

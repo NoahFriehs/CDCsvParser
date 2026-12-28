@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.widget
 
 import at.msd.friehs_bicha.cdcsvparser.core.netWorthSnapshot
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.parseWalletSeries
 import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import android.content.Context
 import androidx.glance.appwidget.updateAll
@@ -14,7 +15,6 @@ import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider
 import at.msd.friehs_bicha.cdcsvparser.price.SeriesCacheFile
 import at.msd.friehs_bicha.cdcsvparser.price.StockPriceStore
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.parseWalletSeries
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.util.DisplayCurrency
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs

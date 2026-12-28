@@ -4,8 +4,8 @@ import at.msd.friehs_bicha.cdcsvparser.app.Instrument
 import at.msd.friehs_bicha.cdcsvparser.app.InstrumentKind.COIN
 import at.msd.friehs_bicha.cdcsvparser.app.InstrumentKind.STOCK
 import at.msd.friehs_bicha.cdcsvparser.price.PriceApi.CoinGeckoSearchCoin
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.InstrumentInput
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.typedInstrument
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.typedInstrument
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.holdings.InstrumentInput
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.serialization.json.Json

@@ -22,9 +22,9 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.ListDetail
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.LocalOpenRow
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.OpenRow
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.common.ListDetail
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.common.LocalOpenRow
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.common.OpenRow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

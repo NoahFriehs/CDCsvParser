@@ -1,10 +1,10 @@
 package at.msd.friehs_bicha.cdcsvparser.core
 
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.chosenEntries
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.*
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.EntryPart
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.entryParts
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.stateNames
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.settings.EntryPart
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.settings.chosenEntries
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.settings.entryParts
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.settings.stateNames
 import kotlinx.datetime.LocalDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals

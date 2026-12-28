@@ -5,7 +5,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.cdcsvparser
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.settings_page_notifications
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.title_transaction
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.SettingsPage
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.settings.SettingsPage
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.AlertsRoute
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.LoginRoute
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.NavChrome

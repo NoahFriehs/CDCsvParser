@@ -1,8 +1,8 @@
 package at.msd.friehs_bicha.cdcsvparser
 
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.MovedCoins
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.toEpochSecond
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.withTransferFlow
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.MovedCoins
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.toEpochSecond
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.chart.withTransferFlow
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals

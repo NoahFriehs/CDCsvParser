@@ -6,7 +6,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.CoreSheet
 import at.msd.friehs_bicha.cdcsvparser.core.netWorthSnapshot
 import at.msd.friehs_bicha.cdcsvparser.core.sheetLines
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryProvider.DailyPrices
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.missingTaxHistory
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.tax.missingTaxHistory
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.buildReturns
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO

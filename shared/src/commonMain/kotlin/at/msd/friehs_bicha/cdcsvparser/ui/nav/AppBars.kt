@@ -25,7 +25,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_account_tree_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_file_open_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.navigate_up
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.upload_file
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.HintIconButton
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.common.HintIconButton
 import kotlin.reflect.KClass
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource

@@ -9,7 +9,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_visibility_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_visibility_off_24
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.privacy_hide
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.privacy_show
-import at.msd.friehs_bicha.cdcsvparser.ui.compose.HintIconButton
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.common.HintIconButton
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.homeWidgets
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceStore
 import at.msd.friehs_bicha.cdcsvparser.util.Privacy
