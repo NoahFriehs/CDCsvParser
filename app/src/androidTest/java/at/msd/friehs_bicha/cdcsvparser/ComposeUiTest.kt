@@ -740,6 +740,20 @@ class ComposeUiTest {
         throw AssertionError("'$text' not in the editor - screen had: ${visibleTexts()}")
     }
 
+    /** Taps [text] once it rests: a dialog that loses its error line shrinks, and a cached node still has the old place. */
+    private fun tapSettled(text: String) {
+        val deadline = System.currentTimeMillis() + TIMEOUT_MS
+        var before: Rect? = null
+        while (System.currentTimeMillis() < deadline) {
+            clearA11yCache()
+            val bounds = waitText(text).visibleBounds
+            if (bounds == before) break
+            before = bounds
+            sleep(300)
+        }
+        tap(waitText(text))
+    }
+
     /** Types [texts] into the dialog's fields, by their place from the top. */
     private fun fillDialog(texts: Map<Int, String>) = texts.forEach { (index, text) ->
         waitFor(By.clazz(EDIT_TEXT), "no field in the dialog")
@@ -762,11 +776,11 @@ class ComposeUiTest {
         try {
             tap(inEditor(editor, str(editor.add), below = false))
             waitText(str(editor.dialog))
-            tap(waitText(str(editor.save)))
+            tapSettled(str(editor.save))
             waitText(str(editor.invalid))
 
             fillDialog(typed)
-            tap(waitText(str(editor.save)))
+            tapSettled(str(editor.save))
             waitTextGone(str(editor.dialog), 30_000)
             val first = storedEntry(editor.kind, label)
             assertNotNull("'$label' did not reach the core", first)
@@ -775,7 +789,7 @@ class ComposeUiTest {
             tap(inEditor(editor, label, below = true))
             waitText(str(editor.dialog))
             fillDialog(mapOf(changed))
-            tap(waitText(str(editor.save)))
+            tapSettled(str(editor.save))
             waitTextGone(str(editor.dialog), 30_000)
             val second = storedEntry(editor.kind, label)
             assertEquals("the change made another entry", first[1], second?.get(1))
