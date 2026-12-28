@@ -31,9 +31,11 @@ data class DepotPosition(
     val amount: Double,
     /** null = no price known. */
     val valueEur: Double?,
+    /** The cash the user entered: below zero it is overdrawn, no row is missing. */
+    val entered: Boolean = false,
 ) {
     /** More left the place than its rows brought in: rows are missing. */
-    val incomplete: Boolean get() = amount < 0.0
+    val incomplete: Boolean get() = amount < 0.0 && !entered
 }
 
 /** A place and what it holds, the largest value first. */
@@ -49,7 +51,7 @@ data class DepotRow(
     val unpriced: Int get() = positions.count { !it.incomplete && it.valueEur == null }
 
     /** Nothing is held here any more. */
-    val closed: Boolean get() = !isBank && positions.none { it.amount > 0.0 }
+    val closed: Boolean get() = !isBank && positions.none { it.amount > 0.0 || it.entered && it.amount != 0.0 }
 }
 
 /**
@@ -68,7 +70,7 @@ fun depotRows(holdings: List<DepotHolding>, wallets: List<WalletRow>, unitPrice:
             DepotPosition(wallet.walletId, h.currency, wallet.title ?: wallet.name, h.amount, valueOf(h, wallet, unitPrice))
         }
         // The cash the user entered lies there like any position.
-        val cash = entered[depot].orEmpty().map { DepotPosition(it.walletId, "EUR", "EUR", it.assetValue, it.assetValue) }
+        val cash = entered[depot].orEmpty().map { DepotPosition(it.walletId, "EUR", "EUR", it.assetValue, it.assetValue, entered = true) }
         DepotRow(depot, (positions + cash).sortedByDescending { it.valueEur ?: 0.0 })
     }
     val accounts = wallets.filter { it.isBank && DepotCashLine.depotOf(it.currencyType) == null }.map { w ->

@@ -1,8 +1,12 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
+import at.msd.friehs_bicha.cdcsvparser.app.networth.SankeyKind
 import at.msd.friehs_bicha.cdcsvparser.core.depotCashWallets
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DepotHolding
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DepotPosition
+import at.msd.friehs_bicha.cdcsvparser.ui.display.DepotRow
 import at.msd.friehs_bicha.cdcsvparser.ui.display.WalletPart
+import at.msd.friehs_bicha.cdcsvparser.ui.display.depotExcessEur
 import at.msd.friehs_bicha.cdcsvparser.ui.display.depotRows
 import at.msd.friehs_bicha.cdcsvparser.ui.display.partSummaries
 import at.msd.friehs_bicha.cdcsvparser.ui.display.walletRow
@@ -51,6 +55,22 @@ class DepotCashLineTest {
         assertEquals(listOf("My broker" to 372.0), fund.map { it.depot to it.valueEur })
         assertEquals(listOf("EUR"), fund.single().positions.map { it.currency })
         assertEquals(false, depotRows(emptyList(), rows) { 0.0 }.single().isBank)
+    }
+
+    @Test
+    fun anOverdrawnBrokerCountsAsTheNetWorthCountsIt() {
+        val bank = BankSummary.parse(listOf("BANK;depot:flatex;-200;0;0;0;1;2026-12-27", "CARDROWS;0"))!!
+        val cash = depotCashWallets(bank, names).map { walletRow(it) }
+        val place = depotRows(emptyList(), cash) { 0.0 }
+        assertEquals(-200.0, place.single().valueEur)
+        assertEquals(false, place.single().closed)
+        // No rows are missing there, and nothing is listed twice.
+        assertEquals(listOf(false), place.single().positions.map { it.incomplete })
+        assertEquals(0.0, depotExcessEur(place))
+        val giro = DepotRow("Giro", listOf(DepotPosition(9, "Giro", "Giro", 500.0, 500.0)), isBank = true)
+        val labels = ClassFlow.Labels("Cash", "missing", "overdrawn", { it.depot }, { "Other ($it)" })
+        val right = ClassFlow.build(SankeyKind.CASH, place + giro, labels)!!.nodes.filter { it.column == 2 }
+        assertEquals(mapOf("EUR" to 300.0, "overdrawn" to 200.0), right.associate { it.label to it.value })
     }
 
     @Test
