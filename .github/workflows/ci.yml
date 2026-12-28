@@ -110,6 +110,16 @@ jobs:
       - name: Run the shared module's Android host tests
         run: ./gradlew :shared:testAndroidHostTest --no-daemon
 
+      # The PC app: the shared tests on its target, the whole app with the real
+      # core, and the window's own tests. No screen is needed. The core test
+      # runs under a locale with a decimal comma, which the image lacks:
+      # without it the C library falls back to "C" and the test proves less.
+      - name: Install the German locale
+        run: sudo locale-gen de_AT.UTF-8
+
+      - name: Run the PC app's tests
+        run: ./gradlew :shared:desktopTest :shared:desktopAppTest :desktopApp:test --continue --no-daemon
+
       # The iOS klib compiles on Linux (cross-compilation; linking needs a
       # Mac): a JVM-only API slipping into commonMain fails here first.
       - name: Compile the shared module for iOS

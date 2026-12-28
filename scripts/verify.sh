@@ -7,7 +7,8 @@
 # the package comes from app/build.gradle, the launch activity from the
 # installed package's launcher entry. A Kotlin Multiplatform `shared/`
 # module, when present, runs its Android host tests too and its count
-# joins the total. Screenshot previews (app/src/screenshotTest) are
+# joins the total; so do the tests of its desktop target and of a
+# `desktopApp/` module. Screenshot previews (app/src/screenshotTest) are
 # compiled too.
 #
 # Test results are cleared first: stale result XMLs accumulate across
@@ -40,6 +41,20 @@ if [ -f shared/build.gradle.kts ] || [ -f shared/build.gradle ]; then
   RESULTS+=(shared/build/test-results/testAndroidHostTest)
   TASKS+=(:shared:testAndroidHostTest)
 fi
+# The PC app shares its code with the phone: a change made for one can break
+# the other. Asked by task name, a module may have only some of them.
+OPTIONS=()
+if [ -d desktopApp ] && [ -d shared/src/desktopTest ]; then
+  RESULTS+=(shared/build/test-results/desktopTest desktopApp/build/test-results/test)
+  TASKS+=(:shared:desktopTest :desktopApp:test)
+  if grep -q 'desktopAppTest' shared/build.gradle.kts 2>/dev/null; then
+    RESULTS+=(shared/build/test-results/desktopAppTest)
+    TASKS+=(:shared:desktopAppTest)
+  fi
+  # The native core is built with the SDK's cmake: none is on the PATH here.
+  cmake=$(ls -d "$HOME"/Android/Sdk/cmake/*/bin/cmake 2>/dev/null | sort -V | tail -1)
+  [ -n "$cmake" ] && OPTIONS+=("-Pcmake=$cmake")
+fi
 COUNT_FILE="$(git rev-parse --git-dir)/verify-test-count"
 export JAVA_HOME="${JAVA_HOME:-$HOME/.jdks/jbr-17.0.14}"
 
@@ -54,7 +69,7 @@ esac
 rm -rf "${RESULTS[@]}"
 
 # --continue: a test failure must not hide the lint result (and vice versa).
-./gradlew "${TASKS[@]}" --continue --no-daemon -q
+./gradlew "${TASKS[@]}" "${OPTIONS[@]}" --parallel --continue --no-daemon -q
 status=$?
 
 sum() {
