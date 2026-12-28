@@ -28,6 +28,8 @@ hs_err_pid*
 .gradle/
 
 *.csv
+# made-up rows a test reads
+!shared/src/desktopTest/resources/*.csv
 
 local.properties
 /build/
