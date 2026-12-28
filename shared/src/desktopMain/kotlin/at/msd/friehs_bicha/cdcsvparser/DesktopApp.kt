@@ -110,14 +110,23 @@ object DesktopApp {
         else -> Locale.forLanguageTag(language)
     }
 
-    /** Before the process ends: what is still being written, at most [limitMs]. */
-    fun finish(limitMs: Long = 10_000) = runBlocking {
-        withTimeoutOrNull(limitMs) {
-            // The core's jobs run in order: behind this one everything asked for before is stored.
-            runCatching { launch(Dispatchers.IO) { CoreService.onCoreThread { } }.join() }
-            PreferenceStore.replace(emptyMap()).join()
-        }
+    /**
+     * Before the process ends: what is still being written. The core gets at most [limitMs], the settings
+     * [SETTINGS_WAIT_MS] more. Never throws: a core that does not answer must not keep the process alive.
+     */
+    fun finish(limitMs: Long = 10_000, awaitCore: () -> Unit = { CoreService.onCoreThread { } }) {
+        // Not a child of the wait: a blocked thread cannot be cancelled, and its late failure would end up here.
+        // The core's jobs run in order: behind this one everything asked for before is stored.
+        val core = background.launch { stepCatching(awaitCore).onFailure { FileLog.w("DesktopApp", "The core did not finish: $it") } }
+        runCatching {
+            runBlocking {
+                withTimeoutOrNull(limitMs) { core.join() }
+                withTimeoutOrNull(SETTINGS_WAIT_MS) { PreferenceStore.replace(emptyMap()).join() }
+            }
+        }.onFailure { FileLog.w("DesktopApp", "The settings were not awaited: $it") }
     }
+
+    private const val SETTINGS_WAIT_MS = 5_000L
 
     private fun applyStoredFlags() {
         Privacy.set(UiPrefs.privacyMode)

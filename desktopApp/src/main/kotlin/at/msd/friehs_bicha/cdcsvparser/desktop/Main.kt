@@ -52,9 +52,13 @@ fun main(args: Array<String>) {
                 place.store(state)
                 // Closed at once for the user; the process ends when everything is stored.
                 dialogOwner?.isVisible = false
-                DesktopApp.finish()
-                instance.release()
-                exitApplication()
+                try {
+                    DesktopApp.finish()
+                } finally {
+                    // Kept, the lock would turn every later start away from a window nobody sees.
+                    instance.release()
+                    exitApplication()
+                }
             },
             state = state,
             title = "CDCsvParser",
