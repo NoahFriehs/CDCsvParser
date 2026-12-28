@@ -18,3 +18,4 @@ rootProject.name = "CDCsvParser"
 include ':app'
 include ':shared'
 include ':appbenchmark'
+include ':desktopApp'
