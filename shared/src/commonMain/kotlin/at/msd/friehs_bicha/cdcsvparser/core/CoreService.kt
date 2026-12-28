@@ -258,7 +258,7 @@ class CoreService private constructor() {
         val sync = cloudSync ?: return
         val changes = CloudBackup.changes
         val hasRows = getModes() > 0
-        val hasSheet = hasRows || OwnExportSheet.lines(csvExport().orEmpty()).isNotEmpty()
+        val hasSheet = hasRows || OwnExportSheet.userEntries(csvExport().orEmpty()).isNotEmpty()
         if (CloudSaveRule.mayUpload(landed, hasRows, hasSheet, emptiedByUser)) {
             val result = sync.save(this, replace)
             CloudBackup.saved(result, canAdd = CloudBackup.filesToAdd(ImportPrefs.modelFiles) { typeOfFile(it) } != null, changes)

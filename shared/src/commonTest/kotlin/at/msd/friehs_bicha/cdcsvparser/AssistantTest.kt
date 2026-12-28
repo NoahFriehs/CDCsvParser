@@ -7,7 +7,11 @@ import at.msd.friehs_bicha.cdcsvparser.app.LlmWire.Turn
 import at.msd.friehs_bicha.cdcsvparser.assistant.AssistantLoop
 import at.msd.friehs_bicha.cdcsvparser.assistant.AssistantTools
 import at.msd.friehs_bicha.cdcsvparser.util.plusDays
+import at.msd.friehs_bicha.cdcsvparser.assistant.txRowOf
+import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
+import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionType
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -47,6 +51,7 @@ class AssistantTest {
                     "FK;secret;INVEST;EXACT;2025-01-02;500;IBAN text;-;-;0;-;-", "FU;key;2025-01-03;20;Partner;purpose;0", "FE;2025;2;1",
                 )
                 q.startsWith("INCOME;") -> listOf("IM;2026-03;4;1.1;2.9", "IT;4;2.9;2", "II;M:2026-03;9")
+                q.startsWith("LOOKTHROUGH;HOLDING;") -> (1..1000).map { "LT;Holding $it;1;0.1" } + listOf("LF;IE00B4L5Y983;1000;FETCHED", "LS;IE00B4L5Y983;101", "LU;ABC", "LTOT;1000")
                 q.startsWith("LOOKTHROUGH;REGION;") -> listOf("LT;EUROPE;100;100", "LTOT;100")
                 else -> emptyList()
             }
@@ -169,7 +174,7 @@ class AssistantTest {
         assertTrue(nw.endsWith("net worth 134.33 EUR"), nw)
         // A coin amount keeps its digits; its EUR value is cents.
         val tx = AssistantTools.run("transactions", """{"limit":1}""", source).content.lines()[2]                       // "more" note, header, row
-        assertTrue(tx.contains(";0.001;50;"), tx)
+        assertTrue(tx.contains(";0.001;;;50;"), tx)
         assertTrue(AssistantLoop.systemPrompt("German", source.today, limited = false).contains("decimal point"))
     }
 
@@ -183,6 +188,54 @@ class AssistantTest {
         val btc = AssistantTools.run("transactions", """{"asset":"btc","from":"2026-03-01","to":"2026-03-10"}""", source).content.lines()
         assertTrue(btc.drop(1).all { it.contains(";BTC;") && it.startsWith("2026-03-") })
         assertEquals(1 + 5, btc.size)
+    }
+
+    /** Thousands of holdings are cut: what the answer needs to be read leads. */
+    @Test
+    fun theLookThroughTotalIsNotCutOff() {
+        val out = AssistantTools.run("look_through", """{"dimension":"HOLDING"}""", source).content
+        for (line in listOf("LTOT;1000", "LU;ABC", "LF;IE00B4L5Y983;1000;FETCHED", "LS;IE00B4L5Y983;101", "LT;Holding 1;")) assertTrue(line in out, line)
+        assertTrue("LU;" in out.lines().first() && "LS;" in out.lines().first(), out.lines().first())
+    }
+
+    @Test
+    fun aPastEmployersPayIsNotOfTheLastTwelveMonths() {
+        val past = object : AssistantTools.ToolSource by source {
+            override fun query(q: String) = if (q != "FLOWS") source.query(q) else listOf(
+                "FM;2026-05;2000;900;2;50;500;0;548;1", "FP;a;Old Corp;30;30000;2500;2022-06-30", "FP;b;New Corp;12;24000;2000;2026-05-31",
+            )
+        }
+        val lines = AssistantTools.run("cash_flows", "{}", past).content.lines()
+        assertTrue("FP;New Corp;12;24000;2000;2026-05-31" in lines, lines.toString())
+        assertFalse(lines.any { it.startsWith("FP;Old Corp") }, lines.toString())
+        assertTrue(lines.any { "Old Corp" in it && "2022-06-30" in it })
+    }
+
+    private fun tx(currency: String, amount: Double, native: Double, type: TransactionType, to: String? = null, toAmount: Double? = null,
+                   isCard: Boolean = false, from: String = "", tax: Double = 0.0) = Transaction(
+        transactionId = 1, description = "text", walletId = 0, date = LocalDateTime(2026, 5, 1, 10, 0), currencyType = currency, amount = amount,
+        nativeAmount = native, transactionType = type, toCurrency = to, toAmount = toAmount, isCard = isCard, source = from, fundTax = tax,
+    )
+
+    /** The model reads the rows the list shows: both sides, the sign of money spent, no value where none is known. */
+    @Test
+    fun transactionsReadLikeTheList() {
+        val rows = listOf(
+            tx("EUR", -99.0, 99.0, TransactionType.viban_purchase, "BTC", 0.002),
+            tx("ETH", 1.5, 0.0, TransactionType.STRING, "BTC", 0.1),
+            tx("BTC", -0.3, 0.0, TransactionType.crypto_withdrawal),
+            tx("EUR", 12.5, 12.5, TransactionType.STRING, isCard = true, from = "curve"),
+            tx("IE00B4L5Y983", 0.0, 0.0, TransactionType.STRING, tax = 68.75),
+        ).map(::txRowOf)
+        val live = object : AssistantTools.ToolSource by source { override fun transactions() = rows }
+        val btc = AssistantTools.run("transactions", """{"asset":"BTC"}""", live).content.lines().drop(1)
+        assertEquals(3, btc.size, btc.toString())
+        assertTrue(btc.any { "swap" in it && "-0.1;BTC" in it }, btc.toString())
+        assertTrue(btc.any { it.contains("0.002;BTC") && "-0.002" !in it }, btc.toString())
+        assertTrue(btc.single { "withdrawal" in it }.contains(";unknown;"), btc.toString())
+        assertEquals(listOf(-12.5, -12.5), rows[3].let { listOf(it.amount, it.native) })
+        assertEquals(-68.75, rows[4].native)
+        assertEquals(-99.0, rows[0].native)
     }
 
     @Test

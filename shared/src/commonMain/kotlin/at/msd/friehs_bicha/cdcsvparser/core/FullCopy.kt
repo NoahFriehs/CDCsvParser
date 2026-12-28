@@ -113,7 +113,7 @@ object FullCopy {
         val core = CoreService.instance
         core.ensureLiveCore()
         val modes = core.getModes()
-        val entries = OwnExportSheet.lines(CoreService.csvExport().orEmpty())
+        val entries = OwnExportSheet.userEntries(CoreService.csvExport().orEmpty())
         if (modes == 0 && entries.isEmpty()) return null
         if (!core.save(CoreService.savePath)) {
             FileLog.w(TAG, "No copy: the model could not be stored.")

@@ -49,6 +49,10 @@ data class TransactionRow(
     val depot: String = depotKeyOf(source),
     /** The coin a swap gave, "" for any other row: the search and the asset filter find the swap by it too. */
     val swappedFrom: String = "",
+    /** The coin a cash row bought ("EUR -> BTC"), "" for any other row. */
+    val bought: String = "",
+    /** The export has an EUR value for it. */
+    val valueKnown: Boolean = true,
 )
 
 /**
@@ -125,6 +129,10 @@ fun transactionRows(transactions: List<Transaction>): List<TransactionRow> {
     return transactions.map { transactionRow(it, localeTag) }
 }
 
+/** A row's EUR value with the sign of its amount, as the list shows it; null = the export knows none. */
+internal fun rowValueEur(transaction: Transaction): Double? =
+    transactionRow(transaction, "en").let { row -> row.nativeSigned.takeIf { row.valueKnown } }
+
 fun transactionRow(transaction: Transaction): TransactionRow = transactionRow(transaction, Fmt.languageTag())
 
 private fun transactionRow(transaction: Transaction, localeTag: String): TransactionRow {
@@ -168,6 +176,8 @@ private fun transactionRow(transaction: Transaction, localeTag: String): Transac
         source = source,
         depot = transaction.depot.ifEmpty { depotKeyOf(source) },
         swappedFrom = transaction.swappedFrom,
+        bought = transaction.bought,
+        valueKnown = known,
     )
 }
 

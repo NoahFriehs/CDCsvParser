@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
+import at.msd.friehs_bicha.cdcsvparser.app.Instrument
 import at.msd.friehs_bicha.cdcsvparser.app.BankSummary
 import at.msd.friehs_bicha.cdcsvparser.app.NetWorthSnapshot
 import at.msd.friehs_bicha.cdcsvparser.price.IntradayHistory
@@ -177,17 +178,18 @@ internal fun rememberBenchmark(
     // Keyed on the benchmark's own series, not the whole map: every pass
     // publish replaces the map, and a stock ticker (never in the pass)
     // would be re-resolved on each one.
-    // Named after its symbol: while the next one loads, the old closes must not stand under the new name.
-    val benchmarkRead by produceState<Pair<String, List<Pair<Long, Double>>?>?>(null, benchmark, benchmarkKind, history[benchmark], allowed) {
-        value = if (benchmark.isEmpty() || !allowed) null else benchmark to benchmarkPrices(benchmark, history, benchmarkDays, benchmarkKind)
+    val picked = Instrument(benchmark, benchmarkKind)
+    // Named after symbol and kind (SUI the coin, SUI the share): while the next one loads, the old closes must not stand under the new name.
+    val benchmarkRead by produceState<Pair<Instrument, List<Pair<Long, Double>>?>?>(null, benchmark, benchmarkKind, history[benchmark], allowed) {
+        value = if (benchmark.isEmpty() || !allowed) null else picked to benchmarkPrices(benchmark, history, benchmarkDays, benchmarkKind)
     }
-    val benchmarkDaily = benchmarkRead?.takeIf { it.first == benchmark }?.second
+    val benchmarkDaily = benchmarkRead?.takeIf { it.first == picked }?.second
     // No closes: a coin can still arrive with the running pass, a ticker has had its answer.
     val benchmarkLoading = benchmarkDaily == null &&
-        (benchmarkRead?.first != benchmark || !ChartBenchmark.looksLikeStock(benchmark) && PriceHistoryPass.running.value)
+        (benchmarkRead?.first != picked || !ChartBenchmark.looksLikeStock(benchmark) && PriceHistoryPass.running.value)
     val (valuePoints, valueEstimated) = frameEur[ChartSeries.VALUE] ?: (emptyList<ChartPoint>() to 0)
     val profitPoints = frameEur[ChartSeries.PL]?.first.orEmpty()
-    val fine = intraday[benchmark]?.points.orEmpty()
+    val fine = benchmarkIntraday(benchmark, benchmarkKind, intraday)
     // Below a day the leading part is "estimated" when one held coin has no fine prices: no reason to hide the comparison.
     val estimatedCount = if (timeFrame.intradayFrame == null) valueEstimated else 0
     // The line and the benchmark's own change; off the main thread: a day grid over years is thousands of buckets.

@@ -30,6 +30,7 @@ class SheetSection<T : Any>(
     private val parse: (String) -> T?,
     private val idOf: (T) -> String,
     private val read: () -> List<String> = { CoreService.sheetLines(kind) },
+    private val write: (String) -> Boolean = { CoreService.sheetUpsert(it) },
     private val onChanged: () -> Unit,
 ) {
     var lines by mutableStateOf<List<String>>(emptyList())
@@ -71,15 +72,16 @@ class SheetSection<T : Any>(
 
     /** Stores [line]: true = landed, false = refused by the core ([coreRejected]), null = busy. */
     suspend fun upsert(line: String): Boolean? {
-        val ok = coreOrBusy { CoreService.sheetUpsert(line) } ?: return null
+        val ok = coreOrBusy { write(line) } ?: return null
         coreRejected = !ok
         if (ok) reload()
         return ok
     }
 
-    /** Stores [lines] and reloads once: false = the core refused one (the others landed), null = busy at the first. */
+    /** Stores [lines] and reloads once: false = the core refused one ([coreRejected]; the others landed), null = busy at the first. */
     suspend fun upsertAll(lines: List<String>): Boolean? {
-        val ok = coreOrBusy { lines.map { CoreService.sheetUpsert(it) } } ?: return null
+        val ok = coreOrBusy { lines.map { write(it) } } ?: return null
+        coreRejected = ok.any { !it }
         if (ok.any { it }) reload()
         return ok.all { it }
     }
@@ -93,7 +95,7 @@ class SheetSection<T : Any>(
 
     /** The undo of a delete: writes [line] back. */
     fun undoOf(line: String): suspend () -> Boolean? = {
-        val ok = coreOrBusy { CoreService.sheetUpsert(line) }
+        val ok = coreOrBusy { write(line) }
         if (ok == true) reload()
         ok
     }

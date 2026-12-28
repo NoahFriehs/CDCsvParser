@@ -110,6 +110,7 @@ fun PerformanceSection(
         returns = returns.metrics,
         firstDay = returns.firstDay,
         benchmark = returns.benchmark,
+        benchmarkName = returns.benchmarkName,
         comparison = returns.comparison,
         estimatedBefore = returns.estimatedBefore,
         selectedBenchmark = selectedBenchmark,

@@ -19,4 +19,13 @@ class SheetSectionBusyTest {
         assertTrue(section.loaded)
         assertEquals(listOf("G;1"), section.rows)
     }
+
+    @Test
+    fun `a refused line among several is told`() = runBlocking {
+        val section = SheetSection(kind = "DP", parse = { it }, idOf = { it }, read = { emptyList() }, write = { "bad" !in it }) {}
+        assertEquals(false, section.upsertAll(listOf("DP;1", "DP;bad")))
+        assertTrue(section.coreRejected)
+        assertEquals(true, section.upsertAll(listOf("DP;1")))
+        assertEquals(false, section.coreRejected)
+    }
 }

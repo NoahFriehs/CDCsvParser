@@ -176,8 +176,10 @@ object PriceHistoryPass {
         passDays: Int,
         completedDay: Long,
         today: Long,
+        /** That pass got no answer for some of them, and may ask again. */
+        retryDue: Boolean = false,
     ): Pair<List<String>, Int>? {
-        if (held.isEmpty() || completedDay >= today && passDays >= CLOSES_DAYS && passSymbols.containsAll(held)) return null
+        if (held.isEmpty() || !retryDue && completedDay >= today && passDays >= CLOSES_DAYS && passSymbols.containsAll(held)) return null
         return (passSymbols + held).distinct() to maxOf(passDays, CLOSES_DAYS)
     }
 
@@ -189,9 +191,9 @@ object PriceHistoryPass {
     suspend fun refreshCloses(walletSeries: List<String>) {
         val held = parseWalletSeries(walletSeries).filterValues { abs(it.last().balance) > 1e-9 }.keys.filter { it != FIAT_SYMBOL }
         val running = synchronized(passLock) {
-            val (symbols, days) = closesRequest(held, passSymbols, passDays, passCompletedDay, PriceHistoryProvider.todayUtcDay())
-                ?: return
-            ensureAll(symbols, days, null, passIntradaySymbols ?: emptyList())
+            closesRequest(held, passSymbols, passDays, passCompletedDay, PriceHistoryProvider.todayUtcDay(), retryDue())
+                ?.let { (symbols, days) -> ensureAll(symbols, days, null, passIntradaySymbols ?: emptyList()) }
+            // Also one somebody else started: its closes are what the caller waits for.
             job
         }
         running?.join()

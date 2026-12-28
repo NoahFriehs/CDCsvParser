@@ -23,11 +23,34 @@ import at.msd.friehs_bicha.cdcsvparser.price.FundHoldings
 import at.msd.friehs_bicha.cdcsvparser.price.FundSources
 import at.msd.friehs_bicha.cdcsvparser.price.HeldPrices
 import at.msd.friehs_bicha.cdcsvparser.price.PriceHistoryPass
+import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
+import at.msd.friehs_bicha.cdcsvparser.ui.display.rowValueEur
+import kotlin.math.abs
+import kotlin.math.withSign
 import at.msd.friehs_bicha.cdcsvparser.util.minusMonths
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.yearMonth
+
+/** A posted row as the model gets it. */
+internal fun txRowOf(t: Transaction): AssistantTools.TxRow = AssistantTools.TxRow(
+    id = t.transactionId,
+    date = t.date?.date,
+    type = when {
+        t.isBank -> "bank"
+        t.isCard -> "card"
+        t.swappedFrom.isNotEmpty() -> "swap"
+        else -> t.transactionType?.name ?: "-"
+    },
+    currency = t.currencyType,
+    amount = t.shownAmount,
+    native = rowValueEur(t),
+    // Never the bank partner's name: a private payer is none of the model's business.
+    description = t.description,
+    toCurrency = t.toCurrency?.takeIf { !t.isCard && it.isNotEmpty() && t.toAmount != null },
+    toAmount = t.toAmount?.takeIf { !t.isCard }?.let { abs(it).withSign(-t.amount) },
+)
 
 /**
  * The tools' data from the live app: core queries on the cpp-core thread,
@@ -58,17 +81,7 @@ class CoreToolSource : AssistantTools.ToolSource {
     }
 
     override fun transactions(): List<AssistantTools.TxRow> =
-        (Core.transactionsFeed.value.orEmpty() + Core.cardTransactionsFeed.value.orEmpty()).map { t ->
-            AssistantTools.TxRow(
-                id = t.transactionId,
-                date = t.date?.date,
-                type = t.transactionType?.name ?: "-",
-                currency = t.currencyType,
-                amount = t.amount.toDouble(),
-                native = t.nativeAmount.toDouble(),
-                description = t.description,
-            )
-        }
+        (Core.transactionsFeed.value.orEmpty() + Core.cardTransactionsFeed.value.orEmpty()).map(::txRowOf)
 
     private val spec: String by lazy {
         val needs = CoreService.query("TAXNEEDS")

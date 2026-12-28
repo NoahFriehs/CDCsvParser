@@ -234,7 +234,7 @@ private fun DepotFlowCard(broker: FlowSankey.Broker, from: YearMonth, to: YearMo
     val shown = read ?: return
     var editing by remember(shown.key) { mutableStateOf(false) }
     DepotFlowBody(shown.depot, shown.model, shown.unrated, shown.cash) { editing = true }
-    if (editing) DepotCashDialog(shown.key, shown.depot, shown.cash?.entry, onChanged = { edits++ }, onClose = { editing = false })
+    if (editing) DepotCashDialog(shown.key, shown.depot, shown.cash?.entry, shown.cash?.others.orEmpty(), onChanged = { edits++ }, onClose = { editing = false })
 }
 
 private class DepotFlowRead(
@@ -246,9 +246,9 @@ private class DepotFlowRead(
     val cash: DepotCashLine?,
 )
 
-/** Enters, changes or takes back the cash the user knows is at [depot]. */
+/** Enters, changes or takes back the cash the user knows is at [depot]; [others] = what else [entry] stands for (a joined depot). */
 @Composable
-private fun DepotCashDialog(key: String, depot: String, entry: BankBalanceLine?, onChanged: () -> Unit, onClose: () -> Unit) {
+private fun DepotCashDialog(key: String, depot: String, entry: BankBalanceLine?, others: List<BankBalanceLine>, onChanged: () -> Unit, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     val section = rememberSheetSection(BankBalanceLine.KIND, BankBalanceLine::parse, { it.id }, onChanged)
     BankBalanceDialog(
@@ -258,12 +258,13 @@ private fun DepotCashDialog(key: String, depot: String, entry: BankBalanceLine?,
         onDismiss = onClose,
         title = stringResource(Res.string.depot_cash_dialog_title, depot),
         help = stringResource(Res.string.depot_cash_dialog_help),
-        onDelete = entry?.let { { scope.launch { if (section.delete(it) == true) onClose() } } },
+        onDelete = entry?.let { { scope.launch { if ((others + it).all { e -> section.delete(e) == true }) onClose() } } },
         onSave = { day, eur ->
             scope.launch {
                 val line = entry?.copy(day = day, eur = eur)
                     ?: DepotCashLine.entryFor(key, coreAnswer { CoreService.query("DEPOTNAMES") }, day, eur)
-                if (section.upsert(line.toLine()) == true) onClose()
+                // The sum is one entry from now on: the others are in it.
+                if (section.upsert(line.toLine()) == true && others.all { section.delete(it) == true }) onClose()
             }
         },
     )

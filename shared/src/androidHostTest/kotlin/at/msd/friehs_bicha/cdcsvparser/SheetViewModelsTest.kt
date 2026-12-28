@@ -199,5 +199,10 @@ class SheetViewModelsTest {
         val closes = LocalDate(2026, 12, 1).toEpochDays().let { mapOf("BTC" to PriceHistoryProvider.DailyPrices(it, listOf(it to 100.0))) }
         assertNotNull(buildReturns(coin, closes, "", sheet, dispatcher))
         assertEquals("two busy ones, the answer", 3, sheet.metricReads)
+        // The figures keep the name they were asked under.
+        val figures = object : SheetSource by FakeSheet() {
+            override fun returnMetrics(series: List<String>) = listOf("TWR;INSUFFICIENT;1;0")
+        }
+        assertEquals("Bitcoin", buildReturns(coin, closes, "BTC", figures, dispatcher, benchmarkName = "Bitcoin").state?.benchmarkName)
     }
 }

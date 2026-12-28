@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.assistant
 
+import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
 import at.msd.friehs_bicha.cdcsvparser.app.LlmWire
 import at.msd.friehs_bicha.cdcsvparser.app.SpendingLines
 import at.msd.friehs_bicha.cdcsvparser.util.Fmt
@@ -66,9 +67,12 @@ object AssistantTools {
         val type: String,
         val currency: String,
         val amount: Double,
-        /** The amount in the row's native currency (EUR for most rows). */
-        val native: Double,
+        /** The row's EUR value, signed like [amount]; null = the export knows none. */
+        val native: Double?,
         val description: String,
+        /** The other side of a swap or a trade, signed like [amount]: what was given is negative. */
+        val toCurrency: String? = null,
+        val toAmount: Double? = null,
     )
 
     /** One tool's output: [label] names it under the answer, [content] is what the model got. */
@@ -200,7 +204,7 @@ object AssistantTools {
         val to = args.str("to")?.let(::day)
         val limit = ((args["limit"] as? JsonPrimitive)?.intOrNull ?: MAX_TRANSACTIONS).coerceIn(1, MAX_TRANSACTIONS)
         val matches = source.transactions().filter { t ->
-            (asset == null || t.currency.equals(asset, ignoreCase = true)) &&
+            (asset == null || t.currency.equals(asset, ignoreCase = true) || t.toCurrency.equals(asset, ignoreCase = true)) &&
                 (text == null || t.description.lowercase().contains(text)) &&
                 (from == null || (t.date != null && t.date >= from)) &&
                 (to == null || (t.date != null && t.date <= to))
@@ -209,8 +213,11 @@ object AssistantTools {
         val shown = matches.take(limit)
         // The count first: a long result is cut at its end.
         val more = if (matches.size > shown.size) "(${matches.size - shown.size} more not shown)\n" else ""
-        return more + "date;type;currency;amount;nativeAmount;description\n" + shown.joinToString("\n") {
-            listOf(it.date?.toString() ?: "-", it.type, it.currency, num(it.amount), eur(it.native), it.description.replace('\n', ' ')).joinToString(";")
+        return more + "date;type;currency;amount;otherSideAmount;otherSideCurrency;valueEur;description\n" + shown.joinToString("\n") {
+            listOf(
+                it.date?.toString() ?: "-", it.type, it.currency, num(it.amount), it.toAmount?.let(::num).orEmpty(), it.toCurrency.orEmpty(),
+                it.native?.let(::eur) ?: "unknown", it.description.replace('\n', ' '),
+            ).joinToString(";")
         }
     }
 
@@ -279,7 +286,10 @@ object AssistantTools {
             "invested ${total(6)}, saved ${total(8)} EUR"
         fun of(kind: String, max: Int) = all.filter { it.second[0] == kind }.take(max).map { it.first }
         // The partner key is an IBAN when the bank row has one: only the name goes out.
-        val salaries = of("FP", 5).map { l -> "FP;" + l.split(';').drop(2).joinToString(";") }
+        val byAge = FlowLines.parse(all.map { it.first }).salariesByAge
+        fun pay(kind: String, s: FlowLines.Salary) =
+            listOf(kind, s.partner.replace(';', ','), s.payments, eur(s.last12mEur), eur(s.typicalEur), s.lastDay).joinToString(";")
+        val salaries = (byAge.current.map { pay("FP", it) } + byAge.past.map { pay("FPAST", it) }).take(5)
         // An income partner can be a friend who paid a bill back: only the salary payers go out by name.
         val payers = all.filter { it.second[0] == "FP" }.mapNotNull { it.second.getOrNull(2) }.toSet()
         val where = all.filter { (_, f) -> f[0] == "FD" && (f.getOrNull(1) != "INCOME" || f.getOrNull(2) in payers) }.take(10).map { it.first }
@@ -315,8 +325,10 @@ object AssistantTools {
 
     private fun lookThrough(dimension: String, source: ToolSource): String =
         lines(
-            "LT;key;eur;percent  LF;isin;eur;source(MANUAL|FETCHED|NONE|DIRECT)  LTOT;eur",
-            source.query("LOOKTHROUGH;$dimension;${source.fundLines()}"),
+            "LTOT;eur  LU;heldWithoutAPrice (in no figure)  LF;isin;eur;source(MANUAL|FETCHED|NONE|DIRECT)  " +
+                "LS;isin;percentTheSplitAddsUpTo (scaled to 100)  LT;key;eur;percent",
+            // A long result is cut at its end: the total and what is missing lead.
+            source.query("LOOKTHROUGH;$dimension;${source.fundLines()}").sortedBy { LOOK_ORDER.indexOf(it.substringBefore(';')) },
         )
 
     // ---- helpers ----------------------------------------------------------
@@ -342,10 +354,13 @@ object AssistantTools {
             "DEEMED = deemed distribution missing, LEFTOUT = sales in no figure, SKIPPED = rows the rules do not cover)"
     private val INCOME_ORDER = listOf("IT", "IW", "IS", "IX")
 
+    private val LOOK_ORDER = listOf("LTOT", "LU", "LF", "LS", "LT")
+
     private const val MAX_FLOW_MONTHS = 24
     private const val FLOWS_LEGEND =
         "FM;month;income;spend;fees;cash;invested;toOwnAccounts;saved;bankData (0 = no bank statement for the month: income and saved are unknown)  " +
-            "FP;salaryPartner;paymentsInAllYears;eurInTheLast12Months;eurPerPayment;lastDay  FD;INVEST|INTERNAL|INCOME;where;eurInAllYears;rows;firstDay;lastDay  FE;year;bankFees;rows"
+            "FP;salaryPartner;paymentsInAllYears;eurInTheLast12Months;eurPerPayment;lastDay  " +
+            "FPAST;formerSalaryPartner;paymentsInAllYears;eurInThe12MonthsBeforeLastDay;eurPerPayment;lastDay (pays no more)  FD;INVEST|INTERNAL|INCOME;where;eurInAllYears;rows;firstDay;lastDay  FE;year;bankFees;rows"
     private const val FIRE_LEGEND =
         "FI;safeWithdrawalPercent;expensesMonthly;savingsMonthly;returnPercent;volatility;birthYear;retireAge;inflation;pensionMonthly;pensionAge;endAge;savingUntil  " +
             "FN;investableEur;expensesYear;source;expenseMonths;neededEur;progress(0-1);savingsMonth;source;monthsLeft;month  " +

@@ -15,6 +15,8 @@ data class DepotCashLine(
     val thenEur: Double?,
     /** No file books this depot's cash: the net worth counts the entry. */
     val counted: Boolean,
+    /** The other entries of a joined depot: [entry] stands for all of them. */
+    val others: List<BankBalanceLine> = emptyList(),
 ) {
     companion object {
         private const val PREFIX = "depot:"
@@ -33,8 +35,21 @@ data class DepotCashLine(
         fun query(until: YearMonth, depot: String): String =
             "DEPOTCASH;${until.year}-${until.month.number.toString().padStart(2, '0')};${LiabilityLine.escapeField(depot)}"
 
+        /** One line, or one per entry of a joined depot: their sum, as of the latest day. */
         fun parse(lines: List<String>): DepotCashLine? {
-            val f = LiabilityLine.splitLine(lines.firstOrNull() ?: return null)
+            val all = lines.map { parseLine(it) ?: return null }
+            val first = all.firstOrNull() ?: return null
+            if (all.size == 1) return first
+            return DepotCashLine(
+                entry = first.entry.copy(day = all.maxOf { it.entry.day }, eur = all.sumOf { it.entry.eur }),
+                thenEur = if (all.any { it.thenEur == null }) null else all.sumOf { it.thenEur ?: 0.0 },
+                counted = all.any { it.counted },
+                others = all.drop(1).map { it.entry },
+            )
+        }
+
+        private fun parseLine(line: String): DepotCashLine? {
+            val f = LiabilityLine.splitLine(line)
             if (f.size != 7 || f[0] != "DC") return null
             val day = BankSummary.dayOf(f[3]) ?: return null
             val eur = f[4].toDoubleOrNull()?.takeIf { it.isFinite() } ?: return null

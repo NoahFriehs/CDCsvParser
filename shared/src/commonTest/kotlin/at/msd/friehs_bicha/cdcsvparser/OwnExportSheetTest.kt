@@ -14,6 +14,14 @@ class OwnExportSheetTest {
         assertEquals(listOf("L;a;Loan;100", "G;b;Car;5000"), OwnExportSheet.lines(export))
     }
 
+    /** Which accounts a file names is no entry of the user's: a backup's entries are taken over it. */
+    @Test
+    fun theAccountsAFileNamesAreNoEntries() {
+        val head = "Date;Description\n# balance sheet\n"
+        assertEquals(emptyList<String>(), OwnExportSheet.userEntries(head + "XA;AT000000000000000000;tr\n"))
+        assertEquals(listOf("L;a;Loan;100"), OwnExportSheet.userEntries(head + "XA;AT000000000000000000;tr\nL;a;Loan;100\n"))
+    }
+
     @Test
     fun anEmptyOrMissingSectionIsEmpty() {
         assertEquals(emptyList<String>(), OwnExportSheet.lines("# balance sheet\n# exported 2026-12-12T10:00:00 by cdcsvparser\n"))
