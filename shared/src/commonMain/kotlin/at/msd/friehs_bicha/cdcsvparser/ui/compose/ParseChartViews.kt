@@ -179,7 +179,7 @@ internal fun ChartLine(
  * The line chart for the ALL-SERIES overlay: one line per visible series
  * (plus its dashed estimated prefix, same convention as [ChartLine]) on the
  * COMMON [grid] - the values are already projected onto it (see
- * `alignOverlay`). Values stay raw euros on the single axis; a tap reports
+ * `alignOverlay`). All on one axis, in the display currency; a tap reports
  * WHICH series was hit (the one nearest the finger at that point). No
  * built-in legend: the segment row + the tap caption identify the series.
  */
