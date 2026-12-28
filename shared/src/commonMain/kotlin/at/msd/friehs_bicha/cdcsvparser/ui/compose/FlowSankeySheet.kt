@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -73,6 +74,7 @@ import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.display.Securities
 import at.msd.friehs_bicha.cdcsvparser.ui.display.categoryLabelRes
 import at.msd.friehs_bicha.cdcsvparser.ui.display.sourceText
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.pcSettings
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import at.msd.friehs_bicha.cdcsvparser.util.blockingPlural
 import at.msd.friehs_bicha.cdcsvparser.util.blockingText
@@ -124,6 +126,8 @@ internal fun FlowSankeySheet(data: FlowLines.Data, period: FlowSankeyPeriod, par
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)),
+        // Three columns with their names need more than the usual 640 dp; the default window (1100) still shows a strip to click beside it.
+        sheetMaxWidth = if (pcSettings != null) 960.dp else BottomSheetDefaults.SheetMaxWidth,
     ) {
         Column(
             // The full height at once: a sheet as tall as its content hangs from the bottom,

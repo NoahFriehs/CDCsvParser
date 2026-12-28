@@ -37,6 +37,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_sankey_desc
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_sankey_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_sankey_selected
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_sankey_selected_debt
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.pcSettings
 import at.msd.friehs_bicha.cdcsvparser.util.StringHelper
 import org.jetbrains.compose.resources.stringResource
 
@@ -113,12 +114,15 @@ fun SankeyChart(
     val kindOf = remember(model) { model.nodes.associate { it.id to it.kind } }
     val nodeById = remember(model) { model.nodes.associateBy { it.id } }
     val measurer = rememberTextMeasurer()
-    val labelStyle = MaterialTheme.typography.labelSmall.copy(color = colors.onSurface)
+    // A PC window has the room a phone lacks: taller, and names of any usual length whole.
+    val onPc = pcSettings != null
+    val typography = MaterialTheme.typography
+    val labelStyle = (if (onPc) typography.labelMedium else typography.labelSmall).copy(color = colors.onSurface)
     val picked by rememberUpdatedState(onPicked)
     // The tapped part: label, value, and the node it ends at.
     var selected by remember(model) { mutableStateOf<Triple<String, Double, String>?>(null) }
     // Room on the right for the last column's labels.
-    val labelRoom = 96.dp
+    val labelRoom = if (onPc) 176.dp else 96.dp
     val holdingGap = 4.dp
     // A dark surface swallows thin tints: the bands need more body there.
     val bandAlpha = if (isSystemInDarkTheme()) 0.55f else 0.3f
@@ -127,7 +131,7 @@ fun SankeyChart(
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(height)
+                .height(if (onPc) height * PC_HEIGHT else height)
                 .semantics { contentDescription = description }
                 .pointerInput(model) {
                     detectTapGestures { tap ->
@@ -206,3 +210,5 @@ fun SankeyChart(
         )
     }
 }
+
+private const val PC_HEIGHT = 1.7f
