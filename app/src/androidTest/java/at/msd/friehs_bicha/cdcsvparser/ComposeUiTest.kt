@@ -17,8 +17,11 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import at.msd.friehs_bicha.cdcsvparser.alerting.Notifier
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
+import at.msd.friehs_bicha.cdcsvparser.app.GoalLine
+import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.app.LlmSummary
 import at.msd.friehs_bicha.cdcsvparser.app.ManualTxLine
+import at.msd.friehs_bicha.cdcsvparser.app.NonFinancialAssetLine
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.core.manualDelete
 import at.msd.friehs_bicha.cdcsvparser.core.manualUpsert
@@ -26,10 +29,15 @@ import at.msd.friehs_bicha.cdcsvparser.core.sheetDeleteEntry
 import at.msd.friehs_bicha.cdcsvparser.core.sheetLines
 import at.msd.friehs_bicha.cdcsvparser.core.sheetUpsert
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.alert_price_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.about_developer
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.about_us
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.alert_price_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_section
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.asset_dialog_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_add
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_help
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_invalid
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_save
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assistant_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.backtest_amount
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.backtest_open
@@ -46,6 +54,11 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.entry_undo
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_card_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_investable
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.goal_dialog_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.goals_add
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.goals_help
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.goals_invalid
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.goals_save
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_steps
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.guides_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history
@@ -54,6 +67,11 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.holdings_tab_wallets
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.holdings_tab_watchlist
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.invested_label
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.keep_data_local
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.liabilities_add
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.liabilities_help
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.liabilities_invalid
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.liabilities_save
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.liability_dialog_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.llm_anthropic
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.llm_local
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.llm_off
@@ -64,6 +82,8 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_type_spend
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_import
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_preview_summary
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_row_assets
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_row_liabilities
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_row_tracked
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.networth_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.parsing_text
@@ -678,8 +698,7 @@ class ComposeUiTest {
         }
     }
 
-    @Test
-    fun netWorthFireCardOpensTheFireScreen() {
+    private fun openNetWorth() {
         ensureOnOverview()
         parseTestUpload()
         // The hero card is titled Net worth once the sheet has entries, Tracked assets before.
@@ -688,6 +707,130 @@ class ComposeUiTest {
             device.findObject(By.text(str(Res.string.networth_title)))
                 ?: waitText(str(Res.string.networth_row_tracked)),
         )
+    }
+
+    /** One balance-sheet editor of the Net worth screen: its texts and its lines in the core. */
+    private class EntryEditor(
+        val kind: String,
+        val help: StringResource,
+        val add: StringResource,
+        val dialog: StringResource,
+        val save: StringResource,
+        val invalid: StringResource,
+    )
+
+    /** The core's fields of the entry labelled [label]; null = not stored. */
+    private fun storedEntry(kind: String, label: String): List<String>? =
+        CoreService.sheetLines(kind).map(LiabilityLine::splitLine).firstOrNull { it.getOrNull(2) == label }
+
+    /** The [text] nearest to the editor's help text, above or [below] it: other sections use the same words. */
+    private fun inEditor(editor: EntryEditor, text: String, below: Boolean): UiObject2 {
+        val deadline = System.currentTimeMillis() + 60_000
+        while (System.currentTimeMillis() < deadline) {
+            waitForScrolling(By.text(str(editor.help)), "'${str(editor.help)}' not on Net worth")
+            // A section still opening moves its rows: judge where they came to rest.
+            sleep(600)
+            val help = device.findObject(By.text(str(editor.help)))?.visibleBounds ?: continue
+            val found = device.findObjects(By.text(text)).filter {
+                if (below) it.visibleBounds.top >= help.bottom else it.visibleBounds.bottom <= help.top + SLOP
+            }
+            (if (below) found.minByOrNull { it.visibleBounds.top } else found.maxByOrNull { it.visibleBounds.bottom })?.let { return it }
+            if (below) scrollUpOnce() else scrollDownOnce()
+        }
+        throw AssertionError("'$text' not in the editor - screen had: ${visibleTexts()}")
+    }
+
+    /** Types [texts] into the dialog's fields, by their place from the top. */
+    private fun fillDialog(texts: Map<Int, String>) = texts.forEach { (index, text) ->
+        waitFor(By.clazz(EDIT_TEXT), "no field in the dialog")
+        device.findObjects(By.clazz(EDIT_TEXT)).sortedBy { it.visibleBounds.top }[index].text = text
+        device.waitForIdle()
+    }
+
+    /**
+     * Adds an entry through [editor]'s dialog and changes it: an empty dialog
+     * is refused, a filled one lands in the core as the fields after the label
+     * ([stored]), and saving [changed] keeps the entry's id.
+     */
+    private fun saveThroughTheDialog(
+        editor: EntryEditor,
+        typed: Map<Int, String>,
+        stored: List<String>,
+        changed: Pair<Int, String>,
+    ) {
+        val label = typed.getValue(0)
+        try {
+            tap(inEditor(editor, str(editor.add), below = false))
+            waitText(str(editor.dialog))
+            tap(waitText(str(editor.save)))
+            waitText(str(editor.invalid))
+
+            fillDialog(typed)
+            tap(waitText(str(editor.save)))
+            waitTextGone(str(editor.dialog), 30_000)
+            val first = storedEntry(editor.kind, label)
+            assertNotNull("'$label' did not reach the core", first)
+            assertEquals(stored, first!!.drop(3).take(stored.size))
+
+            tap(inEditor(editor, label, below = true))
+            waitText(str(editor.dialog))
+            fillDialog(mapOf(changed))
+            tap(waitText(str(editor.save)))
+            waitTextGone(str(editor.dialog), 30_000)
+            val second = storedEntry(editor.kind, label)
+            assertEquals("the change made another entry", first[1], second?.get(1))
+            assertTrue("the change did not land: $second", changed.second in second!!.drop(3))
+        } finally {
+            storedEntry(editor.kind, label)?.let { CoreService.sheetDeleteEntry(editor.kind + it[1]) }
+        }
+    }
+
+    @Test
+    fun assetDialogSavesAndChangesAnEntry() {
+        openNetWorth()
+        tap(waitForScrolling(By.text(str(Res.string.networth_row_assets)), "assets row not on Net worth"))
+        val editor = EntryEditor(
+            NonFinancialAssetLine.KIND, Res.string.assets_help, Res.string.assets_add,
+            Res.string.asset_dialog_title, Res.string.assets_save, Res.string.assets_invalid,
+        )
+        // Field 1 is the category picker.
+        saveThroughTheDialog(editor, mapOf(0 to "UI entry car", 2 to "7000"), listOf("OTHER", "7000"), 2 to "6500")
+    }
+
+    @Test
+    fun liabilityDialogSavesAndChangesAnEntry() {
+        openNetWorth()
+        tap(waitForScrolling(By.text(str(Res.string.networth_row_liabilities)), "liabilities row not on Net worth"))
+        val editor = EntryEditor(
+            LiabilityLine.KIND, Res.string.liabilities_help, Res.string.liabilities_add,
+            Res.string.liability_dialog_title, Res.string.liabilities_save, Res.string.liabilities_invalid,
+        )
+        saveThroughTheDialog(
+            editor,
+            mapOf(0 to "UI entry loan", 1 to "9000", 2 to "4", 3 to "2024-01-01", 4 to "2029-01-01", 5 to "150"),
+            listOf("9000", "4", "2024-01-01", "2029-01-01", "150"),
+            1 to "8000",
+        )
+    }
+
+    @Test
+    fun goalDialogSavesAndChangesAnEntry() {
+        openNetWorth()
+        val editor = EntryEditor(
+            GoalLine.KIND, Res.string.goals_help, Res.string.goals_add,
+            Res.string.goal_dialog_title, Res.string.goals_save, Res.string.goals_invalid,
+        )
+        saveThroughTheDialog(
+            editor,
+            mapOf(0 to "UI entry fund", 1 to "900000", 2 to "2040-01-01"),
+            listOf("900000", "2040-01-01", "NET_WORTH"),
+            1 to "800000",
+        )
+    }
+
+    @Test
+    fun netWorthFireCardOpensTheFireScreen() {
+        openNetWorth()
         tap(waitForScrolling(By.text(str(Res.string.fire_card_title)), "FIRE card not on Net worth"))
         waitText(str(Res.string.fire_investable))
         // The app-bar title of the FIRE route.
@@ -751,7 +894,7 @@ class ComposeUiTest {
         ServicePrefs.llmProvider = LlmSummary.Provider.LOCAL
         val (url, model) = ServicePrefs.llmBaseUrl to ServicePrefs.llmModel
         val consent = UiPrefs.assistantConsentHost.orEmpty()
-        val field = By.clazz("android.widget.EditText")
+        val field = By.clazz(EDIT_TEXT)
         try {
             ServicePrefs.llmBaseUrl = "http://10.0.2.2:9/v1"
             ServicePrefs.llmModel = "none"
@@ -1138,7 +1281,7 @@ class ComposeUiTest {
             waitTextGone(str(Res.string.parsing_text), 180_000)
             tap(waitText(str(Res.string.tab_activity)))
             // Other models may list newer rows first: search for the file's own text.
-            waitFor(By.clazz("android.widget.EditText"), "transaction search field").text = "UI mapped buy"
+            waitFor(By.clazz(EDIT_TEXT), "transaction search field").text = "UI mapped buy"
             waitFor(transactionRow("UI mapped buy"), "mapped row not listed", 30_000)
 
             // The same header again: the saved profile reads it, the editor stays closed.
@@ -1152,7 +1295,7 @@ class ComposeUiTest {
             waitTextGone(str(Res.string.parsing_text), 180_000)
             assertEquals("the re-import is one more history entry", before.size + 2, historyCsvs().size)
             tap(waitText(str(Res.string.tab_activity)))
-            waitFor(By.clazz("android.widget.EditText"), "transaction search field").text = "UI mapped rebuy"
+            waitFor(By.clazz(EDIT_TEXT), "transaction search field").text = "UI mapped rebuy"
             waitFor(transactionRow("UI mapped rebuy"), "re-imported row not listed", 30_000)
         } finally {
             target.contentResolver.delete(download, null, null)
@@ -1187,5 +1330,9 @@ class ComposeUiTest {
 
     private companion object {
         const val TIMEOUT_MS = 10_000L
+        const val EDIT_TEXT = "android.widget.EditText"
+
+        /** Pixels two neighbours may overlap by (a button's touch target is larger than its look). */
+        const val SLOP = 40
     }
 }

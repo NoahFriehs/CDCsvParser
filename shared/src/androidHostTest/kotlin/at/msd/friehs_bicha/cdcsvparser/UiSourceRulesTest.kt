@@ -24,10 +24,39 @@ class UiSourceRulesTest {
      */
     @Test
     fun `no producer is keyed on the whole price history`() {
-        val keyed = Regex("""produceState(?:<[^=]*?>)?\((?:[^(){}]|\([^()]*\))*\bhistory\b\s*[,)]""")
-        assertEquals(true, keyed.containsMatchIn("produceState<List<Int>?>(null, day, history) {"))
-        assertEquals(false, keyed.containsMatchIn("produceState(day, history[symbol]) {"))
-        assertEquals(emptyList<String>(), screens.filter { keyed.containsMatchIn(it.readText()) }.map { it.name }.toList())
+        assertEquals(true, keyedOnHistory("produceState<List<Int>?>(null, day, history) {"))
+        assertEquals(false, keyedOnHistory("produceState(day, history[symbol]) {"))
+        assertEquals(true, keyedOnHistory("produceState(Triple(emptyList<Int>(), 0, f(g(1))), day, history) {"))
+        assertEquals(true, keyedOnHistory("produceState(\":(\", key1 = model.history) {"))
+        assertEquals(false, keyedOnHistory("produceState(of(day, history), day) {"))
+        assertEquals(emptyList<String>(), screens.filter { keyedOnHistory(it.readText()) }.map { it.name }.toList())
+    }
+
+    private fun keyedOnHistory(source: String) = Regex("""\bproduceState\b""").findAll(source).any { call ->
+        argumentsAt(source, call.range.last + 1).any { it.matches(Regex("""(\w+\s*=\s*)?([\w.?!]+\.)?history""")) }
+    }
+
+    /** The top-level arguments of the call whose type arguments or bracket start at [from]; brackets in a text do not count. */
+    private fun argumentsAt(source: String, from: Int): List<String> {
+        var at = from
+        if (source.getOrNull(at) == '<') {
+            var depth = 0
+            do {
+                if (source[at] == '<') depth++
+                if (source[at] == '>' && source[at - 1] != '-') depth--
+                at++
+            } while (depth > 0 && at < source.length)
+        }
+        if (source.getOrNull(at) != '(') return emptyList()
+        val call = source.substring(at).replace(Regex(""""(\\.|[^"\\\n])*"|'(\\.|[^'\\\n])+'"""), "_")
+        val arguments = mutableListOf(StringBuilder())
+        var depth = 0
+        for (c in call) {
+            if (c in ")]}" && --depth == 0) break
+            if (c == ',' && depth == 1) arguments += StringBuilder() else if (depth > 0) arguments.last().append(c)
+            if (c in "([{") depth++
+        }
+        return arguments.map { it.trim().toString() }
     }
 
     @Test
