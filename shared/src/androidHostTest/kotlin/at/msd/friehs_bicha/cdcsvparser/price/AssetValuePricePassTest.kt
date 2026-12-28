@@ -243,4 +243,38 @@ class AssetValuePricePassTest {
         }
         assertEquals("one re-post for the news, none for the same answer again", 1, posts.get())
     }
+
+    // -- where a price is from ---------------------------------------------
+
+    @Test
+    fun `a quote says where its price is from and of when`() {
+        val before = assetValue.recentCloseLookup
+        try {
+            val day = PriceHistoryProvider.todayUtcDay() - 1
+            assetValue.staticLookup = { if (it == "OLD") 3.0 else 0.0 }
+            assetValue.recentCloseLookup = { if (it == "CLOSED") RecentClose(7.0, day) else null }
+            val fetched = Clock.System.now() - 600.seconds
+            assetValue.cache.addPrice("BTC", 5.0, fetched)
+            val quotes = assetValue.getQuotesFromCache(listOf("EUR", "BTC", "CLOSED", "OLD", "UNKNOWN"))
+            assertEquals(HeldQuote(1.0, null, HeldQuote.Source.UNIT), quotes["EUR"])
+            assertEquals(HeldQuote(5.0, fetched.toEpochMilliseconds(), HeldQuote.Source.LIVE), quotes["BTC"])
+            assertEquals(HeldQuote(7.0, (day + 1) * 86_400_000L, HeldQuote.Source.CLOSE), quotes["CLOSED"])
+            assertEquals(HeldQuote(3.0, null, HeldQuote.Source.TABLE), quotes["OLD"])
+            assertNull(quotes["UNKNOWN"])
+        } finally {
+            assetValue.recentCloseLookup = before
+        }
+    }
+
+    /** The cache holds the table's price for it: offline that read as a price fetched minutes ago. */
+    @Test
+    fun `a table price in the cache has no age`() {
+        assetValue.staticLookup = { if (it == "GODL") 0.000211 else 0.0 }
+        assetValue.cache.addPrice("GODL", 0.000211, Clock.System.now() - 600.seconds)
+        assertEquals(HeldQuote.Source.TABLE, assetValue.getQuotesFromCache(listOf("GODL")).getValue("GODL").source)
+        assetValue.isConnected = false
+        val note = assetValue.offlinePriceNote(listOf("GODL"))!!
+        assertTrue(note.usesStaticBaseline)
+        assertNull(note.oldestAgeMinutes)
+    }
 }

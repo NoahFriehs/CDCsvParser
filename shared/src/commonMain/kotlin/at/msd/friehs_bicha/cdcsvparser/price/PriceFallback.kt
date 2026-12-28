@@ -18,8 +18,8 @@ internal data class RecentClose(val price: Double, val day: Long)
  * @param staticBaseline the static table's price (0.0 = unknown symbol)
  * @return the first available level of the hierarchy
  */
-internal fun priceFallback(
-    fresh: Double?,
-    stale: Double?,
-    staticBaseline: Double,
-): Double = fresh ?: stale ?: staticBaseline
+internal fun <T : Any> priceFallback(
+    fresh: T?,
+    stale: T?,
+    staticBaseline: T,
+): T = fresh ?: stale ?: staticBaseline

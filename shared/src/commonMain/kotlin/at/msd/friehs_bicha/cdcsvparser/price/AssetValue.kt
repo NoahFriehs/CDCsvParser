@@ -115,12 +115,29 @@ class AssetValue private constructor() {
      * baseline (0.0 = none). A rate-limited live source must not hand the
      * valuation to the static snapshot while a real close is known.
      */
-    private fun degradedPrice(symbol: String): Double {
-        val stale = cache.getStale(symbol)?.let { withNoLiveStatic(symbol, it) }
-        val young = cache.createdAt(symbol)?.let { Clock.System.now() - YOUNG_CACHE_MS.milliseconds < it } == true
-        if (stale != null && young) return stale
-        return priceFallback(null, recentCloseLookup(symbol)?.price ?: stale, staticPrice(symbol))
+    private fun degradedPrice(symbol: String): Double = degradedQuote(symbol).eur
+
+    private fun degradedQuote(symbol: String): HeldQuote {
+        val createdMs = cache.createdAt(symbol)?.toEpochMilliseconds()
+        val entry = cache.getStale(symbol)?.let { entryQuote(symbol, it, createdMs) }
+        val young = entry?.takeIf { createdMs != null && nowMs() - createdMs < YOUNG_CACHE_MS }
+        return priceFallback(young, closeQuote(symbol) ?: entry, HeldQuote(staticPrice(symbol), null, HeldQuote.Source.TABLE))
     }
+
+    /** The cache keeps the table's price for a ticker without a live one: that is no fetched price. */
+    private fun entryQuote(symbol: String, price: Double, createdMs: Long?): HeldQuote {
+        val shown = withNoLiveStatic(symbol, price)
+        val untraded = CryptoPricesCryptoCompare.noLivePrice(symbol) || CryptoPricesCryptoCompare.isSearchMiss(symbol)
+        return when {
+            untraded && shown > 0.0 && shown == staticPrice(symbol) -> HeldQuote(shown, null, HeldQuote.Source.TABLE)
+            price == 0.0 && shown > 0.0 -> closeQuote(symbol) ?: HeldQuote(shown, createdMs, HeldQuote.Source.LIVE)
+            else -> HeldQuote(shown, createdMs, HeldQuote.Source.LIVE)
+        }
+    }
+
+    /** A close is the price at the end of its day; today's is the running one. */
+    private fun closeQuote(symbol: String): HeldQuote? =
+        recentCloseLookup(symbol)?.let { HeldQuote(it.price, minOf((it.day + 1) * DAY_MS, nowMs()), HeldQuote.Source.CLOSE) }
 
     var staticLookup: (String) -> Double =
         { symbol -> CoreService.staticBaselinePrice(symbol) }
@@ -352,23 +369,24 @@ class AssetValue private constructor() {
      * @return a map from symbol to price; a missing key = no known price
      * (no cache entry AND no usable static table entry)
      */
-    fun getPricesFromCache(symbols: List<String>): Map<String, Double> {
-        val prices = LinkedHashMap<String, Double>()
+    fun getPricesFromCache(symbols: List<String>): Map<String, Double> = getQuotesFromCache(symbols).mapValues { it.value.eur }
+
+    /** [getPricesFromCache] with where each price is from and of when. */
+    fun getQuotesFromCache(symbols: List<String>): Map<String, HeldQuote> {
+        val quotes = LinkedHashMap<String, HeldQuote>()
         for (symbol in symbols) {
-            when {
-                symbol == "EUR" -> prices[symbol] = 1.0
-                // A fresh or a stale entry: the newest known price either way.
-                // A 0.0 a namesake ticker cached before it kept its static price.
-                // A table price of 0.0 is a curated "no trustworthy price"
-                // (like an unknown symbol) and stays missing - unless a
-                // cache entry says 0.0 (the provider's own answer).
-                else -> {
-                    val price = degradedPrice(symbol)
-                    if (price > 0.0 || cache.getStale(symbol) != null) prices[symbol] = price
-                }
+            if (symbol == "EUR") {
+                quotes[symbol] = HeldQuote(1.0, null, HeldQuote.Source.UNIT)
+                continue
             }
+            // A 0.0 a namesake ticker cached before it kept its static price.
+            // A table price of 0.0 is a curated "no trustworthy price"
+            // (like an unknown symbol) and stays missing - unless a
+            // cache entry says 0.0 (the provider's own answer).
+            val quote = degradedQuote(symbol)
+            if (quote.eur > 0.0 || cache.getStale(symbol) != null) quotes[symbol] = quote
         }
-        return prices
+        return quotes
     }
 
     /**
@@ -404,13 +422,7 @@ class AssetValue private constructor() {
     }
 
     /** The age of the price [degradedPrice] takes for [symbol]; null = the static table's, or none. */
-    private fun degradedAgeMs(symbol: String): Long? {
-        val cacheAge = cache.createdAt(symbol)?.let { (Clock.System.now() - it).inWholeMilliseconds }
-        if (cacheAge != null && cacheAge < YOUNG_CACHE_MS) return cacheAge
-        // A close is the price at the end of its day; today's is the running one.
-        val closeAge = recentCloseLookup(symbol)?.let { (nowMs() - (it.day + 1) * DAY_MS).coerceAtLeast(0L) }
-        return closeAge ?: cacheAge
-    }
+    private fun degradedAgeMs(symbol: String): Long? = degradedQuote(symbol).asOfMs?.let { (nowMs() - it).coerceAtLeast(0L) }
 
     /** One bulk fetch at a time; overlapping fires are no-ops. */
     @Volatile

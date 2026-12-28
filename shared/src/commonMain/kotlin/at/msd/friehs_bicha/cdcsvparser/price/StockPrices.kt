@@ -300,6 +300,13 @@ object StockPriceStore {
     /** The current EUR price per ticker (any age; empty before the first pass). */
     fun currentPrices(): Map<String, Double> = loaded().stocks.mapValues { it.value.currentEur }
 
+    /** [currentPrices] with the time of each fetch. */
+    fun currentQuotes(): Map<String, HeldQuote> =
+        loaded().stocks.mapValues { (_, e) -> HeldQuote(e.currentEur, e.fetchedAtSec * 1000, HeldQuote.Source.LIVE) }
+
+    /** When the rate of [currency] was fetched; null = none stored. */
+    fun fxFetchedMs(currency: String): Long? = runCatching { loaded().fx[currency]?.let { it.fetchedAtSec * 1000 } }.getOrNull()
+
     /** True when [symbol]'s current price is onvista's fallback, not a Yahoo quote. */
     fun isEstimated(symbol: String): Boolean = loaded().stocks[symbol]?.estimated == true
 
