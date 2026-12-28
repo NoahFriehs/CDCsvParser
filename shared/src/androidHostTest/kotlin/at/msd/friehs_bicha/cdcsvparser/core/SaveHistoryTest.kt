@@ -96,6 +96,46 @@ class SaveHistoryTest {
     }
 
     @Test
+    fun aStateOfAClockThatRanAheadDoesNotStandInTheWay() {
+        save("in the future")
+        load(start + 1000 * day)
+        save("today")
+        assertTrue(SaveHistory.keepNow(1, start))
+        assertEquals("today", text(SaveHistory.State(start)))
+    }
+
+    /** The states of a wrong clock go before the ones of a right one, and the weekly rhythm goes on beside them. */
+    @Test
+    fun theStatesOfAWrongClockDoNotPushOutTheNewOnes() {
+        for (w in 0..3L) {
+            save("future $w")
+            load(start + (1000 + 7 * w) * day)
+        }
+        for (d in 0..15L) {
+            save("day $d")
+            load(start + d * day)
+        }
+        assertEquals(listOf(1021L, 14L, 7L, 0L), kept())
+    }
+
+    @Test
+    fun oneSaveIsKeptOnceHoweverOftenItIsRead() {
+        for (w in 0..3L) {
+            save("week $w")
+            load(start + 7 * w * day)
+        }
+        save("older build", version = FullCopyFile.SAVE_VERSION - 1)
+        for (h in 1..4L) load(start + 22 * day + h * 3_600_000)
+        assertEquals(listOf(22L, 21L, 14L, 7L), kept())
+        // Not even when a week has passed; a changed one is.
+        load(start + 40 * day)
+        assertEquals(listOf(22L, 21L, 14L, 7L), kept())
+        save("used again")
+        load(start + 41 * day)
+        assertEquals(listOf(41L, 22L, 21L, 14L), kept())
+    }
+
+    @Test
     fun nothingIsKeptWithoutASaveOrWhileNoDataIsKept() {
         load(start)
         assertTrue(kept().isEmpty())

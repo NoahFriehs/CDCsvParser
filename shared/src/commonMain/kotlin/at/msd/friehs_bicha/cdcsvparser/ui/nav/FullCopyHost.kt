@@ -216,9 +216,9 @@ class FullCopyViewModel : ViewModel() {
     }
 
     fun takeEntries(entries: List<EntryMerge.Entry>) = work(Res.string.merge_failed) {
-        outcome = when {
-            entries.isEmpty() -> Res.string.merge_nothing_taken
-            FullCopy.takeEntries(entries) == 0 -> Res.string.merge_done
+        outcome = if (entries.isEmpty()) Res.string.merge_nothing_taken else when (FullCopy.takeEntries(entries)) {
+            null -> Res.string.merge_failed
+            0 -> Res.string.merge_done
             else -> Res.string.merge_done_partly
         }
         null

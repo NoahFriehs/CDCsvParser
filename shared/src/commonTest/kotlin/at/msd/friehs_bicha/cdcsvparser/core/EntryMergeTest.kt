@@ -44,6 +44,42 @@ class EntryMergeTest {
         assertTrue(EntryMerge.plan(listOf("CM;c1;Shop;DINING"), listOf("CM;c2;Shop;DINING")).isEmpty)
     }
 
+    /** Which names are one merchant is the core's rule: it says so behind the entries (`MK`). */
+    @Test
+    fun oneMerchantUnderTwoSpellingsIsOneEntry() {
+        val mine = listOf("CM;c1;Amazon;SHOPPING", "CT;CM;c1;20", "MK;CM;c1;amazon")
+        val file = listOf("CM;c2;Amazon.de;GROCERIES", "CT;CM;c2;10", "MK;CM;c2;amazon")
+        assertEquals(EntryMerge.Plan(emptyList(), emptyList(), emptyList(), 1), EntryMerge.plan(mine, file))
+        assertEquals(listOf(EntryMerge.Entry("CM;c2;Amazon;SHOPPING", 20)), EntryMerge.plan(file, mine).newer)
+        // The same answer for both spellings leaves nothing to ask.
+        assertTrue(EntryMerge.plan(mine, listOf("CM;c2;Amazon.de;SHOPPING", "MK;CM;c2;amazon")).isEmpty)
+    }
+
+    @Test
+    fun oneBudgetPerCategoryAndOneWatchRowPerInstrument() {
+        val budgets = EntryMerge.plan(listOf("BG;b1;GROCERIES;300", "CT;BG;b1;10"), listOf("BG;b2;GROCERIES;400", "CT;BG;b2;20", "BG;b3;DINING;50"))
+        assertEquals(listOf("BG;b3;DINING;50"), budgets.added.map { it.line })
+        assertEquals(listOf(EntryMerge.Entry("BG;b1;GROCERIES;400", 20)), budgets.newer)
+        // The day it was added is no edit; the coin and the stock of one symbol are two.
+        val watched = EntryMerge.plan(
+            listOf("W;w1;BTC;2026-01-01", "W;w2;ABC;2026-01-01;COIN;Abc"),
+            listOf("W;w3;BTC;2026-02-01", "W;w4;ABC;2026-02-01;COIN;Abc", "W;w5;ABC;2026-02-01;STOCK;Abc Inc"),
+        )
+        assertEquals(EntryMerge.Plan(listOf(EntryMerge.Entry("W;w5;ABC;2026-02-01;STOCK;Abc Inc", 0)), emptyList(), emptyList(), 0), watched)
+    }
+
+    /** The core refuses a merge of two names that are one already: such a one is no question. */
+    @Test
+    fun aMerchantMergeKnownHereIsNotOfferedAgain() {
+        val mine = listOf("MA;m1;Billa Plus;Billa Shop", "MK;MA;m1;billa plus;billa shop", "MA;m2;Billa Shop;Billa Box", "MK;MA;m2;billa shop;billa box")
+        fun file(vararg names: String) = names.flatMapIndexed { i, n ->
+            val (a, b) = n.split('|')
+            listOf("MA;f$i;$a;$b", "MK;MA;f$i;${a.lowercase()};${b.lowercase()}")
+        }
+        assertTrue(EntryMerge.plan(mine, file("Billa Plus|Billa Shop", "Billa Shop|Billa Plus", "Billa Box|Billa Plus")).isEmpty)
+        assertEquals(listOf("MA;f1;Spar;Interspar"), EntryMerge.plan(mine, file("Billa Plus|Billa Box", "Spar|Interspar")).added.map { it.line })
+    }
+
     @Test
     fun theCoresOwnNotesAreNoEntries() {
         assertTrue(EntryMerge.plan(emptyList(), listOf("GA;g1;x", "SV;2026-01-01;5", "XA;AT1;tr", "BX;b;2026-01;80", "CT;G;g1;5", "ZZ;1")).isEmpty)

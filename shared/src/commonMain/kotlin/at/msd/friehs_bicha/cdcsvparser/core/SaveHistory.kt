@@ -62,10 +62,11 @@ object SaveHistory {
         Path(home, STAGED).deleteRecursively()
         if (!LocalData.keeps || FullCopy.waits || files.any { !Path(save, it).exists() }) return@guarded
         val state = Path(save, "state").readBytes()
-        val newest = states().firstOrNull()?.takenMs
-        // A clock set back must not stop them for good.
-        val due = newest == null || now - newest >= EVERY_MS || newest > now
-        if (due || versionOf(state) < FullCopyFile.SAVE_VERSION) stage()
+        // A state of a clock that ran ahead must not stop them until that day comes.
+        val newest = states().firstOrNull { it.takenMs <= now }?.takenMs
+        val due = newest == null || now - newest >= EVERY_MS
+        // A start reads the save without writing it: the same files again would push out other states.
+        if ((due || versionOf(state) < FullCopyFile.SAVE_VERSION) && folders().none(::holdsTheSave)) stage()
     }
 
     /** After that load: [loaded] false = the save was damaged and no state to go back to. */
@@ -80,8 +81,11 @@ object SaveHistory {
             stage()
             finish(modes, now)
         }
-        return states().firstOrNull()?.takenMs == now
+        return State(now) in states()
     }
+
+    private fun holdsTheSave(folder: Path): Boolean =
+        files.all { name -> Path(folder, name).let { it.exists() && it.readBytes().contentEquals(Path(save, name).readBytes()) } }
 
     private fun stage() {
         val staged = Path(home, STAGED)
@@ -101,9 +105,11 @@ object SaveHistory {
         // Last: a folder without it is no state.
         Path(folder, ABOUT).writeAtomic(buildJsonObject { put("modes", modes); put("settings", settings) }.toString().encodeToByteArray())
         staged.deleteRecursively()
-        val kept = folders()
-        home.listFiles().orEmpty().filter { it !in kept.take(KEPT) }.forEach { it.deleteRecursively() }
-        FileLog.i(TAG, "The save was kept as an earlier state; ${minOf(kept.size, KEPT)} are kept.")
+        // The one just made first; those of a clock that ran ahead are the first to go.
+        val (past, ahead) = folders().partition { it.name.toLong() <= now }
+        val kept = (past + ahead).take(KEPT)
+        home.listFiles().orEmpty().filter { it !in kept }.forEach { it.deleteRecursively() }
+        FileLog.i(TAG, "The save was kept as an earlier state; ${kept.size} are kept.")
     }
 
     /** [state] as a full copy of this device: its save, and of the rest what is here now. null = it cannot be read. */

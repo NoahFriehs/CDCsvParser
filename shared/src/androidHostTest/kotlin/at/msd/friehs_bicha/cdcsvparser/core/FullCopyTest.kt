@@ -59,6 +59,8 @@ class FullCopyTest {
         var sheet = emptyList<String>()
         var onLoad: () -> Unit = {}
         var onClear: () -> Unit = {}
+        var refusesSave = false
+        val queries = ArrayList<String>()
         override fun staticPrice(symbol: String) = 0.0
 
         private fun read(): Boolean {
@@ -83,7 +85,8 @@ class FullCopyTest {
             return when (verb) {
                 CoreCodec.INIT -> if (fields[1].isEmpty() || read()) "1" else "0"
                 CoreCodec.LOAD -> "OK".also { read(); onLoad() }
-                CoreCodec.SAVE -> "1".also { save() }
+                CoreCodec.SAVE -> if (refusesSave) "0" else "1".also { save() }
+                CoreCodec.QUERY -> "0".also { queries += fields[0] }
                 CoreCodec.SHEET_CLEAR -> "OK".also { sheet = emptyList(); onClear() }
                 CoreCodec.CLEAR_ALL -> "OK".also { rows = emptyList() }
                 CoreCodec.GET_MODES -> if (rows.isEmpty()) "0" else "1"
@@ -148,6 +151,41 @@ class FullCopyTest {
     }
 
     private fun assertNothingLeft() = assertEquals(emptyList<String>(), tmp.root.list()!!.filter { it.startsWith("copy_") })
+
+    @Test
+    fun goingBackLosesNothingWhenThePresentStateCannotBeStored() = runBlocking {
+        assertTrue(CoreService.onCoreThread { SaveHistory.keepNow(1) })
+        val state = SaveHistory.states().single()
+        core.rows = listOf("todays work")
+        core.refusesSave = true
+        assertEquals(FullCopy.Opened.NOTHING_CHANGED, FullCopy.goBackTo(state))
+        assertEquals(listOf("todays work"), core.rows)
+        assertEquals(listOf(state), SaveHistory.states())
+        // An emptied model is no failed save: that way back stays open.
+        core.refusesSave = false
+        core.rows = emptyList()
+        core.sheet = emptyList()
+        assertEquals(FullCopy.Opened.DONE, FullCopy.goBackTo(state))
+        assertEquals(listOf("old1", "old2"), core.rows)
+    }
+
+    @Test
+    fun entriesAreTakenOnlyOverAStateThatIsKept() = runBlocking {
+        val entries = listOf(EntryMerge.Entry("G;g1;Bike;1000;-;ASSETS", 5))
+        fun puts() = core.queries.count { it.startsWith("SHEETPUT") }
+        core.refusesSave = true
+        assertNull(FullCopy.takeEntries(entries))
+        assertEquals("the save was refused", 0, puts())
+        core.refusesSave = false
+        // A file where the folder of the states should be: the save works, keeping it does not.
+        f("save_history").writeText("in the way")
+        assertNull(FullCopy.takeEntries(entries))
+        assertEquals("the state was not kept", 0, puts())
+        assertTrue(f("save_history").delete())
+        FullCopy.takeEntries(entries)
+        assertEquals(1, puts())
+        assertEquals(1, SaveHistory.states().size)
+    }
 
     // ---- the file -----------------------------------------------------------
 

@@ -58,4 +58,22 @@ class DesktopCoreMergeTest {
         assertTrue(app.folder.list()!!.none { it.startsWith("merge") })
         DesktopApp.finish()
     }
+
+    /** The core keeps one answer per merchant, whatever its spelling: the older one of a copy must not take the place of the later one here. */
+    @Test
+    fun aLaterAnswerHereSurvivesAnotherSpellingInTheCopy() = runBlocking {
+        RealCore()
+        assertEquals(listOf("1"), CoreService.query("SHEETPUT;10;CM;c2;Amazon.de;GROCERIES"))
+        assertEquals(listOf("1"), CoreService.query("SHEETPUT;10;MA;m2;Billa Plus;Billa Shop"))
+        val theirs = CoreService.query("SHEETOF")!!
+        assertTrue(CoreService.sheetDeleteEntry("CMc2") && CoreService.sheetDeleteEntry("MAm2"))
+        assertEquals(listOf("1"), CoreService.query("SHEETPUT;20;CM;c1;Amazon;SHOPPING"))
+        assertEquals(listOf("1"), CoreService.query("SHEETPUT;20;MA;m1;Billa Shop;Billa Plus"))
+
+        val plan = EntryMerge.plan(CoreService.query("SHEETOF")!!, theirs)
+        FullCopy.takeEntries(plan.added + plan.newer)
+        assertEquals(listOf("CM;c1;Amazon;SHOPPING"), CoreService.sheetLines("CM"), "plan $plan")
+        assertEquals(EntryMerge.Plan(emptyList(), emptyList(), emptyList(), 1), plan)
+        DesktopApp.finish()
+    }
 }

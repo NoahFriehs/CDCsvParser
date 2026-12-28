@@ -102,7 +102,10 @@ object FullCopy {
     private val home: Path get() = AppDirs.filesDir
     private val saveDir get() = Path(home, SAVE)
 
-    /** The copy of what the app holds now; null = there is nothing, or it could not be stored. @throws CoreBusyException */
+    /** The present model could not be written to its save: what is on the disk is older than what the app holds. */
+    class NotStored : Exception("the model could not be stored")
+
+    /** The copy of what the app holds now; null = there is nothing. @throws CoreBusyException @throws NotStored */
     suspend fun create(password: String, cipher: PasswordCipher): ByteArray? = withContext(Dispatchers.IO) {
         val content = CoreService.onCoreThread(::collect) ?: return@withContext null
         FullCopyFile.write(content, password, nowMs(), cipher)
@@ -115,7 +118,12 @@ object FullCopy {
     suspend fun goBackTo(state: SaveHistory.State): Opened = withContext(Dispatchers.IO) {
         val content = CoreService.onCoreThread {
             // An emptied model has nothing worth keeping, and is a good reason to go back.
-            val present = collect()
+            val present = try {
+                collect()
+            } catch (e: NotStored) {
+                // Only in memory: the exchange would drop it for good.
+                return@onCoreThread null
+            }
             // Read first: the present one can push it out.
             val earlier = SaveHistory.contentOf(state, present ?: FullCopyFile.Content(0, settings(), present().map(::entryOf)))
             earlier?.takeIf { present == null || SaveHistory.keepNow(present.modes) }
@@ -142,12 +150,18 @@ object FullCopy {
         }
     }
 
-    /** Stores [entries] beside or over this device's, whose present state is kept first; how many the core refused. @throws CoreBusyException */
-    suspend fun takeEntries(entries: List<EntryMerge.Entry>): Int = withContext(NonCancellable + Dispatchers.IO) {
+    /**
+     * Stores [entries] beside or over this device's, whose present state is kept first; how many the core refused,
+     * null = that state could not be kept and nothing was changed. @throws CoreBusyException
+     */
+    suspend fun takeEntries(entries: List<EntryMerge.Entry>): Int? = withContext(NonCancellable + Dispatchers.IO) {
         CoreService.onCoreThread {
             val core = CoreService.instance
             core.ensureLiveCore()
-            if (core.save(CoreService.savePath)) SaveHistory.keepNow(core.getModes())
+            if (!core.save(CoreService.savePath) || !SaveHistory.keepNow(core.getModes())) {
+                FileLog.w(TAG, "No entry was taken over: the present state could not be kept.")
+                return@onCoreThread null
+            }
             val refused = entries.count { CoreService.codec.query("SHEETPUT;${it.changedMs};${it.line}")?.firstOrNull() != "1" }
             // Stores and posts once: manual transactions among them are rows of the model.
             core.afterManualChange()
@@ -168,6 +182,7 @@ object FullCopy {
         }.toMap(),
     )
 
+    /** null = the app holds nothing. @throws NotStored */
     private fun collect(): FullCopyFile.Content? {
         if (!LocalData.keeps || !CoreService.isCoreInitialized) return null
         val core = CoreService.instance
@@ -177,7 +192,7 @@ object FullCopy {
         if (modes == 0 && entries.isEmpty()) return null
         if (!core.save(CoreService.savePath)) {
             FileLog.w(TAG, "No copy: the model could not be stored.")
-            return null
+            throw NotStored()
         }
         fun entry(name: String, path: Path) = FullCopyFile.Entry(name, path.lastModified(), path.readBytes())
         val files = saveFiles.map { entry("$SAVE/$it", Path(saveDir, it)) } +
