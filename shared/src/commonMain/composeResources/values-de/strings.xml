@@ -1561,6 +1561,7 @@
     <string name="assistant_q_tax">Wie viel Steuer schulde ich für %1$d?</string>
     <string name="sync_title">Verbundene Quellen</string>
     <string name="sync_help">Halten Sie ein Kraken-Konto und Ihre eigenen Wallets aktuell, ohne Dateien zu exportieren. Sie synchronisieren hier und alle paar Stunden im Hintergrund; ihre Zeilen erscheinen neben Ihren Importen.</string>
+    <string name="sync_pc_note">Auf diesem Computer wird synchronisiert, solange die App offen ist. Der Kraken-Schlüssel liegt verschlüsselt im Datenordner der App, zusammen mit dem, was ihn öffnet: andere Konten dieses Computers können ihn nicht lesen, ein Programm, das Sie starten, schon. Legen Sie für jedes Gerät einen eigenen Schlüssel an.</string>
     <string name="sync_add_kraken">Kraken verbinden</string>
     <string name="sync_add_address">Wallet-Adresse hinzufügen</string>
     <string name="sync_all">Alle synchronisieren</string>

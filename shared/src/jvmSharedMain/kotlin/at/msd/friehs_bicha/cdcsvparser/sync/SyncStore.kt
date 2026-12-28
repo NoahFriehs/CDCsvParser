@@ -2,22 +2,22 @@ package at.msd.friehs_bicha.cdcsvparser.sync
 
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
-import at.msd.friehs_bicha.cdcsvparser.util.CoreCipher
+import at.msd.friehs_bicha.cdcsvparser.util.SecretCipher
+import at.msd.friehs_bicha.cdcsvparser.util.UnreadableSecretException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.security.MessageDigest
-import javax.crypto.SecretKey
 import at.msd.friehs_bicha.cdcsvparser.util.writeAtomic
 import at.msd.friehs_bicha.cdcsvparser.core.SYNC_FILE_PREFIX
 
 /**
  * The connected sources and their sync state (`sync_state.json`), and the
- * Kraken key (`sync_secret.bin`, AES-GCM under a non-exportable
- * AndroidKeyStore key - it never leaves this device: excluded from backups
- * and from the cloud document). Synced rows land in history files named
+ * Kraken key (`sync_secret.bin`, sealed by the platform's [cipherProvider] -
+ * it never leaves this device: excluded from backups, copies and the cloud
+ * document). Synced rows land in history files named
  * [FILE_PREFIX]..., which the model keeps next to the user's own imports.
  */
 object SyncStore {
@@ -25,7 +25,8 @@ object SyncStore {
     const val FILE_PREFIX = SYNC_FILE_PREFIX
     const val STATE_FILE = "sync_state.json"
     const val SECRET_FILE = "sync_secret.bin"
-    private const val KEY_ALIAS = "cdcsv_sync_key"
+    /** The device key Android seals the Kraken key with. */
+    const val KEY_ALIAS = "cdcsv_sync_key"
 
     enum class Kind { KRAKEN, BTC, ETH, BCH }
 
@@ -201,7 +202,7 @@ object SyncStore {
     /** false = not stored: the Keystore or the disk did not answer. */
     fun saveKrakenKey(key: KrakenKey): Boolean {
         return runCatching {
-            val blob = CoreCipher.encrypt(keySource(), json.encodeToString(KrakenKey.serializer(), key).toByteArray())
+            val blob = cipherProvider().seal(json.encodeToString(KrakenKey.serializer(), key).toByteArray())
             File(dir(), SECRET_FILE).writeAtomic(blob)
         }.onFailure { FileLog.w("SyncStore", "The Kraken key was not stored: ${it::class.simpleName}") }.isSuccess
     }
@@ -211,8 +212,8 @@ object SyncStore {
         val f = File(dir(), SECRET_FILE)
         if (!f.exists()) return null
         val plain = try {
-            CoreCipher.decrypt(keySource(), f.readBytes())
-        } catch (e: CoreCipher.CipherDecryptException) {
+            cipherProvider().open(f.readBytes())
+        } catch (e: UnreadableSecretException) {
             return null
         } catch (e: Exception) {
             throw KeyBusyException(e)
@@ -223,10 +224,13 @@ object SyncStore {
     /** The Keystore did not answer this time: the stored key is fine. */
     class KeyBusyException(cause: Throwable) : Exception(cause)
 
-    /** The key the secret file is under; a test puts its own here. */
-    internal var keySource: () -> SecretKey = ::deviceKey
+    /** The cipher of the secret file: the platform sets its own at start; it throws while the device key is not available. */
+    var cipherProvider: () -> SecretCipher = { throw IllegalStateException("No secret cipher on this platform") }
 
-    private fun deviceKey(): SecretKey = CoreCipher.keystoreKey(KEY_ALIAS)
+    /** For a wipe: the sources, their progress and the Kraken key; false = a file is still there. */
+    fun deleteState(): Boolean = synchronized(lock) {
+        listOf(STATE_FILE, SECRET_FILE).map { File(dir(), it) }.onEach { it.delete() }.none { it.exists() }
+    }
 
     /**
      * [appendRows] for a file of [source], noted as still to import.

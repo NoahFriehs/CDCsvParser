@@ -9,7 +9,6 @@ import at.msd.friehs_bicha.cdcsvparser.widget.WidgetStore
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.firestore
-import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -22,9 +21,7 @@ class AndroidWipeHooks(private val context: Context) : WipeHooks {
 
     override suspend fun clearPreferences(): Boolean = AndroidPreferences.clearAll(context)
 
-    override suspend fun deleteSyncFiles(): Boolean =
-        listOf(SyncStore.STATE_FILE, SyncStore.SECRET_FILE).map { File(context.filesDir, it) }
-            .onEach { it.delete() }.none { it.exists() }
+    override suspend fun deleteSyncFiles(): Boolean = SyncStore.deleteState()
 
     override suspend fun clearWidgets(): Boolean =
         listOf(WidgetStore.clear(context), MonthWidgetStore.clear(context)).all { it }

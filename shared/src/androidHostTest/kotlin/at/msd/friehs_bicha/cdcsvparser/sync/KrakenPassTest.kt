@@ -1,5 +1,11 @@
 package at.msd.friehs_bicha.cdcsvparser.sync
 
+import at.msd.friehs_bicha.cdcsvparser.util.SecretCipher
+import at.msd.friehs_bicha.cdcsvparser.util.UnreadableSecretException
+import javax.crypto.AEADBadTagException
+import javax.crypto.Cipher
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 import kotlinx.io.files.Path
 import org.junit.After
@@ -127,20 +133,33 @@ class KrakenPassTest {
 
     @Test
     fun aKeystoreThatDoesNotAnswerIsNoLostKey() {
-        val stored = SyncStore.keySource
-        val good = javax.crypto.spec.SecretKeySpec(ByteArray(32) { 3 }, "AES")
+        val stored = SyncStore.cipherProvider
+        val good = TestCipher(3)
         try {
-            SyncStore.keySource = { good }
+            SyncStore.cipherProvider = { good }
             assertTrue(SyncStore.saveKrakenKey(key))
             assertEquals(key, SyncStore.krakenKey())
-            SyncStore.keySource = { throw java.security.ProviderException("busy") }
+            SyncStore.cipherProvider = { throw java.security.ProviderException("busy") }
             assertEquals("key busy", KrakenSync.sync(SyncStore.sources().first()).error)
             assertTrue(!SyncStore.saveKrakenKey(key))
             // Another key: this one cannot be read any more.
-            SyncStore.keySource = { javax.crypto.spec.SecretKeySpec(ByteArray(32) { 4 }, "AES") }
+            SyncStore.cipherProvider = { TestCipher(4) }
             assertEquals("no key", KrakenSync.sync(SyncStore.sources().first()).error)
         } finally {
-            SyncStore.keySource = stored
+            SyncStore.cipherProvider = stored
         }
+    }
+}
+
+/** AES-GCM under a key of [fill] bytes, as the platforms' ciphers do it. */
+private class TestCipher(fill: Byte) : SecretCipher {
+    private val key = SecretKeySpec(ByteArray(32) { fill }, "AES")
+
+    override fun seal(plain: ByteArray): ByteArray = Cipher.getInstance("AES/GCM/NoPadding").let { it.init(Cipher.ENCRYPT_MODE, key); it.iv + it.doFinal(plain) }
+
+    override fun open(sealed: ByteArray): ByteArray = try {
+        Cipher.getInstance("AES/GCM/NoPadding").let { it.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, sealed, 0, 12)); it.doFinal(sealed, 12, sealed.size - 12) }
+    } catch (e: AEADBadTagException) {
+        throw UnreadableSecretException("another key", e)
     }
 }

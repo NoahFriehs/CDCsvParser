@@ -2,7 +2,6 @@ package at.msd.friehs_bicha.cdcsvparser.sync
 
 import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import at.msd.friehs_bicha.cdcsvparser.core.orBusy
-import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.app.AppType
 import at.msd.friehs_bicha.cdcsvparser.core.CoreModeMapper
 import at.msd.friehs_bicha.cdcsvparser.core.CloudBackup
@@ -18,8 +17,8 @@ import kotlinx.coroutines.flow.update
 import java.io.IOException
 
 /**
- * Syncs the connected sources (the settings' "Sync now" and every worker
- * tick): each source fetches on the calling (IO) thread, then each history
+ * Syncs the connected sources (the settings' "Sync now" and every background
+ * pass): each source fetches on the calling (IO) thread, then each history
  * file that gained rows is imported into the model on the cpp-core thread.
  * A failing source never stops the others; its error stays on its row.
  */

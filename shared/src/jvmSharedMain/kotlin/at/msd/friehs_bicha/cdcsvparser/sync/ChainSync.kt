@@ -1,7 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.sync
 
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -24,7 +23,7 @@ object ChainSync {
     private val BACKOFF_MS = longArrayOf(10_000L, 30_000L)
     private const val BLOCKCHAIR_PACE_MS = 2_500L
 
-    private val client = OkHttpClient.Builder()
+    private val client = syncHttpClient()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()

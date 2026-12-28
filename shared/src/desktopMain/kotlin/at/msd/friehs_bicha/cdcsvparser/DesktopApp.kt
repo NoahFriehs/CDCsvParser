@@ -20,7 +20,11 @@ import at.msd.friehs_bicha.cdcsvparser.price.AssetValue
 import at.msd.friehs_bicha.cdcsvparser.price.DisplayRates
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DisplayLocale
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.AppStart
+import at.msd.friehs_bicha.cdcsvparser.sync.SyncRunner
+import at.msd.friehs_bicha.cdcsvparser.sync.SyncStore
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.ConnectedSourcesSection
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.PcSettings
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.connectedSourcesPage
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.buildName
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.isDebugBuild
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.pcSettings
@@ -96,6 +100,8 @@ object DesktopApp {
         files.sweepTempFiles()
         Path(files, SecretStore.TEMP_DIR).sweepTempFiles()
         SecretStore.cipherProvider = { KeyFileCipher(File(folder, "secrets.key")) }
+        SyncStore.cipherProvider = SecretStore.cipherProvider
+        connectedSourcesPage = { ConnectedSourcesSection() }
         PdfText.extractor = DesktopPdfText
         isDebugBuild = debug
         pcSettings = PcSettings(folder.path, notifies = notifier.available)
@@ -121,6 +127,7 @@ object DesktopApp {
             var lastDone = 0L
             var lastTry = 0L
             var lastKept = nowMs()
+            var lastSync = 0L
             while (true) {
                 if (checkIsDue(nowMs(), lastDone, lastTry)) {
                     lastTry = nowMs()
@@ -130,6 +137,11 @@ object DesktopApp {
                         }
                         CoreService.refreshPricesIfStale()
                     }.onFailure { FileLog.w("DesktopApp", "Price refresh failed: $it") }
+                }
+                // Beside the price check, whose alerts must not wait for its paced calls; by its own clock, so a failed price call does not repeat it.
+                if (syncIsDue(nowMs(), lastSync)) {
+                    lastSync = nowMs()
+                    launch { stepCatching { SyncRunner.syncAll() }.onFailure { FileLog.e("DesktopApp", "Source sync failed: $it") } }
                 }
                 // A window open for weeks: no start makes its earlier states.
                 if (keepIsDue(nowMs(), lastKept)) {
@@ -163,6 +175,9 @@ object DesktopApp {
 
     /** Whether to look for a due earlier state: hourly, it reads the save. */
     internal fun keepIsDue(now: Long, last: Long): Boolean = (now - last).let { it >= KEEP_LOOK_MS || it < 0 }
+
+    /** Whether the connected sources are to sync by themselves: at the start and every [PRICE_REFRESH_MS]. */
+    internal fun syncIsDue(now: Long, last: Long): Boolean = checkIsDue(now, last, last)
 
     /** Whether prices and alerts are to be checked: [PRICE_REFRESH_MS] after the last time it worked, [PRICE_RETRY_MS] after one that did not. A clock set back counts as due. */
     internal fun checkIsDue(now: Long, lastDone: Long, lastTry: Long): Boolean =
@@ -226,6 +241,10 @@ private object NoLegacyPrefs : LegacyPrefs {
 private class DesktopWipeHooks(private val settings: DataStore<Preferences>) : WipeHooks {
     override suspend fun deleteLegacyDatabase() = Unit
     override suspend fun clearPreferences(): Boolean = PreferenceStore.clearAll(settings, NoLegacyPrefs)
-    override suspend fun deleteSyncFiles(): Boolean = true
+    override suspend fun deleteSyncFiles(): Boolean = SyncStore.deleteState()
+    override suspend fun forgetSyncProgress() = SyncStore.forgetProgress()
+    override fun resetSyncCursors() = SyncStore.resetCursors()
+    override fun closeSync() = SyncStore.close()
+    override fun reopenSync(startOver: Boolean) = SyncStore.reopen(startOver)
     override suspend fun clearWidgets(): Boolean = true
 }

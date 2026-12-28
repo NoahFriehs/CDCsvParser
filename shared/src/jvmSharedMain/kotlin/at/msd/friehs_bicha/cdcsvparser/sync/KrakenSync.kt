@@ -2,7 +2,6 @@ package at.msd.friehs_bicha.cdcsvparser.sync
 
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.concurrent.TimeUnit
@@ -25,7 +24,7 @@ object KrakenSync {
     private const val MAX_PAGES = 200
     private const val MAX_WAITS = 6
 
-    private val client = OkHttpClient.Builder()
+    private val client = syncHttpClient()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         // A redirect would carry the key to another host.

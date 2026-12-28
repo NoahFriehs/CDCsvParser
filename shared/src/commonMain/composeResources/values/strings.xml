@@ -1571,6 +1571,7 @@
     <string name="assistant_q_tax">How much tax do I owe for %1$d?</string>
     <string name="sync_title">Connected sources</string>
     <string name="sync_help">Keep a Kraken account and your own wallets up to date without exporting files. They sync here and every few hours in the background; their rows show up next to your imports.</string>
+    <string name="sync_pc_note">On this computer they sync while the app is open. The Kraken key is stored encrypted in the app's data folder, together with what opens it: other accounts of this computer cannot read it, a program you run can. Create a separate key for each device.</string>
     <string name="sync_add_kraken">Connect Kraken</string>
     <string name="sync_add_address">Add a wallet address</string>
     <string name="sync_all">Sync all</string>

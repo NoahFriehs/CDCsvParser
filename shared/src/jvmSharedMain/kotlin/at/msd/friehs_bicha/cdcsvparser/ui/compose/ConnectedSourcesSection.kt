@@ -1,11 +1,9 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose
 
 import at.msd.friehs_bicha.cdcsvparser.util.deviceTimeZone
-import at.msd.friehs_bicha.cdcsvparser.App
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.needs_kept_data
-import at.msd.friehs_bicha.cdcsvparser.util.Toasts
 import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -47,6 +45,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_all
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_already_connected
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_partial_change
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_partial_unused
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_pc_note
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_partial_backfill
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_error_reply
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.sync_error_nonce
@@ -81,6 +80,7 @@ import at.msd.friehs_bicha.cdcsvparser.sync.SyncRunner
 import at.msd.friehs_bicha.cdcsvparser.sync.SyncStore
 import at.msd.friehs_bicha.cdcsvparser.ui.display.DateFormats
 import at.msd.friehs_bicha.cdcsvparser.ui.nav.ImportDispatch
+import at.msd.friehs_bicha.cdcsvparser.ui.platform.pcSettings
 import at.msd.friehs_bicha.cdcsvparser.util.randomId
 import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
@@ -104,6 +104,7 @@ fun ConnectedSourcesSection() {
     // From the runner: a sync outlives this page, and the worker starts its own.
     val running by SyncRunner.running.collectAsState()
     var adding by remember { mutableStateOf<SyncStore.Kind?>(null) }
+    var notStored by remember { mutableStateOf(false) }
     LaunchedEffect(revision, running) { sources = withContext(Dispatchers.IO) { SyncStore.sources() } }
 
     fun sync(id: String?) {
@@ -122,6 +123,9 @@ fun ConnectedSourcesSection() {
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    if (pcSettings != null && LocalData.keeps) {
+        Text(stringResource(Res.string.sync_pc_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
         sources.forEach { s ->
             SourceCard(
@@ -157,12 +161,15 @@ fun ConnectedSourcesSection() {
         }
     }
 
+    if (notStored) Text(stringResource(Res.string.sync_not_stored), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+
     when (adding) {
         null -> Unit
         SyncStore.Kind.KRAKEN -> KrakenDialog(
             onDismiss = { adding = null },
             onSave = { key, secret ->
                 adding = null
+                notStored = false
                 scope.launch {
                     // A new id each time: a pass of the removed source must not move this one's cursor.
                     val id = "kraken-" + randomId().take(8)
@@ -171,7 +178,7 @@ fun ConnectedSourcesSection() {
                             runCatching { SyncStore.add(SyncStore.Source(id, SyncStore.Kind.KRAKEN, "Kraken")) }.isSuccess
                     }
                     if (!stored) {
-                        Toasts.show(App.instance, Res.string.sync_not_stored)
+                        notStored = true
                         return@launch
                     }
                     revision++

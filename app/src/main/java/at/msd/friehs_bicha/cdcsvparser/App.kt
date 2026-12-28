@@ -12,6 +12,7 @@ import at.msd.friehs_bicha.cdcsvparser.core.FirebaseCloudAccount
 import at.msd.friehs_bicha.cdcsvparser.core.cloudAccount
 import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.ConnectedSourcesSection
+import at.msd.friehs_bicha.cdcsvparser.sync.SyncStore
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.connectedSourcesPage
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.homeWidgets
 import at.msd.friehs_bicha.cdcsvparser.ui.platform.buildName
@@ -97,6 +98,7 @@ class App : Application() {
         AppDirs.filesDir.sweepTempFiles()
         Path(AppDirs.filesDir, SecretStore.TEMP_DIR).sweepTempFiles()
         SecretStore.cipherProvider = { KeystoreSecretCipher(SecretStore.KEY_ALIAS) }
+        SyncStore.cipherProvider = { KeystoreSecretCipher(SyncStore.KEY_ALIAS) }
         PriceApiKey.builtInCoinGecko = BuildConfig.CG_API_KEY
         PriceApiKey.builtInCryptoCompare = BuildConfig.CC_API_KEY
         cloudSync = FirebaseCloudSync
