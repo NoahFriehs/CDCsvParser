@@ -253,7 +253,7 @@ object ChainSync {
         val added = write(source, rows, newestBlock)
         // After the rows: a kill in between reads them again instead of losing them.
         val (internal, _) = reached.getValue("txlistinternal")
-        if (internal > source.cursor2) SyncStore.update(source.id) { it.copy(cursor2 = maxOf(it.cursor2, internal)) }
+        if (internal > source.cursor2) SyncStore.update(source) { it.copy(cursor2 = maxOf(it.cursor2, internal)) }
         return Result(added, null)
     }
 
@@ -262,14 +262,14 @@ object ChainSync {
     /** Stores [rows] and moves the cursor to [newest] (a block time or number); returns how many were new. */
     private fun write(source: SyncStore.Source, rows: List<String>, newest: Long?): Int {
         val sorted = rows.sortedBy { it.substringBefore(',') }
-        val added = SyncStore.store(source.id, source.files.first(), ChainApi.HEADER, sorted, ChainApi::idOf)
+        val added = SyncStore.store(source, source.files.first(), ChainApi.HEADER, sorted, ChainApi::idOf)
         moveCursor(source, newest)
         FileLog.i(TAG, "${source.kind} sync: $added new row(s)")
         return added
     }
 
     private fun moveCursor(source: SyncStore.Source, newest: Long?) {
-        if (newest != null) SyncStore.update(source.id) { it.copy(cursor = maxOf(it.cursor, newest)) }
+        if (newest != null) SyncStore.update(source) { it.copy(cursor = maxOf(it.cursor, newest)) }
     }
 
     private fun unreadable(host: String): Nothing {

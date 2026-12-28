@@ -2,12 +2,15 @@ package at.msd.friehs_bicha.cdcsvparser.sync
 
 import at.msd.friehs_bicha.cdcsvparser.sync.ChainKeys.Script
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
+import at.msd.friehs_bicha.cdcsvparser.util.LocalData
+import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 import kotlinx.io.files.Path
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -106,6 +109,77 @@ class ChainSyncTest {
         ChainSync.sync(SyncStore.sources().single())
         assertTrue(asked.first(), "startblock=0&" in asked.first())
         assertEquals(1, rows(source).size)
+    }
+
+    private fun ethExplorer(vararg blocks: Int, onList: () -> Unit = {}): (String) -> String = { url ->
+        if ("action=txlist&" in url) {
+            onList()
+            val start = url.substringAfter("startblock=").substringBefore('&').toInt()
+            blocks.filter { it >= start }.joinToString(",", """{"message":"OK","result":[""", "]}") {
+                """{"hash":"h$it","from":"0xbb","to":"$ethAddress","timeStamp":"${1_700_000_000 + it}","value":"5","blockNumber":"$it"}"""
+            }
+        } else {
+            """{"message":"No transactions found","result":[]}"""
+        }
+    }
+
+    /** A copy with older rows is opened while a sync runs: what lies between the two must be fetched again. */
+    @Test
+    fun aSyncUnderAnOpenedCopyDoesNotSkipRows() {
+        val source = connect(SyncStore.Kind.ETH, ethAddress)
+        val file = File(dir.root, source.files.first())
+        ChainSync.transport = ethExplorer(10)
+        ChainSync.sync(source)
+        val older = file.readText()
+        ChainSync.transport = ethExplorer(10, 15, 20)
+        ChainSync.sync(SyncStore.sources().single())
+        var opened = false
+        ChainSync.transport = ethExplorer(10, 15, 20, 30) {
+            if (!opened) {
+                opened = true
+                file.writeText(older)
+                SyncStore.forgetProgress()
+            }
+        }
+        runCatching { ChainSync.sync(SyncStore.sources().single()) }
+        assertEquals("the older sync writes nothing", older, file.readText())
+        ChainSync.sync(SyncStore.sources().single())
+        assertEquals(4, rows(source).size)
+    }
+
+    /** Between the two sets of files a sync reads and writes nothing, and one that began before the exchange stays ended after it. */
+    @Test
+    fun aSyncEndsWhileTheFilesAreExchanged() {
+        val source = connect(SyncStore.Kind.ETH, ethAddress)
+        ChainSync.transport = ethExplorer(10) { SyncStore.close() }
+        assertThrows(SyncStore.ReplacedException::class.java) { ChainSync.sync(source) }
+        assertThrows(SyncStore.ReplacedException::class.java) { ChainSync.sync(SyncStore.sources().single()) }
+        val during = SyncStore.sources().single()
+        SyncStore.reopen(startOver = false)
+        assertThrows(SyncStore.ReplacedException::class.java) { SyncStore.update(during) { it.copy(cursor = 99) } }
+        assertTrue(rows(source).isEmpty())
+        // Nothing was replaced in the end: the next one goes on as usual.
+        ChainSync.transport = ethExplorer(10)
+        ChainSync.sync(SyncStore.sources().single())
+        assertEquals(1, rows(source).size)
+    }
+
+    private fun keepData(keep: Boolean) {
+        StartupPrefs.keepNothing = !keep
+        LocalData.load()
+    }
+
+    @Test
+    fun aSyncWritesNothingOnceNoDataIsKept() {
+        val source = connect(SyncStore.Kind.ETH, ethAddress)
+        ChainSync.transport = ethExplorer(10) { keepData(false) }
+        try {
+            runCatching { ChainSync.sync(source) }
+            assertFalse(LocalData.keeps)
+            assertFalse(File(dir.root, source.files.first()).exists())
+        } finally {
+            keepData(true)
+        }
     }
 
     @Test

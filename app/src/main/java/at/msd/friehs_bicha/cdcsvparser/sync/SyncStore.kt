@@ -4,6 +4,7 @@ import at.msd.friehs_bicha.cdcsvparser.logging.FileLog
 import at.msd.friehs_bicha.cdcsvparser.util.AppDirs
 import at.msd.friehs_bicha.cdcsvparser.util.CoreCipher
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -52,6 +53,8 @@ object SyncStore {
         val fileKey: String = "",
         /** Files with stored rows no import has read yet: kept, since the process may end in between. */
         val toImport: List<String> = emptyList(),
+        /** The set of history files it was read beside; see [ReplacedException]. */
+        @Transient internal val fileSet: Int = 0,
     ) {
         /** The history files this source writes. */
         val files: List<String>
@@ -79,12 +82,45 @@ object SyncStore {
     private val json = Json { ignoreUnknownKeys = true }
     private val lock = Any()
 
+    /** Counts the times other history files took the place of these (under [lock]). */
+    private var fileSet = 0
+
+    /** The files are being exchanged right now (under [lock]). */
+    private var closed = false
+
+    /**
+     * The history files a sync works on were replaced (a full copy was opened,
+     * the stored data went): its rows and its cursor belong to the ones before.
+     * The sync ends; the files are not its to delete.
+     */
+    class ReplacedException : Exception("the history files were replaced")
+
+    private fun checkCurrent(source: Source) {
+        if (closed || source.fileSet != fileSet) throw ReplacedException()
+    }
+
+    /** Ends every running sync before other files take the place of these; nothing is written until [reopen]. */
+    fun close() = synchronized(lock) {
+        closed = true
+        fileSet++
+        Unit
+    }
+
+    /** [startOver] = other files are in place now: every source fetches from the beginning. */
+    fun reopen(startOver: Boolean) = synchronized(lock) {
+        // What was read while it was closed saw neither set of files whole.
+        fileSet++
+        closed = false
+        if (startOver) forgetProgress()
+    }
+
     private fun dir() = File(AppDirs.filesDir.toString())
 
     fun sources(): List<Source> = synchronized(lock) {
         val f = File(dir(), STATE_FILE)
         if (!f.exists()) return emptyList()
         runCatching { json.decodeFromString(ListSerializer(Source.serializer()), f.readText()) }.getOrDefault(emptyList())
+            .map { it.copy(fileSet = fileSet) }
     }
 
     fun save(sources: List<Source>) = synchronized(lock) {
@@ -93,6 +129,12 @@ object SyncStore {
 
     fun update(id: String, change: (Source) -> Source) = synchronized(lock) {
         save(sources().map { if (it.id == id) change(it) else it })
+    }
+
+    /** [update] by a running sync. @throws ReplacedException */
+    fun update(source: Source, change: (Source) -> Source) = synchronized(lock) {
+        checkCurrent(source)
+        update(source.id, change)
     }
 
     /**
@@ -113,6 +155,7 @@ object SyncStore {
 
     /** [source] as stored now; a history file the user deleted is read from the beginning again. */
     fun resumed(source: Source): Source = synchronized(lock) {
+        if (closed) throw ReplacedException()
         val now = sources().firstOrNull { it.id == source.id } ?: return source
         val missing = now.files.map { !File(dir(), it).exists() }
         var next = now
@@ -124,8 +167,9 @@ object SyncStore {
         next
     }
 
-    /** Every source fetches from the beginning again (its history files are gone). */
+    /** Every source fetches from the beginning again (its history files are gone); a running sync ends. */
     fun forgetProgress() = synchronized(lock) {
+        fileSet++
         val all = sources()
         if (all.isNotEmpty()) save(all.map { it.copy(cursor = 0, cursor2 = 0, backfill = null, backfill2 = null, lastAdded = 0, toImport = emptyList()) })
     }
@@ -176,22 +220,23 @@ object SyncStore {
     private fun deviceKey(): SecretKey = CoreCipher.keystoreKey(KEY_ALIAS)
 
     /**
-     * [appendRows] for a file of the source [id], noted as still to import.
+     * [appendRows] for a file of [source], noted as still to import.
      * A source removed meanwhile gets nothing: its successor may use the
-     * same file.
+     * same file. @throws ReplacedException
      */
     fun store(
-        id: String,
+        source: Source,
         fileName: String,
         header: String,
         rows: List<String>,
         idOf: (String) -> String = ::firstField,
     ): Int = synchronized(lock) {
-        if (sources().none { it.id == id }) return 0
+        checkCurrent(source)
+        if (sources().none { it.id == source.id }) return 0
         val known = knownIds(fileName, idOf)
         if (rows.all { idOf(it) in known }) return 0
         // Noted first: a kill in between costs one needless import, never a row.
-        update(id) { it.copy(toImport = (it.toImport + fileName).distinct()) }
+        update(source.id) { it.copy(toImport = (it.toImport + fileName).distinct()) }
         appendRows(fileName, header, rows, idOf)
     }
 

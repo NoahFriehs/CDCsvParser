@@ -8,6 +8,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.LocalData
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceStore
 import at.msd.friehs_bicha.cdcsvparser.util.SessionFiles
+import at.msd.friehs_bicha.cdcsvparser.util.StartupPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.UiPrefs
 import at.msd.friehs_bicha.cdcsvparser.util.passwordCipher
 import kotlinx.coroutines.runBlocking
@@ -39,6 +40,7 @@ class FullCopyTest {
         var rows = emptyList<String>()
         var sheet = emptyList<String>()
         var onLoad: () -> Unit = {}
+        var onClear: () -> Unit = {}
         override fun staticPrice(symbol: String) = 0.0
 
         private fun read(): Boolean {
@@ -64,8 +66,7 @@ class FullCopyTest {
                 CoreCodec.INIT -> if (fields[1].isEmpty() || read()) "1" else "0"
                 CoreCodec.LOAD -> "OK".also { read(); onLoad() }
                 CoreCodec.SAVE -> "1".also { save() }
-                // Like the core: entries are stored as they change, wherever the save lies.
-                CoreCodec.SHEET_CLEAR -> "OK".also { sheet = emptyList(); if (dir().exists()) save() }
+                CoreCodec.SHEET_CLEAR -> "OK".also { sheet = emptyList(); onClear() }
                 CoreCodec.CLEAR_ALL -> "OK".also { rows = emptyList() }
                 CoreCodec.GET_MODES -> if (rows.isEmpty()) "0" else "1"
                 CoreCodec.INIT_WITH_DATA -> "1".also { rows = listOf("read from the file again") }
@@ -225,6 +226,27 @@ class FullCopyTest {
     }
 
     @Test
+    fun syncsAreClosedDuringTheExchangeAndOpenedAfterIt() = runBlocking {
+        val calls = mutableListOf<String>()
+        wipeHooks = object : WipeHooks {
+            override suspend fun deleteLegacyDatabase() = Unit
+            override suspend fun clearPreferences() = true
+            override suspend fun deleteSyncFiles() = true
+            override suspend fun clearWidgets() = true
+            override fun closeSync() { calls += "closed, old file there: ${f("old.csv").exists()}" }
+            override fun reopenSync(startOver: Boolean) { calls += "open, start over: $startOver" }
+        }
+        try {
+            FullCopy.open(copy(state = "BROKEN"))
+            FullCopy.open(copy())
+        } finally {
+            wipeHooks = null
+        }
+        val closed = "closed, old file there: true"
+        assertEquals(listOf(closed, "open, start over: false", closed, "open, start over: true"), calls)
+    }
+
+    @Test
     fun nothingOfTheModelBeforeFollowsTheCopy() = runBlocking {
         // Swiped away with the undo note still up: its timer must not take the copy's file of that name.
         ImportDispatch.pendingDeletes.add("new.csv")
@@ -243,6 +265,46 @@ class FullCopyTest {
         // What is needed to try again at the next start is still there.
         File(tmp.root, "old.csv").deleteRecursively()
         FullCopy.finishInterrupted()
+        assertOld()
+    }
+
+    @Test
+    fun aSecondTryKeepsTheFilesAFailedWayBackLeftWaiting() = runBlocking {
+        core.onLoad = { File(tmp.root, "old.csv/x").mkdirs() }
+        assertEquals(FullCopy.Opened.NOTHING_CHANGED, FullCopy.open(copy(state = "BROKEN")))
+        core.onLoad = {}
+        File(tmp.root, "old.csv").deleteRecursively()
+        assertEquals(FullCopy.Opened.NOTHING_CHANGED, FullCopy.open(copy(state = "BROKEN")))
+        repeat(4) { CoreService.onCoreThread { } }
+        assertEquals(listOf("old1", "old2"), core.rows)
+        assertEquals(listOf("loan"), core.sheet)
+        assertOld()
+    }
+
+    @Test
+    fun whileTheOldFilesCannotReturnNoCopyIsOpened() = runBlocking {
+        core.onLoad = { File(tmp.root, "old.csv/x").mkdirs() }
+        assertEquals(FullCopy.Opened.NOTHING_CHANGED, FullCopy.open(copy(state = "BROKEN")))
+        core.onLoad = {}
+        assertEquals(FullCopy.Opened.NOTHING_CHANGED, FullCopy.open(copy()))
+        File(tmp.root, "old.csv").deleteRecursively()
+        FullCopy.finishInterrupted()
+        assertOld()
+    }
+
+    @Test
+    fun aCopyWhoseEndCannotBeStoredChangesNothing() = runBlocking {
+        // Loaded, then the storage is full: "done" cannot be written.
+        core.onLoad = { f("copy_old").setWritable(false) }
+        core.onClear = { f("copy_old").setWritable(true) }
+        try {
+            assertEquals(FullCopy.Opened.NOTHING_CHANGED, FullCopy.open(copy()))
+        } finally {
+            f("copy_old").setWritable(true)
+            core.onLoad = {}
+        }
+        repeat(4) { CoreService.onCoreThread { } }
+        assertEquals(listOf("old1", "old2"), core.rows)
         assertOld()
     }
 
@@ -343,6 +405,19 @@ class FullCopyTest {
         assertEquals(listOf("new.csv"), ImportPrefs.modelFiles)
         assertTrue(UiPrefs.deltaBasis30d)
         assertNothingLeft()
+    }
+
+    @Test
+    fun aBackgroundPassReadsTheSaveAfterTheRepair() {
+        StartupPrefs.isDataLocal = true
+        interrupted("swap", aside = 5, placed = 5)
+        core.rows = emptyList()
+        core.sheet = emptyList()
+        CoreService.isRunning = false
+        CoreService.symbolsForBackgroundPass()
+        assertEquals(listOf("old1", "old2"), core.rows)
+        assertEquals(listOf("loan"), core.sheet)
+        assertOld()
     }
 
     @Test

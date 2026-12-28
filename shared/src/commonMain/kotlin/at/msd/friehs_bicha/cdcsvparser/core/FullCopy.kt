@@ -145,14 +145,29 @@ object FullCopy {
         if (files.size < content.files.size) FileLog.w(TAG, "${content.files.size - files.size} unknown file(s) of the copy left out.")
         if (!LocalData.keeps || saveFiles.any { name -> files.none { it.name == "$SAVE/$name" } }) return@withContext Opened.NOTHING_CHANGED
         // Not the short limit of a screen's read: given up while it runs, it would replace everything after "nothing changed".
-        val opened = CoreThread.run(EXCHANGE_LIMIT) { replaceWith(content, files) }
-        if (opened == Opened.DONE) runCatching { wipeHooks?.forgetSyncProgress() }.onFailure { FileLog.w(TAG, "The connected sources did not start over: $it") }
-        opened
+        CoreThread.run(EXCHANGE_LIMIT) {
+            // A sync beside the exchange would write its rows between the two sets of files, and its progress over the new start.
+            wipeHooks?.closeSync()
+            var opened = Opened.NOTHING_CHANGED
+            try {
+                opened = replaceWith(content, files)
+            } finally {
+                runCatching { wipeHooks?.reopenSync(startOver = opened == Opened.DONE) }
+                    .onFailure { FileLog.w(TAG, "The connected sources did not start over: $it") }
+            }
+            opened
+        }
     }
 
     private fun replaceWith(content: FullCopyFile.Content, files: List<FullCopyFile.Entry>): Opened {
         val core = CoreService.instance
         if (!CoreService.isCoreInitialized) return Opened.NOTHING_CHANGED
+        val wasRunning = CoreService.isRunning
+        if (state() != null) {
+            // An earlier try could not put the files back: they wait where the next one would clean up first.
+            if (!finishInterrupted()) return Opened.NOTHING_CHANGED
+            reloadBefore(core, wasRunning)
+        }
         try {
             stage(content, files)
         } catch (e: Exception) {
@@ -160,18 +175,18 @@ object FullCopy {
             clean()
             return Opened.NOTHING_CHANGED
         }
-        val wasRunning = CoreService.isRunning
         val loaded = try {
             putAside()
             // A fetch on the network belongs to the files from before; so do the quotes in memory.
             WipeEpoch.bump()
             QuoteStores.rereadAll()
-            // The core keeps its entries through a load, and stores them when they are emptied: before the new save is there.
+            // The core keeps its entries through a load.
             if (!wasRunning) core.init(CoreService.logFilePath, "")
             CoreService.codec.sheetClear()
             putInPlace()
             core.load(CoreService.savePath)
-            core.getModes() == content.modes
+            // Also "not loaded": without the mark the next start would put the old files back under a model that is open.
+            (core.getModes() == content.modes).also { if (it) mark(DONE) }
         } catch (e: Exception) {
             FileLog.e(TAG, "Exchanging the files failed: $e")
             false
@@ -188,14 +203,11 @@ object FullCopy {
                 return Opened.NOTHING_CHANGED
             }
             QuoteStores.rereadAll()
-            core.load(CoreService.savePath)
-            CoreService.isRunning = wasRunning
-            core.checkAndSetModes()
-            if (wasRunning) core.provideDataToActivity()
+            reloadBefore(core, wasRunning)
             return Opened.NOTHING_CHANGED
         }
-        mark(DONE)
-        finish()
+        // The copy is the truth from here on: what fails now is finished at the next start.
+        runCatching { finish() }.onFailure { FileLog.e(TAG, "The opened copy was not finished: $it") }
         JobOrigin.modelReplaced()
         // Of the model before: a deletion that waits for its undo time, and what the last import had to say.
         files.forEach { ImportDispatch.pendingDeletes.callOff(it.name) }
@@ -210,6 +222,14 @@ object FullCopy {
         core.resumeNativeFx()
         FileLog.i(TAG, "A saved copy was opened: ${files.size} files.")
         return Opened.DONE
+    }
+
+    /** The model of the files that were put back. */
+    private fun reloadBefore(core: CoreService, wasRunning: Boolean) {
+        core.load(CoreService.savePath)
+        CoreService.isRunning = wasRunning
+        core.checkAndSetModes()
+        if (wasRunning) core.provideDataToActivity()
     }
 
     private fun stage(content: FullCopyFile.Content, files: List<FullCopyFile.Entry>) {
@@ -279,23 +299,29 @@ object FullCopy {
         Path(home, NEW).deleteRecursively()
     }
 
-    /** Puts an exchange right that its process did not survive. The first core job of a process, before anything reads the save. */
-    internal fun finishInterrupted() {
-        if (!AppDirs.ready) return
+    /**
+     * Puts an exchange right that its process did not survive; false = it could not, and the save is not whole.
+     * Before anything reads the save: the first job of a normal start, and every load behind a closed app.
+     */
+    internal fun finishInterrupted(): Boolean {
+        if (!AppDirs.ready) return true
         try {
             when (state()) {
                 null -> if (Path(home, NEW).exists() || Path(home, OLD).exists()) clean()
                 DONE -> {
                     FileLog.w(TAG, "Finishing the opening of a copy that was interrupted.")
                     finish()
+                    QuoteStores.rereadAll()
                 }
                 else -> {
                     FileLog.w(TAG, "The opening of a copy was interrupted; the files from before are put back.")
                     putBack()
+                    QuoteStores.rereadAll()
                 }
             }
         } catch (e: Exception) {
             FileLog.e(TAG, "An interrupted opening could not be put right: $e")
         }
+        return state() == null
     }
 }

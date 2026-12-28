@@ -39,6 +39,10 @@ class AndroidWipeHooks(private val context: Context) : WipeHooks {
 
     override suspend fun forgetSyncProgress() = SyncStore.forgetProgress()
 
+    override fun closeSync() = SyncStore.close()
+
+    override fun reopenSync(startOver: Boolean) = SyncStore.reopen(startOver)
+
     private companion object {
         const val CLOUD_CACHE_SECONDS = 10L
     }
