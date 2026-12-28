@@ -64,6 +64,10 @@ android {
         externalNativeBuild {
             cmake {
                 cppFlags "-DANDROID"
+                // CI's UI lane runs on one emulator: -PnativeAbi=x86_64 leaves the
+                // other three out. Unset = all of them.
+                def nativeAbi = providers.gradleProperty("nativeAbi").getOrNull()
+                if (nativeAbi) abiFilters nativeAbi
             }
         }
     }
