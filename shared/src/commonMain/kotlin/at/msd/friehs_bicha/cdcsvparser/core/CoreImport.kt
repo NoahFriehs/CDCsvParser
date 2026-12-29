@@ -48,10 +48,10 @@ internal fun CoreService.handleFileImport(fileName: String, mode: Int): Boolean 
     val model = ImportPrefs.modelFiles.filter { Path(dir, it).exists() }
     val types = (model + fileName).filterNot { it.startsWith(SYNC_FILE_PREFIX) }.associateWith { typeOfFile(it) }
     if (refuseUnreadable(model, fileName) { types[it] }) return false
-    val files = ImportComposition.compose(model, fileName, { a, b -> types[a]?.let { it == types[b] } == true }) { name ->
+    val files = ImportComposition.compose(model, fileName) { name ->
         // Synced sources accumulate next to the user's own imports.
         if (name.startsWith(SYNC_FILE_PREFIX)) {
-            ImportComposition.Part.BROKER
+            ImportComposition.Part.ROWS
         } else {
             types[name]?.let { ImportComposition.partOf(it) }
         }

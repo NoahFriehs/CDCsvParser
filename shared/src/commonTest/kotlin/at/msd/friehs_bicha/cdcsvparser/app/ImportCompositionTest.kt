@@ -22,7 +22,7 @@ class ImportCompositionTest {
         "flatex2.csv" to AppType.Flatex,
     )
     private fun compose(model: List<String>, file: String) =
-        ImportComposition.compose(model, file, { a, b -> types[a] != null && types[a] == types[b] }) {
+        ImportComposition.compose(model, file) {
             types[it]?.let { t -> ImportComposition.partOf(t) }
         }
 
@@ -46,8 +46,10 @@ class ImportCompositionTest {
     }
 
     @Test
-    fun aCardExportReplacesTheOtherCardType() {
-        assertEquals(listOf("blockpit.csv", "card.csv"), compose(listOf("blockpit.csv", "curve.csv"), "card.csv"))
+    fun cardExportsAccumulate() {
+        // Each has payments the other never saw: the core drops the ones both hold.
+        assertEquals(listOf("blockpit.csv", "curve.csv", "card.csv"), compose(listOf("blockpit.csv", "curve.csv"), "card.csv"))
+        assertEquals(listOf("card.csv", "curve.csv"), compose(listOf("card.csv"), "curve.csv"))
         // Two spans of the same card export stay together.
         assertEquals(listOf("curve.csv", "curve2.csv"), compose(listOf("curve.csv"), "curve2.csv"))
     }
