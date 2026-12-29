@@ -275,7 +275,8 @@ internal fun utcDateOf(millis: Long): LocalDate =
 /**
  * One choice chip of the chart panel's rows (series, range, wallet scope,
  * spend scope): an M3 [FilterChip] with the check as leading icon while
- * selected, the 48 dp touch target and the selection pop. [a11yLabel]
+ * selected and the selection pop. The library gives it the 48 dp touch
+ * target; a floor of its own would only draw it taller. [a11yLabel]
  * replaces the announced name when the visible label is a glyph.
  */
 @Composable
@@ -311,8 +312,6 @@ internal fun PanelChip(
         } else {
             null
         },
-        modifier = Modifier
-            .a11yTarget()
-            .selectionPopModifier(selected),
+        modifier = Modifier.selectionPopModifier(selected),
     )
 }

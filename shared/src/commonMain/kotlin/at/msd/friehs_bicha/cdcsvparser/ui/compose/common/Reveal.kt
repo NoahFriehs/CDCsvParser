@@ -130,7 +130,7 @@ fun SpatialReveal(
  * Segmented-control selection pop: when a segment becomes active it springs
  * from [Motion.SELECTION_POP_START] to full scale (the [Motion.spatialSpring]
  * overshoot makes the active segment "pop"), a deselection snaps back.
- * [rememberReduceMotion] returns the plain [Modifier].
+ * [rememberReduceMotion] leaves the modifier as it is.
  */
 @Composable
 fun Modifier.selectionPopModifier(selected: Boolean): Modifier {
@@ -144,7 +144,7 @@ fun Modifier.selectionPopModifier(selected: Boolean): Modifier {
             scale.snapTo(1f)
         }
     }
-    return Modifier.graphicsLayer {
+    return this.graphicsLayer {
         scaleX = scale.value
         scaleY = scale.value
         transformOrigin = TransformOrigin.Center
