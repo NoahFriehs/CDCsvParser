@@ -3,6 +3,7 @@ package at.msd.friehs_bicha.cdcsvparser.logging
 import at.msd.friehs_bicha.cdcsvparser.util.delete
 import at.msd.friehs_bicha.cdcsvparser.util.deleteRecursively
 import at.msd.friehs_bicha.cdcsvparser.util.exists
+import at.msd.friehs_bicha.cdcsvparser.util.length
 import at.msd.friehs_bicha.cdcsvparser.util.mkdirs
 import at.msd.friehs_bicha.cdcsvparser.util.readText
 import at.msd.friehs_bicha.cdcsvparser.util.writeText
@@ -65,6 +66,23 @@ class LogFileWriterTest {
         val death = withWriter(entries) { waitFor { file.exists() && "one" in file.readText() } }
         assertEquals(null, death)
         assertTrue(file.readText().endsWith(" WARN Tag: one\n"), file.readText())
+    }
+
+    /** The PC app stays open for days: only the start of the app cut the file before. */
+    @Test
+    fun theFileStaysSmallWhileTheAppRuns() {
+        logDir.mkdirs()
+        val entries = Channel<LogEntry>(Channel.UNLIMITED)
+        repeat(2_000) { entries.trySend(LogEntry(LogLevel.INFO, "Tag", "line $it ".padEnd(60, 'ü'))) }
+        runBlocking {
+            val writer = async(Dispatchers.Default) { LogFileWriter(entries, consoleLog, { 0 }, maxBytes = 20_000) { file }.run() }
+            waitFor { file.exists() && "line 1999 " in file.readText() }
+            writer.cancelAndJoin()
+        }
+        assertTrue(file.length() <= 20_000, "${file.length()} bytes")
+        val lines = file.readText().trimEnd('\n').lines()
+        assertEquals(List(lines.size) { 2_000 - lines.size + it }, lines.map { it.substringAfter("Tag: line ").substringBefore(' ').toInt() })
+        assertTrue(lines.size > 50, "${lines.size} lines")
     }
 
     /** The user deletes everything while lines still wait in the writer and in the queue. */

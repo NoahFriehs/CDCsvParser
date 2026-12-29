@@ -1,6 +1,7 @@
 package at.msd.friehs_bicha.cdcsvparser.logging
 
 import at.msd.friehs_bicha.cdcsvparser.util.exists
+import at.msd.friehs_bicha.cdcsvparser.util.length
 import at.msd.friehs_bicha.cdcsvparser.util.mkdirs
 import at.msd.friehs_bicha.cdcsvparser.util.now
 import at.msd.friehs_bicha.cdcsvparser.util.writeText
@@ -45,6 +46,8 @@ internal class LogFileWriter(
     private val retryDelay: Duration = 5.seconds,
     /** False = the line goes nowhere but the console (the user keeps no data). */
     private val keep: () -> Boolean = { true },
+    /** The file is cut to its newest half once it holds more. */
+    private val maxBytes: Long = MAX_BYTES,
     /** Asks for an empty file; answered with whether it could be written. */
     private val emptying: ReceiveChannel<CompletableDeferred<Boolean>> = Channel(),
     private val file: () -> Path,
@@ -56,9 +59,13 @@ internal class LogFileWriter(
         var openEpoch = Int.MIN_VALUE
         var sinceFlush = 0
         var openFailed = false
+        var size = 0L
+        var cutAt = maxBytes
+        var reopen = false
         while (true) {
             val epoch = epoch()
-            if (epoch != openEpoch || buffer == null) {
+            if (epoch != openEpoch || buffer == null || reopen) {
+                reopen = false
                 try {
                     buffer?.close()
                 } catch (_: Exception) {
@@ -69,6 +76,7 @@ internal class LogFileWriter(
                     val target = file()
                     target.parent?.mkdirs()
                     buffer = SystemFileSystem.sink(target, append = true).buffered()
+                    size = target.length()
                 } catch (e: Exception) {
                     // Once per outage: the retries would flood the console.
                     if (!openFailed) report("Could not open log file: ${e.message}")
@@ -101,6 +109,7 @@ internal class LogFileWriter(
                         // The file is emptied anyway.
                     }
                     sinceFlush = 0
+                    size = 0
                     it.complete(truncate(file()))
                     continue
                 }
@@ -112,8 +121,18 @@ internal class LogFileWriter(
                     continue
                 }
                 if (!keep()) continue
-                buffer.writeString(lineOf(entry))
+                val line = lineOf(entry).encodeToByteArray()
+                buffer.write(line)
+                size += line.size
                 sinceFlush++
+                if (size > cutAt) {
+                    // Closed first: the cut replaces the file. The next round opens the new one.
+                    buffer.close()
+                    reopen = true
+                    // A file that cannot be replaced is not read again for every line.
+                    cutAt = if (LogTrim.trimIfNeeded(file(), maxBytes)) maxBytes else size + maxBytes
+                    continue
+                }
                 if (sinceFlush >= 20) {
                     buffer.flush()
                     sinceFlush = 0
@@ -155,6 +174,9 @@ internal class LogFileWriter(
     }
 
     companion object {
+        /** For a process that runs for days; the start of the app cuts to less ([LogTrim.MAX_BYTES]). */
+        private const val MAX_BYTES = 1_000_000L
+
         /** Appends one line and closes the file: for a process about to end, which no queue survives. */
         fun appendNow(file: Path, entry: LogEntry) {
             file.parent?.mkdirs()
