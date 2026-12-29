@@ -22,7 +22,9 @@ import at.msd.friehs_bicha.cdcsvparser.app.LiabilityLine
 import at.msd.friehs_bicha.cdcsvparser.app.LlmSummary
 import at.msd.friehs_bicha.cdcsvparser.app.ManualTxLine
 import at.msd.friehs_bicha.cdcsvparser.app.NonFinancialAssetLine
+import at.msd.friehs_bicha.cdcsvparser.app.PriceAlertLine
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService
+import at.msd.friehs_bicha.cdcsvparser.core.heldAlertSymbols
 import at.msd.friehs_bicha.cdcsvparser.core.manualDelete
 import at.msd.friehs_bicha.cdcsvparser.core.manualUpsert
 import at.msd.friehs_bicha.cdcsvparser.core.sheetDeleteEntry
@@ -32,6 +34,9 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.about_developer
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.about_us
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.alert_price_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_add_for_position
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_dialog_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_save
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.alerts_section
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.asset_dialog_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.assets_add
@@ -54,6 +59,10 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.entry_undo
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_card_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_investable
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.fire_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_back_years
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_open_year
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.flows_years
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.goal_dialog_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.goals_add
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.goals_help
@@ -62,6 +71,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.goals_save
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.guide_steps
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.guides_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.history
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.history_selection_end
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.holdings_tab_look_through
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.holdings_tab_wallets
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.holdings_tab_watchlist
@@ -77,6 +87,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.llm_local
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.llm_off
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.llm_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.login
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_dialog_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_title
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_type_spend
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.mapping_import
@@ -117,6 +128,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.timeframe_month
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.timeframe_quarter
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.timeframe_week
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.timeframe_year
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.tx_edit_manual
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.upload_file
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.use_app_without_login
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.watchlist_help
@@ -215,6 +227,15 @@ class ComposeUiTest {
                 "pass-7;ui-pass-7;Manual;CITest\n" +
                 "15.01.2026 10:35:00;UI Pass Wallet;Deposit;;;MATIC;40;;;" +
                 "pass-8;ui-pass-8;Manual;CITest\n",
+        )
+        // A bank statement over two years: Cash flow draws nothing without one.
+        File(target.filesDir, BANK_FILE).writeText(
+            BANK_HEADER +
+                listOf("02.11.2024" to "2000,00", "10.11.2024" to "-40,00", "02.02.2025" to "2100,00", "11.03.2025" to "-55,00")
+                    .mapIndexed { i, (day, eur) ->
+                        "\"$day\";\"UI Bank Partner $i\";\"\";\"\";\"\";\"\";\"$eur\";\"EUR\";\"UI bank row\";\"UIB$i\";\"\";" +
+                            "\"$day\";\"\";\"\";\"\";\"\";\"\";\"\";\"Girokonto\";\"AT000000000000000001\";\"\";\"\"\n"
+                    }.joinToString(""),
         )
         // Belt and braces: the core also detects BlockPit from the file
         // header, but set the intended type anyway (BlockPit imports run
@@ -967,6 +988,108 @@ class ComposeUiTest {
     }
 
     @Test
+    fun backEndsASelectionOfFilesBeforeItLeavesThePage() {
+        ensureOnOverview()
+        openHistoryDialog()
+        waitFor(By.textContains("2026-01-15-12-00-00.csv"), "history row not found").longClick()
+        val selection = By.desc(str(Res.string.history_selection_end))
+        waitFor(selection, "a long press selects no file")
+        device.pressBack()
+        assertTrue("Back kept the selection", device.wait(Until.gone(selection), 10_000))
+        waitFor(By.textContains("2026-01-15-12-00-00.csv"), "Back left the page with the selection")
+        device.pressBack()
+        waitForScrolling(By.text(str(Res.string.settings)), "More not shown after the second Back")
+    }
+
+    @Test
+    fun cashFlowKeepsItsYearOverAnotherTabAndBackClosesItFirst() {
+        ensureOnOverview()
+        openHistoryDialog()
+        tap(waitForScrolling(By.textContains(BANK_FILE), "bank file not listed"))
+        val deadline = System.currentTimeMillis() + 180_000
+        while (CoreService.query("FLOWS").none { it.startsWith("FM;2025-03;") }) {
+            assertTrue("the bank file was not read - screen had: ${visibleTexts()}", System.currentTimeMillis() < deadline)
+            sleep(500)
+        }
+        waitTextGone(str(Res.string.parsing_text), 180_000)
+        // The import moves to the Overview: only then open the page.
+        waitText(str(Res.string.tab_more))
+        openFromMore(Res.string.flows_title)
+        tap(waitText(str(Res.string.flows_years)))
+        val openYear = runBlocking { getString(Res.string.flows_open_year, "2025") }
+        val openedYear = runBlocking { getString(Res.string.flows_back_years, 2025) }
+        tap(waitForScrolling(By.text(openYear), "no way into the year"))
+        waitForScrolling(By.text(openedYear), "the year did not open")
+
+        tap(waitText(str(Res.string.tab_activity)))
+        waitTextGone(openedYear, 10_000)
+        tap(waitText(str(Res.string.tab_more)))
+        waitForScrolling(By.text(openedYear), "Cash flow forgot the opened year")
+
+        device.pressBack()
+        waitTextGone(openedYear, 10_000)
+        waitForScrolling(By.text(openYear), "Back left the page with the year")
+        device.pressBack()
+        waitForScrolling(By.text(str(Res.string.settings)), "More not shown after the second Back")
+    }
+
+    @Test
+    fun theBellOfAPositionSetsAnAlertOnIt() {
+        // The bell asks for the permission first: its system dialog is not the subject here.
+        if (Build.VERSION.SDK_INT >= 33) {
+            InstrumentationRegistry.getInstrumentation().uiAutomation
+                .grantRuntimePermission(target.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+        ensureOnOverview()
+        parseTestUpload()
+        fun alerts() = CoreService.sheetLines(PriceAlertLine.KIND).map(LiabilityLine::splitLine)
+        val before = alerts().map { it[1] }
+        // Not the first held one: that is what a dialog without the position would offer.
+        val symbol = CoreService.heldAlertSymbols().last()
+        assertTrue("one held position only", CoreService.heldAlertSymbols().size > 1)
+        try {
+            tap(waitText(str(Res.string.tab_holdings)))
+            waitForScrolling(By.text(symbol), "'$symbol' is not in Holdings")
+            // The rows move while prices come in.
+            tapSettled(symbol)
+            tap(waitFor(By.desc(str(Res.string.alerts_add_for_position)), "no bell on the position"))
+            waitText(str(Res.string.alerts_dialog_title))
+            // The position stands in the first field, the threshold is the last.
+            waitFor(By.clazz(EDIT_TEXT).text(symbol), "the dialog does not name the position")
+            device.findObjects(By.clazz(EDIT_TEXT)).maxByOrNull { it.visibleBounds.top }!!.text = "987654"
+            device.waitForIdle()
+            tapSettled(str(Res.string.alerts_save))
+            waitTextGone(str(Res.string.alerts_save), 30_000)
+            val added = alerts().filter { it[1] !in before }
+            assertEquals("alerts added: $added", listOf(symbol), added.map { it[2] })
+        } finally {
+            alerts().filter { it[1] !in before }.forEach { CoreService.sheetDeleteEntry(PriceAlertLine.KIND + it[1]) }
+        }
+    }
+
+    @Test
+    fun aManualRowOpensItsOwnEntry() {
+        ensureOnOverview()
+        parseTestUpload()
+        // The one asked for is neither the newest nor the first.
+        val shops = listOf("UI own row A", "UI own row B", "UI own row C")
+        val ids = shops.indices.map { "ui-own-$it" }
+        shops.forEachIndexed { i, shop ->
+            assertTrue(CoreService.manualUpsert("T;${ids[i]};2026-01-0${9 - i}T10:00:00;SPEND;$shop;1;1;-"))
+        }
+        try {
+            tap(waitText(str(Res.string.tab_activity)))
+            waitFor(By.clazz(EDIT_TEXT), "transaction search field").text = shops[1]
+            tap(waitFor(transactionRow(shops[1]), "the manual row is not listed", 30_000))
+            tap(waitForScrolling(By.text(str(Res.string.tx_edit_manual)), "no way to edit the manual row"))
+            waitText(str(Res.string.manual_dialog_title))
+            waitFor(By.clazz(EDIT_TEXT).text(shops[1]), "the dialog shows another entry")
+        } finally {
+            ids.forEach { CoreService.manualDelete(it) }
+        }
+    }
+
+    @Test
     fun moreTabReachesAboutAndBack() {
         ensureOnOverview()
         openFromMore(Res.string.about_us)
@@ -1345,6 +1468,13 @@ class ComposeUiTest {
     private companion object {
         const val TIMEOUT_MS = 10_000L
         const val EDIT_TEXT = "android.widget.EditText"
+
+        const val BANK_FILE = "2026-02-20-07-00-00.csv"
+        const val BANK_HEADER =
+            "\"Buchungsdatum\";\"Partnername\";\"Partner IBAN\";\"BIC/SWIFT\";\"Partner Kontonummer\";\"Bankleitzahl\";\"Betrag\";" +
+                "\"Währung\";\"Buchungs-Details\";\"Buchungsreferenz\";\"Notiz\";\"Valutadatum\";\"Virtuelle Kartennummer\";" +
+                "\"Bezahlt mit\";\"App\";\"Zahlungsreferenz\";\"Mandats ID\";\"Creditor ID\";\"Eigener Kontoname\";\"Eigene IBAN\";" +
+                "\"Empfänger-Überprüfung\";\"Diese IBAN ist registriert auf\"\n"
 
         /** Pixels two neighbours may overlap by (a button's touch target is larger than its look). */
         const val SLOP = 40

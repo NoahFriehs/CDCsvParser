@@ -81,7 +81,10 @@ adb -s "$SERIAL" install "$TEST_APK"
 #    the lane orchestrates their kills). The UI tests run in both app
 #    languages: longer German texts move rows and wrap differently.
 #    German last: the legs after it and the installed app stay in it.
+#    The pages without data come first, in a process that has read no file.
 for lang in en de; do
+  fresh_app "$lang"
+  instrument "plain-empty-$lang" "$PKG.EmptyModelUiTest" "$lang" || { fail "plain suite (EmptyModelUiTest, $lang)"; exit 1; }
   fresh_app "$lang"
   instrument "plain-compose-$lang" "$PKG.ComposeUiTest" "$lang" || { fail "plain suite (ComposeUiTest, $lang)"; exit 1; }
 done
