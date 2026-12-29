@@ -160,7 +160,7 @@ class LlmWireTest {
     }
 
     @Test
-    fun aForcedAnswerKeepsTheToolsButForbidsCalls() {
+    fun aForcedAnswerOfALocalModelHasNoToolsAndSaysWhy() {
         val local = body(
             LlmWire.request(
                 LlmSummary.Endpoint(Provider.LOCAL, "http://192.168.1.20:8080/v1", "qwen3", ""),
@@ -170,8 +170,28 @@ class LlmWireTest {
                 allowTools = false,
             ).getOrThrow(),
         )
-        assertEquals("none", local["tool_choice"]!!.jsonPrimitive.content)
-        assertEquals(1, local["tools"]!!.jsonArray.size)
+        // With the tools in sight local models write the call they want as text into the answer.
+        assertFalse("tool_choice" in local)
+        assertFalse("tools" in local)
+        val result = local["messages"]!!.jsonArray.last().jsonObject["content"]!!.jsonPrimitive.content
+        assertTrue(result.startsWith("total 412.30 EUR\n"), result)
+        assertTrue("No more lookups" in result, result)
+    }
+
+    @Test
+    fun onlyTheLastResultSaysThatNoMoreLookupsArePossible() {
+        val endpoint = LlmSummary.Endpoint(Provider.LOCAL, "http://192.168.1.20:8080/v1", "qwen3", "")
+        val results = Message.Results(listOf(ToolResult("c1", "spending", "a"), ToolResult("c2", "spending", "b")))
+        val forced = body(LlmWire.request(endpoint, "sys", conversation + results, listOf(tool), allowTools = false).getOrThrow())
+        val said = forced["messages"]!!.jsonArray.map { "No more lookups" in it.jsonObject["content"]!!.jsonPrimitive.content }
+        assertEquals(listOf(false, false, false, false, false, true), said)
+        // Neither while lookups are possible, nor for a model that never had any.
+        assertFalse("No more lookups" in LlmWire.request(endpoint, "sys", conversation, listOf(tool)).getOrThrow().body)
+        assertFalse("No more lookups" in LlmWire.request(endpoint, "sys", conversation, emptyList(), allowTools = false).getOrThrow().body)
+    }
+
+    @Test
+    fun aForcedAnswerOfAnthropicKeepsTheToolsButForbidsCalls() {
         val anthropic = body(
             LlmWire.request(
                 LlmSummary.Endpoint(Provider.ANTHROPIC, "", "claude-opus-5-5", "key"),

@@ -45,7 +45,12 @@ object LlmWire {
         data class Failed(val message: String) : Turn
     }
 
-    private const val MAX_TOKENS = 4096
+    internal const val MAX_TOKENS = 4096
+
+    /** Ends the last result before a local model has to answer. */
+    internal const val NO_MORE_LOOKUPS =
+        "\n\n[No more lookups are possible for this question. Answer now with what you have, and say what is missing.]"
+
     private val json = Json { ignoreUnknownKeys = true }
 
     fun request(
@@ -53,7 +58,7 @@ object LlmWire {
         system: String,
         messages: List<Message>,
         tools: List<Tool>,
-        /** false = the tools stay defined (the history refers to them) but may not be called. */
+        /** false = no more calls: the model must answer now. */
         allowTools: Boolean = true,
         /** Server-sent events ([LlmStream]); OpenAI-compatible endpoints only. */
         stream: Boolean = false,
@@ -75,6 +80,7 @@ object LlmWire {
         allowTools: Boolean,
         stream: Boolean,
     ): LlmSummary.Request {
+        val forced = tools.isNotEmpty() && !allowTools
         val body = buildJsonObject {
             put("model", t.model)
             putJsonArray("messages") {
@@ -98,11 +104,14 @@ object LlmWire {
                     is Message.Results -> for (r in m.results) addJsonObject {
                         put("role", "tool")
                         put("tool_call_id", r.callId)
-                        put("content", if (r.isError) "error: ${r.content}" else r.content)
+                        // Only here, not in the conversation: the next question may look things up again.
+                        val note = if (forced && m === messages.last() && r === m.results.last()) NO_MORE_LOOKUPS else ""
+                        put("content", (if (r.isError) "error: ${r.content}" else r.content) + note)
                     }
                 }
             }
-            if (tools.isNotEmpty()) {
+            // `tool_choice: none` is not enough: with the tools in sight a local model writes the call it wants as text.
+            if (tools.isNotEmpty() && allowTools) {
                 putJsonArray("tools") {
                     for (tool in tools) addJsonObject {
                         put("type", "function")
@@ -113,7 +122,7 @@ object LlmWire {
                         }
                     }
                 }
-                put("tool_choice", if (allowTools) "auto" else "none")
+                put("tool_choice", "auto")
             }
             put("max_tokens", MAX_TOKENS)
             put("stream", stream)
@@ -174,6 +183,7 @@ object LlmWire {
                         put("input_schema", tool.schema)
                     }
                 }
+                // The tools stay defined: the conversation's `tool_use` blocks refer to them.
                 if (!allowTools) putJsonObject("tool_choice") { put("type", "none") }
             }
             if (LlmSummary.EFFORT_MODELS.matches(t.model)) putJsonObject("output_config") { put("effort", "medium") }
