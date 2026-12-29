@@ -51,6 +51,7 @@ class PreferenceKeysTest {
         assertNull(ServicePrefs.llmProvider)
         assertEquals("", ServicePrefs.llmBaseUrl)
         assertEquals("", ServicePrefs.llmModel)
+        assertNull(ServicePrefs.llmContextTokens)
         assertEquals(ServicePrefs.KEY_MODEL_KEYSTORE, ServicePrefs.cloudKeyModel)
         assertFalse(StartupPrefs.cloudMigrationDoneFor("a"))
         assertEquals(emptyList<String>(), ImportPrefs.modelFiles)
@@ -153,6 +154,7 @@ class PreferenceKeysTest {
         ServicePrefs.llmProvider = null
         ServicePrefs.llmBaseUrl = "u"
         ServicePrefs.llmModel = "m"
+        ServicePrefs.llmContext = "8192"
         ServicePrefs.cloudKeyModel = "password"
         StartupPrefs.markCloudMigrationDone("a")
         StartupPrefs.markCloudMigrationDone("b")
@@ -181,6 +183,10 @@ class PreferenceKeysTest {
         assertEquals("", PreferenceStore.cachedString("llm_provider"))
         assertEquals("u", PreferenceStore.cachedString("llm_base_url"))
         assertEquals("m", PreferenceStore.cachedString("llm_model"))
+        assertEquals("8192", PreferenceStore.cachedString("llm_context"))
+        assertEquals(8192, ServicePrefs.llmContextTokens)
+        ServicePrefs.llmContext = "100"
+        assertNull(ServicePrefs.llmContextTokens)
         assertEquals("password", PreferenceStore.cachedString("cloud_key_model"))
         assertEquals("a,b", PreferenceStore.cachedString("cloud_migrated_accounts"))
         assertEquals("x,y", PreferenceStore.cachedString("model_files"))

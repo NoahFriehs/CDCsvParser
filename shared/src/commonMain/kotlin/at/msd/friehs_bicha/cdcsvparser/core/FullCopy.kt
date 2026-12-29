@@ -77,7 +77,7 @@ object FullCopy {
         PreferenceHelper.CHART_INTERVAL, PreferenceHelper.CHART_PART, PreferenceHelper.CHART_VIEW, PreferenceHelper.CHART_SCOPE,
         PreferenceHelper.CHART_NET_WORTH_FROM, PreferenceHelper.WRAPUP_HIDE_SMALL, PreferenceHelper.WRAPUP_MIN_PERCENT,
         PreferenceHelper.DISPLAY_CURRENCY, PreferenceHelper.DELTA_BASIS_30D, PreferenceHelper.ALLOCATION_EXPANDED, PreferenceHelper.RAISE_ALERTS,
-        PreferenceHelper.LLM_PROVIDER, PreferenceHelper.LLM_BASE_URL, PreferenceHelper.LLM_MODEL,
+        PreferenceHelper.LLM_PROVIDER, PreferenceHelper.LLM_BASE_URL, PreferenceHelper.LLM_MODEL, PreferenceHelper.LLM_CONTEXT,
         PreferenceHelper.COMBINED_SELECTION, PreferenceHelper.MODEL_FILES, PreferenceHelper.FILE_TYPES, PreferenceHelper.FILE_PROFILES,
         PreferenceHelper.PARTIAL_IMPORT_FILES,
     ) + ServicePrefs.llmTextKeys

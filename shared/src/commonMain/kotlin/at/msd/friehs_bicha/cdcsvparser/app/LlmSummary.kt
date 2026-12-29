@@ -26,7 +26,14 @@ object LlmSummary {
 
     enum class Provider { LOCAL, ANTHROPIC }
 
-    data class Endpoint(val provider: Provider, val baseUrl: String, val model: String, val apiKey: String)
+    data class Endpoint(
+        val provider: Provider,
+        val baseUrl: String,
+        val model: String,
+        val apiKey: String,
+        /** What the model can read, as the user set it; null = ask the server ([LlmClient.contextWindow]). */
+        val contextTokens: Int? = null,
+    )
 
     /** One HTTP request, ready for any client. */
     data class Request(val url: String, val headers: Map<String, String>, val body: String)

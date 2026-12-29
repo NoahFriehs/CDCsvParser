@@ -54,6 +54,7 @@ object PreferenceHelper {
     const val LLM_PROVIDER = "llm_provider"
     const val LLM_BASE_URL = "llm_base_url"
     const val LLM_MODEL = "llm_model"
+    const val LLM_CONTEXT = "llm_context"
     const val LLM_API_KEY = "llm_api_key"
     // Cloud document encryption (Settings -> Cloud backup): the key model
     // ("keystore" | "password", default keystore) and the password that

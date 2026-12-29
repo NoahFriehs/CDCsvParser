@@ -97,6 +97,7 @@ class AssistantViewModel : ViewModel() {
                     language = language,
                     today = source.today,
                     onUsed = { used -> publish(current.copy(used = current.used + used), force = true) },
+                    contextTokens = LlmClient.contextWindow(endpoint),
                 )
             }
             handle = null
@@ -104,7 +105,7 @@ class AssistantViewModel : ViewModel() {
             var forgot = false
             if (outcome is AssistantLoop.Outcome.Answer) {
                 history = AssistantLoop.trimHistory(outcome.messages)
-                forgot = history.size < outcome.messages.size
+                forgot = outcome.forgotEarlier || history.size < outcome.messages.size
             }
             entries = entries.dropLast(1) + Entry(q, outcome, forgot)
         }

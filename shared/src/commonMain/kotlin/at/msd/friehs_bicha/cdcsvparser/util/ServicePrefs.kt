@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.util
 
+import at.msd.friehs_bicha.cdcsvparser.app.LlmContext
 import at.msd.friehs_bicha.cdcsvparser.app.LlmSummary
 import at.msd.friehs_bicha.cdcsvparser.core.CloudKey
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.CC_API_KEY
@@ -11,6 +12,7 @@ import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.CLOUD_PASSWORD
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.CLOUD_REVISIONS
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.LLM_API_KEY
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.LLM_BASE_URL
+import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.LLM_CONTEXT
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.LLM_MODEL
 import at.msd.friehs_bicha.cdcsvparser.util.PreferenceHelper.LLM_PROVIDER
 import kotlinx.coroutines.CoroutineScope
@@ -60,9 +62,17 @@ object ServicePrefs {
         get() = llmText(LLM_MODEL)
         set(value) = setLlmText(LLM_MODEL, value)
 
-    /** Every provider's own address and model, by their stored keys (never an API key). */
+    /** The context size as typed, in tokens; "" = automatic. */
+    var llmContext: String
+        get() = llmText(LLM_CONTEXT)
+        set(value) = setLlmText(LLM_CONTEXT, value)
+
+    /** The context size the user set; null = none, or one too small to work with. */
+    val llmContextTokens: Int? get() = llmContext.toIntOrNull()?.takeIf { it >= LlmContext.SMALLEST }
+
+    /** Every provider's own address, model and context size, by their stored keys (never an API key). */
     val llmTextKeys: Set<String> = LlmSummary.Provider.entries
-        .flatMap { provider -> listOf(LLM_BASE_URL, LLM_MODEL).map { ofProvider(it, provider) } }.toSet()
+        .flatMap { provider -> listOf(LLM_BASE_URL, LLM_MODEL, LLM_CONTEXT).map { ofProvider(it, provider) } }.toSet()
 
     /** The key for the summary endpoint ("" = none; a local server may need none). */
     val llmApiKey: String

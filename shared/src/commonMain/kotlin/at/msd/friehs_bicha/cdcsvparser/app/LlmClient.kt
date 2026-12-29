@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.app
 
+import at.msd.friehs_bicha.cdcsvparser.util.ConcurrentMap
 import at.msd.friehs_bicha.cdcsvparser.util.ServicePrefs
 import at.msd.friehs_bicha.cdcsvparser.price.HttpTimeouts
 import at.msd.friehs_bicha.cdcsvparser.price.httpClient
@@ -26,6 +27,7 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.io.IOException
 import kotlin.concurrent.Volatile
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeSource
 import at.msd.friehs_bicha.cdcsvparser.price.httpEngine
 
@@ -51,6 +53,7 @@ object LlmClient {
             baseUrl = ServicePrefs.llmBaseUrl,
             model = model,
             apiKey = ServicePrefs.llmApiKey,
+            contextTokens = ServicePrefs.llmContextTokens.takeIf { provider == LlmSummary.Provider.LOCAL },
         )
     }
 
@@ -190,6 +193,36 @@ object LlmClient {
             LlmProbe.Result.Failed(e.message ?: e::class.simpleName.orEmpty())
         }
     }
+
+    // Asked before a question: a server that does not answer at once is not worth the wait.
+    private val contextClient: HttpClient = httpClient(httpEngine(), HttpTimeouts(3_000, 5_000, 5_000), followRedirects = false)
+
+    /** The sizes the servers named, by address and model; kept shortly, a server may start again with another one. */
+    private val contextSizes = ConcurrentMap<String, Pair<Int, TimeSource.Monotonic.ValueTimeMark>>()
+
+    /**
+     * The tokens the model of [endpoint] can read: the user's own number, else
+     * what a local server says; null = not known. Blocking, a few seconds at most.
+     */
+    fun contextWindow(endpoint: LlmSummary.Endpoint): Int? {
+        if (endpoint.provider != LlmSummary.Provider.LOCAL) return null
+        endpoint.contextTokens?.let { return it }
+        val request = LlmContext.request(endpoint).getOrNull() ?: return null
+        val url = httpUrl(request.url) ?: return null
+        contextSizes[request.url]?.let { (size, at) -> if (at.elapsedNow() < CONTEXT_KEPT) return size }
+        val size = try {
+            runBlocking {
+                val response = contextClient.get(url) { request.headers.forEach { (k, v) -> header(k, v) } }
+                LlmContext.parse(response.status.value, response.bodyAsText())
+            }
+        } catch (_: IOException) {
+            null
+        } ?: return null
+        contextSizes[request.url] = size to TimeSource.Monotonic.markNow()
+        return size
+    }
+
+    private val CONTEXT_KEPT = 1.minutes
 
     /** The status code and body of [request]; a transport error (or a [handle] cancel) as a failure. */
     private fun post(request: LlmSummary.Request, handle: Handle? = null): Result<Pair<Int, String>> {

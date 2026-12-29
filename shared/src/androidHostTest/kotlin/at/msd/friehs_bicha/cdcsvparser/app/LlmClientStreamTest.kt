@@ -62,6 +62,26 @@ class LlmClientStreamTest {
     }
 
     @Test
+    fun theContextSizeIsAskedOnceAndTheUsersNumberGoesBefore() {
+        val body = """{"default_generation_settings":{"n_ctx":8192}}"""
+        serve("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body")
+        assertEquals(16_384, LlmClient.contextWindow(endpoint().copy(contextTokens = 16_384)))
+        assertEquals(null, LlmClient.contextWindow(endpoint().copy(provider = Provider.ANTHROPIC, contextTokens = 16_384)))
+        assertEquals(0, requests.size)
+        assertEquals(8192, LlmClient.contextWindow(endpoint()))
+        assertEquals(8192, LlmClient.contextWindow(endpoint()))
+        assertTrue(requests.single(), requests.single().startsWith("GET /props?model=m "))
+    }
+
+    @Test
+    fun aServerWithoutASizeIsNoFailure() {
+        serve("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+        assertEquals(null, LlmClient.contextWindow(endpoint()))
+        server.close()
+        assertEquals(null, LlmClient.contextWindow(endpoint()))
+    }
+
+    @Test
     fun aRedirectIsAFailureNotFollowed() {
         serve("HTTP/1.1 302 Found\r\nLocation: http://example.invalid/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
 

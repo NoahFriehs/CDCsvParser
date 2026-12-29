@@ -251,11 +251,14 @@ class AssistantTest {
         script: (round: Int, allowTools: Boolean, messages: List<Message>) -> Turn,
         context: () -> String = { "facts" },
         onUsed: (AssistantLoop.Used) -> Unit = {},
+        history: List<Message> = emptyList(),
+        contextTokens: Int? = null,
     ): AssistantLoop.Outcome {
         var round = 0
         return AssistantLoop.ask(
             question = "How much did I spend in May?",
-            history = emptyList(),
+            history = history,
+            contextTokens = contextTokens,
             send = { _, messages, _, allow -> script(round++, allow, messages) },
             run = { call -> AssistantTools.run(call.name, call.arguments, source) },
             context = context,
@@ -375,6 +378,93 @@ class AssistantTest {
         assertEquals(all, AssistantLoop.trimHistory(all, budget = 10_000))
         // The newest turn stays even when it alone is over the budget.
         assertEquals(turn("q3", 500), AssistantLoop.trimHistory(all, budget = 10))
+    }
+
+    /** What [messages] cost a real model, as measured: tables 1.06 characters per token, prose 4.5; 1389 for the tools, 129 for the system prompt. */
+    private fun measuredTokens(messages: List<Message>): Int = 1389 + 129 + messages.sumOf { m ->
+        when (m) {
+            is Message.User -> m.text.length / 4.5 + 5
+            is Message.Assistant -> m.text.length / 4.5 + 5 + m.calls.sumOf { (it.name.length + it.arguments.length) / 2.0 + 20 }
+            is Message.Results -> m.results.sumOf { it.content.length / 1.06 + 5 }
+        }
+    }.toInt()
+
+    private fun longChat() = (1..12).flatMap { i ->
+        listOf(
+            Message.User("question $i"),
+            Message.Assistant("", listOf(ToolCall("h$i", "transactions", "{}"))),
+            Message.Results(listOf(ToolResult("h$i", "transactions", "2026-05-01;12.34\n".repeat(200)))),
+            Message.Assistant("answer $i"),
+        )
+    }
+
+    @Test
+    fun noRequestIsLongerThanTheModelCanRead() {
+        for (context in listOf(4_096, 8_192, 32_768)) {
+            var longest = 0
+            var lookups = 0
+            val outcome = ask(
+                { _, allow, messages ->
+                    longest = maxOf(longest, measuredTokens(messages))
+                    if (allow) {
+                        Turn.Calls("", (1..3).map { ToolCall("c$it", "transactions", "{}") })
+                    } else {
+                        lookups = messages.takeLastWhile { it !is Message.User }.filterIsInstance<Message.Results>().sumOf { it.results.count { r -> !r.isError } }
+                        Turn.Answer("ok")
+                    }
+                },
+                history = longChat(),
+                contextTokens = context,
+            )
+            // A quarter stays for the answer, at most what the app asks for.
+            assertTrue(longest <= context - minOf(4_096, context / 4), "$longest tokens sent to a model that reads $context")
+            assertTrue(outcome is AssistantLoop.Outcome.Answer, "$context: $outcome")
+            assertTrue(outcome.forgotEarlier, "$context")
+            assertTrue(lookups > 0, "$context: nothing was looked up")
+        }
+    }
+
+    /** Twelve months asked at once: a share for each would be too little for any. */
+    @Test
+    fun aSmallModelStillGetsTheLookupsThatFit() {
+        var longest = 0
+        val outcome = ask(
+            { _, allow, messages ->
+                longest = maxOf(longest, measuredTokens(messages))
+                if (allow) Turn.Calls("", (1..12).map { ToolCall("c$it", "spending", """{"month":"2026-05"}""") }) else Turn.Answer("ok")
+            },
+            contextTokens = 4_096,
+        ) as AssistantLoop.Outcome.Answer
+        assertTrue(outcome.used.isNotEmpty(), "nothing was looked up")
+        assertEquals(AssistantLoop.Limit.RESULTS, outcome.limit)
+        assertTrue(longest <= 4_096 - 1_024, "$longest")
+    }
+
+    @Test
+    fun anUnknownContextSizeChangesNothing() {
+        val sent = mutableListOf<Int>()
+        val outcome = ask(
+            { _, allow, messages ->
+                sent += messages.size
+                if (allow) Turn.Calls("", (1..3).map { ToolCall("c$it", "transactions", "{}") }) else Turn.Answer("ok")
+            },
+            history = longChat(),
+        ) as AssistantLoop.Outcome.Answer
+        assertEquals(longChat().size + 1, sent.first())
+        assertEquals(AssistantLoop.Limit.RESULTS, outcome.limit)
+        assertFalse(outcome.forgotEarlier)
+        val results = outcome.messages.drop(longChat().size).filterIsInstance<Message.Results>().flatMap { it.results }.filter { !it.isError }
+        assertTrue(results.sumOf { it.content.length } in AssistantLoop.MAX_RESULT_TOTAL - 200..AssistantLoop.MAX_RESULT_TOTAL + 200)
+    }
+
+    @Test
+    fun aLargeContextLeavesTheFixedLimits() {
+        fun run(context: Int?) = ask(
+            { round, _, _ -> if (round < 3) Turn.Calls("", listOf(ToolCall("c", "transactions", "{}"))) else Turn.Answer("ok") },
+            history = longChat(),
+            contextTokens = context,
+        ).messages
+        assertEquals(run(null), run(163_840))
     }
 
     @Test

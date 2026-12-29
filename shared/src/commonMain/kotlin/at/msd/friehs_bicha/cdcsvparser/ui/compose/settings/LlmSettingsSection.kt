@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenu
@@ -24,12 +25,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.app.LlmClient
+import at.msd.friehs_bicha.cdcsvparser.app.LlmContext
 import at.msd.friehs_bicha.cdcsvparser.app.LlmProbe
 import at.msd.friehs_bicha.cdcsvparser.app.LlmSummary
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.llm_anthropic
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.llm_context
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.llm_context_auto
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.llm_context_help
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.llm_context_server
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.llm_context_small
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.llm_endpoint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.llm_endpoint_local_hint
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.llm_help
@@ -52,10 +60,13 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
+/** Ten million tokens and more are a slip. */
+private const val MAX_CONTEXT_DIGITS = 7
+
 /**
  * The wrap-up summary's model: off, a local OpenAI-compatible server, or
  * Anthropic's API - address, model and key, each saved as it is typed. The
- * connection test lists the server's models; a local server's list feeds
+ * connection test lists the server's models and its context size; a local server's list feeds
  * the model field's menu.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -64,6 +75,9 @@ fun LlmSettingsSection() {
     var provider by remember { mutableStateOf(ServicePrefs.llmProvider) }
     var baseUrl by remember { mutableStateOf(ServicePrefs.llmBaseUrl) }
     var model by remember { mutableStateOf(ServicePrefs.llmModel) }
+    var context by remember { mutableStateOf(ServicePrefs.llmContext) }
+    // What the tested server said; null = nothing.
+    var serverContext by remember { mutableStateOf<Int?>(null) }
     var apiKey by remember { mutableStateOf(ServicePrefs.llmApiKey) }
     var keyStored by remember { mutableStateOf(true) }
     // null = not tested since the last change of provider, address or key.
@@ -97,6 +111,7 @@ fun LlmSettingsSection() {
                         provider = ServicePrefs.llmProvider
                         baseUrl = ServicePrefs.llmBaseUrl
                         model = ServicePrefs.llmModel
+                        context = ServicePrefs.llmContext
                         apiKey = ServicePrefs.llmApiKey
                         // Refused: the key of the provider before could not be moved.
                         keyStored = provider == option
@@ -127,7 +142,7 @@ fun LlmSettingsSection() {
         ) {
             TextField(
                 value = model,
-                onValueChange = { model = it; ServicePrefs.llmModel = it },
+                onValueChange = { model = it; serverContext = null; ServicePrefs.llmModel = it },
                 label = { Text(stringResource(Res.string.llm_model)) },
                 placeholder = {
                     Text(if (anthropic) LlmSummary.ANTHROPIC_DEFAULT_MODEL else stringResource(Res.string.llm_model_local_hint))
@@ -149,12 +164,40 @@ fun LlmSettingsSection() {
                         text = { Text(id) },
                         onClick = {
                             model = id
+                            serverContext = null
                             modelMenu = false
                             ServicePrefs.llmModel = id
                         },
                     )
                 }
             }
+        }
+        if (!anthropic) {
+            Spacer(Modifier.height(8.dp))
+            val tooSmall = context.isNotEmpty() && (context.toIntOrNull() ?: 0) < LlmContext.SMALLEST
+            TextField(
+                value = context,
+                onValueChange = { typed ->
+                    context = typed.filter { it in '0'..'9' }.take(MAX_CONTEXT_DIGITS)
+                    ServicePrefs.llmContext = context
+                },
+                label = { Text(stringResource(Res.string.llm_context)) },
+                placeholder = { Text(stringResource(Res.string.llm_context_auto)) },
+                isError = tooSmall,
+                supportingText = {
+                    val said = serverContext?.takeIf { probe is LlmProbe.Result.Ok }
+                    Text(
+                        when {
+                            tooSmall -> stringResource(Res.string.llm_context_small, LlmContext.SMALLEST)
+                            said != null -> stringResource(Res.string.llm_context_server, said)
+                            else -> stringResource(Res.string.llm_context_help)
+                        },
+                    )
+                },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
         Spacer(Modifier.height(8.dp))
         ApiKeyField(
@@ -178,9 +221,15 @@ fun LlmSettingsSection() {
                 val endpoint = LlmSummary.Endpoint(current, baseUrl, model, apiKey)
                 probing = true
                 scope.launch {
-                    val answer = withContext(Dispatchers.IO) { LlmClient.probe(endpoint) }
+                    val (answer, size) = withContext(Dispatchers.IO) {
+                        val answer = LlmClient.probe(endpoint)
+                        answer to if (answer is LlmProbe.Result.Ok) LlmClient.contextWindow(endpoint) else null
+                    }
                     // Changed meanwhile: it says nothing about the present settings.
-                    if (endpoint.provider == provider && endpoint.baseUrl == baseUrl && endpoint.apiKey == apiKey) probe = answer
+                    if (endpoint.provider == provider && endpoint.baseUrl == baseUrl && endpoint.apiKey == apiKey) {
+                        probe = answer
+                        serverContext = size.takeIf { endpoint.model == model }
+                    }
                     probing = false
                 }
             },

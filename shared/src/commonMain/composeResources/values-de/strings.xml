@@ -755,6 +755,11 @@
     <string name="llm_endpoint_local_hint">http://192.168.1.20:11434/v1</string>
     <string name="llm_model">Modell</string>
     <string name="llm_model_local_hint">z. B. qwen3:8b</string>
+    <string name="llm_context">Kontextgröße (Tokens)</string>
+    <string name="llm_context_auto">Automatisch</string>
+    <string name="llm_context_help">Leer: was der Server meldet. Meldet er nichts, gelten die festen Grenzen der App.</string>
+    <string name="llm_context_server">Der Server meldet %1$d. Eine Zahl hier geht vor.</string>
+    <string name="llm_context_small">Mindestens %1$d.</string>
     <string name="llm_key">API-Schlüssel</string>
     <string name="llm_key_optional">API-Schlüssel (falls der Server einen braucht)</string>
     <string name="llm_test">Verbindung testen</string>
