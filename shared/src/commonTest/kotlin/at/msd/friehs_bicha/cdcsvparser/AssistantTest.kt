@@ -8,8 +8,10 @@ import at.msd.friehs_bicha.cdcsvparser.assistant.AssistantLoop
 import at.msd.friehs_bicha.cdcsvparser.assistant.AssistantTools
 import at.msd.friehs_bicha.cdcsvparser.util.plusDays
 import at.msd.friehs_bicha.cdcsvparser.assistant.txRowOf
+import at.msd.friehs_bicha.cdcsvparser.assistant.walletRowsOf
 import at.msd.friehs_bicha.cdcsvparser.transactions.Transaction
 import at.msd.friehs_bicha.cdcsvparser.transactions.TransactionType
+import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlin.test.Test
@@ -19,6 +21,14 @@ import kotlin.test.assertTrue
 
 /** The assistant's tools over a fake source, and its loop against a scripted model. */
 class AssistantTest {
+
+    /** The price sources answer 0 for a coin none of them knows: no value, and never "worth 0". */
+    @Test
+    fun aCoinWithoutAPriceIsNotWorthZero() {
+        val wallets = listOf(Wallet(1, "BTC", 2.0), Wallet(2, "JUNK", 5.0), Wallet(3, "NEVERASKED", 7.0), Wallet(4, "EUR", 12.5))
+        val rows = walletRowsOf(wallets, mapOf("BTC" to 100.0, "JUNK" to 0.0), emptyMap())
+        assertEquals(listOf(200.0, null, null, 12.5), rows.map { it.valueEur })
+    }
 
     private class FakeSource : AssistantTools.ToolSource {
         val queries = mutableListOf<String>()

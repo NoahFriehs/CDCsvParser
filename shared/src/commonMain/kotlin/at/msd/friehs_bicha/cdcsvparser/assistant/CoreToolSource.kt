@@ -2,6 +2,7 @@ package at.msd.friehs_bicha.cdcsvparser.assistant
 
 import at.msd.friehs_bicha.cdcsvparser.app.GoalLine
 import at.msd.friehs_bicha.cdcsvparser.app.GoalProgress
+import at.msd.friehs_bicha.cdcsvparser.app.networth.UnpricedResidue
 import at.msd.friehs_bicha.cdcsvparser.core.CoreSheet
 import at.msd.friehs_bicha.cdcsvparser.core.netWorthSnapshot
 import at.msd.friehs_bicha.cdcsvparser.core.sheetLines
@@ -30,6 +31,7 @@ import kotlin.math.abs
 import kotlin.math.withSign
 import at.msd.friehs_bicha.cdcsvparser.util.minusMonths
 import at.msd.friehs_bicha.cdcsvparser.util.now
+import at.msd.friehs_bicha.cdcsvparser.wallet.Wallet
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.yearMonth
 
@@ -52,6 +54,22 @@ internal fun txRowOf(t: Transaction): AssistantTools.TxRow = AssistantTools.TxRo
     toAmount = t.toAmount?.takeIf { !t.isCard }?.let { abs(it).withSign(-t.amount) },
 )
 
+/** [wallets] as the model gets them, valued with [prices]; without a price there is no value, as beside the net worth. */
+internal fun walletRowsOf(wallets: List<Wallet>, prices: Map<String, Double>, names: Map<String, String>): List<AssistantTools.WalletRow> =
+    wallets.map { w ->
+        AssistantTools.WalletRow(
+            symbol = w.currencyType,
+            name = names[w.currencyType],
+            amount = w.amount,
+            valueEur = when {
+                w.currencyType == "EUR" -> w.amount
+                UnpricedResidue.priced(prices, w.currencyType) -> prices.getValue(w.currencyType) * w.amount
+                else -> null
+            },
+            investedEur = w.moneySpent,
+        )
+    }
+
 /**
  * The tools' data from the live app: core queries on the cpp-core thread,
  * the posted wallets and transactions, the cached prices. Blocking - call on IO.
@@ -67,17 +85,7 @@ class CoreToolSource : AssistantTools.ToolSource {
     override fun wallets(): List<AssistantTools.WalletRow> {
         val wallets = Core.heldWallets
         val prices = HeldPrices.fromCache(wallets.map { it.currencyType })
-        val names = Securities.fundNames(wallets)
-        return wallets.map { w ->
-            val amount = w.amount.toDouble()
-            AssistantTools.WalletRow(
-                symbol = w.currencyType,
-                name = names[w.currencyType],
-                amount = amount,
-                valueEur = if (w.currencyType == "EUR") amount else prices[w.currencyType]?.let { it * amount },
-                investedEur = w.moneySpent.toDouble(),
-            )
-        }
+        return walletRowsOf(wallets, prices, Securities.fundNames(wallets))
     }
 
     override fun transactions(): List<AssistantTools.TxRow> =
