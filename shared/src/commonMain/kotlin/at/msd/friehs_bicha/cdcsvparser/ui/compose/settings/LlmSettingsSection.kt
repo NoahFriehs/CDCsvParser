@@ -223,7 +223,7 @@ fun LlmSettingsSection() {
                 scope.launch {
                     val (answer, size) = withContext(Dispatchers.IO) {
                         val answer = LlmClient.probe(endpoint)
-                        answer to if (answer is LlmProbe.Result.Ok) LlmClient.contextWindow(endpoint) else null
+                        answer to if (answer is LlmProbe.Result.Ok) LlmClient.contextWindow(endpoint, again = true) else null
                     }
                     // Changed meanwhile: it says nothing about the present settings.
                     if (endpoint.provider == provider && endpoint.baseUrl == baseUrl && endpoint.apiKey == apiKey) {

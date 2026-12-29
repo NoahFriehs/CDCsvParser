@@ -82,6 +82,16 @@ class LlmClientStreamTest {
     }
 
     @Test
+    fun aServerWithoutASizeIsNotAskedAtEveryQuestion() {
+        serve("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+        repeat(3) { assertEquals(null, LlmClient.contextWindow(endpoint())) }
+        assertEquals(1, requests.size)
+        // The connection test wants to know how it is now.
+        assertEquals(null, LlmClient.contextWindow(endpoint(), again = true))
+        assertEquals(2, requests.size)
+    }
+
+    @Test
     fun aRedirectIsAFailureNotFollowed() {
         serve("HTTP/1.1 302 Found\r\nLocation: http://example.invalid/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
 

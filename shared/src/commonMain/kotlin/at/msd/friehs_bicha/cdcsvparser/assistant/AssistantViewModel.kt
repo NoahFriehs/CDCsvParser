@@ -97,7 +97,7 @@ class AssistantViewModel : ViewModel() {
                     language = language,
                     today = source.today,
                     onUsed = { used -> publish(current.copy(used = current.used + used), force = true) },
-                    contextTokens = LlmClient.contextWindow(endpoint),
+                    contextTokens = LlmClient.contextWindow(endpoint, h),
                 )
             }
             handle = null

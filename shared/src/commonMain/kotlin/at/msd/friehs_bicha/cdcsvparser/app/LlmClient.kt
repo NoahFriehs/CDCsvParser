@@ -197,27 +197,33 @@ object LlmClient {
     // Asked before a question: a server that does not answer at once is not worth the wait.
     private val contextClient: HttpClient = httpClient(httpEngine(), HttpTimeouts(3_000, 5_000, 5_000), followRedirects = false)
 
-    /** The sizes the servers named, by address and model; kept shortly, a server may start again with another one. */
-    private val contextSizes = ConcurrentMap<String, Pair<Int, TimeSource.Monotonic.ValueTimeMark>>()
+    /** What the servers said, by address and model, null = no size; kept shortly, a server may start again with another one. */
+    private val contextSizes = ConcurrentMap<String, Pair<Int?, TimeSource.Monotonic.ValueTimeMark>>()
 
     /**
      * The tokens the model of [endpoint] can read: the user's own number, else
-     * what a local server says; null = not known. Blocking, a few seconds at most.
+     * what a local server says; null = not known. Blocking, a few seconds at most;
+     * [handle] lets another thread stop it. [again] = ask even if the answer is known.
      */
-    fun contextWindow(endpoint: LlmSummary.Endpoint): Int? {
+    fun contextWindow(endpoint: LlmSummary.Endpoint, handle: Handle? = null, again: Boolean = false): Int? {
         if (endpoint.provider != LlmSummary.Provider.LOCAL) return null
         endpoint.contextTokens?.let { return it }
         val request = LlmContext.request(endpoint).getOrNull() ?: return null
         val url = httpUrl(request.url) ?: return null
-        contextSizes[request.url]?.let { (size, at) -> if (at.elapsedNow() < CONTEXT_KEPT) return size }
+        if (!again) contextSizes[request.url]?.let { (size, at) -> if (at.elapsedNow() < CONTEXT_KEPT) return size }
+        if (handle?.cancelled == true) return null
         val size = try {
             runBlocking {
+                handle?.attach(coroutineContext.job)
                 val response = contextClient.get(url) { request.headers.forEach { (k, v) -> header(k, v) } }
                 LlmContext.parse(response.status.value, response.bodyAsText())
             }
+        } catch (_: CancellationException) {
+            return null   // stopped: says nothing about the server
         } catch (_: IOException) {
+            // Kept like a size: a server that is slow to refuse must not cost every question its wait.
             null
-        } ?: return null
+        }
         contextSizes[request.url] = size to TimeSource.Monotonic.markNow()
         return size
     }
