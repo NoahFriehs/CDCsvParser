@@ -54,6 +54,7 @@ class Transaction(
      */
     val shownDescription: String
         get() {
+            if (transHash?.startsWith("manual:") == true) return manualText(description)
             fun folded(s: String) = s.lowercase().split(' ').filter { it.isNotEmpty() }.joinToString(" ")
             return when {
                 partner.isEmpty() || folded(partner) in folded(description) -> description
@@ -143,3 +144,12 @@ class Transaction(
         private const val NAME = "name="
     }
 }
+
+/**
+ * What the user wrote to a manual row: the core puts "Manual: " before the note, and the
+ * entry's type (in English) where there is none. The row's kind says the type already.
+ */
+internal fun manualText(description: String): String =
+    description.removePrefix("Manual: ").takeIf { it !in MANUAL_TYPES }.orEmpty()
+
+private val MANUAL_TYPES = setOf("BUY", "SELL", "REWARD", "TRANSFER_IN", "TRANSFER_OUT")

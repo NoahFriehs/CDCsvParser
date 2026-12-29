@@ -26,15 +26,18 @@ object UnpricedResidue {
 
     val EMPTY = Residue(emptyList(), 0.0, emptyList())
 
+    /** [prices] holds a price of [symbol]: an answer of 0 says that no source has one. */
+    fun priced(prices: Map<String, Double>, symbol: String): Boolean = (prices[symbol] ?: 0.0) > 0.0
+
     /**
      * The residue of [wallets] under [prices] (the held-price answers; a
-     * missing key = no price, a 0.0 answer = priced at 0). Cards, outside
+     * missing key or a 0.0 answer = no price). Cards, outside
      * wallets, fiat cash and closed positions need no price.
      */
     fun of(wallets: List<Wallet>, prices: Map<String, Double>, unratedCash: List<String>): Residue {
         val unpriced = wallets
             .filter { !it.isCard && !it.isOutsideWallet && !FiatCash.isFiat(it.currencyType) }
-            .filter { kotlin.math.abs(it.amount) > 1e-9 && it.currencyType !in prices }
+            .filter { kotlin.math.abs(it.amount) > 1e-9 && !priced(prices, it.currencyType) }
             .groupBy { it.currencyType }
         val cost = unpriced.values.sumOf { ws -> ws.sumOf { it.moneySpent.toDouble() }.coerceAtLeast(0.0) }
         return Residue(unpriced.keys.sorted(), cost, unratedCash)

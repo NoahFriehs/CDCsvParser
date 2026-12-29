@@ -33,9 +33,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.app.FlowLines
@@ -157,12 +161,20 @@ private const val STALE_DAYS = 45L
  * opens the whole bank range's.
  */
 @Composable
-fun FlowsScreen(onImport: () -> Unit = {}, sankeyRequest: Boolean = false, onSankeyRequestHandled: () -> Unit = {}) {
+fun FlowsScreen(
+    onImport: () -> Unit = {},
+    sankeyRequest: Boolean = false,
+    onSankeyRequestHandled: () -> Unit = {},
+    /** Whether there is bank data to draw: the top bar offers the diagram only then. */
+    onSankeyPossible: (Boolean) -> Unit = {},
+) {
     val model = rememberModelPost()
     var refresh by remember { mutableIntStateOf(0) }
     val data by produceState<FlowLines.Data?>(null, model, refresh) {
         value = coreAnswer { FlowLines.parse(CoreService.query("FLOWS")) }
     }
+    val tellPossible by rememberUpdatedState(onSankeyPossible)
+    LaunchedEffect(data) { tellPossible(data?.let { !it.isEmpty && !it.noBank } == true) }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -182,6 +194,7 @@ fun FlowsScreen(onImport: () -> Unit = {}, sankeyRequest: Boolean = false, onSan
 private enum class FlowScale { MONTH, YEAR }
 
 /** The flows of [data] (stateless but for the view choices). */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun FlowsContent(
     data: FlowLines.Data,
@@ -214,19 +227,25 @@ fun FlowsContent(
         )
         return
     }
-    var scale by remember { mutableStateOf(FlowScale.MONTH) }
-    var drillYear by remember { mutableStateOf<Int?>(null) }
-    var selected by remember(data, scale, drillYear) { mutableStateOf<Int?>(null) }
+    // Kept over a visit to another tab, the bar by its label: new data can move it.
+    var scale by rememberSaveable { mutableStateOf(FlowScale.MONTH) }
+    var drillYear by rememberSaveable { mutableStateOf<Int?>(null) }
+    var picked by rememberSaveable { mutableStateOf<String?>(null) }
+    fun show(next: FlowScale, year: Int?) {
+        scale = next
+        drillYear = year
+        picked = null
+    }
     val periods = remember(data, scale, drillYear) { periodsOf(data, scale, drillYear) }
+    val selected = periods.indexOfFirst { it.label == picked }.takeIf { it >= 0 }
+    // The opened year closes before the page does.
+    BackHandler(drillYear != null) { show(scale, null) }
 
     CardColumns {
         if (data.noBank) TaxNote(stringResource(Res.string.flows_no_bank_note), onClick = onImport)
-        ScaleToggle(scale, drillYear) {
-            scale = it
-            drillYear = null
-        }
+        ScaleToggle(scale, drillYear) { show(it, null) }
         drillYear?.let { year ->
-            TaxNote(stringResource(Res.string.flows_back_years, year)) { drillYear = null }
+            TaxNote(stringResource(Res.string.flows_back_years, year)) { show(scale, null) }
         }
         // The chart is no card among others: it keeps the full width.
         Box {
@@ -242,7 +261,7 @@ fun FlowsContent(
                     labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     gridColor = MaterialTheme.colorScheme.outlineVariant,
                     a11yDescription = pluralStringResource(Res.plurals.flows_chart_a11y, periods.size, periods.size),
-                    onSelect = { selected = it },
+                    onSelect = { at -> picked = at?.let(periods::getOrNull)?.label },
                 )
                 Legend()
                 val shown = selected?.let { periods.getOrNull(it) } ?: periods.lastOrNull()
@@ -250,12 +269,12 @@ fun FlowsContent(
                     val at = periods.indexOf(p)
                     PeriodSteps(
                         label = p.label,
-                        onOlder = { selected = at - 1 }.takeIf { at > 0 },
-                        onNewer = { selected = at + 1 }.takeIf { at < periods.lastIndex },
+                        onOlder = { picked = periods[at - 1].label }.takeIf { at > 0 },
+                        onNewer = { picked = periods[at + 1].label }.takeIf { at < periods.lastIndex },
                     )
                     PeriodFigures(p, onShowFlow = { sankey = FlowSankeyPeriod(p.label, p.year, p.month) to p.partial })
                     if (scale == FlowScale.YEAR && drillYear == null) {
-                        TaxNote(stringResource(Res.string.flows_open_year, p.label)) { drillYear = p.year }
+                        TaxNote(stringResource(Res.string.flows_open_year, p.label)) { show(scale, p.year) }
                     }
                 }
             }

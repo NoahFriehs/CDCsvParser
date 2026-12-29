@@ -1,28 +1,27 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose.common
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.ic_file_open_24
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.manual_add_link
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.no_data_yet
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.upload_file
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.wrapup_empty_title
 import org.jetbrains.compose.resources.stringResource
 
-/** Shown by the data tabs until the core has posted a model in this process. */
+/** Shown by the data tabs until the core has posted a model in this process; a null action is not offered. */
 @Composable
-fun NoDataHint() {
-    Box(modifier = Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-        Text(
-            text = stringResource(Res.string.no_data_yet),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-    }
+fun NoDataHint(onImport: (() -> Unit)? = null, onAddManual: (() -> Unit)? = null) {
+    EmptyState(
+        icon = Res.drawable.ic_file_open_24,
+        title = stringResource(Res.string.wrapup_empty_title),
+        text = stringResource(Res.string.no_data_yet),
+        modifier = Modifier.pcVerticalScroll(rememberScrollState()),
+        action = if (onImport != null) stringResource(Res.string.upload_file) else null,
+        onAction = onImport ?: {},
+        link = if (onAddManual != null) stringResource(Res.string.manual_add_link) else null,
+        onLink = onAddManual ?: {},
+    )
 }

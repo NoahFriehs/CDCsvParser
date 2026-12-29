@@ -168,6 +168,7 @@ fun HistoryScreen(imports: ImportActions) {
                 providers = rememberProviders(setup.files),
                 modifier = Modifier.weight(1f),
                 undoDeletes = true,
+                backEndsSelection = true,
                 onCheckedCount = { checked = it },
                 onSelectCombined = { files -> imports.importCombined(files.map { it.name }) },
                 onSelect = { file -> imports.importHistoryFile(file.name) },

@@ -3,7 +3,7 @@
     <string name="app_name">CDCsvParser</string>
     <string name="welcome_message">Willkommen bei CDCsvParser</string>
     <string name="upload_file">Datei importieren</string>
-    <string name="history_text">oder öffnen Sie eine importierte Datei:</string>
+    <string name="history_text">oder verwenden Sie eine importierte Datei:</string>
     <string name="history">Importierte Dateien</string>
     <string name="assets_value_label">Depotwert</string>
     <string name="assets_value_cash">+ %1$s Guthaben</string>
@@ -228,6 +228,7 @@
     <string name="source_bank">Bankkonto</string>
     <string name="source_other">Andere Quelle</string>
     <string name="allocation_title">Aufteilung</string>
+    <string name="allocation_fold">Diagramm</string>
     <string name="no_allocation_data">Noch keine Werte zum Darstellen</string>
     <string name="log_section">Protokoll</string>
     <string name="log_help">Die eigenen Protokolle der App (Kotlin-App-Log + C++-Kern-Log): hier filtern, ansehen und kopieren — ohne adb.</string>
@@ -484,6 +485,8 @@
     <string name="alerts_empty">Noch keine Alarme. Jedes Ziel bekommt seinen Ziel-Erreichungs-Alarm automatisch.</string>
     <string name="alerts_add">Hinzufügen</string>
     <string name="alerts_dialog_title">Kursalarm</string>
+    <string name="alerts_saved">Kursalarm gespeichert. Sie finden ihn unter Einstellungen › Benachrichtigungen.</string>
+    <string name="alerts_add_for_position">Kursalarm</string>
     <string name="alerts_field_symbol">Symbol</string>
     <string name="alerts_field_direction">Richtung</string>
     <string name="alerts_field_threshold">Schwellenwert (€)</string>
@@ -548,7 +551,7 @@
     <string name="tab_activity">Aktivität</string>
     <string name="tab_more">Mehr</string>
     <string name="title_transaction">Transaktion</string>
-    <string name="no_data_yet">Noch keine Daten. Lesen Sie im Tab Übersicht eine Datei ein.</string>
+    <string name="no_data_yet">Importieren Sie einen Export, um hier Ihre Positionen und Buchungen zu sehen.</string>
     <string name="holdings_by_asset">Nach Asset</string>
     <string name="holdings_by_depot">Nach Depot</string>
     <string name="depots_closed">Geschlossen (%1$d)</string>
@@ -601,6 +604,7 @@
     <string name="tx_edit_manual">In manuellen Buchungen bearbeiten</string>
     <string name="manual_help">Buchungen, die Sie von Hand erfassen - Käufe, Verkäufe, Belohnungen, Transfers und Kartenzahlungen. Sie zählen wie importierte Zeilen und bleiben erhalten, wenn Sie eine Datei erneut einlesen.</string>
     <string name="manual_empty">Noch keine manuellen Buchungen.</string>
+    <string name="manual_add_link">Buchung von Hand erfassen</string>
     <string name="manual_dialog_title">Manuelle Buchung</string>
     <string name="manual_type_buy">Kauf</string>
     <string name="manual_type_sell">Verkauf</string>
@@ -1024,7 +1028,7 @@
     <string name="more_spending_hint">Ausgaben nach Kategorie (Karte und Konto), Budgets, wiederkehrende Zahlungen</string>
     <string name="more_wrapup_hint">Ein Monat auf einen Blick</string>
     <string name="more_tax_hint">Gewinne, Erträge und die geschätzte Steuer pro Jahr</string>
-    <string name="more_history_hint">Ihre importierten Dateien: öffnen, kombinieren oder löschen</string>
+    <string name="more_history_hint">Ihre importierten Dateien: hinzufügen, kombinieren oder löschen</string>
     <string name="more_manual_hint">Buchungen, die Sie selbst erfassen</string>
     <string name="more_alerts_hint">Kurs- und Zielbenachrichtigungen</string>
     <string name="activity_add">Hinzufügen</string>

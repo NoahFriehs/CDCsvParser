@@ -24,8 +24,9 @@ object HoldingsRoute
 @Serializable
 object AlertsRoute
 
+/** The manual transactions; [entryId] = the one whose dialog opens with the page, "" = none. */
 @Serializable
-object ManualRoute
+data class ManualRoute(val entryId: String = "")
 
 /** The import history (shared: the empty Overview and More open it). */
 @Serializable

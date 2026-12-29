@@ -100,6 +100,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
     var holdingsRequest by remember { mutableStateOf<HoldingsSection?>(null) }
     // The Flows top bar's "money flow" action, handled (and reset) by the screen.
     var flowSankeyRequest by remember { mutableStateOf(false) }
+    var flowSankeyPossible by remember { mutableStateOf(false) }
     /** The open position's name for the app bar; null = the route's own title. */
     var positionTitle by remember { mutableStateOf<String?>(null) }
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -217,7 +218,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                                 scrollBehavior = scrollBehavior,
                                 onUp = if (canGoUp) ({ navController.navigateUp() }) else null,
                                 onPickFile = imports.pickFile,
-                                onSankey = { flowSankeyRequest = true },
+                                onSankey = if (flowSankeyPossible) ({ flowSankeyRequest = true }) else null,
                             )
                         },
                         bottomBar = {
@@ -262,6 +263,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                                         onTransactionClick = { navController.navigate(TransactionDetailRoute(it)) },
                                         onDepotPositionClick = { id, depot -> navController.navigate(AssetsFilterRoute(id, depot)) },
                                         onOpenSpending = { navController.navigate(SpendingRoute) },
+                                        onImport = imports.pickFile,
                                     )
                                 }
                                 composable<AssetsFilterRoute> { entry ->
@@ -280,8 +282,9 @@ fun AppNavHost(showLoginFirst: Boolean) {
                                 composable<TransactionsRoute> {
                                     SecureWhileShown()
                                     TransactionsDestination(
+                                        onImport = imports.pickFile,
                                         onTransactionClick = { navController.navigate(TransactionDetailRoute(it)) },
-                                        onEditManual = { navController.navigate(ManualRoute) },
+                                        onEditManual = { navController.navigate(ManualRoute(it)) },
                                     )
                                 }
                             }
@@ -294,7 +297,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                                             ImportDispatch.loadFromCloud()
                                             showOverview()
                                         },
-                                        onManual = { navController.navigate(ManualRoute) },
+                                        onManual = { navController.navigate(ManualRoute()) },
                                         onSpending = { navController.navigate(SpendingRoute) },
                                         onWrapUp = { navController.navigate(WrapUpRoute) },
                                         onTax = { navController.navigate(TaxRoute) },
@@ -328,9 +331,9 @@ fun AppNavHost(showLoginFirst: Boolean) {
                                     SecureWhileShown()
                                     AlertsDestination(onOpenData = { navController.navigate(SettingsPageRoute(SettingsPage.DATA.name)) })
                                 }
-                                composable<ManualRoute> {
+                                composable<ManualRoute> { entry ->
                                     SecureWhileShown()
-                                    ManualScreen()
+                                    ManualScreen(entry.toRoute<ManualRoute>().entryId)
                                 }
                                 composable<SpendingRoute> {
                                     SecureWhileShown()
@@ -345,7 +348,10 @@ fun AppNavHost(showLoginFirst: Boolean) {
                                 }
                                 composable<TaxRoute> {
                                     SecureWhileShown()
-                                    TaxScreen(onOpenRows = { label, ids -> navController.navigate(DrillRowsRoute(label, ids.toList())) })
+                                    TaxScreen(
+                                        onOpenRows = { label, ids -> navController.navigate(DrillRowsRoute(label, ids.toList())) },
+                                        onImport = imports.pickFile,
+                                    )
                                 }
                                 composable<IncomeRoute> {
                                     SecureWhileShown()
@@ -357,11 +363,17 @@ fun AppNavHost(showLoginFirst: Boolean) {
                                 composable<FlowsRoute> {
                                     SecureWhileShown()
                                     // A tap while the figures still load must not open the sheet on the next visit.
-                                    DisposableEffect(Unit) { onDispose { flowSankeyRequest = false } }
+                                    DisposableEffect(Unit) {
+                                        onDispose {
+                                            flowSankeyRequest = false
+                                            flowSankeyPossible = false
+                                        }
+                                    }
                                     FlowsScreen(
                                         onImport = imports.pickFile,
                                         sankeyRequest = flowSankeyRequest,
                                         onSankeyRequestHandled = { flowSankeyRequest = false },
+                                        onSankeyPossible = { flowSankeyPossible = it },
                                     )
                                 }
                                 composable<AssistantRoute> {
@@ -403,7 +415,7 @@ fun AppNavHost(showLoginFirst: Boolean) {
                                 TransactionDetailDestination(
                                     route.transactionId,
                                     onGone = { navController.popBackStack() },
-                                    onEditManual = { navController.navigate(ManualRoute) },
+                                    onEditManual = { navController.navigate(ManualRoute(it)) },
                                 )
                             }
                             composable<LoginRoute> {

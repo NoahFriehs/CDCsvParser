@@ -37,9 +37,10 @@ class UnpricedResidueTest {
     }
 
     @Test
-    fun `a coin priced at 0 is priced - not residue`() {
+    fun `an answer of 0 is no price`() {
         val residue = UnpricedResidue.of(listOf(wallet("DEAD", "5", "40")), mapOf("DEAD" to 0.0), emptyList())
-        assertTrue(residue.isEmpty)
+        assertEquals(listOf("DEAD"), residue.symbols)
+        assertEquals(40.0, residue.costEur, 1e-9)
     }
 
     @Test

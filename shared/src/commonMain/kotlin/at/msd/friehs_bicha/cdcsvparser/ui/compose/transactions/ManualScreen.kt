@@ -1,5 +1,6 @@
 package at.msd.friehs_bicha.cdcsvparser.ui.compose.transactions
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import at.msd.friehs_bicha.cdcsvparser.core.manualDelete
 import at.msd.friehs_bicha.cdcsvparser.core.manualLines
 import at.msd.friehs_bicha.cdcsvparser.core.manualUpsert
@@ -92,7 +93,10 @@ data class ManualDialogState(val initial: ManualTxLine?)
  * import - the first entry gives a manual-only user a ledger.
  */
 @Composable
-fun ManualScreen() {
+fun ManualScreen(
+    /** The entry whose dialog opens with the page, once; "" = none. */
+    entryId: String = "",
+) {
     val save = rememberSaveOnce()
     // null = not read yet (a long import holds the core): no "nothing here".
     var lines by remember { mutableStateOf<List<String>?>(null) }
@@ -108,6 +112,12 @@ fun ManualScreen() {
     }
 
     LaunchedEffect(rememberModelPost()) { reload() }
+    var toOpen by rememberSaveable { mutableStateOf(entryId) }
+    LaunchedEffect(lines) {
+        if (toOpen.isEmpty() || lines == null) return@LaunchedEffect
+        rows.firstOrNull { it.first.id == toOpen }?.let { dialog = ManualDialogState(it.first) }
+        toOpen = ""
+    }
 
     Column(
         modifier = Modifier

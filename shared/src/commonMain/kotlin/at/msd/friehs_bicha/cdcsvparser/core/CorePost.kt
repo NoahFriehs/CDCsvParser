@@ -3,6 +3,7 @@ package at.msd.friehs_bicha.cdcsvparser.core
 import at.msd.friehs_bicha.cdcsvparser.app.BankSummary
 import at.msd.friehs_bicha.cdcsvparser.app.DepotCashLine
 import at.msd.friehs_bicha.cdcsvparser.app.SpendingLines
+import at.msd.friehs_bicha.cdcsvparser.app.networth.UnpricedResidue
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.PARSE_BUDGET_MS
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.allWalletsFeed
 import at.msd.friehs_bicha.cdcsvparser.core.CoreService.Companion.assetMaps
@@ -241,15 +242,17 @@ private fun CoreService.cryptoCards(
     // Stale beats "no internet": a previous provider failure never
     // blanks a cached model.
     val held = currencies.filter { it != "EUR" && it in open }
-    val unpriced = held.filterNot { cachePrices.containsKey(it) }.distinct().sorted()
+    val unanswered = held.filterNot { cachePrices.containsKey(it) }.distinct()
+    // What the total leaves out: an answer of 0 is no price either.
+    val unpriced = held.filterNot { UnpricedResidue.priced(cachePrices, it) }.distinct().sorted()
     // Held coins without a live price by design, valued at the baseline price.
     val baseline = held.filter { (cachePrices[it] ?: 0.0) > 0.0 && priceProvider.isBaselinePriced(it) }
         .distinct().sorted()
     val state = priceCardState(
         // A symbol the provider answered for without a price is settled
         // too: otherwise a ledger of only such coins waits forever.
-        anyKnown = held.isEmpty() || unpriced.size < held.distinct().size ||
-            unpriced.any { it in priceProvider.answeredWithoutPrice || FiatCash.isFiat(it) },
+        anyKnown = held.isEmpty() || unanswered.size < held.distinct().size ||
+            unanswered.any { it in priceProvider.answeredWithoutPrice || FiatCash.isFiat(it) },
         connected = priceProvider.isConnected,
         rateLimited = priceProvider.isRateLimited(),
     )

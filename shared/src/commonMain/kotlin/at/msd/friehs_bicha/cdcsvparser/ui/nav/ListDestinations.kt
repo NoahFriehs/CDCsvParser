@@ -16,10 +16,12 @@ import at.msd.friehs_bicha.cdcsvparser.ui.compose.holdings.DepotScope
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.holdings.HoldingsOrder
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.holdings.HoldingsScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.holdings.HoldingsSection
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.holdings.PositionAlertButton
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.holdings.WalletViewScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.settings.AboutScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.settings.MoreScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.tax.ReceivedSection
+import at.msd.friehs_bicha.cdcsvparser.ui.compose.transactions.ManualAddDialog
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.transactions.TransactionDetailScreen
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.transactions.TransactionList
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.transactions.TransactionsScreen
@@ -118,6 +120,7 @@ fun HoldingsDestination(
     /** A position in the list by depot, with the depot ("" = a bank account). */
     onDepotPositionClick: (Int, String) -> Unit,
     onOpenSpending: () -> Unit,
+    onImport: () -> Unit,
 ) {
     var section by rememberSaveable { mutableStateOf(HoldingsSection.WALLETS) }
     LaunchedEffect(request) {
@@ -155,6 +158,7 @@ fun HoldingsDestination(
                     if (beside) ({ open(it, "") }) else onWalletClick,
                     if (beside) open else onDepotPositionClick,
                     onOpenSpending,
+                    onImport,
                 )
             },
         ) { (id, depot, _) ->
@@ -206,9 +210,12 @@ fun MoreDestination(
 }
 
 @Composable
-fun TransactionsDestination(onTransactionClick: (Int) -> Unit, onEditManual: () -> Unit = {}) {
+fun TransactionsDestination(onTransactionClick: (Int) -> Unit, onImport: () -> Unit, onEditManual: (entryId: String) -> Unit = {}) {
     if (!modelLoaded()) {
-        NoDataHint()
+        // An entry by hand needs no import: the first one makes the model.
+        var adding by remember { mutableStateOf(false) }
+        NoDataHint(onImport, onAddManual = { adding = true })
+        if (adding) ManualAddDialog(onDone = { adding = false })
         return
     }
     val viewModel: TransactionsViewModel = viewModel { TransactionsViewModel() }
@@ -256,7 +263,7 @@ fun DrillRowsDestination(ids: Set<Int>, onTransactionClick: (Int) -> Unit) {
 }
 
 @Composable
-fun TransactionDetailDestination(transactionId: Int, onGone: () -> Unit, onEditManual: () -> Unit = {}, onShown: (Int) -> Unit = {}) {
+fun TransactionDetailDestination(transactionId: Int, onGone: () -> Unit, onEditManual: (entryId: String) -> Unit = {}, onShown: (Int) -> Unit = {}) {
     val viewModel: TransactionDetailViewModel =
         viewModel(factory = TransactionDetailViewModel.factory(transactionId))
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -295,7 +302,7 @@ fun TransactionDetailDestination(transactionId: Int, onGone: () -> Unit, onEditM
         depot = tx.depot.ifEmpty { null }?.let { sourceText(it) { res -> stringResource(res) } },
         file = stringResource(rowSourceOf(tx.transHash, tx.isCard, tx.source).labelRes),
         valueEur = priced?.firstOrNull()?.nativeAmount?.takeIf { it != UNKNOWN_VALUE && tx.fundTax == 0.0 },
-        onEditManual = onEditManual.takeIf { rowSourceOf(tx.transHash, isCard = false) == RowSource.MANUAL },
+        onEditManual = tx.transHash?.takeIf { rowSourceOf(it, isCard = false) == RowSource.MANUAL }?.let { hash -> { onEditManual(hash.removePrefix("manual:")) } },
         received = receivedSlot(tx),
     )
 }
@@ -328,9 +335,14 @@ private fun sortKeyFor(index: Int): WalletSortKey = when (index) {
 }
 
 @Composable
-fun WalletViewDestination(onWalletClick: (Int) -> Unit, onDepotPositionClick: (Int, String) -> Unit, onOpenSpending: () -> Unit) {
+fun WalletViewDestination(
+    onWalletClick: (Int) -> Unit,
+    onDepotPositionClick: (Int, String) -> Unit,
+    onOpenSpending: () -> Unit,
+    onImport: () -> Unit,
+) {
     if (!modelLoaded()) {
-        NoDataHint()
+        NoDataHint(onImport)
         return
     }
     LaunchedEffect(Unit) { Core.refreshPricesIfStale() }
@@ -533,6 +545,9 @@ fun AssetsFilterDestination(
         investedFlows = investedFlows,
         hasRewards = hasRewards && depot == null,
         places = if (depot == null) places else emptyList(),
+        alert = selected?.takeIf { !it.isOutside && (it.part == WalletPart.CRYPTO || it.part == WalletPart.SECURITIES) }?.let { row ->
+            { PositionAlertButton(row.currencyType, row.title) }
+        },
         depotScope = if (offered) DepotScope(openedDepot, onlyDepot, costUnknown = depotPart?.moved == true) { onlyDepot = it } else null,
     )
 }

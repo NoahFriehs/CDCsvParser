@@ -70,6 +70,8 @@ internal fun PriceAlertDialog(
     onDismiss: () -> Unit,
     saving: Boolean,
     onSave: (String) -> Unit,
+    /** The symbol a new alert starts with; null = the first held one. */
+    startSymbol: String? = null,
 ) {
     val symbolPlaceholder = stringResource(Res.string.alerts_field_symbol)
     val directionPlaceholder = stringResource(Res.string.alerts_field_direction)
@@ -89,7 +91,7 @@ internal fun PriceAlertDialog(
         options
     }
     var symbol by remember(initial) {
-        mutableStateOf(initial?.symbol ?: symbolOptions.firstOrNull() ?: "")
+        mutableStateOf(initial?.symbol ?: startSymbol ?: symbolOptions.firstOrNull() ?: "")
     }
     var direction by remember(initial) {
         mutableStateOf(initial?.direction ?: AlertDirection.Above)

@@ -50,7 +50,7 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.Res
-import at.msd.friehs_bicha.cdcsvparser.shared.resources.allocation_title
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.allocation_fold
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.allocation_without_negative
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.filter_clear
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.filter_coin_list
@@ -332,7 +332,7 @@ private fun AllocationFold(open: Boolean, onToggle: () -> Unit) {
             contentDescription = null,
         )
         Text(
-            text = stringResource(Res.string.allocation_title),
+            text = stringResource(Res.string.allocation_fold),
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(start = 4.dp),
         )

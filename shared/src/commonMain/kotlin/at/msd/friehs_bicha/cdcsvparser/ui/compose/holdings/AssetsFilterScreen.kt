@@ -111,6 +111,8 @@ fun AssetsFilterScreen(
     places: List<DepotHolding> = emptyList(),
     /** Opened from a depot: the choice between it and the whole position; null = no choice. */
     depotScope: DepotScope? = null,
+    /** The way to a price alert on the position; null = it takes none. */
+    alert: (@Composable () -> Unit)? = null,
 ) {
     // Kept over a visit to one of the trades.
     var range by rememberSaveable { mutableStateOf(ChartRange.ALL) }
@@ -157,6 +159,7 @@ fun AssetsFilterScreen(
                             hasRewards = hasRewards,
                             wallets = wallets,
                             onWalletSelected = onWalletSelected,
+                            alert = alert,
                         )
                     }
                 }
@@ -210,6 +213,7 @@ private fun WalletHeader(
     hasRewards: Boolean,
     wallets: List<WalletRow>,
     onWalletSelected: (Int) -> Unit,
+    alert: (@Composable () -> Unit)?,
 ) {
     var switcherOpen by remember { mutableStateOf(false) }
     Card(shape = CardCorners, colors = sectionCardColors(), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
@@ -244,6 +248,7 @@ private fun WalletHeader(
                         )
                     }
                 }
+                alert?.invoke()
                 if (wallets.size > 1) {
                     Box {
                         HintIconButton(stringResource(Res.string.choose_asset), onClick = { switcherOpen = true }) {

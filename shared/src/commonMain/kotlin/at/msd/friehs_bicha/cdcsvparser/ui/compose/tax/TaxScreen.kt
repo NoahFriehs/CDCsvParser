@@ -47,6 +47,7 @@ import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_tab_e1kv
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_tab_overview
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_unpaired_in
 import at.msd.friehs_bicha.cdcsvparser.shared.resources.tax_unpaired_label
+import at.msd.friehs_bicha.cdcsvparser.shared.resources.upload_file
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.common.CardColumns
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.common.EmptyState
 import at.msd.friehs_bicha.cdcsvparser.ui.compose.common.LocalSnackbarHost
@@ -77,6 +78,7 @@ import org.jetbrains.compose.resources.stringResource
 fun TaxScreen(
     /** Opens Activity with the rows behind a figure ([label] names them). */
     onOpenRows: (label: String, ids: List<Int>) -> Unit = { _, _ -> },
+    onImport: () -> Unit = {},
 ) {
     // Re-run when the shared price pass publishes the coins it was asked for,
     // or an entered deemed distribution changed.
@@ -156,6 +158,8 @@ fun TaxScreen(
                 icon = Res.drawable.ic_receipt_24,
                 title = stringResource(Res.string.tax_empty_title),
                 text = stringResource(Res.string.tax_empty),
+                action = stringResource(Res.string.upload_file),
+                onAction = onImport,
             )
         } else {
             val shown = selected?.takeIf { it in years } ?: years.first()

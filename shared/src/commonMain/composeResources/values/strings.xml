@@ -3,7 +3,7 @@
     <string name="app_name">CDCsvParser</string>
     <string name="welcome_message">Welcome to CDCsvParser</string>
     <string name="upload_file">Import file</string>
-    <string name="history_text">Or open one of your imported files:</string>
+    <string name="history_text">Or use one of your imported files:</string>
     <string name="history">Imported files</string>
     <string name="assets_value_label">Portfolio value</string>
     <string name="assets_value_cash">+ %1$s cash</string>
@@ -237,6 +237,7 @@
     <string name="source_bank">Bank account</string>
     <string name="source_other">Other source</string>
     <string name="allocation_title">Portfolio allocation</string>
+    <string name="allocation_fold">Chart</string>
     <string name="no_allocation_data">No values to chart yet</string>
     <string name="log_section">Log</string>
     <string name="log_help">The app's own logs (Kotlin app log + C++ core log): filter, read and copy them here — no adb needed.</string>
@@ -493,6 +494,8 @@
     <string name="alerts_empty">No alerts yet. Every goal gets its goal-achieved alert automatically.</string>
     <string name="alerts_add">Add</string>
     <string name="alerts_dialog_title">Price alert</string>
+    <string name="alerts_saved">Price alert saved. You find it in Settings › Notifications.</string>
+    <string name="alerts_add_for_position">Price alert</string>
     <string name="alerts_field_symbol">Symbol</string>
     <string name="alerts_field_direction">Direction</string>
     <string name="alerts_field_threshold">Threshold (€)</string>
@@ -557,7 +560,7 @@
     <string name="tab_activity">Activity</string>
     <string name="tab_more">More</string>
     <string name="title_transaction">Transaction</string>
-    <string name="no_data_yet">No data yet. Import a file on the Overview tab.</string>
+    <string name="no_data_yet">Import an export to see your positions and transactions here.</string>
     <string name="holdings_by_asset">By asset</string>
     <string name="holdings_by_depot">By depot</string>
     <string name="depots_closed">Closed (%1$d)</string>
@@ -610,6 +613,7 @@
     <string name="tx_edit_manual">Edit in manual transactions</string>
     <string name="manual_help">Transactions you enter by hand - purchases, sales, rewards, transfers and card payments. They count like imported rows and stay when you import a file again.</string>
     <string name="manual_empty">No manual transactions yet.</string>
+    <string name="manual_add_link">Enter a transaction by hand</string>
     <string name="manual_dialog_title">Manual transaction</string>
     <string name="manual_type_buy">Buy</string>
     <string name="manual_type_sell">Sell</string>
@@ -1034,7 +1038,7 @@
     <string name="more_spending_hint">Spending by category (card and bank account), budgets, recurring payments</string>
     <string name="more_wrapup_hint">One month at a glance</string>
     <string name="more_tax_hint">Gains, income and the estimated tax per year</string>
-    <string name="more_history_hint">Your imported files: open, combine or delete</string>
+    <string name="more_history_hint">Your imported files: add, combine or delete</string>
     <string name="more_manual_hint">Transactions you enter by hand</string>
     <string name="more_alerts_hint">Price and goal notifications</string>
     <string name="activity_add">Add</string>

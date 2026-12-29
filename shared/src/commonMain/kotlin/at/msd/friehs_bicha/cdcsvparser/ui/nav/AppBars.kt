@@ -46,7 +46,8 @@ internal fun AppTopBar(
     scrollBehavior: TopAppBarScrollBehavior,
     onUp: (() -> Unit)?,
     onPickFile: () -> Unit,
-    onSankey: () -> Unit,
+    /** Opens the money-flow diagram of Flows; null = no bank data to draw. */
+    onSankey: (() -> Unit)?,
 ) {
     val barTitle: @Composable () -> Unit = {
         // A position names itself (the coin or the fund), a settings page its category.
@@ -74,7 +75,7 @@ internal fun AppTopBar(
                 Icon(painterResource(Res.drawable.ic_file_open_24), contentDescription = stringResource(Res.string.upload_file))
             }
         }
-        if (routeClass == FlowsRoute::class) {
+        if (routeClass == FlowsRoute::class && onSankey != null) {
             HintIconButton(stringResource(Res.string.flows_sankey_action), onClick = onSankey) {
                 Icon(
                     painterResource(Res.drawable.ic_account_tree_24),

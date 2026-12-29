@@ -35,7 +35,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -100,7 +102,7 @@ import org.jetbrains.compose.resources.stringResource
  * this device. Hosted by `HistoryDialog` / `HistoryScreen`, which own the
  * file operations and report the results to their caller.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 fun HistoryDialogContent(
     initialFiles: List<Path>,
@@ -126,6 +128,8 @@ fun HistoryDialogContent(
     providers: Map<String, String> = emptyMap(),
     /** A swipe deletes with an undo snackbar (the host shows one); false = a confirm dialog. */
     undoDeletes: Boolean = false,
+    /** Back ends a selection first (a screen); in a dialog Back closes the dialog. */
+    backEndsSelection: Boolean = false,
     /** The number of selected rows, after every change. */
     onCheckedCount: (Int) -> Unit = {},
     /** Confirmed combined selection (in list order); the shell dismisses. */
@@ -151,6 +155,12 @@ fun HistoryDialogContent(
     var selectedNames by remember { mutableStateOf(initialSelected) }
     var selecting by remember { mutableStateOf(initialSelected.isNotEmpty()) }
     LaunchedEffect(selectedNames, selecting) { onCheckedCount(if (selecting) maxOf(selectedNames.size, 1) else 0) }
+
+    fun endSelection() {
+        selecting = false
+        selectedNames = emptySet()
+    }
+    BackHandler(backEndsSelection && selecting) { endSelection() }
 
     val snackbar = LocalSnackbarHost.current
     val undoText = stringResource(Res.string.entry_undo)
@@ -256,10 +266,7 @@ fun HistoryDialogContent(
         if (selecting) {
             SelectionBar(
                 count = selectedNames.size,
-                onEnd = {
-                    selecting = false
-                    selectedNames = emptySet()
-                },
+                onEnd = ::endSelection,
                 onCombine = { onSelectCombined(files.filter { it.name in selectedNames }) },
                 onDelete = { toConfirmDelete = files.filter { it.name in selectedNames } },
             )
