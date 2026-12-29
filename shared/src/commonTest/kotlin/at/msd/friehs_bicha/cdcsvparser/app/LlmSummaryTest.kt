@@ -144,8 +144,27 @@ class LlmSummaryTest {
             "10.evil.example", "fec0::1", "fe8x.example").forEach {
             assertFalse(LlmSummary.isLocalHost(it), it)
         }
+        // A name may hold digits, but not end in a number.
+        listOf("nas2", "2nas", "10-0-0-5.lan", "0xbox").forEach { assertTrue(LlmSummary.isLocalHost(it), it) }
         assertEquals("fd12::1", LlmSummary.hostOf("http://[fd12::1]:8080/v1"))
         assertEquals("box.lan", LlmSummary.hostOf("http://BOX.lan:1234"))
+    }
+
+    /** Resolvers read all of these as an address of the internet, some as another one than they look like. */
+    @Test
+    fun aNumberIsAnAddressNotANameOfTheNetwork() {
+        fun target(url: String) = LlmSummary.target(LlmSummary.Endpoint(Provider.LOCAL, url, "m", "key"))
+        for (host in listOf("134744072", "0x08080808", "0X08080808", "010.0.0.1", "10.0.0.010", "8.8.2056", "0x8.8.8.8", "8.8.8.0x8", "1.2.3.4.5",
+            "134744072.", "10.0.0.256", "0x")) {
+            assertFalse(LlmSummary.isLocalHost(host.lowercase()), host)
+            for (scheme in listOf("http", "https")) assertTrue(target("$scheme://$host:8080/v1").isFailure, "$scheme $host")
+        }
+        // What the client would turn into digits first: percent signs and digits of other scripts.
+        for (host in listOf("%31%33%34744072", "\uFF11\uFF13\uFF14744072")) assertTrue(target("http://$host/v1").isFailure, host)
+        for (host in listOf("10.0.0.5", "0.0.0.0", "127.0.0.1", "100.101.102.103")) {
+            assertEquals(host != "0.0.0.0", target("http://$host:8080/v1").isSuccess, host)
+        }
+        assertTrue(target("https://8.8.8.8/v1").isSuccess)
     }
 
     @Test

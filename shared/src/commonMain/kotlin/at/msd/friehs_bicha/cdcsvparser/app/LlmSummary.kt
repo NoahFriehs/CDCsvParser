@@ -160,6 +160,8 @@ object LlmSummary {
         if ('@' in authority) return Result.failure(IllegalArgumentException("no credentials in the URL"))
         if ('?' in url || '#' in url) return Result.failure(IllegalArgumentException("no query in the URL"))
         val host = hostOf(url) ?: return Result.failure(IllegalArgumentException("bad endpoint"))
+        // Resolvers read `134744072`, `0x08080808` and `010.0.0.1` as addresses, and not all as the same one.
+        if (isNumeric(host) && ipv4(host) == null) return Result.failure(IllegalArgumentException("bad endpoint"))
         // OkHttp throws on a port outside 1..65535 instead of failing the request.
         val hostPort = authority.substringAfter("]")
         if (':' in hostPort && hostPort.substringAfter(':').toIntOrNull() !in 1..65535) {
@@ -282,23 +284,43 @@ object LlmSummary {
      * Loopback, private ranges (incl. CGNAT / Tailscale), link-local, LAN
      * suffixes and single-label names (`llama`, `nas` - only the LAN's
      * mDNS / search domains resolve those). IPv4 literals are matched
-     * octet by octet, so `10.evil.example` is a public name.
+     * octet by octet, so `10.evil.example` is a public name. A number is an
+     * address, never a name.
      */
     internal fun isLocalHost(host: String): Boolean {
         val h = host
+        if (isNumeric(h)) return ipv4(h)?.let(::isLocalIpv4) ?: false
+        // The client turns percent signs and foreign digits into plain ones: what was judged here would not be what is dialled.
+        if (':' !in h && !h.all { it in 'a'..'z' || it in '0'..'9' || it in "-._" }) return false
         if (h == "localhost" || LOCAL_SUFFIXES.any { h.endsWith(it) }) return true
         if (h.isNotEmpty() && '.' !in h && ':' !in h) return true
         if (h.contains(':')) {
             return h == "::1" || h.startsWith("fd") || h.startsWith("fc") ||
                 (h.length >= 3 && h.startsWith("fe") && h[2] in '8'..'b')
         }
-        val o = h.split('.').map { it.toIntOrNull() ?: return false }
-        if (o.size != 4 || o.any { it !in 0..255 }) return false
-        return o[0] == 127 || o[0] == 10 ||
+        return false
+    }
+
+    private fun isLocalIpv4(o: List<Int>): Boolean =
+        o[0] == 127 || o[0] == 10 ||
             (o[0] == 172 && o[1] in 16..31) ||
             (o[0] == 192 && o[1] == 168) ||
             (o[0] == 169 && o[1] == 254) ||
             (o[0] == 100 && o[1] in 64..127)
+
+    /** A host that ends in a number, decimal or `0x...`: resolvers take it for an IPv4 address. */
+    private fun isNumeric(host: String): Boolean {
+        if (':' in host) return false
+        val last = host.trimEnd('.').substringAfterLast('.')
+        return last.isNotEmpty() && last.all { it in '0'..'9' } ||
+            last.startsWith("0x") && last.drop(2).all { it in '0'..'9' || it in 'a'..'f' }
+    }
+
+    /** The four numbers of a plain `a.b.c.d`; null for every other way to write an address. */
+    private fun ipv4(host: String): List<Int>? {
+        val parts = host.split('.')
+        if (parts.size != 4 || parts.any { it.length !in 1..3 || (it.length > 1 && it[0] == '0') }) return null
+        return parts.map { part -> part.toIntOrNull()?.takeIf { it in 0..255 } ?: return null }
     }
 
     private val LOCAL_SUFFIXES = listOf(".local", ".lan", ".home.arpa", ".internal")
