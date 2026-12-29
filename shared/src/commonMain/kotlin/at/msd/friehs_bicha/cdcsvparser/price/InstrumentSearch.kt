@@ -16,7 +16,10 @@ object InstrumentSearch {
     private const val MAX_PER_KIND = 5
     private val SECURITY_TYPES = setOf("ETF", "EQUITY", "MUTUALFUND", "INDEX")
 
-    internal var searchCoins: (String) -> List<PriceApi.CoinGeckoSearchCoin>? = { CryptoPricesCryptoCompare().searchCoins(it) }
+    internal var searchCoins: (String) -> List<PriceApi.CoinGeckoSearchCoin>? = {
+        // The app's own price source: its rate-limit pause holds for the search too.
+        (AssetValue.getInstance().priceProvider as? CryptoPricesCryptoCompare)?.searchCoins(it)
+    }
     internal var searchSecurities: (String) -> List<Instrument>? = StockPriceStore::search
 
     /** What [query] can mean, coins first; empty = nothing found or no answer. Blocking network. */

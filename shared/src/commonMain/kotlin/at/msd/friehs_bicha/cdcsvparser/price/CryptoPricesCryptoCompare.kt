@@ -51,9 +51,8 @@ class CryptoPricesCryptoCompare(
     /** Typed endpoints (the shared price client and its timeouts). */
     private val ccApi: PriceApi.CryptoCompareApi = PriceApi.cryptoCompare,
     private val clockMs: () -> Long = ::nowMs,
+    private val cgApi: PriceApi.CoinGeckoApi = PriceApi.coinGecko,
 ) : BaseCryptoPrices() {
-    private val cgApi = PriceApi.coinGecko
-
     private val ccKeyCircuit = KeyCircuit()
 
     /** Until when CryptoCompare is skipped after a rate-limit reply (epoch ms). */

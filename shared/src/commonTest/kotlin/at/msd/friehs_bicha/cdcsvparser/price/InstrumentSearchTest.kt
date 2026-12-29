@@ -28,6 +28,30 @@ class InstrumentSearchTest {
         assertEquals(listOf(sui, Instrument("NEWC", COIN, "New Coin")), hits)
     }
 
+    /** One pause for all of the app's CoinGecko calls: a search neither asks during it nor keeps a 429 to itself. */
+    @Test
+    fun theCoinSearchSharesThePriceSourcesPause() {
+        var calls = 0
+        val api = object : PriceApi.CoinGeckoApi by PriceApi.coinGecko {
+            override fun search(query: String): ApiCall<PriceApi.CoinGeckoSearchResponse> {
+                calls++
+                return ApiCall { ApiResponse.error(429, "{}") }
+            }
+        }
+        val before = AssetValue.getInstance().priceProvider
+        val prices = CryptoPricesCryptoCompare(cgApi = api)
+        AssetValue.getInstance().priceProvider = prices
+        try {
+            assertEquals(null, InstrumentSearch.searchCoins("sui"))
+            assertEquals(1, calls)
+            assertEquals(true, prices.isCoinGeckoInCooldown())
+            assertEquals(null, InstrumentSearch.searchCoins("sui"))
+            assertEquals(1, calls)
+        } finally {
+            AssetValue.getInstance().priceProvider = before
+        }
+    }
+
     @Test
     fun aSecurityComesWithItsNameAndVenue() {
         val reply = """{"quotes":[{"symbol":"SUI","quoteType":"EQUITY","longname":"Sun Communities, Inc.","exchDisp":"NYSE"},
