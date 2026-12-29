@@ -170,7 +170,8 @@ val desktopAppTest by tasks.registering(Test::class) {
         systemProperty("$it.proxyHost", "127.0.0.1")
         systemProperty("$it.proxyPort", "9")
     }
-    dependsOn(buildDesktopCore)
+    // An input, not only a dependency: another core must run the tests again.
+    inputs.files(buildDesktopCore)
     // The JVM hands the user's locale to C code: a decimal comma there would reach the core.
     environment("LC_ALL", "de_AT.UTF-8")
     systemProperty("cdcsvparser.core", layout.buildDirectory.file("core/desktop/${System.mapLibraryName("cdcsvparser")}").get().asFile.path)
